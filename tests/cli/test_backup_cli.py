@@ -43,11 +43,11 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         ),
     )
 
-    def restore(project, path, *, confirm, restart, progress):  # noqa: ANN001
+    def restore(project, path, *, confirm, restart, progress):
         calls.restore.append({"confirm": confirm, "restart": restart})
         return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={})
 
-    def create(project, *, reason, target, progress):  # noqa: ANN001
+    def create(project, *, reason, target, progress):
         calls.create.append({"reason": reason, "target": target})
         return SimpleNamespace(backup_id=BACKUP_ID, path=set_dir)
 

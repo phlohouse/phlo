@@ -49,17 +49,17 @@ class FakeStack:
     def running_services(self) -> list[str]:
         return sorted(self._running)
 
-    def stop(self, services) -> None:  # noqa: ANN001
+    def stop(self, services) -> None:
         names = tuple(services)
         self.calls.append(("stop", names))
         self._running = [name for name in self._running if name not in names]
 
-    def start(self, services) -> None:  # noqa: ANN001
+    def start(self, services) -> None:
         names = tuple(services)
         self.calls.append(("start", names))
         self._running = sorted({*self._running, *names})
 
-    def up(self, services, *, wait: bool = True) -> None:  # noqa: ANN001
+    def up(self, services, *, wait: bool = True) -> None:
         names = tuple(services)
         self.calls.append(("up", names))
         self._running = sorted({*self._running, *names})
@@ -127,7 +127,7 @@ def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Replace the Docker-backed parts with file writers that record their calls."""
     record: dict[str, Any] = {"restored": []}
 
-    def pg_dump(stack, destination: Path, progress):  # noqa: ANN001
+    def pg_dump(stack, destination: Path, progress):
         destination.mkdir(parents=True)
         (destination / "globals.sql").write_text("CREATE ROLE phlo;\n", encoding="utf-8")
         (destination / "phlo.dump").write_bytes(b"dump")
@@ -136,7 +136,7 @@ def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             "databases": {"phlo": {"file": "phlo.dump", "rows": {"public.t": 3}}},
         }
 
-    def vol_backup(stack, destination: Path, progress):  # noqa: ANN001
+    def vol_backup(stack, destination: Path, progress):
         destination.mkdir(parents=True)
         (destination / "minio-data.tar.gz").write_bytes(b"tar")
         return {
@@ -152,11 +152,11 @@ def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             },
         }
 
-    def pg_restore(stack, source, evidence, progress):  # noqa: ANN001
+    def pg_restore(stack, source, evidence, progress):
         record["restored"].append("postgres")
         return {"databases": record.get("pg_rows", {"phlo": {"public.t": 3}})}
 
-    def vol_restore(stack, source, evidence, progress):  # noqa: ANN001
+    def vol_restore(stack, source, evidence, progress):
         record["restored"].append("volumes")
         return {"volumes": {"minio-data": {"tree_sha256": "abc", "files": 1, "present": True}}}
 
@@ -170,7 +170,7 @@ def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 def _backup(tmp_path: Path, running: list[str]) -> tuple[FakeStack, Any]:
     project = _project(tmp_path)
     stack = FakeStack(project, running=running, model=_model(project))
-    result = create_backup(project, reason="test", stack=stack)  # type: ignore[arg-type]
+    result = create_backup(project, reason="test", stack=stack)
     return stack, result
 
 
@@ -207,7 +207,7 @@ def test_create_restarts_writers_and_leaves_no_set_when_a_part_fails(
     stack = FakeStack(project, running=["minio", "postgres"], model=_model(project))
 
     with pytest.raises(StackError, match="tar failed"):
-        create_backup(project, stack=stack)  # type: ignore[arg-type]
+        create_backup(project, stack=stack)
 
     assert stack.calls[-1] == ("start", ("minio",))
     assert list((project / ".phlo" / "backups").iterdir()) == []
@@ -228,7 +228,7 @@ def test_create_refuses_a_project_without_postgres(tmp_path, fake_parts) -> None
     stack = FakeStack(project, running=[], model=model)
 
     with pytest.raises(BackupError, match="no postgres service"):
-        create_backup(project, stack=stack)  # type: ignore[arg-type]
+        create_backup(project, stack=stack)
 
 
 # --- project files ------------------------------------------------------------
@@ -238,7 +238,7 @@ def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_pat
     project = _project(tmp_path)
     stack = FakeStack(project, running=[], model=_model(project))
 
-    paths = [path.as_posix() for path in project_files.state_paths(stack)]  # type: ignore[arg-type]
+    paths = [path.as_posix() for path in project_files.state_paths(stack)]
 
     assert paths == [
         ".phlo/.env",
@@ -255,7 +255,7 @@ def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_pat
 def test_project_files_restore_replaces_exactly(tmp_path) -> None:
     project = _project(tmp_path)
     stack = FakeStack(project, running=[], model=_model(project))
-    evidence = project_files.backup(stack, tmp_path / "out")  # type: ignore[arg-type]
+    evidence = project_files.backup(stack, tmp_path / "out")
 
     (project / ".phlo" / "secrets" / ".env").write_text("POSTGRES_PASSWORD=two\n")
     (project / ".phlo" / "secrets" / "extra").write_text("stale")
@@ -278,7 +278,7 @@ def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
     stack = FakeStack(project, running=[], model=_model(project))
 
     with pytest.raises(RuntimeError, match="symlinked"):
-        project_files.backup(stack, tmp_path / "out")  # type: ignore[arg-type]
+        project_files.backup(stack, tmp_path / "out")
 
 
 # --- verify -----------------------------------------------------------------
@@ -336,7 +336,7 @@ def test_restore_requires_the_backup_id_as_confirmation(tmp_path, fake_parts) ->
     stack.calls.clear()
 
     with pytest.raises(BackupError, match="confirm with the backup id"):
-        restore_backup(tmp_path, result.backup_id, confirm="yes", stack=stack)  # type: ignore[arg-type]
+        restore_backup(tmp_path, result.backup_id, confirm="yes", stack=stack)
 
     assert stack.calls == []
     assert fake_parts["restored"] == []
@@ -354,7 +354,7 @@ def test_restore_refuses_an_unverified_backup_before_touching_anything(
             tmp_path,
             result.backup_id,
             confirm=result.backup_id,
-            stack=stack,  # type: ignore[arg-type]
+            stack=stack,
         )
 
     assert stack.calls == []
@@ -369,7 +369,7 @@ def test_restore_stops_everything_restores_and_recreates_what_ran(tmp_path, fake
         tmp_path,
         result.backup_id,
         confirm=result.backup_id,
-        stack=stack,  # type: ignore[arg-type]
+        stack=stack,
     )
 
     assert stack.calls == [
@@ -392,7 +392,7 @@ def test_restore_without_restart_leaves_the_stack_stopped(tmp_path, fake_parts) 
         result.backup_id,
         confirm=result.backup_id,
         restart=False,
-        stack=stack,  # type: ignore[arg-type]
+        stack=stack,
     )
 
     assert restored.restarted == ()
@@ -409,7 +409,7 @@ def test_restore_fails_closed_when_reconciliation_disagrees(tmp_path, fake_parts
             tmp_path,
             result.backup_id,
             confirm=result.backup_id,
-            stack=stack,  # type: ignore[arg-type]
+            stack=stack,
         )
 
     assert stack.running_services() == []
@@ -428,7 +428,7 @@ def test_restore_failure_partway_says_how_to_recover(tmp_path, fake_parts, monke
             tmp_path,
             result.backup_id,
             confirm=result.backup_id,
-            stack=stack,  # type: ignore[arg-type]
+            stack=stack,
         )
 
 
@@ -492,7 +492,7 @@ class RecordingExecStack:
     def model(self) -> StackModel:
         return self._model
 
-    def exec(self, service, command, *, stdin=None, stdout=None, timeout=None):  # noqa: ANN001
+    def exec(self, service, command, *, stdin=None, stdout=None, timeout=None):
         self.commands.append(tuple(command))
         sql = stdin.decode() if isinstance(stdin, bytes) else ""
         if "FROM pg_database" in sql:
@@ -509,7 +509,7 @@ class RecordingExecStack:
 def test_postgres_dump_covers_every_database_and_roles(tmp_path) -> None:
     stack = RecordingExecStack(_model(tmp_path))
 
-    evidence = postgres.dump(stack, tmp_path / "pg", lambda _m: None)  # type: ignore[arg-type]
+    evidence = postgres.dump(stack, tmp_path / "pg", lambda _m: None)
 
     assert sorted(evidence["databases"]) == ["phlo", "postgres", "stale"]
     assert evidence["databases"]["phlo"]["rows"] == {"public.t": 3}
@@ -530,14 +530,14 @@ def test_postgres_restore_drops_every_database_then_recreates_the_backed_up_ones
     drops: list[str] = []
     original = stack.exec
 
-    def exec_recording_drops(service, command, *, stdin=None, stdout=None, timeout=None):  # noqa: ANN001
+    def exec_recording_drops(service, command, *, stdin=None, stdout=None, timeout=None):
         if isinstance(stdin, bytes) and stdin.startswith(b"DROP DATABASE"):
             drops.append(stdin.decode())
         return original(service, command, stdin=stdin, stdout=stdout, timeout=timeout)
 
-    stack.exec = exec_recording_drops  # type: ignore[method-assign]
+    stack.exec = exec_recording_drops
 
-    restored = postgres.restore(stack, source, evidence, lambda _m: None)  # type: ignore[arg-type]
+    restored = postgres.restore(stack, source, evidence, lambda _m: None)
 
     assert drops == [
         'DROP DATABASE IF EXISTS "phlo" WITH (FORCE);',
@@ -564,7 +564,7 @@ def test_volumes_to_copy_skips_postgres_and_unused_volumes(tmp_path) -> None:
     model.volumes["orphan"] = "demo_orphan"
     stack = FakeStack(tmp_path, running=[], model=model)
 
-    assert volumes.volumes_to_copy(stack) == {"minio-data": "demo_minio-data"}  # type: ignore[arg-type]
+    assert volumes.volumes_to_copy(stack) == {"minio-data": "demo_minio-data"}
 
 
 def test_volume_reconcile_compares_in_volume_digests() -> None:

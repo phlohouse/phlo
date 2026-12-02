@@ -39,7 +39,7 @@ def _regulated_api_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PHLO_REGULATED", "true")
     monkeypatch.setattr(security_manifest, "is_regulated", lambda: True)
 
-    def enforce_with_test_backend(*, principal, action, resource, context, **_kwargs):  # noqa: ANN001
+    def enforce_with_test_backend(*, principal, action, resource, context, **_kwargs):
         backend = security_manifest.get_authorization_backend()
         if backend is None:
             return EnforcementResult.error(reason_code="backend_unavailable")
@@ -169,7 +169,7 @@ def test_inventory_lists_every_supported_operation_and_family(client: TestClient
 # --- planning ---------------------------------------------------------------
 
 
-def test_plan_rejects_unknown_and_orphan_operations(client) -> None:  # noqa: ANN001
+def test_plan_rejects_unknown_and_orphan_operations(client) -> None:
     orphan = client.post(
         "/api/continuity/plan", json={"operation": "orphan_delete", "table": "lake.t"}
     )
@@ -185,7 +185,7 @@ def test_plan_rejects_unknown_and_orphan_operations(client) -> None:  # noqa: AN
 
 
 @pytest.mark.parametrize("operation", ["backup.create", "restore.apply", "upgrade.apply"])
-def test_apply_refuses_retired_continuity_operations(client, operation) -> None:  # noqa: ANN001
+def test_apply_refuses_retired_continuity_operations(client, operation) -> None:
     response = client.post(
         "/api/continuity/apply", json={"operation": operation, "idempotency_key": "retired"}
     )
@@ -226,7 +226,7 @@ def _maintenance_apply(client, plan, key="first", **options):
 
 def test_apply_rejects_missing_permission_before_provider_invocation(
     client, maintenance_backend, regulated_api_boundary
-) -> None:  # noqa: ANN001
+) -> None:
     planned = _maintenance_plan(client)
     viewer = authenticated_client("viewer")
 
@@ -238,7 +238,7 @@ def test_apply_rejects_missing_permission_before_provider_invocation(
 
 def test_apply_fails_closed_without_durable_journal(
     client, maintenance_backend, monkeypatch: pytest.MonkeyPatch
-) -> None:  # noqa: ANN001
+) -> None:
     planned = _maintenance_plan(client)
     monkeypatch.delenv(JOURNAL_DIR_ENV, raising=False)
 
@@ -259,7 +259,7 @@ def test_apply_fails_closed_without_durable_journal(
 )
 def test_active_journal_blocks_new_key_replay(
     client, maintenance_backend, journal_dir: Path, state, error
-) -> None:  # noqa: ANN001
+) -> None:
     planned = _maintenance_plan(client)
     operation_id = planned["operation_id"]
     owner = OperationJournal(FileOperationJournalStore(journal_dir))
@@ -288,7 +288,7 @@ def test_active_journal_blocks_new_key_replay(
 
 def test_verification_is_canonical_and_restart_safe(
     client, maintenance_backend, journal_dir: Path
-) -> None:  # noqa: ANN001
+) -> None:
     planned = _maintenance_plan(client)
     applied = _maintenance_apply(client, planned, "verify")
     assert applied.status_code == 200, applied.text
