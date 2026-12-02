@@ -1,0 +1,130 @@
+"""Back up the project files the stack owns: secrets, env layers and runtime state.
+
+Secrets are the generated credentials under ``.phlo/secrets/`` and the env
+layers Compose reads; the data volumes were initialised with those values, so
+they always travel with the data. Runtime state is every directory inside the
+project that a service mounts read-write (Observatory settings, API state,
+uploads, notebooks and their runs, and so on), found from the resolved Compose
+model rather than a fixed list so optional services are covered too.
+Generated configuration (files recorded in ``.phlo/upgrade-baseline.json``),
+logs and the backups themselves are left out.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tarfile
+from pathlib import Path
+
+from phlo.backup.stack import ComposeStack
+from phlo.config.layout import project_env_paths
+
+ARCHIVE_NAME = "files.tar.gz"
+_BASELINE = Path(".phlo/upgrade-baseline.json")
+_EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
+_SECRETS_DIR = Path(".phlo/secrets")
+
+
+def _generated_files(project_dir: Path) -> set[Path]:
+    path = project_dir / _BASELINE
+    if not path.is_file():
+        return set()
+    try:
+        files = json.loads(path.read_text(encoding="utf-8")).get("files") or {}
+    except (OSError, ValueError):
+        return set()
+    return {Path(name) for name in files}
+
+
+def _overlaps(candidate: Path, other: Path) -> bool:
+    return candidate == other or other in candidate.parents or candidate in other.parents
+
+
+def state_paths(stack: ComposeStack) -> list[Path]:
+    """Return project-relative paths to back up, sorted, without overlaps."""
+    project_dir = stack.project_dir
+    generated = _generated_files(project_dir)
+    paths: set[Path] = {_SECRETS_DIR}
+    for env_path in project_env_paths(stack.phlo_dir):
+        paths.add(env_path.relative_to(project_dir))
+    for service in stack.model().services.values():
+        for mount in service.mounts:
+            if mount.type != "bind" or mount.read_only:
+                continue
+            source = Path(mount.source)
+            try:
+                relative = source.resolve().relative_to(project_dir)
+            except ValueError:
+                continue
+            if relative == Path():
+                continue
+            if any(_overlaps(relative, excluded) for excluded in _EXCLUDED):
+                continue
+            if any(relative == file or relative in file.parents for file in generated):
+                continue
+            paths.add(relative)
+    # Keep the outermost path when one contains another.
+    ordered = sorted(paths, key=lambda item: (len(item.parts), item.as_posix()))
+    kept: list[Path] = []
+    for path in ordered:
+        if not any(parent in path.parents for parent in kept):
+            kept.append(path)
+    return sorted(kept, key=lambda item: item.as_posix())
+
+
+def backup(stack: ComposeStack, destination: Path) -> dict[str, object]:
+    """Archive the project's secrets and runtime state; return the evidence."""
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / ARCHIVE_NAME
+    recorded: list[dict[str, object]] = []
+    with tarfile.open(archive, "w:gz") as tar:
+        for relative in state_paths(stack):
+            absolute = stack.project_dir / relative
+            if absolute.is_symlink():
+                raise RuntimeError(f"refusing to back up symlinked project path {relative}")
+            if not absolute.exists():
+                recorded.append({"path": relative.as_posix(), "kind": "absent"})
+                continue
+            kind = "dir" if absolute.is_dir() else "file"
+            tar.add(absolute, arcname=relative.as_posix(), recursive=True)
+            recorded.append({"path": relative.as_posix(), "kind": kind})
+    return {"file": ARCHIVE_NAME, "paths": recorded}
+
+
+def _clear(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        for child in path.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+
+
+def restore(project_dir: Path, source: Path, evidence: dict[str, object]) -> None:
+    """Make each recorded path hold exactly what the backup holds."""
+    project_dir = project_dir.resolve()
+    entries = list(evidence.get("paths") or [])  # type: ignore[call-overload]
+    for entry in entries:
+        target = (project_dir / str(entry["path"])).resolve()
+        if project_dir not in target.parents:
+            raise RuntimeError(f"backup path escapes the project: {entry['path']}")
+        _clear(target)
+        if entry["kind"] == "file" and target.is_dir():
+            target.rmdir()
+    with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
+        tar.extractall(project_dir, filter="data")
+
+
+def reconcile(project_dir: Path, evidence: dict[str, object]) -> list[str]:
+    """Check that every recorded path is back in the project."""
+    problems = []
+    for entry in list(evidence.get("paths") or []):  # type: ignore[call-overload]
+        path = project_dir / str(entry["path"])
+        if entry["kind"] == "dir" and not path.is_dir():
+            problems.append(f"{entry['path']} was not restored")
+        if entry["kind"] == "file" and not path.is_file():
+            problems.append(f"{entry['path']} was not restored")
+    return problems

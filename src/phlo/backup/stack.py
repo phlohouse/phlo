@@ -1,0 +1,309 @@
+"""Drive one project's Compose stack from its own files on disk.
+
+Backup and restore must work from whatever Compose and environment files the
+project holds at that moment (including a rolled-back set during an upgrade
+rollback), so nothing here consults installed plugins or service discovery.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO, Any
+
+import yaml
+
+from phlo.infrastructure.container_backend import (
+    ContainerBackend,
+    select_container_backend,
+)
+from phlo.infrastructure.utils import compose_project_name
+
+POSTGRES_SERVICE = "postgres"
+_ALL_PROFILES = ("*",)
+_DEFAULT_TIMEOUT = 600
+
+
+class StackError(RuntimeError):
+    """A container command failed; the message names the command, never secrets."""
+
+
+@dataclass(frozen=True, slots=True)
+class Mount:
+    """One service mount as Compose resolved it."""
+
+    type: str
+    source: str
+    target: str
+    read_only: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceSpec:
+    """The parts of a resolved Compose service that backup needs."""
+
+    name: str
+    image: str
+    mounts: tuple[Mount, ...] = ()
+    environment: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class StackModel:
+    """The resolved project: services and named volumes (key -> engine name)."""
+
+    services: dict[str, ServiceSpec]
+    volumes: dict[str, str]
+
+
+def _read_project_name(project_dir: Path) -> str:
+    config_path = project_dir / "phlo.yaml"
+    name: Any = None
+    if config_path.is_file():
+        loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        if isinstance(loaded, dict):
+            name = loaded.get("name")
+    return compose_project_name(name or project_dir.name)
+
+
+def _read_backend_name(project_dir: Path) -> str | None:
+    config_path = project_dir / "phlo.yaml"
+    if not config_path.is_file():
+        return None
+    loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    infrastructure = loaded.get("infrastructure") if isinstance(loaded, dict) else None
+    if isinstance(infrastructure, dict):
+        value = infrastructure.get("container_backend")
+        return str(value) if value else None
+    return None
+
+
+class ComposeStack:
+    """A project's Compose stack, addressed only through its files on disk."""
+
+    def __init__(self, project_dir: Path, *, backend: ContainerBackend | None = None) -> None:
+        self.project_dir = Path(project_dir).resolve()
+        self.phlo_dir = self.project_dir / ".phlo"
+        if not (self.phlo_dir / "docker-compose.yml").is_file():
+            raise StackError(
+                f"{self.project_dir} has no .phlo/docker-compose.yml. "
+                "Run `phlo services init` in the project first."
+            )
+        self.project_name = _read_project_name(self.project_dir)
+        self.backend = backend or select_container_backend(
+            cli_backend=None, config_backend=_read_backend_name(self.project_dir)
+        )
+        self._model: StackModel | None = None
+
+    # -- command plumbing -------------------------------------------------
+
+    @property
+    def engine(self) -> str:
+        """The container engine binary (docker or podman)."""
+        return self.backend.name
+
+    def compose_cmd(self, *args: str, all_profiles: bool = False) -> list[str]:
+        """Return a compose command for this project's own layered files."""
+        base = self.backend.compose_base_cmd(
+            phlo_dir=self.phlo_dir,
+            project_name=self.project_name,
+            profiles=_ALL_PROFILES if all_profiles else (),
+        )
+        return [*base, *args]
+
+    def run(
+        self,
+        cmd: Sequence[str],
+        *,
+        stdin: IO[bytes] | bytes | None = None,
+        stdout: IO[bytes] | None = None,
+        timeout: int | None = _DEFAULT_TIMEOUT,
+    ) -> bytes:
+        """Run ``cmd`` in the project directory; raise StackError on failure."""
+        input_bytes = stdin if isinstance(stdin, bytes) else None
+        stdin_stream = None if isinstance(stdin, bytes) or stdin is None else stdin
+        try:
+            completed = subprocess.run(
+                list(cmd),
+                cwd=self.project_dir,
+                input=input_bytes,
+                stdin=stdin_stream,
+                stdout=stdout if stdout is not None else subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=timeout,
+                check=False,
+            )
+        except FileNotFoundError as exc:
+            raise StackError(f"{cmd[0]} is not installed or not on PATH") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise StackError(f"timed out after {timeout}s: {_describe(cmd)}") from exc
+        if completed.returncode != 0:
+            detail = (completed.stderr or b"").decode("utf-8", errors="replace").strip()
+            raise StackError(
+                f"command failed (exit {completed.returncode}): {_describe(cmd)}"
+                + (f"\n{detail[-2000:]}" if detail else "")
+            )
+        return completed.stdout or b""
+
+    # -- model ------------------------------------------------------------
+
+    def model(self) -> StackModel:
+        """Resolve every service in every profile from the project's Compose files."""
+        if self._model is None:
+            raw = self.run(self.compose_cmd("config", "--format", "json", all_profiles=True))
+            self._model = parse_model(json.loads(raw))
+        return self._model
+
+    def running_services(self) -> list[str]:
+        """Return the services with a running container in this project."""
+        raw = self.run(
+            [
+                self.engine,
+                "ps",
+                "--filter",
+                f"label=com.docker.compose.project={self.project_name}",
+                "--format",
+                '{{.Label "com.docker.compose.service"}}',
+            ]
+        )
+        names = {line.strip() for line in raw.decode().splitlines() if line.strip()}
+        return sorted(names)
+
+    # -- lifecycle --------------------------------------------------------
+
+    def stop(self, services: Iterable[str]) -> None:
+        """Stop the named services, leaving their containers and volumes."""
+        names = list(services)
+        if names:
+            self.run(self.compose_cmd("stop", *names, all_profiles=True))
+
+    def start(self, services: Iterable[str]) -> None:
+        """Start existing containers of the named services again, unchanged."""
+        names = list(services)
+        if names:
+            self.run(self.compose_cmd("start", *names, all_profiles=True), timeout=1200)
+
+    def up(self, services: Iterable[str], *, wait: bool = True) -> None:
+        """Create or recreate the named services so they pick up current files."""
+        names = list(services)
+        if not names:
+            return
+        args = ["up", "-d"]
+        if wait:
+            args.append("--wait")
+        self.run(self.compose_cmd(*args, *names, all_profiles=True), timeout=1800)
+
+    def exec(
+        self,
+        service: str,
+        command: Sequence[str],
+        *,
+        stdin: IO[bytes] | bytes | None = None,
+        stdout: IO[bytes] | None = None,
+        timeout: int | None = 3600,
+    ) -> bytes:
+        """Run ``command`` inside the service's running container (no TTY)."""
+        return self.run(
+            self.compose_cmd("exec", "-T", service, *command, all_profiles=True),
+            stdin=stdin,
+            stdout=stdout,
+            timeout=timeout,
+        )
+
+    # -- volumes ----------------------------------------------------------
+
+    def volume_exists(self, name: str) -> bool:
+        """Return whether the engine has a volume called ``name``."""
+        try:
+            self.run([self.engine, "volume", "inspect", name])
+        except StackError:
+            return False
+        return True
+
+    def create_volume(self, key: str, name: str) -> None:
+        """Create a volume labelled so Compose adopts it as its own."""
+        self.run(
+            [
+                self.engine,
+                "volume",
+                "create",
+                "--label",
+                f"com.docker.compose.project={self.project_name}",
+                "--label",
+                f"com.docker.compose.volume={key}",
+                name,
+            ]
+        )
+
+    def helper(
+        self,
+        volume: str,
+        script: str,
+        *,
+        image: str,
+        read_only: bool,
+        stdin: IO[bytes] | None = None,
+        stdout: IO[bytes] | None = None,
+        timeout: int | None = 3600,
+    ) -> bytes:
+        """Run a shell ``script`` in a throwaway, network-less container on ``volume``."""
+        mount = f"{volume}:/volume" + (":ro" if read_only else "")
+        cmd = [
+            self.engine,
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--entrypoint",
+            "sh",
+        ]
+        if stdin is not None:
+            cmd.append("-i")
+        cmd += ["-v", mount, image, "-c", script]
+        return self.run(cmd, stdin=stdin, stdout=stdout, timeout=timeout)
+
+
+def parse_model(config: dict[str, Any]) -> StackModel:
+    """Build a StackModel from ``compose config --format json`` output."""
+    services: dict[str, ServiceSpec] = {}
+    for name, spec in (config.get("services") or {}).items():
+        mounts = []
+        for volume in spec.get("volumes") or ():
+            if not isinstance(volume, dict):
+                continue
+            mounts.append(
+                Mount(
+                    type=str(volume.get("type") or ""),
+                    source=str(volume.get("source") or ""),
+                    target=str(volume.get("target") or ""),
+                    read_only=bool(volume.get("read_only")),
+                )
+            )
+        environment = spec.get("environment") or {}
+        if isinstance(environment, list):
+            environment = dict(item.split("=", 1) for item in environment if "=" in item)
+        services[str(name)] = ServiceSpec(
+            name=str(name),
+            image=str(spec.get("image") or ""),
+            mounts=tuple(mounts),
+            environment={str(k): "" if v is None else str(v) for k, v in environment.items()},
+        )
+    volumes = {
+        str(key): str((value or {}).get("name") or key)
+        for key, value in (config.get("volumes") or {}).items()
+    }
+    return StackModel(services=services, volumes=volumes)
+
+
+def _describe(cmd: Sequence[str]) -> str:
+    """Name the command without arguments that could carry secrets."""
+    head = list(cmd[:2])
+    for verb in ("exec", "run", "up", "stop", "start", "config", "ps", "volume"):
+        if verb in cmd:
+            return " ".join([*head, verb, "..."])
+    return " ".join([*head, "..."])
