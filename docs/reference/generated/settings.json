@@ -1127,7 +1127,7 @@
         {
           "alias": "postgres_password",
           "annotation": "<class 'str'>",
-          "default": "phlo",
+          "default": "",
           "description": "PostgreSQL password",
           "environment_names": [
             "POSTGRES_PASSWORD"
@@ -2798,13 +2798,14 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['DELTA_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID'])",
+          "alias": "AliasChoices(choices=['DELTA_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
           "annotation": "<class 'str'>",
           "default": "minio",
           "description": "S3 access key for Delta I/O",
           "environment_names": [
             "DELTA_S3_ACCESS_KEY",
-            "AWS_ACCESS_KEY_ID"
+            "AWS_ACCESS_KEY_ID",
+            "MINIO_ROOT_USER"
           ],
           "name": "delta_s3_access_key",
           "required": false
@@ -2845,13 +2846,14 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['DELTA_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY'])",
+          "alias": "AliasChoices(choices=['DELTA_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
           "annotation": "<class 'str'>",
-          "default": "minio123",
+          "default": "",
           "description": "S3 secret key for Delta I/O",
           "environment_names": [
             "DELTA_S3_SECRET_KEY",
-            "AWS_SECRET_ACCESS_KEY"
+            "AWS_SECRET_ACCESS_KEY",
+            "MINIO_ROOT_PASSWORD"
           ],
           "name": "delta_s3_secret_key",
           "required": false
@@ -2955,7 +2957,7 @@
         {
           "alias": "postgres_password",
           "annotation": "<class 'str'>",
-          "default": "phlo",
+          "default": "",
           "description": "PostgreSQL password",
           "environment_names": [
             "POSTGRES_PASSWORD"
@@ -3031,7 +3033,7 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['iceberg_s3_access_key', 'PHLO_ICEBERG_S3_ACCESS_KEY', 'ICEBERG_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID'])",
+          "alias": "AliasChoices(choices=['iceberg_s3_access_key', 'PHLO_ICEBERG_S3_ACCESS_KEY', 'ICEBERG_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
           "annotation": "<class 'str'>",
           "default": "minio",
           "description": "S3 access key for Iceberg I/O",
@@ -3039,7 +3041,8 @@
             "ICEBERG_S3_ACCESS_KEY",
             "PHLO_ICEBERG_S3_ACCESS_KEY",
             "ICEBERG_S3_ACCESS_KEY",
-            "AWS_ACCESS_KEY_ID"
+            "AWS_ACCESS_KEY_ID",
+            "MINIO_ROOT_USER"
           ],
           "name": "iceberg_s3_access_key",
           "required": false
@@ -3073,15 +3076,16 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['iceberg_s3_secret_key', 'PHLO_ICEBERG_S3_SECRET_KEY', 'ICEBERG_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY'])",
+          "alias": "AliasChoices(choices=['iceberg_s3_secret_key', 'PHLO_ICEBERG_S3_SECRET_KEY', 'ICEBERG_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
           "annotation": "<class 'str'>",
-          "default": "minio123",
+          "default": "",
           "description": "S3 secret key for Iceberg I/O",
           "environment_names": [
             "ICEBERG_S3_SECRET_KEY",
             "PHLO_ICEBERG_S3_SECRET_KEY",
             "ICEBERG_S3_SECRET_KEY",
-            "AWS_SECRET_ACCESS_KEY"
+            "AWS_SECRET_ACCESS_KEY",
+            "MINIO_ROOT_PASSWORD"
           ],
           "name": "iceberg_s3_secret_key",
           "required": false
@@ -3352,7 +3356,7 @@
         {
           "alias": "minio_root_password",
           "annotation": "<class 'str'>",
-          "default": "minio123",
+          "default": "",
           "description": "MinIO root password",
           "environment_names": [
             "MINIO_ROOT_PASSWORD"
@@ -3830,7 +3834,7 @@
         {
           "alias": "postgres_password",
           "annotation": "<class 'str'>",
-          "default": "phlo",
+          "default": "",
           "description": "PostgreSQL password",
           "environment_names": [
             "POSTGRES_PASSWORD"
@@ -4004,7 +4008,7 @@
         {
           "alias": "rustfs_secret_key",
           "annotation": "<class 'str'>",
-          "default": "rustfsadmin",
+          "default": "",
           "description": "RustFS secret key",
           "environment_names": [
             "RUSTFS_SECRET_KEY"

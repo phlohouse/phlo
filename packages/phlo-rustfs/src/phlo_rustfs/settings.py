@@ -43,7 +43,7 @@ class RustfsSettings(BaseConfig):
 
     rustfs_host: str = Field(default="rustfs", description="RustFS service hostname")
     rustfs_access_key: str = Field(default="rustfsadmin", description="RustFS access key")
-    rustfs_secret_key: str = Field(default="rustfsadmin", description="RustFS secret key")
+    rustfs_secret_key: str = Field(default="", description="RustFS secret key")
     rustfs_api_port: int = Field(default=9000, description="RustFS S3 API port")
     rustfs_console_port: int = Field(default=9001, description="RustFS console port")
     s3_region: str = Field(default="us-east-1", description="S3 region")

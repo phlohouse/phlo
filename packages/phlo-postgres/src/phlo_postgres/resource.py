@@ -34,6 +34,7 @@ from typing import Any
 from psycopg2 import pool, sql
 
 from phlo.logging import get_logger
+from phlo.config.secrets import require_secret
 from phlo_postgres.settings import get_settings
 
 logger = get_logger(__name__)
@@ -160,7 +161,9 @@ class PostgresResource:
                     host=host,
                     port=port,
                     user=self.user or settings.postgres_user,
-                    password=self.password or settings.postgres_password,
+                    password=require_secret(
+                        self.password or settings.postgres_password, "POSTGRES_PASSWORD"
+                    ),
                     dbname=database,
                 )
             except Exception:

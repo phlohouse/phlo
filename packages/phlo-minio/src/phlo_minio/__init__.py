@@ -16,8 +16,9 @@ Examples:
         >>> print(plugin.metadata.name)
         'minio'
 
-MinIO runs on ports 10001 (API) and 10002 (Console) by default;
-default credentials: minio / minio123.
+MinIO runs on ports 10001 (API) and 10002 (Console) by default. The root
+user defaults to ``minio``; ``phlo services init`` generates the password
+(``MINIO_ROOT_PASSWORD`` in ``.phlo/secrets/.env``).
 """
 
 from phlo_minio.plugin import MinioServicePlugin

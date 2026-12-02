@@ -45,6 +45,7 @@ from dagster._core.storage.tags import PARTITION_NAME_TAG
 from dagster_graphql.client.client import DagsterGraphQLClient
 
 from phlo.config.layout import env_defaults_path, project_env_paths
+from phlo.config.secrets import require_secret
 
 from phlo_testing.harness_utils import (
     apply_env_updates,
@@ -687,7 +688,7 @@ class BundledStackHarness:
         return (
             "postgresql://"
             f"{env_vars.get('POSTGRES_USER', 'phlo')}:"
-            f"{env_vars.get('POSTGRES_PASSWORD', 'phlo')}"
+            f"{require_secret(env_vars.get('POSTGRES_PASSWORD'), 'POSTGRES_PASSWORD')}"
             f"@localhost:{self.ports.postgres}/{env_vars.get('POSTGRES_DB', 'phlo')}"
         )
 
@@ -742,7 +743,7 @@ class BundledStackHarness:
         )
 
         env_vars = self.read_env()
-        hasura_secret = env_vars.get("HASURA_ADMIN_SECRET", "phlo-hasura-admin-secret")
+        hasura_secret = require_secret(env_vars.get("HASURA_ADMIN_SECRET"), "HASURA_ADMIN_SECRET")
         graphql_result = self.http_post(
             f"http://127.0.0.1:{self.ports.hasura}/v1/graphql",
             {
@@ -1209,7 +1210,7 @@ QualityResultEventEmitter(
             host="127.0.0.1",
             port=self.ports.postgres,
             user=env_vars.get("POSTGRES_USER", "phlo"),
-            password=env_vars.get("POSTGRES_PASSWORD", "phlo"),
+            password=require_secret(env_vars.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"),
             dbname=env_vars.get("POSTGRES_DB", "phlo"),
         )
         try:
@@ -1233,7 +1234,7 @@ QualityResultEventEmitter(
             host="127.0.0.1",
             port=self.ports.postgres,
             user=env_vars.get("POSTGRES_USER", "phlo"),
-            password=env_vars.get("POSTGRES_PASSWORD", "phlo"),
+            password=require_secret(env_vars.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"),
             dbname=env_vars.get("POSTGRES_DB", "phlo"),
         )
         try:
@@ -1264,7 +1265,7 @@ QualityResultEventEmitter(
         )
         minio_secret_key = os.environ.get(
             "PHLO_TEST_MINIO_SECRET_KEY",
-            env_vars.get("MINIO_ROOT_PASSWORD", "minio123"),
+            require_secret(env_vars.get("MINIO_ROOT_PASSWORD"), "MINIO_ROOT_PASSWORD"),
         )
         env_updates = {
             "ICEBERG_S3_ENDPOINT": f"http://127.0.0.1:{self.ports.minio_api}",

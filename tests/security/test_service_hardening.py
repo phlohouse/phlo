@@ -1,5 +1,6 @@
 """Security contracts for bundled manifests and their generated Compose stack."""
 
+import ast
 import re
 from pathlib import Path
 
@@ -35,6 +36,58 @@ def test_bundled_manifests_have_no_known_secret_fallbacks() -> None:
         for name, config in document.get("env_vars", {}).items():
             if config.get("secret") and config.get("default"):
                 failures.append(f"{path.relative_to(ROOT)}: declared {name}")
+    assert not failures, failures
+
+
+_SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL", re.IGNORECASE)
+# OpenMetadata's own server seeds an `admin`/`admin` login that phlo does not
+# rotate yet; the client default mirrors it until that preview service is
+# hardened.
+_KNOWN_UPSTREAM_DEFAULTS = {"openmetadata_password", "OPENMETADATA_PASSWORD"}
+
+
+def _literal_default(node: ast.expr | None) -> str:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Call):
+        for keyword in node.keywords:
+            if keyword.arg == "default":
+                return _literal_default(keyword.value)
+    return ""
+
+
+def _python_secret_fallbacks(path: Path) -> list[str]:
+    """Return secret-named settings fields or environment-variable reads with literal defaults."""
+    found = []
+    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+        name, default = "", ""
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name, default = node.target.id, _literal_default(node.value)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"get", "getenv"}
+            and len(node.args) == 2
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+            and node.args[0].value.isupper()
+        ):
+            name, default = node.args[0].value, _literal_default(node.args[1])
+        if default and _SECRET_NAME.search(name) and name not in _KNOWN_UPSTREAM_DEFAULTS:
+            found.append(f"{path.relative_to(ROOT)}:{node.lineno}: {name}")
+    return found
+
+
+def test_python_settings_have_no_known_secret_fallbacks() -> None:
+    # A literal credential default lets a missing generated secret pass
+    # silently with a value everyone who reads this repository knows.
+    sources = [*ROOT.glob("src/phlo/**/*.py"), *ROOT.glob("packages/*/src/**/*.py")]
+    failures = [
+        failure
+        for path in sources
+        if "/tests/" not in path.as_posix()
+        for failure in _python_secret_fallbacks(path)
+    ]
     assert not failures, failures
 
 

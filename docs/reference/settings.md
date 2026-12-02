@@ -178,7 +178,7 @@ Source: `src/phlo/metrics.py`
 | `nessie_port` | `["NESSIE_PORT"]` | `<class 'int'>` | false | `19120` | Nessie port |
 | `postgres_db` | `["POSTGRES_DB"]` | `<class 'str'>` | false | `phlo` | PostgreSQL database name |
 | `postgres_host` | `["POSTGRES_HOST"]` | `<class 'str'>` | false | `postgres` | PostgreSQL host |
-| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `phlo` | PostgreSQL password |
+| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `""` | PostgreSQL password |
 | `postgres_port` | `["POSTGRES_PORT"]` | `<class 'int'>` | false | `5432` | PostgreSQL port |
 | `postgres_user` | `["POSTGRES_USER"]` | `<class 'str'>` | false | `phlo` | PostgreSQL username |
 
@@ -447,11 +447,11 @@ Source: `packages/phlo-delta/src/phlo_delta/settings.py`
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |
 | `delta_default_namespace` | `["DELTA_DEFAULT_NAMESPACE"]` | `<class 'str'>` | false | `raw` | Default namespace/schema for Delta tables |
-| `delta_s3_access_key` | `["DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID"]` | `<class 'str'>` | false | `minio` | S3 access key for Delta I/O |
+| `delta_s3_access_key` | `["DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"]` | `<class 'str'>` | false | `minio` | S3 access key for Delta I/O |
 | `delta_s3_allow_unsafe_rename` | `["DELTA_S3_ALLOW_UNSAFE_RENAME"]` | `<class 'bool'>` | false | `true` | Allow unsafe rename for S3 (non-HDFS) backends |
 | `delta_s3_endpoint` | `["DELTA_S3_ENDPOINT", "AWS_S3_ENDPOINT"]` | `str \| None` | false | `http://localhost:9000` | S3 endpoint URL for Delta I/O |
 | `delta_s3_region` | `["DELTA_S3_REGION", "AWS_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region for Delta I/O |
-| `delta_s3_secret_key` | `["DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY"]` | `<class 'str'>` | false | `minio123` | S3 secret key for Delta I/O |
+| `delta_s3_secret_key` | `["DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"]` | `<class 'str'>` | false | `""` | S3 secret key for Delta I/O |
 | `delta_staging_path` | `["DELTA_STAGING_PATH"]` | `<class 'str'>` | false | `s3://lake/stage` | S3 path for staging parquet files |
 | `delta_warehouse_path` | `["DELTA_WAREHOUSE_PATH"]` | `<class 'str'>` | false | `s3://lake/warehouse/delta` | S3 path for Delta tables |
 
@@ -479,7 +479,7 @@ Source: `packages/phlo-hasura/src/phlo_hasura/track.py`
 | --- | --- | --- | --- | --- | --- |
 | `postgres_db` | `["POSTGRES_DB"]` | `<class 'str'>` | false | `phlo` | PostgreSQL database name |
 | `postgres_host` | `["POSTGRES_HOST"]` | `<class 'str'>` | false | `postgres` | PostgreSQL host |
-| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `phlo` | PostgreSQL password |
+| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `""` | PostgreSQL password |
 | `postgres_port` | `["POSTGRES_PORT"]` | `<class 'int'>` | false | `5432` | PostgreSQL port |
 | `postgres_user` | `["POSTGRES_USER"]` | `<class 'str'>` | false | `phlo` | PostgreSQL username |
 
@@ -492,10 +492,10 @@ Source: `packages/phlo-iceberg/src/phlo_iceberg/settings.py`
 | `iceberg_catalog_uri` | `["ICEBERG_CATALOG_URI", "PHLO_ICEBERG_CATALOG_URI", "ICEBERG_CATALOG_URI"]` | `<class 'str'>` | false | `http://nessie:19120/iceberg` | Iceberg REST catalog endpoint base URI |
 | `iceberg_default_namespace` | `["ICEBERG_DEFAULT_NAMESPACE"]` | `<class 'str'>` | false | `raw` | Default namespace/schema for Iceberg tables |
 | `iceberg_default_ref` | `["ICEBERG_DEFAULT_REF"]` | `<class 'str'>` | false | `main` | Default catalog ref/branch for Iceberg operations |
-| `iceberg_s3_access_key` | `["ICEBERG_S3_ACCESS_KEY", "PHLO_ICEBERG_S3_ACCESS_KEY", "ICEBERG_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID"]` | `<class 'str'>` | false | `minio` | S3 access key for Iceberg I/O |
+| `iceberg_s3_access_key` | `["ICEBERG_S3_ACCESS_KEY", "PHLO_ICEBERG_S3_ACCESS_KEY", "ICEBERG_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"]` | `<class 'str'>` | false | `minio` | S3 access key for Iceberg I/O |
 | `iceberg_s3_endpoint` | `["ICEBERG_S3_ENDPOINT", "PHLO_ICEBERG_S3_ENDPOINT", "ICEBERG_S3_ENDPOINT"]` | `<class 'str'>` | false | `http://minio:10001` | S3 endpoint URL for Iceberg I/O |
 | `iceberg_s3_region` | `["ICEBERG_S3_REGION", "PHLO_ICEBERG_S3_REGION", "ICEBERG_S3_REGION", "AWS_REGION", "AWS_DEFAULT_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region for Iceberg I/O |
-| `iceberg_s3_secret_key` | `["ICEBERG_S3_SECRET_KEY", "PHLO_ICEBERG_S3_SECRET_KEY", "ICEBERG_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY"]` | `<class 'str'>` | false | `minio123` | S3 secret key for Iceberg I/O |
+| `iceberg_s3_secret_key` | `["ICEBERG_S3_SECRET_KEY", "PHLO_ICEBERG_S3_SECRET_KEY", "ICEBERG_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"]` | `<class 'str'>` | false | `""` | S3 secret key for Iceberg I/O |
 | `iceberg_staging_path` | `["ICEBERG_STAGING_PATH"]` | `<class 'str'>` | false | `s3://lake/stage` | S3 path for staging parquet files |
 | `iceberg_warehouse_path` | `["ICEBERG_WAREHOUSE_PATH", "PHLO_ICEBERG_WAREHOUSE_PATH", "ICEBERG_WAREHOUSE_PATH"]` | `<class 'str'>` | false | `s3://lake/warehouse` | S3 path for Iceberg warehouse |
 
@@ -547,7 +547,7 @@ Source: `packages/phlo-minio/src/phlo_minio/settings.py`
 | `minio_api_port` | `["MINIO_API_PORT"]` | `<class 'int'>` | false | `10001` | MinIO API port |
 | `minio_console_port` | `["MINIO_CONSOLE_PORT"]` | `<class 'int'>` | false | `10002` | MinIO console port |
 | `minio_host` | `["MINIO_HOST"]` | `<class 'str'>` | false | `minio` | MinIO service hostname |
-| `minio_root_password` | `["MINIO_ROOT_PASSWORD"]` | `<class 'str'>` | false | `minio123` | MinIO root password |
+| `minio_root_password` | `["MINIO_ROOT_PASSWORD"]` | `<class 'str'>` | false | `""` | MinIO root password |
 | `minio_root_user` | `["MINIO_ROOT_USER"]` | `<class 'str'>` | false | `minio` | MinIO root username |
 | `s3_region` | `["S3_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region |
 
@@ -636,7 +636,7 @@ Source: `packages/phlo-postgres/src/phlo_postgres/settings.py`
 | `postgres_db` | `["POSTGRES_DB"]` | `<class 'str'>` | false | `phlo` | PostgreSQL database name |
 | `postgres_host` | `["POSTGRES_HOST"]` | `<class 'str'>` | false | `postgres` | PostgreSQL host |
 | `postgres_mart_schema` | `["POSTGRES_MART_SCHEMA"]` | `<class 'str'>` | false | `marts` | Schema for published mart tables |
-| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `phlo` | PostgreSQL password |
+| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `""` | PostgreSQL password |
 | `postgres_port` | `["POSTGRES_PORT"]` | `<class 'int'>` | false | `5432` | PostgreSQL port |
 | `postgres_user` | `["POSTGRES_USER"]` | `<class 'str'>` | false | `phlo` | PostgreSQL username |
 
@@ -664,7 +664,7 @@ Source: `packages/phlo-rustfs/src/phlo_rustfs/settings.py`
 | `rustfs_api_port` | `["RUSTFS_API_PORT"]` | `<class 'int'>` | false | `9000` | RustFS S3 API port |
 | `rustfs_console_port` | `["RUSTFS_CONSOLE_PORT"]` | `<class 'int'>` | false | `9001` | RustFS console port |
 | `rustfs_host` | `["RUSTFS_HOST"]` | `<class 'str'>` | false | `rustfs` | RustFS service hostname |
-| `rustfs_secret_key` | `["RUSTFS_SECRET_KEY"]` | `<class 'str'>` | false | `rustfsadmin` | RustFS secret key |
+| `rustfs_secret_key` | `["RUSTFS_SECRET_KEY"]` | `<class 'str'>` | false | `""` | RustFS secret key |
 | `s3_region` | `["S3_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region |
 
 ## `phlo-sling`: `SlingProcessSettings`

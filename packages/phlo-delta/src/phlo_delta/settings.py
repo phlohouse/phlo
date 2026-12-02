@@ -22,6 +22,7 @@ from pydantic import AliasChoices, Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
+from phlo.config.secrets import require_secret
 
 
 class DeltaSettings(BaseConfig):
@@ -53,12 +54,16 @@ class DeltaSettings(BaseConfig):
     )
     delta_s3_access_key: str = Field(
         default="minio",
-        validation_alias=AliasChoices("DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID"),
+        validation_alias=AliasChoices(
+            "DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"
+        ),
         description="S3 access key for Delta I/O",
     )
     delta_s3_secret_key: str = Field(
-        default="minio123",
-        validation_alias=AliasChoices("DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY"),
+        default="",
+        validation_alias=AliasChoices(
+            "DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"
+        ),
         description="S3 secret key for Delta I/O",
     )
     delta_s3_region: str = Field(
@@ -96,7 +101,9 @@ class DeltaSettings(BaseConfig):
         """
         opts: dict[str, str] = {
             "AWS_ACCESS_KEY_ID": self.delta_s3_access_key,
-            "AWS_SECRET_ACCESS_KEY": self.delta_s3_secret_key,
+            "AWS_SECRET_ACCESS_KEY": require_secret(
+                self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"
+            ),
             "AWS_REGION": self.delta_s3_region,
             "AWS_ALLOW_HTTP": "true",
         }
@@ -121,7 +128,7 @@ class DeltaSettings(BaseConfig):
                 "bucket": bucket,
                 "endpoint": self.delta_s3_endpoint,
                 "access_key": self.delta_s3_access_key,
-                "secret": self.delta_s3_secret_key,
+                "secret": require_secret(self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"),
                 "region": self.delta_s3_region,
             }
         return {"type": "file", "root_path": root}

@@ -46,6 +46,7 @@ from pydantic import AliasChoices, Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url as _resolve_service_url
+from phlo.config.secrets import require_secret
 from phlo_iceberg.compatibility import validate_pyiceberg_rest_catalog_config
 
 
@@ -55,8 +56,8 @@ class IcebergSettings(BaseConfig):
 
     Defaults: warehouse path ``s3://lake/warehouse``, staging path
     ``s3://lake/stage``, default namespace ``raw``, default ref ``main``,
-    S3 endpoint ``http://minio:10001`` with access key ``minio`` / secret key
-    ``minio123`` in region ``us-east-1``, and catalog URI
+    S3 endpoint ``http://minio:10001`` with access key ``minio`` in region
+    ``us-east-1``, and catalog URI
     ``http://nessie:19120/iceberg``. Each value can be overridden through
     environment variables (``PHLO_ICEBERG_*`` aliases, plus standard AWS
     variables for S3 credentials and region).
@@ -109,16 +110,20 @@ class IcebergSettings(BaseConfig):
             "PHLO_ICEBERG_S3_ACCESS_KEY",
             "ICEBERG_S3_ACCESS_KEY",
             "AWS_ACCESS_KEY_ID",
+            "MINIO_ROOT_USER",
         ),
         description="S3 access key for Iceberg I/O",
     )
     iceberg_s3_secret_key: str = Field(
-        default="minio123",
+        default="",
         validation_alias=AliasChoices(
             "iceberg_s3_secret_key",
             "PHLO_ICEBERG_S3_SECRET_KEY",
             "ICEBERG_S3_SECRET_KEY",
             "AWS_SECRET_ACCESS_KEY",
+            # The bundled object store's generated credential, so host-side
+            # commands work in a project without extra configuration.
+            "MINIO_ROOT_PASSWORD",
         ),
         description="S3 secret key for Iceberg I/O",
     )
@@ -192,7 +197,9 @@ class IcebergSettings(BaseConfig):
             "warehouse": "warehouse",
             "s3.endpoint": s3_endpoint,
             "s3.access-key-id": self.iceberg_s3_access_key,
-            "s3.secret-access-key": self.iceberg_s3_secret_key,
+            "s3.secret-access-key": require_secret(
+                self.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"
+            ),
             "s3.path-style-access": "true",
             "s3.region": self.iceberg_s3_region,
         }
