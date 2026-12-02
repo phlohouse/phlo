@@ -48,21 +48,25 @@ def _get_psycopg2():
 class PostgresSettingsStore:
     """Durable Observatory settings store backed by PostgreSQL.
 
-    The DSN is resolved at construction time from
-    :class:`ObservatorySettingsStorageConfig` (explicit override) or
-    :mod:`phlo_postgres.settings` (default).  No database connection is
+    The DSN comes from :class:`ObservatorySettingsStorageConfig` (explicit
+    override, read at construction) or :mod:`phlo_postgres.settings` (default,
+    read on each use).  No database connection is
     opened until ``get`` or ``put`` is called, so a transient outage does
     not poison the instance — the next call retries the connection.
     """
 
     def __init__(self) -> None:
         config = ObservatorySettingsStorageConfig()
-        if config.observatory_settings_db_url:
-            self._db_url = config.observatory_settings_db_url
-        else:
-            postgres_settings = get_postgres_settings()
-            self._db_url = postgres_settings.get_postgres_connection_string()
+        # The default DSN needs the generated Postgres password; resolve it on
+        # first use so registering this capability never requires a secret.
+        self._configured_db_url = config.observatory_settings_db_url or None
         self._table_ensured = False
+
+    @property
+    def _db_url(self) -> str:
+        if self._configured_db_url:
+            return self._configured_db_url
+        return get_postgres_settings().get_postgres_connection_string()
 
     def get(self, scope: SettingsScope, namespace: str) -> SettingsRecord | None:
         """Get settings for a scope and namespace."""

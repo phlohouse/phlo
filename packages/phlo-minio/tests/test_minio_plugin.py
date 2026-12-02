@@ -64,15 +64,11 @@ def test_minio_services_share_publishable_image() -> None:
 
 def test_minio_resource_provider_exposes_object_store(monkeypatch) -> None:
     """MinIO should expose an object_store capability."""
+    from phlo_minio.settings import MinioSettings
+
+    # Settings are cached per project, so stand in for the generated secret directly.
     monkeypatch.setattr(
-        "phlo_minio.plugin.MinioObjectStoreProvider.to_sling_connection",
-        lambda _self: {
-            "type": "s3",
-            "endpoint": "http://minio:9000",
-            "access_key_id": "minio",
-            "secret_access_key": "secret",
-            "region": "us-east-1",
-        },
+        "phlo_minio.settings.get_settings", lambda: MinioSettings(minio_root_password="generated")
     )
 
     provider = MinioResourceProvider()
@@ -85,5 +81,4 @@ def test_minio_resource_provider_exposes_object_store(monkeypatch) -> None:
     assert isinstance(store.provider, MinioObjectStoreProvider)
     assert store.metadata["type"] == "s3"
     assert store.metadata["storage_system"] == "s3"
-    assert store.metadata["endpoint"] == "http://minio:9000"
     assert store.metadata["endpoint"] == store.provider.to_sling_connection()["endpoint"]

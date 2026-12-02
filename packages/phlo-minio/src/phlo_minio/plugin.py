@@ -333,6 +333,8 @@ class MinioResourceProvider(ResourceProviderPlugin):
                 ... }
 
         """
+        from phlo_minio.settings import get_settings as get_minio_settings
+
         provider = MinioObjectStoreProvider()
         return [
             ObjectStoreSpec(
@@ -341,7 +343,8 @@ class MinioResourceProvider(ResourceProviderPlugin):
                 metadata={
                     "storage_system": "s3",
                     "type": "s3",
-                    "endpoint": provider.to_sling_connection()["endpoint"],
+                    # Endpoint only: registering the store must not need its secret.
+                    "endpoint": f"http://{get_minio_settings().minio_endpoint()}",
                 },
             )
         ]

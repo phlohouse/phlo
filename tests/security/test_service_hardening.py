@@ -184,3 +184,36 @@ def test_generated_proxy_networks_and_one_shot_dependencies(tmp_path):
             rendered["services"][service]["depends_on"][setup]["condition"]
             == "service_completed_successfully"
         )
+
+
+def test_plugins_register_without_generated_secrets(monkeypatch) -> None:
+    # Discovery runs outside initialised projects (CLI help, doctor, tests):
+    # a provider that reads a credential while registering would drop every
+    # capability it offers instead of failing at first use.
+    from importlib.metadata import entry_points
+
+    from phlo.config.secrets import MissingSecretError
+
+    for name in ("POSTGRES_PASSWORD", "MINIO_ROOT_PASSWORD", "RUSTFS_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)
+    failures = []
+    for entry in entry_points():
+        if not entry.group.startswith("phlo.plugins"):
+            continue
+        try:
+            loaded = entry.load()
+            plugin = loaded() if isinstance(loaded, type) else loaded
+        except Exception:
+            continue
+        for attribute in dir(plugin):
+            method = getattr(plugin, attribute, None)
+            if not attribute.startswith("get_") or not callable(method):
+                continue
+            try:
+                method()
+            except MissingSecretError as error:
+                failures.append(f"{entry.group}:{entry.name}.{attribute} needs {error.name}")
+            except Exception:
+                continue
+    assert not failures, failures
