@@ -105,9 +105,9 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
     First attempts to resolve from explicit lineage environment variables. If not
     found, constructs a connection string from standard PostgreSQL environment
     variables with sensible defaults: POSTGRES_HOST (default "postgres"),
-    POSTGRES_PORT (default 5432), POSTGRES_USER (default "phlo"),
-    POSTGRES_PASSWORD (default "phlo"), and POSTGRES_DB (default "phlo"). Returns
-    the PostgreSQL connection string, or None if resolution fails.
+    POSTGRES_PORT (default 5432), POSTGRES_USER (default "phlo") and POSTGRES_DB
+    (default "phlo"). POSTGRES_PASSWORD has no default: when it is unset this
+    raises MissingSecretError. Returns the PostgreSQL connection string.
 
     Example:
         >>> import os

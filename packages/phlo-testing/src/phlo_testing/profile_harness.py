@@ -1263,9 +1263,8 @@ QualityResultEventEmitter(
             "PHLO_TEST_MINIO_ACCESS_KEY",
             env_vars.get("MINIO_ROOT_USER", "minio"),
         )
-        minio_secret_key = os.environ.get(
-            "PHLO_TEST_MINIO_SECRET_KEY",
-            require_secret(env_vars.get("MINIO_ROOT_PASSWORD"), "MINIO_ROOT_PASSWORD"),
+        minio_secret_key = os.environ.get("PHLO_TEST_MINIO_SECRET_KEY") or require_secret(
+            env_vars.get("MINIO_ROOT_PASSWORD"), "MINIO_ROOT_PASSWORD"
         )
         env_updates = {
             "ICEBERG_S3_ENDPOINT": f"http://127.0.0.1:{self.ports.minio_api}",
