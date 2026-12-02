@@ -1654,6 +1654,10 @@ def test_operations_policy_grants_the_operator_service_account(tmp_path: Path) -
     assert '      type: "*"' in block
     assert '      id_pattern: "*"' in block
 
+    backup = policy.split("- policy_id: release-golden-path-lakehouse-backup", 1)[1]
+    assert "    action: lakehouse.*" in backup
+    assert "      type: lakehouse" in backup
+
 
 def test_ops_environment_resolves_dynamic_ports_and_journal_dir(
     tmp_path: Path, monkeypatch

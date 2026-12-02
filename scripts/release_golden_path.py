@@ -1396,7 +1396,7 @@ def release_golden_path_wap_check(context) -> dg.AssetCheckResult:
 
 
 def write_operations_policy(config: RunConfig) -> None:
-    """Grant the run's service principal the required operations actions."""
+    """Grant the run's service principal the operations and lakehouse backup actions."""
     authorization_dir = config.project_dir / ".phlo" / "authorization"
     roles_path = authorization_dir / "roles.yaml"
     if not roles_path.exists():
@@ -1424,6 +1424,15 @@ def write_operations_policy(config: RunConfig) -> None:
             "    action: operations.*\n"
             "    resource:\n"
             '      type: "*"\n'
+            '      id_pattern: "*"\n'
+            "  - policy_id: release-golden-path-lakehouse-backup\n"
+            "    effect: allow\n"
+            "    principal:\n"
+            "      roles:\n"
+            "        - operators\n"
+            "    action: lakehouse.*\n"
+            "    resource:\n"
+            "      type: lakehouse\n"
             '      id_pattern: "*"\n'
         )
 
