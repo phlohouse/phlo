@@ -717,12 +717,18 @@ def test_no_stale_support_phrases_in_manifest_or_docs() -> None:
             assert phrase not in text, f"stale phrase {phrase!r} found in {path.relative_to(ROOT)}"
 
 
-def test_production_ready_remains_false_and_no_gate_passed() -> None:
+# A gate passes only when the release golden path demonstrates it on every release.
+PASSED_GATES = {"upgrade_restore"}
+
+
+def test_production_ready_remains_false_until_every_gate_passed() -> None:
     """Alpha maturity and fail-closed gates must be preserved."""
     manifest = _manifest()
     assert manifest["current_release"]["production_ready"] is False
     assert manifest["current_release"]["maturity"] == "alpha"
-    assert not any(v == "passed" for v in manifest["gates"]["status"].values())
+    passed = {gate for gate, value in manifest["gates"]["status"].items() if value == "passed"}
+    assert passed == PASSED_GATES
+    assert passed != set(manifest["gates"]["status"])
 
 
 def _production_ready_manifest(version: str) -> dict[str, object]:

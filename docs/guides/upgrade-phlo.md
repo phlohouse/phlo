@@ -185,7 +185,7 @@ After a process crash, do not remove `.phlo/upgrade.lock` and retry blindly. Com
 
 ## Installed Observatory acceptance
 
-The exact-BOM runner requires `observatory_fresh_install` and `observatory_retained_upgrade` for both artifact and deployment evidence. The release build runs them on separate runners beside the core journey and merges the three evidence bundles before validating them. Missing candidate or previous BOMs, unavailable tooling, activation conflicts, private-mount access failures and unverified preview enforcement fail acceptance. Source tests, locally built packages, and synthetic driver pages cannot replace released-candidate qualification.
+The exact-BOM runner requires `observatory_fresh_install`, `observatory_retained_upgrade` and `lakehouse_upgrade_rollback` for both artifact and deployment evidence. The release build runs them on separate runners beside the core journey and merges the four evidence bundles before validating them. `lakehouse_upgrade_rollback` creates a project with the previous release, upgrades it to the candidate with `phlo upgrade plan` and `apply`, writes to it, then runs `phlo upgrade rollback` and checks that the previous packages, images and rows are back. Missing candidate or previous BOMs, unavailable tooling, activation conflicts, private-mount access failures and unverified preview enforcement fail acceptance. Source tests, locally built packages, and synthetic driver pages cannot replace released-candidate qualification.
 
 The runner accepts a separate immutable previous release BOM:
 

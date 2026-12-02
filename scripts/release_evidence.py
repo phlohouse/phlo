@@ -33,6 +33,7 @@ REQUIRED_DEMONSTRATIONS: tuple[tuple[str, str], ...] = (
     ("operator_installation", "Exact BOM artifact installation"),
     ("observatory_fresh_install", "Fresh installed Observatory journey"),
     ("observatory_retained_upgrade", "Retained-volume Observatory upgrade journey"),
+    ("lakehouse_upgrade_rollback", "In-place upgrade from the previous release and rollback"),
     ("project_scaffold", "Project scaffold from installed artifacts"),
     ("production_preflight", "Production readiness preflight"),
     ("negative_security", "Negative security enforcement"),

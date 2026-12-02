@@ -1,0 +1,68 @@
+"""The upgrade acceptance repacks candidate wheels without touching their code."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import importlib
+import sys
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+acceptance = importlib.import_module("release_upgrade_acceptance")
+
+DIGEST = "sha256:" + "a" * 64
+OTHER = "sha256:" + "b" * 64
+
+
+def _wheel(directory: Path) -> Path:
+    path = directory / "phlo_api-0.19.0-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w") as wheel:
+        wheel.writestr("phlo_api/__init__.py", "VERSION = '0.19.0'\n")
+        wheel.writestr(
+            "phlo_api/service.yaml",
+            "image: ghcr.io/phlohouse/phlo-api:0.19.0\n"
+            f"other: ghcr.io/phlohouse/phlo-observer:0.2.3@{OTHER}\n"
+            "third: postgres:18\n",
+        )
+        wheel.writestr(
+            "phlo_api-0.19.0.dist-info/METADATA",
+            "Metadata-Version: 2.4\nName: phlo-api\nVersion: 0.19.0\n\nVersion: 0.19.0 in text\n",
+        )
+        wheel.writestr("phlo_api-0.19.0.dist-info/RECORD", "stale\n")
+    return path
+
+
+def test_repack_sets_a_local_version_and_pins_first_party_images(tmp_path) -> None:
+    source = _wheel(tmp_path)
+    output = tmp_path / "out"
+    output.mkdir()
+
+    name, version, pinned = acceptance.repack_wheel(
+        source, output, {"ghcr.io/phlohouse/phlo-api": DIGEST}
+    )
+
+    assert (name, version, pinned) == ("phlo-api", "0.19.0+candidate", 1)
+    repacked = output / "phlo_api-0.19.0+candidate-py3-none-any.whl"
+    with zipfile.ZipFile(repacked) as wheel:
+        files = {name: wheel.read(name) for name in wheel.namelist()}
+    assert files["phlo_api/__init__.py"] == b"VERSION = '0.19.0'\n"
+    service = files["phlo_api/service.yaml"].decode()
+    assert f"ghcr.io/phlohouse/phlo-api:0.19.0@{DIGEST}" in service
+    assert f"phlo-observer:0.2.3@{OTHER}" in service
+    assert "postgres:18" in service
+    metadata = files["phlo_api-0.19.0+candidate.dist-info/METADATA"].decode()
+    assert "\nVersion: 0.19.0+candidate\n" in metadata
+    assert "Version: 0.19.0 in text" in metadata
+    record = files["phlo_api-0.19.0+candidate.dist-info/RECORD"].decode().splitlines()
+    for line in record:
+        path, digest, size = line.split(",")
+        if path.endswith("RECORD"):
+            continue
+        data = files[path]
+        expected = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+        assert digest == f"sha256={expected}" and int(size) == len(data)
+    assert not any(name.startswith("phlo_api-0.19.0.dist-info/") for name in files)
