@@ -16,6 +16,8 @@ files:
     dest: minio/Dockerfile
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["minio"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "true"
@@ -32,7 +34,8 @@ compose:
     traefik.http.services.minio-api.loadbalancer.server.port: "9000"
   environment:
     MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
-    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
+    # MinIO reads the root password from this Compose secret.
+    MINIO_ROOT_PASSWORD_FILE: /run/secrets/minio_root_password
     # Prometheus scrapes cluster metrics without credentials. Set jwt to
     # require a bearer token; metrics carry no object data.
     MINIO_PROMETHEUS_AUTH_TYPE: ${MINIO_PROMETHEUS_AUTH_TYPE:-public}
@@ -41,7 +44,6 @@ compose:
     # LDAP
     MINIO_IDENTITY_LDAP_SERVER_ADDR: ${MINIO_LDAP_SERVER:-}
     MINIO_IDENTITY_LDAP_LOOKUP_BIND_DN: ${MINIO_LDAP_BIND_DN:-}
-    MINIO_IDENTITY_LDAP_LOOKUP_BIND_PASSWORD: ${MINIO_LDAP_BIND_PASSWORD:-}
     MINIO_IDENTITY_LDAP_USER_DN_SEARCH_BASE_DN: ${MINIO_LDAP_USER_BASE_DN:-}
     MINIO_IDENTITY_LDAP_USER_DN_SEARCH_FILTER: ${MINIO_LDAP_USER_FILTER:-}
     # Encryption
@@ -53,9 +55,13 @@ compose:
     MINIO_OIDC_CONFIG_URL:
       MINIO_IDENTITY_OPENID_CONFIG_URL: ${MINIO_OIDC_CONFIG_URL}
       MINIO_IDENTITY_OPENID_CLIENT_ID: ${MINIO_OIDC_CLIENT_ID:-}
-      MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET:-}
       MINIO_IDENTITY_OPENID_CLAIM_NAME: ${MINIO_OIDC_CLAIM_NAME:-policy}
       MINIO_IDENTITY_OPENID_SCOPES: ${MINIO_OIDC_SCOPES:-openid}
+  secrets:
+    - source: minio_root_password
+      uid: "1001"
+      gid: "0"
+      mode: 0400
   command: ["server", "/bitnami/minio/data", "--console-address", ":9001"]
   ports:
     - "${MINIO_API_PORT:-10001}:9000"
@@ -67,6 +73,10 @@ compose:
     interval: 10s
     timeout: 5s
     retries: 10
+
+secrets:
+  minio_root_password:
+    environment: MINIO_ROOT_PASSWORD
 
 env_vars:
   MINIO_ROOT_USER:
@@ -133,3 +143,12 @@ env_vars:
   MINIO_AUDIT_ENDPOINT:
     default: ""
     description: "Webhook endpoint for audit logs"
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1001:0"
+  variables:
+    MINIO_IDENTITY_LDAP_LOOKUP_BIND_PASSWORD: ${MINIO_LDAP_BIND_PASSWORD:-}
+    # Unused unless MINIO_OIDC_CONFIG_URL enables OpenID.
+    MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET:-}

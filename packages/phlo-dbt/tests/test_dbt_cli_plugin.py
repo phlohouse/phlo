@@ -16,6 +16,7 @@ import pytest
 from click.testing import CliRunner
 
 import phlo_dbt.settings as dbt_settings
+from phlo.plugins.compose.secret_env import with_secret_env
 from phlo_dbt.cli_plugin import DbtCliPlugin, dbt_group
 
 
@@ -91,16 +92,21 @@ def test_dbt_run_uses_active_orchestrator_container_by_default(monkeypatch, tmp_
             "exec",
             "-T",
             "orchestrator",
-            "dbt",
-            "run",
-            "--project-dir",
-            "/app/workflows/transforms/dbt",
-            "--profiles-dir",
-            "/app/workflows/transforms/dbt/profiles",
-            "--target",
-            "dev",
-            "--select",
-            "dim_pokemon",
+            # Credentials live in the service's secret_env file, so load them first.
+            *with_secret_env(
+                [
+                    "dbt",
+                    "run",
+                    "--project-dir",
+                    "/app/workflows/transforms/dbt",
+                    "--profiles-dir",
+                    "/app/workflows/transforms/dbt/profiles",
+                    "--target",
+                    "dev",
+                    "--select",
+                    "dim_pokemon",
+                ]
+            ),
         ]
     ]
     assert imported_manifests == [project_dir / "target" / "manifest.json"]

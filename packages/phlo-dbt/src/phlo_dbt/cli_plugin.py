@@ -34,6 +34,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.plugins.base import cli_command_plugin_class
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.cli_publishing import publishing
@@ -155,12 +156,14 @@ def _run_dbt_in_container(
     worst_returncode = 0
     for project_dir in projects:
         profiles_dir = settings.dbt_profiles_path_for(project_dir)
-        cmd = [*compose_cmd, "exec", "-T", exec_service_name, "dbt", subcommand]
-        cmd.extend(["--project-dir", _container_path(project_dir, project_root=project_root)])
-        cmd.extend(["--profiles-dir", _container_path(profiles_dir, project_root=project_root)])
-        cmd.extend(["--target", target])
+        dbt_cmd = ["dbt", subcommand]
+        dbt_cmd.extend(["--project-dir", _container_path(project_dir, project_root=project_root)])
+        dbt_cmd.extend(["--profiles-dir", _container_path(profiles_dir, project_root=project_root)])
+        dbt_cmd.extend(["--target", target])
         if select_expr is not None:
-            cmd.extend(["--select", select_expr])
+            dbt_cmd.extend(["--select", select_expr])
+        # Credentials live in the service's secret_env file, not its environment.
+        cmd = [*compose_cmd, "exec", "-T", exec_service_name, *with_secret_env(dbt_cmd)]
 
         click.echo(f"Running dbt {subcommand} in {exec_service_name} at {project_dir}...")
         logger.debug(

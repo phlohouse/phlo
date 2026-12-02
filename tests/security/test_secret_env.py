@@ -1,0 +1,266 @@
+"""Credentials reach service processes from files, not container configuration."""
+
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import cast
+
+import pytest
+import yaml
+
+from phlo.plugins.compose import secret_env
+from phlo.plugins.compose.generator import ComposeGenerator
+from phlo.plugins.compose.secret_env import (
+    PROJECT_SECRETS_PATH,
+    SECRET_ENV_PATH,
+    apply_secret_env,
+    declares_secret_env,
+    with_secret_env,
+)
+from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# The notebook kernel host runs on a read-only root filesystem, where Compose
+# can mount only host files. Its entrypoint moves the token into a root-only
+# file and drops it from the environment before any kernel starts.
+_ENVIRONMENT_EXCEPTIONS = {("phlo-notebook-kernels", "PHLO_NOTEBOOK_GATEWAY_TOKEN")}
+# Names that look secret but hold a path, a flag or a public identifier.
+_NOT_SECRET = re.compile(
+    r"_FILE$|_FILES$|_FILE_PATH$|_ISSUER$|_KEY_ID$|PASS_ACCESS_TOKEN$|_ENABLED$"
+)
+_SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL|_PWD$|PRIVATE_KEY")
+
+
+def _run_loader(script: str, tmp_path: Path, project: str | None, service: str | None):
+    """Run a loader script against temporary files instead of /run/secrets."""
+    project_file, service_file = tmp_path / "project.env", tmp_path / "service.env"
+    if project is not None:
+        project_file.write_text(project)
+    if service is not None:
+        service_file.write_text(service)
+    script = script.replace(PROJECT_SECRETS_PATH, str(project_file)).replace(
+        SECRET_ENV_PATH, str(service_file)
+    )
+    return subprocess.run(
+        ["/bin/sh", "-c", script, "phlo-secret-env", "env"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+
+
+def _environment(output: str) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+
+
+def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) -> None:
+    result = _run_loader(
+        secret_env._LOADER_SCRIPT,
+        tmp_path,
+        project="# comment\nexport QUOTED='a b'\nDOUBLE=\"x\"\nSHARED=project\n",
+        service="RAW=$HOME`id`;'\"=x\nSHARED=service\nnessie.catalog.secrets.key.secret=s3c\n",
+    )
+    assert result.returncode == 0, result.stderr
+    environment = _environment(result.stdout)
+    assert environment["QUOTED"] == "a b"
+    assert environment["DOUBLE"] == "x"
+    assert environment["RAW"] == "$HOME`id`;'\"=x"
+    assert environment["SHARED"] == "service"
+    # Property-style names cannot be exported by a shell; they go through env.
+    assert environment["nessie.catalog.secrets.key.secret"] == "s3c"
+
+
+def test_entrypoint_loader_fails_closed_without_its_file(tmp_path) -> None:
+    result = _run_loader(secret_env._LOADER_SCRIPT, tmp_path, project=None, service=None)
+    assert result.returncode == 1
+    assert "cannot read" in result.stderr
+
+
+def test_exec_loader_runs_commands_in_services_without_a_file(tmp_path) -> None:
+    result = _run_loader(secret_env._EXEC_SCRIPT, tmp_path, project=None, service=None)
+    assert result.returncode == 0, result.stderr
+    wrapped = with_secret_env(["dbt", "run"])
+    assert wrapped[:2] == ["/bin/sh", "-c"] and wrapped[-2:] == ["dbt", "run"]
+
+
+def test_apply_secret_env_wraps_the_entrypoint_and_mounts_an_owned_file() -> None:
+    config = {
+        "entrypoint": ["/entrypoint.sh"],
+        "command": "serve --port 1",
+        "user": "1000:1001",
+        "environment": {"PLAIN": "1", "API_TOKEN": "from-override"},
+    }
+    name, definition = apply_secret_env(
+        "svc",
+        {"user": "7:7", "variables": {"API_TOKEN": "${API_TOKEN:?x}", "DB_URL": "pg://u:${P}@db"}},
+        config,
+    )
+
+    assert name == "svc-secret-env"
+    assert config["entrypoint"][:2] == ["/bin/sh", "-c"]
+    assert config["entrypoint"][3:] == ["phlo-secret-env", "/entrypoint.sh"]
+    # Compose interpolates the entrypoint, so the script's own `$` is escaped.
+    assert "$$" in config["entrypoint"][2]
+    assert config["command"] == ["serve", "--port", "1"]
+    # A value set elsewhere in the config still wins, but moves into the file.
+    assert config["environment"] == {"PLAIN": "1"}
+    assert definition["content"] == "API_TOKEN=from-override\nDB_URL=pg://u:${P}@db\n"
+    # Compose creates the file as the service's user, so that user owns it.
+    assert config["configs"] == [
+        {"source": name, "target": SECRET_ENV_PATH, "uid": "1000", "gid": "1001", "mode": 0o400}
+    ]
+    assert declares_secret_env(config)
+
+
+@pytest.mark.parametrize(
+    ("declaration", "config", "message"),
+    [
+        ({"variables": {"A": "1"}}, {}, "explicit compose.entrypoint"),
+        ({"variables": {}}, {"entrypoint": ["x"]}, "non-empty mapping"),
+        ({"variables": {"A": "1\n2"}}, {"entrypoint": ["x"]}, "one-line string"),
+        ({"variables": {"A B": "1"}}, {"entrypoint": ["x"]}, "one-line string"),
+        ({"user": "app", "variables": {"A": "1"}}, {"entrypoint": ["x"]}, "numeric uid"),
+    ],
+)
+def test_apply_secret_env_rejects_unusable_declarations(declaration, config, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        apply_secret_env("svc", declaration, config)
+
+
+class _Discovery:
+    def resolve_dependencies(self, services):
+        return services
+
+
+def _dev_service(**kwargs) -> ServiceDefinition:
+    return ServiceDefinition(
+        name="dagster",
+        description="dagster",
+        category="orchestration",
+        default=True,
+        phlo_dev=True,
+        **kwargs,
+    )
+
+
+def test_phlo_dev_services_get_project_secrets_as_a_file(tmp_path) -> None:
+    (tmp_path / ".gitignore").write_text("# Phlo shared layout v1\n")
+    service = _dev_service(
+        compose={"entrypoint": ["/entrypoint.sh"]},
+        secret_env={"variables": {"POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?x}"}},
+    )
+    generator = ComposeGenerator(cast(ServiceDiscovery, _Discovery()))
+    rendered = yaml.safe_load(generator.generate_compose([service], tmp_path))
+
+    dagster = rendered["services"]["dagster"]
+    assert dagster["env_file"] == ["overrides/.env"]
+    assert {"source": "phlo-project-secrets", "target": PROJECT_SECRETS_PATH} in dagster["secrets"]
+    assert rendered["secrets"]["phlo-project-secrets"] == {"file": "secrets/.env"}
+    assert "POSTGRES_PASSWORD" not in dagster.get("environment", {})
+
+
+def test_phlo_dev_services_must_declare_secret_env(tmp_path) -> None:
+    generator = ComposeGenerator(cast(ServiceDiscovery, _Discovery()))
+    with pytest.raises(ValueError, match="must declare secret_env"):
+        generator.generate_compose([_dev_service(compose={})], tmp_path)
+
+
+def test_services_cannot_redefine_a_shared_secret(tmp_path) -> None:
+    services = [
+        ServiceDefinition(
+            name=name,
+            description=name,
+            category="core",
+            default=True,
+            compose={},
+            secrets={"shared": {"environment": variable}},
+        )
+        for name, variable in (("a", "ONE"), ("b", "TWO"))
+    ]
+    generator = ComposeGenerator(cast(ServiceDiscovery, _Discovery()))
+    with pytest.raises(ValueError, match="conflicting secret definition: shared"):
+        generator.generate_compose(services, tmp_path)
+
+
+def _secret_variables(definitions) -> set[str]:
+    return {
+        name
+        for definition in definitions
+        for name, config in definition.env_vars.items()
+        if config.get("secret")
+    }
+
+
+@pytest.mark.parametrize("profile", ["development", "production"])
+def test_no_bundled_service_puts_credentials_in_its_environment(tmp_path, profile) -> None:
+    discovery = ServiceDiscovery()
+    definitions = list(discovery.discover().values())
+    secret_names = _secret_variables(definitions)
+    reference = re.compile(r"\$\{(" + "|".join(sorted(secret_names)) + r")[:}?-]")
+    # Switch on every conditional block so optional credentials are checked too.
+    triggers = {
+        str(trigger): "enabled"
+        for definition in definitions
+        for trigger in (definition.compose.get("conditional_environment") or {})
+    }
+    rendered = yaml.safe_load(
+        ComposeGenerator(discovery).generate_compose(
+            definitions, tmp_path, deployment_profile=profile, env_values=triggers
+        )
+    )
+
+    leaks = []
+    for service_name, service in rendered["services"].items():
+        for name, value in (service.get("environment") or {}).items():
+            if (service_name, name) in _ENVIRONMENT_EXCEPTIONS:
+                continue
+            secret_named = _SECRET_NAME.search(name) and not _NOT_SECRET.search(name)
+            if secret_named or reference.search(str(value)):
+                leaks.append(f"{service_name}: {name}")
+    assert not leaks, leaks
+
+
+def test_wrapped_services_do_not_read_credentials_from_the_environment_later(
+    tmp_path,
+) -> None:
+    # Healthchecks and `docker exec` see only the container configuration, so
+    # they must not expect a secret_env variable in their environment.
+    discovery = ServiceDiscovery()
+    definitions = list(discovery.discover().values())
+    rendered = yaml.safe_load(ComposeGenerator(discovery).generate_compose(definitions, tmp_path))
+
+    problems = []
+    for definition in definitions:
+        if not definition.secret_env:
+            continue
+        healthcheck = str(rendered["services"][definition.name].get("healthcheck", ""))
+        for name in definition.secret_env["variables"]:
+            if re.search(rf"\$\$\{{?{re.escape(name)}\b", healthcheck):
+                problems.append(f"{definition.name}: healthcheck reads {name}")
+    assert not problems, problems
+
+
+def test_services_with_files_recreate_when_credentials_change(tmp_path, monkeypatch) -> None:
+    from phlo.infrastructure.container_backend import _export_secrets_revision
+
+    discovery = ServiceDiscovery()
+    rendered = yaml.safe_load(
+        ComposeGenerator(discovery).generate_compose([discovery.get_service("postgres")], tmp_path)
+    )
+    label = rendered["services"]["postgres"]["labels"]["phlo.secrets-revision"]
+    assert label == "${PHLO_SECRETS_REVISION:-}"
+
+    # setenv first so monkeypatch restores the variable afterwards.
+    monkeypatch.setenv("PHLO_SECRETS_REVISION", "")
+    secrets = tmp_path / "secrets.env"
+    secrets.write_text("POSTGRES_PASSWORD=one\n")
+    _export_secrets_revision([secrets])
+    first = os.environ["PHLO_SECRETS_REVISION"]
+    secrets.write_text("POSTGRES_PASSWORD=two\n")
+    _export_secrets_revision([secrets])
+    second = os.environ["PHLO_SECRETS_REVISION"]
+    assert first != second
+    assert "one" not in first and "two" not in second

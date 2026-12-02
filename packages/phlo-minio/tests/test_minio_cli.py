@@ -48,7 +48,7 @@ def test_minio_commands_run_mc(monkeypatch, args, expected_mc, stdout) -> None:
         assert cmd[-4:-1] == ["minio", "/bin/sh", "-c"]
         assert (
             cmd[-1] == 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" '
-            '"$MINIO_ROOT_PASSWORD" >/dev/null && ' + expected_mc
+            '"$(cat /run/secrets/minio_root_password)" >/dev/null && ' + expected_mc
         )
         return CompletedProcess(cmd, 0, stdout=stdout, stderr="")
 
@@ -113,7 +113,7 @@ def test_minio_shell_passthrough(monkeypatch) -> None:
             "/bin/sh",
             "-c",
             'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" '
-            '"$MINIO_ROOT_PASSWORD" >/dev/null && mc cp local/a.txt local/bucket/a.txt',
+            '"$(cat /run/secrets/minio_root_password)" >/dev/null && mc cp local/a.txt local/bucket/a.txt',
         ]
     ]
 

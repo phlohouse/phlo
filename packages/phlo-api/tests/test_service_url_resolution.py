@@ -146,7 +146,9 @@ def test_api_profile_uses_the_shared_run_evidence_store() -> None:
     )
 
     assert service["profile"] == "api"
-    evidence_db_url = service["compose"]["environment"]["PHLO_RUN_EVIDENCE_DB_URL"]
+    # The DSN carries the password, so it travels in the secret_env file.
+    assert "PHLO_RUN_EVIDENCE_DB_URL" not in service["compose"]["environment"]
+    evidence_db_url = service["secret_env"]["variables"]["PHLO_RUN_EVIDENCE_DB_URL"]
     assert evidence_db_url.startswith("postgresql://")
     assert "@postgres:5432/" in evidence_db_url
     assert "postgres" in service["depends_on"]
@@ -182,9 +184,9 @@ def test_non_dev_api_profile_compose_is_reachable_without_dev_mounts(tmp_path) -
         assert build["args"].get(arg) == f"${{{arg}:-}}"
 
     assert "127.0.0.1:${PHLO_API_PORT:-4000}:4000" in service["ports"]
-    assert service["environment"]["PHLO_RUN_EVIDENCE_DB_URL"].endswith(
-        "@postgres:5432/${POSTGRES_DB:-phlo}"
-    )
+    assert "PHLO_RUN_EVIDENCE_DB_URL" not in service["environment"]
+    secret_file = compose["configs"]["phlo-api-secret-env"]["content"]
+    assert "@postgres:5432/${POSTGRES_DB:-phlo}\n" in secret_file
     assert "postgres" in service["depends_on"]
     assert "PHLO_DEV_MODE" not in service["environment"]
     volumes = service["volumes"]

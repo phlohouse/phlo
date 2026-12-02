@@ -10,6 +10,8 @@ depends_on:
   - minio
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "true"
@@ -18,14 +20,12 @@ compose:
   environment:
     QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}
     QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:-phlo}
-    QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     POLARIS_PERSISTENCE_TYPE: relational-jdbc
     POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
     POLARIS_REALM_CONTEXT_REALMS: POLARIS
     JAVA_OPTS_APPEND: "-Djava.security.egd=file:/dev/urandom"
     AWS_REGION: ${ICEBERG_S3_REGION:-us-east-1}
     AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-minio}
-    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
   ports:
     - "${POLARIS_PORT:-10018}:8181"
   healthcheck:
@@ -63,3 +63,11 @@ hooks:
       timeout_seconds: 120
 
 files:
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "10000:10001"
+  variables:
+    QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}

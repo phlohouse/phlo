@@ -30,6 +30,40 @@ chmod 600 .phlo/secrets/.env
 ```
 
 The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or a tracked file.
+
+### How credentials reach the containers
+
+`phlo services init` generates every credential the stack needs into
+`.phlo/secrets/.env`. The generated Compose file never puts those values in a
+service's `environment`, so `docker inspect` and `docker compose config
+--no-interpolate` do not show them:
+
+- Postgres and MinIO read their passwords from Compose secrets through their
+  images' own `*_FILE` variables. PostgREST reads its database URI from a file
+  and oauth2-proxy reads its client and cookie secrets from files.
+- Trino reads the object-store keys from an AWS credentials file.
+- Every other service that needs a credential declares it under `secret_env`.
+  Compose copies those variables into a file only the service's user can read,
+  and a small wrapper exports them just before the image's own entrypoint runs.
+  The values then exist only in that process's environment.
+- Dagster and the Phlo API run project code, so they also receive the whole
+  `.phlo/secrets/.env` as a mounted file, read by the same wrapper. A source
+  credential such as `GITHUB_TOKEN` reaches workflows without extra steps.
+
+Commands that Phlo runs inside a container, such as `phlo services exec`, the
+dbt commands and `phlo services preflight`, load the same credentials first.
+A plain `docker exec` does not, so prefer `phlo services exec`.
+
+After upgrading Phlo, run `phlo services init --force` and then
+`phlo services start` to regenerate the Compose file and recreate the
+containers. Existing credentials in `.phlo/secrets/.env` are kept. When you
+change a credential, run `phlo services start` again so Compose recreates the
+affected containers with the new value.
+
+The notebook kernel host is the one exception: its root filesystem is
+read-only, so Compose cannot copy a file into it. It receives
+`PHLO_NOTEBOOK_GATEWAY_TOKEN` in its environment and its entrypoint moves the
+token into a root-only file before any kernel starts.
 Legacy Dagster `.phlo/.env` and `.phlo/.env.local` attachments were removed in 0.19.0.
 Generating services for a project that still has either file fails and names the migration.
 Run `phlo services migrate --dry-run` to preview the move, then run
@@ -187,10 +221,12 @@ Phlo records request-time authentication and authorisation evidence for its gove
 
 ```bash
 stat -c '%a' .phlo/secrets/.env
+docker inspect "$(docker compose -p <project> ps -q postgres)" --format '{{json .Config.Env}}'
 phlo authz verify
 ```
 
-The file mode is `600`, and verification reports whether backend state matches the desired policy.
+The file mode is `600`, the container environment lists `POSTGRES_PASSWORD_FILE`
+but no password, and verification reports whether backend state matches the desired policy.
 
 ## Related
 

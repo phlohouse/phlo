@@ -29,6 +29,7 @@ from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import with_secret_env
 from phlo_dbt.runtime_config import ensure_dbt_profile
 from phlo_dbt.settings import get_settings
 
@@ -117,9 +118,13 @@ def compile_dbt() -> int:
                     "docker",
                     "exec",
                     container_name,
-                    "bash",
-                    "-c",
-                    f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
+                    *with_secret_env(
+                        [
+                            "bash",
+                            "-c",
+                            f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
+                        ]
+                    ),
                 ],
                 timeout_seconds=60,
                 check=False,
@@ -139,9 +144,13 @@ def compile_dbt() -> int:
                     "docker",
                     "exec",
                     container_name,
-                    "bash",
-                    "-c",
-                    f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
+                    *with_secret_env(
+                        [
+                            "bash",
+                            "-c",
+                            f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
+                        ]
+                    ),
                 ],
                 timeout_seconds=120,
                 check=False,

@@ -7,6 +7,7 @@ config; an unsupported choice is an error, never a fallback.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -23,6 +24,7 @@ import click
 from phlo.config.layout import env_defaults_path, project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.infrastructure.utils import parse_env_file
+from phlo.plugins.compose.secret_env import SECRETS_REVISION_VARIABLE
 from phlo.security.mode import requires_http_authorization
 
 BackendName = Literal["docker", "podman", "auto"]
@@ -191,7 +193,27 @@ def _compose_base_cmd(
         cmd.extend(["--env-file", str(extra_env)])
     for profile in profiles:
         cmd.extend(["--profile", profile])
+    _export_secrets_revision(env_files)
     return cmd
+
+
+def _export_secrets_revision(env_files: list[Path]) -> None:
+    """Expose a digest of the project's environment files to Compose.
+
+    Compose copies secret and config files into a container only when it
+    creates the container, and a changed value alone does not recreate it.
+    Services that receive files carry this digest in a label, so `phlo services
+    start` recreates them after a credential changes. The digest reveals nothing
+    about the values.
+    """
+    digest = hashlib.sha256()
+    for path in env_files:
+        digest.update(path.name.encode())
+        try:
+            digest.update(path.read_bytes())
+        except OSError:
+            continue
+    os.environ[SECRETS_REVISION_VARIABLE] = digest.hexdigest()[:16]
 
 
 def _parse_docker_labels(labels: str) -> dict[str, str]:

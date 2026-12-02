@@ -9,11 +9,12 @@ depends_on:
   - postgres
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/usr/bin/pgweb", "--bind=0.0.0.0", "--listen=8081"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
   environment:
-    DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=disable
   ports:
     - "${PGWEB_PORT:-8081}:8081"
 
@@ -21,3 +22,10 @@ env_vars:
   PGWEB_PORT:
     default: 8081
     description: pgweb UI port
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1000:1000"
+  variables:
+    DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=disable

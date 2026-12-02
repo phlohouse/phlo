@@ -76,6 +76,34 @@ class MyDbYamlServicePlugin(PackageYamlServicePlugin):
 
 The base class loads `service.yaml` from the subclass's top-level package, so the rendered service remains versioned with the plugin package.
 
+### Pass credentials without exposing them
+
+Do not put a credential in `compose.environment`: Docker stores it in the
+container configuration, where `docker inspect` shows it. Declare the variable
+as `secret: true` under `env_vars` so `phlo services init` generates it, then
+deliver it in one of these ways:
+
+- If the image reads a `*_FILE` variable or a configuration file, declare a
+  top-level `secrets` entry such as `my_password: {environment: MY_PASSWORD}`
+  and mount it under `compose.secrets`.
+- Otherwise declare `secret_env`. Phlo wraps the image's entrypoint so the
+  variables are exported from a file only the service's user can read:
+
+```yaml
+compose:
+  # The image's own entrypoint and command must be explicit.
+  entrypoint: ["/docker-entrypoint.sh"]
+  command: ["serve"]
+
+secret_env:
+  user: "1000:1000"        # the image's runtime user, unless compose.user is set
+  variables:
+    DATABASE_URL: postgresql://phlo:${POSTGRES_PASSWORD:?Run phlo services init}@postgres:5432/phlo
+```
+
+The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must
+not read these variables from its environment.
+
 ## 4. Install and inspect discovery
 
 ```bash

@@ -10,13 +10,14 @@ depends_on:
   - postgres
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/bin/postgres_exporter"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "postgres-exporter:9187"
     phlo.metrics.path: "/metrics"
   environment:
-    DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate credentials}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=disable
   ports:
     - "${POSTGRES_EXPORTER_PORT:-9187}:9187"
   healthcheck:
@@ -37,3 +38,10 @@ env_vars:
   POSTGRES_EXPORTER_PORT:
     default: 9187
     description: Postgres exporter metrics port
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "65534:65534"
+  variables:
+    DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate credentials}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=disable

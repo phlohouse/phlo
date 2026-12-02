@@ -36,6 +36,11 @@ if [ "$(id -u)" = 0 ]; then
     # Leave all other catalog files and their permissions unchanged.
     chown trino /etc/trino/catalog
     chmod u+rwx,g+rwx,o-w /etc/trino/catalog
+    # Compose copies the object-store credentials owned by the service user (root
+    # here), so hand them to Trino's user before dropping privileges.
+    if [ -f /run/secrets/trino-s3-credentials ]; then
+        chown trino:trino /run/secrets/trino-s3-credentials
+    fi
     exec chroot --skip-chdir --userspec=trino:trino --groups=trino / "$@"
 fi
 

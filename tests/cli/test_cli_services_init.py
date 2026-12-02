@@ -27,6 +27,10 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 from tests.support import FakeDiscovery, _service
 
+# phlo_dev services must deliver credentials through secret_env.
+_PHLO_DEV_COMPOSE = {"entrypoint": ["/entrypoint.sh"]}
+_PHLO_DEV_SECRET_ENV = {"variables": {"PHLO_TEST_SECRET": "${PHLO_TEST_SECRET:-}"}}
+
 
 def test_production_credentials_reject_defaults_and_require_safe_usernames() -> None:
     from phlo.cli.commands.services.init import _validate_production_credentials
@@ -63,7 +67,6 @@ def test_production_credentials_allow_generated_passwords_and_safe_usernames() -
             {
                 "MINIO_IDENTITY_OPENID_CONFIG_URL": "${MINIO_OIDC_CONFIG_URL}",
                 "MINIO_IDENTITY_OPENID_CLIENT_ID": "${MINIO_OIDC_CLIENT_ID:-}",
-                "MINIO_IDENTITY_OPENID_CLIENT_SECRET": "${MINIO_OIDC_CLIENT_SECRET:-}",
                 "MINIO_IDENTITY_OPENID_CLAIM_NAME": "${MINIO_OIDC_CLAIM_NAME:-policy}",
                 "MINIO_IDENTITY_OPENID_SCOPES": "${MINIO_OIDC_SCOPES:-openid}",
             },
@@ -87,6 +90,11 @@ def test_minio_compose_only_includes_openid_settings_with_a_discovery_url(
     assert {
         key: value for key, value in environment.items() if key.startswith("MINIO_IDENTITY_OPENID_")
     } == expected_openid
+    # The client secret always travels in the secret_env file, unused without a URL.
+    assert (
+        "MINIO_IDENTITY_OPENID_CLIENT_SECRET=${MINIO_OIDC_CLIENT_SECRET:-}\n"
+        in (rendered["configs"]["minio-secret-env"]["content"])
+    )
 
 
 @pytest.mark.parametrize("quoted_empty", ('""', "''"))
@@ -449,7 +457,8 @@ def test_compose_generator_injects_phlo_dev_mounts(tmp_path) -> None:
         category="orchestration",
         default=True,
         phlo_dev=True,
-        compose={},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
     )
     generator = ComposeGenerator(cast(ServiceDiscovery, MinimalFakeDiscovery()))
     compose = yaml.safe_load(
@@ -473,14 +482,20 @@ def test_compose_generator_attaches_only_shared_env_files_to_phlo_services(tmp_p
         category="orchestration",
         default=True,
         phlo_dev=True,
-        compose={},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
     )
     (tmp_path / ".gitignore").write_text("# Phlo shared layout v1\n")
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
 
     compose = yaml.safe_load(generator.generate_compose(services=[service], output_dir=tmp_path))
 
-    assert compose["services"]["dagster"]["env_file"] == ["overrides/.env", "secrets/.env"]
+    dagster = compose["services"]["dagster"]
+    assert dagster["env_file"] == ["overrides/.env"]
+    assert dagster["secrets"] == [
+        {"source": "phlo-project-secrets", "target": "/run/secrets/phlo-project-secrets.env"}
+    ]
+    assert compose["secrets"]["phlo-project-secrets"] == {"file": "secrets/.env"}
     (tmp_path / ".env.local").write_text("PHLO_SOURCE_MODE=fake\n")
     with pytest.raises(ValueError, match=r"\(\.env\.local\) were removed.*phlo services migrate"):
         generator.generate_compose(services=[service], output_dir=tmp_path)
@@ -496,7 +511,8 @@ def test_compose_generator_dev_mode_builds_phlo_services_from_source(tmp_path) -
         phlo_dev=True,
         image="ghcr.io/phlohouse/phlo-dagster:0.6.0",
         build={"context": ".", "dockerfile": "dagster/Dockerfile"},
-        compose={},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
     )
 
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
@@ -603,7 +619,8 @@ def test_compose_generator_runs_phlo_api_as_host_user_on_linux(
         default=False,
         phlo_dev=True,
         image="ghcr.io/phlohouse/phlo-api:0.14.0",
-        compose={},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
     )
 
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
@@ -861,7 +878,8 @@ def test_compose_generator_rejects_dev_options_for_production_profile(
         category="orchestration",
         default=True,
         phlo_dev=True,
-        compose={},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
     )
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
 
@@ -1185,11 +1203,14 @@ def test_service_credentials_have_no_manifest_defaults_and_survive_regeneration(
         assert "default" not in service.env_vars[name]
 
     compose = ComposeGenerator(discovery).generate_compose([service], output_dir=tmp_path)
-    environment = yaml.safe_load(compose)["services"][service_name]["environment"]
-    expressions = "\n".join(str(value) for value in environment.values())
+    rendered = yaml.safe_load(compose)
+    environment = rendered["services"][service_name]["environment"]
+    # Credentials travel in the service's secret_env file, never its environment.
+    secret_file = rendered["configs"][f"{service_name}-secret-env"]["content"]
     for name in required_secrets:
-        assert f"${{{name}:?" in expressions
-        assert f"${{{name}:-" not in expressions
+        assert f"${{{name}:?" in secret_file
+        assert f"${{{name}:-" not in secret_file
+        assert not any(name in str(value) for value in environment.values())
 
     secrets_path = tmp_path / ".env.local"
     secrets_path.write_text(generate_env_local(services))

@@ -23,6 +23,12 @@ from phlo.plugins.compose.env import (
 from phlo.plugins.compose.env import (
     generate_env_local as _generate_env_local,
 )
+from phlo.plugins.compose.secret_env import (
+    PROJECT_SECRETS_NAME,
+    PROJECT_SECRETS_PATH,
+    apply_secret_env,
+    label_secrets_revision,
+)
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
@@ -55,6 +61,43 @@ def _loopback_port(port: str) -> str:
     if separators == 1:
         return f"127.0.0.1:{port}"
     return port
+
+
+def _collect_top_level(compose: dict[str, Any], service: ServiceDefinition) -> None:
+    """Merge a service's top-level networks, secrets and configs into the stack."""
+    for key, declared in (
+        ("networks", service.networks),
+        ("secrets", service.secrets),
+        ("configs", service.configs),
+    ):
+        for name, definition in declared.items():
+            collected = compose.setdefault(key, {})
+            if name in collected and collected[name] != definition:
+                raise ValueError(f"conflicting {key[:-1]} definition: {name}")
+            collected[name] = definition
+
+
+def _apply_credential_files(
+    compose: dict[str, Any], service: ServiceDefinition, output_dir: Path
+) -> None:
+    """Deliver the service's credentials as files rather than Compose environment."""
+    if service.phlo_dev and not service.secret_env:
+        raise ValueError(
+            f"{service.name}: phlo_dev services must declare secret_env "
+            "so project secrets reach the process without Compose environment"
+        )
+    service_config = compose["services"][service.name]
+    if any(
+        isinstance(item, dict) and item.get("source") == PROJECT_SECRETS_NAME
+        for item in service_config.get("secrets", [])
+    ):
+        compose.setdefault("secrets", {})[PROJECT_SECRETS_NAME] = {
+            "file": env_secrets_path(output_dir).relative_to(output_dir).as_posix()
+        }
+    if service.secret_env:
+        name, definition = apply_secret_env(service.name, service.secret_env, service_config)
+        compose.setdefault("configs", {})[name] = definition
+    label_secrets_revision(service_config)
 
 
 class ComposeGenerator:
@@ -113,11 +156,7 @@ class ComposeGenerator:
         compose: dict[str, Any] = {"services": {}}
 
         for service in sorted_services:
-            for name, network in service.networks.items():
-                networks = compose.setdefault("networks", {})
-                if name in networks and networks[name] != network:
-                    raise ValueError(f"conflicting network definition: {name}")
-                networks[name] = network
+            _collect_top_level(compose, service)
             # Get user override for this service (if any)
             service_override = user_overrides.get(service.name, {})
 
@@ -130,6 +169,7 @@ class ComposeGenerator:
                 user_override=service_override,
                 env_values=env_values,
             )
+            _apply_credential_files(compose, service, output_dir)
             if not publish_all_interfaces and "ports" in compose["services"][service.name]:
                 config = compose["services"][service.name]
                 config["ports"] = [_loopback_port(port) for port in config["ports"]]
@@ -412,7 +452,8 @@ class ComposeGenerator:
             del config["volumes"]
 
     def _apply_project_env_files(self, config: dict[str, Any], output_dir: Path) -> None:
-        # Add env_file for phlo_dev services to pick up project secrets (e.g., GITHUB_TOKEN)
+        # phlo_dev services run project code, so they get the project's defaults
+        # and every project secret (e.g., GITHUB_TOKEN).
         # Path is relative to .phlo/ directory where docker-compose.yml lives
         # Legacy .phlo/.env and .phlo/.env.local attachments were removed in 0.19.0.
         env_paths = (env_defaults_path(output_dir), env_secrets_path(output_dir))
@@ -423,13 +464,16 @@ class ComposeGenerator:
                 "run phlo services migrate to move defaults to .phlo/overrides/.env "
                 "and secrets to .phlo/secrets/.env."
             )
-        config["env_file"] = [
-            path.relative_to(output_dir).as_posix()
-            for path in env_paths
-            if path.parent != output_dir
-        ]
-        if not config["env_file"]:
-            del config["env_file"]
+        defaults_path, secrets_path = env_paths
+        if defaults_path.parent != output_dir:
+            config["env_file"] = [defaults_path.relative_to(output_dir).as_posix()]
+        if secrets_path.parent != output_dir:
+            # Project secrets reach the container as a mounted file, not as
+            # Compose environment, so `docker inspect` does not show them. The
+            # service's secret_env wrapper exports them into its process.
+            config.setdefault("secrets", []).append(
+                {"source": PROJECT_SECRETS_NAME, "target": PROJECT_SECRETS_PATH}
+            )
 
     def _apply_host_identity(self, config: dict[str, Any], service: ServiceDefinition) -> None:
         if service.name in {"dagster", "dagster-daemon", "dagster-code"}:

@@ -9,6 +9,10 @@ depends_on:
   - postgres
 
 compose:
+  # The image's own command, explicit so the secret_env wrapper can run it.
+  command: ["autosetup"]
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/etc/temporal/entrypoint.sh"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
@@ -16,7 +20,6 @@ compose:
     DB: postgresql
     DB_PORT: "5432"
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
-    POSTGRES_PWD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     POSTGRES_SEEDS: postgres
   ports:
     - "${AIRBYTE_TEMPORAL_PORT:-7233}:7233"
@@ -33,3 +36,10 @@ env_vars:
     description: Temporal frontend gRPC host port (Airbyte server dials airbyte-temporal:7233)
 
 files:
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1000:1000"
+  variables:
+    POSTGRES_PWD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
