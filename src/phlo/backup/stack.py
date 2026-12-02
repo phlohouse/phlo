@@ -157,6 +157,10 @@ class ComposeStack:
             self._model = parse_model(json.loads(raw))
         return self._model
 
+    def reload(self) -> None:
+        """Forget the cached model so the next read sees changed files."""
+        self._model = None
+
     def running_services(self) -> list[str]:
         """Return the services with a running container in this project."""
         raw = self.run(

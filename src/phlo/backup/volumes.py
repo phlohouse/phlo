@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
 
@@ -58,11 +59,11 @@ def _digest(stack: ComposeStack, name: str, image: str) -> tuple[str, int]:
     return output[0], int(output[1])
 
 
-def backup(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, object]:
+def backup(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, Any]:
     """Archive every copied volume into ``destination``; return the evidence."""
     destination.mkdir(parents=True, exist_ok=True)
     image = helper_image(stack)
-    records: dict[str, dict[str, object]] = {}
+    records: dict[str, dict[str, Any]] = {}
     for key, name in volumes_to_copy(stack).items():
         if not stack.volume_exists(name):
             records[key] = {"name": name, "present": False}
@@ -83,13 +84,13 @@ def backup(stack: ComposeStack, destination: Path, progress: Progress) -> dict[s
 
 
 def restore(
-    stack: ComposeStack, source: Path, evidence: dict[str, object], progress: Progress
-) -> dict[str, object]:
+    stack: ComposeStack, source: Path, evidence: dict[str, Any], progress: Progress
+) -> dict[str, Any]:
     """Replace each volume's contents with its archive; return restored digests."""
     image = helper_image(stack)
     current = stack.model().volumes
-    restored: dict[str, dict[str, object]] = {}
-    for key, record in sorted(dict(evidence.get("volumes") or {}).items()):  # type: ignore[call-overload]
+    restored: dict[str, dict[str, Any]] = {}
+    for key, record in sorted(dict(evidence.get("volumes") or {}).items()):
         name = current.get(key, str(record["name"]))
         if not record.get("present"):
             if stack.volume_exists(name):
@@ -107,11 +108,11 @@ def restore(
     return {"volumes": restored}
 
 
-def reconcile(evidence: dict[str, object], restored: dict[str, object]) -> list[str]:
+def reconcile(evidence: dict[str, Any], restored: dict[str, Any]) -> list[str]:
     """Compare in-volume content digests with the backup's."""
     problems: list[str] = []
-    actual = dict(restored.get("volumes") or {})  # type: ignore[call-overload]
-    for key, record in sorted(dict(evidence.get("volumes") or {}).items()):  # type: ignore[call-overload]
+    actual = dict(restored.get("volumes") or {})
+    for key, record in sorted(dict(evidence.get("volumes") or {}).items()):
         if not record.get("present"):
             continue
         got = actual.get(key)

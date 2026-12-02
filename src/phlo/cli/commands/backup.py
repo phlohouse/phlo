@@ -53,7 +53,7 @@ def backup_create(target: Path | None, reason: str, output_json: bool) -> None:
 
     Writers are stopped while the backup runs and started again afterwards.
     """
-    from phlo.backup import BackupError, StackError, create_backup
+    from phlo.backup.engine import BackupError, StackError, create_backup
 
     try:
         result = create_backup(
@@ -73,7 +73,7 @@ def backup_create(target: Path | None, reason: str, output_json: bool) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 def backup_list(output_json: bool) -> None:
     """List the backups under .phlo/backups, newest first."""
-    from phlo.backup import list_backups
+    from phlo.backup.engine import list_backups
 
     rows = list_backups(Path.cwd())
     if output_json:
@@ -101,7 +101,7 @@ def backup_verify(backup: str, output_json: bool) -> None:
 
     BACKUP is a backup id from `phlo backup list` or a backup directory.
     """
-    from phlo.backup import BackupError, resolve_backup, verify_backup
+    from phlo.backup.engine import BackupError, resolve_backup, verify_backup
 
     try:
         result = verify_backup(resolve_backup(Path.cwd(), backup))
@@ -154,7 +154,13 @@ def restore_cmd(backup: str, confirm: str | None, no_restart: bool, output_json:
     Without --confirm the command only verifies the backup and says what a
     restore would replace.
     """
-    from phlo.backup import BackupError, StackError, resolve_backup, restore_backup, verify_backup
+    from phlo.backup.engine import (
+        BackupError,
+        StackError,
+        resolve_backup,
+        restore_backup,
+        verify_backup,
+    )
 
     try:
         set_dir = resolve_backup(Path.cwd(), backup)

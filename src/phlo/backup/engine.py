@@ -235,6 +235,42 @@ def _restart_after_backup(
         stack.start(stopped)
 
 
+def _apply_restore(
+    stack: ComposeStack,
+    project_dir: Path,
+    set_dir: Path,
+    parts: dict[str, Any],
+    running: list[str],
+    restart: bool,
+    progress: Progress,
+) -> tuple[dict[str, object], dict[str, object], list[str]]:
+    progress("Restoring secrets and project state")
+    project_files.restore(project_dir, set_dir / "project", parts["project"])
+    # Re-read Compose now that the restored env layers are in place.
+    stack.reload()
+    restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
+    progress("Starting postgres")
+    stack.up([POSTGRES_SERVICE])
+    restored_pg = postgres.restore(stack, set_dir / "postgres", parts["postgres"], progress)
+    problems = [
+        *project_files.reconcile(project_dir, parts["project"]),
+        *volumes.reconcile(parts["volumes"], restored_volumes),
+        *postgres.reconcile(parts["postgres"], restored_pg),
+    ]
+    if problems:
+        stack.stop([POSTGRES_SERVICE])
+        raise BackupError(
+            "restore finished but does not match the backup; services were left "
+            "stopped:\n  " + "\n  ".join(problems)
+        )
+    if restart and running:
+        progress(f"Recreating {', '.join(running)}")
+        stack.up(running)
+        return restored_pg, restored_volumes, running
+    stack.stop([POSTGRES_SERVICE])
+    return restored_pg, restored_volumes, []
+
+
 def resolve_backup(project_dir: Path, backup: str | Path) -> Path:
     """Turn a backup id (under .phlo/backups) or a path into the set directory."""
     candidate = Path(backup)
@@ -380,31 +416,18 @@ def restore_backup(
         if running:
             progress(f"Stopping {', '.join(running)}")
             stack.stop(running)
-        progress("Restoring secrets and project state")
-        project_files.restore(project_dir, set_dir / "project", parts["project"])
-        # Re-read Compose now that the restored env layers are in place.
-        stack = ComposeStack(project_dir, backend=stack.backend)
-        restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
-        progress("Starting postgres")
-        stack.up([POSTGRES_SERVICE])
-        restored_pg = postgres.restore(stack, set_dir / "postgres", parts["postgres"], progress)
-        problems = [
-            *project_files.reconcile(project_dir, parts["project"]),
-            *volumes.reconcile(parts["volumes"], restored_volumes),
-            *postgres.reconcile(parts["postgres"], restored_pg),
-        ]
-        if problems:
-            raise BackupError(
-                "restore finished but does not match the backup; services were left "
-                "stopped:\n  " + "\n  ".join(problems)
+        try:
+            restored_pg, restored_volumes, restarted = _apply_restore(
+                stack, project_dir, set_dir, parts, running, restart, progress
             )
-        restarted: list[str] = []
-        if restart and running:
-            progress(f"Recreating {', '.join(running)}")
-            stack.up(running)
-            restarted = running
-        elif POSTGRES_SERVICE not in running or not restart:
-            stack.stop([POSTGRES_SERVICE])
+        except (StackError, OSError, RuntimeError) as exc:
+            if isinstance(exc, BackupError):
+                raise
+            raise BackupError(
+                f"restore of {backup_id} failed partway and services were left stopped: {exc}\n"
+                "Fix the cause and run the same restore again; it replaces everything "
+                "from the backup each time."
+            ) from exc
     progress(f"Restored backup {backup_id}")
     return RestoreResult(
         backup_id=backup_id,

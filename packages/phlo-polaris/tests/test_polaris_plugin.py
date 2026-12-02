@@ -42,9 +42,7 @@ def test_provider_compatibility_metadata() -> None:
     assert provider.get_catalogs()[0].metadata["compatibility"] == POLARIS_COMPATIBILITY_METADATA
 
 
-def test_provider_registers_scanner_and_backup_contributor() -> None:
+def test_provider_registers_catalog_scanner() -> None:
     provider = PolarisResourceProvider()
     scanners = provider.get_catalog_scanners()
     assert scanners[0].name == "polaris"
-    contributors = provider.get_backup_contributors()
-    assert contributors[0].name == "polaris"

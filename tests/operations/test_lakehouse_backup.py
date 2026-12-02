@@ -1,0 +1,605 @@
+"""Unit tests for whole-lakehouse backup and restore (phlo.backup).
+
+A fake stack stands in for Docker; the live round trip is covered by
+scripts/recovery_drill.py in integration CI and by the release golden path.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from phlo.backup import (
+    BackupError,
+    create_backup,
+    engine,
+    list_backups,
+    postgres,
+    project_files,
+    resolve_backup,
+    restore_backup,
+    verify_backup,
+    volumes,
+)
+from phlo.backup.stack import Mount, ServiceSpec, StackError, StackModel, parse_model
+
+
+class FakeStack:
+    """Records lifecycle calls; data parts are monkeypatched per test."""
+
+    def __init__(self, project_dir: Path, *, running: list[str], model: StackModel) -> None:
+        self.project_dir = project_dir.resolve()
+        self.phlo_dir = self.project_dir / ".phlo"
+        self.project_name = "demo"
+        self.backend = None
+        self._running = list(running)
+        self._model = model
+        self.calls: list[tuple[str, tuple[str, ...]]] = []
+        self.reloads = 0
+
+    def model(self) -> StackModel:
+        return self._model
+
+    def reload(self) -> None:
+        self.reloads += 1
+
+    def running_services(self) -> list[str]:
+        return sorted(self._running)
+
+    def stop(self, services) -> None:  # noqa: ANN001
+        names = tuple(services)
+        self.calls.append(("stop", names))
+        self._running = [name for name in self._running if name not in names]
+
+    def start(self, services) -> None:  # noqa: ANN001
+        names = tuple(services)
+        self.calls.append(("start", names))
+        self._running = sorted({*self._running, *names})
+
+    def up(self, services, *, wait: bool = True) -> None:  # noqa: ANN001
+        names = tuple(services)
+        self.calls.append(("up", names))
+        self._running = sorted({*self._running, *names})
+
+
+def _model(tmp_path: Path) -> StackModel:
+    project = tmp_path.resolve()
+    return StackModel(
+        services={
+            "postgres": ServiceSpec(
+                name="postgres",
+                image="postgres:18",
+                mounts=(Mount("volume", "postgres-data", "/var/lib/postgresql", False),),
+                environment={"POSTGRES_USER": "phlo"},
+            ),
+            "minio": ServiceSpec(
+                name="minio",
+                image="minio",
+                mounts=(Mount("volume", "minio-data", "/data", False),),
+            ),
+            "phlo-api": ServiceSpec(
+                name="phlo-api",
+                image="api",
+                mounts=(
+                    Mount("bind", str(project), "/app", True),
+                    Mount("bind", str(project / ".phlo" / "state"), "/app/.phlo/state", False),
+                    Mount("bind", str(project / ".phlo" / "logs"), "/app/.phlo/logs", False),
+                    Mount("bind", str(project / "notebooks"), "/notebooks", False),
+                    Mount("bind", str(project / ".phlo" / "dagster"), "/opt/dagster", False),
+                    Mount("bind", "/elsewhere/data", "/data", False),
+                ),
+            ),
+            "dagster": ServiceSpec(
+                name="dagster",
+                image="dagster",
+                mounts=(Mount("bind", str(project), "/app", False),),
+            ),
+        },
+        volumes={"postgres-data": "demo_postgres-data", "minio-data": "demo_minio-data"},
+    )
+
+
+def _project(tmp_path: Path) -> Path:
+    phlo = tmp_path / ".phlo"
+    (phlo / "secrets").mkdir(parents=True)
+    (phlo / "secrets" / ".env").write_text("POSTGRES_PASSWORD=one\n", encoding="utf-8")
+    (phlo / "overrides").mkdir()
+    (phlo / "overrides" / ".env").write_text("POSTGRES_PORT=10000\n", encoding="utf-8")
+    (phlo / "state").mkdir()
+    (phlo / "state" / "settings.json").write_text('{"theme": "dark"}', encoding="utf-8")
+    (phlo / "logs").mkdir()
+    (phlo / "dagster").mkdir()
+    (phlo / "dagster" / "dagster.yaml").write_text("x: 1\n", encoding="utf-8")
+    (phlo / "upgrade-baseline.json").write_text(
+        json.dumps({"files": {".phlo/dagster/dagster.yaml": "digest"}}), encoding="utf-8"
+    )
+    (tmp_path / "notebooks").mkdir()
+    (tmp_path / "notebooks" / "a.ipynb").write_text("{}", encoding="utf-8")
+    (phlo / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture()
+def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Replace the Docker-backed parts with file writers that record their calls."""
+    record: dict[str, Any] = {"restored": []}
+
+    def pg_dump(stack, destination: Path, progress):  # noqa: ANN001
+        destination.mkdir(parents=True)
+        (destination / "globals.sql").write_text("CREATE ROLE phlo;\n", encoding="utf-8")
+        (destination / "phlo.dump").write_bytes(b"dump")
+        return {
+            "globals": "globals.sql",
+            "databases": {"phlo": {"file": "phlo.dump", "rows": {"public.t": 3}}},
+        }
+
+    def vol_backup(stack, destination: Path, progress):  # noqa: ANN001
+        destination.mkdir(parents=True)
+        (destination / "minio-data.tar.gz").write_bytes(b"tar")
+        return {
+            "helper_image": "postgres:18",
+            "volumes": {
+                "minio-data": {
+                    "name": "demo_minio-data",
+                    "present": True,
+                    "file": "minio-data.tar.gz",
+                    "tree_sha256": "abc",
+                    "files": 1,
+                }
+            },
+        }
+
+    def pg_restore(stack, source, evidence, progress):  # noqa: ANN001
+        record["restored"].append("postgres")
+        return {"databases": record.get("pg_rows", {"phlo": {"public.t": 3}})}
+
+    def vol_restore(stack, source, evidence, progress):  # noqa: ANN001
+        record["restored"].append("volumes")
+        return {"volumes": {"minio-data": {"tree_sha256": "abc", "files": 1, "present": True}}}
+
+    monkeypatch.setattr(postgres, "dump", pg_dump)
+    monkeypatch.setattr(volumes, "backup", vol_backup)
+    monkeypatch.setattr(postgres, "restore", pg_restore)
+    monkeypatch.setattr(volumes, "restore", vol_restore)
+    return record
+
+
+def _backup(tmp_path: Path, running: list[str]) -> tuple[FakeStack, Any]:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=running, model=_model(project))
+    result = create_backup(project, reason="test", stack=stack)  # type: ignore[arg-type]
+    return stack, result
+
+
+# --- create -----------------------------------------------------------------
+
+
+def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["dagster", "minio", "postgres"])
+
+    assert stack.calls == [("stop", ("dagster", "minio")), ("start", ("dagster", "minio"))]
+    assert result.path == tmp_path.resolve() / ".phlo" / "backups" / result.backup_id
+    manifest = json.loads((result.path / "manifest.json").read_text())
+    assert manifest["reason"] == "test"
+    assert manifest["running_services"] == ["dagster", "minio", "postgres"]
+    assert manifest["images"]["postgres"] == "postgres:18"
+    assert "phlo" in manifest["phlo_versions"]
+    assert verify_backup(result.path).ok
+
+
+def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
+    stack, _result = _backup(tmp_path, [])
+
+    assert stack.calls == [("up", ("postgres",)), ("stop", ("postgres",))]
+
+
+def test_create_restarts_writers_and_leaves_no_set_when_a_part_fails(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
+    def broken(*_args, **_kwargs):
+        raise StackError("tar failed")
+
+    monkeypatch.setattr(volumes, "backup", broken)
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=["minio", "postgres"], model=_model(project))
+
+    with pytest.raises(StackError, match="tar failed"):
+        create_backup(project, stack=stack)  # type: ignore[arg-type]
+
+    assert stack.calls[-1] == ("start", ("minio",))
+    assert list((project / ".phlo" / "backups").iterdir()) == []
+
+
+def test_backups_are_owner_only(tmp_path, fake_parts) -> None:
+    _stack, result = _backup(tmp_path, ["postgres"])
+
+    assert result.path.stat().st_mode & 0o777 == 0o700
+    for path in result.path.rglob("*"):
+        assert path.stat().st_mode & 0o077 == 0, path
+
+
+def test_create_refuses_a_project_without_postgres(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    model = _model(project)
+    model.services.pop("postgres")
+    stack = FakeStack(project, running=[], model=model)
+
+    with pytest.raises(BackupError, match="no postgres service"):
+        create_backup(project, stack=stack)  # type: ignore[arg-type]
+
+
+# --- project files ------------------------------------------------------------
+
+
+def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_path) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=[], model=_model(project))
+
+    paths = [path.as_posix() for path in project_files.state_paths(stack)]  # type: ignore[arg-type]
+
+    assert paths == [
+        ".phlo/.env",
+        ".phlo/.env.local",
+        ".phlo/compose.local.yaml",
+        ".phlo/overrides/.env",
+        ".phlo/overrides/compose.yaml",
+        ".phlo/secrets",
+        ".phlo/state",
+        "notebooks",
+    ]
+
+
+def test_project_files_restore_replaces_exactly(tmp_path) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=[], model=_model(project))
+    evidence = project_files.backup(stack, tmp_path / "out")  # type: ignore[arg-type]
+
+    (project / ".phlo" / "secrets" / ".env").write_text("POSTGRES_PASSWORD=two\n")
+    (project / ".phlo" / "secrets" / "extra").write_text("stale")
+    (project / "notebooks" / "a.ipynb").unlink()
+    (project / ".phlo" / ".env.local").write_text("LEGACY=1\n")
+
+    project_files.restore(project, tmp_path / "out", evidence)
+
+    assert (project / ".phlo" / "secrets" / ".env").read_text() == "POSTGRES_PASSWORD=one\n"
+    assert not (project / ".phlo" / "secrets" / "extra").exists()
+    assert (project / "notebooks" / "a.ipynb").is_file()
+    assert not (project / ".phlo" / ".env.local").exists()
+    assert project_files.reconcile(project, evidence) == []
+
+
+def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
+    project = _project(tmp_path)
+    (project / "notebooks").rename(project / "real-notebooks")
+    (project / "notebooks").symlink_to(project / "real-notebooks")
+    stack = FakeStack(project, running=[], model=_model(project))
+
+    with pytest.raises(RuntimeError, match="symlinked"):
+        project_files.backup(stack, tmp_path / "out")  # type: ignore[arg-type]
+
+
+# --- verify -----------------------------------------------------------------
+
+
+def test_verify_rejects_damaged_missing_and_extra_files(tmp_path, fake_parts) -> None:
+    _stack, result = _backup(tmp_path, ["postgres"])
+    (result.path / "postgres" / "phlo.dump").write_bytes(b"DUMP")
+    (result.path / "volumes" / "minio-data.tar.gz").unlink()
+    (result.path / "volumes" / "stray").write_bytes(b"x")
+
+    verdict = verify_backup(result.path)
+
+    assert not verdict.ok
+    assert "postgres/phlo.dump is damaged (size or digest differs)" in verdict.problems
+    assert "volumes/minio-data.tar.gz is missing" in verdict.problems
+    assert "volumes/stray is not listed in the manifest" in verdict.problems
+
+
+def test_verify_rejects_unknown_format_and_renamed_sets(tmp_path, fake_parts) -> None:
+    _stack, result = _backup(tmp_path, ["postgres"])
+    manifest_path = result.path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["format_version"] = 99
+    manifest_path.write_text(json.dumps(manifest))
+    renamed = result.path.parent / "20990101T000000Z-000000"
+    result.path.rename(renamed)
+
+    problems = verify_backup(renamed).problems
+
+    assert any("unsupported backup format" in problem for problem in problems)
+    assert any("does not match the manifest's backup id" in problem for problem in problems)
+    assert verify_backup(tmp_path / "nowhere").problems == ("manifest.json is missing or corrupt",)
+
+
+def test_list_and_resolve_backups(tmp_path, fake_parts) -> None:
+    _stack, result = _backup(tmp_path, ["postgres"])
+
+    rows = list_backups(tmp_path)
+
+    assert [row["backup_id"] for row in rows] == [result.backup_id]
+    assert rows[0]["reason"] == "test"
+    assert rows[0]["size_bytes"] > 0
+    assert resolve_backup(tmp_path, result.backup_id) == result.path
+    assert resolve_backup(tmp_path, str(result.path)) == result.path
+    with pytest.raises(BackupError, match="no backup found"):
+        resolve_backup(tmp_path, "20990101T000000Z-abcdef")
+
+
+# --- restore ----------------------------------------------------------------
+
+
+def test_restore_requires_the_backup_id_as_confirmation(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["postgres"])
+    stack.calls.clear()
+
+    with pytest.raises(BackupError, match="confirm with the backup id"):
+        restore_backup(tmp_path, result.backup_id, confirm="yes", stack=stack)  # type: ignore[arg-type]
+
+    assert stack.calls == []
+    assert fake_parts["restored"] == []
+
+
+def test_restore_refuses_an_unverified_backup_before_touching_anything(
+    tmp_path, fake_parts
+) -> None:
+    stack, result = _backup(tmp_path, ["postgres"])
+    stack.calls.clear()
+    (result.path / "postgres" / "phlo.dump").write_bytes(b"tampered")
+
+    with pytest.raises(BackupError, match="failed verification"):
+        restore_backup(
+            tmp_path,
+            result.backup_id,
+            confirm=result.backup_id,
+            stack=stack,  # type: ignore[arg-type]
+        )
+
+    assert stack.calls == []
+
+
+def test_restore_stops_everything_restores_and_recreates_what_ran(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["dagster", "minio", "postgres"])
+    (tmp_path / ".phlo" / "secrets" / ".env").write_text("POSTGRES_PASSWORD=changed\n")
+    stack.calls.clear()
+
+    restored = restore_backup(
+        tmp_path,
+        result.backup_id,
+        confirm=result.backup_id,
+        stack=stack,  # type: ignore[arg-type]
+    )
+
+    assert stack.calls == [
+        ("stop", ("dagster", "minio", "postgres")),
+        ("up", ("postgres",)),
+        ("up", ("dagster", "minio", "postgres")),
+    ]
+    assert stack.reloads == 1
+    assert fake_parts["restored"] == ["volumes", "postgres"]
+    assert restored.restarted == ("dagster", "minio", "postgres")
+    assert (tmp_path / ".phlo" / "secrets" / ".env").read_text() == "POSTGRES_PASSWORD=one\n"
+
+
+def test_restore_without_restart_leaves_the_stack_stopped(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["minio", "postgres"])
+    stack.calls.clear()
+
+    restored = restore_backup(
+        tmp_path,
+        result.backup_id,
+        confirm=result.backup_id,
+        restart=False,
+        stack=stack,  # type: ignore[arg-type]
+    )
+
+    assert restored.restarted == ()
+    assert stack.calls[-1] == ("stop", ("postgres",))
+    assert stack.running_services() == []
+
+
+def test_restore_fails_closed_when_reconciliation_disagrees(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["minio", "postgres"])
+    fake_parts["pg_rows"] = {"phlo": {"public.t": 2}}
+
+    with pytest.raises(BackupError, match="row counts differ"):
+        restore_backup(
+            tmp_path,
+            result.backup_id,
+            confirm=result.backup_id,
+            stack=stack,  # type: ignore[arg-type]
+        )
+
+    assert stack.running_services() == []
+
+
+def test_restore_failure_partway_says_how_to_recover(tmp_path, fake_parts, monkeypatch) -> None:
+    stack, result = _backup(tmp_path, ["postgres"])
+
+    def broken(*_args, **_kwargs):
+        raise StackError("pg_restore failed")
+
+    monkeypatch.setattr(postgres, "restore", broken)
+
+    with pytest.raises(BackupError, match="run the same restore again"):
+        restore_backup(
+            tmp_path,
+            result.backup_id,
+            confirm=result.backup_id,
+            stack=stack,  # type: ignore[arg-type]
+        )
+
+
+def test_backup_and_restore_hold_a_project_lock(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    with (
+        engine._project_lock(project),
+        pytest.raises(BackupError, match="another backup or restore"),
+        engine._project_lock(project),
+    ):
+        pass
+
+
+# --- postgres ---------------------------------------------------------------
+
+
+def test_globals_replay_is_repeatable_and_skips_the_bootstrap_role() -> None:
+    sql = (
+        "CREATE ROLE phlo;\n"
+        "ALTER ROLE phlo WITH SUPERUSER PASSWORD 'SCRAM-SHA-256$x';\n"
+        'CREATE ROLE "odd""name";\n'
+        "CREATE ROLE postgrest_anon;\n"
+        "GRANT postgrest_anon TO phlo;\n"
+    )
+
+    replay = postgres._idempotent_globals(sql, "phlo")
+
+    assert "CREATE ROLE phlo;" not in replay
+    assert "ALTER ROLE phlo WITH SUPERUSER PASSWORD 'SCRAM-SHA-256$x';" in replay
+    assert (
+        'DO $phlo$ BEGIN CREATE ROLE "odd""name"; '
+        "EXCEPTION WHEN duplicate_object THEN NULL; END $phlo$;" in replay
+    )
+    assert "CREATE ROLE postgrest_anon; EXCEPTION WHEN duplicate_object" in replay
+    assert "GRANT postgrest_anon TO phlo;" in replay
+
+
+def test_postgres_reconcile_names_missing_extra_and_changed_databases() -> None:
+    evidence = {
+        "databases": {
+            "phlo": {"file": "phlo.dump", "rows": {"public.t": 3}},
+            "dagster": {"file": "dagster.dump", "rows": {}},
+        }
+    }
+    restored = {"databases": {"phlo": {"public.t": 4}, "stray": {}}}
+
+    assert postgres.reconcile(evidence, restored) == [
+        "database dagster was not restored",
+        "database phlo row counts differ from the backup",
+        "database stray exists but is not in the backup",
+    ]
+
+
+class RecordingExecStack:
+    """Answers psql queries and records every command run in the postgres container."""
+
+    def __init__(self, model: StackModel) -> None:
+        self._model = model
+        self.commands: list[tuple[str, ...]] = []
+
+    def model(self) -> StackModel:
+        return self._model
+
+    def exec(self, service, command, *, stdin=None, stdout=None, timeout=None):  # noqa: ANN001
+        self.commands.append(tuple(command))
+        sql = stdin.decode() if isinstance(stdin, bytes) else ""
+        if "FROM pg_database" in sql:
+            return b"phlo\npostgres\nstale\n"
+        if "pg_tables" in sql:
+            return b"public.t\t3\n"
+        if "server_version" in sql:
+            return b"18.4\n"
+        if stdout is not None:
+            stdout.write(b"bytes")
+        return b""
+
+
+def test_postgres_dump_covers_every_database_and_roles(tmp_path) -> None:
+    stack = RecordingExecStack(_model(tmp_path))
+
+    evidence = postgres.dump(stack, tmp_path / "pg", lambda _m: None)  # type: ignore[arg-type]
+
+    assert sorted(evidence["databases"]) == ["phlo", "postgres", "stale"]
+    assert evidence["databases"]["phlo"]["rows"] == {"public.t": 3}
+    assert ("pg_dumpall", "-U", "phlo", "--globals-only", "--no-tablespaces") in stack.commands
+    assert ("pg_dump", "-U", "phlo", "-Fc", "--create", "-d", "stale") in stack.commands
+    assert (tmp_path / "pg" / "stale.dump").read_bytes() == b"bytes"
+
+
+def test_postgres_restore_drops_every_database_then_recreates_the_backed_up_ones(
+    tmp_path,
+) -> None:
+    stack = RecordingExecStack(_model(tmp_path))
+    source = tmp_path / "pg"
+    source.mkdir()
+    (source / "globals.sql").write_text("CREATE ROLE phlo;\n")
+    (source / "phlo.dump").write_bytes(b"dump")
+    evidence = {"databases": {"phlo": {"file": "phlo.dump", "rows": {"public.t": 3}}}}
+    drops: list[str] = []
+    original = stack.exec
+
+    def exec_recording_drops(service, command, *, stdin=None, stdout=None, timeout=None):  # noqa: ANN001
+        if isinstance(stdin, bytes) and stdin.startswith(b"DROP DATABASE"):
+            drops.append(stdin.decode())
+        return original(service, command, stdin=stdin, stdout=stdout, timeout=timeout)
+
+    stack.exec = exec_recording_drops  # type: ignore[method-assign]
+
+    restored = postgres.restore(stack, source, evidence, lambda _m: None)  # type: ignore[arg-type]
+
+    assert drops == [
+        'DROP DATABASE IF EXISTS "phlo" WITH (FORCE);',
+        'DROP DATABASE IF EXISTS "postgres" WITH (FORCE);',
+        'DROP DATABASE IF EXISTS "stale" WITH (FORCE);',
+    ]
+    assert (
+        "pg_restore",
+        "-U",
+        "phlo",
+        "--create",
+        "--exit-on-error",
+        "-d",
+        "template1",
+    ) in stack.commands
+    assert restored == {"databases": {"phlo": {"public.t": 3}}}
+
+
+# --- volumes and compose model ------------------------------------------------
+
+
+def test_volumes_to_copy_skips_postgres_and_unused_volumes(tmp_path) -> None:
+    model = _model(tmp_path)
+    model.volumes["orphan"] = "demo_orphan"
+    stack = FakeStack(tmp_path, running=[], model=model)
+
+    assert volumes.volumes_to_copy(stack) == {"minio-data": "demo_minio-data"}  # type: ignore[arg-type]
+
+
+def test_volume_reconcile_compares_in_volume_digests() -> None:
+    evidence = {
+        "volumes": {
+            "minio-data": {"present": True, "tree_sha256": "abc"},
+            "grafana": {"present": True, "tree_sha256": "def"},
+            "absent": {"present": False},
+        }
+    }
+    restored = {"volumes": {"minio-data": {"tree_sha256": "abc"}, "grafana": {"tree_sha256": "x"}}}
+
+    assert volumes.reconcile(evidence, restored) == [
+        "volume grafana content differs from the backup"
+    ]
+
+
+def test_parse_model_reads_compose_config_json() -> None:
+    model = parse_model(
+        {
+            "services": {
+                "postgres": {
+                    "image": "postgres:18",
+                    "environment": {"POSTGRES_USER": "phlo", "EMPTY": None},
+                    "volumes": [
+                        {"type": "volume", "source": "postgres-data", "target": "/var/lib"},
+                        {"type": "bind", "source": "/p/x", "target": "/x", "read_only": True},
+                    ],
+                }
+            },
+            "volumes": {"postgres-data": {"name": "demo_postgres-data"}},
+        }
+    )
+
+    service = model.services["postgres"]
+    assert service.environment == {"POSTGRES_USER": "phlo", "EMPTY": ""}
+    assert service.mounts[1] == Mount("bind", "/p/x", "/x", True)
+    assert model.volumes == {"postgres-data": "demo_postgres-data"}

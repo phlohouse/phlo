@@ -46,7 +46,6 @@ from typing import Any
 
 from phlo.capabilities import (
     BackendReadinessSpec,
-    BackupContributorSpec,
     CapabilitySupport,
     GovernanceBackendSpec,
     ObjectStoreSpec,
@@ -187,12 +186,6 @@ class MinioResourceProvider(ResourceProviderPlugin):
         from phlo_minio.security_readiness import MinioReadinessProvider
 
         return [BackendReadinessSpec(name="minio", provider=MinioReadinessProvider())]
-
-    def get_backup_contributors(self) -> list[BackupContributorSpec]:
-        """Expose the minio object backup contribution capability (ADR 0049 §3)."""
-        from phlo_minio.continuity import MinioBackupContributor
-
-        return [BackupContributorSpec(name="minio", provider=MinioBackupContributor())]
 
     def get_governance_backends(self) -> list[GovernanceBackendSpec]:
         """Expose the minio governance backend for managed policy documents."""

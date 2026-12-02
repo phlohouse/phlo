@@ -83,7 +83,7 @@ _BUILTIN_COMMANDS = {
     "migrate": ("phlo.cli.commands.migrate:migrate_group", "Data migration commands."),
     "operations": (
         "phlo.cli.commands.operations:operations_group",
-        "Guarded plan-first operations (maintenance, backup, restore, upgrade).",
+        "Guarded plan-first operations (table maintenance).",
     ),
     "plugin": ("phlo.cli.commands.plugin:plugin_group", "Manage Phlo plugins."),
     "restore": (

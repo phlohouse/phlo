@@ -13,9 +13,11 @@ logs and the backups themselves are left out.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tarfile
 from pathlib import Path
+from typing import Any
 
 from phlo.backup.stack import ComposeStack
 from phlo.config.layout import project_env_paths
@@ -24,6 +26,7 @@ ARCHIVE_NAME = "files.tar.gz"
 _BASELINE = Path(".phlo/upgrade-baseline.json")
 _EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
 _SECRETS_DIR = Path(".phlo/secrets")
+_PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
 
 
 def _generated_files(project_dir: Path) -> set[Path]:
@@ -48,13 +51,17 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     paths: set[Path] = {_SECRETS_DIR}
     for env_path in project_env_paths(stack.phlo_dir):
         paths.add(env_path.relative_to(project_dir))
+    # Personal Compose overrides are git-ignored, so only a backup keeps them.
+    paths.update(_PERSONAL_COMPOSE)
     for service in stack.model().services.values():
         for mount in service.mounts:
             if mount.type != "bind" or mount.read_only:
                 continue
-            source = Path(mount.source)
+            # Normalise without following links so a symlinked path is seen,
+            # and refused, rather than silently swapped for its target.
+            source = Path(os.path.normpath(mount.source))
             try:
-                relative = source.resolve().relative_to(project_dir)
+                relative = source.relative_to(project_dir)
             except ValueError:
                 continue
             if relative == Path():
@@ -73,11 +80,11 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     return sorted(kept, key=lambda item: item.as_posix())
 
 
-def backup(stack: ComposeStack, destination: Path) -> dict[str, object]:
+def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
     """Archive the project's secrets and runtime state; return the evidence."""
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / ARCHIVE_NAME
-    recorded: list[dict[str, object]] = []
+    recorded: list[dict[str, Any]] = []
     with tarfile.open(archive, "w:gz") as tar:
         for relative in state_paths(stack):
             absolute = stack.project_dir / relative
@@ -103,10 +110,10 @@ def _clear(path: Path) -> None:
                 child.unlink()
 
 
-def restore(project_dir: Path, source: Path, evidence: dict[str, object]) -> None:
+def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
     """Make each recorded path hold exactly what the backup holds."""
     project_dir = project_dir.resolve()
-    entries = list(evidence.get("paths") or [])  # type: ignore[call-overload]
+    entries = list(evidence.get("paths") or [])
     for entry in entries:
         target = (project_dir / str(entry["path"])).resolve()
         if project_dir not in target.parents:
@@ -118,10 +125,10 @@ def restore(project_dir: Path, source: Path, evidence: dict[str, object]) -> Non
         tar.extractall(project_dir, filter="data")
 
 
-def reconcile(project_dir: Path, evidence: dict[str, object]) -> list[str]:
+def reconcile(project_dir: Path, evidence: dict[str, Any]) -> list[str]:
     """Check that every recorded path is back in the project."""
     problems = []
-    for entry in list(evidence.get("paths") or []):  # type: ignore[call-overload]
+    for entry in list(evidence.get("paths") or []):
         path = project_dir / str(entry["path"])
         if entry["kind"] == "dir" and not path.is_dir():
             problems.append(f"{entry['path']} was not restored")

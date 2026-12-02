@@ -81,7 +81,7 @@ The principal manifests are [PostgreSQL](../../packages/phlo-postgres/src/phlo_p
 | Support tier | Services and profile | Main dependency or state |
 | --- | --- | --- |
 | Optional target: supported; current: alpha | `hasura`, `postgrest` (`api`) | PostgreSQL; Hasura metadata and exposed schemas live there |
-| Optional target: supported; current: alpha | `oauth2-proxy`, `traefik` (`proxy`) | Identity provider and Docker socket respectively; no Phlo backup contribution |
+| Optional target: supported; current: alpha | `oauth2-proxy`, `traefik` (`proxy`) | Identity provider and Docker socket respectively; no state of their own |
 | Preview | `airbyte` and its Temporal, manifest, and bootloader companions | Its package-defined databases and volumes |
 | Preview | `alloy`, `grafana`, `loki`, `prometheus`, `clickstack`, `phlo-observer` and DB setup (`observability`) | Metrics, logs, traces, and observer databases/volumes |
 | Preview | `clickhouse` plus setup, `kafka`, `polaris`, `rustfs` plus setup and volume setup | Alternative data services with package-owned volumes |
@@ -113,14 +113,7 @@ Do not use shared credentials in production. The production compose renderer rem
 
 ## Backup ownership
 
-Only four service authorities contribute to the v1 set:
-
-- PostgreSQL contributes its configured database, including dependent state stored there.
-- Nessie contributes branch/hash inventory.
-- MinIO contributes all non-system bucket objects.
-- Iceberg contributes table/snapshot inventory; object data and metadata come from MinIO.
-
-Trino is stateless apart from generated configuration. Dagster and Observatory have no separate contributor; only their PostgreSQL-resident state is covered. API filesystem state, Dagster bind-mounted files, service configuration, credentials, and every optional service are outside the set. See [Continuity contract](../reference/continuity.md).
+`phlo backup create` captures the whole lakehouse from the project's resolved Compose files: every PostgreSQL database and role (Dagster, Observatory, Nessie and Hasura state included), every other named volume (MinIO objects, which hold all Iceberg data and metadata, and optional-service volumes), generated secrets, environment layers and read-write project bind mounts. Trino is stateless apart from generated configuration. See [Backup and restore](../reference/backup-and-restore.md).
 
 ## Start and stop considerations
 

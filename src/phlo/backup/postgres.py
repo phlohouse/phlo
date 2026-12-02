@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
 
@@ -77,7 +78,7 @@ def server_version(stack: ComposeStack) -> str:
     return _psql(stack, _MAINTENANCE_DB, "SHOW server_version;").strip()
 
 
-def dump(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, object]:
+def dump(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, Any]:
     """Dump roles and every database into ``destination``; return the evidence."""
     destination.mkdir(parents=True, exist_ok=True)
     user = superuser(stack)
@@ -87,7 +88,7 @@ def dump(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str
             ["pg_dumpall", "-U", user, "--globals-only", "--no-tablespaces"],
             stdout=handle,
         )
-    databases: dict[str, dict[str, object]] = {}
+    databases: dict[str, dict[str, Any]] = {}
     for database in list_databases(stack):
         progress(f"Dumping database {database}")
         with (destination / f"{database}.dump").open("wb") as handle:
@@ -135,16 +136,16 @@ def _quote_ident(name: str) -> str:
 def restore(
     stack: ComposeStack,
     source: Path,
-    evidence: dict[str, object],
+    evidence: dict[str, Any],
     progress: Progress,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Make the server hold exactly the backed-up roles' state and databases."""
     user = superuser(stack)
     globals_sql = (source / GLOBALS_FILE).read_text(encoding="utf-8")
     progress("Restoring roles")
     _psql(stack, _MAINTENANCE_DB, _idempotent_globals(globals_sql, user), tuples=False)
 
-    wanted = dict(evidence.get("databases") or {})  # type: ignore[call-overload]
+    wanted = dict(evidence.get("databases") or {})
     for database in list_databases(stack):
         progress(f"Dropping database {database}")
         _psql(
@@ -167,11 +168,11 @@ def restore(
     return {"databases": restored}
 
 
-def reconcile(evidence: dict[str, object], restored: dict[str, object]) -> list[str]:
+def reconcile(evidence: dict[str, Any], restored: dict[str, Any]) -> list[str]:
     """Compare per-table row counts; return human-readable mismatches."""
     problems: list[str] = []
-    expected = dict(evidence.get("databases") or {})  # type: ignore[call-overload]
-    actual = dict(restored.get("databases") or {})  # type: ignore[call-overload]
+    expected = dict(evidence.get("databases") or {})
+    actual = dict(restored.get("databases") or {})
     for database, record in sorted(expected.items()):
         if database not in actual:
             problems.append(f"database {database} was not restored")

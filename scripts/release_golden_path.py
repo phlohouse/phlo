@@ -79,8 +79,6 @@ RUNTIME_DIAGNOSTIC_SERVICES = (
 # between the promoted run and the deliberately rejected run.
 QUALITY_DIRECTIVE_CONTAINER_PATH = "/app/.phlo/quality_gate.json"
 OPERATOR_SERVICE_ACCOUNT = "release-golden-path-operator"
-UPGRADE_FROM_VERSION = "0.14.0"
-UPGRADE_TO_VERSION = "0.15.0"
 # Compose service name -> (container port, published-port env var).
 COMPOSE_PORT_PROBES: tuple[tuple[str, int, str], ...] = (
     ("postgres", 5432, "POSTGRES_PORT"),
@@ -1799,112 +1797,97 @@ def run_plan_first_maintenance(config: RunConfig) -> dict[str, object]:
     return {"inventory_tables": len(tables), "operation": "snapshot_expiry", "apply": applied}
 
 
-def create_backup_set(config: RunConfig) -> tuple[dict[str, object], Path]:
-    """Create one immutable, verified backup set of the candidate deployment."""
-    environment = ops_environment(config, authorized=True)
-    target = config.project_dir.parent / "backup-set"
-    payload = run_operations(
+def run_phlo_json(
+    config: RunConfig,
+    *args: str,
+    environment: dict[str, str],
+) -> dict[str, object]:
+    """Run one phlo command with --json and return the envelope's data."""
+    try:
+        result = run(
+            command(str(config.operator_bin), *args, "--json"),
+            cwd=config.project_dir,
+            env=environment,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise CandidateError(
+            f"phlo {' '.join(args[:2])} failed (exit {exc.returncode}): "
+            f"{exc.stdout!r} {exc.stderr!r}"
+        ) from exc
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise CandidateError(
+            f"phlo {' '.join(args[:2])} returned no JSON envelope: "
+            f"{result.stdout!r} {result.stderr!r}"
+        ) from exc
+    if not isinstance(payload, dict) or payload.get("status") != "success":
+        raise CandidateError(f"phlo {' '.join(args[:2])} did not succeed: {payload!r}")
+    return dict(payload.get("data") or {})
+
+
+def create_lakehouse_backup(config: RunConfig) -> dict[str, object]:
+    """Back up the whole candidate lakehouse with the shipped CLI."""
+    data = run_phlo_json(
         config,
         "backup",
         "create",
-        "--target",
-        str(target),
-        "--format",
-        "json",
-        environment=environment,
+        "--reason",
+        "release-qualification",
+        environment=ops_environment(config, authorized=True),
     )
-    set_id = payload.get("set_id")
-    if not isinstance(set_id, str) or not set_id:
-        raise CandidateError(f"backup create returned no set id: {payload!r}")
-    set_dir = Path(str(payload.get("target", target))) / set_id
-    return payload, set_dir
+    if not isinstance(data.get("backup_id"), str) or not data["backup_id"]:
+        raise CandidateError(f"backup create returned no backup id: {data!r}")
+    return data
 
 
-def verify_backup_set(config: RunConfig, set_dir: Path) -> dict[str, object]:
-    """Independently verify the backup set (read-only)."""
-    payload = run_operations(
+def verify_lakehouse_backup(config: RunConfig, backup_id: str) -> dict[str, object]:
+    """Independently verify the backup's manifest and digests (read-only)."""
+    data = run_phlo_json(
         config,
         "backup",
         "verify",
-        "--backup-set",
-        str(set_dir),
-        "--format",
-        "json",
+        backup_id,
         environment=ops_environment(config, authorized=True),
     )
-    if payload.get("accepted") is not True:
-        raise CandidateError(f"backup verification rejected the set: {payload!r}")
-    return payload
+    if data.get("ok") is not True:
+        raise CandidateError(f"backup verification rejected the backup: {data!r}")
+    return data
 
 
-def restore_to_explicit_target(
-    config: RunConfig, set_dir: Path, target_dir: Path
-) -> dict[str, object]:
-    """Plan and apply a restore bound to one explicit, new target directory."""
-    environment = ops_environment(config, authorized=True)
-    plan = run_operations(
+def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
+    """Destroy every volume and the generated secrets, then restore in place.
+
+    The final row queries after this step only pass if the restore brought
+    back the catalogue, the lake's objects and the credentials together.
+    """
+    run(
+        compose_command(config, "--profile", "*", "down", "--volumes", "--timeout", "30"),
+        cwd=config.project_dir,
+        capture_output=True,
+    )
+    shutil.rmtree(config.project_dir / ".phlo" / "secrets")
+    data = run_phlo_json(
         config,
         "restore",
-        "plan",
-        "--backup-set",
-        str(set_dir),
-        "--target",
-        str(target_dir),
-        "--format",
-        "json",
-        environment=environment,
+        backup_id,
+        "--confirm",
+        backup_id,
+        environment=ops_environment(config, authorized=True),
     )
-    plan_path = target_dir.parent / f"restore-plan-{target_dir.name}.json"
-    plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True), encoding="utf-8")
-    return run_operations(
-        config,
-        "restore",
-        "apply",
-        "--plan",
-        str(plan_path),
-        "--confirmation-token",
-        str(plan.get("plan_token", "")),
-        "--fixture-substrate",
-        "--format",
-        "json",
-        environment=environment,
-    )
-
-
-def run_supported_upgrade(config: RunConfig, set_dir: Path, target_dir: Path) -> dict[str, object]:
-    """Prove the supported version pair upgrade on a verified backup."""
-    environment = ops_environment(config, authorized=True)
-    plan = run_operations(
-        config,
-        "upgrade",
-        "plan",
-        "--from",
-        UPGRADE_FROM_VERSION,
-        "--to",
-        UPGRADE_TO_VERSION,
-        "--backup-set",
-        str(set_dir),
-        "--target",
-        str(target_dir),
-        "--format",
-        "json",
-        environment=environment,
-    )
-    plan_path = target_dir.parent / f"upgrade-plan-{target_dir.name}.json"
-    plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True), encoding="utf-8")
-    return run_operations(
-        config,
-        "upgrade",
-        "apply",
-        "--plan",
-        str(plan_path),
-        "--confirmation-token",
-        str(plan.get("plan_token", "")),
-        "--fixture-substrate",
-        "--format",
-        "json",
-        environment=environment,
-    )
+    if not (config.project_dir / ".phlo" / "secrets" / ".env").is_file():
+        raise CandidateError("restore did not bring back the generated secrets")
+    try:
+        run(
+            compose_command(config, "--profile", "api", "up", "--detach", "--no-build", "--wait"),
+            cwd=config.project_dir,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError:
+        emit_runtime_diagnostics(config)
+        raise
+    return {"backup_id": backup_id, "restored": data}
 
 
 def verify_support_boundary(config: RunConfig) -> dict[str, object]:
@@ -2023,7 +2006,7 @@ class _CandidateJourney:
         )
         self.stack_started = False
         self.promoted_wap_run: WapRun | None = None
-        self.backup_set: Path | None = None
+        self.backup_id: str | None = None
 
     def observatory_fresh(self) -> _StepOutput:
         from release_observatory_acceptance import run_fresh
@@ -2124,22 +2107,14 @@ class _CandidateJourney:
         return {"logical_run_id": wap_run.logical_run_id, "scope_mismatch_denied": True}, []
 
     def create_backup(self) -> _StepOutput:
-        payload, set_dir = create_backup_set(self.config)
-        self.backup_set = set_dir
+        payload = create_lakehouse_backup(self.config)
+        self.backup_id = str(payload["backup_id"])
         return payload, []
 
-    def backup_set_dir(self) -> Path:
-        if not isinstance(self.backup_set, Path):
-            raise CandidateError("backup set was not created by an earlier demonstration")
-        return self.backup_set
-
-    def restore_into(self, target_name: str) -> _StepOutput:
-        target = self.config.project_dir.parent / target_name
-        return restore_to_explicit_target(self.config, self.backup_set_dir(), target), []
-
-    def supported_upgrade(self) -> _StepOutput:
-        target = self.config.project_dir.parent / "upgrade-target"
-        return run_supported_upgrade(self.config, self.backup_set_dir(), target), []
+    def created_backup_id(self) -> str:
+        if not self.backup_id:
+            raise CandidateError("no backup was created by an earlier demonstration")
+        return self.backup_id
 
     def final_rows(self) -> _StepOutput:
         return {
@@ -2209,22 +2184,16 @@ class _CandidateJourney:
                 "Plan-first table maintenance",
                 lambda: (run_plan_first_maintenance(config), []),
             ),
-            ("backup_creation", "Verified backup set creation", self.create_backup),
+            ("backup_creation", "Whole-lakehouse backup creation", self.create_backup),
             (
                 "backup_verification",
                 "Independent backup verification",
-                lambda: (verify_backup_set(config, self.backup_set_dir()), []),
+                lambda: (verify_lakehouse_backup(config, self.created_backup_id()), []),
             ),
             (
-                "restore_explicit_target",
-                "Restore to explicit target",
-                lambda: self.restore_into("restore-target"),
-            ),
-            ("supported_upgrade", "Supported pair upgrade", self.supported_upgrade),
-            (
-                "upgrade_recovery",
-                "Upgrade recovery reconciliation",
-                lambda: self.restore_into("recovery-target"),
+                "restore_in_place",
+                "Wipe and in-place restore",
+                lambda: (wipe_and_restore(config, self.created_backup_id()), []),
             ),
             ("row_query_final", "Final row query", self.final_rows),
             (
