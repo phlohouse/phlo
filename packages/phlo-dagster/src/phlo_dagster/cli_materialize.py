@@ -41,7 +41,6 @@ Example:
 from __future__ import annotations
 
 import asyncio
-import shlex
 import subprocess
 import sys
 import time
@@ -62,6 +61,7 @@ from phlo.cli.output import command_failed_error, json_envelope, service_unavail
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import display_command
 
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
@@ -347,7 +347,7 @@ def _materialize_container(
                 )
                 return
             click.echo("Dry run - would execute:\n")
-            click.echo(shlex.join(cmd))
+            click.echo(display_command(cmd))
             logger.info(
                 "dagster_materialize_command_completed",
                 asset_name=effective_selection,

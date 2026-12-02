@@ -8,6 +8,7 @@ import platform
 
 from phlo.cli.infrastructure.container_backend import ContainerBackend, container_host_identity
 from phlo.config.env import load_project_env
+from phlo.plugins.compose.secret_env import with_secret_env
 
 
 def _default_run_target() -> tuple[str, str | None] | None:
@@ -73,6 +74,8 @@ def build_materialization_command(
     ]
     if partition and default_partition is None:
         command.extend(["--partition", partition])
+    # The Dagster CLI needs the service's credentials, which docker exec does not
+    # inherit from the container's entrypoint, so load them from its secret file.
     return backend.container_exec_cmd(
         container_name=container_name,
         user=":".join(map(str, container_host_identity(backend.name)))
@@ -80,5 +83,5 @@ def build_materialization_command(
         else None,
         env=exec_env,
         workdir="/app",
-        command=command,
+        command=with_secret_env(command),
     )

@@ -63,6 +63,7 @@ from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import display_command
 from phlo.wap_evidence import WapEvidence
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -399,7 +400,7 @@ def _display_dry_run(
             cmd = build_materialization_command(
                 select_project_container_backend(), "dagster", asset_name, date
             )
-            console.print(f"[dim]{' '.join(cmd)}[/dim]")
+            console.print(display_command(cmd), style="dim", markup=False, soft_wrap=True)
     if len(partition_dates) > 5:
         console.print(f"[dim]... and {len(partition_dates) - 5} more[/dim]")
 

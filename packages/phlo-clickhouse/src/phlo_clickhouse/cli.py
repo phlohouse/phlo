@@ -40,6 +40,7 @@ from phlo.cli.output import (
 )
 from phlo.cli.sql import is_mutating_sql
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import with_secret_env
 from phlo_clickhouse.authorization import get_adapter as get_clickhouse_adapter
 
 logger = get_logger(__name__)
@@ -159,12 +160,17 @@ def clickhouse_query(
             "exec",
             "-T",
             "clickhouse",
-            "clickhouse-client",
-            "--multiquery",
-            "--format",
-            output_format,
-            "--query",
-            sql,
+            # clickhouse-client reads CLICKHOUSE_PASSWORD from the service's secret file.
+            *with_secret_env(
+                [
+                    "clickhouse-client",
+                    "--multiquery",
+                    "--format",
+                    output_format,
+                    "--query",
+                    sql,
+                ]
+            ),
         ]
     )
 
@@ -212,10 +218,14 @@ def clickhouse_status() -> None:
             "exec",
             "-T",
             "clickhouse",
-            "clickhouse-client",
-            "--query",
-            "SELECT version() AS version, uptime() AS uptime_seconds, "
-            "currentDatabase() AS current_database",
+            *with_secret_env(
+                [
+                    "clickhouse-client",
+                    "--query",
+                    "SELECT version() AS version, uptime() AS uptime_seconds, "
+                    "currentDatabase() AS current_database",
+                ]
+            ),
         ]
     )
 

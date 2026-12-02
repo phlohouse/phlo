@@ -99,6 +99,17 @@ def with_secret_env(command: Sequence[str]) -> list[str]:
     return ["/bin/sh", "-c", _EXEC_SCRIPT, "phlo-secret-env", *command]
 
 
+def display_command(argv: Sequence[str]) -> str:
+    """Render a command for people, showing the exec loader as one word."""
+    wrapper = with_secret_env([])
+    shown = list(argv)
+    for index in range(len(shown) - len(wrapper) + 1):
+        if shown[index : index + len(wrapper)] == wrapper:
+            shown[index : index + len(wrapper)] = ["phlo-secret-env"]
+            break
+    return shlex.join(shown)
+
+
 def declares_secret_env(service_config: Mapping[str, Any]) -> bool:
     """Whether a generated Compose service gets its credentials through secret_env."""
     return any(
@@ -123,10 +134,20 @@ def label_secrets_revision(service_config: dict[str, Any]) -> None:
         labels.append(f"{SECRETS_REVISION_LABEL}={value}")
 
 
-def _owner(declared: Any, compose_user: Any) -> tuple[str, str]:
+def _runtime_identity(config: dict[str, Any]) -> str | None:
+    # Services that start as root and drop to the host user (PHLO_RUNTIME_UID)
+    # are also exec'd into as that user, so the file must be readable by it.
+    environment = config.get("environment")
+    if not isinstance(environment, dict) or "PHLO_RUNTIME_UID" not in environment:
+        return None
+    uid = environment["PHLO_RUNTIME_UID"]
+    return f"{uid}:{environment.get('PHLO_RUNTIME_GID', uid)}"
+
+
+def _owner(declared: Any, config: dict[str, Any]) -> tuple[str, str]:
     # The user Compose runs the service as wins: on Linux the generator runs
     # some services as the host user rather than the image's own user.
-    owner = str(compose_user or declared or "0:0")
+    owner = str(config.get("user") or _runtime_identity(config) or declared or "0:0")
     uid, _, gid = owner.partition(":")
     if not uid.isdigit() or (gid and not gid.isdigit()):
         raise ValueError(f"secret_env user must be numeric uid[:gid], got {owner!r}")
@@ -166,10 +187,29 @@ def apply_secret_env(
     config["entrypoint"] = ["/bin/sh", "-c", _LOADER, "phlo-secret-env", *entrypoint]
     config["command"] = command
 
-    uid, gid = _owner(declaration.get("user"), config.get("user"))
+    uid, gid = _owner(declaration.get("user"), config)
     name = f"{service}-secret-env"
     config.setdefault("configs", []).append(
         {"source": name, "target": SECRET_ENV_PATH, "uid": uid, "gid": gid, "mode": 0o400}
     )
     content = "".join(f"{key}={value}\n" for key, value in variables.items())
     return name, {"content": content}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run a command with the service's credentials loaded, for tools that exec
+    into a container where phlo is installed but cannot build the wrapper:
+    ``python -m phlo.plugins.compose.secret_env <command> [args...]``.
+    """
+    import os
+    import sys
+
+    command = list(sys.argv[1:] if argv is None else argv)
+    if not command:
+        raise SystemExit("usage: python -m phlo.plugins.compose.secret_env <command> [args...]")
+    wrapped = with_secret_env(command)
+    os.execv(wrapped[0], wrapped)
+
+
+if __name__ == "__main__":
+    main()

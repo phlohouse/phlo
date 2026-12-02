@@ -115,6 +115,28 @@ def test_apply_secret_env_wraps_the_entrypoint_and_mounts_an_owned_file() -> Non
     assert declares_secret_env(config)
 
 
+def test_secret_file_belongs_to_the_identity_a_root_entrypoint_drops_to() -> None:
+    """Dagster starts as root and drops to the host user, and the CLI execs in as
+    that user, so the file must be readable by it rather than root."""
+    config = {
+        "entrypoint": ["/entrypoint.sh"],
+        "command": [],
+        "environment": {"PHLO_RUNTIME_UID": "1001", "PHLO_RUNTIME_GID": "121"},
+    }
+    apply_secret_env("dagster", {"variables": {"A": "1"}}, config)
+    assert config["configs"][0]["uid"] == "1001"
+    assert config["configs"][0]["gid"] == "121"
+
+
+def test_module_entry_point_runs_a_command_through_the_exec_loader(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
+    secret_env.main(["python", "-c", "pass"])
+    assert calls == [("/bin/sh", with_secret_env(["python", "-c", "pass"]))]
+    with pytest.raises(SystemExit):
+        secret_env.main([])
+
+
 @pytest.mark.parametrize(
     ("declaration", "config", "message"),
     [

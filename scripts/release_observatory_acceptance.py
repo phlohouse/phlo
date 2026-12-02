@@ -28,6 +28,10 @@ from pathlib import Path
 import release_candidate_bom as bom_module
 import release_golden_path as golden
 
+# Loads a service's credentials (delivered as files, not container environment)
+# before running a command with `compose exec`; phlo is installed in the image.
+SECRET_ENV_EXEC = ("python", "-m", "phlo.plugins.compose.secret_env")
+
 ROUTES = {
     "": "Overview",
     "assets": "Assets",
@@ -642,7 +646,19 @@ with DagsterInstance.get() as instance, WorkspaceProcessContext(instance,
     instance.add_run(DagsterRun(job_name='__ASSET_JOB',run_id='acceptance-scoped',status=DagsterRunStatus.SUCCESS,
         tags={'phlo/ref':binding['nessie_ref']},remote_job_origin=origin))
 """
-    compose(config, "exec", "-T", "dagster", "python", "-c", source, json.dumps(binding))
+    # Dagster's instance storage needs the Postgres password, which reaches
+    # the service through its secret file rather than container environment.
+    compose(
+        config,
+        "exec",
+        "-T",
+        "dagster",
+        *SECRET_ENV_EXEC,
+        "python",
+        "-c",
+        source,
+        json.dumps(binding),
+    )
     verify_data(config)
     return {
         "nessie_commits_seeded": SEED_COMMITS,
@@ -1017,6 +1033,7 @@ def recover(config: golden.RunConfig, binding: dict, query_id: str) -> dict:
                 "exec",
                 "-T",
                 "phlo-api",
+                *SECRET_ENV_EXEC,
                 "python",
                 "-c",
                 "import contextlib,json,sys\n"
