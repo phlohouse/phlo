@@ -32,6 +32,9 @@ name = "Phlo Team"
 phlo-api = "phlo_api.plugin:PhloApiServicePlugin"
 phlo-notebook-kernels = "phlo_api.plugin:PhloNotebookKernelsServicePlugin"
 
+[project.entry-points."phlo.upgrade_migrations"]
+phlo-api = "phlo_api.upgrade_migrations:UPGRADE_MIGRATIONS"
+
 [project.license]
 text = "MIT"
 

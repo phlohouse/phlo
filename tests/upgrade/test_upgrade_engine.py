@@ -1,0 +1,588 @@
+"""`phlo upgrade` plans without side effects, applies behind a backup and rolls back."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from phlo.operations.generated_stack import GeneratedStackPlan, digest
+from phlo.upgrade import engine
+from phlo.upgrade.engine import (
+    CommandResult,
+    DriverMismatch,
+    UpgradeContext,
+    UpgradeError,
+    apply_upgrade,
+    load_journal,
+    plan_upgrade,
+    rollback_upgrade,
+    upgrade_history,
+)
+from phlo.upgrade.migrations import UpgradeMigration, discover_migrations
+
+OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
+NEW = {"phlo": "0.20.0", "phlo-dagster": "0.20.0"}
+COMPOSE_OLD = "services:\n  dagster:\n    image: phlo-dagster:0.19.0\n"
+COMPOSE_NEW = "services:\n  dagster:\n    image: phlo-dagster:0.20.0\n"
+
+
+def _lock(packages: dict[str, str]) -> str:
+    return "".join(
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\n\n'
+        for name, version in {"pandas": "2.2.0", **packages}.items()
+    )
+
+
+def _stack_plan(
+    root: Path, *, conflict: bool = False, migrations: Sequence[str] = (), extra: bool = False
+) -> str:
+    compose = root / ".phlo" / "docker-compose.yml"
+    before = digest(compose.read_bytes())
+    extra_files = (
+        (
+            {
+                "path": ".phlo/unreviewed.yml",
+                "before": None,
+                "after": digest(b"x"),
+                "mode": 0o644,
+                "state": "create",
+            },
+        )
+        if extra
+        else ()
+    )
+    return GeneratedStackPlan(
+        project=str(root),
+        source_distributions=OLD,
+        distributions=NEW,
+        images={"dagster": ("phlo-dagster:0.19.0", "phlo-dagster:0.20.0")},
+        inputs={"phlo.yaml": digest((root / "phlo.yaml").read_bytes())},
+        candidate_files={".phlo/docker-compose.yml": COMPOSE_NEW},
+        files=(
+            {
+                "path": ".phlo/docker-compose.yml",
+                "before": before,
+                "after": digest(COMPOSE_NEW.encode()),
+                "mode": 0o644,
+                "state": "conflict" if conflict else "replace",
+            },
+            *extra_files,
+        ),
+        new_companions=(),
+        restart_order=("dagster",),
+        migrations=tuple(migrations),
+    ).model_dump_json()
+
+
+class FakeWorld:
+    """The project's tools: uv, the project's phlo and the driver's phlo."""
+
+    def __init__(self, root: Path, stack: FakeStack) -> None:
+        self.root = root
+        self.stack = stack
+        self.calls: list[tuple[str, ...]] = []
+        self.fail: dict[str, CommandResult] = {}
+        self.stack_conflict = False
+        self.stack_migrations: tuple[str, ...] = ()
+        self.project_renders_extra = False
+
+    def __call__(
+        self, argv: Sequence[str], *, cwd: Path, timeout: float | None = None
+    ) -> CommandResult:
+        argv = tuple(argv)
+        self.calls.append(argv)
+        key = self._key(argv)
+        if key in self.fail:
+            return self.fail.pop(key)
+        if key == "uv lock":
+            (cwd / "uv.lock").write_text(_lock(NEW))
+        elif key == "services upgrade --dry-run":
+            Path(argv[-1]).write_text(
+                _stack_plan(
+                    self.root,
+                    conflict=self.stack_conflict,
+                    migrations=self.stack_migrations,
+                    extra=self.project_renders_extra and argv[0] == "uv",
+                )
+            )
+        elif key == "services stop":
+            self.stack.running.clear()
+        elif key == "services start":
+            self.stack.running = set(self.stack.running_before)
+        elif key == "services upgrade --apply":
+            (self.root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_NEW)
+            receipts = self.root / ".phlo" / "upgrade-backups" / argv[argv.index("--confirm") + 1]
+            receipts.mkdir(parents=True)
+            (receipts / "receipt.json").write_text("{}")
+        return CommandResult(0, "ok", "")
+
+    @staticmethod
+    def _key(argv: tuple[str, ...]) -> str:
+        if argv[:2] == ("uv", "lock"):
+            return "uv lock"
+        if argv[:2] == ("uv", "sync"):
+            return "uv sync"
+        if "services" in argv:
+            index = argv.index("services")
+            action = argv[index + 1]
+            if action == "upgrade":
+                return f"services upgrade {argv[index + 2]}"
+            return f"services {action}"
+        return " ".join(argv)
+
+    def call_keys(self) -> list[str]:
+        return [self._key(call) for call in self.calls]
+
+
+class FakeStack:
+    def __init__(self, running: Sequence[str] = ("dagster", "postgres", "trino")) -> None:
+        self.running = set(running)
+        self.counts: dict[str, int] | None = {"raw.events": 2}
+        self.counts_after: list[dict[str, int] | None] = []
+        self.unhealthy: list[str] = []
+        self.oneoff: dict[tuple[str, ...], list[int]] = {}
+        self.events: list[str] = []
+        self.running_before = set(running)
+
+    def running_services(self) -> tuple[str, ...]:
+        return tuple(sorted(self.running))
+
+    def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]:
+        return ("api",) if "phlo-api" in services else ()
+
+    def stop_all(self) -> None:
+        self.events.append("stop_all")
+        self.running.clear()
+
+    def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
+        return list(self.unhealthy)
+
+    def run_oneoff(
+        self, service: str, argv: Sequence[str], profiles: Sequence[str]
+    ) -> CommandResult:
+        self.events.append(f"run {service} {' '.join(argv)}")
+        codes = self.oneoff.get(tuple(argv), [0])
+        return CommandResult(codes.pop(0) if len(codes) > 1 else codes[0], "", "boom")
+
+    def stop_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
+        self.events.append(f"stop {','.join(services)}")
+
+    def start_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
+        self.events.append(f"start {','.join(services)}")
+
+    def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
+        raise AssertionError("not used")
+
+    def table_counts(self) -> dict[str, int] | None:
+        if self.counts_after:
+            return self.counts_after.pop(0)
+        return self.counts
+
+
+class FakeBackups:
+    def __init__(self) -> None:
+        self.created: list[str] = []
+        self.restored: list[str] = []
+        self.fail_create = False
+        self.fail_restore = False
+
+    def create(self, root: Path, reason: str) -> str:
+        if self.fail_create:
+            raise RuntimeError("disk full")
+        self.created.append(reason)
+        return "20261202T000000Z-abcdef"
+
+    def restore(self, root: Path, backup_id: str) -> None:
+        if self.fail_restore:
+            raise RuntimeError("restore exploded")
+        self.restored.append(backup_id)
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    root = tmp_path / "lakehouse"
+    (root / ".phlo").mkdir(parents=True)
+    (root / "phlo.yaml").write_text("name: lakehouse\n")
+    (root / "pyproject.toml").write_text('[project]\nname = "lakehouse"\n')
+    (root / "uv.lock").write_text(_lock(OLD))
+    (root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_OLD)
+    return root
+
+
+@pytest.fixture
+def stack() -> FakeStack:
+    return FakeStack()
+
+
+@pytest.fixture
+def world(project: Path, stack: FakeStack) -> FakeWorld:
+    return FakeWorld(project, stack)
+
+
+@pytest.fixture
+def backups() -> FakeBackups:
+    return FakeBackups()
+
+
+@pytest.fixture
+def migrations() -> tuple[UpgradeMigration, ...]:
+    return (
+        UpgradeMigration(
+            id="api.004",
+            service="phlo-api",
+            description="api schema",
+            check=("check",),
+            apply=("apply",),
+        ),
+        UpgradeMigration(
+            id="dagster.instance",
+            service="dagster",
+            description="dagster storage",
+            apply=("dagster", "instance", "migrate"),
+            stop=("trino", "not-running"),
+        ),
+    )
+
+
+def _ctx(project, world, stack, backups, migrations, **overrides) -> UpgradeContext:
+    installed = overrides.pop("installed", NEW)
+    return UpgradeContext(
+        root=project,
+        run=world,
+        stack=stack,
+        backups=backups,
+        migrations=migrations,
+        prefix=overrides.pop("prefix", "/opt/uv-tools/phlo"),
+        installed=installed.get,
+        uv="uv",
+        python="python",
+        **overrides,
+    )
+
+
+@pytest.fixture
+def ctx(project, world, stack, backups, migrations) -> UpgradeContext:
+    return _ctx(project, world, stack, backups, migrations)
+
+
+def test_plan_reviews_packages_files_and_services_without_changing_the_project(
+    ctx, project, world
+) -> None:
+    before = {path: path.read_bytes() for path in project.rglob("*") if path.is_file()}
+
+    plan = plan_upgrade(ctx)
+
+    assert (plan.from_version, plan.to_version) == ("0.19.0", "0.20.0")
+    assert plan.target == NEW
+    assert plan.images == {"dagster": ["phlo-dagster:0.19.0", "phlo-dagster:0.20.0"]}
+    assert [change["path"] for change in plan.stack_changes] == [".phlo/docker-compose.yml"]
+    assert plan.running_services == ["dagster", "postgres", "trino"]
+    assert plan.migrations == ["api.004", "dagster.instance"]
+    assert plan.blockers == []
+    lock_call = next(call for call in world.calls if call[:2] == ("uv", "lock"))
+    assert lock_call.count("--upgrade-package") == 2
+    after = {
+        path: path.read_bytes()
+        for path in project.rglob("*")
+        if path.is_file() and ".phlo/upgrades" not in path.as_posix()
+    }
+    assert after == before
+    saved = project / ".phlo" / "upgrades" / plan.token
+    assert (saved / "plan.json").stat().st_mode & 0o777 == 0o600
+    assert (project / ".phlo" / "upgrades").stat().st_mode & 0o777 == 0o700
+    assert (saved / "project" / "uv.lock").read_text() == _lock(NEW)
+    assert not list((project / ".phlo" / "upgrades").glob("staging-*"))
+
+
+def test_plan_pins_the_requested_release(ctx, world) -> None:
+    plan_upgrade(ctx, to="0.20.0")
+    lock_call = next(call for call in world.calls if call[:2] == ("uv", "lock"))
+    assert "phlo==0.20.0" in lock_call
+
+
+def test_plan_refuses_a_project_without_a_lock(ctx, project) -> None:
+    (project / "uv.lock").unlink()
+    with pytest.raises(UpgradeError, match="missing uv.lock") as caught:
+        plan_upgrade(ctx)
+    assert "uv sync" in (caught.value.hint or "")
+
+
+def test_plan_refuses_when_already_current(ctx, world) -> None:
+    world.fail["uv lock"] = CommandResult(0)
+    with pytest.raises(UpgradeError, match="nothing to upgrade"):
+        plan_upgrade(ctx)
+
+
+def test_plan_refuses_a_downgrade(ctx, project, world) -> None:
+    (project / "uv.lock").write_text(_lock({"phlo": "0.21.0"}))
+    with pytest.raises(UpgradeError, match="older than the installed"):
+        plan_upgrade(ctx)
+
+
+def test_plan_reports_an_unresolvable_release(ctx, world) -> None:
+    world.fail["uv lock"] = CommandResult(1, "", "No solution found for phlo==9.9.9")
+    with pytest.raises(UpgradeError, match="No solution found"):
+        plan_upgrade(ctx, to="9.9.9")
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"installed": OLD},
+        {"installed": {"phlo": "0.20.0"}},
+        {"prefix": "PROJECT/.venv"},
+    ],
+    ids=["old-release", "missing-plugin", "project-venv"],
+)
+def test_plan_hands_over_to_an_isolated_target_driver(
+    project, world, stack, backups, migrations, overrides
+) -> None:
+    if "prefix" in overrides:
+        overrides["prefix"] = str(project / ".venv")
+    ctx = _ctx(project, world, stack, backups, migrations, **overrides)
+    with pytest.raises(DriverMismatch) as caught:
+        plan_upgrade(ctx)
+    assert caught.value.packages == NEW
+    assert "services upgrade --dry-run" not in world.call_keys()
+
+
+def test_plan_blocks_on_edited_generated_files_and_provider_migrations(ctx, world) -> None:
+    world.stack_conflict = True
+    world.stack_migrations = ("Run phlo minio migrate-image first",)
+    plan = plan_upgrade(ctx)
+    assert len(plan.blockers) == 2
+    assert "edited since it was generated" in plan.blockers[0]
+    with pytest.raises(UpgradeError, match="blockers"):
+        apply_upgrade(ctx, plan.token)
+
+
+def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
+    ctx, project, world, stack, backups
+) -> None:
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    stack.oneoff[("check",)] = [1, 0]
+    stack.running.add("phlo-api")
+    stack.running_before.add("phlo-api")
+
+    journal = apply_upgrade(ctx, plan.token)
+
+    assert journal.state == "applied"
+    assert backups.created == ["before upgrade 0.19.0 -> 0.20.0"]
+    assert journal.backup_id == "20261202T000000Z-abcdef"
+    assert world.call_keys() == [
+        "services stop",
+        "uv sync",
+        "services upgrade --dry-run",
+        "services upgrade --apply",
+        "services start",
+        "services start",
+    ]
+    assert world.calls[-1][-2:] == ("--profile", "api")
+    stop = world.calls[0]
+    assert stop[:5] == ("uv", "run", "--frozen", "--no-sync", "phlo")
+    assert stop[-2:] == ("--profile", "api")
+    assert (project / "uv.lock").read_text() == _lock(NEW)
+    assert (project / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_NEW
+    assert stack.events == [
+        "stop phlo-api",
+        "run phlo-api check",
+        "run phlo-api apply",
+        "run phlo-api check",
+        "start phlo-api",
+        "stop dagster,trino",
+        "run dagster dagster instance migrate",
+        "start dagster,trino",
+    ]
+    assert journal.migrations == [
+        {"id": "api.004", "outcome": "applied"},
+        {"id": "dagster.instance", "outcome": "applied"},
+    ]
+    assert load_journal(project, plan.token).state == "applied"
+    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+    assert upgrade_history(project)[-1]["state"] == "applied"
+    # Applying again is a no-op.
+    world.calls.clear()
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+    assert world.calls == []
+
+
+def test_apply_skips_migrations_for_services_that_were_not_running(ctx, stack) -> None:
+    plan = plan_upgrade(ctx)
+    journal = apply_upgrade(ctx, plan.token)
+    assert journal.migrations[0] == {"id": "api.004", "outcome": "skipped: service not running"}
+
+
+def test_apply_refuses_a_stale_plan_before_any_backup(ctx, project, backups) -> None:
+    plan = plan_upgrade(ctx)
+    (project / "pyproject.toml").write_text('[project]\nname = "edited"\n')
+    with pytest.raises(UpgradeError, match="changed since this plan"):
+        apply_upgrade(ctx, plan.token)
+    assert backups.created == []
+
+
+def test_apply_refuses_an_edited_plan(ctx, project) -> None:
+    plan = plan_upgrade(ctx)
+    path = project / ".phlo" / "upgrades" / plan.token / "plan.json"
+    data = json.loads(path.read_text())
+    data["target"]["phlo"] = "6.6.6"
+    path.write_text(json.dumps(data))
+    with pytest.raises(UpgradeError, match="was edited"):
+        apply_upgrade(ctx, plan.token)
+
+
+def test_a_failed_backup_changes_nothing(ctx, project, world, backups) -> None:
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    backups.fail_create = True
+    with pytest.raises(UpgradeError, match="nothing was changed"):
+        apply_upgrade(ctx, plan.token)
+    assert world.calls == []
+    assert load_journal(project, plan.token).state == "aborted"
+    assert (project / "uv.lock").read_text() == _lock(OLD)
+
+
+def test_a_failed_start_rolls_everything_back(ctx, project, world, stack, backups) -> None:
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    world.fail["services start"] = CommandResult(1, "", "dagster image failed to build")
+
+    with pytest.raises(UpgradeError, match="rolled back to phlo 0.19.0") as caught:
+        apply_upgrade(ctx, plan.token)
+
+    assert "dagster image failed to build" in str(caught.value)
+    assert world.call_keys() == [
+        "services stop",
+        "uv sync",
+        "services upgrade --dry-run",
+        "services upgrade --apply",
+        "services start",
+        "uv sync",
+        "services start",
+    ]
+    assert (project / "uv.lock").read_text() == _lock(OLD)
+    assert (project / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD
+    # The generated-file receipt goes too, or a retry of this plan is refused.
+    assert not (project / ".phlo" / "upgrade-backups").exists() or not any(
+        (project / ".phlo" / "upgrade-backups").iterdir()
+    )
+    assert backups.restored == ["20261202T000000Z-abcdef"]
+    journal = load_journal(project, plan.token)
+    assert journal.state == "rolled_back"
+    assert [step["step"] for step in journal.steps][-5:] == [
+        "rollback-stop",
+        "rollback-files",
+        "rollback-packages",
+        "rollback-data",
+        "rollback-start",
+    ]
+
+    # The same plan can be retried after the cause is fixed.
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+
+
+def test_generated_files_the_plan_did_not_review_are_refused(ctx, project, world) -> None:
+    plan = plan_upgrade(ctx)
+    world.project_renders_extra = True
+    with pytest.raises(UpgradeError, match=r"did not review: .phlo/unreviewed.yml \(create\)"):
+        apply_upgrade(ctx, plan.token)
+    assert "services upgrade --apply" not in world.call_keys()
+    assert (project / "uv.lock").read_text() == _lock(OLD)
+
+
+def test_changed_row_counts_fail_verification_and_roll_back(ctx, project, stack) -> None:
+    plan = plan_upgrade(ctx)
+    stack.counts_after = [{"raw.events": 2}, {"raw.events": 0}, {"raw.events": 2}]
+    with pytest.raises(UpgradeError, match=r"raw.events: 2 rows before, 0 after"):
+        apply_upgrade(ctx, plan.token)
+    assert load_journal(project, plan.token).state == "rolled_back"
+
+
+def test_a_failing_migration_check_rolls_back(ctx, project, stack) -> None:
+    plan = plan_upgrade(ctx)
+    stack.running.add("phlo-api")
+    stack.running_before.add("phlo-api")
+    stack.oneoff[("check",)] = [2]
+    with pytest.raises(UpgradeError, match="checking migration api.004 failed"):
+        apply_upgrade(ctx, plan.token)
+    assert "start phlo-api" in stack.events
+
+
+def test_no_rollback_leaves_the_failure_for_diagnosis(ctx, project, world, backups) -> None:
+    plan = plan_upgrade(ctx)
+    world.fail["uv sync"] = CommandResult(1, "", "resolver error")
+    with pytest.raises(UpgradeError, match="phlo upgrade rollback"):
+        apply_upgrade(ctx, plan.token, rollback_on_failure=False)
+    assert backups.restored == []
+    assert load_journal(project, plan.token).state == "failed"
+    with pytest.raises(UpgradeError, match="is failed"):
+        apply_upgrade(ctx, plan.token)
+
+    journal = rollback_upgrade(ctx, plan.token, confirm=plan.token)
+    assert journal.state == "rolled_back"
+    assert (project / "uv.lock").read_text() == _lock(OLD)
+
+
+def test_a_failed_rollback_says_what_is_intact(ctx, project, world, backups) -> None:
+    plan = plan_upgrade(ctx)
+    world.fail["services start"] = CommandResult(1, "", "boom")
+    backups.fail_restore = True
+    with pytest.raises(UpgradeError, match="so did the rollback") as caught:
+        apply_upgrade(ctx, plan.token)
+    assert "20261202T000000Z-abcdef" in (caught.value.hint or "")
+    assert load_journal(project, plan.token).state == "rollback_failed"
+    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+
+
+def test_manual_rollback_needs_confirmation_and_an_applied_upgrade(ctx, project) -> None:
+    plan = plan_upgrade(ctx)
+    with pytest.raises(UpgradeError, match="nothing to roll back"):
+        rollback_upgrade(ctx, plan.token, confirm=plan.token)
+    apply_upgrade(ctx, plan.token)
+    with pytest.raises(UpgradeError, match="--confirm"):
+        rollback_upgrade(ctx, plan.token, confirm="yes")
+    assert rollback_upgrade(ctx, plan.token, confirm=plan.token).state == "rolled_back"
+    assert (project / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD
+
+
+def test_a_concurrent_run_is_refused(ctx, project) -> None:
+    plan = plan_upgrade(ctx)
+    (project / ".phlo" / "upgrades" / ".lock").mkdir()
+    with pytest.raises(UpgradeError, match="another upgrade"):
+        apply_upgrade(ctx, plan.token)
+
+
+def test_a_stopped_stack_is_left_stopped(project, backups, migrations) -> None:
+    stack = FakeStack(running=())
+    world = FakeWorld(project, stack)
+    ctx = _ctx(project, world, stack, backups, migrations)
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    journal = apply_upgrade(ctx, plan.token)
+    assert journal.table_counts is None
+    assert world.call_keys()[0] == "uv sync"
+    assert world.call_keys()[-1] == "services stop"
+
+
+def test_discover_migrations_refuses_malformed_entries() -> None:
+    migration = UpgradeMigration(id="a", service="s", description="d", apply=("x",))
+    assert discover_migrations([(migration,)]) == (migration,)
+    with pytest.raises(ValueError, match="duplicate"):
+        discover_migrations([migration, (migration,)])
+    with pytest.raises(TypeError, match="UpgradeMigration"):
+        discover_migrations([object()])
+    with pytest.raises(ValueError, match="needs an id"):
+        UpgradeMigration(id="", service="s", description="d", apply=("x",))
+
+
+def test_installed_providers_register_their_migrations() -> None:
+    ids = {migration.id for migration in discover_migrations()}
+    assert {"phlo-api.004-configurable-environments", "phlo-dagster.instance"} <= ids
+
+
+def test_subprocess_runner_reports_missing_tools(tmp_path) -> None:
+    result = engine.subprocess_runner(["definitely-not-a-phlo-tool"], cwd=tmp_path)
+    assert result.returncode == 127

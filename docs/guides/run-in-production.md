@@ -2,7 +2,7 @@
 
 This guide prepares a reviewed Phlo project for a single-host Compose deployment. It checks the support contract, protects credentials, starts the generated stack, and records readiness evidence.
 
-This deployment model does not provide high availability, multi-region operation, or a built-in live restore or upgrade operation.
+This deployment model does not provide high availability or multi-region operation.
 
 ## Before you start
 
@@ -140,7 +140,7 @@ Before accepting traffic, document and test:
 
 - how the stack starts after a host restart;
 - how operators roll back a failed deployment change;
-- how package and image versions move between releases;
+- how package and image versions move between releases ([`phlo upgrade`](upgrade-phlo.md) plans, applies and rolls back an upgrade behind a backup);
 - when an operator must stop and escalate.
 
 ## 6. Monitor the deployment

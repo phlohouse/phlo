@@ -1,6 +1,93 @@
 # Upgrade Phlo
 
-Phlo has separate commands for package changes, generated service files, project configuration, data migrations, and source codemods. `phlo services upgrade` reconciles generated files and supports an explicit reviewed repair of empty API bind ownership. Before any upgrade, take a whole-lakehouse backup with `phlo backup create`; `phlo restore` puts it back if the upgrade has to be undone. See [Back up and restore a lakehouse](back-up-and-restore.md).
+`phlo upgrade` moves a lakehouse to a newer Phlo release in place: packages, generated service files, service images and data migrations, behind a backup, with automatic rollback if anything fails. Run it from the project directory. The design is in [ADR 0070](../architecture/decisions/0070-in-place-lakehouse-upgrade.md).
+
+## Upgrade a lakehouse
+
+1. Review the upgrade. Nothing changes.
+
+   ```bash
+   uv run phlo upgrade plan            # the latest release
+   uv run phlo upgrade plan --to 0.20.0
+   ```
+
+   The plan lists every Phlo package and image that changes, the generated files it will replace, the services it will restart and the data migrations it will check. It ends with the command to apply it.
+
+   A project on a release older than `phlo upgrade` has no such command yet. Run the newest release's CLI for this one upgrade instead:
+
+   ```bash
+   uvx --from 'phlo[defaults]' phlo upgrade plan
+   ```
+
+2. Apply it.
+
+   ```bash
+   uv run phlo upgrade apply <token>
+   ```
+
+   Apply takes a few minutes. The stack is down while packages, files and images change.
+
+3. Check it, and go back if you need to.
+
+   ```bash
+   uv run phlo upgrade status
+   uv run phlo upgrade rollback <token> --confirm <token>
+   ```
+
+   Rollback restores the pre-upgrade backup, so it discards anything written after the upgrade began.
+
+`phlo upgrade` always runs as the target release from an isolated `uv tool run` environment. When you start it from the project's environment it re-runs itself that way, because apply replaces the project's `.venv`. It needs `uv` on `PATH` and a project locked with `uv.lock`; run `uv sync` first if the project has no lock.
+
+### What apply does
+
+1. Refuses if the plan has blockers or `pyproject.toml`, `uv.lock`, `phlo.yaml` or the generated files changed since it was made.
+2. Counts the rows of every Iceberg table through Trino and takes a whole-lakehouse backup with [`phlo backup create`](back-up-and-restore.md). A failure here changes nothing.
+3. Stops the stack with the old release's `phlo services stop`.
+4. Writes the planned `uv.lock` and installs it with `uv sync --frozen`.
+5. Applies the reviewed generated-file plan (the same `phlo services upgrade` described below).
+6. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
+7. Runs provider data migrations, each with its service and writers stopped.
+8. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
+
+A stack that was stopped before the upgrade is started for steps 6 to 8 and stopped again afterwards.
+
+### If something goes wrong
+
+If any step after the backup fails, apply rolls back on its own: it stops the stack, puts back `pyproject.toml`, `uv.lock` and the generated files, reinstalls the old packages, restores the backup and starts the old stack with the old release, then checks health and row counts again. The error names the step that failed. Fix the cause and apply the same plan again.
+
+Pass `--no-rollback` to leave a failed upgrade in place for diagnosis, then run `phlo upgrade rollback`. If the rollback itself fails, the error names the backup and the file snapshot under `.phlo/upgrades/<token>/`; both are intact, and `phlo upgrade rollback` can be run again once the cause is fixed. Only one upgrade or rollback runs at a time.
+
+Plans, journals, file snapshots and backups are kept after a successful upgrade. Delete old backups under `.phlo/backups/` when you no longer need them.
+
+### Provider data migrations
+
+A provider package that changes how it stores data ships an `UpgradeMigration` under the `phlo.upgrade_migrations` entry point:
+
+```toml
+[project.entry-points."phlo.upgrade_migrations"]
+my-provider = "my_provider.upgrade_migrations:UPGRADE_MIGRATIONS"
+```
+
+```python
+from phlo.upgrade.migrations import UpgradeMigration
+
+UPGRADE_MIGRATIONS = (
+    UpgradeMigration(
+        id="my-provider.002-add-index",
+        service="my-service",
+        description="add the lookup index",
+        check=("my-tool", "migrate", "--check"),  # exit 0 compatible, 1 required
+        apply=("my-tool", "migrate", "--apply"),
+        stop=("my-writer",),
+    ),
+)
+```
+
+Apply runs the commands in one-off containers of `service` (`compose run --rm --no-deps`) while that service and the `stop` services are stopped, and re-checks after applying. A migration without `check` must be idempotent; it runs on every upgrade. Migrations for services that are not running are skipped. Migrations need no down step: rollback restores the backup.
+
+## Manual upgrade steps
+
+The rest of this guide covers the individual commands `phlo upgrade` uses, for upgrades you need to run by hand.
 
 ## Prepare the package set
 

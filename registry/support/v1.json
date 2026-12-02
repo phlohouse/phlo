@@ -1372,7 +1372,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "phlo backup create captures every PostgreSQL database and role, every other named volume, generated secrets and project state with writers stopped; phlo restore verifies the set, replaces that state in place, reconciles row counts and digests, and recreates the services. scripts/recovery_drill.py runs this round trip in integration CI against a wiped stack, and the release golden path backs up, wipes and restores a fresh project. Missing: a live upgrade with rollback across a supported pair ending at the current release, which production-scope release qualification requires.",
+      "reason": "phlo backup create captures every PostgreSQL database and role, every other named volume, generated secrets and project state with writers stopped; phlo restore verifies the set, replaces that state in place, reconciles row counts and digests, and recreates the services. scripts/recovery_drill.py runs this round trip in integration CI against a wiped stack, and the release golden path backs up, wipes and restores a fresh project. phlo upgrade plan, apply and rollback move a lakehouse between releases in place behind such a backup and roll back automatically on failure; unit tests cover the engine. Missing: CI evidence of a live upgrade with rollback from the previous release to the current one, which production-scope release qualification requires.",
       "evidence": [
         "scripts/recovery_drill.py",
         "tests/scripts/test_recovery_drill.py",
@@ -1381,7 +1381,10 @@
         "src/phlo/cli/commands/backup.py",
         "tests/operations/test_lakehouse_backup.py",
         "docs/guides/back-up-and-restore.md",
-        "docs/guides/run-in-production.md"
+        "docs/guides/run-in-production.md",
+        "src/phlo/upgrade/engine.py",
+        "tests/upgrade/test_upgrade_engine.py",
+        "docs/guides/upgrade-phlo.md"
       ]
     },
     {

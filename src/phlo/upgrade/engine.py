@@ -1,0 +1,1037 @@
+"""Plan, apply and roll back an in-place upgrade of a Phlo lakehouse project.
+
+The upgrade is driven by the target Phlo release running from its own isolated
+environment (``uv tool run``), never from the project's ``.venv``: applying an
+upgrade replaces that environment, and the driver must survive it. Everything
+the *old* release owns (stopping and starting its own stack) runs through the
+project's ``uv run phlo``; everything the *target* release owns (generated
+files, data migrations) runs from the driver.
+
+Apply takes a lakehouse backup before it changes anything. Any failure after
+that point stops the stack, restores the project's package lock and generated
+files, reinstalls the previous packages, restores the backup and starts the
+previous stack again. Nothing is deleted on success: the plan, journal,
+file snapshot and backup stay so that ``rollback_upgrade`` can return to the
+starting point later.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as installed_version
+from pathlib import Path
+from typing import Any, Protocol
+
+import yaml
+from packaging.version import InvalidVersion, Version
+
+from phlo.upgrade.migrations import UpgradeMigration, discover_migrations
+
+SCHEMA_VERSION = 1
+UPGRADES_DIR = Path(".phlo") / "upgrades"
+LOCK_NAME = ".lock"
+INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
+PROJECT_FILES = ("pyproject.toml", "uv.lock")
+STACK_RECORDS = (".phlo/upgrade-baseline.json", ".phlo/upgrade-rewrites.json")
+HEALTH_TIMEOUT_SECONDS = 600.0
+OUTPUT_TAIL_LINES = 25
+
+
+class UpgradeError(Exception):
+    """An upgrade refused or failed; ``hint`` says what the operator can do next."""
+
+    def __init__(self, message: str, *, hint: str | None = None) -> None:
+        super().__init__(message)
+        self.hint = hint
+
+
+class DriverMismatch(UpgradeError):
+    """The running Phlo is not the target release, so it must not drive the upgrade."""
+
+    def __init__(self, packages: Mapping[str, str]) -> None:
+        super().__init__(
+            f"phlo upgrade must run from phlo {packages['phlo']}, the release it installs",
+            hint="run it through `uv tool run`; `phlo upgrade` does this for you",
+        )
+        self.packages = dict(packages)
+
+
+@dataclass(frozen=True, slots=True)
+class CommandResult:
+    returncode: int
+    stdout: str = ""
+    stderr: str = ""
+
+    def tail(self) -> str:
+        lines = (self.stdout + "\n" + self.stderr).strip().splitlines()
+        return "\n".join(lines[-OUTPUT_TAIL_LINES:])
+
+
+class Runner(Protocol):
+    def __call__(
+        self, argv: Sequence[str], *, cwd: Path, timeout: float | None = None
+    ) -> CommandResult: ...
+
+
+def subprocess_runner(
+    argv: Sequence[str], *, cwd: Path, timeout: float | None = None
+) -> CommandResult:
+    """Run ``argv`` without inheriting the driver's virtual environment."""
+    env = dict(os.environ)
+    env.pop("VIRTUAL_ENV", None)
+    try:
+        completed = subprocess.run(
+            list(argv),
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        return CommandResult(127, "", f"{argv[0]}: not found ({exc})")
+    except subprocess.TimeoutExpired as exc:
+        return CommandResult(124, str(exc.stdout or ""), f"timed out after {timeout}s")
+    return CommandResult(completed.returncode, completed.stdout, completed.stderr)
+
+
+class Stack(Protocol):
+    """What the engine needs to observe and drive the project's containers."""
+
+    def running_services(self) -> tuple[str, ...]: ...
+
+    def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]: ...
+
+    def stop_all(self) -> None: ...
+
+    def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]: ...
+
+    def run_oneoff(
+        self, service: str, argv: Sequence[str], profiles: Sequence[str]
+    ) -> CommandResult: ...
+
+    def stop_services(self, services: Sequence[str], profiles: Sequence[str]) -> None: ...
+
+    def start_services(self, services: Sequence[str], profiles: Sequence[str]) -> None: ...
+
+    def exec(self, service: str, argv: Sequence[str]) -> CommandResult: ...
+
+    def table_counts(self) -> dict[str, int] | None: ...
+
+
+class Backups(Protocol):
+    def create(self, root: Path, reason: str) -> str: ...
+
+    def restore(self, root: Path, backup_id: str) -> None: ...
+
+
+@dataclass
+class UpgradeContext:
+    """Collaborators for one upgrade run; tests replace the side-effecting ones."""
+
+    root: Path
+    run: Runner = subprocess_runner
+    stack: Stack | None = None
+    backups: Backups | None = None
+    migrations: tuple[UpgradeMigration, ...] | None = None
+    report: Callable[[str], None] = lambda message: None
+    python: str = sys.executable
+    prefix: str = sys.prefix
+    installed: Callable[[str], str | None] | None = None
+    uv: str | None = None
+
+    def __post_init__(self) -> None:
+        self.root = self.root.resolve()
+        if self.stack is None:
+            self.stack = ComposeStack(self.root, self.run)
+        if self.backups is None:
+            self.backups = PhloBackups(lambda message: self.report(f"  {message}"))
+        if self.installed is None:
+            self.installed = _installed_version
+        if self.uv is None:
+            self.uv = shutil.which("uv") or "uv"
+
+    def get_migrations(self) -> tuple[UpgradeMigration, ...]:
+        if self.migrations is None:
+            self.migrations = discover_migrations()
+        return self.migrations
+
+
+def _installed_version(name: str) -> str | None:
+    try:
+        return installed_version(name)
+    except PackageNotFoundError:
+        return None
+
+
+@dataclass
+class UpgradePlan:
+    """A reviewed, mutation-free description of one upgrade."""
+
+    token: str
+    created_at: str
+    project_root: str
+    current: dict[str, str]
+    target: dict[str, str]
+    inputs: dict[str, str | None]
+    candidate_lock_sha256: str
+    stack_token: str
+    stack_changes: list[dict[str, Any]]
+    images: dict[str, list[str | None]]
+    running_services: list[str]
+    profiles: list[str]
+    migrations: list[str]
+    blockers: list[str]
+    schema_version: int = SCHEMA_VERSION
+
+    @property
+    def from_version(self) -> str:
+        return self.current["phlo"]
+
+    @property
+    def to_version(self) -> str:
+        return self.target["phlo"]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class UpgradeJournal:
+    """Durable record of what apply and rollback did, for resuming and reporting."""
+
+    token: str
+    state: str = "planned"
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    backup_id: str | None = None
+    running_services: list[str] = field(default_factory=list)
+    profiles: list[str] = field(default_factory=list)
+    table_counts: dict[str, int] | None = None
+    migrations: list[dict[str, Any]] = field(default_factory=list)
+    error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _sha256(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _write_private(path: Path, content: bytes, mode: int = 0o600) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+        temporary.chmod(mode)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _write_json(path: Path, data: Mapping[str, Any]) -> None:
+    _write_private(path, (json.dumps(data, indent=2, sort_keys=True) + "\n").encode())
+
+
+def _phlo_packages(lock_path: Path) -> dict[str, str]:
+    """Return the Phlo distributions pinned in a uv lock file."""
+    try:
+        document = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise UpgradeError(f"cannot read {lock_path.name}: {exc}") from exc
+    packages = {
+        str(package["name"]): str(package["version"])
+        for package in document.get("package", [])
+        if isinstance(package, dict)
+        and "version" in package
+        and (package.get("name") == "phlo" or str(package.get("name", "")).startswith("phlo-"))
+    }
+    if "phlo" not in packages:
+        raise UpgradeError(
+            f"{lock_path.name} does not lock phlo",
+            hint="add phlo to the project dependencies and run `uv lock`",
+        )
+    return dict(sorted(packages.items()))
+
+
+def _version(value: str) -> Version:
+    try:
+        return Version(value)
+    except InvalidVersion as exc:
+        raise UpgradeError(f"not a version: {value!r}") from exc
+
+
+def _require_project(root: Path) -> None:
+    missing = [
+        name
+        for name in ("phlo.yaml", "pyproject.toml", "uv.lock", ".phlo/docker-compose.yml")
+        if not (root / name).is_file()
+    ]
+    if missing:
+        hints = {
+            "uv.lock": "run `uv sync` so the project's packages are locked",
+            ".phlo/docker-compose.yml": "run `phlo services init` first",
+        }
+        raise UpgradeError(
+            f"not an upgradable Phlo project: missing {', '.join(missing)}",
+            hint="; ".join(hints[name] for name in missing if name in hints) or None,
+        )
+
+
+def _require_driver(ctx: UpgradeContext, target: Mapping[str, str]) -> None:
+    """Refuse unless this process is the target release, isolated from the project."""
+    assert ctx.installed is not None
+    prefix = Path(ctx.prefix).resolve()
+    inside_project = prefix == ctx.root or ctx.root in prefix.parents
+    if inside_project or any(ctx.installed(name) != wanted for name, wanted in target.items()):
+        raise DriverMismatch(target)
+
+
+def _input_digests(root: Path) -> dict[str, str | None]:
+    return {name: _sha256(root / name) for name in INPUT_FILES}
+
+
+def _uv(ctx: UpgradeContext, *args: str) -> list[str]:
+    assert ctx.uv is not None
+    return [ctx.uv, *args]
+
+
+def _project_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
+    """Run the project's own installed phlo (whatever version is synced now)."""
+    return _uv(ctx, "run", "--frozen", "--no-sync", "phlo", *args)
+
+
+def _driver_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
+    return [ctx.python, "-m", "phlo", *args]
+
+
+def _checked(ctx: UpgradeContext, argv: Sequence[str], what: str, timeout: float | None = None):
+    result = ctx.run(argv, cwd=ctx.root, timeout=timeout)
+    if result.returncode != 0:
+        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.tail()}")
+    return result
+
+
+def _upgrade_dir(root: Path, token: str) -> Path:
+    return root / UPGRADES_DIR / token
+
+
+# --------------------------------------------------------------------------- plan
+
+
+def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
+    """Resolve the target release and review every change without applying any."""
+    root = ctx.root
+    _require_project(root)
+    current = _phlo_packages(root / "uv.lock")
+
+    (root / UPGRADES_DIR).mkdir(parents=True, exist_ok=True, mode=0o700)
+    (root / UPGRADES_DIR).chmod(0o700)
+    staging = root / UPGRADES_DIR / f"staging-{uuid.uuid4().hex[:12]}"
+    project = staging / "project"
+    project.mkdir(parents=True, mode=0o700)
+    try:
+        for name in PROJECT_FILES:
+            shutil.copy2(root / name, project / name)
+        upgrade_args: list[str] = []
+        for name in current:
+            upgrade_args += ["--upgrade-package", f"phlo=={to}" if name == "phlo" and to else name]
+        ctx.report(f"Resolving {'phlo ' + to if to else 'the latest phlo'} for this project")
+        result = ctx.run(_uv(ctx, "lock", *upgrade_args), cwd=project, timeout=900)
+        if result.returncode != 0:
+            raise UpgradeError(
+                f"could not resolve the upgraded package set:\n{result.tail()}",
+                hint="check the version exists and that pyproject.toml does not pin phlo",
+            )
+        target = _phlo_packages(project / "uv.lock")
+        if _version(target["phlo"]) < _version(current["phlo"]):
+            raise UpgradeError(
+                f"phlo {target['phlo']} is older than the installed {current['phlo']}",
+                hint="downgrades are not upgrades; use `phlo upgrade rollback` for an applied upgrade",
+            )
+        if target == current:
+            raise UpgradeError(f"already on phlo {current['phlo']}; nothing to upgrade")
+        _require_driver(ctx, target)
+
+        ctx.report("Reviewing generated service files against the new release")
+        stack_path = staging / "stack-plan.json"
+        _checked(
+            ctx,
+            _driver_phlo(ctx, "services", "upgrade", "--dry-run", "--output", str(stack_path)),
+            "reviewing generated service files",
+        )
+        stack = json.loads(stack_path.read_text(encoding="utf-8"))
+        stack_token = _stack_token(stack_path)
+
+        blockers = [
+            f"{change['path']}: edited since it was generated; move the edit into "
+            "phlo.yaml or .phlo/overrides/compose.yaml, then plan again"
+            for change in stack["files"]
+            if change["state"] == "conflict"
+        ]
+        blockers += list(stack.get("migrations", []))
+
+        assert ctx.stack is not None
+        running = sorted(ctx.stack.running_services())
+        plan = UpgradePlan(
+            token="",
+            created_at=_now(),
+            project_root=str(root),
+            current=current,
+            target=target,
+            inputs=_input_digests(root),
+            candidate_lock_sha256=_sha256(project / "uv.lock") or "",
+            stack_token=stack_token,
+            stack_changes=[
+                {key: change[key] for key in ("path", "state", "before", "after", "mode")}
+                for change in stack["files"]
+                if change["state"] != "unchanged"
+            ],
+            images={name: list(pair) for name, pair in sorted(stack["images"].items())},
+            running_services=running,
+            profiles=list(ctx.stack.profiles_for(running)),
+            migrations=[migration.id for migration in ctx.get_migrations()],
+            blockers=blockers,
+        )
+        plan.token = _plan_token(plan)
+        final = _upgrade_dir(root, plan.token)
+        if final.exists():
+            shutil.rmtree(final)
+        _write_json(staging / "plan.json", plan.to_dict())
+        staging.replace(final)
+        return plan
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def _stack_token(path: Path) -> str:
+    from phlo.operations.generated_stack import GeneratedStackPlan
+
+    return GeneratedStackPlan.model_validate_json(path.read_text(encoding="utf-8")).token()
+
+
+def _plan_token(plan: UpgradePlan) -> str:
+    body = {
+        key: value for key, value in plan.to_dict().items() if key not in {"token", "created_at"}
+    }
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def load_plan(root: Path, token: str | None = None) -> UpgradePlan:
+    """Load a saved plan by token, or the most recent one."""
+    root = root.resolve()
+    if token is None:
+        plans = sorted(
+            (root / UPGRADES_DIR).glob("*/plan.json"), key=lambda path: path.stat().st_mtime
+        )
+        if not plans:
+            raise UpgradeError("no upgrade has been planned", hint="run `phlo upgrade plan`")
+        path = plans[-1]
+    else:
+        if not token.isalnum():
+            raise UpgradeError(f"not an upgrade plan token: {token!r}")
+        path = _upgrade_dir(root, token) / "plan.json"
+        if not path.is_file():
+            raise UpgradeError(f"no upgrade plan {token}", hint="run `phlo upgrade plan`")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema_version") != SCHEMA_VERSION:
+        raise UpgradeError("this upgrade plan was written by another phlo; plan again")
+    plan = UpgradePlan(**data)
+    if Path(plan.project_root) != root or _plan_token(plan) != plan.token:
+        raise UpgradeError("the upgrade plan does not belong to this project or was edited")
+    return plan
+
+
+def upgrade_history(root: Path) -> list[dict[str, Any]]:
+    """Summaries of every saved plan and its journal, oldest first."""
+    root = root.resolve()
+    history = []
+    for path in sorted(
+        (root / UPGRADES_DIR).glob("*/plan.json"), key=lambda item: item.stat().st_mtime
+    ):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        journal = load_journal(root, data["token"])
+        history.append(
+            {
+                "token": data["token"],
+                "from": data["current"]["phlo"],
+                "to": data["target"]["phlo"],
+                "created_at": data["created_at"],
+                "state": journal.state if journal else "planned",
+                "backup_id": journal.backup_id if journal else None,
+            }
+        )
+    return history
+
+
+def load_journal(root: Path, token: str) -> UpgradeJournal | None:
+    path = _upgrade_dir(root.resolve(), token) / "journal.json"
+    if not path.is_file():
+        return None
+    return UpgradeJournal(**json.loads(path.read_text(encoding="utf-8")))
+
+
+# --------------------------------------------------------------------------- apply
+
+
+class _Run:
+    """One apply or rollback: journal bookkeeping and the project lock."""
+
+    def __init__(self, ctx: UpgradeContext, plan: UpgradePlan, journal: UpgradeJournal) -> None:
+        self.ctx = ctx
+        self.plan = plan
+        self.journal = journal
+        self.directory = _upgrade_dir(ctx.root, plan.token)
+
+    def save(self) -> None:
+        _write_json(self.directory / "journal.json", self.journal.to_dict())
+
+    def step(self, name: str, detail: str | None = None) -> None:
+        self.ctx.report(detail or name)
+        self.journal.steps.append({"step": name, "at": _now()})
+        self.save()
+
+
+def _acquire(root: Path) -> Path:
+    lock = root / UPGRADES_DIR / LOCK_NAME
+    lock.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        lock.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise UpgradeError(
+            "another upgrade or rollback is running, or one was interrupted",
+            hint=f"if no phlo upgrade is running, check `phlo upgrade status`, then remove {lock}",
+        ) from exc
+    return lock
+
+
+def apply_upgrade(
+    ctx: UpgradeContext, token: str | None = None, *, rollback_on_failure: bool = True
+) -> UpgradeJournal:
+    """Apply a reviewed plan; on failure, put the project back where it started."""
+    root = ctx.root
+    plan = load_plan(root, token)
+    journal = load_journal(root, plan.token)
+    if journal is not None and journal.state == "applied":
+        ctx.report(f"Upgrade {plan.token} is already applied")
+        return journal
+    if journal is not None and journal.state not in {"planned", "rolled_back"}:
+        raise UpgradeError(
+            f"upgrade {plan.token} is {journal.state}",
+            hint=f"run `phlo upgrade rollback {plan.token}` before trying again",
+        )
+    if plan.blockers:
+        raise UpgradeError(
+            "the plan has blockers:\n- " + "\n- ".join(plan.blockers),
+            hint="resolve them and run `phlo upgrade plan` again",
+        )
+    _require_driver(ctx, plan.target)
+    if _input_digests(root) != plan.inputs:
+        raise UpgradeError(
+            "the project changed since this plan was made", hint="run `phlo upgrade plan` again"
+        )
+    candidate = _upgrade_dir(root, plan.token) / "project" / "uv.lock"
+    if _sha256(candidate) != plan.candidate_lock_sha256:
+        raise UpgradeError("the planned package lock is missing or was edited; plan again")
+
+    lock = _acquire(root)
+    run = _Run(ctx, plan, UpgradeJournal(token=plan.token, state="in_progress"))
+    assert ctx.stack is not None and ctx.backups is not None
+    try:
+        run.journal.running_services = sorted(ctx.stack.running_services())
+        run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
+        _snapshot(run)
+        run.step("check", "Counting table rows before the upgrade")
+        run.journal.table_counts = (
+            ctx.stack.table_counts() if run.journal.running_services else None
+        )
+        run.step("backup", "Backing up the lakehouse")
+        run.journal.backup_id = ctx.backups.create(
+            root, reason=f"before upgrade {plan.from_version} -> {plan.to_version}"
+        )
+        run.save()
+    except Exception as exc:
+        run.journal.state = "aborted"
+        run.journal.error = str(exc)
+        run.save()
+        lock.rmdir()
+        raise _as_upgrade_error(exc, "nothing was changed") from exc
+
+    try:
+        _forward(run, candidate)
+    except Exception as exc:
+        run.journal.state = "failed"
+        run.journal.error = str(exc)
+        run.save()
+        if not rollback_on_failure:
+            lock.rmdir()
+            raise _as_upgrade_error(
+                exc, f"left as failed; run `phlo upgrade rollback {plan.token}`"
+            ) from exc
+        ctx.report(f"Upgrade failed; rolling back to phlo {plan.from_version}")
+        try:
+            _rollback(run)
+        except Exception as rollback_exc:
+            run.journal.state = "rollback_failed"
+            run.journal.error = f"{exc}\nrollback: {rollback_exc}"
+            run.save()
+            lock.rmdir()
+            raise UpgradeError(
+                f"upgrade failed and so did the rollback:\n{exc}\nrollback: {rollback_exc}",
+                hint=f"backup {run.journal.backup_id} and the file snapshot in "
+                f"{run.directory} are intact; fix the cause and run "
+                f"`phlo upgrade rollback {plan.token}`",
+            ) from rollback_exc
+        lock.rmdir()
+        raise UpgradeError(
+            f"upgrade to phlo {plan.to_version} failed and was rolled back to "
+            f"phlo {plan.from_version}:\n{exc}"
+        ) from exc
+    run.journal.state = "applied"
+    run.journal.error = None
+    run.save()
+    lock.rmdir()
+    return run.journal
+
+
+def _as_upgrade_error(exc: Exception, outcome: str) -> UpgradeError:
+    if isinstance(exc, UpgradeError):
+        return UpgradeError(f"{exc} ({outcome})", hint=exc.hint)
+    return UpgradeError(f"{type(exc).__name__}: {exc} ({outcome})")
+
+
+def _snapshot(run: _Run) -> None:
+    """Keep exact copies of every project file the upgrade may change."""
+    root = run.ctx.root
+    snapshot = run.directory / "snapshot"
+    if snapshot.exists():
+        shutil.rmtree(snapshot)
+    paths = [*PROJECT_FILES, *STACK_RECORDS, *(c["path"] for c in run.plan.stack_changes)]
+    manifest: dict[str, int | None] = {}
+    for relative in dict.fromkeys(paths):
+        source = root / relative
+        if source.is_symlink():
+            raise UpgradeError(f"refusing to snapshot symlinked {relative}")
+        if source.is_file():
+            _write_private(snapshot / "files" / relative, source.read_bytes())
+            manifest[relative] = source.stat().st_mode & 0o777
+        else:
+            manifest[relative] = None
+    # The generated-file apply keeps its own originals and receipt here. A
+    # rollback must remove them, or retrying the same plan finds a receipt for
+    # files that are no longer in place and refuses.
+    receipts = root / ".phlo" / "upgrade-backups"
+    existing = sorted(path.name for path in receipts.iterdir()) if receipts.is_dir() else []
+    _write_json(snapshot / "manifest.json", {"files": manifest, "receipts": existing})
+
+
+def _restore_snapshot(run: _Run) -> None:
+    root = run.ctx.root
+    snapshot = run.directory / "snapshot"
+    manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
+    for relative, mode in manifest["files"].items():
+        target = root / relative
+        if mode is None:
+            target.unlink(missing_ok=True)
+        else:
+            _write_private(target, (snapshot / "files" / relative).read_bytes(), mode)
+    receipts = root / ".phlo" / "upgrade-backups"
+    if receipts.is_dir():
+        for path in receipts.iterdir():
+            if path.name not in manifest["receipts"]:
+                shutil.rmtree(path, ignore_errors=True)
+
+
+def _forward(run: _Run, candidate: Path) -> None:
+    ctx, plan, journal = run.ctx, run.plan, run.journal
+    assert ctx.stack is not None
+    root = ctx.root
+
+    if journal.running_services:
+        run.step("stop", f"Stopping the phlo {plan.from_version} stack")
+        _stop(ctx, journal.profiles)
+
+    run.step("packages", f"Installing phlo {plan.to_version} into the project")
+    _write_private(
+        root / "uv.lock", candidate.read_bytes(), (root / "uv.lock").stat().st_mode & 0o777
+    )
+    _checked(ctx, _uv(ctx, "sync", "--frozen"), "installing the upgraded packages", timeout=1800)
+
+    run.step("files", "Updating generated service files")
+    # Generated files can name paths inside the environment that rendered them
+    # (build contexts of installed packages), so they are rendered again by the
+    # project's own, now upgraded, environment. Only files the plan reviewed, in
+    # the way it reviewed them, may change; anything else is refused.
+    stack_path = run.directory / "stack-apply.json"
+    _checked(
+        ctx,
+        _project_phlo(ctx, "services", "upgrade", "--dry-run", "--output", str(stack_path)),
+        "re-reviewing generated service files",
+    )
+    stack = json.loads(stack_path.read_text(encoding="utf-8"))
+    rendered = {c["path"]: c["state"] for c in stack["files"] if c["state"] != "unchanged"}
+    reviewed = {change["path"]: change["state"] for change in plan.stack_changes}
+    unreviewed = {path: state for path, state in rendered.items() if reviewed.get(path) != state}
+    if unreviewed or stack.get("migrations"):
+        raise UpgradeError(
+            "the upgraded release would change generated files the plan did not review: "
+            + ", ".join(f"{path} ({state})" for path, state in sorted(unreviewed.items()))
+            + "".join(f"; {blocker}" for blocker in stack.get("migrations", []))
+        )
+    if rendered:
+        _checked(
+            ctx,
+            _project_phlo(
+                ctx,
+                "services",
+                "upgrade",
+                "--apply",
+                str(stack_path),
+                "--confirm",
+                _stack_token(stack_path),
+            ),
+            "updating generated service files",
+        )
+
+    run.step("start", f"Starting the phlo {plan.to_version} stack")
+    _start(ctx, journal.profiles)
+
+    run.step("migrate", "Running data migrations")
+    journal.migrations = _migrate(ctx, journal.profiles)
+    run.save()
+
+    run.step("verify", "Checking services and data")
+    _verify(ctx, journal)
+
+    if not journal.running_services:
+        run.step("stop", "Stopping the stack again, as it was before the upgrade")
+        _stop(ctx, journal.profiles)
+
+
+def _stop(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
+    args = [arg for profile in profiles for arg in ("--profile", profile)]
+    result = ctx.run(_project_phlo(ctx, "services", "stop", *args), cwd=ctx.root, timeout=600)
+    assert ctx.stack is not None
+    if result.returncode != 0 or ctx.stack.running_services():
+        # The project's own CLI may be the broken part; stop the containers directly.
+        ctx.stack.stop_all()
+    if ctx.stack.running_services():
+        raise UpgradeError("could not stop the stack")
+
+
+def _start(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
+    # Some releases start only the profile's services when given --profile, so
+    # start the default services first and the profiles after them.
+    _checked(ctx, _project_phlo(ctx, "services", "start"), "starting services", timeout=3600)
+    if profiles:
+        args = [arg for profile in profiles for arg in ("--profile", profile)]
+        _checked(
+            ctx,
+            _project_phlo(ctx, "services", "start", *args),
+            f"starting {', '.join(profiles)} services",
+            timeout=3600,
+        )
+
+
+def _migrate(ctx: UpgradeContext, profiles: Sequence[str]) -> list[dict[str, Any]]:
+    assert ctx.stack is not None
+    stack = ctx.stack
+    running = set(stack.running_services())
+    outcomes: list[dict[str, Any]] = []
+    for migration in ctx.get_migrations():
+        if migration.service not in running:
+            outcomes.append({"id": migration.id, "outcome": "skipped: service not running"})
+            continue
+        paused = [name for name in (migration.service, *migration.stop) if name in running]
+        stack.stop_services(paused, profiles)
+        try:
+            outcomes.append(_run_migration(ctx, migration, profiles))
+        finally:
+            stack.start_services(paused, profiles)
+    return outcomes
+
+
+def _run_migration(
+    ctx: UpgradeContext, migration: UpgradeMigration, profiles: Sequence[str]
+) -> dict[str, Any]:
+    assert ctx.stack is not None
+    if migration.check is not None:
+        checked = ctx.stack.run_oneoff(migration.service, migration.check, profiles)
+        if checked.returncode == 0:
+            return {"id": migration.id, "outcome": "already compatible"}
+        if checked.returncode != 1:
+            raise UpgradeError(
+                f"checking migration {migration.id} failed (exit {checked.returncode}):\n"
+                f"{checked.tail()}"
+            )
+    ctx.report(f"Applying migration {migration.id}: {migration.description}")
+    applied = ctx.stack.run_oneoff(migration.service, migration.apply, profiles)
+    if applied.returncode != 0:
+        raise UpgradeError(
+            f"migration {migration.id} failed (exit {applied.returncode}):\n{applied.tail()}"
+        )
+    if migration.check is not None:
+        rechecked = ctx.stack.run_oneoff(migration.service, migration.check, profiles)
+        if rechecked.returncode != 0:
+            raise UpgradeError(f"migration {migration.id} ran but its check still fails")
+    return {"id": migration.id, "outcome": "applied"}
+
+
+def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
+    assert ctx.stack is not None
+    expected = journal.running_services or list(ctx.stack.running_services())
+    unhealthy = ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)
+    if unhealthy:
+        raise UpgradeError("services did not become healthy: " + ", ".join(sorted(unhealthy)))
+    if journal.table_counts is None:
+        return
+    after = ctx.stack.table_counts()
+    if after is None:
+        raise UpgradeError("could not count table rows after the upgrade")
+    changed = [
+        f"{table}: {rows} rows before, {after.get(table, 'missing')} after"
+        for table, rows in sorted(journal.table_counts.items())
+        if after.get(table) != rows
+    ]
+    if changed:
+        raise UpgradeError("tables changed during the upgrade:\n- " + "\n- ".join(changed))
+
+
+# --------------------------------------------------------------------------- rollback
+
+
+def rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> UpgradeJournal:
+    """Return the project to the packages, files and data it had before ``token``."""
+    root = ctx.root
+    plan = load_plan(root, token)
+    _require_driver(ctx, plan.target)
+    if confirm != plan.token:
+        raise UpgradeError(
+            "rollback needs --confirm with the upgrade token",
+            hint="it discards everything written since the upgrade started",
+        )
+    journal = load_journal(root, plan.token)
+    if journal is None or journal.state in {"planned", "aborted", "rolled_back"}:
+        state = journal.state if journal else "planned"
+        raise UpgradeError(f"upgrade {plan.token} is {state}; there is nothing to roll back")
+    lock = _acquire(root)
+    run = _Run(ctx, plan, journal)
+    try:
+        _rollback(run)
+    except Exception as exc:
+        journal.state = "rollback_failed"
+        journal.error = str(exc)
+        run.save()
+        raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
+    finally:
+        lock.rmdir()
+    return journal
+
+
+def _rollback(run: _Run) -> None:
+    ctx, plan, journal = run.ctx, run.plan, run.journal
+    assert ctx.stack is not None and ctx.backups is not None
+    run.step("rollback-stop", "Stopping the stack")
+    ctx.stack.stop_all()
+    run.step("rollback-files", "Restoring the package lock and generated files")
+    _restore_snapshot(run)
+    run.step("rollback-packages", f"Reinstalling phlo {plan.from_version}")
+    _checked(ctx, _uv(ctx, "sync", "--frozen"), "reinstalling the previous packages", timeout=1800)
+    if journal.backup_id:
+        run.step("rollback-data", f"Restoring backup {journal.backup_id}")
+        ctx.backups.restore(ctx.root, journal.backup_id)
+    if journal.running_services:
+        run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
+        _start(ctx, journal.profiles)
+        _verify(ctx, journal)
+    else:
+        ctx.stack.stop_all()
+    journal.state = "rolled_back"
+    run.save()
+
+
+# --------------------------------------------------------------------------- defaults
+
+
+class ComposeStack:
+    """Observe and drive the project's Compose stack through the container backend."""
+
+    def __init__(self, root: Path, run: Runner) -> None:
+        self.root = root
+        self.run = run
+
+    def _backend(self):
+        from phlo.infrastructure.container_backend import select_project_container_backend
+
+        return select_project_container_backend()
+
+    def _project_name(self) -> str:
+        from phlo.infrastructure.utils import compose_project_name
+
+        config = yaml.safe_load((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        return compose_project_name(config.get("name") or self.root.name)
+
+    def _containers(self):
+        return self._backend().list_project_containers(self._project_name())
+
+    def running_services(self) -> tuple[str, ...]:
+        return tuple(
+            sorted({item.service for item in self._containers() if item.state == "running"})
+        )
+
+    def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]:
+        compose = yaml.safe_load(
+            (self.root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")
+        )
+        definitions = compose.get("services", {}) if isinstance(compose, dict) else {}
+        profiles = {
+            profile
+            for service in services
+            for profile in (definitions.get(service) or {}).get("profiles", [])
+        }
+        return tuple(sorted(profiles))
+
+    def stop_all(self) -> None:
+        backend = self._backend()
+        names = [item.name for item in backend.list_project_containers(self._project_name())]
+        if names:
+            result = self.run([backend.name, "stop", *names], cwd=self.root, timeout=600)
+            if result.returncode != 0:
+                raise UpgradeError(f"could not stop containers:\n{result.tail()}")
+
+    def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
+        backend = self._backend()
+        deadline = time.monotonic() + timeout
+        pending = set(services)
+        while True:
+            statuses = backend.project_service_statuses(
+                self._project_name(), deadline=time.monotonic() + 30
+            )
+            ready = {
+                status.service
+                for status in statuses
+                if (status.state == "running" and status.health in (None, "", "healthy"))
+                or (status.state == "exited" and status.exit_code == 0)
+            }
+            pending = set(services) - ready
+            if not pending or time.monotonic() >= deadline:
+                return sorted(pending)
+            time.sleep(3)
+
+    def _compose(self, profiles: Sequence[str], *args: str) -> list[str]:
+        return [
+            *self._backend().compose_base_cmd(
+                phlo_dir=self.root / ".phlo",
+                project_name=self._project_name(),
+                profiles=tuple(profiles),
+            ),
+            *args,
+        ]
+
+    def run_oneoff(
+        self, service: str, argv: Sequence[str], profiles: Sequence[str]
+    ) -> CommandResult:
+        command = self._compose(profiles, "run", "--rm", "--no-deps", "-T", service, *argv)
+        return self.run(command, cwd=self.root, timeout=1800)
+
+    def stop_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
+        if services:
+            result = self.run(
+                self._compose(profiles, "stop", *services), cwd=self.root, timeout=600
+            )
+            if result.returncode != 0:
+                raise UpgradeError(f"could not stop {', '.join(services)}:\n{result.tail()}")
+
+    def start_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
+        if services:
+            result = self.run(
+                self._compose(profiles, "start", *services), cwd=self.root, timeout=600
+            )
+            if result.returncode != 0:
+                raise UpgradeError(f"could not start {', '.join(services)}:\n{result.tail()}")
+
+    def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
+        backend = self._backend()
+        container = next(
+            (
+                item.name
+                for item in backend.list_project_containers(self._project_name())
+                if item.service == service and item.state == "running"
+            ),
+            None,
+        )
+        if container is None:
+            return CommandResult(125, "", f"service {service} is not running")
+        command = backend.container_exec_cmd(container_name=container, command=list(argv))
+        return self.run(command, cwd=self.root, timeout=1800)
+
+    def table_counts(self) -> dict[str, int] | None:
+        """Row counts of every Iceberg table, read through Trino; None without Trino."""
+        if "trino" not in self.running_services():
+            return None
+        listed = self._trino(
+            "SELECT table_schema || '.' || table_name FROM iceberg.information_schema.tables "
+            "WHERE table_schema <> 'information_schema' ORDER BY 1"
+        )
+        counts: dict[str, int] = {}
+        for table in listed:
+            schema, name = table.split(".", 1)
+            rows = self._trino(f'SELECT count(*) FROM iceberg."{schema}"."{name}"')
+            counts[table] = int(rows[0])
+        return counts
+
+    def _trino(self, sql: str) -> list[str]:
+        result = self.exec("trino", ["trino", "--output-format", "CSV_UNQUOTED", "--execute", sql])
+        if result.returncode != 0:
+            raise UpgradeError(f"Trino query failed:\n{result.tail()}")
+        return [line for line in result.stdout.splitlines() if line.strip()]
+
+
+class PhloBackups:
+    """Lakehouse backups from :mod:`phlo.backup`."""
+
+    def __init__(self, progress: Callable[[str], None] = lambda message: None) -> None:
+        self.progress = progress
+
+    def create(self, root: Path, reason: str) -> str:
+        module = self._module()
+        return module.create_backup(root, reason=reason, progress=self.progress).backup_id
+
+    def restore(self, root: Path, backup_id: str) -> None:
+        self._module().restore_backup(
+            root, backup_id, confirm=backup_id, restart=False, progress=self.progress
+        )
+
+    @staticmethod
+    def _module():
+        try:
+            return importlib.import_module("phlo.backup")
+        except ImportError as exc:  # pragma: no cover - only without the backup module
+            raise UpgradeError(
+                "this phlo cannot back up a lakehouse, so it cannot upgrade one"
+            ) from exc
