@@ -73,6 +73,30 @@ def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) 
     assert environment["nessie.catalog.secrets.key.secret"] == "s3c"
 
 
+def test_project_file_never_overrides_the_container_environment(tmp_path) -> None:
+    """Like a Compose env_file: host-side settings such as a published port in the
+    project file do not replace the container's own value; the service file does."""
+    project_file, service_file = tmp_path / "project.env", tmp_path / "service.env"
+    project_file.write_text("POSTGRES_PORT=0\nPOSTGRES_PASSWORD=p\nTOKEN=project\n")
+    service_file.write_text("TOKEN=service\n")
+    script = secret_env._LOADER_SCRIPT.replace(PROJECT_SECRETS_PATH, str(project_file)).replace(
+        SECRET_ENV_PATH, str(service_file)
+    )
+    result = subprocess.run(
+        ["/bin/sh", "-c", script, "phlo-secret-env", "env"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "POSTGRES_PORT": "5432", "TOKEN": "container"},
+    )
+    assert result.returncode == 0, result.stderr
+    environment = _environment(result.stdout)
+    assert environment["POSTGRES_PORT"] == "5432"
+    assert environment["POSTGRES_PASSWORD"] == "p"
+    assert environment["TOKEN"] == "service"
+    assert "phlo_set" not in environment
+
+
 def test_entrypoint_loader_fails_closed_without_its_file(tmp_path) -> None:
     result = _run_loader(secret_env._LOADER_SCRIPT, tmp_path, project=None, service=None)
     assert result.returncode == 1
@@ -115,17 +139,27 @@ def test_apply_secret_env_wraps_the_entrypoint_and_mounts_an_owned_file() -> Non
     assert declares_secret_env(config)
 
 
-def test_secret_file_belongs_to_the_identity_a_root_entrypoint_drops_to() -> None:
+def test_entrypoint_hands_its_file_to_the_runtime_user_it_drops_to(tmp_path) -> None:
     """Dagster starts as root and drops to the host user, and the CLI execs in as
-    that user, so the file must be readable by it rather than root."""
-    config = {
-        "entrypoint": ["/entrypoint.sh"],
-        "command": [],
-        "environment": {"PHLO_RUNTIME_UID": "1001", "PHLO_RUNTIME_GID": "121"},
-    }
-    apply_secret_env("dagster", {"variables": {"A": "1"}}, config)
-    assert config["configs"][0]["uid"] == "1001"
-    assert config["configs"][0]["gid"] == "121"
+    that user, so the entrypoint gives the file to that user."""
+    script = secret_env._LOADER_SCRIPT
+    assert 'chown "$PHLO_RUNTIME_UID:${PHLO_RUNTIME_GID:-$PHLO_RUNTIME_UID}"' in script
+    service_file = tmp_path / "service.env"
+    service_file.write_text("A=1\n")
+    result = subprocess.run(
+        ["/bin/sh", "-c", script.replace(SECRET_ENV_PATH, str(service_file)), "x", "env"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "PHLO_RUNTIME_UID": str(os.getuid()),
+            "PHLO_RUNTIME_GID": str(os.getgid()),
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert service_file.stat().st_uid == os.getuid()
+    assert _environment(result.stdout)["A"] == "1"
 
 
 def test_module_entry_point_runs_a_command_through_the_exec_loader(monkeypatch) -> None:

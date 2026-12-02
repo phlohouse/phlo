@@ -40,15 +40,24 @@ SECRETS_REVISION_LABEL = "phlo.secrets-revision"
 
 # Reads NAME=value lines without evaluating them, so a value may contain any
 # character except a newline. The project file follows dotenv rules: comments,
-# an optional `export ` prefix and one pair of surrounding quotes. A name the
+# an optional `export ` prefix and one pair of surrounding quotes, and as with a
+# Compose env_file it only fills in variables the container does not set. A name the
 # shell cannot export, such as a Quarkus property name, is passed through `env`.
 # Runs outside a function so `set --` can prepend those to the command.
 def _script(service_file_required: bool) -> str:
     service_file = SECRET_ENV_PATH
     if service_file_required:
+        # Compose creates the file as the image's user. A service that starts
+        # as root and drops to the host user (PHLO_RUNTIME_UID) is also exec'd
+        # into as that user, so the file is handed to it.
         check = (
             f"if [ ! -r {service_file} ]; then\n"
             f"  echo 'phlo-secret-env: cannot read {service_file}' >&2\n  exit 1\nfi\n"
+            'if [ -n "${PHLO_RUNTIME_UID:-}" ] && [ "$(id -u)" = 0 ]; then\n'
+            f'  chown "$PHLO_RUNTIME_UID:${{PHLO_RUNTIME_GID:-$PHLO_RUNTIME_UID}}" {service_file}'
+            f" || {{ echo 'phlo-secret-env: cannot hand {service_file} to the runtime user' >&2;"
+            " exit 1; }\n"
+            "fi\n"
         )
     else:
         check = ""
@@ -68,11 +77,18 @@ for phlo_file in {PROJECT_SECRETS_PATH} {service_file}; do
     fi
     case "$key" in
       ''|[0-9]*|*[!A-Za-z0-9_]*) set -- "$key=$value" "$@"; phlo_via_env=1 ;;
-      *) export "$key=$value" ;;
+      *)
+        # Like a Compose env_file, the project file never overrides a
+        # variable the container already sets, such as POSTGRES_PORT.
+        if [ "$phlo_file" = {PROJECT_SECRETS_PATH} ]; then
+          eval "phlo_set=\\${{$key+x}}"
+          [ -n "$phlo_set" ] && continue
+        fi
+        export "$key=$value" ;;
     esac
   done < "$phlo_file"
 done
-unset line key value phlo_file
+unset line key value phlo_file phlo_set
 if [ -n "$phlo_via_env" ]; then unset phlo_via_env; exec env "$@"; fi
 unset phlo_via_env
 exec "$@"
@@ -134,20 +150,10 @@ def label_secrets_revision(service_config: dict[str, Any]) -> None:
         labels.append(f"{SECRETS_REVISION_LABEL}={value}")
 
 
-def _runtime_identity(config: dict[str, Any]) -> str | None:
-    # Services that start as root and drop to the host user (PHLO_RUNTIME_UID)
-    # are also exec'd into as that user, so the file must be readable by it.
-    environment = config.get("environment")
-    if not isinstance(environment, dict) or "PHLO_RUNTIME_UID" not in environment:
-        return None
-    uid = environment["PHLO_RUNTIME_UID"]
-    return f"{uid}:{environment.get('PHLO_RUNTIME_GID', uid)}"
-
-
 def _owner(declared: Any, config: dict[str, Any]) -> tuple[str, str]:
     # The user Compose runs the service as wins: on Linux the generator runs
     # some services as the host user rather than the image's own user.
-    owner = str(config.get("user") or _runtime_identity(config) or declared or "0:0")
+    owner = str(config.get("user") or declared or "0:0")
     uid, _, gid = owner.partition(":")
     if not uid.isdigit() or (gid and not gid.isdigit()):
         raise ValueError(f"secret_env user must be numeric uid[:gid], got {owner!r}")
