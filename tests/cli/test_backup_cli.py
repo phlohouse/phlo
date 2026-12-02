@@ -129,3 +129,11 @@ def test_backup_verify_fails_with_problems(engine, monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "x is missing" in result.output
+
+
+def test_sizes_scale_up_to_terabytes() -> None:
+    from phlo.cli.commands.backup import _size
+
+    assert _size(512) == "512 B"
+    assert _size(3 * 1024**3) == "3.0 GB"
+    assert _size(2 * 1024**4) == "2.0 TB"

@@ -162,18 +162,17 @@ class ComposeStack:
         self._model = None
 
     def running_services(self) -> list[str]:
-        """Return the services with a running container in this project."""
-        raw = self.run(
-            [
-                self.engine,
-                "ps",
-                "--filter",
-                f"label=com.docker.compose.project={self.project_name}",
-                "--format",
-                '{{.Label "com.docker.compose.service"}}',
-            ]
-        )
-        names = {line.strip() for line in raw.decode().splitlines() if line.strip()}
+        """Return the services with a running container in this project.
+
+        The backend knows both the Docker and Podman Compose label schemes.
+        """
+        try:
+            containers = self.backend.list_project_containers(self.project_name)
+        except OSError as exc:
+            raise StackError(f"cannot list the project's containers: {exc}") from exc
+        names = {
+            info.service for info in containers if info.service and info.state.lower() == "running"
+        }
         return sorted(names)
 
     # -- lifecycle --------------------------------------------------------
