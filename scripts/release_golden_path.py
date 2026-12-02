@@ -1396,7 +1396,7 @@ def release_golden_path_wap_check(context) -> dg.AssetCheckResult:
 
 
 def write_operations_policy(config: RunConfig) -> None:
-    """Grant the run's service principal the required operations actions."""
+    """Grant the run's service principal the operations and lakehouse backup actions."""
     authorization_dir = config.project_dir / ".phlo" / "authorization"
     roles_path = authorization_dir / "roles.yaml"
     if not roles_path.exists():
@@ -1424,6 +1424,15 @@ def write_operations_policy(config: RunConfig) -> None:
             "    action: operations.*\n"
             "    resource:\n"
             '      type: "*"\n'
+            '      id_pattern: "*"\n'
+            "  - policy_id: release-golden-path-lakehouse-backup\n"
+            "    effect: allow\n"
+            "    principal:\n"
+            "      roles:\n"
+            "        - operators\n"
+            "    action: lakehouse.*\n"
+            "    resource:\n"
+            "      type: lakehouse\n"
             '      id_pattern: "*"\n'
         )
 
@@ -1630,14 +1639,24 @@ def compose_service_port(config: RunConfig, service: str, container_port: int) -
         ) from exc
 
 
-def ops_environment(config: RunConfig, *, authorized: bool = False) -> dict[str, str]:
-    """Build the operator environment for guarded operations against the stack."""
+def operator_identity_environment(*, authorized: bool) -> dict[str, str]:
+    """Return the regulated operator identity, without stack ports or secrets.
+
+    Backup and restore read the project's own Compose and env files, and must
+    work while the stack is down, so they get nothing else.
+    """
     environment = dict(os.environ)
     environment["PHLO_REGULATED"] = "true"
     environment.pop("PHLO_SERVICE_ACCOUNT", None)
     environment.pop("PHLO_AUTH_SUBJECT", None)
     if authorized:
         environment["PHLO_SERVICE_ACCOUNT"] = OPERATOR_SERVICE_ACCOUNT
+    return environment
+
+
+def ops_environment(config: RunConfig, *, authorized: bool = False) -> dict[str, str]:
+    """Build the operator environment for guarded operations against the stack."""
+    environment = operator_identity_environment(authorized=authorized)
     for service, container_port, variable in COMPOSE_PORT_PROBES:
         environment[variable] = compose_service_port(config, service, container_port)
     environment["ICEBERG_S3_ENDPOINT"] = f"http://127.0.0.1:{environment['MINIO_API_PORT']}"
@@ -1835,7 +1854,7 @@ def create_lakehouse_backup(config: RunConfig) -> dict[str, object]:
         "create",
         "--reason",
         "release-qualification",
-        environment=ops_environment(config, authorized=True),
+        environment=operator_identity_environment(authorized=True),
     )
     if not isinstance(data.get("backup_id"), str) or not data["backup_id"]:
         raise CandidateError(f"backup create returned no backup id: {data!r}")
@@ -1849,7 +1868,7 @@ def verify_lakehouse_backup(config: RunConfig, backup_id: str) -> dict[str, obje
         "backup",
         "verify",
         backup_id,
-        environment=ops_environment(config, authorized=True),
+        environment=operator_identity_environment(authorized=True),
     )
     if data.get("ok") is not True:
         raise CandidateError(f"backup verification rejected the backup: {data!r}")
@@ -1874,7 +1893,7 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
         backup_id,
         "--confirm",
         backup_id,
-        environment=ops_environment(config, authorized=True),
+        environment=operator_identity_environment(authorized=True),
     )
     if not (config.project_dir / ".phlo" / "secrets" / ".env").is_file():
         raise CandidateError("restore did not bring back the generated secrets")

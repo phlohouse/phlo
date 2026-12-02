@@ -119,7 +119,8 @@ def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
         if project_dir not in target.parents:
             raise RuntimeError(f"backup path escapes the project: {entry['path']}")
         _clear(target)
-        if entry["kind"] == "file" and target.is_dir():
+        if entry["kind"] != "dir" and target.is_dir() and not target.is_symlink():
+            # A file, or a path absent at backup time, must not stay a directory.
             target.rmdir()
     with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
         tar.extractall(project_dir, filter="data")

@@ -1654,6 +1654,10 @@ def test_operations_policy_grants_the_operator_service_account(tmp_path: Path) -
     assert '      type: "*"' in block
     assert '      id_pattern: "*"' in block
 
+    backup = policy.split("- policy_id: release-golden-path-lakehouse-backup", 1)[1]
+    assert "    action: lakehouse.*" in backup
+    assert "      type: lakehouse" in backup
+
 
 def test_ops_environment_resolves_dynamic_ports_and_journal_dir(
     tmp_path: Path, monkeypatch
@@ -1793,3 +1797,36 @@ def test_shared_compose_network_ignores_internal_networks() -> None:
 def test_shared_compose_network_requires_exactly_one_shared_network(networks) -> None:
     with pytest.raises(release_golden_path.CandidateError, match="one explicit shared"):
         release_golden_path.shared_compose_network({"networks": networks})
+
+
+def test_wipe_and_restore_runs_restore_while_the_stack_is_down(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    secrets = config.project_dir / ".phlo" / "secrets"
+    secrets.mkdir(parents=True)
+    (secrets / ".env").write_text("POSTGRES_PASSWORD=one\n", encoding="utf-8")
+    config.compose_file.write_text("services: {}\n", encoding="utf-8")
+    commands: list[list[str]] = []
+
+    def fake_run(argv, **_kwargs):
+        commands.append(list(argv))
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    def fake_phlo(_config, *args, environment):
+        assert environment["PHLO_SERVICE_ACCOUNT"] == release_golden_path.OPERATOR_SERVICE_ACCOUNT
+        assert not secrets.exists(), "restore must run after the secrets were removed"
+        secrets.mkdir()
+        (secrets / ".env").write_text("POSTGRES_PASSWORD=one\n", encoding="utf-8")
+        return {"backup_id": args[1]}
+
+    def no_ports(*_args, **_kwargs):
+        raise AssertionError("restore must not look up ports of the stopped stack")
+
+    monkeypatch.setattr(release_golden_path, "run", fake_run)
+    monkeypatch.setattr(release_golden_path, "run_phlo_json", fake_phlo)
+    monkeypatch.setattr(release_golden_path, "compose_service_port", no_ports)
+
+    result = release_golden_path.wipe_and_restore(config, "20261202T000000Z-abcdef")
+
+    assert result["backup_id"] == "20261202T000000Z-abcdef"
+    assert "down" in commands[0] and "--volumes" in commands[0]
+    assert "up" in commands[-1] and "--wait" in commands[-1]

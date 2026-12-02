@@ -271,6 +271,18 @@ def test_project_files_restore_replaces_exactly(tmp_path) -> None:
     assert project_files.reconcile(project, evidence) == []
 
 
+def test_project_files_restore_removes_a_directory_that_was_absent(tmp_path) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=[], model=_model(project))
+    evidence = project_files.backup(stack, tmp_path / "out")
+    (project / ".phlo" / "compose.local.yaml").mkdir()
+    (project / ".phlo" / "compose.local.yaml" / "stray").write_text("x")
+
+    project_files.restore(project, tmp_path / "out", evidence)
+
+    assert not (project / ".phlo" / "compose.local.yaml").exists()
+
+
 def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
     project = _project(tmp_path)
     (project / "notebooks").rename(project / "real-notebooks")
@@ -603,3 +615,37 @@ def test_parse_model_reads_compose_config_json() -> None:
     assert service.environment == {"POSTGRES_USER": "phlo", "EMPTY": ""}
     assert service.mounts[1] == Mount("bind", "/p/x", "/x", True)
     assert model.volumes == {"postgres-data": "demo_postgres-data"}
+
+
+def test_running_services_reads_both_compose_label_schemes(tmp_path) -> None:
+    from phlo.backup.stack import ComposeStack
+    from phlo.infrastructure.container_backend import ContainerInfo
+
+    project = _project(tmp_path)
+
+    class Backend:
+        name = "podman"
+
+        def list_project_containers(self, project_name: str) -> list[ContainerInfo]:
+            assert project_name == ComposeStack(project, backend=self).project_name
+            return [
+                ContainerInfo("postgres", "a", "running", {}, ""),
+                ContainerInfo("minio", "b", "Running", {}, ""),
+                ContainerInfo("dagster", "c", "exited", {}, ""),
+            ]
+
+    assert ComposeStack(project, backend=Backend()).running_services() == ["minio", "postgres"]
+
+
+def test_running_services_fails_closed_when_the_runtime_is_unavailable(tmp_path) -> None:
+    from phlo.backup.stack import ComposeStack
+
+    class Backend:
+        name = "docker"
+
+        def list_project_containers(self, project_name: str) -> list[Any]:
+            raise OSError("daemon unavailable")
+
+    stack = ComposeStack(_project(tmp_path), backend=Backend())
+    with pytest.raises(StackError, match="daemon unavailable"):
+        stack.running_services()
