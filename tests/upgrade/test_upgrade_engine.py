@@ -444,6 +444,9 @@ def test_a_failed_backup_changes_nothing(ctx, project, world, backups) -> None:
     assert load_journal(project, plan.token).state == "aborted"
     assert (project / "uv.lock").read_text() == _lock(OLD)
 
+    backups.fail_create = False
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+
 
 def test_a_failed_start_rolls_everything_back(ctx, project, world, stack, backups) -> None:
     plan = plan_upgrade(ctx)
@@ -586,3 +589,13 @@ def test_installed_providers_register_their_migrations() -> None:
 def test_subprocess_runner_reports_missing_tools(tmp_path) -> None:
     result = engine.subprocess_runner(["definitely-not-a-phlo-tool"], cwd=tmp_path)
     assert result.returncode == 127
+
+
+def test_a_project_named_like_a_phlo_package_is_not_upgraded(tmp_path) -> None:
+    lock = tmp_path / "uv.lock"
+    lock.write_text(
+        _lock(OLD)
+        + '[[package]]\nname = "phlo-lakehouse"\nversion = "0.1.0"\n'
+        + 'source = { editable = "." }\n'
+    )
+    assert engine._phlo_packages(lock) == OLD

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import pytest
 from click.testing import CliRunner
@@ -61,6 +62,32 @@ def test_plan_relaunches_under_the_target_release(monkeypatch, tmp_path) -> None
         "0.20.0",
     ]
     assert "VIRTUAL_ENV" not in env
+
+
+def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(upgrade_cli.sys, "argv", ["phlo", "upgrade", "plan", "--json"])
+
+    def plan(ctx, *, to):
+        raise DriverMismatch(TARGET)
+
+    child = json.dumps(
+        {"data": {"token": "abc"}, "errors": [], "warnings": [], "status": "planned"}
+    )
+
+    def run(argv, env, stdout, text):
+        assert "--relaunched" in argv
+        return subprocess.CompletedProcess(argv, 0, stdout=child + "\n")
+
+    monkeypatch.setattr(engine, "plan_upgrade", plan)
+    monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
+
+    result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "planned"
+    assert payload["data"] == {"token": "abc"}
 
 
 def test_a_relaunched_driver_does_not_relaunch_again(monkeypatch, tmp_path) -> None:

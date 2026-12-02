@@ -263,11 +263,15 @@ def _phlo_packages(lock_path: Path) -> dict[str, str]:
         document = tomllib.loads(lock_path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise UpgradeError(f"cannot read {lock_path.name}: {exc}") from exc
+    # The project itself, and any local package, is not a release: a project
+    # named "phlo-lakehouse" must not be upgraded as if it were published.
+    local_sources = {"editable", "virtual", "directory"}
     packages = {
         str(package["name"]): str(package["version"])
         for package in document.get("package", [])
         if isinstance(package, dict)
         and "version" in package
+        and not local_sources & set(package.get("source") or {})
         and (package.get("name") == "phlo" or str(package.get("name", "")).startswith("phlo-"))
     }
     if "phlo" not in packages:
@@ -540,7 +544,8 @@ def apply_upgrade(
     if journal is not None and journal.state == "applied":
         ctx.report(f"Upgrade {plan.token} is already applied")
         return journal
-    if journal is not None and journal.state not in {"planned", "rolled_back"}:
+    # An aborted apply changed nothing, so the same plan can run again.
+    if journal is not None and journal.state not in {"planned", "aborted", "rolled_back"}:
         raise UpgradeError(
             f"upgrade {plan.token} is {journal.state}",
             hint=f"run `phlo upgrade rollback {plan.token}` before trying again",
@@ -1001,7 +1006,8 @@ class ComposeStack:
         counts: dict[str, int] = {}
         for table in listed:
             schema, name = table.split(".", 1)
-            rows = self._trino(f'SELECT count(*) FROM iceberg."{schema}"."{name}"')
+            quoted = ".".join('"' + part.replace('"', '""') + '"' for part in (schema, name))
+            rows = self._trino(f"SELECT count(*) FROM iceberg.{quoted}")
             counts[table] = int(rows[0])
         return counts
 
@@ -1029,9 +1035,4 @@ class PhloBackups:
 
     @staticmethod
     def _module():
-        try:
-            return importlib.import_module("phlo.backup")
-        except ImportError as exc:  # pragma: no cover - only without the backup module
-            raise UpgradeError(
-                "this phlo cannot back up a lakehouse, so it cannot upgrade one"
-            ) from exc
+        return importlib.import_module("phlo.backup")

@@ -51,7 +51,14 @@ def _relaunch(packages: dict[str, str]) -> None:
     argv += ["phlo", *args[:at], _RELAUNCHED, *args[at:]]
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     try:
-        code = subprocess.call(argv, env=env)
+        if "--json" in args:
+            # The JSON result must pass through this command's own output, which
+            # the CLI contract reads, not straight to the terminal.
+            result = subprocess.run(argv, env=env, stdout=subprocess.PIPE, text=True)
+            click.echo(result.stdout, nl=False)
+            code = result.returncode
+        else:
+            code = subprocess.call(argv, env=env)
     except FileNotFoundError as exc:
         raise UpgradeError(
             "phlo upgrade needs uv on PATH", hint="install uv: https://docs.astral.sh/uv/"
