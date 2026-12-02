@@ -65,8 +65,9 @@ reconciliation was red on 21 of 21 runs.
    SHA. That rebuilds, so it can only finish a release whose public parts match
    the rebuild.
 5. **Provenance through attestations and signatures.** Distributions get a
-   GitHub build-provenance attestation (`actions/attest-build-provenance`), and
-   images get keyless cosign signatures. Both bind the bytes to the commit and
+   GitHub build-provenance attestation (`actions/attest-build-provenance`) and
+   a PEP 740 attestation uploaded to PyPI with them, and images get keyless
+   cosign signatures. Both bind the bytes to the commit and
    this workflow. They replace the canonical candidate digest, the evidence
    bundles as a release gate, and the 24-month archive. The golden path still
    writes its evidence bundle as the smoke report, kept with the run.

@@ -124,26 +124,40 @@ def test_tag_is_created_once_and_must_name_the_release_commit(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize("already", [set(), {"phlo-0.19.1.tar.gz"}, set(FILES)])
-def test_pypi_uploads_only_missing_files_and_waits_for_them(
+def test_pypi_uploads_only_missing_files_attested_and_waits_for_them(
     tmp_path: Path, monkeypatch, already: set[str]
 ) -> None:
     release = publish.Release(candidate(tmp_path))
     public = {name: (digest(FILES[name]), "url") for name in already}
     runner = Recorder()
+    tool = publish.PYPI_ATTESTATIONS
 
     def upload(command: list[str]) -> str:
         runner(command)
-        public.update(
-            {Path(path).name: (digest(Path(path).read_bytes()), "url") for path in command[6:]}
-        )
+        if command[:2] == ["uv", "publish"]:
+            dists = [Path(path) for path in command[6:] if not path.endswith(".attestation")]
+            public.update({path.name: (digest(path.read_bytes()), "url") for path in dists})
         return ""
 
     monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example")
     publish.publish_pypi(release, upload, lambda *_: dict(public))
-    uploads = runner.ran("uv", "publish")
     missing = sorted(set(FILES) - already)
+    staged = [str(release.upload_dir / name) for name in missing]
     if missing:
-        assert sorted(Path(path).name for path in uploads[0][6:]) == missing
+        steps = [
+            command[len(tool) : len(tool) + 2] if command[0] == "uvx" else command[:2]
+            for command in runner.commands
+        ]
+        assert steps[0][0] == "sign"
+        assert steps[1:3] == [["verify", "attestation"], ["uv", "publish"]]
+        assert steps[3:] == [["verify", "pypi"]] * len(missing)
+        assert sorted(runner.ran(*tool, "sign")[0][len(tool) + 1 :]) == staged
+        assert runner.ran(*tool, "verify", "attestation")[0][len(tool) + 2 : len(tool) + 4] == [
+            "--identity",
+            publish.SIGNING_IDENTITY,
+        ]
+        uploads = runner.ran("uv", "publish")
         assert uploads[0][:6] == [
             "uv",
             "publish",
@@ -152,9 +166,58 @@ def test_pypi_uploads_only_missing_files_and_waits_for_them(
             "--check-url",
             publish.PYPI_SIMPLE,
         ]
+        assert sorted(uploads[0][6:]) == sorted(
+            staged + [f"{path}.publish.attestation" for path in staged]
+        )
+        assert sorted(command[-1] for command in runner.ran(*tool, "verify", "pypi")) == [
+            f"pypi:{name}" for name in missing
+        ]
+        assert all(
+            command[len(tool) + 2 : len(tool) + 4] == ["--repository", publish.REPOSITORY_URL]
+            for command in runner.ran(*tool, "verify", "pypi")
+        )
+        assert sorted(path.name for path in release.upload_dir.iterdir()) == missing
     else:
-        assert uploads == []
+        assert runner.commands == []
     assert set(public) == set(FILES)
+    # Attestations never land in the candidate, which must hold only BOM files.
+    publish.Release(tmp_path / "candidate")
+
+
+def test_pypi_stops_before_uploading_when_an_attestation_does_not_verify(
+    tmp_path: Path, monkeypatch
+) -> None:
+    release = publish.Release(candidate(tmp_path))
+    runner = Recorder()
+
+    def run(command: list[str]) -> str:
+        runner(command)
+        if "attestation" in command:
+            raise publish.PublishError("attestation identity mismatch")
+        return ""
+
+    monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example")
+    with pytest.raises(publish.PublishError, match="identity mismatch"):
+        publish.publish_pypi(release, run, lambda *_: {})
+    assert runner.ran("uv", "publish") == []
+
+
+def test_pypi_fails_closed_when_pypi_serves_no_provenance(tmp_path: Path, monkeypatch) -> None:
+    release = publish.Release(candidate(tmp_path))
+    public: dict[str, tuple[str, str]] = {}
+
+    def run(command: list[str]) -> str:
+        if command[:2] == ["uv", "publish"]:
+            public.update({name: (digest(data), "url") for name, data in FILES.items()})
+        if "pypi" in command[len(publish.PYPI_ATTESTATIONS) + 1 :][:1]:
+            raise publish.PublishError("provenance was not found")
+        return ""
+
+    monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example")
+    with pytest.raises(publish.PublishError, match="provenance"):
+        publish.publish_pypi(release, run, lambda *_: dict(public))
 
 
 def test_pypi_stops_before_uploading_when_a_public_file_differs(tmp_path: Path) -> None:
@@ -162,6 +225,16 @@ def test_pypi_stops_before_uploading_when_a_public_file_differs(tmp_path: Path) 
     runner = Recorder()
     with pytest.raises(publish.PublishError, match="differs"):
         publish.publish_pypi(release, runner, lambda *_: {"phlo-0.19.1.tar.gz": ("0" * 64, "url")})
+    assert runner.commands == []
+
+
+def test_pypi_refuses_to_upload_without_the_workflow_oidc_token(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    runner = Recorder()
+    with pytest.raises(publish.PublishError, match="OIDC"):
+        publish.publish_pypi(publish.Release(candidate(tmp_path)), runner, lambda *_: {})
     assert runner.commands == []
 
 
@@ -229,7 +302,13 @@ def test_dry_run_reads_public_state_and_changes_nothing(
     publish.publish_github_release(release, dry, tmp_path / "notes.md")
     assert {tuple(command[:2]) for command in executed} == {("git", "ls-remote"), ("gh", "api")}
     planned = capsys.readouterr().out
-    for action in ("git tag", "uv publish", "docker buildx imagetools create", "gh release create"):
+    for action in (
+        "git tag",
+        "uvx --from pypi-attestations==0.0.31 pypi-attestations sign",
+        "uv publish",
+        "docker buildx imagetools create",
+        "gh release create",
+    ):
         assert f"would run: {action}" in planned
 
 
