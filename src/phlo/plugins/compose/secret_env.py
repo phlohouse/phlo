@@ -107,6 +107,28 @@ _LOADER = _LOADER_SCRIPT.replace("$", "$$")
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 
 
+_ENTRYPOINT_PREFIX = ["/bin/sh", "-c", _LOADER, "phlo-secret-env"]
+
+
+def wrapped_entrypoint_target(entrypoint: Any) -> list[str] | None:
+    """The image entrypoint a generated secret_env wrapper runs, or None when
+    ``entrypoint`` (as written in a generated Compose file) is not wrapped."""
+    if not isinstance(entrypoint, list) or len(entrypoint) < len(_ENTRYPOINT_PREFIX):
+        return None
+    if entrypoint[:2] != _ENTRYPOINT_PREFIX[:2] or entrypoint[3] != _ENTRYPOINT_PREFIX[3]:
+        return None
+    return [str(item) for item in entrypoint[len(_ENTRYPOINT_PREFIX) :]]
+
+
+def wrap_entrypoint(entrypoint: Any) -> list[str]:
+    """Run ``entrypoint`` (a list, a shell-style string, or an already wrapped
+    entrypoint) through the current secret_env wrapper."""
+    target = wrapped_entrypoint_target(entrypoint)
+    if target is None:
+        target = shlex.split(entrypoint) if isinstance(entrypoint, str) else list(entrypoint)
+    return [*_ENTRYPOINT_PREFIX, *(str(item) for item in target)]
+
+
 def with_secret_env(command: Sequence[str]) -> list[str]:
     """Wrap a command run with ``exec`` in a running container so it sees the
     same credentials as the service's main process.
@@ -192,7 +214,7 @@ def apply_secret_env(
 
     entrypoint = _as_list(config.get("entrypoint"), "entrypoint", service)
     command = _as_list(config.get("command"), "command", service) if "command" in config else []
-    config["entrypoint"] = ["/bin/sh", "-c", _LOADER, "phlo-secret-env", *entrypoint]
+    config["entrypoint"] = wrap_entrypoint(entrypoint)
     config["command"] = command
 
     uid, gid = _owner(declaration.get("user"), config)

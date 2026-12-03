@@ -543,3 +543,35 @@ def test_upgrade_leaves_hand_written_authorization_alone(tmp_path, monkeypatch):
     plan = _review(tmp_path)
     assert all(change.path != "phlo.yaml" for change in plan.files)
     assert roles.read_text() == "roles:\n  analyst: {}\n"
+
+
+def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
+    """Upgrades keep a storage service's old entrypoint, but it must still run
+    behind the credential loader or Nessie starts without its database password."""
+    from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
+
+    image = "ghcr.io/projectnessie/nessie:1"
+    desired = {
+        "image": image,
+        "entrypoint": wrap_entrypoint(["/opt/run-java.sh"]),
+        "command": [],
+    }
+    candidate = {"services": {"nessie": deepcopy(desired)}}
+    upgrade_module._retain_storage({"services": {"nessie": {"image": image}}}, candidate)
+    nessie = candidate["services"]["nessie"]
+    assert wrapped_entrypoint_target(nessie["entrypoint"]) == ["/opt/run-java.sh"]
+    assert "command" not in nessie
+
+    candidate = {"services": {"nessie": deepcopy(desired)}}
+    old = {"services": {"nessie": {"image": image, "entrypoint": "/custom.sh --flag"}}}
+    upgrade_module._retain_storage(old, candidate)
+    entrypoint = candidate["services"]["nessie"]["entrypoint"]
+    assert wrapped_entrypoint_target(entrypoint) == ["/custom.sh", "--flag"]
+
+    # An entrypoint wrapped by an older loader is re-wrapped, not nested.
+    stale = ["/bin/sh", "-c", "old loader", "phlo-secret-env", "/opt/run-java.sh"]
+    candidate = {"services": {"nessie": deepcopy(desired)}}
+    upgrade_module._retain_storage(
+        {"services": {"nessie": {"image": image, "entrypoint": stale}}}, candidate
+    )
+    assert candidate["services"]["nessie"]["entrypoint"] == desired["entrypoint"]

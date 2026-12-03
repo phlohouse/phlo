@@ -51,6 +51,7 @@ from phlo.operations.generated_stack import (
 )
 from phlo.plugins.compose.artifacts import split_host_compose
 from phlo.plugins.compose.generator import ComposeGenerator
+from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
@@ -327,11 +328,16 @@ def _retain_storage(old: dict, candidate: dict) -> tuple[str, ...]:
             continue
         # A general template upgrade must never relocate retained data or undo
         # the MinIO image migration's preserved layout/ownership decisions.
+        target = wrapped_entrypoint_target(desired.get("entrypoint"))
         for key in ("volumes", "command", "entrypoint", "user"):
             if key in current:
                 desired[key] = current[key]
             else:
                 desired.pop(key, None)
+        if target is not None:
+            # The retained entrypoint still runs behind the credential loader,
+            # or the service would start without its secret_env variables.
+            desired["entrypoint"] = wrap_entrypoint(current.get("entrypoint", target))
     return tuple(migrations)
 
 
