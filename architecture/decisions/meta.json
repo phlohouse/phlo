@@ -72,6 +72,7 @@
     "0069-whole-lakehouse-backup-and-in-place-restore",
     "0070-in-place-lakehouse-upgrade",
     "0072-versioned-metadata-schema-migrations",
-    "0073-versioned-phlo-yaml-formats"
+    "0073-versioned-phlo-yaml-formats",
+    "0074-postgres-major-and-nessie-image-upgrades"
   ]
 }
