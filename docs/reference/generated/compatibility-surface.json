@@ -7814,7 +7814,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 154,
+    "cli_commands": 155,
     "entry_point_groups": 14,
     "entry_points": 50,
     "hook_event_types": 11,
