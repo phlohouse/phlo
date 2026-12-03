@@ -2,7 +2,7 @@
 
 Everything lives in ``.phlo/certs`` (git-ignored, private keys ``0600``)::
 
-    ca.crt  ca.key  ca-bundle.crt  truststore.p12  <service>/server.crt  <service>/server.key
+    ca.crt  ca.key  ca-bundle.crt  truststore.p12  SERVICE/server.crt  SERVICE/server.key
 
 The CA is kept across regenerations unless it is missing; leaf certificates are
 rewritten when they are missing, when ``force`` is set, or when the CA changed.
