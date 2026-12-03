@@ -20,12 +20,12 @@
 | --- | --- | --- |
 | PostgreSQL roles | `pg_dumpall --globals-only` | Idempotent `CREATE ROLE`/`ALTER ROLE`; the bootstrap superuser is left as the target's own |
 | Every PostgreSQL database | `pg_dump -Fc` per database, including `phlo`, Dagster, Observatory, Nessie and any database an added service created | `DROP DATABASE ... WITH (FORCE)` then `pg_restore --create --exit-on-error` |
-| Every other named volume | A byte-exact `tar` archive of the volume, for example `minio-data` (all Iceberg data and metadata files) and `superset-home` | The volume is emptied and the archive extracted; a missing volume is created with Compose labels |
+| Every other named volume | A byte-exact `tar` archive of the volume, for example `minio-data` (all Iceberg data and metadata files), `openmetadata-mysql-data` (the OpenMetadata catalog) and `superset-home` | The volume is emptied and the archive extracted; a missing volume is created with Compose labels |
 | Generated secrets | `.phlo/secrets/` | Replaced exactly |
 | Environment layers and personal overrides | `.phlo/.env`, `.phlo/.env.local`, `.phlo/overrides/.env`, and the git-ignored `.phlo/overrides/compose.yaml` and `.phlo/compose.local.yaml` | Replaced exactly |
 | Project runtime state | Every read-write bind mount inside the project, for example `notebooks/` and Nessie or Observatory state directories | Replaced exactly |
 
-Excluded: the project root itself, `.phlo/logs`, `.phlo/backups`, and generated files listed in `.phlo/upgrade-baseline.json`, which `phlo services init` recreates. Read-only mounts and paths outside the project are not captured. A symlinked state path fails the backup rather than being followed.
+Excluded: the project root itself, `.phlo/logs`, `.phlo/backups`, and generated files listed in `.phlo/upgrade-baseline.json`, which `phlo services init` recreates. Read-only mounts and paths outside the project are not captured, and neither is data a service keeps inside its container instead of on a volume. A symlinked state path fails the backup rather than being followed.
 
 Secrets travel with the data on purpose: database passwords and object-store keys are stored inside the volumes they protect, so a restore must bring back the matching secrets.
 
