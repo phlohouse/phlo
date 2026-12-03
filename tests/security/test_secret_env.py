@@ -22,10 +22,8 @@ from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The notebook kernel host runs on a read-only root filesystem, where Compose
-# can mount only host files. Its entrypoint moves the token into a root-only
-# file and drops it from the environment before any kernel starts.
-_ENVIRONMENT_EXCEPTIONS = {("phlo-notebook-kernels", "PHLO_NOTEBOOK_GATEWAY_TOKEN")}
+# Nothing may keep a credential in its container configuration.
+_ENVIRONMENT_EXCEPTIONS: set[tuple[str, str]] = set()
 # Names that look secret but hold a path, a flag or a public identifier.
 _NOT_SECRET = re.compile(
     r"_FILE$|_FILES$|_FILE_PATH$|_ISSUER$|_KEY_ID$|PASS_ACCESS_TOKEN$|_ENABLED$"

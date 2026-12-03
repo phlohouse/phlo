@@ -113,7 +113,7 @@ class OpenMetadataCatalogProvider:
             self._client = OpenMetadataClient(
                 base_url=settings.openmetadata_uri(),
                 username=settings.openmetadata_username,
-                password=settings.openmetadata_password,
+                password=settings.admin_password(),
                 verify_ssl=settings.openmetadata_verify_ssl,
                 service_name=settings.openmetadata_service_name,
                 service_type=settings.openmetadata_database_service_type(),

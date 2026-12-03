@@ -1,0 +1,35 @@
+# OpenMetadata creates its admin with the password "admin" and has no setting
+# for it, so this one-shot service replaces it with the generated
+# OPENMETADATA_PASSWORD as soon as the server is healthy (SecureAdmin.java).
+name: openmetadata-admin-setup
+description: Replace OpenMetadata's built-in admin password with the generated one
+category: catalog
+default: false
+profile: openmetadata
+
+depends_on:
+  - openmetadata
+
+image: docker.io/openmetadata/server:1.13.1@sha256:eaa318584c52d4a492a2c56c95818b5564c6ea28b2e9695ac532c856b2c61bc9
+
+compose:
+  restart: "no"
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/bin/bash"]
+  command: ["-c", "exec java /opt/phlo-openmetadata/SecureAdmin.java"]
+  environment:
+    OPENMETADATA_URL: http://openmetadata:${OPENMETADATA_PORT:-8585}/api/v1
+    OPENMETADATA_USERNAME: ${OPENMETADATA_USERNAME:-admin}
+  volumes:
+    - ./openmetadata:/opt/phlo-openmetadata:ro
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1000:1000"
+  variables:
+    OPENMETADATA_ADMIN_PASSWORD: ${OPENMETADATA_PASSWORD:?Run phlo services init to generate OPENMETADATA_PASSWORD}
+
+files:
+  - source: openmetadata/SecureAdmin.java
+    dest: openmetadata/SecureAdmin.java

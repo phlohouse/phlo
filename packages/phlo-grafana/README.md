@@ -60,7 +60,7 @@ phlo services start --service grafana
 ## Endpoints
 
 - **Web UI**: `http://localhost:3003`
-- **Login**: admin / admin
+- **Login**: `admin` with the generated `GRAFANA_ADMIN_PASSWORD` from `.phlo/secrets/.env`
 
 ## Entry Points
 

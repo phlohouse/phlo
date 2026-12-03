@@ -1,0 +1,51 @@
+# Companion of phlo-notebook-kernels: hands the kernel host its token.
+#
+# The kernel host runs on a read-only root filesystem, where Compose can mount
+# a secret only from a host file. This one-shot service receives the token as a
+# Compose secret instead and writes it, root-only, to a volume the kernel host
+# mounts read-only, so the token never appears in either container's
+# configuration.
+name: phlo-notebook-kernels-token-setup
+description: Hand the notebook kernel host its token from a file, not its environment
+category: api
+default: false
+profile: notebooks
+
+image: alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+
+compose:
+    restart: "no"
+    user: "0:0"
+    network_mode: none
+    cap_drop:
+        - ALL
+    cap_add:
+        - CHOWN
+        - DAC_OVERRIDE
+        - FOWNER
+    security_opt:
+        - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+        - |
+            set -eu
+            umask 077
+            token=/run/secrets/phlo-notebook-gateway-token
+            if [ "$$(wc -c < "$$token")" -lt 32 ]; then
+                echo "PHLO_NOTEBOOK_GATEWAY_TOKEN is missing or shorter than 32 characters; run phlo services start to generate it" >&2
+                exit 1
+            fi
+            chmod 0700 /phlo-secrets
+            cp "$$token" /phlo-secrets/token.new
+            chown 0:0 /phlo-secrets/token.new
+            chmod 0400 /phlo-secrets/token.new
+            mv -f /phlo-secrets/token.new /phlo-secrets/token
+    secrets:
+        - source: phlo-notebook-gateway-token
+          mode: 0400
+    volumes:
+        - notebook-kernels-secrets:/phlo-secrets
+
+secrets:
+    phlo-notebook-gateway-token:
+        environment: PHLO_NOTEBOOK_GATEWAY_TOKEN

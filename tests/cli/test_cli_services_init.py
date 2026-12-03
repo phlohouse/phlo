@@ -1882,6 +1882,41 @@ def test_regenerate_compose_writes_env_defaults_as_utf8_with_non_ascii_descripti
     assert "—" in defaults
 
 
+def test_regenerate_compose_records_rewritten_files_in_the_upgrade_baseline(
+    tmp_path,
+) -> None:
+    """A stack changed by `services add` must not look hand-edited to `phlo upgrade`."""
+    import hashlib
+    import json
+
+    from phlo.cli.commands.services.utils import _regenerate_compose
+
+    service = ServiceDefinition(
+        name="postgres", description="postgres service", category="core", default=True
+    )
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    baseline = phlo_dir / "upgrade-baseline.json"
+    baseline.write_text(
+        json.dumps(
+            {
+                "files": {".phlo/docker-compose.yml": "stale", ".phlo/kept.txt": "kept"},
+                "distributions": {"phlo": "0.19.0"},
+            }
+        )
+    )
+
+    _regenerate_compose(
+        FakeDiscovery({service.name: service}, default_names=(service.name,)), {}, phlo_dir
+    )
+
+    recorded = json.loads(baseline.read_text())
+    compose = (phlo_dir / "docker-compose.yml").read_bytes()
+    assert recorded["files"][".phlo/docker-compose.yml"] == hashlib.sha256(compose).hexdigest()
+    assert recorded["files"][".phlo/kept.txt"] == "kept"
+    assert recorded["distributions"] == {"phlo": "0.19.0"}
+
+
 def test_services_init_refuses_a_non_empty_folder_without_a_project(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:

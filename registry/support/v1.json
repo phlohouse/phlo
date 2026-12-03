@@ -163,6 +163,7 @@
         "service:kafka",
         "service:postgres-exporter",
         "service:phlo-notebook-kernels",
+        "service:phlo-notebook-kernels-token-setup",
         "service:trino-preview",
         "service:alloy",
         "service:alloy-docker",
@@ -182,6 +183,7 @@
         "service:rustfs-volume-setup",
         "service:openmetadata",
         "service:openmetadata-setup",
+        "service:openmetadata-admin-setup",
         "service:openmetadata-mysql",
         "service:openmetadata-elasticsearch",
         "service:superset",
@@ -802,6 +804,19 @@
       ]
     },
     {
+      "name": "phlo-notebook-kernels-token-setup",
+      "package": "phlo-api",
+      "source": "packages/phlo-api/src/phlo_api/notebook-kernels-token-setup.yaml",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Hands the notebook kernel host its token as a root-only file; notebooks remain a preview feature.",
+      "evidence": [
+        "packages/phlo-api/src/phlo_api/notebook-kernels-token-setup.yaml",
+        "tests/security/test_secret_env.py"
+      ]
+    },
+    {
       "name": "trino-preview",
       "package": "phlo-trino",
       "source": "packages/phlo-trino/src/phlo_trino/preview-service.yaml",
@@ -997,6 +1012,18 @@
       "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
       "evidence": [
         "packages/phlo-openmetadata/src/phlo_openmetadata/service.yaml"
+      ]
+    },
+    {
+      "name": "openmetadata-admin-setup",
+      "package": "phlo-openmetadata",
+      "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-admin-setup.yaml",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Replaces OpenMetadata's built-in admin password with the generated one; OpenMetadata support remains preview.",
+      "evidence": [
+        "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-admin-setup.yaml"
       ]
     },
     {

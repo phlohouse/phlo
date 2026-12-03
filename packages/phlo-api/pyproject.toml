@@ -87,6 +87,7 @@ include-package-data = true
 phlo_api = [
     "service.yaml",
     "notebook-kernels.yaml",
+    "notebook-kernels-token-setup.yaml",
     "notebook_host/*",
     "Dockerfile",
     "entrypoint.sh",

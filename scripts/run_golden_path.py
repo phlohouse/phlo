@@ -982,7 +982,7 @@ def _test_superset(run: GoldenPathRun) -> None:
         except Exception as e:
             log_warning(f"Superset health check: {e}")
         log_info(f"Superset UI: http://localhost:{superset_port}")
-        log_info("  Login: admin / admin")
+        log_info("  Login: admin with SUPERSET_ADMIN_PASSWORD from .phlo/secrets/.env")
     else:
         log_warning("Superset did not become ready in time")
 
@@ -1028,7 +1028,8 @@ class _OpenMetadataTarget:
 def _sync_openmetadata(run: GoldenPathRun, port: int) -> _OpenMetadataTarget:
     """Sync Nessie and dbt metadata into OpenMetadata; return the target it wrote to."""
     log_info("Syncing metadata to OpenMetadata (Nessie + dbt)...")
-    env_vars = run.env_vars
+    # Starting OpenMetadata generates its admin password, so read the files again.
+    env_vars = run.reload_env()
     om_service = env_vars.get("OPENMETADATA_SERVICE_NAME", "phlo")
     om_database = env_vars.get(
         "OPENMETADATA_DATABASE_NAME",
@@ -1052,7 +1053,7 @@ def _sync_openmetadata(run: GoldenPathRun, port: int) -> _OpenMetadataTarget:
         service=om_service,
         database=om_database,
         user=env_vars.get("OPENMETADATA_USERNAME", "admin"),
-        password=env_vars.get("OPENMETADATA_PASSWORD", "admin"),
+        password=env_vars["OPENMETADATA_PASSWORD"],
     )
 
 
@@ -1230,7 +1231,7 @@ def _verify_openmetadata(run: GoldenPathRun, port: int) -> None:
         log_warning(f"OpenMetadata version check: {e}")
 
     log_info(f"OpenMetadata UI: http://localhost:{port}")
-    log_info("  Login: admin / admin")
+    log_info("  Login: admin with OPENMETADATA_PASSWORD from .phlo/secrets/.env")
     log_warning("Note: Run search reindex after setup for search to work")
 
     om = _sync_openmetadata(run, port)

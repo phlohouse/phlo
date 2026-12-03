@@ -553,6 +553,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `openmetadata-admin-setup`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `openmetadata-elasticsearch`
 
 - Target profile: `outside_v1`; target status: `preview`.
@@ -589,6 +596,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
 
 ### `phlo-notebook-kernels`
+
+- Target profile: `optional`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `phlo-notebook-kernels-token-setup`
 
 - Target profile: `optional`; target status: `preview`.
 - Current maturity: `preview`; readiness: `not gated`.
