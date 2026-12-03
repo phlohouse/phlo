@@ -35,6 +35,8 @@ def registered_engine():
     registry = get_capability_registry()
     saved = registry.list("query_engine")
     engine = _Engine(QueryRows(columns=["x"], column_types=["Float64"], rows=[(1.0,)]))
+    # The only installed engine, whatever earlier tests registered.
+    registry.clear("query_engine")
     registry.register("query_engine", QueryEngineSpec(name="column-store", provider=engine))
     try:
         yield engine
