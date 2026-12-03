@@ -223,7 +223,9 @@ def _candidate(
         services,
         apply_action_defaults(
             services,
-            apply_notebook_defaults(services, apply_sign_in_defaults(services, configured_env)),
+            apply_notebook_defaults(
+                services, apply_sign_in_defaults(services, configured_env), config
+            ),
         ),
         config.get("environments"),
     )

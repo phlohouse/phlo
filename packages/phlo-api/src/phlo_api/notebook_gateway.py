@@ -10,19 +10,32 @@ Isolation, all enforced by the operating system rather than by the API:
   ``0700`` folder. Its connection file (which holds the message signing key)
   is readable only by that user, so one kernel can neither read another's
   files nor sign messages to it.
-- Kernel users may not open network connections at all. ``iptables`` rejects
-  every new outbound connection from the kernel uid range, loopback included;
-  the host only answers connections the host itself opened. So kernels cannot
-  reach Trino, MinIO, the API, the internet or each other's sockets. Lakehouse
-  data reaches a kernel only as rows the API sends through this host.
-- Kernels get no API credentials: the container holds none besides the host's
-  own bearer token, which only root can read.
+- Kernel network access follows ``PHLO_NOTEBOOK_KERNEL_NETWORK``, which the
+  project sets with ``notebooks.kernel_network`` in ``phlo.yaml``:
+
+  - ``sealed`` (the default): kernel users may not open network connections at
+    all. ``iptables`` rejects every new outbound connection from the kernel uid
+    range, loopback included; the host only answers connections the host itself
+    opened. So kernels cannot reach Trino, MinIO, the API, the internet or each
+    other's sockets. Lakehouse data reaches a kernel only as rows the API sends
+    through this host.
+  - ``lakehouse``: kernels may also open connections to addresses on the
+    container's own Compose networks (Trino, MinIO, Nessie, Postgres by name) and
+    use Docker's embedded DNS. The network gateway (the Docker host), loopback and
+    every other address, the internet included, stay rejected.
+  - ``open``: no kernel rules; kernels have the container's normal network access.
+    The host logs a warning at start.
+- Kernels get no API credentials in any mode: the container holds none besides
+  the host's own bearer token, which only root can read.
 - Package installs run as a separate installer user that may reach public
   package indexes over HTTP(S) but no private address, and install wheels only,
   so installing never runs package code.
 
 The host refuses to start unless it runs as root, the token is configured and a
-probe proves a kernel user cannot connect anywhere. There is no weaker mode.
+probe proves the chosen policy holds for a kernel user: nothing reachable for
+``sealed``; the container's own network reachable but loopback and the internet
+not for ``lakehouse``. ``open`` is the user's explicit choice to run kernels
+without network rules, so it is not probed. An unknown mode refuses to start.
 
 The API talks to the host over HTTP with a bearer token: REST calls to start,
 stop, interrupt and restart kernels, and one WebSocket per conversation that
@@ -56,6 +69,8 @@ logger = logging.getLogger("phlo.notebook_gateway")
 
 PORT = 8890
 MAX_KERNELS = 8
+KERNEL_NETWORK_ENV = "PHLO_NOTEBOOK_KERNEL_NETWORK"
+KERNEL_NETWORK_MODES = ("sealed", "lakehouse", "open")
 KERNEL_UID_FIRST = 20001
 KERNEL_UID_LAST = 20064
 INSTALLER_UID = 19999
@@ -126,7 +141,11 @@ class Launcher:
 
 
 class IsolatedLauncher(Launcher):
-    """Production launcher: one Unix user per kernel, no network for kernel users."""
+    """Production launcher: one Unix user per kernel, network per ``kernel_network``."""
+
+    def __init__(self, root: Path, kernel_network: str = "sealed") -> None:
+        super().__init__(root)
+        self.kernel_network = parse_kernel_network(kernel_network)
 
     def prepare(self) -> None:
         if os.geteuid() != 0:
@@ -148,7 +167,7 @@ class IsolatedLauncher(Launcher):
             shutil.rmtree(folder, ignore_errors=True)
         for uid in range(KERNEL_UID_FIRST, KERNEL_UID_LAST + 1):
             _kill_user(uid)
-        _verify_no_network(KERNEL_UID_FIRST)
+        verify_kernel_network(KERNEL_UID_FIRST, self.kernel_network)
 
     def allocate(self, kernels: Sequence[Kernel]) -> int:
         used = {kernel.uid for kernel in kernels}
@@ -312,34 +331,131 @@ def _kill_user(uid: int) -> None:
         time.sleep(0.05)
 
 
-def _verify_no_network(uid: int) -> None:
-    """Prove a kernel user cannot open a connection, or refuse to start."""
+def parse_kernel_network(value: str | None) -> str:
+    """Return the kernel network mode, or refuse to start on an unknown one."""
+    mode = (value or "sealed").strip()
+    if mode not in KERNEL_NETWORK_MODES:
+        raise SystemExit(
+            f"Unknown {KERNEL_NETWORK_ENV} {mode!r}; use one of {', '.join(KERNEL_NETWORK_MODES)}. "
+            "Set notebooks.kernel_network in phlo.yaml."
+        )
+    return mode
+
+
+def _probe_connect(uid: int, address: str, port: int) -> bool:
+    """Return True when a process running as ``uid`` can connect to ``address:port``."""
+    probe = (
+        "import socket, sys\n"
+        "try:\n"
+        f"    socket.create_connection(({address!r}, {port}), timeout=3).close()\n"
+        "except OSError:\n"
+        "    sys.exit(1)\n"
+        "sys.exit(0)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", probe],
+        user=uid,
+        group=uid,
+        extra_groups=[],
+        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        timeout=10,
+        check=False,
+    )
+    return done.returncode == 0
+
+
+def _container_address() -> str:
+    """Return the container's own address on its Compose network (not loopback)."""
+    address = socket.gethostbyname(socket.gethostname())
+    if address.startswith("127."):
+        raise SystemExit(
+            "The kernel host cannot find its own network address; "
+            "'lakehouse' kernel networking needs the Compose network."
+        )
+    return address
+
+
+# A public address the lakehouse probe must not be able to reach. Rejection by the
+# firewall is immediate, so a kernel user that connects here has no internet rule.
+_INTERNET_PROBE = ("1.1.1.1", 443)
+
+
+def verify_kernel_network(
+    uid: int,
+    mode: str,
+    *,
+    connect: Callable[[int, str, int], bool] = _probe_connect,
+    own_address: Callable[[], str] = _container_address,
+) -> None:
+    """Prove a kernel user's network access matches ``mode``, or refuse to start."""
+    mode = parse_kernel_network(mode)
+    if mode == "open":
+        logger.warning(
+            "%s=open: notebook kernels have normal network access and can reach the "
+            "internet and every service on this container's network. Set "
+            "notebooks.kernel_network to lakehouse or sealed in phlo.yaml to restrict them.",
+            KERNEL_NETWORK_ENV,
+        )
+        return
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
-        port = listener.getsockname()[1]
-        probe = (
-            "import socket, sys\n"
-            "try:\n"
-            f"    socket.create_connection(('127.0.0.1', {port}), timeout=3)\n"
-            "except OSError:\n"
-            "    sys.exit(0)\n"
-            "sys.exit(1)\n"
-        )
-        done = subprocess.run(
-            [sys.executable, "-I", "-c", probe],
-            user=uid,
-            group=uid,
-            extra_groups=[],
-            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
-            timeout=10,
-            check=False,
-        )
-    if done.returncode != 0:
+        loopback_port = listener.getsockname()[1]
+        loopback_open = connect(uid, "127.0.0.1", loopback_port)
+    if mode == "sealed":
+        if loopback_open:
+            raise SystemExit(
+                "Kernel users can open network connections. The host needs its iptables rules "
+                "(NET_ADMIN) before it runs kernels; refusing to start."
+            )
+        return
+    # lakehouse: the container's own network is reachable, nothing else is.
+    address = own_address()
+    with socket.socket() as listener:
+        listener.bind((address, 0))
+        listener.listen(1)
+        lakehouse_open = connect(uid, address, listener.getsockname()[1])
+    if not lakehouse_open:
         raise SystemExit(
-            "Kernel users can open network connections. The host needs its iptables rules "
-            "(NET_ADMIN) before it runs kernels; refusing to start."
+            "Kernel users cannot reach the lakehouse network, but notebooks.kernel_network is "
+            "'lakehouse'. The host's iptables rules did not apply; refusing to start."
         )
+    if loopback_open or connect(uid, *_INTERNET_PROBE):
+        raise SystemExit(
+            "Kernel users can reach loopback or the internet, but notebooks.kernel_network is "
+            "'lakehouse'. The host needs its iptables rules (NET_ADMIN) before it runs "
+            "kernels; refusing to start."
+        )
+
+
+def lakehouse_networks(route_table: str) -> tuple[list[str], list[str]]:
+    """Return (directly attached subnets, gateway addresses) from /proc/net/route text.
+
+    The entrypoint allows kernel users to reach the subnets (the Compose network)
+    and rejects the gateways (the Docker host).
+    """
+    import ipaddress
+
+    def address(hex_value: str) -> ipaddress.IPv4Address:
+        return ipaddress.IPv4Address(int(hex_value, 16).to_bytes(4, "little"))
+
+    subnets: list[str] = []
+    gateways: list[str] = []
+    for line in route_table.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 8:
+            continue
+        destination, gateway, mask = address(fields[1]), address(fields[2]), address(fields[7])
+        if int(mask) == 0 or destination.is_loopback:
+            if int(gateway):
+                gateways.append(str(gateway))
+            continue
+        network = str(ipaddress.IPv4Network(f"{destination}/{mask}", strict=False))
+        if int(gateway) == 0 and network not in subnets:
+            subnets.append(network)
+        elif int(gateway):
+            gateways.append(str(gateway))
+    return subnets, list(dict.fromkeys(gateways))
 
 
 # -- kernels ------------------------------------------------------------------------
@@ -853,13 +969,33 @@ def main(argv: Sequence[str] | None = None) -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description="Observatory notebook kernel host")
-    parser.add_argument("--token-file", type=Path, required=True)
+    parser.add_argument("--token-file", type=Path)
     parser.add_argument("--root", type=Path, default=Path("/var/lib/phlo-kernels"))
     parser.add_argument("--package-index", default=None)
+    parser.add_argument(
+        "--kernel-network",
+        default=None,
+        help="sealed (default), lakehouse or open; the entrypoint passes PHLO_NOTEBOOK_KERNEL_NETWORK",
+    )
+    parser.add_argument(
+        "--print-lakehouse-networks",
+        action="store_true",
+        help="print 'net <cidr>' and 'gateway <ip>' lines for the entrypoint's firewall rules",
+    )
     args = parser.parse_args(argv)
+    if args.print_lakehouse_networks:
+        subnets, gateways = lakehouse_networks(Path("/proc/net/route").read_text(encoding="utf-8"))
+        for subnet in subnets:
+            print(f"net {subnet}")
+        for gateway in gateways:
+            print(f"gateway {gateway}")
+        return
+    if args.token_file is None:
+        parser.error("--token-file is required")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    kernel_network = parse_kernel_network(args.kernel_network)
     token = read_token(args.token_file)
-    launcher = IsolatedLauncher(args.root)
+    launcher = IsolatedLauncher(args.root, kernel_network)
     launcher.prepare()
     host = KernelHost(launcher, package_index=package_index(args.package_index))
     logger.info("notebook kernel host ready on port %s", PORT)

@@ -3419,6 +3419,38 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Report hardening options this project has left off (read-only; never blocks).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "security",
+          "nargs": 1,
+          "options": [
+            "--security"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --security, exit non-zero when any check warns (for CI gating).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "strict",
+          "nargs": 1,
+          "options": [
+            "--strict"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },

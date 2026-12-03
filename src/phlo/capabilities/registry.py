@@ -48,6 +48,7 @@ from phlo.capabilities.specs import (
     SchemaDiscoverySpec,
     SchemaMigrationSpec,
     SecretBackendSpec,
+    SecurityAdvisorSpec,
     SettingsStoreSpec,
     SlingConnectionSpec,
     TableStoreSpec,
@@ -122,6 +123,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=BackendReadinessSpec,
         key=lambda spec: spec.name,
         provider_method="get_backend_readiness",
+    ),
+    "security_advisor": CapabilityFamilyDefinition(
+        name="security_advisor",
+        spec_type=SecurityAdvisorSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_security_advisor_checks",
     ),
     "evidence_profile_contribution": CapabilityFamilyDefinition(
         name="evidence_profile_contribution",

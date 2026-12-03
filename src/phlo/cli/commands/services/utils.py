@@ -11,7 +11,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
@@ -28,6 +28,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config_schema import KERNEL_NETWORK_MODES
 from phlo.hooks.emitters import ServiceLifecycleEventContext
 from phlo.hooks.events import HookCorrelation
 from phlo.infrastructure.containers import resolve_container_name as _resolve_container_name
@@ -817,13 +818,60 @@ _NOTEBOOK_SWITCHES = (
 )
 
 
-def apply_notebook_defaults(services: list, env_overrides: dict) -> dict:
+KERNEL_NETWORK_ENV = "PHLO_NOTEBOOK_KERNEL_NETWORK"
+
+
+def notebook_kernel_network(config: Mapping[str, object] | None, env_overrides: dict) -> str:
+    """Return the validated kernel network mode: sealed, lakehouse or open.
+
+    ``phlo.yaml`` ``notebooks.kernel_network`` sets it; an explicit
+    ``env: PHLO_NOTEBOOK_KERNEL_NETWORK`` wins, as other env overrides do.
+    """
+    notebooks = (config or {}).get("notebooks")
+    if notebooks is not None and not isinstance(notebooks, dict):
+        raise user_error(
+            "notebooks in phlo.yaml must be a mapping",
+            details={"Example": "notebooks: {kernel_network: sealed}"},
+        )
+    source = "notebooks.kernel_network"
+    section = cast(dict[str, object], notebooks or {})
+    value: object = section.get("kernel_network", "sealed")
+    if KERNEL_NETWORK_ENV in env_overrides:
+        source = f"env.{KERNEL_NETWORK_ENV}"
+        value = env_overrides[KERNEL_NETWORK_ENV]
+    if not isinstance(value, str) or value not in KERNEL_NETWORK_MODES:
+        raise user_error(
+            f"invalid {source} in phlo.yaml: {value!r}",
+            details={
+                "Allowed": ", ".join(KERNEL_NETWORK_MODES),
+                "sealed": "kernels have no network (default)",
+                "lakehouse": "kernels reach the stack's own services, not the internet",
+                "open": "kernels have normal network access",
+            },
+        )
+    return value
+
+
+def apply_notebook_defaults(
+    services: list, env_overrides: dict, config: Mapping[str, object] | None = None
+) -> dict:
     """Return env overrides with notebooks on when the kernel host is installed."""
+    # Validated even when the host is not installed, so a typo fails early.
+    kernel_network = notebook_kernel_network(config, env_overrides)
     if not any(service.name == "phlo-notebook-kernels" for service in services):
         return env_overrides
     result = dict(env_overrides)
     for name in _NOTEBOOK_SWITCHES:
         result.setdefault(name, "1")
+    result[KERNEL_NETWORK_ENV] = kernel_network
+    if kernel_network == "open":
+        click.secho(
+            "Warning: notebooks.kernel_network is 'open'. Notebook kernel code can reach the "
+            "internet and every service on the stack's network. Use 'lakehouse' or 'sealed' "
+            "when notebooks are not fully trusted.",
+            fg="yellow",
+            err=True,
+        )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
         configured = DEFAULT_API_EXTRAS
@@ -1117,6 +1165,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
             apply_notebook_defaults(
                 services_to_install,
                 apply_sign_in_defaults(services_to_install, _get_env_overrides(config)),
+                config,
             ),
         ),
         config.get("environments"),
