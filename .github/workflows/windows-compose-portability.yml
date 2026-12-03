@@ -42,6 +42,10 @@ jobs:
           set -euo pipefail
           project="$RUNNER_TEMP/phlo fixture with spaces"
           mkdir -p "$project"
+          # The generated secrets are encrypted to this key and committed with
+          # the layout; the Windows job opens them with the same key, as a
+          # teammate would after receiving it.
+          export SOPS_AGE_KEY_FILE="$RUNNER_TEMP/age-keys.txt"
           cd "$project"
           uv --project "$GITHUB_WORKSPACE/source" run --locked phlo init . --template csv-batch --force
           uv --project "$GITHUB_WORKSPACE/source" run --locked phlo services init --no-dev
@@ -51,6 +55,8 @@ jobs:
           test -f .phlo/.gitattributes
           grep -Fq '# Phlo shared layout v1' .phlo/.gitignore
           grep -Fq '* text=auto eol=lf' .phlo/.gitattributes
+          test -f .phlo/secrets.sops.env
+          test -f "$SOPS_AGE_KEY_FILE"
 
           git init -q
           git config user.name "Phlo CI"
@@ -80,6 +86,7 @@ jobs:
           path: |
             ${{ runner.temp }}/shared-layout.bundle
             ${{ runner.temp }}/shared-layout.sha256
+            ${{ runner.temp }}/age-keys.txt
             ${{ runner.temp }}/wheelhouse/*.whl
           if-no-files-found: error
           retention-days: 7
@@ -134,6 +141,7 @@ jobs:
           git -c core.autocrlf=false clone --quiet (Join-Path $env:GITHUB_WORKSPACE "fixture-input\shared-layout.bundle") $project
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE "fixture-input\shared-layout.sha256") $env:RUNNER_TEMP
           "PROJECT=$project" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SOPS_AGE_KEY_FILE=$(Join-Path $env:GITHUB_WORKSPACE 'fixture-input\age-keys.txt')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Verify the Windows checkout matches the Linux commit
         shell: pwsh
@@ -270,7 +278,8 @@ jobs:
           } else {
             $compose = @($env:COMPOSE_EXECUTABLE) + @($compose[2..($compose.Length - 1)])
           }
-          & $compose[0] @($compose[1..($compose.Length - 1)]) --profile '*' config --quiet
+          # The secrets are encrypted, so Compose gets them through `phlo secrets exec`.
+          & $env:PHLO secrets exec @compose --profile '*' config --quiet
           if ($LASTEXITCODE -ne 0) { throw "Docker Compose config validation failed" }
           Pop-Location
 
