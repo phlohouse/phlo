@@ -1,4 +1,4 @@
-# ADR 0074: Notebook kernel network is the project's choice
+# ADR 0075: Notebook kernel network is the project's choice
 
 ## Status
 
