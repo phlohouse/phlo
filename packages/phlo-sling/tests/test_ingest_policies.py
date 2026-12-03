@@ -175,3 +175,171 @@ def test_missing_key_fails_before_sling_runs(lakehouse, monkeypatch):
     with pytest.raises(PhloConfigError, match="PHLO_PII_HASH_KEY"):
         _run(spec)
     assert FakeSling.last_kwargs == {}
+
+
+def _staged_config(**overrides):
+    from phlo_sling.registry import ReplicationConfig
+
+    return ReplicationConfig(
+        stream_name="public.customers",
+        table_name="customers",
+        source_conn="PHLO_POSTGRES",
+        mode=overrides.pop("mode", "incremental"),
+        primary_key=overrides.pop("primary_key", ["customer_id"]),
+        **overrides,
+    )
+
+
+def _policies(**kwargs):
+    from phlo.ingest_policies import IngestPolicies
+
+    return IngestPolicies(
+        pii=kwargs.get("pii"),
+        on_schema_change=kwargs.get("on_schema_change"),
+        schema_policy="strict",
+    )
+
+
+class RecordingStore:
+    """A minimal table store that records which write method was used."""
+
+    support = IcebergResource().support
+
+    def __init__(self, observer=True):
+        self.calls = []
+        if observer:
+            self.observe_table_schema = lambda **_: None
+
+    def schema_from_arrow(self, schema):
+        return schema
+
+    def ensure_table(self, **kwargs):
+        self.calls.append("ensure")
+
+    def append_parquet(self, **kwargs):
+        self.calls.append("append")
+        return {"rows_inserted": 2}
+
+    def merge_parquet(self, **kwargs):
+        self.calls.append(("merge", kwargs["unique_key"]))
+        return {"rows_inserted": 2, "rows_deleted": 1}
+
+    def overwrite_parquet(self, **kwargs):
+        self.calls.append("overwrite")
+        return {"rows_inserted": 2}
+
+
+def _stage(tmp_path):
+    pq.write_table(pa.Table.from_pylist(ROWS), tmp_path / "data.parquet")
+    return tmp_path
+
+
+def _commit(tmp_path, config, store, policies=None):
+    from phlo_sling.staged import commit_staged
+
+    return commit_staged(
+        staging=_stage(tmp_path),
+        config=config,
+        policies=policies or _policies(pii={"city": "redact"}),
+        table_store=store,
+        branch="main",
+        key=KEY.encode(),
+        log=lambda *a, **k: None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (_staged_config(mode="full-refresh"), "overwrite"),
+        (_staged_config(primary_key=[]), "append"),
+        (_staged_config(), ("merge", "customer_id")),
+    ],
+)
+def test_commit_chooses_the_write_that_matches_the_replication(tmp_path, config, expected):
+    store = RecordingStore()
+    metrics = _commit(tmp_path, config, store)
+    assert expected in store.calls
+    assert metrics["rows_inserted"] == 2
+
+
+def test_commit_without_staged_files_writes_nothing(tmp_path):
+    store = RecordingStore()
+    from phlo_sling.staged import commit_staged
+
+    assert commit_staged(
+        staging=tmp_path,
+        config=_staged_config(),
+        policies=_policies(pii={"city": "redact"}),
+        table_store=store,
+        branch="main",
+        key=KEY.encode(),
+        log=lambda *a, **k: None,
+    ) == {"rows_inserted": 0, "rows_deleted": 0}
+    assert store.calls == []
+
+
+def test_commit_refuses_composite_keys_and_incapable_stores(tmp_path):
+    with pytest.raises(PhloConfigError, match="single primary_key"):
+        _commit(tmp_path, _staged_config(primary_key=["a", "b"]), RecordingStore())
+    with pytest.raises(PhloConfigError, match="report its current columns"):
+        _commit(
+            tmp_path,
+            _staged_config(),
+            RecordingStore(observer=False),
+            _policies(on_schema_change="freeze"),
+        )
+
+    class NoArrowStore:
+        support = RecordingStore.support
+
+        def observe_table_schema(self, **_):
+            return None
+
+    with pytest.raises(PhloConfigError, match="derive a schema from Arrow"):
+        _commit(tmp_path, _staged_config(), NoArrowStore())
+
+
+def test_resolve_table_store_uses_the_capability_registry(monkeypatch):
+    from phlo_sling import staged
+
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    monkeypatch.setattr(staged, "resolve_capability", lambda *a, **k: None)
+    monkeypatch.setattr(staged, "list_capabilities", lambda kind: [])
+    with pytest.raises(PhloConfigError, match="table_store provider"):
+        staged.resolve_table_store(object())
+    monkeypatch.setattr(
+        staged, "resolve_capability", lambda *a, **k: SimpleNamespace(provider="store")
+    )
+    assert staged.resolve_table_store(object()) == "store"
+
+
+def test_policies_apply_to_discovered_assets_and_plugin_declares_support(lakehouse):
+    from phlo_sling import phlo_sling_assets
+    from phlo_sling.plugin import SlingIngestionProvider
+    from phlo_sling.registry import SlingReplication
+
+    @phlo_sling_assets(group="raw")
+    def discover():
+        yield SlingReplication(
+            stream_name="public.t",
+            table_name="t",
+            source_conn="PHLO_POSTGRES",
+            mode="full-refresh",
+            pii={"email": "hash"},
+            on_schema_change="evolve",
+        )
+
+    spec = get_sling_assets()[0]
+    assert spec.metadata["pii"] == {"email": "hash"}
+    assert spec.metadata["on_schema_change"] == "evolve"
+    assert SlingIngestionProvider().ingestion_support is SLING_INGESTION_SUPPORT
+
+
+def test_template_and_lazy_exports():
+    import phlo_sling
+    from phlo_sling.templates import SlingReplicationTemplate, templates
+
+    assert templates()[0].metadata.name == "sling-replication"
+    assert isinstance(templates()[0], SlingReplicationTemplate)
+    assert phlo_sling.get_sling_assets() == get_sling_assets()
