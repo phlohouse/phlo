@@ -128,6 +128,18 @@ _TRUTHY = {"1", "true", "yes", "on"}
 _layers_warned = False
 
 
+def _project_yaml_env(phlo_dir: Path) -> dict[str, str]:
+    """Return the ``env:`` mapping of the project's phlo.yaml (empty when unreadable)."""
+    import yaml
+
+    try:
+        loaded = yaml.safe_load((phlo_dir.parent / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    env = loaded.get("env") if isinstance(loaded, dict) else None
+    return {str(k): str(v) for k, v in env.items()} if isinstance(env, dict) else {}
+
+
 def validate_development_compose_layers(phlo_dir: Path) -> None:
     """Refuse shared layers in production unless the user explicitly allows them.
 
@@ -155,7 +167,8 @@ def validate_development_compose_layers(phlo_dir: Path) -> None:
     if not protected:
         return
     allowed = any(
-        source.get(ALLOW_COMPOSE_LAYERS_ENV, "").strip().lower() in _TRUTHY for source in sources
+        source.get(ALLOW_COMPOSE_LAYERS_ENV, "").strip().lower() in _TRUTHY
+        for source in (*sources, _project_yaml_env(phlo_dir))
     )
     if not allowed:
         raise click.ClickException(

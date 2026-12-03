@@ -434,7 +434,7 @@ def test_compose_layers_reject_production(tmp_path: Path, filename: str) -> None
         _compose_base_cmd(binary="docker", phlo_dir=state, project_name="team")
 
 
-@pytest.mark.parametrize("where", ["env-file", "process"])
+@pytest.mark.parametrize("where", ["env-file", "process", "phlo-yaml"])
 def test_compose_layers_allowed_in_production_by_explicit_opt_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, where: str
 ) -> None:
@@ -447,6 +447,11 @@ def test_compose_layers_allowed_in_production_by_explicit_opt_out(
     allow = "PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true\n"
     if where == "env-file":
         (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n' + allow)
+    elif where == "phlo-yaml":
+        (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n')
+        (tmp_path / "phlo.yaml").write_text(
+            "env:\n  PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS: 'true'\n"
+        )
     else:
         (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n')
         monkeypatch.setenv("PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS", "true")
