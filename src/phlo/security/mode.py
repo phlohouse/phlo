@@ -6,6 +6,8 @@ setting to determine whether regulated mode is active.
 
 from __future__ import annotations
 
+import threading
+
 from phlo.config.process import get_process_settings
 from phlo.logging_context import get_logger
 
@@ -22,6 +24,7 @@ _PRODUCTION_HTTP_ENVIRONMENTS = frozenset({"prod", "production", "staging", "reg
 
 
 _OPT_OUT_WARNED = False
+_OPT_OUT_LOCK = threading.Lock()
 
 
 def explicit_authorization_opt_out() -> bool:
@@ -44,9 +47,10 @@ def explicit_authorization_opt_out() -> bool:
 
 def _warn_authorization_opt_out_once(environment: str, *, regulated: bool = False) -> None:
     global _OPT_OUT_WARNED
-    if _OPT_OUT_WARNED:
-        return
-    _OPT_OUT_WARNED = True
+    with _OPT_OUT_LOCK:
+        if _OPT_OUT_WARNED:
+            return
+        _OPT_OUT_WARNED = True
     if regulated:
         logger.warning(
             "regulated_authorization_opted_out",

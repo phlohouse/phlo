@@ -460,15 +460,45 @@ def test_env_local_permissions(project: Path, isolated_preflight: Path, mode, ex
     assert check.state is expected
 
 
-def test_bundled_credentials_fail(project: Path, isolated_preflight: Path) -> None:
-    (project / ".phlo" / ".env").write_text(
-        "PHLO_ENVIRONMENT=production\nPOSTGRES_USER=phlo\nMINIO_ROOT_USER=minio\n"
-    )
+def _credentials_check(project: Path, env: str):
+    (project / ".phlo" / ".env").write_text(f"PHLO_ENVIRONMENT=production\n{env}")
+    local = project / ".phlo" / ".env.local"
+    if local.exists():
+        # The generated secrets file would otherwise win over the values under test.
+        local.write_text(
+            "".join(
+                line + "\n"
+                for line in local.read_text().splitlines()
+                if not line.startswith(("POSTGRES_PASSWORD", "MINIO_ROOT_PASSWORD"))
+            )
+        )
     report = _run(project)
-    check = next(
+    return next(
         c for c in report.checks if c.id is ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED
     )
+
+
+def test_bundled_credentials_fail(project: Path, isolated_preflight: Path) -> None:
+    check = _credentials_check(project, "POSTGRES_PASSWORD=phlo\nMINIO_ROOT_PASSWORD=minio123\n")
     assert check.state is ProductionReadinessState.FAILED
+
+
+def test_default_user_names_are_not_bundled_credentials(
+    project: Path, isolated_preflight: Path
+) -> None:
+    check = _credentials_check(project, "POSTGRES_USER=phlo\nMINIO_ROOT_USER=minio\n")
+    assert check.state is ProductionReadinessState.PASSED
+
+
+def test_bundled_credentials_opt_out_warns_instead_of_failing(
+    project: Path, isolated_preflight: Path
+) -> None:
+    check = _credentials_check(
+        project,
+        "POSTGRES_PASSWORD=phlo\nMINIO_ROOT_PASSWORD=minio123\nPHLO_ALLOW_DEFAULT_CREDENTIALS=true\n",
+    )
+    assert check.state is ProductionReadinessState.PASSED
+    assert check.message.startswith("WARNING:")
 
 
 @pytest.mark.parametrize(

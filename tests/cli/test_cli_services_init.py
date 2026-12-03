@@ -57,12 +57,13 @@ def test_production_credentials_accept_default_usernames_and_generated_passwords
 def test_allow_default_credentials_downgrades_the_refusal_to_a_warning(capsys) -> None:
     from phlo.cli.commands.services.init import _validate_production_credentials
 
-    _validate_production_credentials(
+    accepted = _validate_production_credentials(
         {},
         {"POSTGRES_PASSWORD": "phlo", "MINIO_ROOT_PASSWORD": "minio123"},
         allow_default_credentials=True,
     )
 
+    assert accepted is True
     err = capsys.readouterr().err
     assert "Warning:" in err
     assert "MINIO_ROOT_PASSWORD, POSTGRES_PASSWORD" in err
@@ -89,6 +90,11 @@ def test_services_init_production_refuses_default_passwords_unless_allowed(
     assert "Warning: Production credentials" in allowed.output
     secrets = env_secrets_path(tmp_path / ".phlo").read_text()
     assert "POSTGRES_PASSWORD=phlo" in secrets.splitlines()
+    # The choice is recorded where the production readiness check reads it.
+    from phlo.security.production_preflight import load_effective_environment
+
+    effective = load_effective_environment(tmp_path / ".phlo", tmp_path)
+    assert effective.get("PHLO_ALLOW_DEFAULT_CREDENTIALS") == "true"
 
 
 @pytest.mark.parametrize(

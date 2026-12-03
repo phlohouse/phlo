@@ -106,12 +106,9 @@ class ProductionReadinessReasonCode(StrEnum):
 # Backends the production profile removes from public host interfaces.
 _PROTECTED_SERVICES = frozenset({"postgres", "minio", "nessie", "trino"})
 
-# Credential defaults that are rejected in production (mirrors
+# Password defaults that are rejected in production (mirrors
 # phlo.cli.commands.services.init and phlo.plugins.compose.generator).
-_PRODUCTION_USERNAME_DEFAULTS = {
-    "POSTGRES_USER": "phlo",
-    "MINIO_ROOT_USER": "minio",
-}
+_ALLOW_DEFAULT_CREDENTIALS_ENV = "PHLO_ALLOW_DEFAULT_CREDENTIALS"
 _PRODUCTION_PASSWORD_DEFAULTS = {
     "POSTGRES_PASSWORD": "phlo",
     "MINIO_ROOT_PASSWORD": "minio123",
@@ -802,11 +799,7 @@ def _check_secrets_no_bundled_shared(context: _CheckContext) -> ProductionReadin
     effective_env = context["effective_env"]
     invalid: list[str] = []
 
-    for variable, default in _PRODUCTION_USERNAME_DEFAULTS.items():
-        value = effective_env.get(variable, "")
-        if not value.strip() or value.strip() == default:
-            invalid.append(variable)
-
+    # User names are identifiers, not secrets (as in `phlo services init`).
     supplied_passwords: list[str] = []
     for variable, default in _PRODUCTION_PASSWORD_DEFAULTS.items():
         value = effective_env.get(variable, "")
@@ -819,13 +812,39 @@ def _check_secrets_no_bundled_shared(context: _CheckContext) -> ProductionReadin
         invalid.extend(sorted(_PRODUCTION_PASSWORD_DEFAULTS))
 
     if invalid:
+        variables = sorted(set(invalid))
+        if effective_env.get(_ALLOW_DEFAULT_CREDENTIALS_ENV, "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        ):
+            message = (
+                f"WARNING: bundled or shared production credentials present: "
+                f"{', '.join(variables)} ({_ALLOW_DEFAULT_CREDENTIALS_ENV} is set; explicit "
+                "opt-out); anyone who knows the published defaults can sign in"
+            )
+            logger.warning("production_readiness_default_credentials_allowed", variables=variables)
+            return ProductionReadinessCheck(
+                id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,
+                state=ProductionReadinessState.PASSED,
+                message=message,
+                remediation="Set non-default, independent passwords and unset "
+                f"{_ALLOW_DEFAULT_CREDENTIALS_ENV}.",
+                source=source,
+                details={"variables": variables},
+            )
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,
             state=ProductionReadinessState.FAILED,
-            message=f"bundled or shared production credentials present: {', '.join(sorted(set(invalid)))}",
-            remediation="Set non-default, independent credentials for POSTGRES_USER/MINIO_ROOT_USER and their passwords.",
+            message=f"bundled or shared production credentials present: {', '.join(variables)}",
+            remediation=(
+                "Set non-default, independent passwords, or accept them with "
+                f"`phlo services init --production --allow-default-credentials` "
+                f"({_ALLOW_DEFAULT_CREDENTIALS_ENV}=true)."
+            ),
             source=source,
-            details={"variables": sorted(set(invalid))},
+            details={"variables": variables},
         )
     return ProductionReadinessCheck(
         id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,

@@ -120,12 +120,15 @@ def _validate_production_credentials(
     existing_local_values: dict[str, str],
     *,
     allow_default_credentials: bool = False,
-) -> None:
+) -> bool:
     """Reject bundled or reused passwords before rendering a production profile.
 
     User names are identifiers, not secrets, and are never checked. With
     ``allow_default_credentials`` the same findings are warnings and rendering
     continues.
+
+    Returns whether the caller opted in to such passwords, so the choice can be
+    recorded for the production readiness check.
 
     Raises: click.ClickException when a password is empty, bundled or reused
     and the caller did not opt in.
@@ -146,7 +149,7 @@ def _validate_production_credentials(
         invalid.extend(sorted(supplied_passwords))
 
     if not invalid:
-        return
+        return False
     variables = ", ".join(sorted(set(invalid)))
     if allow_default_credentials:
         message = (
@@ -156,13 +159,27 @@ def _validate_production_credentials(
         )
         logger.warning("production_default_credentials_allowed", variables=sorted(set(invalid)))
         click.echo(f"Warning: {message}", err=True)
-        return
+        return True
     raise click.ClickException(
         "Production passwords must be non-empty, non-default, and independent: "
         f"{variables}. Replace them in .phlo/secrets/.env (or remove them to have "
         "independent secrets generated), or pass --allow-default-credentials to "
         "accept them."
     )
+
+
+def _production_env_overrides(
+    env_overrides: dict, existing_local_values: dict[str, str], allow_default_credentials: bool
+) -> dict:
+    """Validate production credentials and return the overrides for the production profile."""
+    accepted = _validate_production_credentials(
+        env_overrides, existing_local_values, allow_default_credentials=allow_default_credentials
+    )
+    result = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
+    if accepted:
+        # Recorded so the production readiness check honours the same choice.
+        result["PHLO_ALLOW_DEFAULT_CREDENTIALS"] = "true"
+    return result
 
 
 @click.command("init")
@@ -363,12 +380,9 @@ def init_cmd(
     env_overrides = _get_env_overrides(existing_config)
     existing_env_local = parse_env_file(env_secrets_path(phlo_dir))
     if production:
-        _validate_production_credentials(
-            env_overrides,
-            existing_env_local,
-            allow_default_credentials=allow_default_credentials,
+        env_overrides = _production_env_overrides(
+            env_overrides, existing_env_local, allow_default_credentials
         )
-        env_overrides = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
 
     selection_plan, services_to_install = _select_initial_services(
         discovery, all_services, existing_config, user_overrides, env_overrides, profiles
