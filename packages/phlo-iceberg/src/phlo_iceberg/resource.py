@@ -693,6 +693,21 @@ class IcebergResource:
             metadata=observed.get("metadata", {}),
         )
 
+    def observe_table_schema(self, *, table_name: str, override_ref: str | None = None) -> Any:
+        """Return the table's current Arrow schema on the ref, or ``None`` when absent.
+
+        Raises: any catalog error other than a missing table, so callers never
+        mistake an unreachable catalog for a new table.
+        """
+        from pyiceberg.exceptions import NoSuchTableError
+        from pyiceberg.io.pyarrow import schema_to_pyarrow
+
+        try:
+            table = self.get_catalog(override_ref=override_ref).load_table(table_name)
+        except NoSuchTableError:
+            return None
+        return schema_to_pyarrow(table.schema())
+
     def schema_from_validation_schema(
         self, validation_schema: type[DataFrameModel] | type[Any]
     ) -> Schema:

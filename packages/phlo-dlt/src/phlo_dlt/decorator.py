@@ -82,6 +82,7 @@ from phlo_dlt.pandera_checks import (
     PanderaContractValidationError,
 )
 from phlo_dlt.registry import TableConfig
+from phlo_dlt.schema_change import OnSchemaChange, resolve_store_schema_policy
 
 _INGESTION_ASSETS: list[AssetSpec] = []
 
@@ -302,6 +303,7 @@ def phlo_ingestion(
     quality_checks: Sequence[Callable[[pd.DataFrame], str | None]] | None = None,
     layer: Literal["bronze", "silver", "gold"] | None = None,
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
+    on_schema_change: OnSchemaChange | None = None,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
     validation_sample_size: int = 1_000,
@@ -352,6 +354,17 @@ def phlo_ingestion(
           schema-policy support. ``"additive"`` permits new nullable columns;
           ``"drop_extra"`` explicitly discards extra source columns. Providers
           without support retain their defaults and reject non-default policies.
+        - `on_schema_change` chooses what happens when the source schema drifts
+          from the existing table, enforced with DLT schema contracts on the
+          resource and the matching `schema_policy` on the table store.
+          ``"evolve"`` adds new columns as nullable; ``"freeze"`` fails the run
+          naming the offending column before anything is written;
+          ``"discard_columns"`` drops values for unknown columns and loads the
+          rest; ``"discard_rows"`` drops rows that carry unknown columns. Type
+          changes follow the same choice. The first load of a table defines it.
+          Omitted, `schema_policy` alone applies. Combining it with a non-default
+          `schema_policy` raises PhloConfigError. It needs a table store that
+          reports its columns (Iceberg does) unless the value is ``"evolve"``.
         - `partition_spec` format depends on the provider (e.g., Iceberg transforms).
         - `merge_strategy` selects ``"append"``, ``"merge"`` upserts on
           `unique_key`, or immutable ``"history"``. History requires
@@ -473,6 +486,7 @@ def phlo_ingestion(
         interval_column=interval_column,
         interval_lookback=interval_lookback,
     )
+    schema_policy = resolve_store_schema_policy(on_schema_change, schema_policy)
     _validate_unique_key_in_schema(unique_key, validation_schema)
     _validate_registration_options(
         layer,
@@ -490,6 +504,7 @@ def phlo_ingestion(
         group_name=group,
         partition_spec=partition_spec,
         schema_policy=schema_policy,
+        on_schema_change=on_schema_change,
         namespace=namespace,
         asset_key=asset_key,
     )
@@ -711,6 +726,7 @@ def phlo_ingestion(
                 if validate and table_config.validation_schema is not None
                 else None,
                 "unique_key": table_config.unique_key,
+                "on_schema_change": on_schema_change,
                 "group": table_config.group_name,
                 "owner": owner,
                 "consumers": serialize_consumers(normalized_consumers),
