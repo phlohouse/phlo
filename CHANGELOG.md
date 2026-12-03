@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Changed
+- phlo: service manifests declare roles (`provides` / `requires`, ADR 0082). MinIO and RustFS provide `object_store`; Trino, Nessie, Polaris, Dagster and Airbyte require it and read its endpoint and credentials instead of naming MinIO. `phlo services remove minio` and `phlo services add --service rustfs` now move the lake to RustFS. The default stack is unchanged apart from `depends_on` order, and Trino catalogs read `s3.endpoint=${ENV:S3_ENDPOINT}`
+
+### Fixed
+- phlo: `phlo services init --force` keeps the project's `services.enabled` / `services.disabled` lists instead of bringing removed default services back
+
 ### Added
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks

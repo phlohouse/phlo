@@ -143,6 +143,12 @@ class ServiceDefinition:
     # Variables an image reads only from its environment; see
     # phlo.plugins.compose.secret_env.
     secret_env: dict[str, Any] = field(default_factory=dict)
+    # Roles this service fills, each with the values consumers read through
+    # ``{{role.key}}`` placeholders (see phlo.plugins.discovery.service_roles).
+    provides: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Roles this service needs. Selection binds each to the enabled provider,
+    # adds it to depends_on and fills the service's placeholders from it.
+    requires: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -162,6 +168,19 @@ class ServiceDefinition:
             raise ValueError(f"{self.name}: companion_of must be a list of service identities")
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
+        if not isinstance(self.requires, list) or any(
+            not isinstance(role, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
+            for role in self.requires
+        ):
+            raise ValueError(f"{self.name}: requires must be a list of role names")
+        if not isinstance(self.provides, dict) or any(
+            not isinstance(role, str)
+            or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
+            or not isinstance(values, dict)
+            or any(not isinstance(key, str) or not isinstance(v, str) for key, v in values.items())
+            for role, values in self.provides.items()
+        ):
+            raise ValueError(f"{self.name}: provides must map role names to string values")
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
@@ -217,6 +236,8 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            provides=data.get("provides") or {},
+            requires=data.get("requires") or [],
         )
 
     @classmethod
@@ -248,6 +269,8 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            provides=data.get("provides") or {},
+            requires=data.get("requires") or [],
         )
 
     @classmethod

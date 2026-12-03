@@ -20,10 +20,12 @@ build:
     PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
     PHLO_UV_LOCKED: ${PHLO_UV_LOCKED:-}
 
+requires:
+  - object_store
+
 depends_on:
   - dagster-code
   - postgres
-  - minio
   - nessie
   - trino
 
@@ -61,14 +63,16 @@ compose:
     DAGSTER_HOME: /opt/dagster
     PYTHONPATH: /opt/dagster:/app
     PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
-    MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
-    AWS_ACCESS_KEY_ID: ${DAGSTER_MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-minio}}
+    MINIO_ROOT_USER: "{{object_store.access_key}}"
+    AWS_ACCESS_KEY_ID: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key}}}
     AWS_REGION: us-east-1
-    AWS_S3_ENDPOINT: http://minio:9000
+    AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
+    # Read by the Trino and Nessie adapters when they create catalogs.
+    S3_ENDPOINT: "{{object_store.endpoint}}"
     AWS_S3_USE_SSL: "false"
     AWS_S3_URL_STYLE: "path"
-    ICEBERG_S3_ACCESS_KEY: ${DAGSTER_MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-minio}}
-    ICEBERG_S3_ENDPOINT: http://minio:9000
+    ICEBERG_S3_ACCESS_KEY: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key}}}
+    ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
     ICEBERG_S3_REGION: us-east-1
     NESSIE_HOST: nessie
     NESSIE_PORT: 19120
@@ -208,9 +212,9 @@ files:
 # from the container configuration (docs/guides/secure-the-stack.md).
 secret_env:
   variables:
-    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
-    AWS_SECRET_ACCESS_KEY: ${DAGSTER_MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
-    ICEBERG_S3_SECRET_KEY: ${DAGSTER_MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
+    MINIO_ROOT_PASSWORD: "{{object_store.secret_key}}"
+    AWS_SECRET_ACCESS_KEY: ${DAGSTER_MINIO_SECRET_KEY:-{{object_store.secret_key}}}
+    ICEBERG_S3_SECRET_KEY: ${DAGSTER_MINIO_SECRET_KEY:-{{object_store.secret_key}}}
     POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}}
     PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     PHLO_SERVICE_NONCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}

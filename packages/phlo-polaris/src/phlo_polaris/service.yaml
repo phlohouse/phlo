@@ -5,9 +5,11 @@ default: false
 
 image: apache/polaris:1.7.0@sha256:3495f67f38cca33892a045f7dd3f46eb52387f0fd52d4145538a772fd8aedad7
 
+requires:
+  - object_store
+
 depends_on:
   - polaris-bootstrap
-  - minio
 
 compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
@@ -25,7 +27,7 @@ compose:
     POLARIS_REALM_CONTEXT_REALMS: POLARIS
     JAVA_OPTS_APPEND: "-Djava.security.egd=file:/dev/urandom"
     AWS_REGION: ${ICEBERG_S3_REGION:-us-east-1}
-    AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-minio}
+    AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-{{object_store.access_key}}}
   ports:
     - "${POLARIS_PORT:-10018}:8181"
   healthcheck:
@@ -70,4 +72,4 @@ secret_env:
   user: "10000:10001"
   variables:
     QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
+    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-{{object_store.secret_key}}}

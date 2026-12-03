@@ -32,6 +32,7 @@ from phlo.plugins.compose.secret_env import (
     secret_file_owner,
 )
 from phlo.plugins.compose.service_files import prepare_service_files
+from phlo.plugins.discovery.service_roles import RoleBinder
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 logger = get_logger(__name__)
@@ -165,6 +166,12 @@ class ComposeGenerator:
                 "production deployment profile cannot use dev_mode or service_dev_mode"
             )
 
+        # Selection normally binds roles already; binding again is a no-op for
+        # those and keeps direct callers from emitting {{role.key}} placeholders.
+        discover = getattr(self.discovery, "discover", None)
+        available = list(discover().values()) if callable(discover) else services
+        roles = RoleBinder(services, available, prefer_default=True)
+        services = [roles.bind(service) for service in services]
         # Sort services by dependencies
         sorted_services = self.discovery.resolve_dependencies(services)
         user_overrides = user_overrides or {}
