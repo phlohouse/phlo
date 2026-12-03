@@ -64,12 +64,13 @@ compose:
 ```
 
 When services are selected, [`RoleBinder`](../../src/phlo/plugins/discovery/service_roles.py)
-binds each required role to one provider: the enabled provider, or else the one
-installed provider marked `default: true`. It adds that provider to the
+binds each required role to one provider: the enabled provider (the one marked
+`default: true` when several are enabled), or else the one installed provider
+marked `default: true`. It adds that provider to the
 consumer's `depends_on` and fills every `{{role.key}}` placeholder in the
 consumer's compose block, configs, secrets, `secret_env` and `env_vars`
-defaults. Generated Compose therefore contains only concrete names. Two enabled
-providers of one role, a role with no provider, or a placeholder for a role the
+defaults. Generated Compose therefore contains only concrete names. Several
+enabled providers of one role with no default among them, a role with no provider, or a placeholder for a role the
 service does not require all fail generation with a message naming the fix.
 
 Files copied verbatim, such as Trino catalog properties, read role values from

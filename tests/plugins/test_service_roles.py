@@ -68,9 +68,18 @@ def test_enabled_provider_replaces_the_default_without_naming_it() -> None:
     assert services["engine"].compose["environment"]["S3"] == "http://rustfs:9000"
 
 
-def test_two_enabled_providers_are_ambiguous() -> None:
-    with pytest.raises(ServiceRoleError, match="minio, rustfs"):
-        _expand([MINIO, RUSTFS, ENGINE])
+def test_two_enabled_providers_bind_consumers_to_the_default() -> None:
+    services = _expand([MINIO, RUSTFS, ENGINE])
+    assert {"minio", "rustfs"} <= set(services)
+    assert services["engine"].compose["environment"]["S3"] == "http://minio:9000"
+
+
+def test_two_enabled_providers_without_a_default_are_ambiguous() -> None:
+    other = _store("other", default=False)
+    with pytest.raises(ServiceRoleError, match="other, rustfs"):
+        ServiceManifestResolver.expand_dependencies(
+            [other, RUSTFS, ENGINE], available_services=[other, *AVAILABLE], excluded={"minio"}
+        )
 
 
 def test_missing_provider_fails_with_the_installed_options() -> None:
@@ -124,7 +133,7 @@ def test_shipped_manifests_bind_object_store_to_minio_by_default() -> None:
     assert {"minio", "rustfs"} <= set(providers)
     trino = services.get("trino")
     if trino is None:
-        pytest.skip("phlo-trino is not installed")
+        pytest.skip("phlo-trino is not installed")  # reason: optional provider package
     bound = {
         service.name: service
         for service in ServiceManifestResolver.expand_dependencies(

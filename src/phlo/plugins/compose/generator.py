@@ -170,7 +170,7 @@ class ComposeGenerator:
         # those and keeps direct callers from emitting {{role.key}} placeholders.
         discover = getattr(self.discovery, "discover", None)
         available = list(discover().values()) if callable(discover) else services
-        roles = RoleBinder(services, available, prefer_default=True)
+        roles = RoleBinder(services, available)
         services = [roles.bind(service) for service in services]
         # Sort services by dependencies
         sorted_services = self.discovery.resolve_dependencies(services)

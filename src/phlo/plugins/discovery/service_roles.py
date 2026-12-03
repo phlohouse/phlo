@@ -52,11 +52,7 @@ class RoleBinder:
         available: Iterable[ServiceDefinition],
         *,
         excluded: Collection[str] = (),
-        prefer_default: bool = False,
     ) -> None:
-        """``prefer_default`` settles two requested providers on the default one;
-        selection leaves it off so the project must choose."""
-        self._prefer_default = prefer_default
         self._requested = list(requested)
         self._available = [service for service in available if service.name not in excluded]
         self._bound: dict[str, ServiceDefinition] = {}
@@ -66,14 +62,18 @@ class RoleBinder:
         if role in self._bound:
             return self._bound[role]
         selected = _unique(service for service in self._requested if role in service.provides)
-        if len(selected) > 1 and self._prefer_default:
-            selected = [service for service in selected if service.default] or selected
         if len(selected) > 1:
-            names = ", ".join(sorted(service.name for service in selected))
-            raise ServiceRoleError(
-                f"More than one enabled service provides {role!r} ({names}); "
-                f"disable all but one with `phlo services disable <name>`."
-            )
+            # Two enabled providers can run side by side; consumers bind to the
+            # default one, and only an ambiguous choice without one fails.
+            defaults = [service for service in selected if service.default]
+            if len(defaults) != 1:
+                names = ", ".join(sorted(service.name for service in selected))
+                raise ServiceRoleError(
+                    f"More than one enabled service provides {role!r} ({names}) and "
+                    "none is the default; disable all but one with "
+                    "`phlo services disable <name>`."
+                )
+            selected = defaults
         if not selected:
             candidates = _unique(service for service in self._available if role in service.provides)
             # Only a default provider is chosen implicitly; any other needs enabling.
