@@ -2127,6 +2127,7 @@ requires-dist = [
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-nessie", marker = "extra == 'core-services'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'defaults'", editable = "../../../packages/phlo-nessie" },
+    { name = "phlo-oauth2-proxy", marker = "extra == 'defaults'", editable = "../../../packages/phlo-oauth2-proxy" },
     { name = "phlo-observatory", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-observe-plugin", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'observe'", editable = "../../../packages/phlo-observe-plugin" },
