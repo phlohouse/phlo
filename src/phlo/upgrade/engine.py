@@ -38,7 +38,12 @@ from typing import Any, Protocol
 import yaml
 from packaging.version import InvalidVersion, Version
 
-from phlo.upgrade.migrations import UpgradeMigration, discover_migrations
+from phlo.upgrade.migrations import (
+    DataAdoption,
+    UpgradeMigration,
+    discover_adoptions,
+    discover_migrations,
+)
 
 SCHEMA_VERSION = 1
 UPGRADES_DIR = Path(".phlo") / "upgrades"
@@ -132,6 +137,8 @@ class Stack(Protocol):
 
     def table_counts(self) -> dict[str, int] | None: ...
 
+    def adopt(self, adoption: DataAdoption) -> bool: ...
+
 
 class Backups(Protocol):
     def create(self, root: Path, reason: str) -> str: ...
@@ -148,6 +155,7 @@ class UpgradeContext:
     stack: Stack | None = None
     backups: Backups | None = None
     migrations: tuple[UpgradeMigration, ...] | None = None
+    adoptions: tuple[DataAdoption, ...] | None = None
     report: Callable[[str], None] = lambda message: None
     python: str = sys.executable
     prefix: str = sys.prefix
@@ -169,6 +177,11 @@ class UpgradeContext:
         if self.migrations is None:
             self.migrations = discover_migrations()
         return self.migrations
+
+    def get_adoptions(self) -> tuple[DataAdoption, ...]:
+        if self.adoptions is None:
+            self.adoptions = discover_adoptions()
+        return self.adoptions
 
 
 def _installed_version(name: str) -> str | None:
@@ -677,6 +690,12 @@ def _forward(run: _Run, candidate: Path) -> None:
     assert ctx.stack is not None
     root = ctx.root
 
+    # Taking the stack down removes its containers, and with them any data an
+    # earlier release kept inside one; move that data onto its volume first.
+    for adoption in ctx.get_adoptions():
+        if ctx.stack.adopt(adoption):
+            ctx.report(f"Moved {adoption.description} onto the {adoption.volume} volume")
+
     if journal.running_services:
         run.step("stop", f"Stopping the phlo {plan.from_version} stack")
         _stop(ctx, journal.profiles)
@@ -994,6 +1013,100 @@ class ComposeStack:
             return CommandResult(125, "", f"service {service} is not running")
         command = backend.container_exec_cmd(container_name=container, command=list(argv))
         return self.run(command, cwd=self.root, timeout=1800)
+
+    def adopt(self, adoption: DataAdoption) -> bool:
+        """Copy ``adoption.path`` out of the service's container onto its new volume.
+
+        Returns False, changing nothing, when the volume already exists, the
+        service has no container, or the container already mounts that path.
+        """
+        backend = self._backend()
+        engine = backend.name
+        project = self._project_name()
+        volume = f"{project}_{adoption.volume}"
+        if self.run([engine, "volume", "inspect", volume], cwd=self.root).returncode == 0:
+            return False
+        container = next(
+            (
+                item.name
+                for item in backend.list_project_containers(project)
+                if item.service == adoption.service
+            ),
+            None,
+        )
+        if container is None:
+            return False
+        inspected = self.run(
+            [engine, "inspect", "--format", "{{json .Mounts}}|{{.Config.Image}}", container],
+            cwd=self.root,
+        )
+        if inspected.returncode != 0:
+            raise UpgradeError(f"could not inspect {container}:\n{inspected.tail()}")
+        mounts_json, _, image = inspected.stdout.strip().partition("|")
+        if any(mount.get("Destination") == adoption.path for mount in json.loads(mounts_json)):
+            return False
+        # A consistent copy needs the service stopped; its container stays.
+        stopped = self.run([engine, "stop", container], cwd=self.root, timeout=600)
+        if stopped.returncode != 0:
+            raise UpgradeError(f"could not stop {container}:\n{stopped.tail()}")
+        created = self.run(
+            [
+                engine,
+                "volume",
+                "create",
+                "--label",
+                f"com.docker.compose.project={project}",
+                "--label",
+                f"com.docker.compose.volume={adoption.volume}",
+                volume,
+            ],
+            cwd=self.root,
+        )
+        if created.returncode != 0:
+            raise UpgradeError(f"could not create volume {volume}:\n{created.tail()}")
+        # The archive's "./" entry carries the directory's own owner and mode onto
+        # the volume root. The service's image has tar; root keeps every owner.
+        source = subprocess.Popen(
+            [engine, "cp", f"{container}:{adoption.path.rstrip('/')}/.", "-"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        target = subprocess.run(
+            [
+                engine,
+                "run",
+                "--rm",
+                "-i",
+                "--network",
+                "none",
+                "--user",
+                "0:0",
+                "--entrypoint",
+                "tar",
+                "-v",
+                f"{volume}:/volume",
+                image,
+                "-C",
+                "/volume",
+                "-xpf",
+                "-",
+            ],
+            stdin=source.stdout,
+            capture_output=True,
+            timeout=3600,
+            check=False,
+        )
+        assert source.stdout is not None
+        source.stdout.close()
+        source_error = source.stderr.read() if source.stderr else b""
+        if source.wait(timeout=60) != 0 or target.returncode != 0:
+            # Leave no half-filled volume behind: the next attempt starts again.
+            self.run([engine, "volume", "rm", volume], cwd=self.root)
+            raise UpgradeError(
+                f"could not move {adoption.description} onto the {adoption.volume} volume:\n"
+                + (source_error or target.stderr).decode(errors="replace")[-2000:]
+            )
+        return True
 
     def table_counts(self) -> dict[str, int] | None:
         """Row counts of every Iceberg table, read through Trino; None without Trino."""
