@@ -434,6 +434,9 @@ def health_shard(
             [
                 *command,
                 "up",
+                # Dependencies from another shard run this checkout's code, not
+                # the published image, so health evidence matches the build.
+                "--build",
                 "--detach",
                 "--wait",
                 "--wait-timeout",

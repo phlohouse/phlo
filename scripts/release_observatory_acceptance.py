@@ -10,7 +10,6 @@ package builds are not released-candidate qualification.
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import secrets
@@ -57,79 +56,17 @@ ROWS = [
 ]
 
 
-#: The project whose local sign-in authenticates acceptance requests, once its
-#: stack has one. The gateway publishes the API only after sign-in.
-_SIGN_IN: dict[str, object] = {}
-
-
-def use_local_sign_in(config: golden.RunConfig) -> None:
-    """Sign requests to the gateway in as the local account, if the stack has one."""
-    _SIGN_IN.clear()
-    services = golden.compose_config_json(config).get("services") or {}
-    gateway = services.get("gateway") if "dex" in services else None
-    if not isinstance(gateway, dict):
-        return
-    prefix = "--entrypoints."
-    listening = [
-        int(str(item).rsplit(":", 1)[1])
-        for item in gateway.get("command") or []
-        if str(item).startswith(prefix) and ".address=:" in str(item)
-    ]
-    _SIGN_IN["config"] = config
-    _SIGN_IN["origins"] = {
-        golden.service_url(config, "gateway", listen).rstrip("/") for listen in listening
-    }
-
-
-def local_access_token() -> str | None:
-    """Return a fresh access token for the local account, or None without sign-in.
-
-    The password grant needs the generated password and client secret, read
-    from the project's private secrets file; neither is ever printed.
-    """
-    config = _SIGN_IN.get("config")
-    if config is None:
-        return None
-    assert isinstance(config, golden.RunConfig)
-    cached = _SIGN_IN.get("token")
-    if isinstance(cached, tuple) and cached[1] > time.monotonic():
-        return cached[0]
-    values = read_project_env(config.project_dir / ".phlo")
-    issuer = golden.service_url(config, "dex", 5556, "/dex")
-    body = urllib.parse.urlencode(
-        {
-            "grant_type": "password",
-            "username": values.get("PHLO_SIGN_IN_EMAIL") or "admin@phlo.localhost",
-            "password": values["PHLO_SIGN_IN_PASSWORD"],
-            "scope": "openid email profile",
-        }
-    ).encode()
-    client = (
-        f"{values.get('OAUTH2_PROXY_CLIENT_ID') or 'phlo'}:{values['OAUTH2_PROXY_CLIENT_SECRET']}"
-    )
-    req = urllib.request.Request(
-        issuer + "/token",
-        data=body,
-        headers={
-            "Authorization": "Basic " + base64.b64encode(client.encode()).decode(),
-            "Content-Type": "application/x-www-form-urlencoded",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            token = json.loads(response.read())["access_token"]
-    except (urllib.error.URLError, KeyError, ValueError) as exc:
-        raise golden.CandidateError("Local sign-in did not issue an access token") from exc
-    # Tokens live an hour; sign in again well before that.
-    _SIGN_IN["token"] = (token, time.monotonic() + 600)
-    return token
+# The gateway publishes the API only after sign-in; the golden path signs
+# requests to it in as the local account.
+_SIGN_IN = golden.SIGN_IN
+use_local_sign_in = golden.use_local_sign_in
+local_access_token = golden.local_access_token
 
 
 def request(url: str, *, payload: dict | None = None, expected: tuple[int, ...] = (200,)) -> dict:
     data = json.dumps(payload).encode() if payload is not None else None
     headers = {"Content-Type": "application/json"}
-    origin = "/".join(url.split("/", 3)[:3])
-    token = local_access_token() if origin in _SIGN_IN.get("origins", ()) else None
+    token = golden.sign_in_token(url)
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, data=data, headers=headers)

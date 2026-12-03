@@ -31,6 +31,7 @@ def _stack() -> dict:
                 "depends_on": {"postgres": {"condition": "service_healthy"}},
             },
             "observatory": {"ports": ["${OBSERVATORY_PORT:-3001}:3000"]},
+            "dagster-code": {"env_file": ["overrides/.env"], "depends_on": ["postgres"]},
             "minio": {"ports": ["${MINIO_PORT:-10001}:9000", "${MINIO_CONSOLE_PORT:-10002}:9001"]},
             "postgres": {"ports": ["${POSTGRES_PORT:-10000}:5432"]},
         }
@@ -93,7 +94,7 @@ def test_every_gateway_route_requires_sign_in() -> None:
 
 
 def test_local_identity_provider_accepts_each_published_callback() -> None:
-    """Verify Dex accepts the callback of every published port and the API waits for it."""
+    """Verify Dex accepts the callback of every published port and the API and Dagster wait for it."""
     compose = _stack()
     apply_sign_in_gateway(compose, SERVICES)
     services = compose["services"]
@@ -106,6 +107,12 @@ def test_local_identity_provider_accepts_each_published_callback() -> None:
         "postgres": {"condition": "service_healthy"},
         "dex": {"condition": "service_healthy"},
     }
+    # Dagster reads the same sign-in settings and loads the same keys at start.
+    assert services["dagster-code"]["depends_on"] == {
+        "postgres": {"condition": "service_started"},
+        "dex": {"condition": "service_healthy"},
+    }
+    assert "depends_on" not in services["observatory"]
 
 
 def test_gateway_keeps_an_explicit_bind_address_and_can_publish_on_all_interfaces() -> None:

@@ -94,7 +94,12 @@ def test_upgrade_carries_derived_settings_in_compose_not_env_files() -> None:
                     "WEB_CONCURRENCY": "${WEB_CONCURRENCY:-1}",
                     "PHLO_V1_QUERY_SINGLE_REPLICA": "fixed",
                 },
-            }
+            },
+            "dex": {
+                "environment": {
+                    "PHLO_SIGN_IN_ISSUER": "${PHLO_SIGN_IN_ISSUER:?Run phlo services init}",
+                },
+            },
         }
     }
     _bake_derived_defaults(
@@ -104,7 +109,12 @@ def test_upgrade_carries_derived_settings_in_compose_not_env_files() -> None:
             "PHLO_V1_PREVIEW_TRINO_URL": "https://trino-preview:8443",
             "PHLO_V1_PREVIEW_CATALOGS": '{"dev":{"catalog":"preview_dev"}}',
             "PHLO_V1_QUERY_SINGLE_REPLICA": "1",
+            "PHLO_SIGN_IN_ISSUER": "http://localhost:5556/dex",
         },
+    )
+    # A required setting the upgrade derives no longer stops Compose.
+    assert rendered["services"]["dex"]["environment"]["PHLO_SIGN_IN_ISSUER"] == (
+        "${PHLO_SIGN_IN_ISSUER:-http://localhost:5556/dex}"
     )
     api = rendered["services"]["phlo-api"]
     assert api["build"]["args"]["PHLO_API_EXTRAS"] == "${PHLO_API_EXTRAS:-dagster,dlt,trino}"

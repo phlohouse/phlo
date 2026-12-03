@@ -577,15 +577,40 @@ def missing_required_env_vars(
         return {}
 
     env = _load_environment(phlo_dir, _load_project_config(project_root))
+    baked = _compose_provided_values(phlo_dir)
     missing: dict[str, list[str]] = {}
     for service in services:
         for env_name, spec in sorted((service.env_vars or {}).items()):
             if not isinstance(spec, dict) or "default" in spec or spec.get("required") is False:
                 continue
             value = env.get(env_name)
-            if value is None or value == "":
+            if (value is None or value == "") and env_name not in baked.get(service.name, ()):
                 missing.setdefault(service.name, []).append(env_name)
     return missing
+
+
+def _compose_provided_values(phlo_dir: Path) -> dict[str, set[str]]:
+    """Return, per service, the settings the generated Compose file already supplies.
+
+    `phlo services upgrade` never edits env files: it writes the settings it
+    derives (such as the local sign-in issuer) as Compose defaults instead.
+    """
+    try:
+        document = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    services = document.get("services") if isinstance(document, dict) else None
+    provided: dict[str, set[str]] = {}
+    for name, config in (services or {}).items():
+        environment = config.get("environment") if isinstance(config, dict) else None
+        if not isinstance(environment, dict):
+            continue
+        for key, value in environment.items():
+            text = "" if value is None else str(value)
+            default = re.fullmatch(rf"\$\{{{re.escape(str(key))}:?-(.+)\}}", text)
+            if default or (text and "${" not in text):
+                provided.setdefault(str(name), set()).add(str(key))
+    return provided
 
 
 def _project_relative(phlo_dir: Path, path: Path) -> str:

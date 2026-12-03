@@ -820,11 +820,17 @@ def test_requests_sign_in_only_through_the_gateway(config, observatory, monkeypa
         return Response()
 
     monkeypatch.setattr(observatory.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(observatory, "local_access_token", lambda: "local-token")
+    monkeypatch.setattr(observatory.golden, "local_access_token", lambda: "local-token")
     monkeypatch.setitem(observatory._SIGN_IN, "origins", {"http://127.0.0.1:4100"})
     observatory.request("http://127.0.0.1:4100/api/v1/me")
     observatory.request("http://127.0.0.1:19120/api/v2/trees")
+    # Dagster's GraphQL behind the gateway takes the local token in place of
+    # the service token, which the gateway does not accept.
+    observatory.golden.graphql("http://127.0.0.1:4100/graphql", "{x}", {}, "service-token")
+    observatory.golden.graphql("http://127.0.0.1:19120/graphql", "{x}", {}, "service-token")
     assert seen == {
         "http://127.0.0.1:4100/api/v1/me": "Bearer local-token",
         "http://127.0.0.1:19120/api/v2/trees": None,
+        "http://127.0.0.1:4100/graphql": "Bearer local-token",
+        "http://127.0.0.1:19120/graphql": "Bearer service-token",
     }

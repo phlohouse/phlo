@@ -286,7 +286,7 @@ def _derived_values(
 
 
 def _bake_derived_defaults(rendered: dict, values: dict[str, str]) -> None:
-    """Make each ``${KEY:-}`` reference to a derived setting default to its value.
+    """Make each ``${KEY:-}`` or ``${KEY:?}`` reference to a derived setting default to its value.
 
     A value set later in an env file still wins; a value Compose cannot carry
     inside a default (one with ``}``) is written literally.
@@ -317,7 +317,8 @@ def _is_plain_reference(key: str, value: object) -> bool:
     return (
         any(
             value.startswith(prefix) and value.endswith("}") and "${" not in value[len(prefix) :]
-            for prefix in (f"${{{key}:-", f"${{{key}-")
+            # A required reference (``:?``) is satisfied by the derived value.
+            for prefix in (f"${{{key}:-", f"${{{key}-", f"${{{key}:?", f"${{{key}?")
         )
         or value == f"${{{key}}}"
     )

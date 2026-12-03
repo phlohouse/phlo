@@ -181,14 +181,30 @@ def apply_sign_in_gateway(
     if idp is not None:
         environment = idp.setdefault("environment", {})
         environment["PHLO_SIGN_IN_REDIRECT_URIS"] = ",".join(callback_urls(ports))
-        # The API loads the identity provider's signing keys when it starts.
-        api = rendered.get(API_SERVICE)
-        if api is not None:
-            depends_on = api.get("depends_on") or {}
+        # The API and Dagster load the identity provider's signing keys when
+        # they start, so they wait for it.
+        for name in _identity_consumers(rendered):
+            config = rendered[name]
+            depends_on = config.get("depends_on") or {}
             if isinstance(depends_on, list):
-                depends_on = {name: {"condition": "service_started"} for name in depends_on}
+                depends_on = {item: {"condition": "service_started"} for item in depends_on}
             depends_on[LOCAL_IDP_SERVICE] = {"condition": "service_healthy"}
-            api["depends_on"] = depends_on
+            config["depends_on"] = depends_on
+
+
+def _identity_consumers(rendered: dict[str, Any]) -> list[str]:
+    """Return the services that read the sign-in settings from the project overrides."""
+    names = []
+    for name, config in rendered.items():
+        env_files = config.get("env_file") or []
+        if isinstance(env_files, (str, dict)):
+            env_files = [env_files]
+        paths = [
+            item.get("path", "") if isinstance(item, dict) else str(item) for item in env_files
+        ]
+        if name == API_SERVICE or any(path.endswith("overrides/.env") for path in paths):
+            names.append(name)
+    return names
 
 
 def _protect_ingress_routes(rendered: dict[str, Any]) -> None:

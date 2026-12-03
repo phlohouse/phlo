@@ -242,3 +242,33 @@ def test_saved_query_route_enforces_project_write_scope(
     operator = authenticated_client("operator").post(url, json=body)
     assert operator.status_code == 200, operator.text
     assert operator.json()["name"] == "probe"
+
+
+@pytest.mark.parametrize(
+    ("roles", "allowed"), [(("admin",), True), (("viewer",), False), ((), False)]
+)
+def test_project_role_assignments_satisfy_scopes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, roles: tuple[str, ...], allowed: bool
+) -> None:
+    """A caller the project assigns the admin role passes scope checks without IdP groups."""
+    from phlo.capabilities.interfaces import AuthPrincipal, Principal
+
+    import phlo_api.api.authorization as authorization
+    import phlo_api.api.operation_controls as controls
+
+    _apply_env(monkeypatch, tmp_path, environment="development", authorization_mode="required")
+    signed_in = AuthPrincipal(subject="local-admin", principal_type="user", groups=())
+    monkeypatch.setattr(controls, "get_request_principal", lambda _request: signed_in)
+    monkeypatch.setattr(
+        authorization,
+        "resolve_request_principal",
+        lambda _request, require_auth=False: Principal(
+            subject="local-admin", principal_type="user", roles=roles
+        ),
+    )
+    if allowed:
+        assert require_scope(_anonymous_request(), "lakehouse:read")["subject"] == "local-admin"
+    else:
+        with pytest.raises(HTTPException) as raised:
+            require_scope(_anonymous_request(), "lakehouse:read")
+        assert raised.value.status_code == 403

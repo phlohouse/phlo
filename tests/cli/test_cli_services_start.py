@@ -2223,3 +2223,31 @@ def test_saved_local_configuration_starts_without_repeated_flag(
         assert receipt["observed_at"]
         assert receipt["browser_login_verified"] is False
     assert {path: path.read_bytes() for path in paths} == before
+
+
+def test_settings_an_upgrade_bakes_into_compose_count_as_set(tmp_path, monkeypatch) -> None:
+    """Verify start accepts required settings an upgrade wrote as Compose defaults."""
+    from phlo.cli.commands.services import start as start_module
+
+    monkeypatch.chdir(tmp_path)
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services:\n"
+        "  oauth2-proxy:\n"
+        "    environment:\n"
+        "      OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:-phlo}\n"
+        "      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OAUTH2_PROXY_OIDC_ISSUER_URL:-}\n",
+        encoding="utf-8",
+    )
+    service = _service("oauth2-proxy")
+    service.env_vars = {"OAUTH2_PROXY_CLIENT_ID": {}, "OAUTH2_PROXY_OIDC_ISSUER_URL": {}}
+    for name in service.env_vars:
+        monkeypatch.delenv(name, raising=False)
+
+    missing = start_module.missing_required_env_vars(
+        phlo_dir=phlo_dir, project_root=tmp_path, services=[service]
+    )
+
+    assert missing == {"oauth2-proxy": ["OAUTH2_PROXY_OIDC_ISSUER_URL"]}
