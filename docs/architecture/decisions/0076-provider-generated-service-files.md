@@ -1,4 +1,4 @@
-# ADR 0075: Providers render service files from phlo.yaml, starting with Trino query guardrails
+# ADR 0076: Providers render service files from phlo.yaml, starting with Trino query guardrails
 
 ## Status
 
