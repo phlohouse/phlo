@@ -1372,7 +1372,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "phlo backup create captures every PostgreSQL database and role, every other named volume, generated secrets and project state with writers stopped; phlo restore verifies the set, replaces that state in place, reconciles row counts and digests, and recreates the services. scripts/recovery_drill.py runs this round trip in integration CI against a wiped stack, and the release golden path backs up, wipes and restores a fresh project. Missing: a live upgrade with rollback across a supported pair ending at the current release, which production-scope release qualification requires.",
+      "reason": "phlo backup create captures every PostgreSQL database and role, every other named volume, generated secrets and project state with writers stopped; phlo restore verifies the set, replaces that state in place, reconciles row counts and digests, and recreates the services. scripts/recovery_drill.py runs this round trip in integration CI against a wiped stack, and the release golden path backs up, wipes and restores a fresh project. phlo upgrade plan, apply and rollback move a lakehouse between releases in place behind such a backup and roll back automatically on failure. The release golden path's lakehouse-upgrade part upgrades a project created with the previous release to the candidate with phlo upgrade, writes to it, rolls it back and checks the previous packages, images and rows.",
       "evidence": [
         "scripts/recovery_drill.py",
         "tests/scripts/test_recovery_drill.py",
@@ -1381,7 +1381,11 @@
         "src/phlo/cli/commands/backup.py",
         "tests/operations/test_lakehouse_backup.py",
         "docs/guides/back-up-and-restore.md",
-        "docs/guides/run-in-production.md"
+        "docs/guides/run-in-production.md",
+        "src/phlo/upgrade/engine.py",
+        "scripts/release_upgrade_acceptance.py",
+        "tests/upgrade/test_upgrade_engine.py",
+        "docs/guides/upgrade-phlo.md"
       ]
     },
     {
@@ -1389,7 +1393,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "Required CI builds the provider wheelhouse and runs the installed provider artifacts jobs, which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight demonstration. Missing: a production-scope qualification run; it is blocked by the production preflight and live upgrade gaps recorded under secure_production_deployment and upgrade_restore.",
+      "reason": "Required CI builds the provider wheelhouse and runs the installed provider artifacts jobs, which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight demonstration. Missing: a production-scope qualification run; it is blocked by the production preflight gap recorded under secure_production_deployment.",
       "evidence": [
         "scripts/release_golden_path.py",
         "tests/scripts/test_release_golden_path.py",
@@ -1415,7 +1419,7 @@
       "security": "planned",
       "run_evidence": "planned",
       "maintenance": "planned",
-      "upgrade_restore": "planned",
+      "upgrade_restore": "passed",
       "golden_path": "planned"
     },
     "components": [
@@ -1430,7 +1434,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1447,7 +1450,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1463,7 +1465,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1479,7 +1480,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1496,7 +1496,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence"
         ]
@@ -1512,7 +1511,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence"
         ]
@@ -1529,7 +1527,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1546,7 +1543,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1563,7 +1559,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1580,7 +1575,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence"
         ]
@@ -1596,7 +1590,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence"
         ]
@@ -1612,7 +1605,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence"
         ]
@@ -1629,7 +1621,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1647,7 +1638,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1665,7 +1655,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1683,7 +1672,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1701,7 +1689,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1719,7 +1706,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1736,7 +1722,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1752,7 +1737,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1768,7 +1752,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1784,7 +1767,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "maintenance"
         ]
@@ -1801,7 +1783,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1819,7 +1800,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1837,7 +1817,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1855,7 +1834,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path",
           "run_evidence",
           "maintenance"
@@ -1875,7 +1853,6 @@
           "security",
           "run_evidence",
           "maintenance",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1893,7 +1870,6 @@
           "security",
           "run_evidence",
           "maintenance",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1909,7 +1885,6 @@
         "blocked_by": [
           "security",
           "run_evidence",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1925,7 +1900,6 @@
         "blocked_by": [
           "security",
           "run_evidence",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1941,7 +1915,6 @@
         "blocked_by": [
           "security",
           "run_evidence",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -1993,7 +1966,6 @@
         "blocked_by": [
           "security",
           "maintenance",
-          "upgrade_restore",
           "golden_path"
         ]
       },
@@ -2007,7 +1979,6 @@
         ],
         "blocked_by": [
           "security",
-          "upgrade_restore",
           "golden_path"
         ]
       },

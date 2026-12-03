@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted**. Sections 3, 4 and 5 are superseded by [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) (2026-12-02). Sections 1, 2 and 6 still govern guarded maintenance.
+**Accepted**. Sections 3, 4 and 5 are superseded by [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) (2026-12-02); in-place upgrades are now [ADR 0070](0070-in-place-lakehouse-upgrade.md). Sections 1, 2 and 6 still govern guarded maintenance.
 
 - Date: 2026-09-01
 - Decision owner: Phlo project maintainers

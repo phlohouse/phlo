@@ -75,6 +75,8 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "operations.maintenance.apply",
         "backup.create",
         "restore",
+        "upgrade.apply",
+        "upgrade.rollback",
     }
 )
 
@@ -135,6 +137,8 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "operations.maintenance.apply": "cli_command",
     "backup.create": "lakehouse",
     "restore": "lakehouse",
+    "upgrade.apply": "lakehouse",
+    "upgrade.rollback": "lakehouse",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -166,6 +170,8 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "operations.maintenance.apply": "operations.maintenance.apply",
     "backup.create": "lakehouse.backup",
     "restore": "lakehouse.restore",
+    "upgrade.apply": "lakehouse.upgrade",
+    "upgrade.rollback": "lakehouse.rollback",
 }
 
 

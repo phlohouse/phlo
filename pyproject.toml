@@ -217,6 +217,7 @@ source_modules = [
     "phlo.config",
     "phlo.hooks",
     "phlo.operations",
+    "phlo.upgrade",
     "phlo.migrations",
     "phlo.run_evidence",
     "phlo.logging",
