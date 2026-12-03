@@ -90,9 +90,11 @@ notebooks:
 | `lakehouse` | The stack's own services on the Compose network by name (`trino:8080`, MinIO's S3 API, Nessie, Postgres) and Docker's DNS, but not the internet, loopback or the Docker host. | Notebooks that should query or read the lakehouse directly. |
 | `open` | Whatever the container can: the internet and every service on the network. | Notebooks you trust, such as calling external APIs. |
 
-Run `phlo services init` (or `phlo services add notebooks`) and
-`phlo services start` after changing it; the kernel host restarts with the new
-policy. An unknown value stops `phlo services init` with the allowed values.
+After changing it, run `phlo services add notebooks` to re-render the stack (or
+`phlo services init --profile notebooks` in a project you have not started
+yet), then `phlo services start`, which recreates the kernel host with the new
+policy. An unknown value stops either command with the allowed values. A bare
+`phlo services init` does not re-render notebook settings.
 
 What each mode does and does not do:
 
@@ -100,7 +102,7 @@ What each mode does and does not do:
   connection; `lakehouse` must let a kernel reach the container's own Compose
   network and fail loopback and an internet address; the host exits if either
   check fails. `open` has no rules to prove, so it is not probed and the host
-  logs a warning (`phlo services init` prints one too).
+  logs a warning (the command that renders the setting prints one too).
 - Kernels get no API credentials in any mode. In `lakehouse` they can reach the
   services, but not log in to them: MinIO, Nessie and Postgres need credentials
   the kernel does not have, and the Phlo API needs a token it does not have.

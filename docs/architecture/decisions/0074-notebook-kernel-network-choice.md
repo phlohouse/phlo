@@ -23,8 +23,8 @@ warned about, not refused.
 
 1. **A phlo.yaml setting.** `notebooks.kernel_network` is `sealed`, `lakehouse`
    or `open`. Absent means `sealed`, so a plain install behaves as before. An
-   unknown value is an error naming the allowed values. `phlo services init`
-   (and `upgrade`'s derived settings) carry it into the kernel container as
+   unknown value is an error naming the allowed values. `phlo services add notebooks`,
+   `phlo services init --profile notebooks` and `phlo upgrade`'s derived settings carry it into the kernel container as
    `PHLO_NOTEBOOK_KERNEL_NETWORK`; an explicit `env:` entry wins.
 2. **`sealed`.** Today's rules and probe: no kernel connection of any kind.
 3. **`lakehouse`.** The container's entrypoint allows kernel users to reach the
