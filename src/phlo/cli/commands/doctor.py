@@ -784,12 +784,44 @@ def _run_diagnostics_quietly(*, verbose: bool = False) -> list[DiagnosticResult]
 @click.command("doctor")
 @click.option("--json", "output_json", is_flag=True, help="Output diagnostics as JSON.")
 @click.option("--verbose", is_flag=True, help="Include exception details where available.")
-def doctor_cmd(output_json: bool, verbose: bool) -> None:
+@click.option(
+    "--security",
+    is_flag=True,
+    help="Report hardening options this project has left off (read-only; never blocks).",
+)
+@click.option(
+    "--strict",
+    is_flag=True,
+    help="With --security, exit non-zero when any check warns (for CI gating).",
+)
+def doctor_cmd(output_json: bool, verbose: bool, security: bool, strict: bool) -> None:
     """Diagnose local Phlo setup and service health.
 
-    Exits with status 1 when any diagnostic reports a failure.
+    Exits with status 1 when any diagnostic reports a failure. With
+    --security, only the security advisor runs and the exit status is 0
+    unless --strict is given and a check warns.
     """
+    if strict and not security:
+        raise click.UsageError("--strict requires --security")
+    if security:
+        _run_security_advisor(output_json=output_json, strict=strict)
+        return
     results = _run_diagnostics_quietly(verbose=verbose)
     click.echo(render_json(results) if output_json else render_terminal(results))
     if any(result.status == DiagnosticStatus.FAIL for result in results):
+        raise click.exceptions.Exit(1)
+
+
+def _run_security_advisor(*, output_json: bool, strict: bool) -> None:
+    from phlo.cli.commands import security_advisor as advisor
+
+    previous_disable_level = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with _silence_stdout():
+            checks = advisor.run_advisor()
+    finally:
+        logging.disable(previous_disable_level)
+    click.echo(advisor.render_json(checks) if output_json else advisor.render_terminal(checks))
+    if strict and advisor.has_warnings(checks):
         raise click.exceptions.Exit(1)

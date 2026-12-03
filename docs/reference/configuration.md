@@ -27,6 +27,13 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `wap` | `WapConfig` | `WapConfig()` | Write-Audit-Publish launch policy. |
 | `services` | `dict[str, ServiceOverride]` | `{}` | Per-service overrides. |
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
+| `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
+
+### NotebooksConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kernel_network` | `Literal["sealed", "lakehouse", "open"]` | `"sealed"` | Network access for notebook kernel code: none, the stack's own services, or normal container access. See [Use notebooks](../guides/use-notebooks.md#choose-what-kernels-can-reach). |
 
 ### InfrastructureConfig
 

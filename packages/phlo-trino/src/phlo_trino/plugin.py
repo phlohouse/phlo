@@ -25,7 +25,12 @@ Example:
 
 from __future__ import annotations
 
-from phlo.capabilities import BackendReadinessSpec, CapabilitySupport, ResourceSpec
+from phlo.capabilities import (
+    BackendReadinessSpec,
+    CapabilitySupport,
+    ResourceSpec,
+    SecurityAdvisorSpec,
+)
 from phlo.capabilities.specs import (
     GovernanceBackendSpec,
     MaintenanceExecutorSpec,
@@ -71,6 +76,12 @@ TrinoPreviewServicePlugin = service_plugin_class(
 
 
 class TrinoResourceProvider(ResourceProviderPlugin):
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the trino security advisor checks (read-only)."""
+        from phlo_trino.security_advisor import TrinoSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="trino", provider=TrinoSecurityAdvisor())]
+
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the trino security readiness inspector (read-only)."""
         from phlo_trino.security_readiness import TrinoReadinessProvider

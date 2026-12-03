@@ -1,4 +1,4 @@
-# ADR 0075: Per-source schema-change policy on DLT ingestion
+# ADR 0076: Per-source schema-change policy on DLT ingestion
 
 ## Status
 

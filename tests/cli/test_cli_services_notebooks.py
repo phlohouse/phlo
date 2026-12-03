@@ -5,13 +5,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import click
+import pytest
 import yaml
+from pydantic import ValidationError
 
 from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     apply_preview_defaults,
     grant_dev_access,
 )
+from phlo.config_schema import ProjectConfig
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from tests.support import _service
 
@@ -181,3 +185,67 @@ def test_the_preview_credentials_folder_belongs_to_the_project_user(tmp_path: Pa
     folder = phlo_dir / "query-preview"
     assert folder.is_dir()
     assert folder.stat().st_mode & 0o777 == 0o700
+
+
+def test_kernel_network_is_sealed_by_default() -> None:
+    """Verify a plain install keeps the sealed policy and says so explicitly."""
+    result = apply_notebook_defaults([API, KERNELS], {})
+    assert result["PHLO_NOTEBOOK_KERNEL_NETWORK"] == "sealed"
+
+
+@pytest.mark.parametrize("mode", ["sealed", "lakehouse", "open"])
+def test_kernel_network_comes_from_phlo_yaml(mode: str) -> None:
+    """Verify notebooks.kernel_network reaches the kernel host's environment."""
+    config = {"notebooks": {"kernel_network": mode}}
+    result = apply_notebook_defaults([API, KERNELS], {}, config)
+    assert result["PHLO_NOTEBOOK_KERNEL_NETWORK"] == mode
+
+
+def test_kernel_network_env_override_wins_over_the_section() -> None:
+    """Verify an explicit env value is kept, like the other notebook settings."""
+    result = apply_notebook_defaults(
+        [KERNELS],
+        {"PHLO_NOTEBOOK_KERNEL_NETWORK": "lakehouse"},
+        {"notebooks": {"kernel_network": "sealed"}},
+    )
+    assert result["PHLO_NOTEBOOK_KERNEL_NETWORK"] == "lakehouse"
+
+
+def test_open_kernel_network_warns(capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify the open mode prints a clear warning and the others stay quiet."""
+    apply_notebook_defaults([KERNELS], {}, {"notebooks": {"kernel_network": "lakehouse"}})
+    assert capsys.readouterr().err == ""
+    apply_notebook_defaults([KERNELS], {}, {"notebooks": {"kernel_network": "open"}})
+    assert "notebooks.kernel_network is 'open'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["wide", "", None, True, ["open"]])
+def test_unknown_kernel_network_is_a_clear_error(value: object) -> None:
+    """Verify an unknown value stops with the allowed values, installed or not."""
+    for services in ([API, KERNELS], [API]):
+        with pytest.raises(click.ClickException) as error:
+            apply_notebook_defaults(services, {}, {"notebooks": {"kernel_network": value}})
+        assert "sealed, lakehouse, open" in str(error.value.format_message()) or "Allowed" in str(
+            error.value
+        )
+
+
+def test_notebooks_section_must_be_a_mapping() -> None:
+    """Verify a scalar notebooks section is reported, not ignored."""
+    with pytest.raises(click.ClickException, match="must be a mapping"):
+        apply_notebook_defaults([KERNELS], {}, {"notebooks": "open"})
+
+
+def test_project_schema_accepts_and_rejects_modes() -> None:
+    """Verify phlo.yaml validation defaults to sealed and rejects unknown values."""
+    assert ProjectConfig().notebooks.kernel_network == "sealed"
+    assert (
+        ProjectConfig.model_validate(
+            {"notebooks": {"kernel_network": "open"}}
+        ).notebooks.kernel_network
+        == "open"
+    )
+    with pytest.raises(ValidationError, match="sealed"):
+        ProjectConfig.model_validate({"notebooks": {"kernel_network": "wide"}})
+    with pytest.raises(ValidationError):
+        ProjectConfig.model_validate({"notebooks": {"kernel_net": "open"}})
