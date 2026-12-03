@@ -37,7 +37,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo_trino.guardrails import generate_service_files
+from phlo_trino.guardrails import generate_preview_files, generate_service_files
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
@@ -74,6 +74,7 @@ TrinoPreviewServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["core", "query"],
     service_definition_file="preview-service.yaml",
+    file_generator=generate_preview_files,
 )
 
 
