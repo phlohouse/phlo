@@ -221,6 +221,39 @@ Observatory's Query page and notebook SQL cells do not use this Trino. They run 
 
 Invalid values stop `phlo services init` with the key and the reason, for example ``trino.guardrails.query_max_run_time: '30 minutes' is not a Trino duration``. Replacing `trino/config.properties` through `services.trino.files` replaces the generated limits too, and Phlo logs a warning. `phlo doctor --security` reports `trino.query_guardrails` at `info` level while the block is missing.
 
+### Trino query audit log
+
+Nothing records who ran which SQL against the lakehouse until you ask. The audit log is off by default: without a `trino.audit_log` key the generated Trino files are exactly the bundled ones and no extra service is added. Add the key and run `phlo services init`, then restart the services:
+
+```yaml
+trino:
+  audit_log:            # or `audit_log: true` for the defaults
+    retention_days: 90  # optional: delete audit files older than this
+```
+
+Phlo registers Trino's built-in HTTP event listener (completed queries only) on both the main Trino and the read-only `trino-preview` server that serves Observatory's Query page and notebooks. Both report to a small `trino-audit` service that Phlo adds beside Trino for this key only. It keeps one JSON line per query in `.phlo/audit/trino/queries-YYYY-MM-DD.jsonl`: time, engine (`trino` or `trino-preview`), Trino user and principal, client source, query type, the tables it touched, SQL text, duration, CPU time, rows and bytes read, rows returned and written, peak memory, `status` (`ok` or `error`) and, for a failed query, the error name, type and message.
+
+```bash
+phlo audit queries                              # the 50 most recent queries
+phlo audit queries --user alice --since 7d      # one user, last week
+phlo audit queries --status error --limit 20    # recent failures
+phlo audit queries --json                       # the shared JSON envelope
+```
+
+| Key | Meaning |
+| --- | --- |
+| `retention_days` | A whole number of days, at least 1. The sink deletes daily files older than this (checked hourly). Unset keeps every file. |
+
+Things to know before relying on it:
+
+- Delivery is best effort. Trino retries three times; queries that finish while `trino-audit` is down or restarting are not recorded. The log is an operational record, not the tamper-evident chain of regulated mode.
+- Queries through the preview server show the preview identity Trino sees (`phlo_api_preview_<environment>`), not the Observatory user. The API's own journal (`phlo audit query`) names that person.
+- The SQL text is stored as submitted, literals included. The directory is created with mode `0700`.
+- The sink has no published port and no credential: any container on the project network could post a record.
+- To stop recording, run `phlo services stop`, remove the key, then run `phlo services init` and start the services again; existing files stay until you delete them.
+
+Invalid values stop `phlo services init` with the key and the reason, for example ``trino.audit_log.retention_days: Input should be greater than or equal to 1``. `phlo doctor --security` reports `trino.query_audit_log` at `info` level while the key is missing and `ok` once it is set.
+
 ### Validation and secrets
 
 Phlo reads, merges, and validates all affected service files before replacing generated service files, Compose layers, environment files, or staged lock metadata. An invalid override reports its destination and, where a native schema is available, its field. Previously generated outputs remain intact. Individual file writes use atomic replacement, but an operating-system write failure is not a transaction across the entire generated directory. Run generation serially for a project.

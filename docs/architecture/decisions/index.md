@@ -83,3 +83,4 @@ follow once a decision is accepted.
 | [0075](0075-notebook-kernel-network-choice.md) | ADR 0075: Notebook kernel network is the project's choice | Accepted |
 | [0076](0076-provider-generated-service-files.md) | ADR 0076: Providers render service files from phlo.yaml, starting with Trino query guardrails | Accepted |
 | [0077](0077-source-schema-change-policy.md) | ADR 0077: Per-source schema-change policy on DLT ingestion | Accepted |
+| [0078](0078-trino-query-audit-log.md) | ADR 0078: Opt-in Trino query audit log through the HTTP event listener | Accepted |
