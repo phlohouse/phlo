@@ -1,0 +1,39 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2pqd-1pxncfzd.js"
+5:"/phlo/_next/static/chunks/2cu-fxev7s0p8.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/2tfk2iy47t3e0.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#operation-journal","title":"Operation journal"},{"depth":2,"url":"#lifecycle","title":"Lifecycle"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"operation-journal","children":"Operation journal"}],"\n",["$","p",null,{"children":["Guarded maintenance operations (",["$","code",null,{"children":"phlo operations maintenance"}],", ",["$","code",null,{"children":"/api/continuity/plan"}]," and ",["$","code",null,{"children":"/api/continuity/apply"}],") record their execution lifecycle in a durable operation journal."]}],"\n",["$","$L13",null,{"as":"h2","id":"lifecycle","children":"Lifecycle"}],"\n",["$","p",null,{"children":[["$","$L14",null,{"href":"../../src/phlo/operations/journal.py","children":["$","code",null,{"children":"OperationJournal"}]}]," owns the execution lifecycle. Memory, file, and PostgreSQL adapters apply its transition rules under an atomic expected-state write."]}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Command"}],["$","th",null,{"children":"Required state"}],["$","th",null,{"children":"New state"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"claim"}]}],["$","td",null,{"children":"No record and no conflicting active claim"}],["$","td",null,{"children":["$","code",null,{"children":"claimed"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"submit"}]}],["$","td",null,{"children":[["$","code",null,{"children":"claimed"}],", with an unexpired lease"]}],["$","td",null,{"children":["$","code",null,{"children":"submitted"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"reject"}]}],["$","td",null,{"children":["$","code",null,{"children":"claimed"}]}],["$","td",null,{"children":["$","code",null,{"children":"failed"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"complete"}]}],["$","td",null,{"children":["$","code",null,{"children":"submitted"}]}],["$","td",null,{"children":["Explicit ",["$","code",null,{"children":"succeeded"}]," or ",["$","code",null,{"children":"failed"}]]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"unknown"}]}],["$","td",null,{"children":["$","code",null,{"children":"submitted"}]}],["$","td",null,{"children":["$","code",null,{"children":"unknown"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"reconcile"}]}],["$","td",null,{"children":["$","code",null,{"children":"unknown"}]}],["$","td",null,{"children":["Explicit ",["$","code",null,{"children":"succeeded"}]," or ",["$","code",null,{"children":"failed"}]]}]]}]]}]]}]}],"\n",["$","p",null,{"children":["Terminal records have no outgoing transitions. Their result evidence cannot be replaced or erased. Completion requires an explicit outcome, not the truthiness of an ",["$","code",null,{"children":"accepted"}]," field. Conflicting result state or acceptance fields are rejected."]}],"\n",["$","p",null,{"children":["Claims fence the same canonical action and target. Snapshot-expiry action aliases share that fence; unrelated actions do not become a global target lock. A claim has a five-minute pre-submission lease by default. A new operation can replace an expired claim atomically, retaining the old operation's failed expiry receipt. The old owner cannot submit after expiry. Neither ",["$","code",null,{"children":"submitted"}]," nor ",["$","code",null,{"children":"unknown"}]," expires automatically."]}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"replay"}]," returns a terminal receipt only when subject, action, target, and plan token match. An absent record returns ",["$","code",null,{"children":"None"}],". Active work, unknown outcomes, expired claims, missing terminal evidence, and changed bindings raise journal errors. Completed plans replay after plan expiry, but still require their confirmation token. Expiry continues to prevent a new execution."]}],"\n",["$","p",null,{"children":["Unclassified exceptions after submission record ","$L15"," with the available evidence. They retain the target fence until explicit reconciliation."]}],"\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"reference/operation-journal","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"vl-Cqru2h2InzvEerjZor"}
+22:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"unknown"}]
+16:["$","p",null,{"children":["Lakehouse backup and restore do not use this journal; they hold a per-project lock instead. See ",["$","$L14",null,{"href":"backup-and-restore.md","children":"Backup and restore"}],"."]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+19:["$","$L22",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@23"}]}]
+21:true
+a:300
+23:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

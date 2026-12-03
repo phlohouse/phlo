@@ -25,7 +25,7 @@
     "example-lakehouses",
     "maintain-and-recover",
     "maintain-a-table",
-    "create-and-verify-a-backup",
+    "back-up-and-restore",
     "manage-catalog-branches-and-migrations",
     "recover-a-dagster-run",
     "upgrade-phlo"
