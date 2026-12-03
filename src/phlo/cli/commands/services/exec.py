@@ -8,16 +8,28 @@ authorization before any container is touched.
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import click
+import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import declares_secret_env, with_secret_env
 
 logger = get_logger(__name__)
+
+
+def _uses_secret_env(compose_file: Path, service_name: str) -> bool:
+    try:
+        config = yaml.safe_load(compose_file.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return False
+    service = (config.get("services") or {}).get(service_name)
+    return isinstance(service, dict) and declares_secret_env(service)
 
 
 @click.command(
@@ -76,7 +88,12 @@ def exec_cmd(
     if not tty:
         cmd.append("-T")
     cmd.append(service_name)
-    cmd.extend(command)
+    # A service whose credentials arrive through secret_env keeps them out of
+    # its container environment, so load them for the exec'd command too.
+    if _uses_secret_env(phlo_dir / "docker-compose.yml", service_name):
+        cmd.extend(with_secret_env(command))
+    else:
+        cmd.extend(command)
 
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:

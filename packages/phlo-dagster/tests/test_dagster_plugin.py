@@ -77,10 +77,9 @@ def test_webserver_and_daemon_share_the_postgres_run_evidence_store() -> None:
         build_args = definition["build"]["args"]
         assert "PHLO_DBT_VERSION" in build_args, filename
 
-        environment = definition["compose"]["environment"]
-        assert "PHLO_RUN_EVIDENCE_DB_URL" in environment, filename
-
-        dsn = environment["PHLO_RUN_EVIDENCE_DB_URL"]
+        # The DSN carries the password, so it travels in the secret_env file.
+        assert "PHLO_RUN_EVIDENCE_DB_URL" not in definition["compose"]["environment"]
+        dsn = definition["secret_env"]["variables"]["PHLO_RUN_EVIDENCE_DB_URL"]
         assert isinstance(dsn, str), filename
         assert dsn.startswith("postgresql://"), filename
         assert "postgres:5432" in dsn, filename

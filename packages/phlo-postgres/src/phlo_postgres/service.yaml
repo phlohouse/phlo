@@ -19,10 +19,17 @@ compose:
     phlo.grafana.datasource.database: "${POSTGRES_DB:-phlo}"
   environment:
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
-    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    # Read from a Compose secret, not the container configuration.
+    POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
     # SSL/TLS
     POSTGRES_SSL_MODE: ${POSTGRES_SSL_MODE:-prefer}
+  secrets:
+    # The entrypoint drops to the postgres user (uid 70) before reading it.
+    - source: postgres_password
+      uid: "70"
+      gid: "70"
+      mode: 0400
   ports:
     - "${POSTGRES_PORT:-10000}:5432"
   volumes:
@@ -35,6 +42,10 @@ compose:
     interval: 10s
     timeout: 5s
     retries: 10
+
+secrets:
+  postgres_password:
+    environment: POSTGRES_PASSWORD
 
 env_vars:
   POSTGRES_USER:

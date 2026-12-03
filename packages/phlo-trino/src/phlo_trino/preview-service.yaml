@@ -40,11 +40,16 @@ compose:
   entrypoint: ["/bin/bash", "/etc/trino-preview/entrypoint.sh"]
   command: ["/usr/lib/trino/bin/run-trino"]
   environment:
-    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio}
-    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
+    AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
     AWS_REGION: us-east-1
     # "catalog ref" pairs that phlo services init expects phlo-api to publish.
     PHLO_V1_PREVIEW_TARGETS: ${PHLO_V1_PREVIEW_TARGETS:-}
+  configs:
+    # Object-store credentials as an AWS credentials file, so they are not
+    # part of the container configuration. The entrypoint hands it to Trino.
+    - source: trino-s3-credentials
+      target: /run/secrets/trino-s3-credentials
+      mode: 0400
   mem_limit: 2g
   tmpfs:
     - /etc/trino:mode=0755
@@ -64,6 +69,13 @@ compose:
     retries: 10
     start_period: 90s
     start_interval: 2s
+
+configs:
+  trino-s3-credentials:
+    content: |
+      [default]
+      aws_access_key_id = ${MINIO_ROOT_USER:-minio}
+      aws_secret_access_key = ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
 
 files:
   - source: preview/entrypoint.sh

@@ -25,7 +25,7 @@ _MANAGED_PREFIX = "phlo_"
 _ALIAS = "local"
 _ALIAS_SETUP = (
     'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" '
-    '"$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; '
+    '"$(cat /run/secrets/minio_root_password)" >/dev/null 2>&1; '
 )
 
 

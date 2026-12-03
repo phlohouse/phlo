@@ -47,6 +47,14 @@ def _load_packaged_definition(name: str) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
+def _container_variables(definition: dict[str, Any]) -> dict[str, Any]:
+    """Variables the container process receives: its environment plus secret_env."""
+    return {
+        **definition["compose"]["environment"],
+        **definition.get("secret_env", {}).get("variables", {}),
+    }
+
+
 class _DummyAuthenticationProvider:
     pass
 
@@ -270,7 +278,7 @@ def test_oidc_jwks_outage_returns_service_unavailable(monkeypatch) -> None:
 def test_phlo_api_service_passes_clickstack_query_env() -> None:
     service_defn = _load_packaged_definition("service.yaml")
 
-    compose_env = service_defn["compose"]["environment"]
+    compose_env = _container_variables(service_defn)
     dev_env = service_defn["dev"]["environment"]
 
     for env in (compose_env, dev_env):
@@ -294,7 +302,7 @@ def test_phlo_api_service_passes_v1_operator_gates_without_enabling_them() -> No
     )
 
     for environment in (
-        service_defn["compose"]["environment"],
+        _container_variables(service_defn),
         service_defn["dev"]["environment"],
     ):
         for setting in operator_settings:
@@ -322,7 +330,7 @@ def test_phlo_api_passes_oidc_settings_to_compose_and_dev_process() -> None:
     }
 
     for environment in (
-        service_defn["compose"]["environment"],
+        _container_variables(service_defn),
         service_defn["dev"]["environment"],
     ):
         for setting, default in oidc_defaults.items():
@@ -437,7 +445,7 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
 
 def test_phlo_api_passes_postgres_settings_to_durable_storage() -> None:
     service = _load_packaged_definition("service.yaml")
-    compose_env = service["compose"]["environment"]
+    compose_env = _container_variables(service)
     dev_env = service["dev"]["environment"]
 
     assert compose_env["POSTGRES_HOST"] == "postgres"

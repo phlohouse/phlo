@@ -6,6 +6,8 @@ default: false
 image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.5.6.64-alpine@sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2}
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/entrypoint.sh"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "true"
@@ -21,7 +23,6 @@ compose:
     traefik.http.services.clickhouse.loadbalancer.server.port: "8123"
   environment:
     CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
-    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run phlo services init to generate CLICKHOUSE_PASSWORD}
     CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
     CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: ${CLICKHOUSE_ACCESS_MANAGEMENT:-1}
   ports:
@@ -88,3 +89,9 @@ env_vars:
   CLICKHOUSE_MAX_SERVER_MEMORY_USAGE_RATIO:
     default: ""
     description: "Max fraction of total RAM the server can use (e.g., 0.9)"
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run phlo services init to generate CLICKHOUSE_PASSWORD}

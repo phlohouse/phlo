@@ -10,15 +10,15 @@ depends_on:
   - postgres
 
 compose:
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/bin/sh", "-c", "exec \"$${HGE_BINARY}\" serve"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false" # Hasura CE has no Prometheus endpoint
   environment:
-    HASURA_GRAPHQL_DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     HASURA_GRAPHQL_ENABLE_CONSOLE: "false"
     HASURA_GRAPHQL_DEV_MODE: "false"
     HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup, http-log, webhook-log, websocket-log, query-log
-    HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET:?Run phlo services init to generate HASURA_ADMIN_SECRET}
     HASURA_GRAPHQL_UNAUTHORIZED_ROLE: anonymous
   ports:
     - "${HASURA_PORT:-8082}:8080"
@@ -55,3 +55,10 @@ hooks:
         - track-tables
         - auto
       timeout_seconds: 60
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    HASURA_GRAPHQL_DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+    HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET:?Run phlo services init to generate HASURA_ADMIN_SECRET}

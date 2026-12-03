@@ -22,7 +22,9 @@ def test_postgrest_uses_the_project_postgres_credentials() -> None:
     """Generated projects use a random database password, not the template fallback."""
     definition = PostgrestServicePlugin().service_definition
 
-    assert definition["compose"]["environment"]["PGRST_DB_URI"] == (
+    # PostgREST reads the URI from a file, so the password is not in its environment.
+    assert definition["compose"]["environment"]["PGRST_DB_URI"] == "@/run/secrets/postgrest-db-uri"
+    assert definition["configs"]["postgrest-db-uri"]["content"] == (
         "postgresql://${POSTGRES_USER:-phlo}:"
         "${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/"
         "${POSTGRES_DB:-phlo}"

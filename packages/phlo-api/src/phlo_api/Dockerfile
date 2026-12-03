@@ -88,8 +88,9 @@ COPY --from=phlo-build-context /opt/phlo-native/ /usr/local/bin/
 # Reject an unusable approved binary in the final runtime, not on the first save.
 RUN if [ -f /usr/local/bin/phlo-transform ]; then phlo-transform --version; fi
 
-RUN groupadd --system phlo \
-    && useradd --system --gid phlo --home-dir /app --no-create-home phlo \
+# Fixed ids: Compose hands the service its credentials file owned by 999:999.
+RUN groupadd --system --gid 999 phlo \
+    && useradd --system --uid 999 --gid phlo --home-dir /app --no-create-home phlo \
     && chown -R phlo:phlo /app \
     && install -d -m 0700 -o phlo -g phlo /var/lib/phlo-preview
 

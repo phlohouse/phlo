@@ -129,6 +129,14 @@ class ServiceDefinition:
         default=None, repr=False, compare=False
     )
     networks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Top-level Compose secrets and configs this service's compose block uses.
+    # Generated credentials are injected as files (`environment:` sources or
+    # interpolated `content:`), so they never appear in `docker inspect`.
+    secrets: dict[str, dict[str, Any]] = field(default_factory=dict)
+    configs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Variables an image reads only from its environment; see
+    # phlo.plugins.compose.secret_env.
+    secret_env: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -191,6 +199,9 @@ class ServiceDefinition:
             build=data.get("build"),
             compose=data.get("compose", {}),
             networks=data.get("networks", {}),
+            secrets=data.get("secrets", {}),
+            configs=data.get("configs", {}),
+            secret_env=data.get("secret_env", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -219,6 +230,9 @@ class ServiceDefinition:
             build=data.get("build"),
             compose=data.get("compose", {}),
             networks=data.get("networks", {}),
+            secrets=data.get("secrets", {}),
+            configs=data.get("configs", {}),
+            secret_env=data.get("secret_env", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),

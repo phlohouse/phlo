@@ -15,12 +15,19 @@ compose:
     phlo.metrics.enabled: "false"
   environment:
     # Project initialization generates POSTGRES_PASSWORD; the static template
-    # carries no password, so PostgREST connects only with that secret.
-    PGRST_DB_URI: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+    # carries no password. PostgREST reads the URI from a file ("@path"), so
+    # the password stays out of the container configuration.
+    PGRST_DB_URI: "@/run/secrets/postgrest-db-uri"
     # The image has no shell or process tools; the healthcheck asks the
     # admin server, which listens inside the container only.
     PGRST_ADMIN_SERVER_PORT: "3001"
   command: ["/bin/postgrest", "/etc/postgrest/postgrest.conf"]
+  configs:
+    - source: postgrest-db-uri
+      target: /run/secrets/postgrest-db-uri
+      uid: "1000"
+      gid: "1000"
+      mode: 0400
   volumes:
     - ./postgrest/conf:/etc/postgrest:ro
   ports:
@@ -50,3 +57,7 @@ hooks:
         - phlo_postgrest.hooks
         - configure-schemas
       timeout_seconds: 60
+
+configs:
+  postgrest-db-uri:
+    content: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}

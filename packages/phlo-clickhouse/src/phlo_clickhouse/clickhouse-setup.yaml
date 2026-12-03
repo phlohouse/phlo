@@ -13,7 +13,6 @@ compose:
   restart: "no"
   environment:
     CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
-    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run phlo services init to generate CLICKHOUSE_PASSWORD}
   entrypoint: >
     /bin/sh -c "
     until clickhouse-client --host clickhouse --user $${CLICKHOUSE_USER:-default}
@@ -31,3 +30,9 @@ compose:
     ' &&
     echo 'ClickHouse databases created successfully'
     "
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run phlo services init to generate CLICKHOUSE_PASSWORD}

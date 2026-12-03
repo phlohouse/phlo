@@ -96,7 +96,7 @@ def _mc_with_local_alias(args: list[str]) -> list[str]:
     """Return a shell command that ensures `local` has generated stack credentials."""
     alias_cmd = (
         'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" '
-        '"$MINIO_ROOT_PASSWORD" >/dev/null'
+        '"$(cat /run/secrets/minio_root_password)" >/dev/null'
     )
     return [f"{alias_cmd} && mc {shlex.join(args)}"]
 

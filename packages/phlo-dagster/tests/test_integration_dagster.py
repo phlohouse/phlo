@@ -53,13 +53,17 @@ def test_dagster_services_propagate_iceberg_s3_credentials():
     for plugin in plugins:
         service_def = plugin.service_definition
         environment = service_def["compose"]["environment"]
+        # The secret key reaches the process from its secret_env file, not
+        # from the container configuration.
+        secret_variables = service_def["secret_env"]["variables"]
 
         assert (
             environment["ICEBERG_S3_ACCESS_KEY"]
             == "${DAGSTER_MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-minio}}"
         )
+        assert "ICEBERG_S3_SECRET_KEY" not in environment
         assert (
-            environment["ICEBERG_S3_SECRET_KEY"] == "${DAGSTER_MINIO_SECRET_KEY:-"
+            secret_variables["ICEBERG_S3_SECRET_KEY"] == "${DAGSTER_MINIO_SECRET_KEY:-"
             "${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}"
         )
         assert environment["ICEBERG_S3_ENDPOINT"] == "http://minio:9000"

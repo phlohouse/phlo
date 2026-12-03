@@ -66,6 +66,12 @@ done <"$source_dir/targets"
 # chmod first: once Trino owns it, root has no FOWNER to change its mode.
 chmod 0755 "$config"
 chown -R trino:trino "$config"
+
+# Compose copies the object-store credentials owned by the service user (root
+# here), so hand them to Trino's user before dropping privileges.
+if [ -f /run/secrets/trino-s3-credentials ]; then
+    chown trino:trino /run/secrets/trino-s3-credentials
+fi
 TRINO_INTERNAL_SHARED_SECRET="$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
 export TRINO_INTERNAL_SHARED_SECRET
 exec chroot --skip-chdir --userspec=trino:trino --groups=trino / "$@"

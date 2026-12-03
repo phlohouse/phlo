@@ -11,16 +11,16 @@ depends_on:
   - phlo-observer-db-setup
 
 compose:
+  # The image's own command, explicit so the secret_env wrapper can run it.
+  command: ["serve"]
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["python", "-m", "phlo_observer.cli"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
   environment:
     PHLO_OBSERVER_HOST: "0.0.0.0"
     PHLO_OBSERVER_PORT: "8080"
-    PHLO_OBSERVER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${PHLO_OBSERVER_DB:-phlo_observer}
-    PHLO_OBSERVER_INGEST_TOKENS: ${PHLO_OBSERVER_INGEST_TOKENS:-}
-    PHLO_OBSERVER_READ_TOKENS: ${PHLO_OBSERVER_READ_TOKENS:-}
-    PHLO_OBSERVER_ADMIN_TOKENS: ${PHLO_OBSERVER_ADMIN_TOKENS:-}
     PHLO_OBSERVER_AUTH_OPTIONAL_DEV: ${PHLO_OBSERVER_AUTH_OPTIONAL_DEV:-true}
     PHLO_OBSERVER_RUN_MIGRATIONS: "true"
     PHLO_OBSERVER_LOG_LEVEL: ${PHLO_OBSERVER_LOG_LEVEL:-INFO}
@@ -98,3 +98,13 @@ env_vars:
   PHLO_OBSERVER_LOG_LEVEL:
     default: INFO
     description: phlo-observer log level
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1000:1000"
+  variables:
+    PHLO_OBSERVER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${PHLO_OBSERVER_DB:-phlo_observer}
+    PHLO_OBSERVER_INGEST_TOKENS: ${PHLO_OBSERVER_INGEST_TOKENS:-}
+    PHLO_OBSERVER_READ_TOKENS: ${PHLO_OBSERVER_READ_TOKENS:-}
+    PHLO_OBSERVER_ADMIN_TOKENS: ${PHLO_OBSERVER_ADMIN_TOKENS:-}
