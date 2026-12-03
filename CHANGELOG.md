@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Changed
+- phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
+
 ### Added
 - phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key

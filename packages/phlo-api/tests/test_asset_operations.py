@@ -38,6 +38,7 @@ def operations(client, monkeypatch, tmp_path):
                 "description": None,
                 "computeKind": "dbt",
                 "kinds": ["dbt"],
+                "tags": [{"key": "phlo/full_refresh", "value": "supported"}],
                 "groupName": "warehouse",
                 "isMaterializable": True,
                 "isPartitioned": True,
@@ -219,7 +220,7 @@ def test_scoped_refs_downstream_permissions_and_unsupported_full_refresh(operati
     nodes[1]["hasMaterializePermission"] = False
     assert estimate(http).status_code == 403
     nodes[1]["hasMaterializePermission"] = True
-    nodes[0]["kinds"] = ["dlt"]
+    nodes[0]["tags"] = [{"key": "asset_type", "value": "ingestion"}]
     assert estimate(http, mode="full", from_time=None, to_time=None).status_code == 422
     assert calls == []
 

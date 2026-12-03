@@ -131,6 +131,34 @@ phlo plugin create mydb --type service --path ./plugins/
 
 The generated package is project-local source material. Install it with `uv pip install -e plugins/mydb` so entry-point discovery sees it in the active environment.
 
+## Declare what your assets are
+
+Shared Phlo code never checks which engine built an asset. Schema contracts,
+transform references and full refresh read declarations instead, so an
+ingestion or transform plugin works everywhere once its `AssetSpec` sets them.
+The keys live in `phlo.capabilities.asset_roles`.
+
+| Declaration | Where | Meaning |
+|---|---|---|
+| `asset_type: ingestion` or `asset_type: transform` | tags | The asset's stage |
+| `table_name` (one table) or `output_tables` (several) | metadata | Tables an ingestion asset lands |
+| `phlo/full_refresh: supported` | tags | The asset can replace its whole table when a run tag `phlo/full_refresh_asset` names it |
+
+```python
+from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, INGESTION
+
+AssetSpec(
+    key="my_engine_orders",
+    group="sales",
+    description="Orders from the shop API",
+    tags={ASSET_TYPE_TAG: INGESTION},
+    metadata={"table_name": "orders"},
+    run=RunSpec(fn=run),
+)
+```
+
+Only declare `phlo/full_refresh` when your run honours it.
+
 ## Verify
 
 ```bash
