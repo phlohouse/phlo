@@ -1,5 +1,10 @@
 name: minio
 description: S3-compatible object storage for data lake
+upgrade:
+  retain_storage: true
+  image_change: blocked
+  instructions: >-
+    phlo minio migrate-image (preview), then --apply after verified object backup; validate existing object reads before replanning
 category: core
 default: true
 

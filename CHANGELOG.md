@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Changed
+- phlo: `phlo services upgrade` reads each service's `upgrade` declaration (`retain_storage`, `image_change`, `label`, `instructions`) instead of hard-coding MinIO, PostgreSQL and Nessie rules. Those services declare the same rules as before; RustFS now keeps its objects across upgrades like MinIO, and any third-party service can declare its own
 - phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
 
 ### Added

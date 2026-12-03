@@ -1,5 +1,9 @@
 name: postgres
 description: PostgreSQL database for metadata and operational storage
+upgrade:
+  retain_storage: true
+  image_change: same-major
+  label: PostgreSQL
 category: core
 default: true
 

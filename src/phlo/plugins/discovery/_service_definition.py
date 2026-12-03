@@ -99,6 +99,57 @@ class ServicePort:
         )
 
 
+_IMAGE_CHANGE = re.compile(r"blocked|same-major|in-place-from:\d+(\.\d+){1,2}")
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceUpgradePolicy:
+    """How ``phlo services upgrade`` treats a service that keeps state.
+
+    ``retain_storage`` keeps the running service's volumes, command, entrypoint
+    and user across a template upgrade. ``image_change`` says when its image may
+    change in place: ``blocked`` (never), ``same-major`` (same major version
+    tag; a major change needs the data dumped and restored) or
+    ``in-place-from:X.Y.Z`` (any version from X.Y.Z upward, never downward).
+    ``label`` names the software in messages; ``instructions`` replaces the
+    generic message for a blocked change.
+    """
+
+    retain_storage: bool = False
+    image_change: str = "blocked"
+    label: str | None = None
+    instructions: str | None = None
+
+    @classmethod
+    def parse(cls, owner: str, value: Any) -> ServiceUpgradePolicy | None:
+        """Validate a manifest's ``upgrade`` mapping."""
+        if value is None:
+            return None
+        if not isinstance(value, dict) or set(value) - {
+            "retain_storage",
+            "image_change",
+            "label",
+            "instructions",
+        }:
+            raise ValueError(
+                f"{owner}: upgrade takes retain_storage, image_change, label and instructions"
+            )
+        policy = cls(**value)
+        if not isinstance(policy.retain_storage, bool):
+            raise ValueError(f"{owner}: upgrade.retain_storage must be true or false")
+        if not isinstance(policy.image_change, str) or not _IMAGE_CHANGE.fullmatch(
+            policy.image_change
+        ):
+            raise ValueError(
+                f"{owner}: upgrade.image_change must be blocked, same-major or "
+                "in-place-from:<version>"
+            )
+        for key in ("label", "instructions"):
+            if getattr(policy, key) is not None and not isinstance(getattr(policy, key), str):
+                raise ValueError(f"{owner}: upgrade.{key} must be text")
+        return policy
+
+
 @dataclass(slots=True)
 class ServiceDefinition:
     """Represents a parsed service.yaml definition."""
@@ -143,6 +194,8 @@ class ServiceDefinition:
     # Variables an image reads only from its environment; see
     # phlo.plugins.compose.secret_env.
     secret_env: dict[str, Any] = field(default_factory=dict)
+    # How a template upgrade treats this service's state; see ServiceUpgradePolicy.
+    upgrade: ServiceUpgradePolicy | None = None
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -217,6 +270,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            upgrade=ServiceUpgradePolicy.parse(data["name"], data.get("upgrade")),
         )
 
     @classmethod
@@ -248,6 +302,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            upgrade=ServiceUpgradePolicy.parse(data["name"], data.get("upgrade")),
         )
 
     @classmethod

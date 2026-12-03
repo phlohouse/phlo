@@ -1,5 +1,11 @@
 name: nessie
 description: Git-like catalog for Iceberg tables with branch/merge support
+upgrade:
+  retain_storage: true
+  # Nessie reads repositories written by any release from 0.61.0 on with a
+  # stopped (or rolling) upgrade; earlier ones changed the persisted key index.
+  image_change: in-place-from:0.61.0
+  label: Nessie
 category: core
 default: true
 
