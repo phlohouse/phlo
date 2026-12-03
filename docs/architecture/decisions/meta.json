@@ -77,6 +77,7 @@
     "0074-postgres-major-and-nessie-image-upgrades",
     "0075-notebook-kernel-network-choice",
     "0076-provider-generated-service-files",
-    "0077-source-schema-change-policy"
+    "0077-source-schema-change-policy",
+    "0078-backup-s3-destination"
   ]
 }
