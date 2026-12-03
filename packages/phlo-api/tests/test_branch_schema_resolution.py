@@ -160,11 +160,11 @@ def install_catalogs(monkeypatch: pytest.MonkeyPatch) -> None:
         )
     )
 
-    def get_catalog(*, ref: str) -> FakeCatalog:
+    def table_catalog(ref: str) -> FakeCatalog:
         assert ref.startswith("phlo-schema-resolution-")
         return FakeCatalog(next(tables))
 
-    monkeypatch.setattr("phlo_iceberg.catalog.get_catalog", get_catalog)
+    monkeypatch.setattr("phlo_api.table_revisions.table_catalog", table_catalog)
 
 
 async def prepare(nessie: FakeNessie, decisions: list[SimpleNamespace]):

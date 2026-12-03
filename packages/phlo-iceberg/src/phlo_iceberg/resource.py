@@ -670,6 +670,35 @@ class IcebergResource:
         branch = override_ref or self.ref
         return get_catalog(ref=branch)
 
+    def rollback_table(
+        self,
+        *,
+        table_name: str,
+        snapshot_id: int,
+        ref: str,
+        expected_metadata_location: str | None = None,
+    ) -> dict[str, Any]:
+        """Roll ``table_name`` on ``ref`` back to an existing ancestor snapshot.
+
+        Fails with ``StaleTableRevision`` when the table moved past
+        ``expected_metadata_location`` and ``PermissionError`` on protected main.
+        """
+        from pyiceberg.exceptions import CommitFailedException
+
+        from phlo_iceberg import tables
+
+        try:
+            return tables.rollback_table_to_snapshot(
+                table_name,
+                snapshot_id,
+                ref,
+                expected_metadata_location=expected_metadata_location,
+            )
+        except CommitFailedException as exc:
+            raise tables.StaleTableRevision(
+                "Table revision changed during rollback; refresh snapshot history."
+            ) from exc
+
     def list_tables(self, *, namespace: str, ref: str) -> list[str]:
         """List fully qualified tables through the provider's catalog."""
         tables = self.get_catalog(override_ref=ref).list_tables(namespace)
