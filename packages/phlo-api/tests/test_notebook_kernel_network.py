@@ -99,7 +99,7 @@ def test_real_probe_sees_loopback_for_the_current_user() -> None:
     import os
 
     if os.geteuid() != 0:
-        pytest.skip("the real probe switches users and needs root")
+        pytest.skip("the real probe switches users and needs root")  # reason: setuid needs root
     with pytest.raises(SystemExit, match="can open network connections"):
         gateway.verify_kernel_network(65534, "sealed")
 
