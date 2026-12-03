@@ -73,9 +73,8 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "dataset.migrate_overlay_apply",
         "dataset.migrate_overlay_discard",
         "operations.maintenance.apply",
-        "operations.backup.create",
-        "operations.restore.apply",
-        "operations.upgrade.apply",
+        "backup.create",
+        "restore",
     }
 )
 
@@ -102,6 +101,8 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "env",
         "metrics",
         "workflow",
+        "backup.list",
+        "backup.verify",
     }
 )
 
@@ -132,9 +133,8 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "dataset.migrate_overlay_apply": "dataset_workflow",
     "dataset.migrate_overlay_discard": "dataset_workflow",
     "operations.maintenance.apply": "cli_command",
-    "operations.backup.create": "cli_command",
-    "operations.restore.apply": "cli_command",
-    "operations.upgrade.apply": "cli_command",
+    "backup.create": "lakehouse",
+    "restore": "lakehouse",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -164,9 +164,8 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "dataset.migrate_overlay_apply": "dataset_workflow.migrate_overlay.apply",
     "dataset.migrate_overlay_discard": "dataset_workflow.migrate_overlay.discard",
     "operations.maintenance.apply": "operations.maintenance.apply",
-    "operations.backup.create": "operations.backup.create",
-    "operations.restore.apply": "operations.restore.apply",
-    "operations.upgrade.apply": "operations.upgrade.apply",
+    "backup.create": "lakehouse.backup",
+    "restore": "lakehouse.restore",
 }
 
 

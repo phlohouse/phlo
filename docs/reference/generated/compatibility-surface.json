@@ -783,6 +783,145 @@
       ]
     },
     {
+      "command": "phlo backup",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo backup create",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "target",
+          "nargs": 1,
+          "options": [
+            "--target"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "directory"
+        },
+        {
+          "default": "manual",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reason",
+          "nargs": 1,
+          "options": [
+            "--reason"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo backup list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo backup verify",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "backup",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo branch",
       "package": "phlo-nessie",
       "parameters": []
@@ -3345,167 +3484,6 @@
       ]
     },
     {
-      "command": "phlo operations backup",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations backup create",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "target",
-          "nargs": 1,
-          "options": [
-            "--target"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations backup verify",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "backup_set",
-          "nargs": 1,
-          "options": [
-            "--backup-set"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "expected_deployment",
-          "nargs": 1,
-          "options": [
-            "--expected-deployment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
       "command": "phlo operations maintenance",
       "package": "phlo",
       "parameters": [
@@ -3778,418 +3756,6 @@
           "required": false,
           "secondary_options": [],
           "type": "integer"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations restore",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations restore apply",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "path"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "confirmation_token",
-          "nargs": 1,
-          "options": [
-            "--confirmation-token"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "fixture_substrate",
-          "nargs": 1,
-          "options": [
-            "--fixture-substrate"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations restore plan",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "backup_set",
-          "nargs": 1,
-          "options": [
-            "--backup-set"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "target",
-          "nargs": 1,
-          "options": [
-            "--target"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations upgrade",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations upgrade apply",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "path"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "confirmation_token",
-          "nargs": 1,
-          "options": [
-            "--confirmation-token"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "fixture_substrate",
-          "nargs": 1,
-          "options": [
-            "--fixture-substrate"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo operations upgrade plan",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "from_version",
-          "nargs": 1,
-          "options": [
-            "--from"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "to_version",
-          "nargs": 1,
-          "options": [
-            "--to"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "backup_set",
-          "nargs": 1,
-          "options": [
-            "--backup-set"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "target",
-          "nargs": 1,
-          "options": [
-            "--target"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "directory"
         },
         {
           "default": false,
@@ -4721,6 +4287,67 @@
           "options": [],
           "required": false,
           "type": "text"
+        }
+      ]
+    },
+    {
+      "command": "phlo restore",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "backup",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "confirm",
+          "nargs": 1,
+          "options": [
+            "--confirm"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_restart",
+          "nargs": 1,
+          "options": [
+            "--no-restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7327,7 +6954,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 135,
+    "cli_commands": 131,
     "entry_point_groups": 14,
     "entry_points": 49,
     "hook_event_types": 11,

@@ -446,6 +446,12 @@ def test_materialize_failure_hides_raw_process_output(
         return FakeProcess()
 
     monkeypatch.setattr("phlo_dagster.cli_materialize.subprocess.Popen", fake_popen)
+    # The rootless probe also spawns a process; keep it out of the fake Popen
+    # so the result does not depend on which test populated its cache first.
+    monkeypatch.setattr(
+        "phlo_dagster.materialization_command.container_host_identity",
+        lambda _backend: (1000, 1000),
+    )
     monkeypatch.setattr(
         "phlo_dagster.cli_materialize.wait_for_dagster_runtime",
         lambda *args, **kwargs: None,

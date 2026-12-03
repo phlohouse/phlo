@@ -1,0 +1,451 @@
+"""Create, verify, list and restore whole-lakehouse backups.
+
+A backup is one directory, by default ``.phlo/backups/<id>/``, holding:
+
+- ``postgres/``: roles plus a dump of every database (Nessie catalogue,
+  Dagster, API and plugin databases);
+- ``volumes/``: byte-exact archives of every other named volume (the object
+  store with the lake's data and Iceberg metadata, and optional services);
+- ``project/``: generated secrets, env layers and runtime state files;
+- ``manifest.json``: what was captured, image references per service, row
+  counts and content digests used to verify the set and prove a restore.
+
+Writers are stopped while a backup runs, so all parts describe one instant.
+Restore is in place: it replaces the project's current state with the
+backup's, then reconciles row counts and digests against the manifest.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
+from typing import Any
+
+from phlo.backup import postgres, project_files, volumes
+from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError
+
+FORMAT = "phlo-backup"
+FORMAT_VERSION = 1
+MANIFEST_NAME = "manifest.json"
+DEFAULT_DIR = Path(".phlo/backups")
+_LOCK_NAME = ".phlo/backup.lock"
+_ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+_PART_DIRS = ("postgres", "volumes", "project")
+
+Progress = Callable[[str], None]
+
+
+class BackupError(RuntimeError):
+    """A backup or restore could not be completed; the message says what to do."""
+
+
+@dataclass(frozen=True, slots=True)
+class BackupResult:
+    """One finished backup."""
+
+    backup_id: str
+    path: Path
+    manifest: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class VerifyResult:
+    """The outcome of checking a backup's manifest and file digests."""
+
+    backup_id: str
+    path: Path
+    ok: bool
+    problems: tuple[str, ...] = ()
+    manifest: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RestoreResult:
+    """One finished restore, with the reconciliation evidence."""
+
+    backup_id: str
+    path: Path
+    restarted: tuple[str, ...]
+    evidence: dict[str, Any] = field(default_factory=dict)
+
+
+def _noop(_message: str) -> None:
+    return None
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _new_id() -> str:
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
+
+
+def _versions() -> dict[str, str]:
+    versions: dict[str, str] = {}
+    for dist in metadata.distributions():
+        name = (dist.metadata.get("Name") or "").lower()
+        if name == "phlo" or name.startswith("phlo-"):
+            versions[name] = dist.version
+    return dict(sorted(versions.items()))
+
+
+@contextmanager
+def _project_lock(project_dir: Path) -> Iterator[None]:
+    lock_path = project_dir / _LOCK_NAME
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise BackupError(
+                "another backup or restore is running for this project; wait for it to finish"
+            ) from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _restrict(path: Path) -> None:
+    """Backups hold credentials: owner-only directories and files."""
+    for root, dirs, files in os.walk(path):
+        Path(root).chmod(0o700)
+        for name in files:
+            (Path(root) / name).chmod(0o600)
+        for name in dirs:
+            (Path(root) / name).chmod(0o700)
+
+
+def _file_records(set_dir: Path) -> list[dict[str, Any]]:
+    records = []
+    for path in sorted(set_dir.rglob("*")):
+        if path.is_file() and path.name != MANIFEST_NAME:
+            records.append(
+                {
+                    "path": path.relative_to(set_dir).as_posix(),
+                    "size": path.stat().st_size,
+                    "sha256": _sha256(path),
+                }
+            )
+    return records
+
+
+def _writers(running: list[str]) -> list[str]:
+    return [name for name in running if name != POSTGRES_SERVICE]
+
+
+def create_backup(
+    project_dir: Path,
+    *,
+    reason: str = "manual",
+    target: Path | None = None,
+    progress: Progress = _noop,
+    stack: ComposeStack | None = None,
+) -> BackupResult:
+    """Back up the project's whole lakehouse and return the finished set.
+
+    Every running service except PostgreSQL is stopped for the duration so the
+    databases, volumes and files describe one instant; exactly those services
+    are started again afterwards, also when the backup fails.
+    """
+    project_dir = Path(project_dir).resolve()
+    stack = stack or ComposeStack(project_dir)
+    backup_id = _new_id()
+    root = Path(target).resolve() if target else project_dir / DEFAULT_DIR
+    set_dir = root / backup_id
+    staging = root / f".{backup_id}.partial"
+
+    with _project_lock(project_dir):
+        model = stack.model()
+        if POSTGRES_SERVICE not in model.services:
+            raise BackupError("the project's Compose files define no postgres service")
+        running = stack.running_services()
+        stopped = _writers(running)
+        started_postgres = POSTGRES_SERVICE not in running
+        root.mkdir(parents=True, exist_ok=True)
+        root.chmod(0o700)
+        staging.mkdir(mode=0o700)
+        try:
+            if stopped:
+                progress(f"Stopping writers: {', '.join(stopped)}")
+                stack.stop(stopped)
+            if started_postgres:
+                progress("Starting postgres to dump it")
+                stack.up([POSTGRES_SERVICE])
+            parts: dict[str, Any] = {}
+            parts["postgres"] = postgres.dump(stack, staging / "postgres", progress)
+            if started_postgres:
+                stack.stop([POSTGRES_SERVICE])
+            parts["volumes"] = volumes.backup(stack, staging / "volumes", progress)
+            progress("Copying secrets and project state")
+            parts["project"] = project_files.backup(stack, staging / "project")
+        except Exception:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        finally:
+            _restart_after_backup(stack, stopped, started_postgres, progress)
+
+        manifest: dict[str, Any] = {
+            "format": FORMAT,
+            "format_version": FORMAT_VERSION,
+            "backup_id": backup_id,
+            "created_at": datetime.now(UTC).isoformat(),
+            "reason": reason,
+            "project": stack.project_name,
+            "phlo_versions": _versions(),
+            "images": {
+                name: spec.image for name, spec in sorted(model.services.items()) if spec.image
+            },
+            "running_services": running,
+            "parts": parts,
+        }
+        _restrict(staging)
+        manifest["files"] = _file_records(staging)
+        manifest_path = staging / MANIFEST_NAME
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        manifest_path.chmod(0o600)
+        staging.rename(set_dir)
+    progress(f"Backup {backup_id} written to {set_dir}")
+    return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest)
+
+
+def _restart_after_backup(
+    stack: ComposeStack, stopped: list[str], started_postgres: bool, progress: Progress
+) -> None:
+    if started_postgres and POSTGRES_SERVICE in stack.running_services():
+        stack.stop([POSTGRES_SERVICE])
+    if stopped:
+        progress(f"Starting {', '.join(stopped)} again")
+        stack.start(stopped)
+
+
+def _apply_restore(
+    stack: ComposeStack,
+    project_dir: Path,
+    set_dir: Path,
+    parts: dict[str, Any],
+    running: list[str],
+    restart: bool,
+    progress: Progress,
+) -> tuple[dict[str, object], dict[str, object], list[str]]:
+    progress("Restoring secrets and project state")
+    project_files.restore(project_dir, set_dir / "project", parts["project"])
+    # Re-read Compose now that the restored env layers are in place.
+    stack.reload()
+    restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
+    progress("Starting postgres")
+    stack.up([POSTGRES_SERVICE])
+    restored_pg = postgres.restore(stack, set_dir / "postgres", parts["postgres"], progress)
+    problems = [
+        *project_files.reconcile(project_dir, parts["project"]),
+        *volumes.reconcile(parts["volumes"], restored_volumes),
+        *postgres.reconcile(parts["postgres"], restored_pg),
+    ]
+    if problems:
+        stack.stop([POSTGRES_SERVICE])
+        raise BackupError(
+            "restore finished but does not match the backup; services were left "
+            "stopped:\n  " + "\n  ".join(problems)
+        )
+    if restart and running:
+        progress(f"Recreating {', '.join(running)}")
+        stack.up(running)
+        return restored_pg, restored_volumes, running
+    stack.stop([POSTGRES_SERVICE])
+    return restored_pg, restored_volumes, []
+
+
+def resolve_backup(project_dir: Path, backup: str | Path) -> Path:
+    """Turn a backup id (under .phlo/backups) or a path into the set directory."""
+    candidate = Path(backup)
+    if isinstance(backup, str) and _ID_PATTERN.match(backup):
+        candidate = Path(project_dir).resolve() / DEFAULT_DIR / backup
+    candidate = candidate.resolve()
+    if not (candidate / MANIFEST_NAME).is_file():
+        raise BackupError(f"no backup found at {candidate}")
+    return candidate
+
+
+def verify_backup(path: Path) -> VerifyResult:
+    """Check the manifest and every file's size and digest; never mutates."""
+    set_dir = Path(path).resolve()
+    manifest_path = set_dir / MANIFEST_NAME
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return VerifyResult(set_dir.name, set_dir, False, ("manifest.json is missing or corrupt",))
+    problems: list[str] = []
+    if manifest.get("format") != FORMAT or manifest.get("format_version") != FORMAT_VERSION:
+        problems.append(
+            f"unsupported backup format {manifest.get('format')!r} "
+            f"version {manifest.get('format_version')!r}"
+        )
+    backup_id = str(manifest.get("backup_id") or "")
+    if backup_id != set_dir.name:
+        problems.append("the directory name does not match the manifest's backup id")
+    parts = manifest.get("parts") or {}
+    for part in _PART_DIRS:
+        if part not in parts:
+            problems.append(f"the backup has no {part} part")
+    declared: dict[str, dict[str, Any]] = {}
+    for record in manifest.get("files") or []:
+        declared[str(record.get("path"))] = record
+    for relative, record in sorted(declared.items()):
+        file_path = set_dir / relative
+        if file_path.is_symlink() or set_dir not in file_path.resolve().parents:
+            problems.append(f"{relative} is not a plain file inside the backup")
+            continue
+        if not file_path.is_file():
+            problems.append(f"{relative} is missing")
+            continue
+        if file_path.stat().st_size != record.get("size") or _sha256(file_path) != record.get(
+            "sha256"
+        ):
+            problems.append(f"{relative} is damaged (size or digest differs)")
+    on_disk = {
+        p.relative_to(set_dir).as_posix()
+        for p in set_dir.rglob("*")
+        if (p.is_file() or p.is_symlink()) and p.name != MANIFEST_NAME
+    }
+    for extra in sorted(on_disk - set(declared)):
+        problems.append(f"{extra} is not listed in the manifest")
+    for part, needed in _referenced_files(parts).items():
+        for relative in needed:
+            if relative not in declared:
+                problems.append(f"the {part} part refers to {relative}, which is not in the set")
+    return VerifyResult(backup_id or set_dir.name, set_dir, not problems, tuple(problems), manifest)
+
+
+def _referenced_files(parts: dict[str, Any]) -> dict[str, list[str]]:
+    pg = parts.get("postgres") or {}
+    needed = {"postgres": [f"postgres/{pg.get('globals', '')}"]}
+    needed["postgres"] += [
+        f"postgres/{record.get('file')}" for record in (pg.get("databases") or {}).values()
+    ]
+    needed["volumes"] = [
+        f"volumes/{record.get('file')}"
+        for record in ((parts.get("volumes") or {}).get("volumes") or {}).values()
+        if record.get("present")
+    ]
+    needed["project"] = [f"project/{(parts.get('project') or {}).get('file', '')}"]
+    return needed
+
+
+def list_backups(project_dir: Path) -> list[dict[str, Any]]:
+    """Return the backups under ``.phlo/backups``, newest first, without verifying digests."""
+    root = Path(project_dir).resolve() / DEFAULT_DIR
+    if not root.is_dir():
+        return []
+    rows = []
+    for set_dir in sorted(root.iterdir(), reverse=True):
+        manifest_path = set_dir / MANIFEST_NAME
+        if not set_dir.is_dir() or not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            rows.append({"backup_id": set_dir.name, "path": str(set_dir), "readable": False})
+            continue
+        size = sum(int(record.get("size") or 0) for record in manifest.get("files") or [])
+        rows.append(
+            {
+                "backup_id": manifest.get("backup_id", set_dir.name),
+                "path": str(set_dir),
+                "created_at": manifest.get("created_at"),
+                "reason": manifest.get("reason"),
+                "phlo_version": (manifest.get("phlo_versions") or {}).get("phlo"),
+                "size_bytes": size,
+                "readable": True,
+            }
+        )
+    return rows
+
+
+def restore_backup(
+    project_dir: Path,
+    backup: str | Path,
+    *,
+    confirm: str,
+    restart: bool = True,
+    progress: Progress = _noop,
+    stack: ComposeStack | None = None,
+) -> RestoreResult:
+    """Replace the project's lakehouse state with ``backup``, in place.
+
+    ``confirm`` must equal the backup id. The backup is verified first. Every
+    service is stopped; secrets and project files, volumes and databases are
+    restored; row counts and content digests are reconciled against the
+    manifest. With ``restart`` the services that were running are recreated so
+    they read the restored secrets; otherwise the stack is left stopped.
+    """
+    project_dir = Path(project_dir).resolve()
+    set_dir = resolve_backup(project_dir, backup)
+    verification = verify_backup(set_dir)
+    if not verification.ok or verification.manifest is None:
+        raise BackupError(
+            "the backup failed verification and was not restored:\n  "
+            + "\n  ".join(verification.problems)
+        )
+    manifest = verification.manifest
+    backup_id = str(manifest["backup_id"])
+    if confirm != backup_id:
+        raise BackupError(
+            f"restore replaces this project's data with backup {backup_id}; "
+            f"confirm with the backup id {backup_id}"
+        )
+    parts = manifest["parts"]
+    with _project_lock(project_dir):
+        stack = stack or ComposeStack(project_dir)
+        running = stack.running_services()
+        if running:
+            progress(f"Stopping {', '.join(running)}")
+            stack.stop(running)
+        try:
+            restored_pg, restored_volumes, restarted = _apply_restore(
+                stack, project_dir, set_dir, parts, running, restart, progress
+            )
+        except (StackError, OSError, RuntimeError) as exc:
+            if isinstance(exc, BackupError):
+                raise
+            raise BackupError(
+                f"restore of {backup_id} failed partway and services were left stopped: {exc}\n"
+                "Fix the cause and run the same restore again; it replaces everything "
+                "from the backup each time."
+            ) from exc
+    progress(f"Restored backup {backup_id}")
+    return RestoreResult(
+        backup_id=backup_id,
+        path=set_dir,
+        restarted=tuple(restarted),
+        evidence={"postgres": restored_pg, "volumes": restored_volumes},
+    )
+
+
+__all__ = [
+    "BackupError",
+    "BackupResult",
+    "RestoreResult",
+    "StackError",
+    "VerifyResult",
+    "create_backup",
+    "list_backups",
+    "resolve_backup",
+    "restore_backup",
+    "verify_backup",
+]
