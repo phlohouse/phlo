@@ -23,13 +23,13 @@ def _build_env_example_content() -> str:
     """Build `.env.example`: secret variable names only, never values.
 
     The file documents which secrets each discovered service expects; real
-    values belong in the uncommitted `.phlo/secrets/.env`.
+    values belong in the project's secrets, set with `phlo secrets set NAME`.
     """
     from phlo.plugins.discovery.services import ServiceDiscovery
 
     lines = [
         "# Phlo Local Secrets Template",
-        "# Copy to .phlo/secrets/.env after running `phlo services init`.",
+        "# `phlo services init` generates these; change one with `phlo secrets set NAME`.",
         "",
     ]
 
@@ -145,8 +145,10 @@ Phlo data workflows for {project_name}.
    ```
 
    Commit shared Compose and service configuration files under `.phlo/`.
-   Local defaults live in `.phlo/overrides/.env`; credentials live in
-   `.phlo/secrets/.env`. These directories are ignored by Git.
+   Local defaults live in `.phlo/overrides/.env`, which is ignored by Git.
+   Credentials are encrypted in `.phlo/secrets.sops.env`, which is safe to
+   commit; read or change them with `phlo secrets get NAME` and
+   `phlo secrets set NAME`.
    Optional `.phlo/compose.windows.yaml`, `.phlo/compose.linux.yaml`, and
    `.phlo/compose.macos.yaml` apply only on that host OS (WSL uses Linux).
    Personal Compose overrides belong in `.phlo/overrides/compose.yaml`.

@@ -1,5 +1,5 @@
 {
-  "command_count": 196,
+  "command_count": 209,
   "commands": [
     {
       "capabilities": {
@@ -7750,6 +7750,371 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets",
+      "description": "Read and change the project's secrets, encrypted with SOPS and age.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets decrypt",
+      "description": "Turn encryption off: write the secrets to .phlo/secrets/.env (mode 0600).",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets encrypt",
+      "description": "Encrypt the project's plaintext secrets and delete the plaintext file.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "An age public key (age1...) that may decrypt; repeat for several. Default: this machine's key, created if missing.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "recipients",
+          "nargs": 1,
+          "options": [
+            "--recipient"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets exec",
+      "description": "Run COMMAND with the project's secrets in its environment.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "command",
+          "nargs": -1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets export",
+      "description": "Print every secret as NAME=value lines, for scripts and migrations.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets get",
+      "description": "Print one secret's value, for example to sign in to a service.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo secrets list",
+      "description": "List the names of the project's secrets (never their values).",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets recipients",
+      "description": "List, add or remove the age keys that can decrypt the secrets.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets recipients add",
+      "description": "Let another age key (a teammate's or a server's age1...",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "recipient",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets recipients remove",
+      "description": "Stop an age key decrypting new versions of the secrets.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "recipient",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets set",
+      "description": "Set a secret.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "value",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Read the value from standard input.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo secrets status",
+      "description": "Show where the secrets live, who can decrypt them and whether this machine can.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets unset",
+      "description": "Remove a secret.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
         }
       ]
     },

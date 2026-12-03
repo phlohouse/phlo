@@ -35,7 +35,7 @@ Do not expose PostgreSQL, MinIO, Nessie, Trino, Dagster, the API, or Observatory
 
 ## 3. Protect credentials and state
 
-Replace every development credential in `.phlo/secrets/.env`, then restrict the file before starting services:
+Replace every development credential with `phlo secrets set NAME` (new projects keep them encrypted in `.phlo/secrets.sops.env`). A project that still keeps plaintext `.phlo/secrets/.env` should run `phlo secrets encrypt`, or at least restrict the file before starting services:
 
 ```bash
 chmod 600 .phlo/secrets/.env

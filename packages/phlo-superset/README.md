@@ -55,7 +55,7 @@ phlo services start --service superset
 ## Endpoints
 
 - **Web UI**: `http://localhost:8088`
-- **Login**: `SUPERSET_ADMIN_USER` and `SUPERSET_ADMIN_PASSWORD` from the generated configuration. `phlo services init` stores the password in `.phlo/secrets/.env` for shared-layout projects.
+- **Login**: `SUPERSET_ADMIN_USER` and `SUPERSET_ADMIN_PASSWORD` from the generated configuration. `phlo services init` stores the password with the project's secrets; read it with `phlo secrets get SUPERSET_ADMIN_PASSWORD`.
 
 ## Entry Points
 

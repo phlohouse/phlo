@@ -136,7 +136,8 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     assert (project_dir / "phlo.yaml").exists()
     assert (project_dir / ".phlo" / "docker-compose.yml").exists()
     assert (project_dir / ".phlo" / "overrides" / ".env").exists()
-    assert (project_dir / ".phlo" / "secrets" / ".env").exists()
+    assert (project_dir / ".phlo" / "secrets.sops.env").exists()
+    assert not (project_dir / ".phlo" / "secrets" / ".env").exists()
     compose = yaml.safe_load((project_dir / ".phlo" / "docker-compose.yml").read_text())
     assert set(compose["services"]) == {"postgres"}
     assert compose["services"]["postgres"]["image"] == "postgres:latest"

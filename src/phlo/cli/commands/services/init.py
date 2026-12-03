@@ -39,10 +39,18 @@ from phlo.cli.commands.services.utils import (
     resolve_phlo_package_dir,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.infrastructure.utils import parse_env_file
 from phlo.cli.output import user_error
+from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names
+from phlo.config.project_secrets import (
+    encrypted_secrets_path,
+    parse_dotenv,
+    project_recipients,
+    read_project_secrets,
+    secrets_form,
+    write_project_secrets,
+)
 from phlo.config_schema import ProjectConfig
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.infrastructure.utils import compose_project_name
@@ -145,7 +153,7 @@ def _validate_production_credentials(
         raise click.ClickException(
             "Production credentials must be non-empty, non-default, and independent: "
             f"{variables}. Set POSTGRES_USER and MINIO_ROOT_USER under phlo.yaml env:, "
-            "then replace any existing default passwords in .phlo/secrets/.env."
+            "then replace any existing default passwords with `phlo secrets set NAME`."
         )
 
 
@@ -328,7 +336,7 @@ def init_cmd(
     # overrides as Compose generation.
     existing_config["services"] = user_overrides
     env_overrides = _get_env_overrides(existing_config)
-    existing_env_local = parse_env_file(env_secrets_path(phlo_dir))
+    existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
     if production:
         _validate_production_credentials(env_overrides, existing_env_local)
         env_overrides = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
@@ -398,8 +406,9 @@ def init_cmd(
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(env_content, encoding="utf-8")
     click.echo(f"Created: {env_file.relative_to(Path.cwd())}")
-    write_sensitive_file(env_local_file, env_local_content, allow_insecure=allow_insecure)
-    click.echo(f"Created: {env_local_file.relative_to(Path.cwd())}")
+    env_local_file = _write_initial_secrets(
+        phlo_dir, env_local_file, env_local_content, shared_layout, allow_insecure
+    )
 
     _write_initial_gitignore(phlo_dir, shared_layout, composer, services_to_install)
 
@@ -439,11 +448,48 @@ def init_cmd(
         click.echo(f"Optional profiles: {', '.join(sorted(available_profiles))}")
 
     click.echo("")
-    click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
+    if env_local_file == encrypted_secrets_path(phlo_dir):
+        click.echo(
+            f"Generated credentials are encrypted in {env_local_file.relative_to(Path.cwd())}; "
+            "read them with `phlo secrets get NAME`."
+        )
+    else:
+        click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
     click.echo("")
     click.echo("Next steps:")
     click.echo("  1. Run: phlo services start")
     click.echo("  2. Check the stack with: phlo doctor")
+
+
+def _write_initial_secrets(
+    phlo_dir: Path,
+    plaintext_file: Path,
+    content: str,
+    shared_layout: bool,
+    allow_insecure: bool,
+) -> Path:
+    """Write the generated secrets: encrypted for a new project, as they were otherwise.
+
+    A project that already keeps plaintext secrets keeps them until
+    `phlo secrets encrypt`; the legacy layout has nowhere to put an encrypted file.
+    """
+    form = secrets_form(phlo_dir)
+    if form == "plaintext" or (form == "absent" and not shared_layout):
+        write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
+        click.echo(f"Created: {plaintext_file.relative_to(Path.cwd())}")
+        return plaintext_file
+    created_key: Path | None = None
+    if form == "absent":
+        _, created_key = age_keys.ensure_identity()
+    path = write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
+    recipients = ", ".join(project_recipients(phlo_dir))
+    click.echo(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
+    if created_key is not None:
+        click.echo(
+            f"Created an age key in {created_key}. Back it up somewhere safe: without it "
+            "nobody can start this lakehouse or restore its backups."
+        )
+    return path
 
 
 def _record_initial_generation(

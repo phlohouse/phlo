@@ -36,7 +36,8 @@ from uuid import uuid4
 
 import yaml
 
-from phlo.config.layout import env_secrets_path, project_env_paths
+from phlo.config.layout import env_secrets_path
+from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
 
 # ---------------------------------------------------------------------------
 # Closed vocabulary
@@ -280,23 +281,6 @@ class ProductionReadinessReport:
 # ---------------------------------------------------------------------------
 
 
-def _parse_env_file(path: Path) -> dict[str, str]:
-    """Parse a ``KEY=VALUE`` env file without importing CLI internals."""
-    if not path.exists():
-        return {}
-    values: dict[str, str] = {}
-    try:
-        for line in path.read_text().splitlines():
-            trimmed = line.strip()
-            if not trimmed or trimmed.startswith("#") or "=" not in trimmed:
-                continue
-            key, value = trimmed.split("=", 1)
-            values[key] = value
-    except OSError:
-        return {}
-    return values
-
-
 def _project_config(project_root: Path) -> dict[str, Any]:
     """Load phlo.yaml as a plain mapping (never None)."""
     config_file = project_root / "phlo.yaml"
@@ -316,8 +300,8 @@ def load_effective_environment(phlo_dir: Path, project_root: Path) -> dict[str, 
     ``phlo.yaml`` ``env:`` overrides, then the process environment.
     """
     env: dict[str, str] = {}
-    for path in project_env_paths(phlo_dir):
-        env.update(_parse_env_file(path))
+    for _, values in project_env_layers(phlo_dir):
+        env.update(values)
 
     config = _project_config(project_root)
     env_overrides = config.get("env")
@@ -752,6 +736,18 @@ def _check_secrets_env_local_0600(context: _CheckContext) -> ProductionReadiness
     source = "filesystem metadata"
     phlo_dir: Path = context["phlo_dir"]
     env_local = env_secrets_path(phlo_dir)
+    encrypted = encrypted_secrets_path(phlo_dir)
+    if encrypted.is_file() and not env_local.exists():
+        return ProductionReadinessCheck(
+            id=ProductionReadinessCheckId.SECRETS_ENV_LOCAL_0600,
+            state=ProductionReadinessState.PASSED,
+            message=(
+                f"secrets are encrypted at rest in {encrypted.relative_to(phlo_dir)}; "
+                "no plaintext secrets file exists"
+            ),
+            remediation="",
+            source=source,
+        )
     if os.name != "posix":
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.SECRETS_ENV_LOCAL_0600,

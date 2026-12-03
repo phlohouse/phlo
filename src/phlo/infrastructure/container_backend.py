@@ -23,8 +23,14 @@ import click
 
 from phlo.config.layout import env_defaults_path, project_env_paths
 from phlo.config.process import get_process_settings
-from phlo.infrastructure.utils import parse_env_file
-from phlo.plugins.compose.secret_env import SECRETS_REVISION_VARIABLE
+from phlo.config.project_secrets import (
+    encrypted_secrets_path,
+    project_env_layers,
+    read_project_secrets,
+    render_dotenv,
+    secrets_form,
+)
+from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
 from phlo.security.mode import requires_http_authorization
 
 BackendName = Literal["docker", "podman", "auto"]
@@ -119,7 +125,7 @@ def validate_development_compose_layers(phlo_dir: Path) -> None:
     # Existing production checks inspect the generated base, not merged layers.
     # Check every source conservatively so local overrides cannot downgrade it.
     sources = [
-        *(parse_env_file(path, strip_quotes=True) for path in project_env_paths(phlo_dir)),
+        *(values for _, values in project_env_layers(phlo_dir, strip_quotes=True)),
         os.environ,
     ]
     protected = requires_http_authorization() or any(
@@ -193,8 +199,41 @@ def _compose_base_cmd(
         cmd.extend(["--env-file", str(extra_env)])
     for profile in profiles:
         cmd.extend(["--profile", profile])
-    _export_secrets_revision(env_files)
+    encrypted = encrypted_secrets_path(phlo_dir)
+    _export_project_secrets(phlo_dir)
+    _export_secrets_revision([*env_files, *([encrypted] if encrypted.is_file() else [])])
     return cmd
+
+
+# Values this process exported for Compose, so a later call can replace them
+# without overriding a variable the user set in the shell.
+_exported_secrets: dict[str, str] = {}
+
+
+def _export_project_secrets(phlo_dir: Path) -> None:
+    """Give Compose the project's secrets without writing them to disk.
+
+    Compose interpolates ``${NAME}`` from the process environment before any
+    ``--env-file``, so decrypted secrets exported here behave as the secrets
+    file did: above the other layers, below a variable set in the shell. The
+    whole set is also exported as one dotenv-formatted variable, which Compose
+    copies into services that run project code.
+    """
+    values = read_project_secrets(phlo_dir, strip_quotes=True)
+    # Plaintext secrets reach Compose through --env-file as before.
+    exports = values if secrets_form(phlo_dir) == "encrypted" else {}
+    for name in list(_exported_secrets):
+        if name not in exports:
+            if os.environ.get(name) == _exported_secrets[name]:
+                os.environ.pop(name, None)
+            del _exported_secrets[name]
+    for name, value in exports.items():
+        current = os.environ.get(name)
+        if current is not None and _exported_secrets.get(name) != current:
+            continue  # set in the shell: it wins, as it did over the file
+        os.environ[name] = value
+        _exported_secrets[name] = value
+    os.environ[PROJECT_SECRETS_VARIABLE] = render_dotenv(values)
 
 
 def _export_secrets_revision(env_files: list[Path]) -> None:

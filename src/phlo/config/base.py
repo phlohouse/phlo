@@ -5,9 +5,35 @@ all Phlo components. It defines the base configuration class with common
 settings for environment variable loading and validation.
 """
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from collections.abc import Mapping
+
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+from pydantic_settings.sources import EnvSettingsSource
 
 from phlo.config.env import project_env_files, resolve_project_root, use_project_root
+from phlo.config.project_secrets import read_project_secrets, secrets_form
+
+
+class ProjectSecretsSettingsSource(EnvSettingsSource):
+    """The project's encrypted secrets, decrypted in memory.
+
+    Plaintext secrets arrive through the dotenv source like every other
+    layer. Encrypted ones have no plaintext file, so this source supplies them
+    with the precedence the secrets file has: above the other layers, below
+    the process environment.
+    """
+
+    def _load_env_vars(self) -> Mapping[str, str | None]:
+        phlo_dir = resolve_project_root() / ".phlo"
+        if secrets_form(phlo_dir) != "encrypted":
+            return {}
+        values: dict[str, str | None] = {}
+        for key, value in read_project_secrets(phlo_dir).items():
+            if self.env_ignore_empty and value == "":
+                continue
+            parsed = None if value == self.env_parse_none_str else value
+            values[key if self.case_sensitive else key.lower()] = parsed
+        return values
 
 
 class BaseConfig(BaseSettings):
@@ -47,3 +73,21 @@ class BaseConfig(BaseSettings):
         project_root = resolve_project_root(_project_root)
         with use_project_root(project_root):
             super().__init__(_env_file=project_env_files(project_root), **values)
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Insert the decrypted project secrets between the environment and dotenv layers."""
+        return (
+            init_settings,
+            env_settings,
+            ProjectSecretsSettingsSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )

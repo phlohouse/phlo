@@ -70,6 +70,7 @@
     "0067-explicit-freshness-grain-and-data-interval-contracts",
     "0068-release-publishing",
     "0069-whole-lakehouse-backup-and-in-place-restore",
-    "0070-in-place-lakehouse-upgrade"
+    "0070-in-place-lakehouse-upgrade",
+    "0071-secrets-encrypted-at-rest-with-sops-and-age"
   ]
 }

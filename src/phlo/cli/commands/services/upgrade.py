@@ -25,8 +25,8 @@ from phlo.cli.commands.services.utils import (
     normalize_services_enabled_disabled_config,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.infrastructure.utils import parse_env_file
 from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
+from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
 from phlo.infrastructure.container_backend import (
     project_compose_paths,
     project_container_host_identity,
@@ -111,6 +111,16 @@ def _automatic_activation(
         return {}
 
 
+def _project_file_env(root: Path, state: Path) -> dict[str, str]:
+    """The project's environment layers merged, with encrypted secrets decrypted."""
+    for path in (*project_env_paths(state), encrypted_secrets_path(state)):
+        checked_path(root, path.relative_to(root).as_posix())
+    file_env: dict[str, str] = {}
+    for _, values in project_env_layers(state):
+        file_env.update(values)
+    return file_env
+
+
 def _candidate(
     root: Path, production: bool, observatory_dev: bool | None = False
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
@@ -147,10 +157,7 @@ def _candidate(
         config.get("environments"),
     )
     env = {**os.environ, **derived_env}
-    file_env: dict[str, str] = {}
-    for path in project_env_paths(state):
-        checked_path(root, path.relative_to(root).as_posix())
-        file_env.update(parse_env_file(path))
+    file_env = _project_file_env(root, state)
     env.update(file_env)
     generator = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     rendered = yaml.safe_load(
@@ -401,6 +408,7 @@ def build_plan(
     if activated:
         inputs.extend((".phlo/authorization/roles.yaml", ".phlo/authorization/policies.yaml"))
     inputs.extend(path.relative_to(root).as_posix() for path in project_env_paths(root / ".phlo"))
+    inputs.append(encrypted_secrets_path(root / ".phlo").relative_to(root).as_posix())
     inputs.append(".phlo/.gitignore")
     inputs.extend(
         path.relative_to(root).as_posix() for path in project_compose_paths(root / ".phlo")

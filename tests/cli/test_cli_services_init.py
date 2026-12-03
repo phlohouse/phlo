@@ -494,9 +494,15 @@ def test_compose_generator_attaches_only_shared_env_files_to_phlo_services(tmp_p
     dagster = compose["services"]["dagster"]
     assert dagster["env_file"] == ["overrides/.env"]
     assert dagster["secrets"] == [
-        {"source": "phlo-project-secrets", "target": "/run/secrets/phlo-project-secrets.env"}
+        {
+            "source": "phlo-project-secrets",
+            "target": "/run/secrets/phlo-project-secrets.env",
+            "uid": "0",
+            "gid": "0",
+            "mode": 0o400,
+        }
     ]
-    assert compose["secrets"]["phlo-project-secrets"] == {"file": "secrets/.env"}
+    assert compose["secrets"]["phlo-project-secrets"] == {"environment": "PHLO_PROJECT_SECRETS"}
     (tmp_path / ".env.local").write_text("PHLO_SOURCE_MODE=fake\n")
     with pytest.raises(ValueError, match=r"\(\.env\.local\) were removed.*phlo services migrate"):
         generator.generate_compose(services=[service], output_dir=tmp_path)
@@ -1487,10 +1493,14 @@ def test_services_init_production_writes_env_local_at_0600(
     result = CliRunner().invoke(init_module.init_cmd, ["--production"])
     assert result.exit_code == 0, result.output
 
-    env_local = tmp_path / ".phlo" / "secrets" / ".env"
-    assert env_local.exists()
-    assert env_local.stat().st_mode & 0o7777 == 0o600
-    assert "independent-secret" in env_local.read_text()
+    from phlo.config.project_secrets import read_project_secrets
+
+    phlo_dir = tmp_path / ".phlo"
+    encrypted = phlo_dir / "secrets.sops.env"
+    assert not (phlo_dir / "secrets" / ".env").exists()
+    assert encrypted.stat().st_mode & 0o7777 == 0o600
+    assert "independent-secret" not in encrypted.read_text()
+    assert read_project_secrets(phlo_dir)["POSTGRES_PASSWORD"] == "independent-secret"
 
 
 def test_services_init_replaces_permissive_env_local_at_0600(
@@ -1746,7 +1756,8 @@ def test_services_init_writes_env_defaults_as_utf8_with_non_ascii_descriptions(
     failure. Generation must pin UTF-8 rather than inherit the platform
     default.
     """
-    from phlo.config.layout import env_defaults_path, env_secrets_path
+    from phlo.config.layout import env_defaults_path
+    from phlo.config.project_secrets import encrypted_secrets_path
 
     _install_windows_default_encoding(monkeypatch)
     service = ServiceDefinition(
@@ -1773,7 +1784,7 @@ def test_services_init_writes_env_defaults_as_utf8_with_non_ascii_descriptions(
     phlo_dir = tmp_path / ".phlo"
     defaults = env_defaults_path(phlo_dir).read_bytes().decode("utf-8")
     assert "—" in defaults
-    env_secrets_path(phlo_dir).read_bytes().decode("utf-8")
+    encrypted_secrets_path(phlo_dir).read_bytes().decode("utf-8")
 
 
 def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monkeypatch):

@@ -44,7 +44,8 @@ from dagster import DagsterRunStatus
 from dagster._core.storage.tags import PARTITION_NAME_TAG
 from dagster_graphql.client.client import DagsterGraphQLClient
 
-from phlo.config.layout import env_defaults_path, project_env_paths
+from phlo.config.layout import env_defaults_path
+from phlo.config.project_secrets import project_env_layers
 from phlo.config.secrets import require_secret
 
 from phlo_testing.harness_utils import (
@@ -510,9 +511,8 @@ class BundledStackHarness:
         """Return project environment layers with later local files taking precedence."""
         phlo_dir = self.project_dir / ".phlo"
         env_vars: dict[str, str] = {}
-        for path in project_env_paths(phlo_dir):
-            if path.exists():
-                env_vars.update(read_env_file(path))
+        for _, values in project_env_layers(phlo_dir, strip_quotes=True):
+            env_vars.update(values)
         return env_vars
 
     def default_partition_date(self) -> str:

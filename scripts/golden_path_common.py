@@ -15,6 +15,7 @@ import importlib.util
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 _CORE_PATH = (
@@ -173,13 +174,65 @@ def project_env_paths(phlo_dir: Path) -> tuple[Path, ...]:
     )
 
 
-def read_project_env(phlo_dir: Path) -> dict[str, str]:
-    """Read and merge every existing environment layer, later layers winning."""
+# Mirrors phlo.config.project_secrets.ENCRYPTED_SECRETS_FILE: new projects keep
+# their secrets SOPS/age-encrypted here instead of in .phlo/secrets/.env.
+ENCRYPTED_SECRETS_FILE = "secrets.sops.env"
+
+
+def secrets_encrypted(phlo_dir: Path) -> bool:
+    """Whether the project keeps its secrets encrypted (the default for new projects)."""
+    return (phlo_dir / ENCRYPTED_SECRETS_FILE).is_file()
+
+
+def decrypted_secrets(phlo_dir: Path, phlo: Sequence[str]) -> dict[str, str]:
+    """Read encrypted secrets through ``phlo secrets export`` (``phlo`` is its argv prefix)."""
+    result = subprocess.run(
+        [*phlo, "secrets", "export"],
+        cwd=phlo_dir.parent,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"phlo secrets export failed: {result.stderr.strip()[-500:]}")
+    values: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key] = value
+    return values
+
+
+def secrets_exec_prefix(phlo_dir: Path, phlo: Sequence[str]) -> list[str]:
+    """Prefix that gives a command (such as docker compose) the decrypted secrets."""
+    return [*phlo, "secrets", "exec", "--"] if secrets_encrypted(phlo_dir) else []
+
+
+def read_project_env(phlo_dir: Path, phlo: Sequence[str] | None = None) -> dict[str, str]:
+    """Read and merge every environment layer, later layers winning.
+
+    Encrypted secrets are decrypted with ``phlo secrets export``, so ``phlo``
+    (the argv prefix that runs the project's phlo) is required for them.
+    """
     values: dict[str, str] = {}
     for path in project_env_paths(phlo_dir):
         if path.is_file():
             values.update(read_env_file(path))
+    if secrets_encrypted(phlo_dir):
+        if phlo is None:
+            raise RuntimeError("the project's secrets are encrypted; pass the phlo command")
+        values.update(decrypted_secrets(phlo_dir, phlo))
     return values
+
+
+def settings_env_path(phlo_dir: Path) -> Path:
+    """Where a harness adds project settings: the plaintext secrets layer if the
+    project has one (it wins over the defaults), else the defaults layer."""
+    secrets = env_destination(phlo_dir, "secrets", ".env.local")
+    if secrets.is_file() or not secrets_encrypted(phlo_dir):
+        return secrets
+    return env_destination(phlo_dir, "overrides", ".env")
 
 
 # Mirrors phlo.config.layout.SHARED_LAYOUT_MARKER; these scripts run on a bare
@@ -197,9 +250,13 @@ def env_destination(phlo_dir: Path, directory: str, legacy: str) -> Path:
 
 
 def apply_env_updates(phlo_dir: Path, updates: dict[str, str]) -> None:
-    """Apply env updates to both the defaults and secrets destinations."""
-    for destination in (
-        env_destination(phlo_dir, "overrides", ".env"),
-        env_destination(phlo_dir, "secrets", ".env.local"),
-    ):
+    """Apply env updates to the defaults layer and, when plaintext, the secrets layer.
+
+    Encrypted secrets are left alone: these are settings, not credentials, and
+    a plaintext secrets file beside the encrypted one would be refused.
+    """
+    destinations = [env_destination(phlo_dir, "overrides", ".env")]
+    if not secrets_encrypted(phlo_dir):
+        destinations.append(env_destination(phlo_dir, "secrets", ".env.local"))
+    for destination in destinations:
         upsert_env_file(destination, updates)

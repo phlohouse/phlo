@@ -87,7 +87,8 @@ def test_reviewed_plan_is_stable_between_cli_processes(tmp_path, monkeypatch):
 
 def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatch):
     root = _init(tmp_path, monkeypatch)
-    secrets = root / ".phlo/secrets/.env"
+    # New projects keep their secrets encrypted; the upgrade must not touch them.
+    secrets = root / ".phlo/secrets.sops.env"
     original_secrets = secrets.read_bytes()
     unrelated = root / ".phlo/trino/catalog/custom.properties"
     unrelated.parent.mkdir(parents=True, exist_ok=True)
@@ -110,7 +111,9 @@ def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatc
         assert all(p.stat().st_mode & 0o777 == 0o600 for p in backup.rglob("*") if p.is_file())
     repeat = _apply(root, plan)
     assert repeat.exit_code == 0, repeat.output
-    secrets.write_text(secrets.read_text() + "\nAFTER_REVIEW=changed\n")
+    from phlo.config.project_secrets import update_project_secrets
+
+    update_project_secrets(root / ".phlo", {"AFTER_REVIEW": "changed"})
     assert _apply(root, plan).exit_code != 0
 
 
@@ -207,7 +210,7 @@ def test_apply_folds_recorded_rewrites_into_the_new_baseline(tmp_path, monkeypat
     assert recorded[".phlo/docker-compose.yml"] == digest(target.read_bytes())
 
 
-@pytest.mark.parametrize("relative", [".phlo/docker-compose.yml", ".phlo/secrets/.env"])
+@pytest.mark.parametrize("relative", [".phlo/docker-compose.yml", ".phlo/secrets.sops.env"])
 def test_upgrade_refuses_symlinked_inputs(tmp_path, monkeypatch, relative):
     root = _init(tmp_path, monkeypatch)
     target = root / relative

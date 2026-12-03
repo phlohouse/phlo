@@ -48,7 +48,7 @@ workflows/schemas/csv.py
 └── logs/
 ```
 
-The exact service directories depend on installed service packages. `.phlo/secrets/.env` contains local secret values and should not be committed.
+The exact service directories depend on installed service packages. New projects keep their secrets encrypted in `.phlo/secrets.sops.env`, which is committed; the age key that opens it stays outside the project. Older projects keep plaintext secrets in `.phlo/secrets/.env`, which must not be committed. See [Manage secrets](../guides/manage-secrets.md).
 
 ## Templates
 

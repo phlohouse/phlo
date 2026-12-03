@@ -46,9 +46,16 @@ import release_evidence  # noqa: E402
 
 # reason: Import candidate helpers after establishing the script path for importlib loads.
 import validate_support_manifest  # noqa: E402
+from golden_path_common import (  # noqa: E402
+    ENCRYPTED_SECRETS_FILE,
+    env_destination,
+    project_env_paths,
+    read_project_env,
+    secrets_exec_prefix,
+    settings_env_path,
+)
 from golden_path_common import SHARED_LAYOUT_MARKER as SHARED_LAYOUT_MARKER  # noqa: E402
-from golden_path_common import env_destination, project_env_paths  # noqa: E402
-from golden_path_common import read_env_file as parse_env_values  # noqa: E402
+from golden_path_common import read_env_file as parse_env_values  # noqa: E402, F401
 
 PARTITION = "2025-01-15"
 FIXTURE_ROW_COUNT = 2
@@ -189,7 +196,9 @@ def compose_command(config: RunConfig, *parts: str) -> list[str]:
         if env_file.is_file():
             cmd.extend(["--env-file", str(env_file)])
     cmd.extend(parts)
-    return cmd
+    # Encrypted secrets reach Compose only through `phlo secrets exec`, as
+    # `phlo services` hands them over: never as a plaintext file.
+    return [*secrets_exec_prefix(config.project_dir / ".phlo", [str(config.operator_bin)]), *cmd]
 
 
 def project_compose_layers(phlo_dir: Path) -> tuple[Path, ...]:
@@ -534,7 +543,7 @@ def configure_non_dev_compose(
     else:
         with (config.repo_root / "pyproject.toml").open("rb") as stream:
             version = tomllib.load(stream)["project"]["version"]
-    env_local = env_secrets_path(config.project_dir / ".phlo")
+    env_local = settings_env_path(config.project_dir / ".phlo")
     with env_local.open("a", encoding="utf-8") as stream:
         stream.write(f"\nPHLO_VERSION={version}\nPHLO_WHEELHOUSE=wheelhouse\n")
         stream.write("PHLO_WAP_BRANCH_CREATION_INTERVAL_SECONDS=1\n")
@@ -844,7 +853,7 @@ def configure_report_token(config: RunConfig, wap_run: WapRun, token: str) -> No
             },
         }
     }
-    env_local = env_secrets_path(config.project_dir / ".phlo")
+    env_local = settings_env_path(config.project_dir / ".phlo")
     lines = env_local.read_text(encoding="utf-8").splitlines()
     lines = [line for line in lines if not line.startswith("PHLO_AUTH_SERVICE_TOKENS=")]
     lines.append(f"PHLO_AUTH_SERVICE_TOKENS={json.dumps(tokens)}")
@@ -1662,9 +1671,7 @@ def ops_environment(config: RunConfig, *, authorized: bool = False) -> dict[str,
     for service, container_port, variable in COMPOSE_PORT_PROBES:
         environment[variable] = compose_service_port(config, service, container_port)
     environment["ICEBERG_S3_ENDPOINT"] = f"http://127.0.0.1:{environment['MINIO_API_PORT']}"
-    values: dict[str, str] = {}
-    for path in project_env_paths(config.project_dir / ".phlo"):
-        values.update(parse_env_values(path))
+    values = read_project_env(config.project_dir / ".phlo", [str(config.operator_bin)])
     for key in (
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
@@ -1898,7 +1905,12 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
         cwd=config.project_dir,
         capture_output=True,
     )
+    # Lose the secrets with the data: the restore must bring back whichever
+    # form the project keeps (encrypted for a fresh project).
+    encrypted = config.project_dir / ".phlo" / ENCRYPTED_SECRETS_FILE
+    was_encrypted = encrypted.is_file()
     shutil.rmtree(config.project_dir / ".phlo" / "secrets")
+    encrypted.unlink(missing_ok=True)
     data = run_phlo_json(
         config,
         "restore",
@@ -1907,7 +1919,10 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
         backup_id,
         environment=operator_identity_environment(authorized=True),
     )
-    if not (config.project_dir / ".phlo" / "secrets" / ".env").is_file():
+    restored_secrets = (
+        encrypted if was_encrypted else config.project_dir / ".phlo" / "secrets" / ".env"
+    )
+    if not restored_secrets.is_file():
         raise CandidateError("restore did not bring back the generated secrets")
     try:
         run(

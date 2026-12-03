@@ -10,10 +10,10 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `.phlo/.env` | Legacy generated defaults. | Lowest environment-file precedence. |
 | `.phlo/.env.local` | Legacy local overrides and secrets. | Higher than `.phlo/.env`. |
 | `.phlo/overrides/.env` | Project defaults and local overrides in the shared layout. | Higher than the legacy files. |
-| `.phlo/secrets/.env` | Credentials in the shared layout. | Highest environment-file precedence. |
+| `.phlo/secrets/.env` or `.phlo/secrets.sops.env` | Credentials in the shared layout: plaintext, or encrypted with SOPS and age (the default for new projects). A project has one or the other. | Highest environment-file precedence. |
 | Process environment | Runtime settings and overrides. | Higher than the project environment files. |
 
-`BaseConfig` uses `env_file=None`, `case_sensitive=False`, and `extra="ignore"`. The project resolves the four environment files in the order shown through `src/phlo/config/layout.py`. New projects write defaults to `.phlo/overrides/.env` and credentials to `.phlo/secrets/.env`; the legacy files remain readable for existing projects.
+`BaseConfig` uses `env_file=None`, `case_sensitive=False`, and `extra="ignore"`. The project resolves the four environment files in the order shown through `src/phlo/config/layout.py`. New projects write defaults to `.phlo/overrides/.env` and credentials, encrypted, to `.phlo/secrets.sops.env`, which phlo decrypts in memory with the same precedence (see [Manage secrets](../guides/manage-secrets.md)); the legacy files remain readable for existing projects.
 
 ## phlo.yaml
 

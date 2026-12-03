@@ -28,7 +28,11 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from golden_path_common import project_env_paths, read_env_file  # noqa: E402
+from golden_path_common import (  # noqa: E402
+    project_env_paths,
+    read_project_env,
+    secrets_exec_prefix,
+)
 
 # reason: this repo import follows the script-directory path setup above.
 from phlo.exceptions import redact_sensitive_text  # noqa: E402
@@ -192,7 +196,7 @@ def _compose_cmd(project: Path, *args: str) -> list[str]:
     for env_file in project_env_paths(project / ".phlo"):
         if env_file.is_file():
             cmd.extend(["--env-file", str(env_file)])
-    return [*cmd, *args]
+    return [*secrets_exec_prefix(project / ".phlo", [_phlo_bin()]), *cmd, *args]
 
 
 def compose(project: Path, *args: str) -> str:
@@ -201,11 +205,8 @@ def compose(project: Path, *args: str) -> str:
 
 
 def read_env_layers(phlo_dir: Path) -> dict[str, str]:
-    """Merge the generated project's env files in precedence order."""
-    merged: dict[str, str] = {}
-    for path in project_env_paths(phlo_dir):
-        merged.update(read_env_file(path))
-    return merged
+    """Merge the generated project's env layers in precedence order, secrets decrypted."""
+    return read_project_env(phlo_dir, [_phlo_bin()])
 
 
 def wait_http(url: str, *, timeout: float = 180.0) -> None:

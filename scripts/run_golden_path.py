@@ -240,7 +240,8 @@ class GoldenPathRun:
         )
 
     def reload_env(self) -> dict[str, str]:
-        self.env_vars = read_project_env(self.phlo_dir)
+        phlo = [str(self.project_python or sys.executable), "-m", "phlo.cli.main"]
+        self.env_vars = read_project_env(self.phlo_dir, phlo)
         return self.env_vars
 
     def add_services(self, services: list[str], *, timeout: int) -> None:
@@ -982,7 +983,7 @@ def _test_superset(run: GoldenPathRun) -> None:
         except Exception as e:
             log_warning(f"Superset health check: {e}")
         log_info(f"Superset UI: http://localhost:{superset_port}")
-        log_info("  Login: admin with SUPERSET_ADMIN_PASSWORD from .phlo/secrets/.env")
+        log_info("  Login: admin with `phlo secrets get SUPERSET_ADMIN_PASSWORD`")
     else:
         log_warning("Superset did not become ready in time")
 
@@ -1231,7 +1232,7 @@ def _verify_openmetadata(run: GoldenPathRun, port: int) -> None:
         log_warning(f"OpenMetadata version check: {e}")
 
     log_info(f"OpenMetadata UI: http://localhost:{port}")
-    log_info("  Login: admin with OPENMETADATA_PASSWORD from .phlo/secrets/.env")
+    log_info("  Login: admin with `phlo secrets get OPENMETADATA_PASSWORD`")
     log_warning("Note: Run search reindex after setup for search to work")
 
     om = _sync_openmetadata(run, port)
