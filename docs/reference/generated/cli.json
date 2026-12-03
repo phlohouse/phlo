@@ -9591,6 +9591,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "In production, use Compose override layers (overrides/compose.yaml) instead of refusing them; warns that readiness checks do not see them (also PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_compose_layers",
+          "nargs": 1,
+          "options": [
+            "--allow-compose-layers"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
