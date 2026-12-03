@@ -130,23 +130,18 @@ uv run --locked pytest packages/phlo-api/tests/test_operation_controls_postgres.
 uv run --locked pytest packages/phlo-api/tests/test_operation_controls.py -q
 ```
 
-## 4. Create and verify a backup
+## 4. Back up and test a restore
 
-Follow [Create and verify a backup](create-and-verify-a-backup.md). Retain the accepted manifest and verification result outside the deployment host.
-
-The current Phlo CLI cannot restore a live deployment from that backup. Before go-live, test a provider-specific restore of PostgreSQL, object storage, the catalog, and every other stateful provider in an isolated environment.
+Follow [Back up and restore a lakehouse](back-up-and-restore.md). Schedule `phlo backup create`, copy each set off the host and verify the copy. Before go-live, restore a set into a disposable copy of the project and check your data.
 
 ## 5. Define restart, restore, and upgrade procedures
 
 Before accepting traffic, document and test:
 
 - how the stack starts after a host restart;
-- how operators restore each stateful provider to a consistent point;
 - how operators roll back a failed deployment change;
 - how package and image versions move between releases;
 - when an operator must stop and escalate.
-
-Do not use `phlo operations restore apply` or `phlo operations upgrade apply` for live operations. Both commands require `--fixture-substrate` and only stage fixture artifacts.
 
 ## 6. Monitor the deployment
 

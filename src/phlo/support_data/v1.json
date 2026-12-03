@@ -1372,15 +1372,15 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "scripts/recovery_drill.py runs in integration CI: it backs up MinIO objects, the Nessie repository, and a PostgreSQL dump, restores them into a fresh isolated stack, and verifies snapshot, rows, object checksum, and evidence, outside the Phlo CLI. Phlo's own phlo operations restore apply and upgrade apply are fixture substrates: both require --fixture-substrate and only stage files or version markers beneath the target, and upgrade supports only the immutable 0.14.0 to 0.15.0 pair. Missing: provider restore and upgrade adapters that act on a live deployment, and a supported upgrade pair ending at the current release, which production-scope release qualification requires.",
+      "reason": "phlo backup create captures every PostgreSQL database and role, every other named volume, generated secrets and project state with writers stopped; phlo restore verifies the set, replaces that state in place, reconciles row counts and digests, and recreates the services. scripts/recovery_drill.py runs this round trip in integration CI against a wiped stack, and the release golden path backs up, wipes and restores a fresh project. Missing: a live upgrade with rollback across a supported pair ending at the current release, which production-scope release qualification requires.",
       "evidence": [
         "scripts/recovery_drill.py",
         "tests/scripts/test_recovery_drill.py",
         ".github/workflows/integration.yml",
-        "src/phlo/cli/commands/operations.py",
-        "src/phlo/operations/upgrade.py",
-        "src/phlo/operations/restore.py",
-        "docs/guides/maintain-and-recover.md",
+        "src/phlo/backup/engine.py",
+        "src/phlo/cli/commands/backup.py",
+        "tests/operations/test_lakehouse_backup.py",
+        "docs/guides/back-up-and-restore.md",
         "docs/guides/run-in-production.md"
       ]
     },
@@ -1389,7 +1389,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "Required CI builds the provider wheelhouse and runs the installed provider artifacts jobs, which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight, supported_upgrade, and upgrade_recovery demonstrations. Missing: a production-scope qualification run; it is blocked by the production preflight and live upgrade gaps recorded under secure_production_deployment and upgrade_restore.",
+      "reason": "Required CI builds the provider wheelhouse and runs the installed provider artifacts jobs, which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight demonstration. Missing: a production-scope qualification run; it is blocked by the production preflight and live upgrade gaps recorded under secure_production_deployment and upgrade_restore.",
       "evidence": [
         "scripts/release_golden_path.py",
         "tests/scripts/test_release_golden_path.py",

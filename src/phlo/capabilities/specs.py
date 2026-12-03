@@ -50,7 +50,6 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.support import CapabilitySupport
 
 if TYPE_CHECKING:
-    from phlo.capabilities.continuity import BackupContributor
     from phlo.capabilities.settings import SettingsStore
     from phlo.dataset.evidence import DatasetEvidenceSource
     from phlo.dataset.store import DatasetStateStore, DatasetStateStoreProvider
@@ -289,21 +288,6 @@ class BackendReadinessSpec:
 
     name: str
     provider: BackendReadinessProvider
-    metadata: dict[str, Any] = field(default_factory=dict)
-    support: CapabilitySupport = field(default_factory=CapabilitySupport)
-
-
-@dataclass(frozen=True, slots=True)
-class BackupContributorSpec:
-    """A provider-owned backup contribution capability (ADR 0049 §3).
-
-    The provider exposes ``contribute(destination, operation_id)`` returning
-    artifact descriptors for its own state; core owns ordering, hashing, and
-    finalization, and never imports the provider package.
-    """
-
-    name: str
-    provider: BackupContributor
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

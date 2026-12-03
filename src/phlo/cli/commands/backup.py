@@ -1,0 +1,216 @@
+"""`phlo backup` and `phlo restore`: whole-lakehouse backup and in-place restore."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import click
+
+from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.contract import PhloCommand, PhloGroup
+from phlo.cli.output import json_envelope
+
+
+def _progress(output_json: bool):
+    def emit(message: str) -> None:
+        if not output_json:
+            click.echo(message, err=True)
+
+    return emit
+
+
+def _fail(exc: Exception) -> click.ClickException:
+    return click.ClickException(str(exc))
+
+
+def _size(num: int) -> str:
+    value = float(num)
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1024:
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.1f} TB"
+
+
+@click.group("backup", cls=PhloGroup)
+def backup_group() -> None:
+    """Back up the whole lakehouse: databases, object storage, secrets and state."""
+
+
+@backup_group.command("create", cls=PhloCommand)
+@click.option(
+    "--target",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=None,
+    help="Directory to write the backup under (default: .phlo/backups).",
+)
+@click.option("--reason", default="manual", show_default=True, help="Recorded in the manifest.")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.create")
+def backup_create(target: Path | None, reason: str, output_json: bool) -> None:
+    """Back up the lakehouse of the project in the current directory.
+
+    Writers are stopped while the backup runs and started again afterwards.
+    """
+    from phlo.backup.engine import BackupError, StackError, create_backup
+
+    try:
+        result = create_backup(
+            Path.cwd(), reason=reason, target=target, progress=_progress(output_json)
+        )
+    except (BackupError, StackError) as exc:
+        raise _fail(exc) from exc
+    data = {"backup_id": result.backup_id, "path": str(result.path)}
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"Backup {result.backup_id} created at {result.path}")
+    click.echo(f"Restore it with: phlo restore {result.backup_id}")
+
+
+@backup_group.command("list", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def backup_list(output_json: bool) -> None:
+    """List the backups under .phlo/backups, newest first."""
+    from phlo.backup.engine import list_backups
+
+    rows = list_backups(Path.cwd())
+    if output_json:
+        click.echo(json_envelope(data={"backups": rows}))
+        return
+    if not rows:
+        click.echo("No backups yet. Create one with: phlo backup create")
+        return
+    for row in rows:
+        if not row.get("readable"):
+            click.echo(f"{row['backup_id']}  (manifest unreadable)")
+            continue
+        click.echo(
+            f"{row['backup_id']}  {row.get('created_at', '')}  "
+            f"phlo {row.get('phlo_version') or '?'}  {_size(int(row.get('size_bytes') or 0))}  "
+            f"{row.get('reason') or ''}"
+        )
+
+
+@backup_group.command("verify", cls=PhloCommand)
+@click.argument("backup")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def backup_verify(backup: str, output_json: bool) -> None:
+    """Check a backup's manifest and every file digest (read-only).
+
+    BACKUP is a backup id from `phlo backup list` or a backup directory.
+    """
+    from phlo.backup.engine import BackupError, resolve_backup, verify_backup
+
+    try:
+        result = verify_backup(resolve_backup(Path.cwd(), backup))
+    except BackupError as exc:
+        raise _fail(exc) from exc
+    data: dict[str, Any] = {
+        "backup_id": result.backup_id,
+        "path": str(result.path),
+        "ok": result.ok,
+        "problems": list(result.problems),
+    }
+    if output_json:
+        click.echo(
+            json_envelope(
+                data=data,
+                errors=list(result.problems),
+                reason_code=None if result.ok else "backup_invalid",
+            )
+        )
+        if not result.ok:
+            raise SystemExit(1)
+        return
+    if result.ok:
+        click.echo(f"Backup {result.backup_id} is complete and intact.")
+        return
+    click.echo(f"Backup {result.backup_id} failed verification:", err=True)
+    for problem in result.problems:
+        click.echo(f"  {problem}", err=True)
+    raise SystemExit(1)
+
+
+@click.command("restore", cls=PhloCommand)
+@click.argument("backup")
+@click.option(
+    "--confirm",
+    default=None,
+    help="The backup id, to confirm that this project's current data will be replaced.",
+)
+@click.option(
+    "--no-restart",
+    is_flag=True,
+    help="Leave services stopped after the restore instead of recreating them.",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("restore", when=lambda params: bool(params.get("confirm")))
+def restore_cmd(backup: str, confirm: str | None, no_restart: bool, output_json: bool) -> None:
+    """Restore a backup into this project's stack, replacing its current data.
+
+    BACKUP is a backup id from `phlo backup list` or a backup directory.
+    Without --confirm the command only verifies the backup and says what a
+    restore would replace.
+    """
+    from phlo.backup.engine import (
+        BackupError,
+        StackError,
+        resolve_backup,
+        restore_backup,
+        verify_backup,
+    )
+
+    try:
+        set_dir = resolve_backup(Path.cwd(), backup)
+    except BackupError as exc:
+        raise _fail(exc) from exc
+    if not confirm:
+        verification = verify_backup(set_dir)
+        if not verification.ok or verification.manifest is None:
+            raise click.ClickException(
+                "the backup failed verification:\n  " + "\n  ".join(verification.problems)
+            )
+        manifest = verification.manifest
+        parts = manifest["parts"]
+        summary = {
+            "backup_id": verification.backup_id,
+            "created_at": manifest.get("created_at"),
+            "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
+            "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
+            "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
+            "confirm_with": f"phlo restore {verification.backup_id} --confirm "
+            f"{verification.backup_id}",
+        }
+        if output_json:
+            click.echo(json_envelope(data=summary, status="planned"))
+            return
+        click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
+        click.echo("Restoring it stops every service and replaces, in this project:")
+        click.echo(f"  databases: {', '.join(summary['databases'])}")
+        click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
+        click.echo(f"  files: {', '.join(summary['project_paths'])}")
+        click.echo(f"To go ahead, run: {summary['confirm_with']}")
+        return
+    try:
+        result = restore_backup(
+            Path.cwd(),
+            set_dir,
+            confirm=confirm,
+            restart=not no_restart,
+            progress=_progress(output_json),
+        )
+    except (BackupError, StackError) as exc:
+        raise _fail(exc) from exc
+    data = {
+        "backup_id": result.backup_id,
+        "restarted": list(result.restarted),
+        "evidence": result.evidence,
+    }
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"Restored backup {result.backup_id}; row counts and content digests match.")
+    if not result.restarted:
+        click.echo("Services are stopped. Start them with: phlo services start")

@@ -393,9 +393,8 @@ class TestAuthorizationWrappers:
         [
             "services.start",
             "operations.maintenance.apply",
-            "operations.backup.create",
-            "operations.restore.apply",
-            "operations.upgrade.apply",
+            "backup.create",
+            "restore",
         ],
     )
     def test_regulated_mutations_enforce_discovered_authorization(

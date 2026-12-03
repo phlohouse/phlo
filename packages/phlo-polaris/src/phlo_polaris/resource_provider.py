@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from phlo.capabilities import (
     BackendReadinessSpec,
-    BackupContributorSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
@@ -76,9 +75,3 @@ class PolarisResourceProvider(ResourceProviderPlugin):
         from phlo_polaris.security_readiness import PolarisReadinessProvider
 
         return [BackendReadinessSpec(name="polaris", provider=PolarisReadinessProvider())]
-
-    def get_backup_contributors(self) -> list[BackupContributorSpec]:
-        """Expose the polaris release-ledger backup contribution capability."""
-        from phlo_polaris.continuity import PolarisBackupContributor
-
-        return [BackupContributorSpec(name="polaris", provider=PolarisBackupContributor())]

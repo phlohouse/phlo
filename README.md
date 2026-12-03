@@ -81,7 +81,8 @@ The [first pipeline tutorial](docs/getting-started/first-pipeline.md) walks thro
 - **Write-audit-publish.** Set `wap.enabled: true` in `phlo.yaml` and every `phlo materialize` and `phlo backfill` runs on its own Nessie branch, which is merged only after its checks pass. `phlo branch` lets you list, diff and merge branches yourself.
 - **Generated runtime.** `phlo services` renders, starts, upgrades and inspects the Compose stack from the packages you have installed. You don't hand-write Compose files.
 - **Schema change control.** `phlo schema-migrate` plans and applies table changes against your Pandera schemas; `phlo contracts` checks compatibility between snapshots.
-- **Operations as planned commands.** `phlo operations backup`, `restore`, `maintenance` and `upgrade` show a plan before they change anything.
+- **Backup and restore.** `phlo backup create` captures every database, volume and generated secret in one consistent set; `phlo restore` puts it back in place and checks it.
+- **Operations as planned commands.** `phlo operations maintenance` shows a plan before it changes anything.
 - **Run evidence and audit.** Each run stores versioned evidence of its stages, lineage, quality results and catalog changes. `phlo audit` queries it and `phlo compliance export-evidence` packages it.
 - **Observatory.** A web UI for assets, tables, lineage, quality results, services and logs.
 
