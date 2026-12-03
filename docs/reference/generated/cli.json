@@ -1,5 +1,5 @@
 {
-  "command_count": 213,
+  "command_count": 214,
   "commands": [
     {
       "capabilities": {
@@ -1138,6 +1138,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Do not upload to backup.remote even when it is configured.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_upload",
+          "nargs": 1,
+          "options": [
+            "--no-upload"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Emit a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -1160,10 +1176,65 @@
         "json": true
       },
       "command": "phlo backup list",
-      "description": "List the backups under .phlo/backups, newest first.",
+      "description": "List the backups under .phlo/backups (or, with --remote, backup.remote), newest first.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "List the sets in backup.remote instead.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup push",
+      "description": "Upload an existing backup set to backup.remote.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "backup",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
         {
           "default": false,
           "envvar": null,
@@ -1189,7 +1260,7 @@
         "json": true
       },
       "command": "phlo backup verify",
-      "description": "Check a backup's manifest and every file digest (read-only).",
+      "description": "Check a backup's manifest and every file digest.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -1202,6 +1273,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Download the set from backup.remote into .phlo/backups first if it is not local.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,
@@ -6930,6 +7017,22 @@
           "nargs": 1,
           "options": [
             "--no-restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Download the set from backup.remote into .phlo/backups first if it is not local.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
           ],
           "required": false,
           "secondary_options": [],

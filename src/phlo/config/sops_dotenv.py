@@ -178,6 +178,38 @@ def _decrypt_value(ciphertext: str, key: bytes, aad: str) -> tuple[str, str]:
     return plain.decode("utf-8"), match.group(4)
 
 
+# sops encrypts a top-level comment with the path "" plus its ":" separator.
+_COMMENT_AAD = ":"
+
+
+def _comment_layout(
+    document: SopsDotenv, key: bytes, *, same_key: bool, new_key: bytes
+) -> dict[str | None, list[str]]:
+    """Comments to write, keyed by the value they come before (``None``: the end).
+
+    With the same data key a comment keeps its ciphertext; under a new key an
+    encrypted comment is encrypted again. A comment whose value is gone moves
+    to the next value that remains.
+    """
+    layout: dict[str | None, list[str]] = {}
+    pending: list[str] = []
+    for item in document.items:
+        if isinstance(item, _Comment):
+            # sops leaves a comment unencrypted when its selection options say so.
+            if same_key or _ENC.match(item.text) is None:
+                pending.append(item.text)
+            else:
+                plain = _decrypt_value(item.text, key, _COMMENT_AAD)[0]
+                pending.append(_encrypt_value(plain, new_key, _COMMENT_AAD, kind="comment"))
+            continue
+        if pending:
+            layout.setdefault(item[0], []).extend(pending)
+            pending = []
+    if pending:
+        layout.setdefault(None, []).extend(pending)
+    return layout
+
+
 def _encrypt_value(plaintext: str, key: bytes, aad: str, *, kind: str = "str") -> str:
     if not plaintext:
         return ""
@@ -303,6 +335,7 @@ def encrypt(
     key: bytes | None = None,
     previous: SopsDotenv | None = None,
     previous_values: Mapping[str, str] | None = None,
+    previous_key: bytes | None = None,
     now: datetime | None = None,
 ) -> str:
     """Render ``values`` as a SOPS dotenv file encrypted to ``recipients``.
@@ -312,6 +345,8 @@ def encrypt(
     read the file. Without one, a fresh data key is generated. With
     ``previous_values`` (``previous`` decrypted), an unchanged value keeps its
     ciphertext, as sops does, so a committed file's diff shows only what changed.
+    Comments in ``previous`` are kept in place; ``previous_key`` (its data key)
+    lets them move to a new data key.
     """
     if not recipients:
         raise ValueError("at least one age recipient is required")
@@ -337,10 +372,18 @@ def encrypt(
             name, raw = item
             if name in previous_values:
                 reuse[name] = raw
+    old_key = key if previous is not None and key is not None else previous_key
+    comments: dict[str | None, list[str]] = {}
+    if previous is not None and old_key is not None:
+        comments = _comment_layout(
+            previous, old_key, same_key=old_key == data_key_bytes, new_key=data_key_bytes
+        )
+        comments = _reanchor(comments, previous, values)
     lines: list[str] = []
     ordered: list[tuple[str, str]] = []
     for name, value in values.items():
         _check_name(name)
+        lines.extend(f"#{text}" for text in comments.get(name, ()))
         text = "" if value is None else str(value)
         ordered.append((name, text))
         if not _should_encrypt(name, metadata):
@@ -350,6 +393,7 @@ def encrypt(
         else:
             stored = _encrypt_value(text, data_key_bytes, f"{name}:")
         lines.append(f"{name}={stored.replace(chr(10), chr(92) + 'n')}")
+    lines.extend(f"#{text}" for text in comments.get(None, ()))
 
     stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     metadata["sops_lastmodified"] = stamp
@@ -364,6 +408,21 @@ def encrypt(
     for name in sorted(metadata):
         lines.append(f"{name}={metadata[name].replace(chr(10), chr(92) + 'n')}")
     return "\n".join(lines) + "\n"
+
+
+def _reanchor(
+    layout: dict[str | None, list[str]], previous: SopsDotenv, values: Mapping[str, str]
+) -> dict[str | None, list[str]]:
+    """Move comments whose value was removed to the next value that remains."""
+    order = [item[0] for item in previous.items if not isinstance(item, _Comment)]
+    moved: dict[str | None, list[str]] = {}
+    for anchor, texts in layout.items():
+        target: str | None = anchor
+        if anchor is not None and anchor not in values:
+            later = order[order.index(anchor) + 1 :]
+            target = next((name for name in later if name in values), None)
+        moved.setdefault(target, []).extend(texts)
+    return moved
 
 
 def _check_name(name: str) -> None:

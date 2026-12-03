@@ -94,6 +94,7 @@ dependencies = [
     "structlog>=25.5.0",
     "jsonschema>=4.23.0",
     "packaging>=24.0",
+    "minio>=7.2.20",
 ]
 description = "Lakehouse platform"
 license = "AGPL-3.0-or-later"
