@@ -151,8 +151,9 @@ def test_freeze_rejects_a_type_change(lakehouse):
         _runner("2026-10-08")()
 
 
-def test_first_load_defines_the_table_under_every_mode(lakehouse):
-    _ingest(list(FIRST), on_schema_change="freeze")
+@pytest.mark.parametrize("mode", ON_SCHEMA_CHANGE_VALUES)
+def test_first_load_defines_the_table_under_every_mode(lakehouse, mode):
+    _ingest(list(FIRST), on_schema_change=mode)
     _runner("2026-10-07")()
     assert lakehouse.load_table("raw.watering").scan().to_arrow().num_rows == 1
 
@@ -266,3 +267,33 @@ def test_resource_with_a_computed_table_name_is_rejected():
         apply_schema_change_policy(
             resource, mode="freeze", table_store=store, table_name="raw.t", ref="main"
         )
+
+
+def test_only_the_destination_resource_is_judged_against_its_columns():
+    known = pa.schema([("event_id", pa.int64())])
+    store = SimpleNamespace(observe_table_schema=lambda *, table_name, override_ref: known)
+
+    @dlt.source(name="multi")
+    def multi():
+        @dlt.resource(name="watering")
+        def watering():
+            yield {"event_id": 1}
+
+        @dlt.resource(name="other")
+        def other():
+            yield {"unrelated": 1}
+
+        return watering, other
+
+    source = apply_schema_change_policy(
+        multi(),
+        mode="freeze",
+        table_store=store,
+        table_name="raw.watering",
+        ref="main",
+        resource_name="watering",
+    )
+    assert "event_id" in source.schema.tables["watering"]["columns"]
+    assert "event_id" not in source.schema.tables.get("other", {}).get("columns", {})
+    assert source.resources["watering"].compute_table_schema().get("schema_contract")
+    assert not source.resources["other"].compute_table_schema().get("schema_contract")

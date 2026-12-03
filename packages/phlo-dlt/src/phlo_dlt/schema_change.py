@@ -136,12 +136,14 @@ def apply_schema_change_policy(
     table_store: Any,
     table_name: str,
     ref: str,
+    resource_name: str | None = None,
 ) -> Any:
     """Attach the DLT schema contract for ``mode`` and return the source to extract.
 
     ``evolve`` and an absent table leave DLT's default contract in place, so the
-    first load defines the table. Otherwise every selected resource inherits the
-    destination columns and the mapped contract.
+    first load defines the table. Otherwise the resource named ``resource_name``
+    (every resource of a single-resource source) inherits the destination columns
+    and the mapped contract.
 
     Raises: PhloConfigError when the table store cannot report its columns or the
     source is not a DLT source or resource.
@@ -152,9 +154,14 @@ def apply_schema_change_policy(
     if known is None:
         return dlt_source
     columns = _seed_columns(known)
-    source = _as_source(dlt_source, table_name)
+    source = _as_source(dlt_source, resource_name or table_name)
     contract = {"tables": "evolve", "columns": _DLT_MODE[mode], "data_type": _DLT_MODE[mode]}
-    for resource in _selected_resources(source):
+    resources = list(_selected_resources(source))
+    if len(resources) > 1 and resource_name is not None:
+        # Only the destination's own resource is judged against its columns;
+        # other resources keep DLT's default and the store policy still applies.
+        resources = [r for r in resources if r.name == resource_name]
+    for resource in resources:
         try:
             resource_table = resource.compute_table_schema().get("name")
         except DataItemRequiredForDynamicTableHints:

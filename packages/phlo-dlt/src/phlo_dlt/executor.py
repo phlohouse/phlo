@@ -731,6 +731,7 @@ class DltIngester(BaseIngester):
                 table_store=self.table_store,
                 table_name=self.table_config.full_table_name,
                 ref=branch_name,
+                resource_name=self.table_config.table_name,
             )
             try:
                 staged = extract_to_parquet(
