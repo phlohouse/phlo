@@ -145,7 +145,13 @@ cosign verify \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/phlohouse/phlo-api:<version>
 gh attestation verify phlo-<version>-py3-none-any.whl --repo phlohouse/phlo
+uvx --from pypi-attestations==0.0.31 pypi-attestations verify pypi \
+  --repository https://github.com/phlohouse/phlo pypi:phlo-<version>-py3-none-any.whl
 ```
+
+PyPI files are uploaded with a PEP 740 attestation signed by the same workflow
+identity. Publishing checks each attestation before upload and checks PyPI's
+provenance for every uploaded file afterwards.
 
 MinIO images are versioned independently in `publish-minio.yml` and signed
 with that workflow's identity on `refs/heads/main`.
