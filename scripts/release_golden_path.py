@@ -2002,6 +2002,7 @@ PART_STEPS: dict[str, frozenset[str]] = {
     "observatory-upgrade": frozenset(
         {"candidate_bom_verification", "observatory_retained_upgrade"}
     ),
+    "lakehouse-upgrade": frozenset({"candidate_bom_verification", "lakehouse_upgrade_rollback"}),
 }
 PARTS = ("all", "core", *PART_STEPS)
 
@@ -2056,6 +2057,11 @@ class _CandidateJourney:
             artifacts=self.observatory_artifacts,
             upgrade_scope=self.upgrade_scope,
         )
+
+    def lakehouse_upgrade(self) -> _StepOutput:
+        from release_upgrade_acceptance import run_lakehouse_upgrade
+
+        return run_lakehouse_upgrade(self.config, previous_bom=self.previous_bom)
 
     def bind_candidate(self) -> _StepOutput:
         bom = bom_module.load_bom(self.bom_path)
@@ -2175,6 +2181,11 @@ class _CandidateJourney:
                 "observatory_retained_upgrade",
                 "Retained-volume Observatory upgrade journey",
                 self.observatory_upgrade,
+            ),
+            (
+                "lakehouse_upgrade_rollback",
+                "In-place upgrade from the previous release and rollback",
+                self.lakehouse_upgrade,
             ),
             (
                 "project_scaffold",

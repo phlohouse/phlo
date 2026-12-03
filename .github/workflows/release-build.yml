@@ -201,7 +201,7 @@ jobs:
       matrix:
         host: ${{ fromJSON(inputs.hosts) }}
         # Each part starts its own stack; together they are the whole golden path.
-        part: [core, observatory-fresh, observatory-upgrade]
+        part: [core, observatory-fresh, observatory-upgrade, lakehouse-upgrade]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -228,7 +228,7 @@ jobs:
           rm -f previous/distributions/qualification-evidence-*.tar.gz previous/distributions/release-evidence-*.tar.gz
           echo "Upgrade baseline: $tag" >> "$GITHUB_STEP_SUMMARY"
       - name: Install pinned browser driver and Chromium
-        if: matrix.part != 'core'
+        if: startsWith(matrix.part, 'observatory-')
         # Disposable acceptance tooling, not a product dependency.
         run: | # zizmor: ignore[adhoc-packages]
           sudo apt-get update
@@ -308,6 +308,7 @@ jobs:
           --bundle parts/evidence-core.json
           --bundle parts/evidence-observatory-fresh.json
           --bundle parts/evidence-observatory-upgrade.json
+          --bundle parts/evidence-lakehouse-upgrade.json
           --candidate-bom candidate/bom.json
           --output "$RUNNER_TEMP/evidence.json"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

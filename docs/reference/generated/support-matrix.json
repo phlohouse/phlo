@@ -11,7 +11,6 @@
       "blockers": [
         "security",
         "run_evidence",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:dbt_transformations",
@@ -30,7 +29,6 @@
       "blockers": [
         "security",
         "run_evidence",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:dlt_ingestion",
@@ -64,7 +62,6 @@
         "security",
         "run_evidence",
         "maintenance",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:iceberg_tables",
@@ -83,7 +80,6 @@
       "blockers": [
         "security",
         "maintenance",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:maintenance_operations",
@@ -119,7 +115,6 @@
         "security",
         "run_evidence",
         "maintenance",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:nessie_branch_write_audit_publish",
@@ -155,7 +150,6 @@
       "blockers": [
         "security",
         "run_evidence",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:pandera_quality",
@@ -185,7 +179,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "capability:upgrade_restore",
@@ -203,7 +196,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -250,7 +242,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -287,7 +278,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path"
       ],
       "component": "package:phlo-core-plugins",
@@ -306,7 +296,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -326,7 +315,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence"
       ],
@@ -354,7 +342,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence"
       ],
@@ -392,7 +379,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -448,7 +434,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -468,7 +453,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -497,7 +481,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence"
       ],
@@ -525,7 +508,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence"
       ],
@@ -562,7 +544,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence"
       ],
@@ -600,7 +581,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -693,7 +673,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -795,7 +774,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -816,7 +794,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -837,7 +814,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -902,7 +878,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -921,7 +896,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -940,7 +914,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -960,7 +933,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -990,7 +962,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -1056,7 +1027,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -1122,7 +1092,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -1151,7 +1120,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "maintenance"
       ],
@@ -1261,7 +1229,6 @@
       ],
       "blockers": [
         "security",
-        "upgrade_restore",
         "golden_path",
         "run_evidence",
         "maintenance"
@@ -1287,7 +1254,7 @@
     "maintenance": "planned",
     "run_evidence": "planned",
     "security": "planned",
-    "upgrade_restore": "planned"
+    "upgrade_restore": "passed"
   },
   "release": {
     "maturity": "alpha",

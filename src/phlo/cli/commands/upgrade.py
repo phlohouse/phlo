@@ -1,0 +1,241 @@
+"""`phlo upgrade plan|apply|rollback|status`: upgrade a lakehouse in place.
+
+The commands re-run themselves under the target release in an isolated
+``uv tool run`` environment, because apply replaces the project's own
+environment. Run them from the project directory.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import click
+
+from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.contract import PhloCommand, PhloGroup
+from phlo.cli.output import json_envelope
+
+_RELAUNCHED = "--relaunched"
+
+
+def _context(output_json: bool):
+    from phlo.upgrade.engine import UpgradeContext
+
+    return UpgradeContext(
+        root=Path.cwd(),
+        report=(lambda message: None)
+        if output_json
+        else (lambda message: click.echo(f"• {message}")),
+    )
+
+
+def _relaunch(packages: dict[str, str]) -> None:
+    """Run this same command again from an isolated environment of the target release."""
+    from phlo.upgrade.engine import UpgradeError
+
+    if click.get_current_context().find_root().meta.get(_RELAUNCHED):
+        raise UpgradeError(
+            "the isolated upgrade environment does not match the target release",
+            hint="check that uv can install the target phlo packages",
+        )
+    argv = ["uv", "tool", "run", "--from", f"phlo[defaults]=={packages['phlo']}"]
+    for name, version in sorted(packages.items()):
+        if name != "phlo":
+            argv += ["--with", f"{name}=={version}"]
+    args = sys.argv[1:]
+    at = args.index("upgrade") + 1 if "upgrade" in args else 0
+    argv += ["phlo", *args[:at], _RELAUNCHED, *args[at:]]
+    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    try:
+        if "--json" in args:
+            # The JSON result must pass through this command's own output, which
+            # the CLI contract reads, not straight to the terminal.
+            result = subprocess.run(argv, env=env, stdout=subprocess.PIPE, text=True)
+            click.echo(result.stdout, nl=False)
+            code = result.returncode
+        else:
+            code = subprocess.call(argv, env=env)
+    except FileNotFoundError as exc:
+        raise UpgradeError(
+            "phlo upgrade needs uv on PATH", hint="install uv: https://docs.astral.sh/uv/"
+        ) from exc
+    raise SystemExit(code)
+
+
+def _fail(exc: Exception, output_json: bool) -> None:
+    hint = getattr(exc, "hint", None)
+    if output_json:
+        click.echo(json_envelope(status="failed", errors=[str(exc), *([hint] if hint else [])]))
+        raise SystemExit(1)
+    raise click.ClickException(f"{exc}" + (f"\nNext: {hint}" if hint else ""))
+
+
+def _emit(data: dict[str, Any], status: str) -> None:
+    click.echo(json_envelope(data=data, status=status))
+
+
+@click.group("upgrade", cls=PhloGroup)
+@click.option(
+    _RELAUNCHED,
+    "relaunched",
+    is_flag=True,
+    hidden=True,
+    help="Internal: set when phlo upgrade re-runs itself as the target release.",
+)
+@click.pass_context
+def upgrade_group(ctx: click.Context, relaunched: bool = False) -> None:
+    """Upgrade this lakehouse to a newer Phlo release, with backup and rollback.
+
+    `plan` shows exactly what will change and changes nothing. `apply` backs the
+    lakehouse up, installs the new packages, updates generated service files,
+    restarts the stack, runs data migrations and checks every table, and
+    rolls all of it back if anything fails. `rollback` returns an applied
+    upgrade to where it started, from the same backup.
+    """
+    # Set when this process is already the isolated target release, so a
+    # mismatch is reported instead of relaunching again.
+    ctx.find_root().meta[_RELAUNCHED] = relaunched
+
+
+@upgrade_group.command("plan", cls=PhloCommand)
+@click.option("--to", "to_version", help="Release to upgrade to (default: the latest).")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
+def plan_cmd(to_version: str | None, output_json: bool = False) -> None:
+    """Review an upgrade without changing anything."""
+    from phlo.upgrade.engine import DriverMismatch, UpgradeError, plan_upgrade
+
+    try:
+        plan = plan_upgrade(_context(output_json), to=to_version)
+    except DriverMismatch as exc:
+        try:
+            _relaunch(exc.packages)
+        except UpgradeError as relaunch_exc:
+            _fail(relaunch_exc, output_json)
+        return
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+
+    if output_json:
+        _emit(plan.to_dict(), "planned" if not plan.blockers else "blocked")
+        return
+    click.echo(f"\nUpgrade {plan.token}: phlo {plan.from_version} -> {plan.to_version}\n")
+    click.echo("Packages:")
+    for name in sorted(set(plan.current) | set(plan.target)):
+        before, after = plan.current.get(name, "-"), plan.target.get(name, "-")
+        if before != after:
+            click.echo(f"  {name}: {before} -> {after}")
+    images = {name: pair for name, pair in plan.images.items() if pair[0] != pair[1]}
+    if images:
+        click.echo("Images:")
+        for name, (before, after) in images.items():
+            click.echo(f"  {name}: {before} -> {after}")
+    if plan.stack_changes:
+        click.echo("Generated files:")
+        for change in plan.stack_changes:
+            click.echo(f"  {change['state']}: {change['path']}")
+    click.echo(
+        "Services to restart: " + (", ".join(plan.running_services) or "none (stack is stopped)")
+    )
+    if plan.migrations:
+        click.echo("Data migrations checked after start: " + ", ".join(plan.migrations))
+    if plan.blockers:
+        click.echo("\nBlocked; resolve these and plan again:")
+        for blocker in plan.blockers:
+            click.echo(f"  - {blocker}")
+        raise SystemExit(1)
+    click.echo(
+        "\nApply takes a lakehouse backup first and rolls back automatically if anything fails."
+        f"\nApply with: phlo upgrade apply {plan.token}"
+    )
+
+
+@upgrade_group.command("apply", cls=PhloCommand)
+@click.argument("token", required=False)
+@click.option(
+    "--no-rollback",
+    is_flag=True,
+    help="On failure, leave the stack as it is for diagnosis instead of rolling back.",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
+@require_mutation_authorization("upgrade.apply")
+def apply_cmd(token: str | None, no_rollback: bool, output_json: bool = False) -> None:
+    """Apply a planned upgrade (default: the latest plan)."""
+    from phlo.upgrade.engine import DriverMismatch, UpgradeError, apply_upgrade, load_plan
+
+    ctx = _context(output_json)
+    try:
+        plan = load_plan(ctx.root, token)
+        journal = apply_upgrade(ctx, plan.token, rollback_on_failure=not no_rollback)
+    except DriverMismatch as exc:
+        try:
+            _relaunch(exc.packages)
+        except UpgradeError as relaunch_exc:
+            _fail(relaunch_exc, output_json)
+        return
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+    if output_json:
+        _emit(journal.to_dict(), "applied")
+        return
+    click.echo(
+        f"\nUpgraded to phlo {plan.to_version}. Backup {journal.backup_id} is kept."
+        f"\nTo go back: phlo upgrade rollback {plan.token} --confirm {plan.token}"
+    )
+
+
+@upgrade_group.command("rollback", cls=PhloCommand)
+@click.argument("token")
+@click.option(
+    "--confirm",
+    required=True,
+    help="The upgrade token again. Rollback discards data written since the upgrade began.",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
+@require_mutation_authorization("upgrade.rollback")
+def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
+    """Return an applied or failed upgrade to its starting point."""
+    from phlo.upgrade.engine import DriverMismatch, UpgradeError, load_plan, rollback_upgrade
+
+    ctx = _context(output_json)
+    try:
+        plan = load_plan(ctx.root, token)
+        journal = rollback_upgrade(ctx, plan.token, confirm=confirm)
+    except DriverMismatch as exc:
+        try:
+            _relaunch(exc.packages)
+        except UpgradeError as relaunch_exc:
+            _fail(relaunch_exc, output_json)
+        return
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+    if output_json:
+        _emit(journal.to_dict(), "rolled_back")
+        return
+    click.echo(f"\nRolled back to phlo {plan.from_version}.")
+
+
+@upgrade_group.command("status", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
+def status_cmd(output_json: bool = False) -> None:
+    """List planned, applied and rolled-back upgrades."""
+    from phlo.upgrade.engine import upgrade_history
+
+    history = upgrade_history(Path.cwd())
+    if output_json:
+        _emit({"upgrades": history}, "ok")
+        return
+    if not history:
+        click.echo("No upgrades planned.")
+        return
+    for item in history:
+        click.echo(
+            f"{item['token']}  phlo {item['from']} -> {item['to']}  {item['state']}"
+            f"  (planned {item['created_at']})"
+        )
