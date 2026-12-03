@@ -83,22 +83,12 @@ class PostgresNonceStore:
         yield resource
 
     def ensure_schema(self) -> None:
-        """Create the small durable nonce table when the receiver starts."""
+        """Bring the durable nonce table up to date when the receiver starts."""
+        from phlo.metadata_schema.core import SERVICE_TOKEN_NONCES
+        from phlo.metadata_schema.ledger import ensure_current
+
         with self._connection() as connection:
-            try:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        """
-                        CREATE TABLE IF NOT EXISTS phlo_service_token_nonces (
-                            nonce TEXT PRIMARY KEY,
-                            expires_at TIMESTAMPTZ NOT NULL
-                        )
-                        """
-                    )
-                connection.commit()
-            except Exception:
-                connection.rollback()
-                raise
+            ensure_current(connection, SERVICE_TOKEN_NONCES)
 
     def consume(self, nonce: str, *, expires_at: datetime) -> bool:
         """Atomically claim ``nonce`` for this token's remaining lifetime."""

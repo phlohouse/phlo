@@ -8,7 +8,6 @@ import hashlib
 import json
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Any, Iterator, Literal
 from uuid import uuid4
 
@@ -266,17 +265,17 @@ def _transaction() -> Iterator[Any]:
 
 
 def initialize_incidents() -> None:
-    """Apply the additive incident schema to the configured Phlo database."""
-    schema = Path(__file__).parent / "sql" / "001_incidents.sql"
-    with _transaction() as connection, connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(1123, 1)")
-        cursor.execute(schema.read_text(encoding="utf-8"))
-        cursor.execute(
-            schema.with_name("003_incident_query_parity.sql").read_text(encoding="utf-8")
-        )
-        cursor.execute(
-            schema.with_name("004_notification_read_state.sql").read_text(encoding="utf-8")
-        )
+    """Bring the API's tables in the configured Phlo database up to date.
+
+    Applies pending additive steps; refuses (``MigrationRequired``) when a step
+    that needs stopped writers is pending, so the API never serves an old shape.
+    """
+    from phlo.metadata_schema.ledger import ensure_current
+
+    from phlo_api.metadata_schema import API
+
+    with _transaction() as connection:
+        ensure_current(connection, API)
 
 
 def _actor(request: Request) -> str:

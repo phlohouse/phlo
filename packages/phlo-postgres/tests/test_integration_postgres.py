@@ -152,6 +152,7 @@ class TestPostgresConnectionMocked:
             patch("phlo_postgres.settings_store.get_postgres_settings", return_value=settings),
             patch("phlo_postgres.settings_store.ObservatorySettingsStorageConfig") as config,
             patch("psycopg2.connect", return_value=mock_conn) as mock_connect,
+            patch("phlo.metadata_schema.ledger.ensure_current", return_value=[]),
         ):
             config.return_value.observatory_settings_db_url = None
             store = PostgresSettingsStore()

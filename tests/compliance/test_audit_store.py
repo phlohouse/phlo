@@ -11,37 +11,32 @@ from phlo.compliance.audit import GENESIS_HASH, SealedAuditRecord
 from phlo.compliance.audit.store import PostgresAuditStore
 
 
-def test_postgres_audit_store_commits_schema_creation() -> None:
+def test_postgres_audit_store_brings_its_schema_component_up_to_date(monkeypatch) -> None:
+    from phlo.metadata_schema.core import COMPLIANCE_AUDIT
+
+    ensured = []
+    monkeypatch.setattr(
+        "phlo.metadata_schema.ledger.ensure_current",
+        lambda connection, component: ensured.append((connection, component)),
+    )
     conn = MagicMock()
-    cursor = MagicMock()
-    conn.cursor.return_value = cursor
 
     PostgresAuditStore(conn)
 
-    executed = [call.args[0] for call in cursor.execute.call_args_list]
-    assert len(executed) == 2
-    assert "CREATE TABLE IF NOT EXISTS compliance_audit_log" in executed[0]
-    assert "CREATE INDEX IF NOT EXISTS idx_compliance_audit_log_surface_seq" in executed[1]
-    conn.commit.assert_called_once()
-    cursor.close.assert_called_once()
+    assert ensured == [(conn, COMPLIANCE_AUDIT)]
 
 
-def test_postgres_audit_store_rolls_back_failed_schema_creation() -> None:
-    conn = MagicMock()
-    cursor = MagicMock()
-    conn.cursor.return_value = cursor
-    cursor.execute.side_effect = RuntimeError("ddl failed")
+def test_postgres_audit_store_propagates_schema_failures(monkeypatch) -> None:
+    def fail(connection, component):
+        raise RuntimeError("ddl failed")
 
+    monkeypatch.setattr("phlo.metadata_schema.ledger.ensure_current", fail)
     try:
-        PostgresAuditStore(conn)
+        PostgresAuditStore(MagicMock())
     except RuntimeError as exc:
         assert str(exc) == "ddl failed"
     else:
         raise AssertionError("Expected schema creation failure")
-
-    conn.rollback.assert_called_once()
-    cursor.close.assert_called_once()
-    conn.commit.assert_not_called()
 
 
 def test_postgres_audit_store_rolls_back_failed_append() -> None:

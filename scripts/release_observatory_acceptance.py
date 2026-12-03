@@ -1300,64 +1300,12 @@ prepare_api_runtime_directories(Path.cwd()/'.phlo', ['phlo-api'])
 print('{}')
 """,
     )
-    # Previous installations may never have used the incident/usage stores.
-    # Delegate their additive bootstrap to the same installed owners as API
-    # startup, with writers still stopped, before checking old constraints.
-    compose(
-        candidate,
-        "run",
-        "--rm",
-        "--no-deps",
-        "-T",
-        "phlo-api",
-        "python",
-        "-c",
-        "from phlo_api.incidents import initialize_incidents; "
-        "from phlo_api.usage import initialize_usage; "
-        "initialize_incidents(); initialize_usage()",
-        capture=True,
-    )
-    migration = subprocess.run(
-        golden.compose_command(
-            candidate,
-            "run",
-            "--rm",
-            "--no-deps",
-            "-T",
-            "phlo-api",
-            "python",
-            "-m",
-            "phlo_api.migrations",
-            "--check",
-            "--json",
-        ),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    state = json.loads(migration.stdout)
-    if migration.returncode == 1 and state == {
-        "migration": "004_configurable_environments",
-        "state": "required",
-    }:
-        # Archive restore and writer shutdown above are mandatory preconditions.
-        # The installed provider owns the transaction, constraints and validation.
-        compose(
-            candidate,
-            "run",
-            "--rm",
-            "--no-deps",
-            "-T",
-            "phlo-api",
-            "python",
-            "-m",
-            "phlo_api.migrations",
-            "--apply",
-            "--backup-confirmed",
-            "--json",
-            capture=True,
-        )
-        migration = subprocess.run(
+
+    # Writers are stopped and the database backup above is verified, so apply
+    # every pending metadata-schema step (offline ones included) through the
+    # installed owner, then require the candidate to report the schema current.
+    def metadata_schema(*flags: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
             golden.compose_command(
                 candidate,
                 "run",
@@ -1367,15 +1315,34 @@ print('{}')
                 "phlo-api",
                 "python",
                 "-m",
-                "phlo_api.migrations",
-                "--check",
+                "phlo.metadata_schema",
+                *flags,
                 "--json",
             ),
             capture_output=True,
             text=True,
             check=False,
         )
-    if migration.returncode or json.loads(migration.stdout)["state"] != "compatible":
+
+    migration = metadata_schema("--check")
+    if migration.returncode == 1:
+        compose(
+            candidate,
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "phlo-api",
+            "python",
+            "-m",
+            "phlo.metadata_schema",
+            "--apply",
+            "--backup-confirmed",
+            "--json",
+            capture=True,
+        )
+        migration = metadata_schema("--check")
+    if migration.returncode or json.loads(migration.stdout.splitlines()[-1])["state"] != "current":
         raise golden.CandidateError(
             "Provider schema migration required; retain verified backup and follow installed migration instructions"
         )

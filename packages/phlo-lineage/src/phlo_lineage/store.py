@@ -26,7 +26,6 @@ import json
 import os
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
 from threading import Lock
 from typing import Any
 from urllib.parse import quote_plus
@@ -221,45 +220,18 @@ class LineageStore:
         with self._schema_lock:
             if self._schema_initialized:
                 return
-            if not self._schema_exists():
-                self.setup_schema()
+            # Always go through the versioned steps: a database that already has
+            # the tables may still be missing later steps.
+            self.setup_schema()
             self._schema_initialized = True
-
-    def _schema_exists(self) -> bool:
-        """Check if the lineage schema tables exist.
-
-        Verifies the asset nodes, asset edges, column lineage, and row lineage
-        tables using PostgreSQL's to_regclass function. Returns True only when
-        all four exist. Connection errors are caught internally and result in False
-        rather than propagating.
-        """
-        try:
-            with closing(psycopg2.connect(self.connection_string)) as conn, conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        SELECT
-                            to_regclass('phlo.asset_lineage_nodes'),
-                            to_regclass('phlo.asset_lineage_edges'),
-                            to_regclass('phlo.column_lineage'),
-                            to_regclass('phlo.row_lineage')
-                        """
-                    )
-                    result = cur.fetchone()
-        except Exception:
-            return False
-        if result is None:
-            return False
-        return all(value is not None for value in result)
 
     def setup_schema(self) -> None:
         """Create the lineage schema and tables by executing SQL migrations.
 
-        Reads all .sql files from the package's sql/ directory (relative to this
-        module, i.e. {package_root}/sql/*.sql) and executes them in sorted order.
-        This supports incremental schema migrations through numbered migration files
-        (e.g., 001_initial.sql, 002_add_indexes.sql). Raises Exception if SQL
-        execution fails for any migration file. Typically called automatically by
+        Applies the pending steps of the ``phlo-lineage`` metadata-schema
+        component (``phlo_lineage.metadata_schema``), recording each in Phlo's
+        migration ledger. Raises when a step fails or the database was migrated
+        by a newer release. Typically called automatically by
         _ensure_schema(); manual invocation is useful for explicit schema management
         or when integrating with external migration systems.
 
@@ -267,17 +239,14 @@ class LineageStore:
             >>> store = LineageStore("postgresql://...")
             >>> store.setup_schema()  # Creates tables if they don't exist
         """
-        sql_dir = Path(__file__).parent / "sql"
-        sql_files = sorted(sql_dir.glob("*.sql"))
+        from phlo.metadata_schema.ledger import ensure_current
 
-        with closing(psycopg2.connect(self.connection_string)) as conn, conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT pg_advisory_xact_lock(hashtext('phlo.lineage.schema'))")
-                for sql_file in sql_files:
-                    cur.execute(sql_file.read_text(encoding="utf-8"))
-            conn.commit()
+        from phlo_lineage.metadata_schema import LINEAGE
 
-        logger.info("lineage_schema_setup_complete", migration_count=len(sql_files))
+        with closing(psycopg2.connect(self.connection_string)) as conn:
+            ensure_current(conn, LINEAGE)
+
+        logger.info("lineage_schema_setup_complete", schema_version=LINEAGE.head)
 
     def record_row(
         self,

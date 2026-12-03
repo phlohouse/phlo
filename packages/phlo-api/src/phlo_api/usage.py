@@ -11,7 +11,6 @@ import re
 import struct
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any, Iterator, Literal
 
 import psycopg2
@@ -167,12 +166,10 @@ def _transaction() -> Iterator[Any]:
 
 
 def initialize_usage() -> None:
-    """Apply the idempotent query-usage schema to the configured Phlo database."""
-    with _transaction() as connection, connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(1123, 1)")
-        cursor.execute(
-            (Path(__file__).parent / "sql" / "002_query_usage.sql").read_text(encoding="utf-8")
-        )
+    """Bring the query-usage tables up to date; they are part of the API's schema."""
+    from phlo_api.incidents import initialize_incidents
+
+    initialize_incidents()
 
 
 def _completed_event(
