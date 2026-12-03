@@ -87,7 +87,7 @@ Apply runs the commands in one-off containers of `service` (`compose run --rm --
 
 ### Data moved onto volumes
 
-A release that moves a service's data from inside its container onto a named volume registers a `DataAdoption` under the `phlo.upgrade_adoptions` entry point. Before apply takes the old stack down, it stops that service, copies `path` out of the existing container into the new Compose volume, and keeps owners and modes. It changes nothing once the volume exists, when the service has no container, or when the container already mounts that path.
+A release that moves a service's data from inside its container onto a named volume registers a `DataAdoption` under the `phlo.upgrade_adoptions` entry point. Before apply takes the old stack down, it stops that service, copies `path` out of the existing container into the new Compose volume, and keeps owners and modes. It finds the container whether it is running or stopped, and copies the path even when an anonymous volume or bind mount holds it. It changes nothing once the volume exists or when the service has no container. A copy that fails or times out removes the half-filled volume, so the next attempt starts again.
 
 ```python
 from phlo.upgrade.migrations import DataAdoption

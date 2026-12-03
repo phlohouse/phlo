@@ -658,51 +658,46 @@ def test_a_project_named_like_a_phlo_package_is_not_upgraded(tmp_path) -> None:
 class _AdoptBackend:
     name = "docker"
 
-    def __init__(self, containers: list[tuple[str, str]]) -> None:
-        self.containers = containers
 
-    def list_project_containers(self, _project: str):
-        from phlo.infrastructure.container_backend import ContainerInfo
-
-        return [
-            ContainerInfo(service=service, name=name, state="running", labels={}, ports="")
-            for service, name in self.containers
-        ]
-
-
-def _adopt_stack(project, monkeypatch, *, volume_exists, containers, mounts):
+def _adopt_stack(project, monkeypatch, *, volume_exists, containers):
+    """``containers`` maps a service to its container, running or stopped."""
     calls: list[tuple[str, ...]] = []
 
     def run(argv, cwd=None, timeout=None):
         calls.append(tuple(argv))
         if argv[1:3] == ["volume", "inspect"]:
             return CommandResult(0 if volume_exists else 1, "", "")
+        if argv[1] == "ps":
+            assert "--all" in argv
+            service = next(
+                arg.rsplit("=", 1)[1]
+                for arg in argv
+                if arg.startswith("label=com.docker.compose.service=")
+            )
+            name = containers.get(service)
+            return CommandResult(0, f"{name}\n" if name else "", "")
         if argv[1] == "inspect" and argv[-1] == "lake-postgres-1":
             return CommandResult(0, "postgres:18\n", "")
         if argv[1] == "inspect":
-            return CommandResult(0, f"{json.dumps(mounts)}|catalog:1\n", "")
+            return CommandResult(0, "catalog:1\n", "")
         return CommandResult(0, "", "")
 
     stack = engine.ComposeStack(project, run)
-    monkeypatch.setattr(stack, "_backend", lambda: _AdoptBackend(containers))
+    monkeypatch.setattr(stack, "_backend", lambda: _AdoptBackend())
     monkeypatch.setattr(stack, "_project_name", lambda: "lake")
     return stack, calls
 
 
 @pytest.mark.parametrize(
-    ("volume_exists", "containers", "mounts"),
-    [
-        (True, [("catalog-db", "lake-catalog-db-1")], []),
-        (False, [], []),
-        (False, [("catalog-db", "lake-catalog-db-1")], [{"Destination": "/var/lib/catalog"}]),
-    ],
-    ids=["volume-exists", "no-container", "already-mounted"],
+    ("volume_exists", "containers"),
+    [(True, {"catalog-db": "lake-catalog-db-1"}), (False, {})],
+    ids=["volume-exists", "no-container"],
 )
 def test_adoption_changes_nothing_when_there_is_nothing_to_move(
-    project, monkeypatch, volume_exists, containers, mounts
+    project, monkeypatch, volume_exists, containers
 ) -> None:
     stack, calls = _adopt_stack(
-        project, monkeypatch, volume_exists=volume_exists, containers=containers, mounts=mounts
+        project, monkeypatch, volume_exists=volume_exists, containers=containers
     )
     assert stack.adopt(ADOPTIONS[0]) is False
     assert not any(
@@ -710,25 +705,38 @@ def test_adoption_changes_nothing_when_there_is_nothing_to_move(
     )
 
 
-def test_adoption_copies_the_stopped_container_into_a_compose_volume(project, monkeypatch) -> None:
+class _Source:
+    """A ``docker cp`` process that streams an archive and exits 0."""
+
+    started: list[list[str]] = []
+
+    def __init__(self, argv, **_kwargs) -> None:
+        self.stdout = io.BytesIO(b"archive")
+        self.stderr = io.BytesIO(b"")
+        self.killed = False
+        _Source.started.append(list(argv))
+
+    def wait(self, timeout=None) -> int:
+        return 0
+
+    def poll(self):
+        return None
+
+    def kill(self) -> None:
+        self.killed = True
+
+
+def test_adoption_copies_the_container_into_a_compose_volume(project, monkeypatch) -> None:
+    # The container may be stopped, and may hold the path on an anonymous
+    # volume: either way its data is copied, as only a ps --all lookup finds it.
     stack, calls = _adopt_stack(
         project,
         monkeypatch,
         volume_exists=False,
-        containers=[("catalog-db", "lake-db-1"), ("postgres", "lake-postgres-1")],
-        mounts=[],
+        containers={"catalog-db": "lake-db-1", "postgres": "lake-postgres-1"},
     )
     piped: list[list[str]] = []
-
-    class _Source:
-        stdout = io.BytesIO(b"archive")
-        stderr = io.BytesIO(b"")
-
-        def __init__(self, argv, **_kwargs) -> None:
-            piped.append(list(argv))
-
-        def wait(self, timeout=None) -> int:
-            return 0
+    _Source.started = piped
 
     def target(argv, **kwargs):
         piped.append(list(argv))
@@ -747,3 +755,27 @@ def test_adoption_copies_the_stopped_container_into_a_compose_volume(project, mo
     assert "lake_catalog-data:/volume" in piped[1]
     # The helper image is the stack's PostgreSQL image, which has tar.
     assert "postgres:18" in piped[1]
+    assert ("docker", "volume", "rm", "lake_catalog-data") not in calls
+
+
+def test_adoption_removes_the_volume_when_the_copy_times_out(project, monkeypatch) -> None:
+    stack, calls = _adopt_stack(
+        project, monkeypatch, volume_exists=False, containers={"catalog-db": "lake-db-1"}
+    )
+    sources: list[_Source] = []
+
+    def start(argv, **kwargs):
+        source = _Source(argv)
+        sources.append(source)
+        return source
+
+    def target(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, 3600)
+
+    monkeypatch.setattr(engine.subprocess, "Popen", start)
+    monkeypatch.setattr(engine.subprocess, "run", target)
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        stack.adopt(ADOPTIONS[0])
+    assert ("docker", "volume", "rm", "lake_catalog-data") in calls
+    assert sources[0].killed
