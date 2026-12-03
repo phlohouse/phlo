@@ -33,7 +33,7 @@ from phlo.infrastructure.container_backend import (
     project_container_host_identity,
     select_project_container_backend,
 )
-from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES
+from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
 from phlo.operations.api_runtime import (
     pending_directories,
     plan_api_runtime,
@@ -81,7 +81,8 @@ def _development_activation(
             name not in owned or file_digest(root, name) != owned[name] for name in names
         ):
             raise ValueError("Existing or edited authentication requires manual review")
-        if config["authentication"] == _DEV_AUTHENTICATION:
+        if config["authentication"] == _DEV_AUTHENTICATION and not is_no_auth(config):
+            # Earlier releases had no sign-in to choose; `--no-auth` stacks keep theirs.
             return _replace_development_identity(root, config)
         return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
     return {

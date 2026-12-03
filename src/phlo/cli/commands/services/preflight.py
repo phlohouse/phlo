@@ -33,6 +33,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_SERVICES,
+    NO_AUTH_AUTHENTICATION,
     is_local_sign_in,
     local_access_token,
     local_subject,
@@ -202,8 +203,10 @@ def _observatory_dev_preflight(
     checks.append(
         {
             "reason_code": "provider_missing",
-            "passed": is_local_sign_in(project) and _uses_local_sign_in_gateway(compose),
-            "message": "Set up local sign-in with phlo services init --observatory-dev.",
+            "passed": (is_local_sign_in(project) and _uses_local_sign_in_gateway(compose))
+            or project.get("authentication") == NO_AUTH_AUTHENTICATION,
+            "message": "Set up local sign-in with phlo services init --observatory-dev "
+            "(or --no-auth for no sign-in).",
         }
     )
     loader = RBACConfigLoader(phlo_dir)
@@ -287,6 +290,10 @@ def prepare_observatory_start(
         or (
             authentication.get("provider") == "static"
             and (authentication.get("static") or {}).get("dev_mode") is True
+            # A --no-auth stack outside development is reached through its
+            # own ingress, not the loopback onboarding.
+            and _resolve_environment(Path.cwd() / ".phlo", False)
+            in {"dev", "development", "local", "test"}
         )
     ) and configured_observatory
     if not (opt_in or persisted):

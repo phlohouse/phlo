@@ -641,3 +641,25 @@ def test_upgrade_moves_a_no_login_development_stack_to_the_local_sign_in(tmp_pat
     # The UIs are published by the gateway only.
     assert "ports" not in compose["services"]["observatory"]
     assert all(change.state == "unchanged" for change in _review(tmp_path).files)
+
+
+def test_upgrade_keeps_a_no_auth_stack_without_sign_in(tmp_path, monkeypatch):
+    """Verify `phlo services init --no-auth` stays without sign-in across upgrades."""
+    from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
+
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--no-auth"])
+    assert result.exit_code == 0, result.output
+    config_file = tmp_path / "phlo.yaml"
+    before = config_file.read_text()
+
+    plan = _review(tmp_path)
+    assert all(change.path != "phlo.yaml" or change.state == "unchanged" for change in plan.files)
+    result = _apply(tmp_path, plan)
+    assert result.exit_code == 0, result.output
+
+    assert config_file.read_text() == before
+    assert is_no_auth(yaml.safe_load(before))
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    assert not set(LOCAL_SIGN_IN_SERVICES) & set(compose["services"])
+    assert compose["services"]["observatory"]["ports"]

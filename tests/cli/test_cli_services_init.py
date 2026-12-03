@@ -1825,6 +1825,55 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     assert checked.exit_code == 0, checked.output
 
 
+def test_no_auth_runs_the_local_stack_without_sign_in(tmp_path, monkeypatch):
+    from phlo.capabilities.authentication import StaticAuthenticationProvider
+    from phlo.cli.commands.services.init import init_cmd
+    from phlo.cli.commands.services.preflight import preflight_cmd
+    from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
+
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev"])
+    assert result.exit_code == 0, result.output
+    assert "without sign-in as dev_user" in result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert is_no_auth(config)
+    assert config["authentication"] == {
+        "provider": "static",
+        "static": {"enabled": True, "dev_mode": True},
+    }
+    api_environment = config["services"]["phlo-api"]["environment"]
+    assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "static"
+    assert api_environment["PHLO_AUTH_DEV_MODE"] == "true"
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    for name in LOCAL_SIGN_IN_SERVICES:
+        assert config["services"][name]["enabled"] is False
+        assert name not in compose["services"]
+    for service in ("phlo-api", "observatory"):
+        ports = compose["services"][service]["ports"]
+        assert ports and all(str(port).startswith("127.0.0.1:") for port in ports)
+    roles = yaml.safe_load((tmp_path / ".phlo/authorization/roles.yaml").read_text())
+    assert roles["subjects"]["users"] == {"dev_user": ["admin"]}
+    assert StaticAuthenticationProvider  # the API's no-login provider still exists
+    checked = CliRunner().invoke(preflight_cmd, ["--observatory-dev", "--json"])
+    assert checked.exit_code == 0, checked.output
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--observatory-dev"],
+        ["--no-observatory-dev"],
+    ],
+)
+def test_no_auth_refuses_conflicting_options(tmp_path, monkeypatch, flags):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev", *flags])
+    assert result.exit_code != 0
+    assert not (tmp_path / "phlo.yaml").exists()
+
+
 @pytest.mark.parametrize("flag", ["--production", "--publish-all-interfaces"])
 def test_observatory_dev_rejects_exposed_profiles_before_writing(tmp_path, monkeypatch, flag):
     from phlo.cli.commands.services.init import init_cmd
@@ -2000,3 +2049,22 @@ def test_adding_a_service_keeps_the_local_sign_in(tmp_path, monkeypatch):
     # pgweb's UI joins the others behind sign-in.
     assert "ports" not in services["pgweb"]
     assert any(":8081" in item for item in services["gateway"]["command"])
+
+
+@pytest.mark.parametrize("flags", [["--production"], ["--publish-all-interfaces"]])
+def test_no_auth_is_the_operators_choice_outside_loopback_development(
+    tmp_path, monkeypatch, flags
+):
+    from phlo.cli.commands.services.init import init_cmd
+    from phlo.infrastructure.sign_in import is_no_auth
+
+    (tmp_path / "phlo.yaml").write_text(
+        "name: lake\nenv:\n  POSTGRES_USER: lakehouse\n  MINIO_ROOT_USER: object-admin\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev", *flags])
+    assert result.exit_code == 0, result.output
+    assert "Anyone who can reach" in result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert is_no_auth(config)
+    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]

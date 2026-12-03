@@ -781,21 +781,16 @@ class TestAuthenticationProviderRegistration:
             assert len(providers) == 0
 
     @pytest.mark.parametrize("environment", ["prod", "production", "staging", "regulated"])
-    def test_production_deployment_disables_dev_admin(self, monkeypatch, environment):
+    @pytest.mark.parametrize("regulated", ["false", "true"])
+    def test_no_login_dev_admin_is_the_operators_choice_anywhere(
+        self, monkeypatch, environment, regulated
+    ):
+        """`phlo services init --no-auth` works wherever the operator asks for it."""
         monkeypatch.setenv("PHLO_ENVIRONMENT", environment)
-        monkeypatch.setenv("PHLO_REGULATED", "false")
+        monkeypatch.setenv("PHLO_REGULATED", regulated)
         monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "true")
         register_default_capability_providers()
-        assert get_capability_registry().list("authentication_provider") == []
-
-    def test_regulated_mode_disables_dev_admin(self, monkeypatch):
-        """Regulated mode cannot silently activate the anonymous dev principal."""
-        monkeypatch.setenv("PHLO_REGULATED", "true")
-        monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "true")
-
-        register_default_capability_providers()
-
-        assert get_capability_registry().list("authentication_provider") == []
+        assert len(get_capability_registry().list("authentication_provider")) == 1
 
     def test_register_proxy_provider_loads_shared_secret_from_environment(self):
         """Test proxy shared secret is wired through environment config."""

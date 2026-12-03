@@ -24,6 +24,9 @@ LOCAL_SIGN_IN_EMAIL = "admin@phlo.localhost"
 # The Dex user ID of the generated account and the connector it signs in with.
 LOCAL_USER_ID = "local-admin"
 _LOCAL_CONNECTOR = "local"
+# `phlo services init --no-auth`: no sign-in, every loopback request is this user.
+NO_AUTH_USER = "dev_user"
+NO_AUTH_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
 
 
 def _protobuf_string(field: int, value: str) -> bytes:
@@ -53,6 +56,17 @@ def is_local_sign_in(project: Mapping[str, Any]) -> bool:
         and authentication.get("provider") == "jwt"
         and isinstance(dex, Mapping)
         and dex.get("enabled") is True
+    )
+
+
+def is_no_auth(project: Mapping[str, Any]) -> bool:
+    """Return whether phlo.yaml runs the local stack without sign-in (``--no-auth``)."""
+    services = project.get("services") or {}
+    dex = services.get("dex") if isinstance(services, Mapping) else None
+    return (
+        project.get("authentication") == NO_AUTH_AUTHENTICATION
+        and isinstance(dex, Mapping)
+        and dex.get("enabled") is False
     )
 
 

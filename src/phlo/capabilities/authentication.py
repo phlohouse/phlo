@@ -829,24 +829,16 @@ def _load_static_config() -> tuple[dict[str, dict[str, Any]], bool]:
 
     from phlo.security.mode import is_regulated
 
-    regulated = is_regulated()
     if dev_mode:
+        # `phlo services init --no-auth` is the operator's choice in any
+        # environment; say loudly what it means.
         environment = get_process_settings().get("PHLO_ENVIRONMENT", "dev").lower()
-        if regulated or environment not in {"dev", "development", "local", "test"}:
-            logger.error(
-                "auth_dev_mode_blocked",
-                reason=(
-                    "PHLO_AUTH_DEV_MODE is disabled in regulated mode"
-                    if regulated
-                    else "PHLO_AUTH_DEV_MODE requires a development PHLO_ENVIRONMENT"
-                ),
-            )
-            dev_mode = False
-        else:
-            logger.warning(
-                "auth_dev_mode_active",
-                reason="All requests authenticate as dev_user with admin privileges",
-            )
+        logger.warning(
+            "auth_dev_mode_active",
+            reason="All requests authenticate as dev_user with admin privileges",
+            environment=environment,
+            regulated=is_regulated(),
+        )
 
     users_json = get_process_settings().phlo_auth_static_users
     if users_json:
