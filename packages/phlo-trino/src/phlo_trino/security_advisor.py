@@ -48,12 +48,10 @@ class TrinoSecurityAdvisor:
                     source=_SOURCE,
                 )
             )
-        if (context.env.get("TRINO_HTTPS_ENABLED") or "").strip().lower() in {
-            "true",
-            "1",
-            "yes",
-            "on",
-        }:
+        on = {"true", "1", "yes", "on"}
+        if (context.env.get("TRINO_HTTPS_ENABLED") or "").strip().lower() in on or (
+            context.env.get("PHLO_TLS_ENABLED") or ""
+        ).strip().lower() in on:
             results.append(ok("trino.https", "Trino serves HTTPS.", source=_SOURCE))
         else:
             results.append(
@@ -61,7 +59,8 @@ class TrinoSecurityAdvisor:
                     "trino.https",
                     AdvisorState.INFO,
                     "Trino serves plain HTTP.",
-                    "Set TRINO_HTTPS_ENABLED: 'true' and TRINO_HTTPS_KEYSTORE_PATH under env: in phlo.yaml.",
+                    "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml), or set "
+                    "TRINO_HTTPS_ENABLED: 'true' and TRINO_HTTPS_KEYSTORE_PATH under env: in phlo.yaml.",
                     source=_SOURCE,
                 )
             )
@@ -80,7 +79,15 @@ def _guardrails_check(context: AdvisorContext) -> AdvisorCheck:
             "Fix the trino.guardrails block in phlo.yaml, then run phlo services init.",
             source=_SOURCE,
         )
-    if configured is not None:
+    limited = configured is not None and any(
+        (
+            configured.query_max_run_time,
+            configured.query_max_memory,
+            configured.query_max_memory_per_node,
+            configured.resource_groups,
+        )
+    )
+    if limited:
         return ok(
             "trino.query_guardrails", "Trino query guardrails are configured.", source=_SOURCE
         )

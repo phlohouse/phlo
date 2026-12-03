@@ -74,6 +74,7 @@ class NessieTableScanner:
             url=url,
             params=params,
             timeout=self.timeout_seconds,
+            verify=get_settings().nessie_verify(),
         )
         response.raise_for_status()
         return response.json() if response.text else {}

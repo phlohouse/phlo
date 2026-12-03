@@ -58,7 +58,7 @@ def _catalog(root: Path, identity: str) -> tuple[str, Path]:
 
 def connection(root: Path) -> dict[str, str]:
     settings = get_settings(root)
-    return {"endpoint": f"http://{settings.trino_host}:{settings.trino_port}", "user": "phlo"}
+    return {"endpoint": settings.trino_endpoint(), "user": "phlo"}
 
 
 def _connect(root: Path, catalog: str = "system"):
@@ -68,6 +68,7 @@ def _connect(root: Path, catalog: str = "system"):
         port=settings.trino_port,
         user="phlo",
         catalog=catalog,
+        **settings.trino_connect_args(),
         request_timeout=30,
         session_properties={"query_max_run_time": "20s", "query_max_planning_time": "5s"},
     )

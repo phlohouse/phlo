@@ -21,7 +21,9 @@ POLICY = {
 def _no_enforcers(monkeypatch: pytest.MonkeyPatch, enforcers: list | None = None) -> None:
     registry = SimpleNamespace(list=lambda family: enforcers or [])
     monkeypatch.setattr("phlo.application.access_policies.discover_capabilities", lambda: None)
-    monkeypatch.setattr("phlo.application.access_policies.get_capability_registry", lambda: registry)
+    monkeypatch.setattr(
+        "phlo.application.access_policies.get_capability_registry", lambda: registry
+    )
 
 
 def test_absent_key_is_the_default_and_needs_no_enforcer(monkeypatch: pytest.MonkeyPatch) -> None:

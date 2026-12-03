@@ -67,6 +67,14 @@ def generate_trino_files(project_config: Mapping[str, Any]) -> dict[str, str | N
     }
 
 
+def generate_trino_preview_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
+    """Preview files the opt-in guardrail limits and access policies render."""
+    return {
+        **guardrails.generate_preview_files(project_config),
+        **access_control.generate_preview_files(project_config),
+    }
+
+
 TrinoServicePlugin = service_plugin_class(
     "TrinoServicePlugin",
     name="trino",
@@ -86,7 +94,7 @@ TrinoPreviewServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["core", "query"],
     service_definition_file="preview-service.yaml",
-    file_generator=access_control.generate_preview_files,
+    file_generator=generate_trino_preview_files,
 )
 
 

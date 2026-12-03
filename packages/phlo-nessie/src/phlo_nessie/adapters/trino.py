@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 
+from phlo.config.tls import http_scheme
 from phlo.plugins.base import CatalogPlugin, PluginMetadata
 
 
@@ -26,7 +27,7 @@ def _nessie_iceberg_rest_uri() -> str:
     """Build the Nessie Iceberg REST URI from NESSIE_HOST and NESSIE_PORT."""
     host = os.environ.get("NESSIE_HOST", "nessie")
     port = os.environ.get("NESSIE_PORT", "19120")
-    return f"http://{host}:{port}/iceberg"
+    return f"{http_scheme()}://{host}:{port}/iceberg"
 
 
 def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, str]:
@@ -41,7 +42,7 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         'rest'
 
     """
-    minio_endpoint = os.environ.get("S3_ENDPOINT", "http://minio:9000")
+    minio_endpoint = os.environ.get("S3_ENDPOINT", f"{http_scheme()}://minio:9000")
     s3_region = os.environ.get("AWS_REGION", "us-east-1")
 
     props: dict[str, str] = {

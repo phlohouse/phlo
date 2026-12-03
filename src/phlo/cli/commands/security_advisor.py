@@ -369,6 +369,50 @@ def _check_regulated_blocked_services(ctx: AdvisorContext) -> AdvisorCheck:
     )
 
 
+def _check_internal_tls(ctx: AdvisorContext) -> AdvisorCheck:
+    from phlo.cli.infrastructure.tls_certs import EXPIRY_WARNING_DAYS, certificate_expiries
+    from phlo.config.tls import project_tls_enabled, tls_enabled
+
+    check_id = "tls.internal"
+    if not (project_tls_enabled(ctx.project) or tls_enabled(ctx.env)):
+        return finding(
+            check_id,
+            AdvisorState.INFO,
+            "Traffic between the stack's services is not encrypted (internal TLS is off).",
+            "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml).",
+        )
+    expiries = certificate_expiries(ctx.phlo_dir / "certs")
+    if not expiries:
+        return finding(
+            check_id,
+            AdvisorState.WARN,
+            "Internal TLS is on but no certificates were found in .phlo/certs.",
+            "Run `phlo services init --tls --force` to generate them.",
+        )
+    soon = sorted(
+        (e for e in expiries if e.days_left < EXPIRY_WARNING_DAYS), key=lambda e: e.days_left
+    )
+    if soon:
+        listed = ", ".join(
+            f"{e.name} ({'expired' if e.days_left < 0 else f'{e.days_left} days left'})"
+            for e in soon
+        )
+        return finding(
+            check_id,
+            AdvisorState.WARN,
+            f"TLS certificates expire within {EXPIRY_WARNING_DAYS} days: {listed}.",
+            "Run `phlo services init --tls --force` to reissue the leaf certificates "
+            "(the CA is kept; delete .phlo/certs/ca.* first to replace an expiring CA).",
+            details={"expiring": {e.name: e.days_left for e in soon}},
+        )
+    nearest = min(expiries, key=lambda e: e.days_left)
+    return ok(
+        check_id,
+        f"Internal TLS is on; the nearest certificate expiry is {nearest.name} "
+        f"in {nearest.days_left} days.",
+    )
+
+
 CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
     _check_ports,
     _check_sign_in,
@@ -379,6 +423,7 @@ CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
     _check_dev_sign_in,
     _check_default_passwords,
     _check_regulated_blocked_services,
+    _check_internal_tls,
     _check_backup_remote,
     _check_access_policies,
 )
