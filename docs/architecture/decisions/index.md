@@ -85,3 +85,4 @@ follow once a decision is accepted.
 | [0077](0077-source-schema-change-policy.md) | ADR 0077: Per-source schema-change policy on DLT ingestion | Accepted |
 | [0078](0078-backup-s3-destination.md) | ADR 0078: Optional S3 destination for backup sets, with encryption and object lock | Accepted |
 | [0079](0079-trino-query-audit-log.md) | ADR 0079: Opt-in Trino query audit log through the HTTP event listener | Accepted |
+| [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |

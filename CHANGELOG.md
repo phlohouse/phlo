@@ -1,6 +1,10 @@
 ## [Unreleased]
 
+### Changed
+- phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
+
 ### Added
+- phlo: add opt-in internal TLS (`phlo services init --tls` or `tls: {enabled: true}` in `phlo.yaml`): a local CA and per-service certificates in `.phlo/certs`, PostgreSQL, MinIO, Nessie and Trino served over TLS, and the stack's clients verifying them; `phlo doctor --security` reports TLS off and certificates expiring within 30 days
 - phlo-trino: add an opt-in query audit log: `trino.audit_log` in `phlo.yaml` records who ran which SQL on Trino and on the preview Trino (time, duration, rows, bytes, success or error) through Trino's HTTP event listener into `.phlo/audit/trino`, with optional `retention_days`; read it with `phlo audit queries --user --since --status --limit`. Off by default; a project without the key renders unchanged, and `phlo doctor --security` reports `trino.query_audit_log`
 - phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key

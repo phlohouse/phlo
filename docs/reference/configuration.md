@@ -29,6 +29,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
 | `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
 | `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
+| `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 
 ### NotebooksConfig
 
@@ -54,6 +55,12 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `object_lock` | `{mode, days} \| None` | `None` | Retention on every object and, for a bucket Phlo creates, its default retention: `mode` is `governance` (default) or `compliance`, `days` is 1 to 36500. |
 
 Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and `BACKUP_REMOTE_SECRET_KEY` (or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`) in the environment or `.phlo/secrets/.env`, or point `BACKUP_REMOTE_ACCESS_KEY_FILE` and `BACKUP_REMOTE_SECRET_KEY_FILE` at files that hold them.
+
+### TlsConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | `bool` | `false` | Generate a local CA and per-service certificates in `.phlo/certs` and serve PostgreSQL, MinIO, Nessie and Trino over TLS with the stack's clients verifying them. `phlo services init --tls` sets it. See [Secure the stack](../guides/secure-the-stack.md#encrypt-traffic-inside-the-stack). |
 
 ### InfrastructureConfig
 
