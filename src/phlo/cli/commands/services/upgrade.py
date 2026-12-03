@@ -152,7 +152,7 @@ def _candidate(
     configured_env = _get_env_overrides(config)
     derived_env = apply_preview_defaults(
         services,
-        apply_action_defaults(services, apply_notebook_defaults(services, configured_env)),
+        apply_action_defaults(services, apply_notebook_defaults(services, configured_env, config)),
         config.get("environments"),
     )
     env = {**os.environ, **derived_env}
