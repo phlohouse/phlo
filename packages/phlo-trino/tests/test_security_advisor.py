@@ -88,3 +88,10 @@ def test_invalid_query_guardrails_warn() -> None:
 
     assert check.state is AdvisorState.WARN
     assert "query_max_run_time" in check.message
+
+
+def test_preview_only_guardrails_do_not_count_for_the_main_trino() -> None:
+    check = _guardrails({"trino": {"guardrails": {"preview": {"query_max_run_time": "60s"}}}})
+
+    assert check.state is AdvisorState.INFO
+    assert "trino.guardrails" in (check.fix or "")

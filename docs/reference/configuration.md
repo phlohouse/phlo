@@ -232,6 +232,9 @@ trino:
       pipelines: {soft_memory_limit: 70%, hard_concurrency_limit: 4}
       interactive: {soft_memory_limit: 30%, hard_concurrency_limit: 2, max_queued: 20}
     pipeline_users: [phlo-dagster, dagster]   # optional; this is the default
+    preview:                         # optional: the read-only preview Trino (see below)
+      query_max_run_time: 60s
+      query_max_memory: 512MB
 ```
 
 | Key | Meaning |
@@ -244,7 +247,8 @@ trino:
 
 With `resource_groups`, Phlo writes `trino/resource-groups.properties` and `trino/resource-groups.json` (Trino's file-based resource group manager) next to `config.properties`. Sessions whose Trino user is in `pipeline_users` run in `global.pipelines`: Dagster connects as `phlo-dagster`, and the Python resource and generated dbt profiles default to `dagster`, so both names are listed. Every other session runs in `global.interactive`: the Observatory API's own Trino connection (`phlo-api`), Superset and the Trino CLI. If you configure only one group, the other traffic runs in an unlimited `global.default` group. Remove the key and run `phlo services init` again to delete the generated group files.
 
-Observatory's Query page and notebook SQL cells do not use this Trino. They run on the separate read-only `trino-preview` server, which keeps its own fixed run-time, memory and concurrency limits, and guardrails do not change it.
+Observatory's Query page and notebook SQL cells do not use this Trino. They run on the separate read-only `trino-preview` server, which keeps its own run-time (`20s`), scan, memory and concurrency limits. The top-level limits above do not change it. To change its limits, set `preview.query_max_run_time` (a Trino duration, replacing the `20s` default) and/or `preview.query_max_memory` (adds `query.max-memory`) in the same block. Without a `preview` key its configuration is exactly the bundled one. Cells run longer than the limit fail with `EXCEEDED_TIME_LIMIT`, so raise it together with the notebook cell timeout when you need longer notebook queries.
+
 
 Invalid values stop `phlo services init` with the key and the reason, for example ``trino.guardrails.query_max_run_time: '30 minutes' is not a Trino duration``. Replacing `trino/config.properties` through `services.trino.files` replaces the generated limits too, and Phlo logs a warning. `phlo doctor --security` reports `trino.query_guardrails` at `info` level while the block is missing.
 

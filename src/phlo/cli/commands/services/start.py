@@ -711,6 +711,14 @@ def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
 _ALLOW_UNREADY_PRODUCTION_ENV = "PHLO_ALLOW_UNREADY_PRODUCTION"
 
 
+def _apply_compose_layers_opt_out(flag: bool) -> None:
+    """Make ``--allow-compose-layers`` visible to every Compose call of this run."""
+    if flag:
+        from phlo.infrastructure.container_backend import ALLOW_COMPOSE_LAYERS_ENV
+
+        os.environ[ALLOW_COMPOSE_LAYERS_ENV] = "true"
+
+
 def _unready_production_allowed(plan: StartPreflightPlan, flag: bool) -> bool:
     """Return whether the user explicitly chose to start production with failed checks."""
     if flag:
@@ -820,6 +828,15 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         "reported as a warning (also PHLO_ALLOW_UNREADY_PRODUCTION=true)."
     ),
 )
+@click.option(
+    "--allow-compose-layers",
+    is_flag=True,
+    help=(
+        "In production, use Compose override layers (overrides/compose.yaml) instead of "
+        "refusing them; warns that readiness checks do not see them "
+        "(also PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true)."
+    ),
+)
 @require_mutation_authorization("services.start")
 def start_cmd(
     detach: bool,
@@ -830,6 +847,7 @@ def start_cmd(
     backend_name: str | None,
     observatory_dev: bool = False,
     allow_unready_production: bool = False,
+    allow_compose_layers: bool = False,
 ):
     """Start Phlo infrastructure services.
 
@@ -841,6 +859,8 @@ def start_cmd(
         phlo services start --native
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start
+
+    _apply_compose_layers_opt_out(allow_compose_layers)
 
     # A previous observation is not evidence about this startup attempt.
     (Path.cwd() / ".phlo" / "observatory-ready.json").unlink(missing_ok=True)

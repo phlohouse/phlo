@@ -2045,6 +2045,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
 | `observatory_dev` | option | `--observatory-dev` | `boolean` | false | `false` | flag |
 | `allow_unready_production` | option | `--allow-unready-production` | `boolean` | false | `false` | flag |
+| `allow_compose_layers` | option | `--allow-compose-layers` | `boolean` | false | `false` | flag |
 
 ## `phlo services status`
 
