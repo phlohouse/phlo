@@ -521,6 +521,64 @@ class NotebooksConfig(BaseModel):
     )
 
 
+class BackupEncryptionConfig(BaseModel):
+    """Server-side encryption requested for every uploaded backup object."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["sse-s3", "sse-kms"] = Field(
+        description="'sse-s3': keys managed by the object store. 'sse-kms': a named KMS key."
+    )
+    key_id: str | None = Field(default=None, min_length=1, description="KMS key id for sse-kms.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_bare_mode(cls, value: Any) -> Any:
+        """Allow ``encryption: sse-s3`` as shorthand for ``encryption: {mode: sse-s3}``."""
+        return {"mode": value} if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def require_key_for_kms(self) -> BackupEncryptionConfig:
+        if self.mode == "sse-kms" and not self.key_id:
+            raise ValueError("backup.remote.encryption sse-kms needs a key_id")
+        if self.mode == "sse-s3" and self.key_id:
+            raise ValueError("backup.remote.encryption key_id applies only to sse-kms")
+        return self
+
+
+class BackupObjectLockConfig(BaseModel):
+    """Object-lock retention applied to every uploaded backup object."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["governance", "compliance"] = "governance"
+    days: int = Field(ge=1, le=36500, description="Retention in days from upload.")
+
+
+class BackupRemoteConfig(BaseModel):
+    """An S3-compatible destination for backup sets. Credentials never live here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(
+        min_length=1,
+        description="S3 endpoint URL or host:port. There is no default.",
+    )
+    bucket: str = Field(min_length=1)
+    region: str | None = Field(default=None, min_length=1)
+    prefix: str = Field(default="phlo-backups", description="Key prefix inside the bucket.")
+    encryption: BackupEncryptionConfig | None = None
+    object_lock: BackupObjectLockConfig | None = None
+
+
+class BackupConfig(BaseModel):
+    """Backup settings. Absent means backups stay in ``.phlo/backups``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    remote: BackupRemoteConfig | None = None
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -541,6 +599,7 @@ class ProjectConfig(BaseModel):
     api: ApiConfig | None = None
     wap: WapConfig = Field(default_factory=WapConfig)
     notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
+    backup: BackupConfig = Field(default_factory=BackupConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

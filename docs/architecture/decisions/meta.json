@@ -78,6 +78,7 @@
     "0075-notebook-kernel-network-choice",
     "0076-provider-generated-service-files",
     "0077-source-schema-change-policy",
+    "0078-backup-s3-destination",
     "0079-trino-query-audit-log"
   ]
 }

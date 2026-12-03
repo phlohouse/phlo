@@ -227,6 +227,25 @@ def _atomic_write(path: Path, content: str) -> None:
         raise
 
 
+def _open_previous(
+    phlo_dir: Path,
+) -> tuple[sops_dotenv.SopsDotenv | None, bytes | None, dict[str, str] | None]:
+    """The current encrypted file, its data key and its values, if it exists."""
+    path = encrypted_secrets_path(phlo_dir)
+    if not path.is_file():
+        return None, None, None
+    try:
+        previous = sops_dotenv.parse(path.read_text(encoding="utf-8"))
+        key = sops_dotenv.data_key(previous, _identities())
+        return previous, key, sops_dotenv.decrypt_document(previous, key)
+    except sops_dotenv.SopsDecryptError as exc:
+        raise SecretsUnavailableError(
+            _no_key_message(phlo_dir, path, previous.recipients, detail=str(exc))
+        ) from exc
+    except sops_dotenv.SopsFormatError as exc:
+        raise ProjectSecretsError(f"{_relative(phlo_dir, path)}: {exc}") from exc
+
+
 def _write_encrypted(
     phlo_dir: Path,
     values: Mapping[str, str],
@@ -235,24 +254,9 @@ def _write_encrypted(
     rotate: bool = False,
 ) -> Path:
     path = encrypted_secrets_path(phlo_dir)
-    previous = None
-    key = None
-    previous_values = None
-    if path.is_file():
-        try:
-            previous = sops_dotenv.parse(path.read_text(encoding="utf-8"))
-        except sops_dotenv.SopsFormatError as exc:
-            raise ProjectSecretsError(f"{_relative(phlo_dir, path)}: {exc}") from exc
-        if not rotate:
-            try:
-                key = sops_dotenv.data_key(previous, _identities())
-                previous_values = sops_dotenv.decrypt_document(previous, key)
-            except sops_dotenv.SopsDecryptError as exc:
-                raise SecretsUnavailableError(
-                    _no_key_message(phlo_dir, path, previous.recipients, detail=str(exc))
-                ) from exc
-            except sops_dotenv.SopsFormatError as exc:
-                raise ProjectSecretsError(f"{_relative(phlo_dir, path)}: {exc}") from exc
+    previous, old_key, previous_values = _open_previous(phlo_dir)
+    # Rotating draws a new data key; the old one still re-encrypts the comments.
+    key = None if rotate else old_key
     if recipients is not None:
         targets = list(recipients)
     else:
@@ -270,7 +274,12 @@ def _write_encrypted(
         return path  # keep the committed file byte for byte
     try:
         content = sops_dotenv.encrypt(
-            values, targets, key=key, previous=previous, previous_values=previous_values
+            values,
+            targets,
+            key=key,
+            previous=previous,
+            previous_values=previous_values,
+            previous_key=old_key,
         )
     except ValueError as exc:
         raise ProjectSecretsError(str(exc)) from exc
@@ -341,8 +350,9 @@ def _write_encrypted_fresh(
     if not targets:
         identity, _ = age_keys.ensure_identity()
         targets = [age_keys.public_key(identity)]
+    previous, old_key, _ = _open_previous(phlo_dir)
     try:
-        content = sops_dotenv.encrypt(values, targets)
+        content = sops_dotenv.encrypt(values, targets, previous=previous, previous_key=old_key)
     except ValueError as exc:
         raise ProjectSecretsError(str(exc)) from exc
     _atomic_write(encrypted_secrets_path(phlo_dir), content)

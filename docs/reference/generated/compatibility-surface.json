@@ -943,6 +943,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "no_upload",
+          "nargs": 1,
+          "options": [
+            "--no-upload"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -958,6 +973,52 @@
       "command": "phlo backup list",
       "package": "phlo",
       "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo backup push",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "backup",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
         {
           "default": false,
           "envvar": null,
@@ -988,6 +1049,21 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,
@@ -4557,6 +4633,21 @@
           "nargs": 1,
           "options": [
             "--no-restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
           ],
           "required": false,
           "secondary_options": [],

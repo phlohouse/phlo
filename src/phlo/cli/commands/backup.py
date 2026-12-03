@@ -33,6 +33,31 @@ def _size(num: int) -> str:
     return f"{value:.1f} TB"
 
 
+def _remote_store(output_json: bool):
+    from phlo.backup.remote import RemoteError, require_store
+
+    try:
+        return require_store(Path.cwd(), progress=_progress(output_json))
+    except RemoteError as exc:
+        raise _fail(exc) from exc
+
+
+def _fetch_remote(backup: str, output_json: bool) -> Path:
+    """Make a remote set available under .phlo/backups and return its directory."""
+    from phlo.backup.engine import DEFAULT_DIR, BackupError, resolve_backup
+    from phlo.backup.remote import RemoteError
+
+    try:
+        return resolve_backup(Path.cwd(), backup)
+    except BackupError:
+        pass
+    store = _remote_store(output_json)
+    try:
+        return store.download(backup, Path.cwd().resolve() / DEFAULT_DIR)
+    except (RemoteError, OSError) as exc:
+        raise _fail(exc) from exc
+
+
 @click.group("backup", cls=PhloGroup)
 def backup_group() -> None:
     """Back up the whole lakehouse: databases, object storage, secrets and state."""
@@ -46,12 +71,19 @@ def backup_group() -> None:
     help="Directory to write the backup under (default: .phlo/backups).",
 )
 @click.option("--reason", default="manual", show_default=True, help="Recorded in the manifest.")
+@click.option(
+    "--no-upload",
+    is_flag=True,
+    help="Do not upload to backup.remote even when it is configured.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.create")
-def backup_create(target: Path | None, reason: str, output_json: bool) -> None:
+def backup_create(target: Path | None, reason: str, no_upload: bool, output_json: bool) -> None:
     """Back up the lakehouse of the project in the current directory.
 
     Writers are stopped while the backup runs and started again afterwards.
+    When phlo.yaml has a backup.remote block, the finished set is also uploaded
+    there (encrypted and object-locked if configured).
     """
     from phlo.backup.engine import BackupError, StackError, create_backup
 
@@ -61,21 +93,84 @@ def backup_create(target: Path | None, reason: str, output_json: bool) -> None:
         )
     except (BackupError, StackError) as exc:
         raise _fail(exc) from exc
-    data = {"backup_id": result.backup_id, "path": str(result.path)}
+    data: dict[str, Any] = {"backup_id": result.backup_id, "path": str(result.path)}
+    uploaded = False
+    if not no_upload:
+        uploaded = _upload_if_configured(result.path, data, output_json)
     if output_json:
         click.echo(json_envelope(data=data))
         return
     click.echo(f"Backup {result.backup_id} created at {result.path}")
+    if uploaded:
+        click.echo(f"Uploaded to {data['remote']['location']}")
     click.echo(f"Restore it with: phlo restore {result.backup_id}")
 
 
-@backup_group.command("list", cls=PhloCommand)
-@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
-def backup_list(output_json: bool) -> None:
-    """List the backups under .phlo/backups, newest first."""
-    from phlo.backup.engine import list_backups
+def _upload_if_configured(set_dir: Path, data: dict[str, Any], output_json: bool) -> bool:
+    from phlo.backup.remote import RemoteError, configured_store
 
-    rows = list_backups(Path.cwd())
+    try:
+        store = configured_store(Path.cwd(), progress=_progress(output_json))
+        if store is None:
+            return False
+        warnings = store.upload(set_dir)
+    except (RemoteError, OSError) as exc:
+        raise click.ClickException(
+            f"the backup was created at {set_dir} but the upload failed: {exc}\n"
+            "Fix the cause, then upload it with: phlo backup push " + set_dir.name
+        ) from exc
+    data["remote"] = {
+        "location": f"{store.config.endpoint}/{store.config.bucket}/{store.prefix}/{set_dir.name}",
+        "warnings": warnings,
+    }
+    return True
+
+
+@backup_group.command("push", cls=PhloCommand)
+@click.argument("backup")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.push")
+def backup_push(backup: str, output_json: bool) -> None:
+    """Upload an existing backup set to backup.remote.
+
+    BACKUP is a backup id from `phlo backup list` or a backup directory.
+    """
+    from phlo.backup.engine import BackupError, resolve_backup, verify_backup
+    from phlo.backup.remote import RemoteError
+
+    store = _remote_store(output_json)
+    try:
+        set_dir = resolve_backup(Path.cwd(), backup)
+        verification = verify_backup(set_dir)
+        if not verification.ok:
+            raise BackupError(
+                "the backup failed verification:\n  " + "\n  ".join(verification.problems)
+            )
+        warnings = store.upload(set_dir)
+    except (BackupError, RemoteError, OSError) as exc:
+        raise _fail(exc) from exc
+    data = {"backup_id": set_dir.name, "warnings": warnings}
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"Uploaded backup {set_dir.name} to {store.config.bucket}/{store.prefix}")
+
+
+@backup_group.command("list", cls=PhloCommand)
+@click.option("--remote", is_flag=True, help="List the sets in backup.remote instead.")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def backup_list(remote: bool, output_json: bool) -> None:
+    """List the backups under .phlo/backups (or, with --remote, backup.remote), newest first."""
+    from phlo.backup.engine import list_backups
+    from phlo.backup.remote import RemoteError
+
+    if remote:
+        try:
+            rows = _remote_store(output_json).list_backups()
+        except (RemoteError, OSError) as exc:
+            raise _fail(exc) from exc
+    else:
+        rows = list_backups(Path.cwd())
     if output_json:
         click.echo(json_envelope(data={"backups": rows}))
         return
@@ -95,16 +190,24 @@ def backup_list(output_json: bool) -> None:
 
 @backup_group.command("verify", cls=PhloCommand)
 @click.argument("backup")
+@click.option(
+    "--remote",
+    is_flag=True,
+    help="Download the set from backup.remote into .phlo/backups first if it is not local.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
-def backup_verify(backup: str, output_json: bool) -> None:
-    """Check a backup's manifest and every file digest (read-only).
+def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
+    """Check a backup's manifest and every file digest.
 
     BACKUP is a backup id from `phlo backup list` or a backup directory.
     """
     from phlo.backup.engine import BackupError, resolve_backup, verify_backup
 
     try:
-        result = verify_backup(resolve_backup(Path.cwd(), backup))
+        set_dir = (
+            _fetch_remote(backup, output_json) if remote else resolve_backup(Path.cwd(), backup)
+        )
+        result = verify_backup(set_dir)
     except BackupError as exc:
         raise _fail(exc) from exc
     data: dict[str, Any] = {
@@ -145,9 +248,16 @@ def backup_verify(backup: str, output_json: bool) -> None:
     is_flag=True,
     help="Leave services stopped after the restore instead of recreating them.",
 )
+@click.option(
+    "--remote",
+    is_flag=True,
+    help="Download the set from backup.remote into .phlo/backups first if it is not local.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("restore", when=lambda params: bool(params.get("confirm")))
-def restore_cmd(backup: str, confirm: str | None, no_restart: bool, output_json: bool) -> None:
+def restore_cmd(
+    backup: str, confirm: str | None, no_restart: bool, remote: bool, output_json: bool
+) -> None:
     """Restore a backup into this project's stack, replacing its current data.
 
     BACKUP is a backup id from `phlo backup list` or a backup directory.
@@ -163,7 +273,9 @@ def restore_cmd(backup: str, confirm: str | None, no_restart: bool, output_json:
     )
 
     try:
-        set_dir = resolve_backup(Path.cwd(), backup)
+        set_dir = (
+            _fetch_remote(backup, output_json) if remote else resolve_backup(Path.cwd(), backup)
+        )
     except BackupError as exc:
         raise _fail(exc) from exc
     if not confirm:

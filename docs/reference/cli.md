@@ -274,27 +274,41 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `target` | option | `--target` | `directory` | false | `none` | none |
 | `reason` | option | `--reason` | `text` | false | `manual` | none |
+| `no_upload` | option | `--no-upload` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo backup list`
 
-List the backups under .phlo/backups, newest first.
+List the backups under .phlo/backups (or, with --remote, backup.remote), newest first.
 
 Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
+| `remote` | option | `--remote` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
-## `phlo backup verify`
+## `phlo backup push`
 
-Check a backup's manifest and every file digest (read-only).
+Upload an existing backup set to backup.remote.
 
 Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `backup` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
+
+## `phlo backup verify`
+
+Check a backup's manifest and every file digest.
+
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
+
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `backup` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `remote` | option | `--remote` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo branch`
@@ -1556,6 +1570,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `backup` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `confirm` | option | `--confirm` | `text` | false | `none` | none |
 | `no_restart` | option | `--no-restart` | `boolean` | false | `false` | flag |
+| `remote` | option | `--remote` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo schema`
