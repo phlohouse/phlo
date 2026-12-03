@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pyrage
 import pytest
@@ -148,3 +149,102 @@ def test_a_malformed_key_line_does_not_hide_a_valid_key():
     assert sops_dotenv.decrypt(text, ["AGE-SECRET-KEY-1BROKEN", identity]) == {"A": "1"}
     with pytest.raises(sops_dotenv.SopsDecryptError, match="1 malformed"):
         sops_dotenv.decrypt(text, ["AGE-SECRET-KEY-1BROKEN"])
+
+
+SOPS_COMMAND_FILE = (
+    Path(__file__).parents[1] / "fixtures" / "sops" / "written-by-sops-3.13.3.env"
+).read_text()
+
+
+def _comments(text: str, key: bytes) -> list[str]:
+    document = sops_dotenv.parse(text)
+    return [
+        sops_dotenv._decrypt_value(item.text, key, ":")[0]
+        for item in document.items
+        if isinstance(item, sops_dotenv._Comment)
+    ]
+
+
+def test_reads_an_age_file_the_sops_command_wrote():
+    assert sops_dotenv.decrypt(SOPS_COMMAND_FILE, [SOPS_AGE_IDENTITY]) == {
+        "POSTGRES_PASSWORD": "s3cret",
+        "API_TOKEN": "two words",
+        "EMPTY": "",
+    }
+
+
+def test_a_rewrite_keeps_the_comments_sops_wrote_in_place():
+    document = sops_dotenv.parse(SOPS_COMMAND_FILE)
+    key = sops_dotenv.data_key(document, [SOPS_AGE_IDENTITY])
+    values = sops_dotenv.decrypt_document(document, key)
+
+    rewritten = sops_dotenv.encrypt(
+        {**values, "NEW": "x"},
+        document.recipients,
+        key=key,
+        previous=document,
+        previous_values=values,
+    )
+
+    lines = rewritten.splitlines()
+    original = SOPS_COMMAND_FILE.splitlines()
+    assert lines[:4] == original[:4]  # comments and unchanged values keep their bytes
+    assert sops_dotenv.decrypt(rewritten, [SOPS_AGE_IDENTITY])["NEW"] == "x"
+
+
+def test_a_comment_follows_its_value_and_moves_on_when_the_value_goes():
+    document = sops_dotenv.parse(SOPS_COMMAND_FILE)
+    key = sops_dotenv.data_key(document, [SOPS_AGE_IDENTITY])
+    values = sops_dotenv.decrypt_document(document, key)
+    del values["API_TOKEN"]
+
+    rewritten = sops_dotenv.encrypt(
+        values, document.recipients, key=key, previous=document, previous_values=values
+    )
+
+    names = [
+        line.split("=", 1)[0] for line in rewritten.splitlines() if not line.startswith("sops_")
+    ]
+    assert names[:4] == [names[0], "POSTGRES_PASSWORD", names[2], "EMPTY"]
+    assert names[0].startswith("#") and names[2].startswith("#")
+
+
+def test_a_new_data_key_reencrypts_the_comments():
+    document = sops_dotenv.parse(SOPS_COMMAND_FILE)
+    old_key = sops_dotenv.data_key(document, [SOPS_AGE_IDENTITY])
+    values = sops_dotenv.decrypt_document(document, old_key)
+    identity, recipient = _identity()
+
+    rotated = sops_dotenv.encrypt(values, [recipient], previous=document, previous_key=old_key)
+
+    new_key = sops_dotenv.data_key(sops_dotenv.parse(rotated), [identity])
+    assert new_key != old_key
+    assert _comments(rotated, new_key) == _comments(SOPS_COMMAND_FILE, old_key)
+    assert sops_dotenv.decrypt(rotated, [identity]) == values
+
+
+@pytest.mark.skipif(shutil.which("sops") is None, reason="the sops command is not installed")
+def test_sops_command_reads_phlos_rewrite_of_its_file_with_comments(tmp_path, monkeypatch):
+    (tmp_path / "keys.txt").write_text(SOPS_AGE_IDENTITY + "\n")
+    monkeypatch.setenv("SOPS_AGE_KEY_FILE", str(tmp_path / "keys.txt"))
+    document = sops_dotenv.parse(SOPS_COMMAND_FILE)
+    old_key = sops_dotenv.data_key(document, [SOPS_AGE_IDENTITY])
+    values = sops_dotenv.decrypt_document(document, old_key)
+    path = tmp_path / "secrets.sops.env"
+    path.write_text(
+        sops_dotenv.encrypt(
+            {**values, "NEW": "x"},
+            [SOPS_AGE_RECIPIENT],
+            previous=document,
+            previous_key=old_key,
+        )
+    )
+
+    result = subprocess.run(
+        ["sops", "decrypt", str(path)], check=True, capture_output=True, text=True
+    )
+
+    assert result.stdout == (
+        "# Generated credentials\nPOSTGRES_PASSWORD=s3cret\n"
+        "# Comes before the token\nAPI_TOKEN=two words\nEMPTY=\nNEW=x\n"
+    )
