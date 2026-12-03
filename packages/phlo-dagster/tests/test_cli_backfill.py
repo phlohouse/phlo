@@ -21,6 +21,7 @@ import click
 import pytest
 from click.testing import CliRunner
 from phlo.cli.infrastructure.container_backend import PodmanBackend
+from phlo.plugins.compose.secret_env import with_secret_env
 from rich.console import Console
 
 from phlo_dagster.cli_backfill import (
@@ -109,9 +110,9 @@ def test_container_backfill_preserves_command_environment(
     assert result.exit_code == 0, result.output
     if dry_run:
         assert commands == []
-        argv = shlex.split(
-            next(line for line in result.output.splitlines() if "podman exec" in line)
-        )
+        line = next(line for line in result.output.splitlines() if "podman exec" in line)
+        # The dry run shows the credential loader as one word.
+        argv = shlex.split(line.replace("phlo-secret-env", shlex.join(with_secret_env([]))))
         container_name = "dagster"
     else:
         assert len(commands) == 1
@@ -133,7 +134,10 @@ def test_container_backfill_preserves_command_environment(
         assert argv[argv.index("--user") + 1] == "1234:5678"
     else:
         assert "--user" not in argv
-    assert argv[argv.index(container_name) + 1 :] == [
+    wrapper = with_secret_env([])
+    command = argv[argv.index(container_name) + 1 :]
+    assert command[: len(wrapper)] == wrapper
+    assert command[len(wrapper) :] == [
         "dagster",
         "asset",
         "materialize",

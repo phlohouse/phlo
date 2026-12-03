@@ -601,7 +601,9 @@ def verify_minio_storage(config: RunConfig) -> None:
         (
             "set -eu",
             "curl -fsS http://localhost:9000/minio/health/ready >/dev/null",
-            'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null',
+            # MinIO reads its root password from a Compose secret, not environment.
+            'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" '
+            '"$(cat /run/secrets/minio_root_password)" >/dev/null',
             f"mc mb --ignore-existing local/{bucket} >/dev/null",
             f"printf %s release-golden-path | mc pipe local/{bucket}/ready >/dev/null",
             f"mc stat local/{bucket}/ready >/dev/null",

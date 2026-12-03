@@ -14,7 +14,6 @@ compose:
   restart: "no"
   entrypoint: /bin/sh
   environment:
-    PGPASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     PHLO_OBSERVER_DB: ${PHLO_OBSERVER_DB:-phlo_observer}
   command:
     # $$PHLO_OBSERVER_DB expands at container runtime, not compose-render
@@ -35,3 +34,9 @@ compose:
         || psql "postgresql://${POSTGRES_USER:-phlo}@postgres:5432/postgres" \
           -v ON_ERROR_STOP=1 \
           -c "CREATE DATABASE \"$$PHLO_OBSERVER_DB\""
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    PGPASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}

@@ -49,7 +49,6 @@ compose:
         PHLO_AUTHENTICATION_PROVIDER: ${PHLO_AUTHENTICATION_PROVIDER:-}
         PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
         PHLO_IDENTITY_AUTHORITY_ENABLED: ${PHLO_IDENTITY_AUTHORITY_ENABLED:-1}
-        PHLO_AUTH_JWT_SECRET: ${PHLO_AUTH_JWT_SECRET:-}
         PHLO_AUTH_JWT_ISSUER: ${PHLO_AUTH_JWT_ISSUER:-}
         PHLO_AUTH_JWT_AUDIENCE: ${PHLO_AUTH_JWT_AUDIENCE:-}
         PHLO_AUTH_JWT_JWKS_URL: ${PHLO_AUTH_JWT_JWKS_URL:-}
@@ -58,12 +57,9 @@ compose:
         PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-30}
         PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
         PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}
-        PHLO_SIGNATURE_HMAC_KEY: ${PHLO_SIGNATURE_HMAC_KEY:-}
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
-        PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD:-}
-        PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:-}
         PHLO_V1_PREVIEW_CATALOGS: ${PHLO_V1_PREVIEW_CATALOGS:-}
         # Set by phlo services init when it adds the trino-preview service.
         PHLO_V1_PREVIEW_TRINO_URL: ${PHLO_V1_PREVIEW_TRINO_URL:-}
@@ -74,12 +70,10 @@ compose:
         PHLO_V1_USAGE_TRINO_SOURCES: ${PHLO_V1_USAGE_TRINO_SOURCES:-}
         PHLO_V1_GIT_REVIEW_REPOSITORY: ${PHLO_V1_GIT_REVIEW_REPOSITORY:-}
         PHLO_V1_GIT_REVIEW_BASE_BRANCH: ${PHLO_V1_GIT_REVIEW_BASE_BRANCH:-}
-        PHLO_V1_GIT_REVIEW_TOKEN: ${PHLO_V1_GIT_REVIEW_TOKEN:-}
         PHLO_V1_ACTIONS_SINGLE_REPLICA: ${PHLO_V1_ACTIONS_SINGLE_REPLICA:-}
         PHLO_V1_ACTIONS_SINGLE_PROCESS: ${PHLO_V1_ACTIONS_SINGLE_PROCESS:-}
         PHLO_V1_ACTIONS_REF_TAG_CONTRACT: ${PHLO_V1_ACTIONS_REF_TAG_CONTRACT:-}
         PHLO_V1_BRANCH_CHECK_JOBS: ${PHLO_V1_BRANCH_CHECK_JOBS:-}
-        PHLO_API_OPERATION_CONTROLS_DB_URL: ${PHLO_API_OPERATION_CONTROLS_DB_URL:-}
         PHLO_API_OPERATION_CONTROLS_NAMESPACE: ${PHLO_API_OPERATION_CONTROLS_NAMESPACE:-}
         # Observatory actions claim a durable journal before they launch runs.
         # Shared operation controls take precedence; otherwise it is kept in
@@ -89,7 +83,6 @@ compose:
         POSTGRES_HOST: postgres
         POSTGRES_PORT: "5432"
         POSTGRES_USER: ${POSTGRES_USER:-phlo}
-        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
         POSTGRES_DB: ${POSTGRES_DB:-phlo}
         TRINO_URL: ${TRINO_URL:-http://trino:8080}
         # Provider clients need the internal listener, not the published host port.
@@ -99,9 +92,7 @@ compose:
         NESSIE_URL: ${NESSIE_URL:-http://nessie:19120/api/v2}
         CLICKSTACK_QUERY_URL: ${CLICKSTACK_QUERY_URL:-}
         CLICKSTACK_QUERY_USER: ${CLICKSTACK_QUERY_USER:-}
-        CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
         PHLO_PROJECT_PATH: /app
-        PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
         # Observatory notebooks. Kernels run on the phlo-notebook-kernels service
         # (profile notebooks), never in this container; everything is off unless set.
         PHLO_NOTEBOOK_KERNELS: ${PHLO_NOTEBOOK_KERNELS:-}
@@ -111,9 +102,10 @@ compose:
         PHLO_NOTEBOOK_CELL_TIMEOUT: ${PHLO_NOTEBOOK_CELL_TIMEOUT:-1800}
         PHLO_NOTEBOOK_OUTPUT_DAYS: ${PHLO_NOTEBOOK_OUTPUT_DAYS:-14}
         PHLO_NOTEBOOK_GATEWAY_URL: ${PHLO_NOTEBOOK_GATEWAY_URL:-http://phlo-notebook-kernels:8890}
-        PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
-        PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}
         PHLO_V1_QUERY_SINGLE_PROCESS: ${PHLO_V1_QUERY_SINGLE_PROCESS:-}
+    # Explicit so the secret_env wrapper can run the image's own entrypoint.
+    entrypoint: ["/usr/local/bin/phlo-api-entrypoint.sh"]
+    command: ["python", "-m", "uvicorn", "phlo_api.main:app", "--host", "0.0.0.0", "--port", "4000"]
     ports:
         - "${PHLO_API_PORT:-4000}:4000"
     volumes:
@@ -420,3 +412,20 @@ dev:
         CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
     health_check: "http://127.0.0.1:4000/health"
     cwd: "{project_root}"
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+    user: "999:999"
+    variables:
+        PHLO_AUTH_JWT_SECRET: ${PHLO_AUTH_JWT_SECRET:-}
+        PHLO_SIGNATURE_HMAC_KEY: ${PHLO_SIGNATURE_HMAC_KEY:-}
+        PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD:-}
+        PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:-}
+        PHLO_V1_GIT_REVIEW_TOKEN: ${PHLO_V1_GIT_REVIEW_TOKEN:-}
+        PHLO_API_OPERATION_CONTROLS_DB_URL: ${PHLO_API_OPERATION_CONTROLS_DB_URL:-}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+        CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
+        PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+        PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
+        PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}

@@ -9,6 +9,10 @@ depends_on:
 image: rustfs/rustfs:1.0.0-beta.11@sha256:84ce557a0245a06a9aae5516f55ee0f007fca78d41df356f419306fdc0cb168c
 
 compose:
+  # The image's own command, explicit so the secret_env wrapper can run it.
+  command: ["rustfs"]
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/entrypoint.sh"]
   restart: unless-stopped
   user: "10001:10001"
   environment:
@@ -17,7 +21,6 @@ compose:
     RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
     RUSTFS_CONSOLE_ENABLE: "true"
     RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
-    RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}
     RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ALLOWED_ORIGINS:-*}
     RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: ${RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS:-*}
   ports:
@@ -50,3 +53,9 @@ env_vars:
   RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS:
     default: "*"
     description: CORS allowed origins for web console
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}

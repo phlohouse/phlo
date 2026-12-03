@@ -8,28 +8,30 @@ image: docker.io/openmetadata/db:1.13.1@sha256:6659446dba183f1e9364602839dd999c0
 
 compose:
   restart: unless-stopped
-  command: "--sort_buffer_size=10M"
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/entrypoint.sh"]
+  command: ["mysqld", "--sort_buffer_size=10M"]
   environment:
-    MYSQL_ROOT_PASSWORD: ${OPENMETADATA_DB_ROOT_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_ROOT_PASSWORD}
     MYSQL_DATABASE: ${OPENMETADATA_DB_NAME:-openmetadata_db}
     MYSQL_USER: ${OPENMETADATA_DB_USER:-openmetadata_user}
-    MYSQL_PASSWORD: ${OPENMETADATA_DB_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_PASSWORD}
   volumes:
     - ./openmetadata/mysql-script.sql:/docker-entrypoint-initdb.d/mysql-script.sql:ro
   healthcheck:
     test:
       [
-        "CMD",
-        "mysqladmin",
-        "ping",
-        "--silent",
-        "--host=127.0.0.1",
-        "--user=root",
-        "--password=$$MYSQL_ROOT_PASSWORD",
+        "CMD-SHELL",
+        "MYSQL_PWD=\"$$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' /run/secrets/phlo-secret-env)\" mysqladmin ping --silent --host=127.0.0.1 --user=root",
       ]
     interval: 15s
     timeout: 10s
     retries: 10
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    MYSQL_ROOT_PASSWORD: ${OPENMETADATA_DB_ROOT_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_ROOT_PASSWORD}
+    MYSQL_PASSWORD: ${OPENMETADATA_DB_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_PASSWORD}
 
 env_vars:
   OPENMETADATA_DB_ROOT_PASSWORD:

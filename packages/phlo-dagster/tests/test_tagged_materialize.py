@@ -7,6 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from phlo.plugins.compose.secret_env import with_secret_env
+
 from phlo_dagster import materialization_command, tagged_materialize
 
 
@@ -14,7 +16,10 @@ class _Backend:
     name = "docker"
 
     def container_exec_cmd(self, *, container_name, user, env, workdir, command):
-        return ["docker", "exec", container_name, *command]
+        # The command loads the service's credentials from its secret file first.
+        wrapper = with_secret_env([])
+        assert command[: len(wrapper)] == wrapper
+        return ["docker", "exec", container_name, *command[len(wrapper) :]]
 
 
 def test_command_tags_runs_with_the_default_environment_ref(

@@ -12,6 +12,10 @@ depends_on:
 image: docker.io/openmetadata/server:1.13.1@sha256:eaa318584c52d4a492a2c56c95818b5564c6ea28b2e9695ac532c856b2c61bc9
 
 compose:
+  # The image's own command, explicit so the secret_env wrapper can run it.
+  command: ["/openmetadata-start.sh"]
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/bin/bash"]
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
@@ -34,7 +38,6 @@ compose:
     DB_SCHEME: ${OPENMETADATA_DB_SCHEME:-mysql}
     DB_PARAMS: ${OPENMETADATA_DB_PARAMS:-allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC}
     DB_USER: ${OPENMETADATA_DB_USER:-openmetadata_user}
-    DB_USER_PASSWORD: ${OPENMETADATA_DB_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_PASSWORD}
     DB_HOST: ${OPENMETADATA_DB_HOST:-openmetadata-mysql}
     DB_PORT: ${OPENMETADATA_DB_PORT:-3306}
     OM_DATABASE: ${OPENMETADATA_DB_NAME:-openmetadata_db}
@@ -68,3 +71,10 @@ env_vars:
   OPENMETADATA_PASSWORD:
     default: admin
     description: OpenMetadata admin password
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  user: "1000:1000"
+  variables:
+    DB_USER_PASSWORD: ${OPENMETADATA_DB_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_PASSWORD}

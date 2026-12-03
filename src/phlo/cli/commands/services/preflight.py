@@ -32,6 +32,7 @@ from phlo.config.layout import project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
 from phlo.logging import get_logger
+from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import RolesConfig
 from phlo.security.production_preflight import (
@@ -401,11 +402,7 @@ def wait_observatory_development(
             "exec",
             "-T",
             "phlo-api",
-            "python",
-            "-m",
-            "phlo_api.migrations",
-            "--check",
-            "--json",
+            *with_secret_env(["python", "-m", "phlo_api.migrations", "--check", "--json"]),
         ],
         check=False,
     )
