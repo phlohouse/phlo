@@ -241,6 +241,34 @@ def _check_regulated(ctx: AdvisorContext) -> AdvisorCheck:
     )
 
 
+def _check_backup_remote(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "backup.remote_hardening"
+    remote = (ctx.project.get("backup") or {}).get("remote")
+    if not isinstance(remote, Mapping):
+        return finding(
+            check_id,
+            AdvisorState.INFO,
+            "Backups stay on this host in .phlo/backups; no encrypted or immutable "
+            "off-host copy is configured.",
+            "Add a `backup.remote` block (endpoint, bucket, encryption, object_lock) to "
+            "phlo.yaml; `phlo backup create` then uploads each set.",
+        )
+    protections = [
+        label
+        for key, label in (("encryption", "server-side encryption"), ("object_lock", "object lock"))
+        if remote.get(key)
+    ]
+    if not protections:
+        return finding(
+            check_id,
+            AdvisorState.INFO,
+            "Backups upload to backup.remote without server-side encryption or object lock.",
+            "Add `encryption: sse-s3` and `object_lock: {mode: governance, days: 30}` under "
+            "backup.remote.",
+        )
+    return ok(check_id, f"Backups upload to backup.remote with {' and '.join(protections)}.")
+
+
 def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
     check_id = "auth.local_dev_sign_in"
     authentication = ctx.project.get("authentication") or {}
@@ -366,6 +394,7 @@ CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
     _check_default_passwords,
     _check_regulated_blocked_services,
     _check_internal_tls,
+    _check_backup_remote,
 )
 
 

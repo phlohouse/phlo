@@ -1,0 +1,235 @@
+"""The optional S3 destination for backup sets (``backup.remote``), against a fake client."""
+
+from __future__ import annotations
+
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from minio.error import S3Error
+from pydantic import ValidationError
+
+from phlo.backup.remote import (
+    RemoteError,
+    RemoteStore,
+    configured_store,
+    parse_endpoint,
+    resolve_credentials,
+    same_host_warning,
+)
+from phlo.config_schema import BackupConfig, BackupRemoteConfig
+
+BACKUP_ID = "20261203T120000Z-abcdef"
+
+
+def _s3_error(code: str) -> S3Error:
+    return S3Error(code, code, "/", "req", "host", None)
+
+
+class _Body(io.BytesIO):
+    def release_conn(self) -> None:
+        return None
+
+
+class FakeS3:
+    def __init__(self, *, bucket_exists: bool = False, lock: bool = False) -> None:
+        self.buckets: dict[str, dict[str, Any]] = {}
+        if bucket_exists:
+            self.buckets["b"] = {"lock": lock, "objects": {}}
+        self.puts: list[dict[str, Any]] = []
+        self.lock_config: Any = None
+        self.encrypted = True
+
+    def bucket_exists(self, name: str) -> bool:
+        return name in self.buckets
+
+    def make_bucket(self, name: str, location: Any = None, object_lock: bool = False) -> None:
+        self.buckets[name] = {"lock": object_lock, "objects": {}}
+
+    def set_object_lock_config(self, name: str, config: Any) -> None:
+        self.lock_config = config
+
+    def get_object_lock_config(self, name: str) -> Any:
+        if not self.buckets[name]["lock"]:
+            raise _s3_error("ObjectLockConfigurationNotFoundError")
+        return SimpleNamespace(mode=None)
+
+    def fput_object(self, bucket: str, key: str, path: str, sse=None, retention=None) -> None:
+        self.buckets[bucket]["objects"][key] = Path(path).read_bytes()
+        self.puts.append({"key": key, "sse": sse, "retention": retention})
+
+    def stat_object(self, bucket: str, key: str) -> Any:
+        meta = {"x-amz-server-side-encryption": "AES256"} if self.encrypted else {}
+        return SimpleNamespace(metadata=meta)
+
+    def get_object(self, bucket: str, key: str) -> Any:
+        objects = self.buckets[bucket]["objects"]
+        if key not in objects:
+            raise _s3_error("NoSuchKey")
+        return _Body(objects[key])
+
+    def fget_object(self, bucket: str, key: str, path: str) -> None:
+        Path(path).write_bytes(self.buckets[bucket]["objects"][key])
+
+    def list_objects(self, bucket: str, prefix: str = "", recursive: bool = False):
+        names = {k[: len(prefix) + len(BACKUP_ID) + 1] for k in self.buckets[bucket]["objects"]}
+        return [SimpleNamespace(object_name=n) for n in sorted(names)]
+
+
+def _set(tmp_path: Path) -> Path:
+    set_dir = tmp_path / BACKUP_ID
+    (set_dir / "postgres").mkdir(parents=True)
+    (set_dir / "postgres" / "globals.sql").write_text("roles")
+    manifest = {
+        "backup_id": BACKUP_ID,
+        "created_at": "2026-12-03T12:00:00+00:00",
+        "files": [{"path": "postgres/globals.sql", "size": 5, "sha256": "x"}],
+    }
+    (set_dir / "manifest.json").write_text(json.dumps(manifest))
+    return set_dir
+
+
+def _config(**extra: Any) -> BackupRemoteConfig:
+    return BackupRemoteConfig.model_validate(
+        {"endpoint": "https://s3.example.com", "bucket": "b", **extra}
+    )
+
+
+def test_default_project_has_no_remote() -> None:
+    assert BackupConfig().remote is None
+
+
+def test_config_shorthand_and_validation() -> None:
+    assert _config(encryption="sse-s3").encryption.mode == "sse-s3"
+    with pytest.raises(ValidationError):
+        _config(encryption={"mode": "sse-kms"})
+    with pytest.raises(ValidationError):
+        _config(object_lock={"mode": "governance", "days": 0})
+    with pytest.raises(ValidationError):
+        BackupRemoteConfig.model_validate({"bucket": "b"})
+    with pytest.raises(ValidationError):
+        _config(access_key="nope")
+
+
+def test_parse_endpoint() -> None:
+    assert parse_endpoint("s3.example.com").secure
+    plain = parse_endpoint("http://127.0.0.1:9100")
+    assert (plain.host, plain.secure, plain.port) == ("127.0.0.1:9100", False, 9100)
+    with pytest.raises(RemoteError):
+        parse_endpoint("ftp://x")
+
+
+def test_credentials_from_env_file_and_missing(tmp_path: Path) -> None:
+    key_file = tmp_path / "secret"
+    key_file.write_text("sekrit\n")
+    env = {"BACKUP_REMOTE_ACCESS_KEY": "ak", "BACKUP_REMOTE_SECRET_KEY_FILE": str(key_file)}
+    assert resolve_credentials(env) == ("ak", "sekrit")
+    assert resolve_credentials({"AWS_ACCESS_KEY_ID": "a", "AWS_SECRET_ACCESS_KEY": "s"}) == (
+        "a",
+        "s",
+    )
+    with pytest.raises(RemoteError, match="never read from phlo.yaml"):
+        resolve_credentials({})
+
+
+def test_same_host_warning() -> None:
+    own = _config(endpoint="http://minio:9000")
+    assert "own MinIO" in (same_host_warning(own, {}) or "")
+    loop = _config(endpoint="http://127.0.0.1:9100")
+    assert "this host" in (same_host_warning(loop, {}) or "")
+    assert "own MinIO" in (same_host_warning(loop, {"MINIO_API_PORT": "9100"}) or "")
+    assert same_host_warning(_config(), {}) is None
+
+
+def test_upload_default_is_plain(tmp_path: Path) -> None:
+    client = FakeS3()
+    store = RemoteStore(_config(), {}, client=client)
+    store.upload(_set(tmp_path))
+    assert all(p["sse"] is None and p["retention"] is None for p in client.puts)
+    assert client.buckets["b"]["lock"] is False
+    assert client.puts[-1]["key"].endswith("manifest.json")
+
+
+def test_upload_encrypted_locked_creates_bucket_with_lock(tmp_path: Path) -> None:
+    client = FakeS3()
+    config = _config(encryption="sse-s3", object_lock={"mode": "compliance", "days": 7})
+    store = RemoteStore(config, {}, client=client)
+    store.upload(_set(tmp_path))
+    assert client.buckets["b"]["lock"] is True
+    assert client.lock_config is not None
+    assert all(p["sse"] is not None and p["retention"] is not None for p in client.puts)
+    assert client.puts[0]["retention"].mode == "COMPLIANCE"
+    assert store.warnings == []
+
+
+def test_existing_bucket_without_lock_warns_and_continues(tmp_path: Path) -> None:
+    client = FakeS3(bucket_exists=True, lock=False)
+    config = _config(object_lock={"mode": "governance", "days": 7})
+    store = RemoteStore(config, {}, client=client)
+    warnings = store.upload(_set(tmp_path))
+    assert any("without object lock" in w and "new bucket" in w for w in warnings)
+    assert all(p["retention"] is None for p in client.puts)
+    assert len(client.puts) == 2
+
+
+def test_unreported_encryption_warns(tmp_path: Path) -> None:
+    client = FakeS3()
+    client.encrypted = False
+    warnings = RemoteStore(_config(encryption="sse-s3"), {}, client=client).upload(_set(tmp_path))
+    assert any("did not report server-side encryption" in w for w in warnings)
+
+
+def test_kms_needs_tls() -> None:
+    config = _config(
+        endpoint="http://s3.example.com", encryption={"mode": "sse-kms", "key_id": "k"}
+    )
+    with pytest.raises(RemoteError, match="TLS"):
+        RemoteStore(config, {}, client=FakeS3())
+
+
+def test_list_and_download_round_trip(tmp_path: Path) -> None:
+    client = FakeS3()
+    store = RemoteStore(_config(), {}, client=client)
+    store.upload(_set(tmp_path / "src"))
+    rows = store.list_backups()
+    assert [r["backup_id"] for r in rows] == [BACKUP_ID]
+    out = store.download(BACKUP_ID, tmp_path / "dl")
+    assert (out / "postgres" / "globals.sql").read_text() == "roles"
+    with pytest.raises(RemoteError, match="no complete backup"):
+        store.download("20261203T120001Z-aaaaaa", tmp_path / "dl")
+
+
+def test_configured_store_off_by_default(tmp_path: Path) -> None:
+    assert configured_store(tmp_path) is None
+
+
+def test_configured_store_reads_phlo_yaml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "backup:\n  remote:\n    endpoint: https://s3.example.com\n    bucket: b\n"
+    )
+    monkeypatch.setenv("BACKUP_REMOTE_ACCESS_KEY", "a")
+    monkeypatch.setenv("BACKUP_REMOTE_SECRET_KEY", "s")
+    store = configured_store(tmp_path)
+    assert store is not None and store.config.bucket == "b"
+
+
+def test_unreachable_endpoint_is_a_clear_error(tmp_path: Path) -> None:
+    store = RemoteStore(
+        _config(endpoint="http://127.0.0.1:1"),
+        {"BACKUP_REMOTE_ACCESS_KEY": "a", "BACKUP_REMOTE_SECRET_KEY": "s"},
+    )
+    with pytest.raises(RemoteError, match="cannot use backup.remote at http://127.0.0.1:1"):
+        store.upload(_set(tmp_path))
+    with pytest.raises(RemoteError):
+        store.list_backups()
+
+
+@pytest.mark.parametrize("bad", ["../../etc", "/abs", "20261203T120000Z-abcdef/../x", ""])
+def test_download_rejects_unsafe_backup_ids(tmp_path: Path, bad: str) -> None:
+    store = RemoteStore(_config(), {}, client=FakeS3())
+    with pytest.raises(RemoteError, match="not a backup id"):
+        store.download(bad, tmp_path)
+    assert not list(tmp_path.iterdir())
