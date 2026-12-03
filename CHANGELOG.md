@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- phlo-pandera: quality checks run on any installed query engine. `backend=` names a `query_engine` capability (Trino and ClickHouse ship one) or in-process `duckdb`, and when omitted uses the project's configured default; engines implement the new `TabularQueryEngine` contract (`query` and `is_nan`) instead of pandera special-casing Trino and DuckDB. Default behaviour is unchanged: with Trino installed, checks still run on Trino
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
 

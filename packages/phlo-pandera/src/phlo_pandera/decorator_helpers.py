@@ -1,7 +1,7 @@
 """Private helper functions for the @phlo_pandera decorator.
 
-Internal implementation details for event emitter creation, Trino/DuckDB data
-loading, metadata building, failure estimation, contract metadata, and SQL
+Internal implementation details for event emitter creation, query-engine data
+loading (see ``query_engines``), metadata building, failure estimation, contract metadata, and SQL
 reproduction. Not part of the public API; use ``decorator.py`` instead.
 
 Example:
@@ -33,7 +33,6 @@ from typing import Any, List
 import pandas as pd
 
 from phlo.capabilities.runtime import RuntimeContext
-from phlo.capabilities.runtime import routing_from_context
 from phlo.hooks.emitters import (
     QualityResultEventContext,
     QualityResultEventEmitter,
@@ -59,6 +58,7 @@ from phlo_pandera.aggregate_checks import (
 )
 from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.partitioning import PartitionScope
+from phlo_pandera.query_engines import load_frame, resolve_query_engine
 
 logger = get_logger(__name__)
 
@@ -70,24 +70,18 @@ class QueryCheckRunner:
         self,
         runtime: RuntimeContext,
         query: str,
-        backend: str,
+        backend: str | None,
         checks: list[QualityCheck],
         scope: PartitionScope | None = None,
     ) -> None:
         """Read schema, then share row, null and range statistics across built-ins."""
         self.query = query.rstrip().rstrip(";")
-        self.backend = backend
         self.scope = scope or PartitionScope(None, "_phlo_partition_date", None, True)
         self._frame: pd.DataFrame | None = None
         self.fetch: Callable[[str], pd.DataFrame]
-        if backend == "trino":
-            resource = _resolve_trino_resource(runtime)
-            self.fetch = lambda sql: _load_data_trino(runtime, sql, resource)
-        elif backend == "duckdb":
-            resource = _resolve_duckdb_connection(runtime)
-            self.fetch = lambda sql: _load_data_duckdb(runtime, sql, resource)
-        else:
-            raise ValueError(f"Unknown backend: {backend}")
+        self.backend, engine = resolve_query_engine(runtime, backend)
+        self.is_nan = engine.is_nan
+        self.fetch = lambda sql: load_frame(engine, sql)
         schema = self.fetch(f"SELECT * FROM ({self.query}) AS phlo_schema LIMIT 0")
         self.columns = list(schema.columns)
         self.floating_columns = schema.attrs["floating_columns"]
@@ -119,7 +113,7 @@ class QueryCheckRunner:
                 if type(check) is RangeCheck and check.column in self.columns
             ],
             floating_columns=self.floating_columns,
-            backend=self.backend,
+            is_nan=self.is_nan,
             fetch=self.fetch,
         )
 
@@ -167,7 +161,7 @@ class QueryCheckRunner:
                 row_count=self.row_count,
                 null_counts=self.null_counts,
                 range_values=self.range_values,
-                backend=self.backend,
+                is_nan=self.is_nan,
                 fetch=self.fetch,
             )
         if self._frame is None:
@@ -180,7 +174,7 @@ def _make_emitters(
     asset_key: str,
     partition_key_value: str | None,
     source: str,
-    backend: str,
+    backend: str | None,
 ) -> tuple[QualityResultEventEmitter, TelemetryEventEmitter]:
     """Create quality-result and telemetry emitters wired with correlation
     context so check results and telemetry metrics track through the hooks
@@ -217,7 +211,7 @@ def _make_emitters(
             asset_key=asset_key,
             run_id=runtime.run_id,
             partition_key=partition_key_value,
-            tags={"source": source, "backend": backend},
+            tags={"source": source, "backend": backend or "default"},
             correlation=correlation,
         )
     )
@@ -226,7 +220,7 @@ def _make_emitters(
             tags={
                 "asset": asset_key,
                 "source": source,
-                "backend": backend,
+                "backend": backend or "default",
             },
             correlation=correlation,
         )
@@ -237,178 +231,22 @@ def _make_emitters(
 def _load_data(
     runtime: RuntimeContext,
     query: str,
-    backend: str,
+    backend: str | None,
 ) -> Any:
-    """Resolve the backend resource and load query results as a DataFrame,
-    dispatching on the "trino"/"duckdb" backend name.
+    """Load query results as a DataFrame from the named (or default) query engine.
 
-    Raises ValueError when an unknown backend is specified.
-
-    Example:
-        ```python
-        df = _load_data(
-            runtime=context,
-            query="SELECT * FROM bronze.events",
-            backend="trino",
-        )
-        ```
-
-    """
-    if backend == "trino":
-        trino = _resolve_trino_resource(runtime)
-        return _load_data_trino(runtime, query, trino)
-    elif backend == "duckdb":
-        duckdb_conn = _resolve_duckdb_connection(runtime)
-        return _load_data_duckdb(runtime, query, duckdb_conn)
-    else:
-        raise ValueError(f"Unknown backend: {backend}")
-
-
-def _load_data_trino(context: RuntimeContext, query: str, trino: Any) -> Any:
-    """Execute a query via a Trino cursor and build a pandas DataFrame using
-    column names from cursor description metadata.
-
-    Raises ValueError when Trino returns no column metadata.
+    Raises ValueError when no such engine is available.
 
     Example:
         ```python
-        trino = _resolve_trino_resource(context)
-        df = _load_data_trino(context, "SELECT * FROM events", trino)
+        df = _load_data(runtime=context, query="SELECT * FROM bronze.events", backend=None)
         ```
 
     """
-    import pandas as pd
-
-    # Execute query
-    with trino.cursor() as cursor:
-        cursor.execute(query)
-        rows = cursor.fetchall()
-
-        if not cursor.description:
-            raise ValueError("Trino did not return column metadata")
-
-        columns = [desc[0] for desc in cursor.description]
-        floating_columns = {
-            desc[0]
-            for desc in cursor.description
-            if str(desc[1]).lower() in {"real", "double", "float"}
-        }
-        timestamp_columns = {
-            desc[0] for desc in cursor.description if str(desc[1]).lower().startswith("timestamp")
-        }
-
-    # Convert to DataFrame
-    df = pd.DataFrame(rows, columns=columns)
-    df.attrs["floating_columns"] = floating_columns
-    df.attrs["timestamp_columns"] = timestamp_columns
-
-    logger.info("loaded_rows_from_trino", row_count=len(df))
-
-    return df
-
-
-def _resolve_trino_resource(context: RuntimeContext) -> Any:
-    """Resolve a Trino resource from the context's resources or fall back to a
-    new default TrinoResource.
-
-    Raises ValueError when no resource can be found or created.
-
-    Example:
-        ```python
-        trino = _resolve_trino_resource(context)
-        ```
-
-    """
-    trino = None
-    resources = context.resources
-    if isinstance(resources, dict):
-        trino = resources.get("trino")
-    elif resources is not None:
-        trino = getattr(resources, "trino", None)
-    if trino is None:
-        try:
-            trino = context.get_resource("trino")
-        except Exception:
-            trino = None
-    if trino is None:
-        try:
-            from phlo_trino.resource import TrinoResource
-        except ModuleNotFoundError as exc:
-            if exc.name != "phlo_trino":
-                raise
-            raise ImportError(
-                "Trino resource not found in context; install 'phlo-pandera[trino]'"
-            ) from exc
-        trino = TrinoResource()
-    ref = routing_from_context(context).ref
-    if ref and hasattr(trino, "for_ref"):
-        trino = trino.for_ref(ref)
-    return trino
-
-
-def _resolve_duckdb_connection(context: RuntimeContext) -> Any:
-    """Resolve a DuckDB connection from the context's resources or fall back to
-    a new in-memory connection.
-
-    Raises ValueError when no connection can be found or created.
-
-    Example:
-        ```python
-        duckdb_conn = _resolve_duckdb_connection(context)
-        ```
-
-    """
-    duckdb_conn = None
-    resources = context.resources
-    if isinstance(resources, dict):
-        duckdb_conn = resources.get("duckdb")
-    elif resources is not None:
-        duckdb_conn = getattr(resources, "duckdb", None)
-    if duckdb_conn is None:
-        try:
-            duckdb_conn = context.get_resource("duckdb")
-        except Exception:
-            duckdb_conn = None
-    if duckdb_conn is None:
-        try:
-            import duckdb
-        except Exception as exc:  # noqa: BLE001 - surface missing backend cleanly
-            raise ValueError(
-                "DuckDB resource not found in context and duckdb is not available"
-            ) from exc
-        duckdb_conn = duckdb.connect()
-    return duckdb_conn
-
-
-def _load_data_duckdb(context: RuntimeContext, query: str, duckdb_conn: Any) -> Any:
-    """Execute a query via DuckDB and return the results as a pandas DataFrame
-    (via fetchdf()).
-
-    Example:
-        ```python
-        duckdb_conn = _resolve_duckdb_connection(context)
-        df = _load_data_duckdb(context, "SELECT * FROM local_table", duckdb_conn)
-        ```
-
-    """
-
-    # Execute query
-    result = duckdb_conn.execute(query)
-    floating_columns = {
-        desc[0]
-        for desc in result.description
-        if str(desc[1]).lower() in {"real", "double", "float"}
-    }
-    timestamp_columns = {
-        desc[0] for desc in result.description if str(desc[1]).lower().startswith("timestamp")
-    }
-    df = result.fetchdf()
-    df.attrs["floating_columns"] = floating_columns
-    df.attrs["timestamp_columns"] = timestamp_columns
-
-    logger.info("loaded_rows_from_duckdb", row_count=len(df))
-
-    return df
+    engine_name, engine = resolve_query_engine(runtime, backend)
+    frame = load_frame(engine, query)
+    logger.info("loaded_quality_rows", engine=engine_name, row_count=len(frame))
+    return frame
 
 
 def _build_metadata(df: Any, check_results: List[QualityCheckResult]) -> dict[str, Any]:

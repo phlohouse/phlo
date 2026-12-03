@@ -43,6 +43,7 @@ from phlo.capabilities import (
     MaintenanceExecutionPhase,
     MaintenancePreconditionError,
     QueryPreviewResult,
+    QueryRows,
     RuntimeContext,
     resolve_runtime_ref,
 )
@@ -483,6 +484,24 @@ class TrinoResource:
             if cursor.description is None:
                 return []
             return cursor.fetchall()
+
+    def query(self, sql: str) -> QueryRows:
+        """Run one statement and return its columns, Trino type names and rows."""
+        with self.cursor() as cursor:
+            cursor.execute(sql, [])
+            if not cursor.description:
+                raise ValueError("Trino did not return column metadata")
+            description = cursor.description
+            rows = [tuple(row) for row in cursor.fetchall()]
+        return QueryRows(
+            columns=[str(column[0]) for column in description],
+            column_types=[str(column[1]) for column in description],
+            rows=rows,
+        )
+
+    def is_nan(self, expression: str) -> str:
+        """Trino's NaN predicate."""
+        return f"is_nan({expression})"
 
     def preview(
         self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None

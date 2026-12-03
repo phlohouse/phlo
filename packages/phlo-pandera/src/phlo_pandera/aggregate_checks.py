@@ -27,11 +27,11 @@ def _quoted(column: str) -> str:
     return '"' + column.replace('"', '""') + '"'
 
 
-def _null_condition(column: str, floating_columns: set[str], backend: str) -> str:
+def _null_condition(column: str, floating_columns: set[str], is_nan: Callable[[str], str]) -> str:
     name = _quoted(column)
     if column in floating_columns:
-        function = "is_nan" if backend == "trino" else "isnan"
-        return f"({name} IS NULL OR {function}({name}))"
+        # The engine supplies its own NaN predicate; no dialect is assumed here.
+        return f"({name} IS NULL OR {is_nan(name)})"
     return f"{name} IS NULL"
 
 
@@ -41,7 +41,7 @@ def fetch_counts(
     null_columns: list[str],
     range_checks: list[RangeCheck],
     floating_columns: set[str],
-    backend: str,
+    is_nan: Callable[[str], str],
     fetch: Callable[[str], pd.DataFrame],
 ) -> tuple[int, dict[str, int], dict[int, list[Any]]]:
     """Measure row, null and range statistics in one scan per runner.
@@ -50,14 +50,14 @@ def fetch_counts(
     independent. These identities never leave the runner's lifetime.
     """
     expressions = ["COUNT(*)"] + [
-        f"COALESCE(SUM(CASE WHEN {_null_condition(column, floating_columns, backend)} "
+        f"COALESCE(SUM(CASE WHEN {_null_condition(column, floating_columns, is_nan)} "
         "THEN 1 ELSE 0 END), 0)"
         for column in null_columns
     ]
     for check in range_checks:
-        valid = f"NOT ({_null_condition(check.column, floating_columns, backend)})"
+        valid = f"NOT ({_null_condition(check.column, floating_columns, is_nan)})"
         value = f"CASE WHEN {valid} THEN {_quoted(check.column)} END"
-        condition = _range_condition(check, floating_columns, backend)
+        condition = _range_condition(check, floating_columns, is_nan)
         expressions.extend(
             [
                 f"COUNT({value})",
@@ -88,14 +88,16 @@ def _bound_condition(column: str, operator: str, value: float) -> str:
     return f"{column} {operator} CAST('{literal}' AS DOUBLE)"
 
 
-def _range_condition(check: RangeCheck, floating_columns: set[str], backend: str) -> str:
+def _range_condition(
+    check: RangeCheck, floating_columns: set[str], is_nan: Callable[[str], str]
+) -> str:
     name = _quoted(check.column)
     bounds = []
     if check.min_value is not None:
         bounds.append(_bound_condition(name, "<", check.min_value))
     if check.max_value is not None:
         bounds.append(_bound_condition(name, ">", check.max_value))
-    null = _null_condition(check.column, floating_columns, backend)
+    null = _null_condition(check.column, floating_columns, is_nan)
     return f"NOT ({null}) AND ({' OR '.join(bounds) or 'FALSE'})"
 
 
@@ -108,7 +110,7 @@ def execute_aggregate_check(
     row_count: int,
     null_counts: dict[str, int],
     range_values: dict[int, list[Any]],
-    backend: str,
+    is_nan: Callable[[str], str],
     fetch: Callable[[str], pd.DataFrame],
 ) -> QualityCheckResult:
     """Fetch aggregate scalars and at most twenty failure rows, not the dataset."""
@@ -121,7 +123,7 @@ def execute_aggregate_check(
     )
 
     def null(column: str) -> str:
-        return _null_condition(column, floating_columns, backend)
+        return _null_condition(column, floating_columns, is_nan)
 
     def samples(condition: str, selected: list[str]) -> list[dict[str, Any]]:
         projection = ", ".join(_quoted(column) for column in selected)
@@ -143,7 +145,7 @@ def execute_aggregate_check(
     if isinstance(check, RangeCheck):
         if check.column not in columns:
             return check.execute(pd.DataFrame(columns=columns), None)
-        condition = _range_condition(check, floating_columns, backend)
+        condition = _range_condition(check, floating_columns, is_nan)
         valid, minimum, maximum, violations = range_values[id(check)]
         return check.result_from_counts(
             int(valid),
