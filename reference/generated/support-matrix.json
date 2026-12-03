@@ -1,5 +1,5 @@
 {
-  "component_count": 100,
+  "component_count": 102,
   "components": [
     {
       "applicable_gates": [
@@ -984,6 +984,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "service:openmetadata-admin-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "service:openmetadata-elasticsearch",
       "current_maturity": "preview",
       "readiness": "not gated",
@@ -1041,6 +1050,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:phlo-notebook-kernels",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:phlo-notebook-kernels-token-setup",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "optional",

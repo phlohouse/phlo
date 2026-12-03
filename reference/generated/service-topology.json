@@ -421,6 +421,17 @@
     },
     {
       "default": false,
+      "depends_on": [
+        "openmetadata"
+      ],
+      "name": "openmetadata-admin-setup",
+      "package": "phlo-openmetadata",
+      "ports": [],
+      "profile": "openmetadata",
+      "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-admin-setup.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [],
       "name": "openmetadata-elasticsearch",
       "package": "phlo-openmetadata",
@@ -489,7 +500,9 @@
     },
     {
       "default": false,
-      "depends_on": [],
+      "depends_on": [
+        "phlo-notebook-kernels-token-setup"
+      ],
       "name": "phlo-notebook-kernels",
       "package": "phlo-api",
       "ports": [
@@ -503,6 +516,15 @@
       ],
       "profile": "notebooks",
       "source": "packages/phlo-api/src/phlo_api/notebook-kernels.yaml"
+    },
+    {
+      "default": false,
+      "depends_on": [],
+      "name": "phlo-notebook-kernels-token-setup",
+      "package": "phlo-api",
+      "ports": [],
+      "profile": "notebooks",
+      "source": "packages/phlo-api/src/phlo_api/notebook-kernels-token-setup.yaml"
     },
     {
       "default": false,
