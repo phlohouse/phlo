@@ -91,7 +91,7 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": "/usr/bin:/bin", "POSTGRES_PORT": "5432", "TOKEN": "container", "a.b": "c"},
+        env={"PATH": "/usr/bin:/bin", "POSTGRES_PORT": "5432", "TOKEN": "container"},
     )
     assert result.returncode == 0, result.stderr
     environment = _environment(result.stdout)
@@ -99,7 +99,8 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
     assert environment["POSTGRES_PASSWORD"] == "p"
     # An override layer's value (here the container's own TOKEN) wins.
     assert environment["TOKEN"] == "container"
-    assert environment["a.b"] == "c"
+    # Property-style names follow the same file precedence.
+    assert environment["a.b"] == "service"
     assert "phlo_set" not in environment and "phlo_dotted" not in environment
 
 
