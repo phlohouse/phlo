@@ -25,6 +25,7 @@ from phlo.capabilities import (
     resolve_capability,
     routing_from_context,
 )
+from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, TRANSFORM
 from phlo.capabilities.interfaces import RefQueryCatalogManager
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
@@ -491,7 +492,7 @@ def build_workspace_asset_specs(
                 group=model.group,
                 description=f"Phlo Transform model {model.name}",
                 kinds={"transform", "sql", model.materialization},
-                tags={"tool": "phlo-transform", "provider": "transform"},
+                tags={"tool": "phlo-transform", "provider": "transform", ASSET_TYPE_TAG: TRANSFORM},
                 metadata={
                     "transform_engine": "phlo-transform",
                     "transform_model": model.name,

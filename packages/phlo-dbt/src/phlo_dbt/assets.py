@@ -29,6 +29,7 @@ from phlo.capabilities import (
     RunGroupSpec,
     RunSpec,
 )
+from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, FULL_REFRESH_TAG, SUPPORTED, TRANSFORM
 from phlo.capabilities.external_refs import EXTERNAL_DEPS_METADATA_KEY
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
@@ -336,7 +337,8 @@ def _build_project_asset_specs(
         group = translator.get_group_name(props)
         kinds = translator.get_kinds(props)
         metadata = translator.get_metadata(props)
-        tags = {"tool": "dbt"}
+        # dbt models are transforms and can rebuild their whole table on request.
+        tags = {"tool": "dbt", ASSET_TYPE_TAG: TRANSFORM, FULL_REFRESH_TAG: SUPPORTED}
         if key_prefix:
             metadata = {**metadata, "dbt_project": project_name}
 

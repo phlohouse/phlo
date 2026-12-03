@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from phlo.capabilities import AssetSpec, CheckResult, MaterializeResult
+from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.helpers.testing import FakeRuntimeContext
 from phlo_transform import assets as assets_module
@@ -35,6 +36,10 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].group == "analytics"
     assert specs[1].metadata["transform_model"] == "analytics.orders"
     assert specs[1].metadata["transform_engine"] == "phlo-transform"
+    # Declared role, read by shared code instead of the engine name. Native
+    # full refresh is unsupported, so it must not be declared.
+    assert is_transform(specs[1])
+    assert not supports_full_refresh(specs[1])
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
 

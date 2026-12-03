@@ -15,6 +15,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AwareDatetime, Field
 
+from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     get_operational_settings,
@@ -2260,6 +2261,7 @@ _OPERATION_NODE_QUERY = """query AssetOperationNode($selector: RepositorySelecto
       name location { name }
       assetNodes {
         assetKey { path } jobNames isPartitioned hasMaterializePermission kinds opVersion
+        tags { key value }
         repository { name location { name } }
         partitionDefinition { type fmt }
         partitionKeyConnection(limit: $limit, ascending: false) { results cursor hasMore }
@@ -2427,10 +2429,14 @@ def _materialization_partition_keys(
     """Select actual partition boundaries or one unpartitioned/full-refresh run."""
     keys: list[str | None] = [None]
     if payload.mode == "full":
-        if any("dbt" not in node.get("kinds", []) for node in nodes):
+        # Assets declare whole-table replacement (phlo.capabilities.asset_roles);
+        # the engine that built them is never checked.
+        if not all(
+            tag_list_declares(node.get("tags"), FULL_REFRESH_TAG, SUPPORTED) for node in nodes
+        ):
             raise HTTPException(
                 status_code=422,
-                detail="Full refresh requires dbt assets. DLT sources do not expose a safe whole-table replacement contract.",
+                detail="Full refresh requires assets that declare whole-table replacement support.",
             )
     elif root.get("isPartitioned") is True:
         connection = root.get("partitionKeyConnection")
