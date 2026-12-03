@@ -213,7 +213,8 @@ browser to `/` on the original `https` origin instead of an `http` URL.
 reused across services; unset passwords are generated independently. User names
 such as `phlo` and `minio` are identifiers and are not checked. If you
 accept the risk, `--allow-default-credentials` renders the profile anyway and
-prints a warning.
+prints a warning and records `PHLO_ALLOW_DEFAULT_CREDENTIALS=true`, which makes the
+production readiness check report those passwords as a warning instead of a failure.
 
 The production readiness gate (`phlo services preflight --production`, also run by
 `phlo services start` in production) fails a stack without a verified OIDC/JWKS
