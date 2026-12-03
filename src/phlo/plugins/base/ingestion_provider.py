@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import Any
 
+from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 
 
@@ -65,6 +66,16 @@ class IngestionProviderPlugin(Plugin, ABC):
             ```
 
         """
+
+    @property
+    def ingestion_support(self) -> IngestionSupport:
+        """Declare whether Phlo can apply row policies (``pii``, ``on_schema_change``).
+
+        The default is ``none``: an engine opts in by declaring ``in_flight`` or
+        ``staged``. Shared code decides from this declaration, never from the
+        engine's name.
+        """
+        return IngestionSupport()
 
     @abstractmethod
     def get_asset_retriever(self) -> Callable[[], list[Any]]:

@@ -82,6 +82,7 @@ from typing import TYPE_CHECKING, Any
 from phlo.capabilities.continuity import canonical_json_bytes, sha256_bytes, sha256_file
 from phlo.capabilities.interfaces import (
     AlertSink,
+    ArrowSchemaTableStore,
     AuthenticatedSession,
     AuthenticationProvider,
     AuthorizationDecision,
@@ -204,7 +205,11 @@ from phlo.capabilities.specs import (
     WorkflowValidationSpec,
     is_blocking_severity,
 )
-from phlo.capabilities.support import CapabilitySupport, coerce_capability_support
+from phlo.capabilities.support import (
+    CapabilitySupport,
+    IngestionSupport,
+    coerce_capability_support,
+)
 from phlo.capabilities.telemetry import TelemetryRecorder, get_telemetry_path, iter_telemetry_events
 from phlo.capabilities.workflow_wizard import (
     WorkflowApplyAction,
@@ -266,6 +271,7 @@ __all__ = [
     "CatalogScanner",
     "CatalogScannerSpec",
     "CapabilitySupport",
+    "IngestionSupport",
     "CapabilityRegistry",
     "CheckResult",
     "DataMigrationSourceSpec",
@@ -353,6 +359,7 @@ __all__ = [
     "SchemaPolicyTableStore",
     "TableStateObservation",
     "TableSchemaObserver",
+    "ArrowSchemaTableStore",
     "TableStateObserver",
     "coerce_capability_support",
     "clear_all_capabilities",

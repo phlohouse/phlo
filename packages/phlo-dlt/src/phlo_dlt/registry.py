@@ -48,7 +48,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from phlo.capabilities.support import IngestionSupport
+
 from phlo_dlt.settings import get_settings
+
+# DLT runs inside the Phlo process, so Phlo attaches row transforms and schema
+# contracts before anything is staged.
+DLT_INGESTION_SUPPORT = IngestionSupport(policy_application="in_flight")
 
 
 @dataclass(frozen=True)

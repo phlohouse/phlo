@@ -67,6 +67,19 @@ class TableSchemaObserver(Protocol):
 
 
 @runtime_checkable
+class ArrowSchemaTableStore(Protocol):
+    """Optional capability to derive the store's table schema from a ``pyarrow.Schema``.
+
+    Lets an engine that stages Arrow data create the destination table without a
+    hand-written schema.
+    """
+
+    def schema_from_arrow(self, arrow_schema: Any) -> Any:
+        """Return the provider's schema object for ``arrow_schema``."""
+        ...
+
+
+@runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
 

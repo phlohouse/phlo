@@ -708,6 +708,18 @@ class IcebergResource:
             return None
         return schema_to_pyarrow(table.schema())
 
+    def schema_from_arrow(self, arrow_schema: Any) -> Schema:
+        """Derive an Iceberg schema from a ``pyarrow.Schema``, with fresh field ids.
+
+        Every column is optional, as a staged source's nullability is not a
+        guarantee the destination should enforce.
+        """
+        from pyiceberg.io.pyarrow import _pyarrow_to_schema_without_ids
+        from pyiceberg.schema import assign_fresh_schema_ids
+
+        derived = _pyarrow_to_schema_without_ids(arrow_schema)
+        return assign_fresh_schema_ids(derived)
+
     def schema_from_validation_schema(
         self, validation_schema: type[DataFrameModel] | type[Any]
     ) -> Schema:

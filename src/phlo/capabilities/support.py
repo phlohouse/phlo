@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Literal
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +39,30 @@ class CapabilitySupport:
     def to_dict(self) -> dict[str, bool]:
         """Return the support metadata as a plain dictionary."""
         return asdict(self)
+
+
+IngestionPolicyApplication = Literal["in_flight", "staged", "none"]
+
+
+@dataclass(frozen=True, slots=True)
+class IngestionSupport:
+    """What an ingestion engine lets Phlo do to rows before they are queryable.
+
+    ``in_flight``: Phlo code runs on rows while the engine extracts them, so a
+    row transform can be attached before anything is written (phlo-dlt).
+    ``staged``: the engine writes to a private staging location, and Phlo reads
+    that as Arrow, applies policies, then commits to the table store and removes
+    the staged files (phlo-sling).
+    ``none``: the engine moves rows straight to their destination without Phlo
+    seeing them (a connector-managed sync), so row policies cannot be honoured.
+    """
+
+    policy_application: IngestionPolicyApplication = "none"
+
+    @property
+    def can_apply_policies(self) -> bool:
+        """Whether row-level ingestion policies (``pii``, ``on_schema_change``) can run."""
+        return self.policy_application != "none"
 
 
 def coerce_capability_support(

@@ -224,3 +224,45 @@ def test_apply_without_policy_returns_source_untouched():
     assert apply_pii_policy(source, policy=None, key=None, name="t") is source
     with pytest.raises(PhloConfigError):
         apply_pii_policy(source, policy={"a": "hash"}, key=None, name="t")
+
+
+def test_nulls_stay_null_in_every_container():
+    import math
+
+    transform = make_row_transform({"email": "hash", "city": "redact"}, KEY.encode())
+    nulls = {"email": None, "city": float("nan")}
+    assert transform(nulls) == {"email": None, "city": None}
+
+    frame = transform(pd.DataFrame({"email": [None, "a@b.c"], "city": [pd.NA, "X"]}))
+    assert frame["email"].tolist() == [None, _hmac("a@b.c")]
+    assert frame["city"].tolist() == [None, REDACTED]
+    floats = transform(pd.DataFrame({"email": [math.nan], "city": [math.nan]}))
+    assert floats["email"].tolist() == [None] and floats["city"].tolist() == [None]
+
+    table = transform(pa.table({"email": pa.array([None, "a@b.c"]), "city": pa.array([None, "X"])}))
+    assert table.to_pylist() == [
+        {"email": None, "city": None},
+        {"email": _hmac("a@b.c"), "city": REDACTED},
+    ]
+
+
+def test_dropped_column_declared_by_a_pyiceberg_or_arrow_schema_is_caught():
+    from pyiceberg.schema import Schema
+    from pyiceberg.types import LongType, NestedField, StringType
+
+    iceberg = Schema(
+        NestedField(1, "customer_id", LongType(), required=True),
+        NestedField(2, "phone", StringType(), required=False),
+    )
+    with pytest.raises(PhloConfigError, match="still declares"):
+        normalize_pii_policy({"phone": "drop"}, schemas=(iceberg,), unique_key="customer_id")
+    arrow = pa.schema([("customer_id", pa.int64()), ("phone", pa.string())])
+    with pytest.raises(PhloConfigError, match="still declares"):
+        normalize_pii_policy({"phone": "drop"}, schemas=(arrow,), unique_key="customer_id")
+    assert normalize_pii_policy({"email": "drop"}, schemas=(iceberg,), unique_key="customer_id")
+
+
+def test_invalid_source_error_names_pii():
+    with pytest.raises(PhloConfigError) as raised:
+        apply_pii_policy(object(), policy={"a": "hash"}, key=KEY.encode(), name="t")
+    assert "pii" in str(raised.value) and "on_schema_change" not in str(raised.value)

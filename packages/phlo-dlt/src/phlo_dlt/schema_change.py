@@ -13,17 +13,32 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from types import GeneratorType
-from typing import Any, Literal, get_args
+from typing import Any
 
 import dlt
 from dlt.common.libs.pyarrow import py_arrow_to_table_schema_columns
 from dlt.extract.exceptions import DataItemRequiredForDynamicTableHints
 from phlo.capabilities.interfaces import TableSchemaObserver
 from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies.schema_change import (
+    ON_SCHEMA_CHANGE_VALUES,
+    OnSchemaChange,
+    SchemaChangeError,
+    StorePolicy,
+    resolve_store_schema_policy,
+)
 
-OnSchemaChange = Literal["evolve", "freeze", "discard_columns", "discard_rows"]
-StorePolicy = Literal["strict", "additive", "drop_extra"]
-ON_SCHEMA_CHANGE_VALUES: tuple[str, ...] = get_args(OnSchemaChange)
+
+__all__ = [
+    "ON_SCHEMA_CHANGE_VALUES",
+    "OnSchemaChange",
+    "SchemaChangeError",
+    "StorePolicy",
+    "apply_schema_change_policy",
+    "contract_violation",
+    "resolve_store_schema_policy",
+    "schema_change_error",
+]
 
 # DLT contract mode applied to both the ``columns`` and ``data_type`` entities.
 _DLT_MODE = {
@@ -31,49 +46,9 @@ _DLT_MODE = {
     "discard_columns": "discard_value",
     "discard_rows": "discard_row",
 }
-# Table-store write policy that never contradicts the DLT contract.
-_STORE_POLICY: dict[str, StorePolicy] = {
-    "evolve": "additive",
-    "freeze": "strict",
-    "discard_columns": "drop_extra",
-    "discard_rows": "strict",
-}
 # Columns DLT and Phlo add themselves; they are not part of the source contract.
 _MANAGED_PREFIXES = ("_dlt_", "_phlo_")
 _CONTRACT_MARKER = re.compile(r"Contract on `(?P<entity>\w+)`")
-
-
-class SchemaChangeError(RuntimeError):
-    """The source schema no longer matches the table and ``on_schema_change`` forbids it."""
-
-
-def resolve_store_schema_policy(
-    on_schema_change: str | None, schema_policy: StorePolicy
-) -> StorePolicy:
-    """Validate the policy pair and return the table-store schema policy to use.
-
-    Raises: PhloConfigError when the value is unknown or when a non-default
-    ``schema_policy`` is combined with ``on_schema_change``, which would let the
-    two layers contradict each other.
-    """
-    if on_schema_change is None:
-        return schema_policy
-    if on_schema_change not in ON_SCHEMA_CHANGE_VALUES:
-        raise PhloConfigError(
-            message=f"Unknown on_schema_change: {on_schema_change!r}",
-            suggestions=[f"Use one of: {', '.join(ON_SCHEMA_CHANGE_VALUES)}"],
-        )
-    if schema_policy != "strict":
-        raise PhloConfigError(
-            message=(
-                f"on_schema_change={on_schema_change!r} cannot be combined with "
-                f"schema_policy={schema_policy!r}"
-            ),
-            suggestions=[
-                "Remove schema_policy: on_schema_change sets the table-store policy too",
-            ],
-        )
-    return _STORE_POLICY[on_schema_change]
 
 
 def _seed_columns(schema: Any) -> dict[str, dict[str, Any]]:
@@ -89,7 +64,7 @@ def _seed_columns(schema: Any) -> dict[str, dict[str, Any]]:
     return columns
 
 
-def _as_source(dlt_source: Any, name: str) -> Any:
+def _as_source(dlt_source: Any, name: str, policy: str = "on_schema_change") -> Any:
     """Return a DltSource, wrapping a resource or generator so its schema can be seeded."""
     from dlt.extract.resource import DltResource
     from dlt.extract.source import DltSource
@@ -103,7 +78,7 @@ def _as_source(dlt_source: Any, name: str) -> Any:
     if isinstance(resource, DltResource):
         return dlt.source(lambda: resource, name=re.sub(r"\W", "_", name))()
     raise PhloConfigError(
-        message="on_schema_change needs a DLT source or resource to enforce a schema contract",
+        message=f"{policy} needs a DLT source or resource to apply to",
         suggestions=[
             "Return a @dlt.resource, @dlt.source or generator from the ingestion function"
         ],

@@ -81,9 +81,8 @@ from phlo_dlt.pandera_checks import (
     PANDERA_CONTRACT_CHECK_NAME,
     PanderaContractValidationError,
 )
-from phlo_dlt.pii import normalize_pii_policy
-from phlo_dlt.registry import TableConfig
-from phlo_dlt.schema_change import OnSchemaChange, resolve_store_schema_policy
+from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
+from phlo_dlt.registry import DLT_INGESTION_SUPPORT, TableConfig
 
 _INGESTION_ASSETS: list[AssetSpec] = []
 
@@ -494,10 +493,17 @@ def phlo_ingestion(
         interval_column=interval_column,
         interval_lookback=interval_lookback,
     )
-    schema_policy = resolve_store_schema_policy(on_schema_change, schema_policy)
-    pii_policy = normalize_pii_policy(
-        pii, schemas=(validation_schema, table_schema), unique_key=unique_key
+    policies = resolve_ingest_policies(
+        provider="dlt",
+        support=DLT_INGESTION_SUPPORT,
+        pii=pii,
+        on_schema_change=on_schema_change,
+        schema_policy=schema_policy,
+        schemas=(validation_schema, table_schema),
+        unique_key=unique_key,
     )
+    schema_policy = policies.schema_policy
+    pii_policy = policies.pii
     _validate_unique_key_in_schema(unique_key, validation_schema)
     _validate_registration_options(
         layer,

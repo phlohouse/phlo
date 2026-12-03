@@ -178,7 +178,7 @@ def watering(partition_date: str):
 - `discard_columns` drops the values of unknown columns and loads the rest.
 - `discard_rows` drops rows that carry unknown columns and loads the rest.
 
-Type changes follow the same choice but are never migrated. A new column that appears in a frozen source needs your decision: switch the policy to `evolve` or `discard_columns`, or change the source back, then re-run the partition. Omit `on_schema_change` to keep today's behaviour, the `schema_policy` described next, whose default is strict. The two cannot be combined; see the [reference](../reference/python-api.md#source-schema-change-policy) for how they relate and what Sling and Airbyte do (they refuse the argument).
+Type changes follow the same choice but are never migrated. A new column that appears in a frozen source needs your decision: switch the policy to `evolve` or `discard_columns`, or change the source back, then re-run the partition. Omit `on_schema_change` to keep today's behaviour, the `schema_policy` described next, whose default is strict. The two cannot be combined; see the [reference](../reference/python-api.md#source-schema-change-policy) for how they relate and what Sling and Airbyte do (Sling applies it on a staged load, Airbyte is refused from its declared capabilities).
 
 ### Pseudonymise personal data before it lands
 
@@ -200,7 +200,7 @@ def customers(partition_date: str):
 - `drop` removes the column. Remove it from `validation_schema` too; `unique_key` cannot be dropped, but it can be hashed.
 - `redact` replaces every non-null value with `[REDACTED]`.
 
-Nulls stay null. Only top-level columns are covered. Leave `pii` out and nothing changes. The asset's `pii` metadata lists what was applied.
+Nulls stay null. Only top-level columns are covered. `pii` and `on_schema_change` work on `@phlo.ingest.dlt` and `@phlo.ingest.sling`: DLT transforms rows as it extracts them, and with a policy set Sling writes parquet to a private temporary directory that Phlo reads, transforms, commits to Iceberg and deletes, so raw values never reach a queryable table. An engine that writes straight to its destination (Airbyte) declares that Phlo cannot see its rows, and Phlo refuses the policy with an error that says so. Leave `pii` out and nothing changes. The asset's `pii` metadata lists what was applied.
 
 The key is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` generates it, and `phlo services start` generates it for a project created before this existed. If it is missing or shorter than 32 characters the run fails before reading the source and tells you how to create it; there is no unkeyed fallback. Keep it: a new key gives new digests, so earlier rows no longer join to new ones. Rotating means re-ingesting the table. See [manage secrets](manage-secrets.md) for reading and changing project secrets.
 

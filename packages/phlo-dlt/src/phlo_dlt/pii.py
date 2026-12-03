@@ -1,210 +1,37 @@
-"""Opt-in PII pseudonymisation applied to source rows before anything is staged.
+"""DLT adapter for the shared ``pii`` policy: a map step on each selected resource.
 
-``pii`` on the ingestion decorator maps column names to an action:
-
-* ``hash``: replace the value with a keyed HMAC-SHA256 hex digest. The same input
-  always gives the same digest under the project's key, so the column stays
-  joinable, and the value cannot be recovered or brute-forced without the key.
-* ``drop``: remove the column.
-* ``redact``: replace every non-null value with a fixed marker.
-
-The transform is a DLT map step on each resource, so raw values are never
-written to the staging area or to Iceberg. The key is a generated project
-secret (``PHLO_PII_HASH_KEY``); a missing or weak key stops the run before the
-source is read, and there is no unkeyed fallback.
+The policy itself (actions, key, transforms) lives in :mod:`phlo.ingest_policies`.
+DLT sees rows in flight, so the transform is attached before anything is staged.
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
-from collections.abc import Callable, Mapping
-from pathlib import Path
-from typing import Any, Literal, get_args
+from collections.abc import Mapping
+from typing import Any
 
-from phlo.config.env import resolve_project_root
-from phlo.config.project_secrets import ProjectSecretsError, read_project_secrets
 from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies.pii import (
+    PII_ACTIONS,
+    PII_KEY_NAME,
+    REDACTED,
+    make_item_transform,
+    make_row_transform,
+    normalize_pii_policy,
+    resolve_pii_key,
+)
 
 from phlo_dlt.schema_change import _as_source
 
-PiiAction = Literal["hash", "drop", "redact"]
-PII_ACTIONS: tuple[str, ...] = get_args(PiiAction)
-PII_KEY_NAME = "PHLO_PII_HASH_KEY"
-REDACTED = "[REDACTED]"
-MIN_KEY_LENGTH = 32
-
-_CREATE_KEY_HINTS = [
-    f"Run `phlo services start`: it generates {PII_KEY_NAME} for projects that lack it",
-    f'Or set one yourself: phlo secrets set {PII_KEY_NAME} "$(openssl rand -hex 32)"',
+__all__ = [
+    "PII_ACTIONS",
+    "PII_KEY_NAME",
+    "REDACTED",
+    "apply_pii_policy",
+    "make_item_transform",
+    "make_row_transform",
+    "normalize_pii_policy",
+    "resolve_pii_key",
 ]
-
-
-def normalize_pii_policy(
-    pii: Mapping[str, str] | None,
-    *,
-    schemas: tuple[Any, ...] = (),
-    unique_key: str | list[str] | tuple[str, ...] | None = None,
-) -> dict[str, str] | None:
-    """Validate the ``pii`` argument and return a plain copy, or ``None`` when off.
-
-    Raises: PhloConfigError for an unknown action, a non-string column, a dropped
-    column that the unique key or a declared schema still requires.
-    """
-    if pii is None:
-        return None
-    if not isinstance(pii, Mapping) or not pii:
-        raise PhloConfigError(
-            message="pii must be a non-empty mapping of column name to action",
-            suggestions=[
-                'Example: pii={"email": "hash", "name": "drop"}',
-                "Omit pii to turn it off",
-            ],
-        )
-    policy: dict[str, str] = {}
-    for column, action in pii.items():
-        if not isinstance(column, str) or not column:
-            raise PhloConfigError(
-                message=f"pii column names must be non-empty strings, got {column!r}",
-                suggestions=['Example: pii={"email": "hash"}'],
-            )
-        if action not in PII_ACTIONS:
-            raise PhloConfigError(
-                message=f"Unknown pii action for column {column!r}: {action!r}",
-                suggestions=[f"Use one of: {', '.join(PII_ACTIONS)}"],
-            )
-        policy[column] = action
-    keys = [unique_key] if isinstance(unique_key, str) else list(unique_key or ())
-    for column, action in policy.items():
-        if action != "drop":
-            continue
-        if column in keys:
-            raise PhloConfigError(
-                message=f"pii cannot drop unique_key column {column!r}",
-                suggestions=[f"Use pii={{{column!r}: 'hash'}} to keep it as a pseudonym"],
-            )
-        for schema in schemas:
-            if schema is not None and column in _field_names(schema):
-                raise PhloConfigError(
-                    message=f"pii drops {column!r}, but {schema.__name__} still declares it",
-                    suggestions=[f"Remove {column!r} from {schema.__name__}"],
-                )
-    return policy
-
-
-def _field_names(schema: Any) -> set[str]:
-    names: set[str] = set(getattr(schema, "__annotations__", {}))
-    fields = getattr(schema, "model_fields", None)
-    if isinstance(fields, Mapping):
-        names.update(fields)
-    return names
-
-
-def resolve_pii_key(project_root: Path | str | None = None) -> bytes:
-    """Return the project's HMAC key, failing closed when it is missing or weak.
-
-    It lives in the project's secrets store, which is decrypted in memory when it is
-    encrypted (containers receive the same values as a mounted file).
-
-    Raises: PhloConfigError naming how to create the key.
-    """
-    phlo_dir = resolve_project_root(project_root) / ".phlo"
-    try:
-        value = read_project_secrets(phlo_dir).get(PII_KEY_NAME, "")
-    except ProjectSecretsError as exc:
-        raise PhloConfigError(
-            message=f"Cannot read {PII_KEY_NAME} for pii hashing: {exc}",
-            suggestions=_CREATE_KEY_HINTS,
-        ) from exc
-    if not value:
-        raise PhloConfigError(
-            message=f"{PII_KEY_NAME} is not set, so pii hashing cannot run (no unkeyed fallback)",
-            suggestions=_CREATE_KEY_HINTS,
-        )
-    if len(value) < MIN_KEY_LENGTH:
-        raise PhloConfigError(
-            message=f"{PII_KEY_NAME} is shorter than {MIN_KEY_LENGTH} characters",
-            suggestions=_CREATE_KEY_HINTS,
-        )
-    return value.encode("utf-8")
-
-
-def _canonical(value: Any) -> str:
-    if isinstance(value, str):
-        return value
-    if isinstance(value, (dict, list, tuple)):
-        return json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
-    return str(value)
-
-
-def _transformer(action: str, key: bytes) -> Callable[[Any], Any]:
-    if action == "hash":
-
-        def hash_value(value: Any) -> Any:
-            if value is None:
-                return None
-            digest = hmac.new(key, _canonical(value).encode("utf-8"), hashlib.sha256)
-            return digest.hexdigest()
-
-        return hash_value
-
-    def redact_value(value: Any) -> Any:
-        return None if value is None else REDACTED
-
-    return redact_value
-
-
-def make_row_transform(policy: Mapping[str, str], key: bytes) -> Callable[[Any], Any]:
-    """Build the per-item function: dict rows, lists of rows, pandas or Arrow batches."""
-    drops = {column for column, action in policy.items() if action == "drop"}
-    changes = {
-        column: _transformer(action, key) for column, action in policy.items() if action != "drop"
-    }
-
-    def row(item: dict[str, Any]) -> dict[str, Any]:
-        result = {name: value for name, value in item.items() if name not in drops}
-        for column, change in changes.items():
-            if column in result:
-                result[column] = change(result[column])
-        return result
-
-    def arrow(table: Any) -> Any:
-        import pyarrow as pa
-
-        data = pa.Table.from_batches([table]) if isinstance(table, pa.RecordBatch) else table
-        data = data.drop_columns([c for c in drops if c in data.column_names])
-        for column, change in changes.items():
-            if column in data.column_names:
-                values = [change(v) for v in data.column(column).to_pylist()]
-                data = data.set_column(
-                    data.column_names.index(column), column, pa.array(values, pa.string())
-                )
-        return data
-
-    def frame(df: Any) -> Any:
-        result = df.drop(columns=[c for c in drops if c in df.columns])
-        for column, change in changes.items():
-            if column in result.columns:
-                result[column] = [change(v) for v in result[column].tolist()]
-        return result
-
-    def transform(item: Any) -> Any:
-        if isinstance(item, dict):
-            return row(item)
-        if isinstance(item, list):
-            return [transform(entry) for entry in item]
-        module = type(item).__module__
-        if module.startswith("pyarrow"):
-            return arrow(item)
-        if module.startswith("pandas"):
-            return frame(item)
-        raise PhloConfigError(
-            message=f"pii cannot transform a source item of type {type(item).__name__}",
-            suggestions=["Yield dicts, pandas DataFrames or Arrow tables from the source"],
-        )
-
-    return transform
 
 
 def apply_pii_policy(
@@ -224,10 +51,10 @@ def apply_pii_policy(
     if key is None:
         raise PhloConfigError(
             message=f"{PII_KEY_NAME} is required for pii hashing",
-            suggestions=_CREATE_KEY_HINTS,
+            suggestions=[f"Set {PII_KEY_NAME} in the project secrets"],
         )
-    source = _as_source(dlt_source, name)
-    transform = make_row_transform(policy, key)
+    source = _as_source(dlt_source, name, policy="pii")
+    transform = make_item_transform(policy, key)
     for resource in list(source.resources.selected.values()):
         resource.add_map(transform)
     return source

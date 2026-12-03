@@ -30,9 +30,10 @@ from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSp
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import Consumer, SLA, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
 
-from phlo_sling.registry import ReplicationConfig, SlingReplication
+from phlo_sling.registry import SLING_INGESTION_SUPPORT, ReplicationConfig, SlingReplication
 from phlo_sling.settings import get_settings
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
@@ -105,6 +106,8 @@ def _build_replication_config(
     where: str | None,
     source_options: dict[str, Any] | None,
     target_options: dict[str, Any] | None,
+    pii: Mapping[str, str] | None = None,
+    on_schema_change: str | None = None,
 ) -> ReplicationConfig:
     """Build a validated ReplicationConfig from decorator-style inputs.
 
@@ -118,6 +121,14 @@ def _build_replication_config(
     _validate_replication_mode(resolved_mode)
     _validate_incremental_config(resolved_mode, update_key)
 
+    primary_keys = _normalize_primary_key(primary_key)
+    policies = resolve_ingest_policies(
+        provider="sling",
+        support=SLING_INGESTION_SUPPORT,
+        pii=pii,
+        on_schema_change=on_schema_change,
+        unique_key=primary_keys or None,
+    )
     return ReplicationConfig(
         stream_name=stream_name,
         table_name=table_name,
@@ -132,6 +143,9 @@ def _build_replication_config(
         where=where,
         source_options=source_options or {},
         target_options=target_options or {},
+        pii=policies.pii,
+        on_schema_change=policies.on_schema_change,
+        schema_policy=policies.schema_policy,
     )
 
 
@@ -257,6 +271,8 @@ def _register_sling_asset(
             "schema_ref": None,
             "quality_provider": None,
             "update_key": repl_config.update_key,
+            "on_schema_change": repl_config.on_schema_change,
+            **({"pii": dict(repl_config.pii)} if repl_config.pii else {}),
             "group": repl_config.group_name,
             "owner": owner,
             "consumers": serialize_consumers(normalized_consumers),
@@ -306,10 +322,13 @@ def phlo_sling_replication(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
 
-    ``pii`` exists only to reject the DLT pseudonymisation policy loudly.
-    ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
-    Sling evolves target schemas itself and Phlo cannot enforce freeze or discard
-    semantics on it. Raises: PhloConfigError when it is set.
+    ``pii`` and ``on_schema_change`` are the shared ingestion policies. When either
+    is set Sling writes parquet to a private staging directory, Phlo reads it as
+    Arrow, applies the policies, commits to the table store and deletes the staged
+    files, so raw values never reach a queryable table. The run is then a staged
+    load: Sling runs ``full-refresh`` into staging (honouring ``select``, ``where``
+    and the function's overrides) and Phlo commits by merging on ``primary_key``
+    (appending without one, replacing the table for ``mode="full-refresh"``).
 
     The decorated function receives a ``RuntimeContext`` and may return a
     dict of Sling overrides such as a dynamically resolved ``src_stream`` or
@@ -331,22 +350,6 @@ def phlo_sling_replication(
                 return {"where": f"updated_at >= '{context.partition_key}'"}
 
     """
-    if pii is not None:
-        raise PhloConfigError(
-            message="phlo-sling cannot apply the pii policy",
-            suggestions=[
-                "Remove pii; Sling moves rows without Phlo seeing them",
-                "Use @phlo.ingest.dlt, which supports pii",
-            ],
-        )
-    if on_schema_change is not None:
-        raise PhloConfigError(
-            message=f"phlo-sling cannot enforce on_schema_change={on_schema_change!r}",
-            suggestions=[
-                "Remove on_schema_change; Sling manages the target schema itself",
-                "Use @phlo.ingest.dlt, which supports on_schema_change",
-            ],
-        )
     repl_config = _build_replication_config(
         stream_name=stream_name,
         table_name=table_name,
@@ -361,6 +364,8 @@ def phlo_sling_replication(
         where=where,
         source_options=source_options,
         target_options=target_options,
+        pii=pii,
+        on_schema_change=on_schema_change,
     )
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -453,6 +458,8 @@ def phlo_sling_assets(
                 where=replication.where,
                 source_options=replication.source_options,
                 target_options=replication.target_options,
+                pii=replication.pii,
+                on_schema_change=replication.on_schema_change,
             )
 
             _register_sling_asset(
