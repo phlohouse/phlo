@@ -101,6 +101,34 @@ def upgrade_group(ctx: click.Context, relaunched: bool = False) -> None:
     ctx.find_root().meta[_RELAUNCHED] = relaunched
 
 
+def _print_plan(plan: Any) -> None:
+    """The reviewable part of a plan: packages, images, phlo.yaml and generated files."""
+    click.echo(f"\nUpgrade {plan.token}: phlo {plan.from_version} -> {plan.to_version}\n")
+    click.echo("Packages:")
+    for name in sorted(set(plan.current) | set(plan.target)):
+        before, after = plan.current.get(name, "-"), plan.target.get(name, "-")
+        if before != after:
+            click.echo(f"  {name}: {before} -> {after}")
+    images = {name: pair for name, pair in plan.images.items() if pair[0] != pair[1]}
+    if images:
+        click.echo("Images:")
+        for name, (before, after) in images.items():
+            click.echo(f"  {name}: {before} -> {after}")
+    if plan.config:
+        click.echo(
+            f"phlo.yaml format {plan.config['from_version']} -> {plan.config['to_version']}:"
+        )
+        for step in plan.config["steps"]:
+            click.echo(f"  {step['summary']}")
+        if not plan.config["steps"]:
+            click.echo("  no setting changes; only format_version is added")
+        click.echo(plan.config["diff"], nl=False)
+    if plan.stack_changes:
+        click.echo("Generated files:")
+        for change in plan.stack_changes:
+            click.echo(f"  {change['state']}: {change['path']}")
+
+
 @upgrade_group.command("plan", cls=PhloCommand)
 @click.option("--to", "to_version", help="Release to upgrade to (default: the latest).")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
@@ -123,21 +151,7 @@ def plan_cmd(to_version: str | None, output_json: bool = False) -> None:
     if output_json:
         _emit(plan.to_dict(), "planned" if not plan.blockers else "blocked")
         return
-    click.echo(f"\nUpgrade {plan.token}: phlo {plan.from_version} -> {plan.to_version}\n")
-    click.echo("Packages:")
-    for name in sorted(set(plan.current) | set(plan.target)):
-        before, after = plan.current.get(name, "-"), plan.target.get(name, "-")
-        if before != after:
-            click.echo(f"  {name}: {before} -> {after}")
-    images = {name: pair for name, pair in plan.images.items() if pair[0] != pair[1]}
-    if images:
-        click.echo("Images:")
-        for name, (before, after) in images.items():
-            click.echo(f"  {name}: {before} -> {after}")
-    if plan.stack_changes:
-        click.echo("Generated files:")
-        for change in plan.stack_changes:
-            click.echo(f"  {change['state']}: {change['path']}")
+    _print_plan(plan)
     click.echo(
         "Services to restart: " + (", ".join(plan.running_services) or "none (stack is stopped)")
     )

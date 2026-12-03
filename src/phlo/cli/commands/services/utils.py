@@ -52,6 +52,8 @@ NATIVE_STATE_FILE = "native-processes.json"
 UV_LOCKED_ENV_VAR = "PHLO_UV_LOCKED"
 
 PHLO_CONFIG_TEMPLATE = """# Phlo Project Configuration
+# The phlo.yaml format; `phlo migrate config` rewrites older formats.
+format_version: 2
 name: {name}
 description: "{description}"
 
