@@ -47,19 +47,17 @@ REQUIRED_DEMONSTRATIONS: tuple[tuple[str, str], ...] = (
     ("wap_rejection", "WAP quality rejection"),
     ("run_report", "Run report and scoped denial"),
     ("plan_first_maintenance", "Plan-first table maintenance"),
-    ("backup_creation", "Verified backup set creation"),
+    ("backup_creation", "Whole-lakehouse backup creation"),
     ("backup_verification", "Independent backup verification"),
-    ("restore_explicit_target", "Restore to explicit target"),
-    ("supported_upgrade", "Supported pair upgrade"),
-    ("upgrade_recovery", "Upgrade recovery reconciliation"),
+    ("restore_in_place", "Wipe and in-place restore"),
     ("row_query_final", "Final row query"),
     ("support_boundary_consistency", "Support-boundary consistency"),
 )
 
 
 def required_demonstrations(qualification: str) -> tuple[tuple[str, str], ...]:
-    """Alpha artifacts do not certify a production deployment or upgrade path."""
-    production_only = {"production_preflight", "supported_upgrade", "upgrade_recovery"}
+    """Alpha artifacts do not certify a production deployment."""
+    production_only = {"production_preflight"}
     return tuple(
         item
         for item in REQUIRED_DEMONSTRATIONS

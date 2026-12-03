@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Run an isolated Phlo continuity recovery drill.
+"""Run an isolated Phlo backup, total-loss and restore drill.
+
+The drill builds a small phlo-shaped project (Postgres, MinIO and Nessie with
+generated credentials and a project state directory), writes an Iceberg table,
+run evidence and an object, backs it up with ``phlo.backup``, destroys the
+volumes, secrets and state, starts an empty stack with new credentials,
+restores in place and verifies everything came back.
 
 This is a continuity exercise, not an atomic production cutover. It records
 observed backup and restore duration but deliberately makes no RTO or RPO claim.
@@ -9,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import hmac
 import json
 import os
 import shutil
@@ -26,7 +31,6 @@ from uuid import uuid4
 POSTGRES_IMAGE = "postgres:18-alpine"
 MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.5"
 NESSIE_IMAGE = "ghcr.io/projectnessie/nessie:0.108.3"
-NESSIE_ADMIN_IMAGE = "ghcr.io/projectnessie/nessie-server-admin@sha256:ffccc83adc048ae9c069205b2b7c79c8c72604574558f915b730f2266262c159"
 MC_IMAGE = MINIO_IMAGE
 HELPER_IMAGE = "python@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9"
 OWNER_MARKER = ".phlo-recovery-drill-owner.json"
@@ -38,23 +42,43 @@ class RecoveryDrillError(RuntimeError):
 
 @dataclass(frozen=True)
 class Stack:
-    """An isolated docker compose project and scratch directory for one drill run."""
+    """An isolated, phlo-shaped project: its own Compose project and directory."""
 
     project: str
     directory: Path
 
     @property
+    def phlo_dir(self) -> Path:
+        """Return the project's .phlo directory."""
+        return self.directory / ".phlo"
+
+    @property
     def compose_file(self) -> Path:
-        """Return the path of the stack's generated compose.yaml."""
-        return self.directory / "compose.yaml"
+        """Return the path of the project's generated docker-compose.yml."""
+        return self.phlo_dir / "docker-compose.yml"
+
+    @property
+    def secrets_file(self) -> Path:
+        """Return the project's generated secrets env file."""
+        return self.phlo_dir / "secrets" / ".env"
 
 
 def run(
-    command: list[str], *, input: bytes | None = None, timeout: int = 180
+    command: list[str],
+    *,
+    input: bytes | None = None,
+    timeout: int = 180,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a command; timeouts, spawn failures, and nonzero exits raise RecoveryDrillError."""
     try:
-        completed = subprocess.run(command, input=input, capture_output=True, timeout=timeout)
+        completed = subprocess.run(
+            command,
+            input=input,
+            capture_output=True,
+            timeout=timeout,
+            env={**os.environ, **env} if env else None,
+        )
     except subprocess.TimeoutExpired as exc:
         raise RecoveryDrillError(
             f"command timed out after {timeout}s: {' '.join(command)}"
@@ -73,18 +97,23 @@ def run(
 
 
 def compose_yaml(stack: Stack) -> str:
-    """Render the compose file defining Postgres, MinIO, and Nessie on a shared network."""
-    return f"""services:
+    """Render the compose file defining Postgres, MinIO, and Nessie on a shared network.
+
+    Credentials come from the project's secrets env file, as in a generated
+    Phlo project, so a restore must bring the matching secrets back with the data.
+    """
+    return f"""name: {stack.project}
+services:
   postgres:
     image: {POSTGRES_IMAGE}
     environment:
       POSTGRES_USER: phlo
-      POSTGRES_PASSWORD: phlo
+      POSTGRES_PASSWORD: ${{POSTGRES_PASSWORD:?}}
       POSTGRES_DB: phlo
     ports: [\"127.0.0.1::5432\"]
     volumes: [postgres-data:/var/lib/postgresql]
     healthcheck:
-      test: [\"CMD-SHELL\", \"pg_isready -U phlo\"]
+      test: [\"CMD-SHELL\", \"pg_isready -h 127.0.0.1 -U phlo\"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -93,7 +122,7 @@ def compose_yaml(stack: Stack) -> str:
     command: [\"server\", \"/bitnami/minio/data\"]
     environment:
       MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio123
+      MINIO_ROOT_PASSWORD: ${{MINIO_ROOT_PASSWORD:?}}
     ports: [\"127.0.0.1::9000\"]
     volumes: [minio-data:/bitnami/minio/data]
   nessie:
@@ -102,7 +131,7 @@ def compose_yaml(stack: Stack) -> str:
       NESSIE_VERSION_STORE_TYPE: JDBC
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/phlo?currentSchema=public
       QUARKUS_DATASOURCE_USERNAME: phlo
-      QUARKUS_DATASOURCE_PASSWORD: phlo
+      QUARKUS_DATASOURCE_PASSWORD: ${{POSTGRES_PASSWORD:?}}
       nessie.catalog.default-warehouse: warehouse
       nessie.catalog.warehouses.warehouse.location: s3://lake/warehouse
       nessie.catalog.service.s3.default-options.endpoint: http://minio:9000/
@@ -110,17 +139,51 @@ def compose_yaml(stack: Stack) -> str:
       nessie.catalog.service.s3.default-options.region: us-east-1
       nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
       nessie.catalog.secrets.access-key.name: minio
-      nessie.catalog.secrets.access-key.secret: minio123
+      nessie.catalog.secrets.access-key.secret: ${{MINIO_ROOT_PASSWORD:?}}
     depends_on:
       postgres:
         condition: service_healthy
       minio:
         condition: service_started
     ports: [\"127.0.0.1::19120\"]
+    volumes: [\"../state:/state\"]
 volumes:
   postgres-data: {{}}
   minio-data: {{}}
 """
+
+
+def write_project(stack: Stack, token: str) -> None:
+    """Write the drill project's phlo.yaml, compose file, env layers and fresh secrets."""
+    (stack.directory / "phlo.yaml").write_text(f"name: {stack.project}\n", encoding="utf-8")
+    (stack.directory / "state").mkdir(exist_ok=True)
+    (stack.phlo_dir / "overrides").mkdir(parents=True, exist_ok=True)
+    (stack.phlo_dir / "overrides" / ".env").write_text(f"DRILL_TOKEN={token}\n", encoding="utf-8")
+    stack.compose_file.write_text(compose_yaml(stack), encoding="utf-8")
+    write_secrets(stack)
+
+
+def write_secrets(stack: Stack) -> dict[str, str]:
+    """Generate new credentials into .phlo/secrets/.env, as `phlo services init` does."""
+    values = {
+        "POSTGRES_PASSWORD": "pg_" + uuid4().hex,
+        "MINIO_ROOT_PASSWORD": "minio_" + uuid4().hex,
+    }
+    stack.secrets_file.parent.mkdir(parents=True, exist_ok=True)
+    stack.secrets_file.write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+    )
+    stack.secrets_file.chmod(0o600)
+    return values
+
+
+def secrets(stack: Stack) -> dict[str, str]:
+    """Read the project's current credentials."""
+    values = {}
+    for line in stack.secrets_file.read_text(encoding="utf-8").splitlines():
+        key, _, value = line.partition("=")
+        values[key] = value
+    return values
 
 
 def compose(
@@ -128,7 +191,19 @@ def compose(
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a docker compose subcommand against this stack's project and compose file."""
     return run(
-        ["docker", "compose", "-p", stack.project, "-f", str(stack.compose_file), *args],
+        [
+            "docker",
+            "compose",
+            "-p",
+            stack.project,
+            "-f",
+            str(stack.compose_file),
+            "--env-file",
+            str(stack.phlo_dir / "overrides" / ".env"),
+            "--env-file",
+            str(stack.secrets_file),
+            *args,
+        ],
         input=input,
         timeout=timeout,
     )
@@ -201,7 +276,11 @@ def start(stack: Stack, *, with_nessie: bool) -> None:
 def mc(
     stack: Stack, command: str, *, mounts: list[tuple[Path, str]] = (), timeout: int = 180
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run an mc shell command in a container joined to the stack's compose network."""
+    """Run an mc shell command in a container joined to the stack's compose network.
+
+    The project's current MinIO password reaches the container through the
+    environment, never the command line.
+    """
     host_user = ["--user", f"{os.getuid()}:{os.getgid()}"] if os.name == "posix" else []
     args = [
         "docker",
@@ -210,94 +289,30 @@ def mc(
         *host_user,
         "-e",
         "HOME=/tmp",
+        "-e",
+        "MINIO_PASSWORD",
         "--network",
         f"{stack.project}_default",
     ]
     for source, target in mounts:
         args.extend(["-v", f"{source.resolve()}:{target}"])
-    args.extend(["--entrypoint", "/bin/sh", MC_IMAGE, "-c", command])
-    return run(args, timeout=timeout)
+    alias = 'mc alias set lake http://minio:9000 minio "$MINIO_PASSWORD" >/dev/null && '
+    args.extend(["--entrypoint", "/bin/sh", MC_IMAGE, "-c", alias + command])
+    return run(args, timeout=timeout, env={"MINIO_PASSWORD": secrets(stack)["MINIO_ROOT_PASSWORD"]})
 
 
 def prepare_bucket(stack: Stack, probe: Path, key: str) -> None:
     """Create the lake bucket and copy the probe file into it under key."""
     mc(
         stack,
-        f"mc alias set source http://minio:9000 minio minio123 >/dev/null && mc mb --ignore-existing source/lake >/dev/null && mc cp /backup/{probe.name} source/lake/{key} >/dev/null",
-        mounts=[(probe.parent, "/backup")],
-    )
-
-
-def mirror_bucket(source: Stack, backup_dir: Path) -> None:
-    """Mirror the source stack's lake objects into backup_dir/lake."""
-    (backup_dir / "lake").mkdir(parents=True, exist_ok=True)
-    mc(
-        source,
-        "mc alias set source http://minio:9000 minio minio123 >/dev/null && mc mirror --overwrite source/lake /backup/lake >/dev/null",
-        mounts=[(backup_dir, "/backup")],
-        timeout=300,
-    )
-
-
-def restore_bucket(target: Stack, backup_dir: Path) -> None:
-    """Recreate the target lake bucket and overwrite its contents from backup_dir/lake."""
-    mc(
-        target,
-        "mc alias set target http://minio:9000 minio minio123 >/dev/null && mc mb --ignore-existing target/lake >/dev/null && mc mirror --overwrite /backup/lake target/lake >/dev/null",
-        mounts=[(backup_dir, "/backup")],
-        timeout=300,
+        f"mc mb --ignore-existing lake/lake >/dev/null && mc cp /probe/{probe.name} lake/lake/{key} >/dev/null",
+        mounts=[(probe.parent, "/probe")],
     )
 
 
 def object_checksum(stack: Stack, key: str) -> str:
     """Return the sha256 hex digest of the lake object stored under key."""
-    command = f"mc alias set target http://minio:9000 minio minio123 >/dev/null && mc cat target/lake/{key} | sha256sum"
-    return mc(stack, command).stdout.decode().split()[0]
-
-
-def nessie_admin(stack: Stack, backup_dir: Path, *args: str) -> None:
-    """Export or import Nessie's repository without running a target server."""
-    host_user = ["--user", f"{os.getuid()}:{os.getgid()}"] if os.name == "posix" else []
-    run(
-        [
-            "docker",
-            "run",
-            "--rm",
-            *host_user,
-            "--network",
-            f"{stack.project}_default",
-            "-v",
-            f"{backup_dir.resolve()}:/backup",
-            "-e",
-            "NESSIE_VERSION_STORE_TYPE=JDBC",
-            "-e",
-            "QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://postgres:5432/phlo?currentSchema=public",
-            "-e",
-            "QUARKUS_DATASOURCE_USERNAME=phlo",
-            "-e",
-            "QUARKUS_DATASOURCE_PASSWORD=phlo",
-            NESSIE_ADMIN_IMAGE,
-            *args,
-        ],
-        timeout=300,
-    )
-
-
-def export_nessie(stack: Stack, backup_dir: Path) -> None:
-    """Export the Nessie repository to nessie.zip inside backup_dir."""
-    nessie_admin(stack, backup_dir, "export", "--path", "/backup/nessie.zip")
-
-
-def import_nessie(stack: Stack, backup_dir: Path) -> None:
-    """Import nessie.zip into the target, erasing its current Nessie state first."""
-    nessie_admin(
-        stack,
-        backup_dir,
-        "import",
-        "--erase-before-import",
-        "--path",
-        "/backup/nessie.zip",
-    )
+    return mc(stack, f"mc cat lake/lake/{key} | sha256sum").stdout.decode().split()[0]
 
 
 def helper_source() -> str:
@@ -308,8 +323,9 @@ from pyiceberg.catalog import load_catalog
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType
 
+import os
 request = json.load(open(sys.argv[1], encoding="utf-8"))
-catalog = load_catalog("recovery_drill", type="rest", uri="http://nessie:19120/iceberg/main", warehouse="s3://lake/warehouse", **{"s3.endpoint": "http://minio:9000", "s3.access-key-id": "minio", "s3.secret-access-key": "minio123", "s3.path-style-access": "true", "s3.region": "us-east-1"})
+catalog = load_catalog("recovery_drill", type="rest", uri="http://nessie:19120/iceberg/main", warehouse="s3://lake/warehouse", **{"s3.endpoint": "http://minio:9000", "s3.access-key-id": "minio", "s3.secret-access-key": os.environ["MINIO_PASSWORD"], "s3.path-style-access": "true", "s3.region": "us-east-1"})
 if request["action"] == "create":
     catalog.create_namespace(request["namespace"])
     table = catalog.create_table(request["table_name"], Schema(NestedField(1, "id", LongType(), required=True), NestedField(2, "value", StringType(), required=False)))
@@ -359,6 +375,8 @@ def helper(stack: Stack, directory: Path, request: dict[str, str]) -> dict[str, 
             "--rm",
             "--network",
             f"{stack.project}_default",
+            "-e",
+            "MINIO_PASSWORD",
             "-v",
             f"{directory.resolve()}:/work:ro",
             HELPER_IMAGE,
@@ -367,6 +385,7 @@ def helper(stack: Stack, directory: Path, request: dict[str, str]) -> dict[str, 
             "pip install --disable-pip-version-check --no-cache-dir --require-hashes -q -r /work/requirements.txt && python /work/iceberg_helper.py /work/request.json",
         ],
         timeout=600,
+        env={"MINIO_PASSWORD": secrets(stack)["MINIO_ROOT_PASSWORD"]},
     )
     try:
         return json.loads(result.stdout.decode().splitlines()[-1])
@@ -394,9 +413,7 @@ def create_fixture(stack: Stack, token: str, helper_dir: Path) -> dict[str, Any]
     )
 
     project_id = f"recovery-drill-{token}"
-    store = PostgresRunEvidenceStore(
-        f"postgresql://phlo:phlo@127.0.0.1:{published_port(stack, 'postgres', 5432)}/phlo"
-    )
+    store = PostgresRunEvidenceStore(postgres_dsn(stack))
     store.append_pipeline_run(
         PipelineRun(
             project_id=project_id,
@@ -453,9 +470,7 @@ def verify_fixture(
         raise RecoveryDrillError("restored Iceberg table does not contain the expected three rows")
     if object_checksum(stack, key) != expected_checksum:
         raise RecoveryDrillError("restored object checksum does not match the backup fixture")
-    store = PostgresRunEvidenceStore(
-        f"postgresql://phlo:phlo@127.0.0.1:{published_port(stack, 'postgres', 5432)}/phlo"
-    )
+    store = PostgresRunEvidenceStore(postgres_dsn(stack))
     verify_evidence(store, fixture)
 
 
@@ -501,102 +516,17 @@ def verify_evidence(store: Any, fixture: dict[str, Any]) -> None:
         )
 
 
-def sha256_file(path: Path) -> str:
-    """Hash a file via the shared continuity primitive (ADR 0049 §3)."""
-    from phlo.capabilities.continuity import sha256_file as _sha256_file
-
-    return _sha256_file(path)
-
-
-def sha256_tree(root: Path) -> str:
-    """Digest a tree via the shared continuity primitive.
-
-    The shared primitive raises :class:`BackupSetError` for symlinks and
-    special files; the drill converts that to its own error type.
-    """
-    from phlo.capabilities.continuity import BackupSetError
-    from phlo.capabilities.continuity import sha256_tree as _sha256_tree
-
-    try:
-        return _sha256_tree(root)
-    except BackupSetError as exc:
-        raise RecoveryDrillError(f"backup lake contains unsupported entry: {exc}") from exc
+def postgres_dsn(stack: Stack) -> str:
+    """Return a loopback DSN with the project's current Postgres password."""
+    password = secrets(stack)["POSTGRES_PASSWORD"]
+    return f"postgresql://phlo:{password}@127.0.0.1:{published_port(stack, 'postgres', 5432)}/phlo"
 
 
-def write_manifest(backup_dir: Path, fixture: dict[str, Any], checksum: str) -> None:
-    """Record artifact digests, the fixture, and probe checksum in manifest.json."""
-    artifacts = {
-        "postgres.sql": {"sha256": sha256_file(backup_dir / "postgres.sql")},
-        "nessie.zip": {"sha256": sha256_file(backup_dir / "nessie.zip")},
-        "lake": {"sha256": sha256_tree(backup_dir / "lake")},
-    }
-    (backup_dir / "manifest.json").write_text(
-        json.dumps(
-            {"artifacts": artifacts, "fixture": fixture, "probe_checksum": checksum},
-            sort_keys=True,
-        ),
-        encoding="utf-8",
-    )
-
-
-def read_manifest(backup_dir: Path) -> dict[str, Any]:
-    """Load the backup manifest, validate its shape, and verify artifact digests."""
-    try:
-        payload = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RecoveryDrillError("backup manifest is missing or corrupt") from exc
-    fixture = payload.get("fixture") if isinstance(payload, dict) else None
-    checksum = payload.get("probe_checksum") if isinstance(payload, dict) else None
-    artifacts = payload.get("artifacts") if isinstance(payload, dict) else None
-    if (
-        not (backup_dir / "postgres.sql").is_file()
-        or not (backup_dir / "nessie.zip").is_file()
-        or not (backup_dir / "lake").is_dir()
-        or not isinstance(artifacts, dict)
-        or not isinstance(fixture, dict)
-        or not all(
-            isinstance(fixture.get(key), str) and fixture[key]
-            for key in ("project_id", "table_name", "snapshot_id")
-        )
-        or not isinstance(checksum, str)
-        or len(checksum) != 64
-        or any(character not in "0123456789abcdef" for character in checksum.lower())
-    ):
-        raise RecoveryDrillError("backup manifest is missing required verification evidence")
-    actual_digests = {
-        "postgres.sql": sha256_file(backup_dir / "postgres.sql"),
-        "nessie.zip": sha256_file(backup_dir / "nessie.zip"),
-        "lake": sha256_tree(backup_dir / "lake"),
-    }
-    for name, actual in actual_digests.items():
-        artifact = artifacts.get(name)
-        expected = artifact.get("sha256") if isinstance(artifact, dict) else None
-        if not isinstance(expected, str) or not hmac.compare_digest(expected, actual):
-            raise RecoveryDrillError(f"backup manifest digest mismatch for {name}")
-    return payload
-
-
-def restore_recovery_set(target: Stack, backup_dir: Path) -> dict[str, Any]:
-    """Restore lake, Postgres, and Nessie from a verified backup and return the manifest."""
-    manifest = read_manifest(backup_dir)
-    restore_bucket(target, backup_dir)
-    compose(
-        target,
-        "exec",
-        "-T",
-        "postgres",
-        "psql",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-U",
-        "phlo",
-        "-d",
-        "phlo",
-        input=(backup_dir / "postgres.sql").read_bytes(),
-        timeout=300,
-    )
-    import_nessie(target, backup_dir)
-    return manifest
+def wipe(stack: Stack, state_file: Path) -> None:
+    """Lose everything: containers, volumes, secrets and project state."""
+    compose(stack, "down", "--volumes", "--remove-orphans", timeout=180)
+    shutil.rmtree(stack.secrets_file.parent)
+    state_file.unlink()
 
 
 def cleanup(stack: Stack) -> RecoveryDrillError | None:
@@ -636,73 +566,63 @@ def remove_owned(path: Path, token: str) -> None:
 
 
 def drill(root: Path, *, keep_artifacts: bool = False) -> dict[str, float]:
-    """Execute the full backup-and-restore scenario and return backup/restore durations."""
+    """Back up a live stack with phlo, wipe it, restore it in place, and verify it."""
+    from phlo.backup import create_backup, restore_backup
+
     token = uuid4().hex[:12]
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=True)
     run_dir = root / f"recovery-drill-{token}"
-    source = Stack(f"phlo-recovery-source-{token}", run_dir / "source")
-    target = Stack(f"phlo-recovery-restore-{token}", run_dir / "restore")
-    stacks = (target, source)
+    stack = Stack(f"phlo-recovery-{token}", run_dir / "project")
     owned_directory(run_dir, token)
     try:
-        for stack in (source, target):
-            owned_directory(stack.directory, token)
-            stack.compose_file.write_text(compose_yaml(stack), encoding="utf-8")
-        backup = run_dir / "backup"
-        backup.mkdir()
+        owned_directory(stack.directory, token)
+        write_project(stack, token)
         helper_dir = run_dir / "helper"
         helper_dir.mkdir()
         prepare_helper(helper_dir)
-        probe = backup / "probe.json"
+        probe = helper_dir / "probe.json"
         probe.write_text(
             json.dumps({"created_at": datetime.now(UTC).isoformat(), "token": token}),
             encoding="utf-8",
         )
         key = f"recovery-drill/{token}/probe.json"
         checksum = hashlib.sha256(probe.read_bytes()).hexdigest()
-        start(source, with_nessie=True)
-        prepare_bucket(source, probe, key)
-        fixture = create_fixture(source, token, helper_dir)
+        state_file = stack.directory / "state" / "observatory-settings.json"
+        state_file.write_text(json.dumps({"token": token}), encoding="utf-8")
+        start(stack, with_nessie=True)
+        prepare_bucket(stack, probe, key)
+        fixture = create_fixture(stack, token, helper_dir)
+        original_secrets = secrets(stack)
+
         backup_started = time.monotonic()
-        dump = compose(
-            source,
-            "exec",
-            "-T",
-            "postgres",
-            "pg_dump",
-            "--clean",
-            "--if-exists",
-            "--no-owner",
-            "-U",
-            "phlo",
-            "phlo",
-            timeout=300,
-        ).stdout
-        (backup / "postgres.sql").write_bytes(dump)
-        export_nessie(source, backup)
-        mirror_bucket(source, backup)
-        write_manifest(backup, fixture, checksum)
+        backup = create_backup(stack.directory, reason="recovery-drill")
         backup_seconds = time.monotonic() - backup_started
-        compose(source, "restart", "postgres", "minio", "nessie", timeout=180)
-        start(source, with_nessie=True)
+
+        # Total loss, then a fresh, empty stack with newly generated credentials,
+        # exactly what an operator has after re-running `phlo services init`.
+        wipe(stack, state_file)
+        write_secrets(stack)
+        start(stack, with_nessie=True)
 
         restore_started = time.monotonic()
-        start(target, with_nessie=False)
-        manifest = restore_recovery_set(target, backup)
-        compose(target, "up", "-d", "nessie", timeout=300)
+        restore_backup(stack.directory, backup.backup_id, confirm=backup.backup_id)
         wait_for(
-            f"http://127.0.0.1:{published_port(target, 'nessie', 19120)}/api/v1/config",
-            name=f"{target.project} Nessie",
+            f"http://127.0.0.1:{published_port(stack, 'nessie', 19120)}/api/v1/config",
+            name=f"{stack.project} Nessie",
             timeout=180,
         )
-        verify_fixture(target, manifest["fixture"], manifest["probe_checksum"], key, helper_dir)
+        if secrets(stack) != original_secrets:
+            raise RecoveryDrillError("restore did not bring back the generated secrets")
+        if not state_file.is_file() or json.loads(state_file.read_text())["token"] != token:
+            raise RecoveryDrillError("restore did not bring back the project state files")
+        verify_fixture(stack, fixture, checksum, key, helper_dir)
         return {
             "backup_seconds": round(backup_seconds, 3),
             "restore_seconds": round(time.monotonic() - restore_started, 3),
         }
     finally:
-        cleanup_error = cleanup_all(stacks)
+        cleanup_error = cleanup_all((stack,))
         if cleanup_error is not None:
             raise cleanup_error
         if not keep_artifacts:
@@ -731,7 +651,7 @@ def main() -> int:
     except Exception as exc:
         print(
             json.dumps(
-                {"outcome": "failed", "continuity_drill": True, "error": str(exc)},
+                {"outcome": "failed", "continuity_drill": True, "error": str(exc)[-4000:]},
                 sort_keys=True,
             ),
             file=sys.stderr,

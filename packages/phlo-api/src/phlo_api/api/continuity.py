@@ -1,8 +1,8 @@
 """Guarded continuity action API.
 
-HTTP projection of neutral continuity contracts: plan-first maintenance,
-verified backup sets, explicit-target restore, and supported version upgrade.
-Every endpoint maps 1:1 to exactly one landed core service; this adapter adds
+HTTP projection of the plan-first maintenance contract. Whole-lakehouse
+backup and restore drive the container engine and live in the CLI
+(`phlo backup`, `phlo restore`); they are not exposed over HTTP. Every endpoint maps 1:1 to exactly one landed core service; this adapter adds
 no provider behavior, invokes no CLI process, and never widens the provider
 deletion/restore boundary.
 
@@ -24,18 +24,10 @@ The vocabulary is explain > confirm > act > verify:
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from phlo.capabilities.continuity import (
-    BACKUP_PROVIDER_ORDER,
-    RestoreTarget,
-    canonical_json_bytes,
-    sha256_bytes,
-)
 from phlo.config.process import get_process_settings
-from phlo.operations.backup import create_backup_set, default_backup_contributors
 from phlo.operations.journal import (
     OperationJournal,
     OperationJournalError,
@@ -45,20 +37,6 @@ from phlo.operations.journal import (
 )
 from phlo.operations.journal_store import FileOperationJournalStore
 from phlo.operations.maintenance import MaintenanceError, MaintenancePlan, plan_maintenance
-from phlo.operations.restore import (
-    RestoreError,
-    RestorePlan,
-    plan_restore,
-    restore_apply,
-    restore_operation_id,
-)
-from phlo.operations.upgrade import (
-    UpgradeError,
-    UpgradePlan,
-    plan_upgrade,
-    upgrade_apply,
-    upgrade_operation_id,
-)
 from pydantic import BaseModel
 
 from phlo_api.api.operation_controls import (
@@ -78,8 +56,8 @@ JOURNAL_DIR_ENV = "PHLO_OPERATIONS_JOURNAL_DIR"
 
 # The bounded, one-to-one operation surface. Each entry wraps exactly one
 # landed core service; nothing here may invoke providers directly.
-_PLAN_OPERATIONS = ("restore.plan", "upgrade.plan", "maintenance.plan")
-_APPLY_OPERATIONS = ("backup.create", "restore.apply", "upgrade.apply", "maintenance.apply")
+_PLAN_OPERATIONS = ("maintenance.plan",)
+_APPLY_OPERATIONS = ("maintenance.apply",)
 _MAINTENANCE_OPERATIONS = ("compact", "snapshot_expiry")
 
 # Destructive orphan deletion stays unsupported: no bounded deletion set
@@ -107,41 +85,6 @@ _INVENTORY_OPERATIONS = (
         "requires_confirmation": True,
         "description": "Apply an exact, still-current maintenance plan (authorized, journaled).",
     },
-    {
-        "operation": "backup.create",
-        "family": "backup",
-        "surface": "apply",
-        "requires_confirmation": False,
-        "description": "Create one immutable, verified backup set (authorized, journaled).",
-    },
-    {
-        "operation": "restore.plan",
-        "family": "restore",
-        "surface": "plan",
-        "requires_confirmation": False,
-        "description": "Mutation-free restore plan bound to a verified set digest and explicit target.",
-    },
-    {
-        "operation": "restore.apply",
-        "family": "restore",
-        "surface": "apply",
-        "requires_confirmation": True,
-        "description": "Apply a restore plan only to its bound target (authorized, journaled).",
-    },
-    {
-        "operation": "upgrade.plan",
-        "family": "upgrade",
-        "surface": "plan",
-        "requires_confirmation": False,
-        "description": "Mutation-free upgrade plan for the one supported version pair.",
-    },
-    {
-        "operation": "upgrade.apply",
-        "family": "upgrade",
-        "surface": "apply",
-        "requires_confirmation": True,
-        "description": "Apply the bound upgrade after a verified backup (authorized, journaled).",
-    },
 )
 
 
@@ -149,10 +92,6 @@ class ContinuityPlanRequest(BaseModel):
     """Dry-run planning request for one plan-bearing continuity operation."""
 
     operation: str
-    backup_set: str | None = None
-    target: str | None = None
-    from_version: str | None = None
-    to_version: str | None = None
     maintenance_operation: str | None = None
     table: str | None = None
     ref: str = "main"
@@ -170,7 +109,6 @@ class ContinuityApplyRequest(BaseModel):
     confirmation_token: str | None = None
     idempotency_key: str | None = None
     plan: dict[str, Any] | None = None
-    target: str | None = None
     table: str | None = None
     # The plan names its ref; a request ref only confirms it and never retargets.
     ref: str | None = None
@@ -203,11 +141,6 @@ def durable_operation_journal() -> OperationJournalStore:
     return FileOperationJournalStore(directory)
 
 
-def _deterministic_plan_token(*parts: str) -> str:
-    """Derive an immutable plan token from the plan's bound inputs."""
-    return sha256_bytes(canonical_json_bytes(list(parts)))[:32]
-
-
 def _error(status_code: int, code: str, identifiers: tuple[str, ...] = ()) -> HTTPException:
     return HTTPException(
         status_code=status_code, detail={"error": code, "identifiers": list(identifiers)}
@@ -227,7 +160,7 @@ _CONFLICT_CODES = frozenset(
 )
 
 
-def _continuity_error(exc: RestoreError | UpgradeError | OperationJournalError) -> HTTPException:
+def _continuity_error(exc: OperationJournalError) -> HTTPException:
     """Map a stable core contract violation onto an HTTP status, pre-invocation."""
     if exc.code in _CONFLICT_CODES:
         return _error(409, exc.code, exc.identifiers)
@@ -238,21 +171,6 @@ def _reject_unsupported(operation: str) -> HTTPException:
     if operation == "orphan_delete":
         return _error(400, "orphan_delete_unsupported", (operation,))
     return _error(400, "unsupported_operation", (operation,))
-
-
-def _require_confirmation(request_confirmation: str | None, plan_token: str) -> None:
-    """Reject a wrong or missing confirmation before any provider invocation."""
-    if not request_confirmation or request_confirmation != plan_token:
-        raise _error(400, "token_mismatch", (plan_token,))
-
-
-def _parsed_plan(plan: dict[str, Any] | None, cls: type[RestorePlan] | type[UpgradePlan]) -> Any:
-    if not plan:
-        raise _error(400, "missing_plan")
-    try:
-        return cls.from_dict(plan)
-    except (KeyError, TypeError, ValueError) as exc:
-        raise _error(400, "invalid_plan", (type(exc).__name__,)) from exc
 
 
 # --- inventory --------------------------------------------------------------
@@ -277,56 +195,12 @@ def post_continuity_plan(request: ContinuityPlanRequest, http_request: Request) 
     require_scope(http_request, "lakehouse:read")
     try:
         return _plan_operation(request)
-    except (RestoreError, UpgradeError, OperationJournalError) as exc:
+    except OperationJournalError as exc:
         raise _continuity_error(exc) from exc
 
 
 def _plan_operation(request: ContinuityPlanRequest) -> dict[str, Any]:
     operation = request.operation
-
-    if operation == "restore.plan":
-        if not request.backup_set or not request.target:
-            raise _error(400, "missing_field", ("backup_set,target",))
-        plan = plan_restore(
-            backup_set_dir=Path(request.backup_set),
-            target=RestoreTarget.of(request.target),
-            plan_token=_deterministic_plan_token(
-                "restore.apply",
-                str(Path(request.backup_set).resolve()),
-                str(Path(request.target).resolve()),
-            ),
-        )
-        return {
-            "operation": operation,
-            "plan": plan.to_dict(),
-            "plan_token": plan.plan_token,
-            "operation_id": restore_operation_id(plan),
-        }
-
-    if operation == "upgrade.plan":
-        if not request.backup_set or not request.target:
-            raise _error(400, "missing_field", ("backup_set,target",))
-        if not request.from_version or not request.to_version:
-            raise _error(400, "missing_field", ("from_version,to_version",))
-        plan = plan_upgrade(
-            from_version=request.from_version,
-            to_version=request.to_version,
-            backup_set_dir=Path(request.backup_set),
-            target=RestoreTarget.of(request.target),
-            plan_token=_deterministic_plan_token(
-                "upgrade.apply",
-                request.from_version,
-                request.to_version,
-                str(Path(request.backup_set).resolve()),
-                str(Path(request.target).resolve()),
-            ),
-        )
-        return {
-            "operation": operation,
-            "plan": plan.to_dict(),
-            "plan_token": plan.plan_token,
-            "operation_id": upgrade_operation_id(plan),
-        }
 
     if operation == "maintenance.plan":
         maintenance_operation = request.maintenance_operation or ""
@@ -370,74 +244,6 @@ def _plan_operation(request: ContinuityPlanRequest) -> dict[str, Any]:
 
 
 # --- guarded apply ----------------------------------------------------------
-
-
-def _restore_execution(
-    request: ContinuityApplyRequest, journal: OperationJournalStore, subject: str
-) -> tuple[str, str, Any]:
-    plan = _parsed_plan(request.plan, RestorePlan)
-    _require_confirmation(request.confirmation_token, plan.plan_token)
-    plan_id = restore_operation_id(plan)
-
-    def execute() -> dict[str, Any]:
-        result = restore_apply(
-            plan=plan,
-            confirmation_token=str(request.confirmation_token),
-            contributors=dict(default_backup_contributors()),
-            journal=journal,
-            subject=subject,
-        )
-        return {"operation": "restore.apply", "operation_id": plan_id, **result.to_dict()}
-
-    return plan.plan_token, plan_id, execute
-
-
-def _upgrade_execution(
-    request: ContinuityApplyRequest, journal: OperationJournalStore, subject: str
-) -> tuple[str, str, Any]:
-    plan = _parsed_plan(request.plan, UpgradePlan)
-    _require_confirmation(request.confirmation_token, plan.plan_token)
-    plan_id = upgrade_operation_id(plan)
-
-    def execute() -> dict[str, Any]:
-        result = upgrade_apply(
-            plan=plan,
-            confirmation_token=str(request.confirmation_token),
-            contributors=dict(default_backup_contributors()),
-            journal=journal,
-            subject=subject,
-        )
-        return {"operation": "upgrade.apply", "operation_id": plan_id, **result.to_dict()}
-
-    return plan.plan_token, plan_id, execute
-
-
-def _backup_execution(
-    request: ContinuityApplyRequest, journal: OperationJournalStore, subject: str
-) -> tuple[str, str, Any]:
-    if not request.target:
-        raise _error(400, "missing_field", ("target",))
-    target = str(Path(request.target).resolve())
-
-    def execute() -> dict[str, Any]:
-        try:
-            contributors = default_backup_contributors()
-        except LookupError as exc:
-            raise _error(503, "contributors_unavailable", (str(exc),)) from exc
-        contributors = sorted(contributors, key=lambda item: BACKUP_PROVIDER_ORDER.index(item[0]))
-        result = create_backup_set(
-            target=Path(target),
-            contributors=contributors,
-            journal=journal,
-            subject=subject,
-        )
-        return {
-            "operation": "backup.create",
-            "operation_id": f"backup.create:{result.set_id}",
-            **result.to_dict(),
-        }
-
-    return target, "", execute
 
 
 def _maintenance_execution(
@@ -498,13 +304,7 @@ def post_continuity_apply(request: ContinuityApplyRequest, http_request: Request
         raise _error(400, "missing_idempotency_key")
 
     journal = durable_operation_journal()
-    execution = {
-        "restore.apply": _restore_execution,
-        "upgrade.apply": _upgrade_execution,
-        "backup.create": _backup_execution,
-        "maintenance.apply": _maintenance_execution,
-    }[operation]
-    target, _plan_id, execute = execution(request, journal, auth["subject"])
+    target, _plan_id, execute = _maintenance_execution(request, journal, auth["subject"])
 
     existing = idempotency_key_target(request.idempotency_key, operation)
     if existing is not None and existing != target:
@@ -536,8 +336,6 @@ def post_continuity_apply(request: ContinuityApplyRequest, http_request: Request
             raise _error(409, "idempotency_key_conflict", (target,)) from exc
         raise
     except OperationJournalError as exc:
-        raise _continuity_error(exc) from exc
-    except (RestoreError, UpgradeError) as exc:
         raise _continuity_error(exc) from exc
 
 

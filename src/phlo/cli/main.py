@@ -63,6 +63,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.authz:authz_group",
         "Manage RBAC authorization policies and backend synchronization.",
     ),
+    "backup": (
+        "phlo.cli.commands.backup:backup_group",
+        "Back up the whole lakehouse: databases, object storage, secrets and state.",
+    ),
     "compliance": (
         "phlo.cli.commands.compliance:compliance_group",
         "Manage compliance features and evidence.",
@@ -79,9 +83,13 @@ _BUILTIN_COMMANDS = {
     "migrate": ("phlo.cli.commands.migrate:migrate_group", "Data migration commands."),
     "operations": (
         "phlo.cli.commands.operations:operations_group",
-        "Guarded plan-first operations (maintenance, backup, restore, upgrade).",
+        "Guarded plan-first operations (table maintenance).",
     ),
     "plugin": ("phlo.cli.commands.plugin:plugin_group", "Manage Phlo plugins."),
+    "restore": (
+        "phlo.cli.commands.backup:restore_cmd",
+        "Restore a backup into this project's stack, replacing its current data.",
+    ),
     "schema-migrate": (
         "phlo.cli.commands.schema_migrate:schema_migrate_group",
         "Schema migration between quality schemas and storage tables.",

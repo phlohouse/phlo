@@ -23,7 +23,6 @@ from __future__ import annotations
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
     BackendReadinessSpec,
-    BackupContributorSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
@@ -63,12 +62,6 @@ class NessieResourceProvider(ResourceProviderPlugin):
         from phlo_nessie.security_readiness import NessieReadinessProvider
 
         return [BackendReadinessSpec(name="nessie", provider=NessieReadinessProvider())]
-
-    def get_backup_contributors(self) -> list[BackupContributorSpec]:
-        """Expose the nessie catalog backup contribution capability (ADR 0049 §3)."""
-        from phlo_nessie.continuity import NessieBackupContributor
-
-        return [BackupContributorSpec(name="nessie", provider=NessieBackupContributor())]
 
     def get_governance_backends(self) -> list[GovernanceBackendSpec]:
         """Expose the nessie governance backend for rendered authz rules."""
