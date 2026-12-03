@@ -70,7 +70,7 @@ Nothing else is needed for the default schedule: once any policy is configured, 
 ## 4. Verify
 
 ```bash
-phlo services exec trino trino --execute "SELECT count(*), min(event_ts) FROM iceberg.raw.events"
+docker exec <project>-trino-1 trino --execute "SELECT count(*), min(event_ts) FROM iceberg.raw.events"
 ```
 
 Rows older than the window are gone and newer rows are kept.
