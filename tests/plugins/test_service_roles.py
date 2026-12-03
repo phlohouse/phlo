@@ -106,6 +106,20 @@ def test_unknown_role_value_names_the_provider() -> None:
         ServiceManifestResolver.expand_dependencies([reader], available_services=AVAILABLE)
 
 
+def test_unknown_role_value_names_a_provider_bound_through_depends_on() -> None:
+    from phlo.plugins.discovery.service_roles import RoleBinder
+
+    reader = ServiceDefinition(
+        name="reader",
+        description="",
+        depends_on=["rustfs"],
+        requires=["object_store"],
+        compose={"environment": {"REGION": "{{object_store.region}}"}},
+    )
+    with pytest.raises(ServiceRoleError, match="rustfs does not declare 'region'"):
+        RoleBinder([MINIO, RUSTFS, reader], AVAILABLE).bind(reader)
+
+
 def test_rendered_definitions_can_skip_binding() -> None:
     services = ServiceManifestResolver.expand_dependencies(
         [ENGINE], available_services=AVAILABLE, bind_roles=False

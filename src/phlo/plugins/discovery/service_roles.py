@@ -70,8 +70,8 @@ class RoleBinder:
                 names = ", ".join(sorted(service.name for service in selected))
                 raise ServiceRoleError(
                     f"More than one enabled service provides {role!r} ({names}) and "
-                    "none is the default; disable all but one with "
-                    "`phlo services disable <name>`."
+                    "none is the default; remove all but one with "
+                    "`phlo services remove <name>`."
                 )
             selected = defaults
         if not selected:
@@ -82,8 +82,8 @@ class RoleBinder:
                 names = ", ".join(sorted(service.name for service in candidates)) or "none"
                 raise ServiceRoleError(
                     f"{consumer} requires a {role!r} service but none is enabled "
-                    f"(installed providers: {names}); enable one with "
-                    "`phlo services enable <name>`."
+                    f"(installed providers: {names}); add one with "
+                    "`phlo services add <name>`."
                 )
         self._bound[role] = selected[0]
         return selected[0]
@@ -94,6 +94,7 @@ class RoleBinder:
             _reject_placeholders(service, set())
             return service
         values: dict[str, dict[str, str]] = {}
+        providers: dict[str, str] = {}
         depends_on = list(service.depends_on)
         for role in service.requires:
             # A definition bound at selection already names its provider.
@@ -106,6 +107,7 @@ class RoleBinder:
                 None,
             ) or self.provider(role, service.name)
             values[role] = provider.provides[role]
+            providers[role] = provider.name
             if provider.name != service.name and provider.name not in depends_on:
                 depends_on.append(provider.name)
         _reject_placeholders(service, set(values))
@@ -115,7 +117,7 @@ class RoleBinder:
             if key not in values[role]:
                 raise ServiceRoleError(
                     f"{service.name} reads {{{{{role}.{key}}}}} but the {role!r} provider "
-                    f"{self._bound[role].name} does not declare {key!r}."
+                    f"{providers[role]} does not declare {key!r}."
                 )
             return values[role][key]
 
