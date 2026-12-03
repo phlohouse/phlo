@@ -343,6 +343,13 @@ def test_list_contracts_covers_every_declared_ingestion_and_transform_engine(mon
             deps=["sling_orders"],
         ),
         AssetSpec(key="dlt_untagged", group=None, description=None, kinds={"dlt"}),
+        AssetSpec(
+            key="second_orders_loader",
+            group=None,
+            description=None,
+            tags={"asset_type": "ingestion"},
+            metadata={"table_name": "orders", "owner": "someone-else"},
+        ),
     ]
 
     class Registry:
