@@ -309,3 +309,56 @@ class TestAPIServicePlugin:
         assert isinstance(service_def, dict)
         assert service_def["name"] == "phlo-api"
         assert "compose" in service_def
+
+
+def test_list_contracts_covers_every_declared_ingestion_and_transform_engine(monkeypatch):
+    """Contracts come from declared asset roles, so non-dlt/dbt engines are included."""
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_api import main
+
+    assets = [
+        AssetSpec(
+            key="sling_orders",
+            group=None,
+            description=None,
+            kinds={"sling"},
+            tags={"asset_type": "ingestion"},
+            metadata={"table_name": "orders", "owner": "ops"},
+        ),
+        AssetSpec(
+            key="kafka.events",
+            group=None,
+            description=None,
+            kinds={"kafka"},
+            tags={"asset_type": "ingestion"},
+            metadata={"output_tables": ["bronze.events"]},
+        ),
+        AssetSpec(
+            key="transform.orders_mart",
+            group=None,
+            description=None,
+            kinds={"transform"},
+            tags={"asset_type": "transform"},
+            deps=["sling_orders"],
+        ),
+        AssetSpec(key="dlt_untagged", group=None, description=None, kinds={"dlt"}),
+    ]
+
+    class Registry:
+        def list(self, family):
+            return assets if family == "asset" else []
+
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    monkeypatch.setattr("phlo.capabilities.get_capability_registry", lambda: Registry())
+    monkeypatch.setattr(main, "_default_table_store_name", lambda: "iceberg")
+    monkeypatch.setattr(main, "_default_schema_migrator_name", lambda: None)
+    monkeypatch.setattr(main, "_load_contract_artifacts", lambda: {})
+
+    contracts = {item["table_name"]: item for item in main._list_contracts()}
+
+    assert set(contracts) == {"raw.orders", "bronze.events"}
+    assert contracts["raw.orders"]["asset_key"] == "sling_orders"
+    assert contracts["raw.orders"]["transform_refs"] == ["transform.orders_mart"]
+    assert contracts["raw.orders"]["contract_metadata"]["owner"] == "ops"
+    assert contracts["bronze.events"]["asset_key"] == "kafka.events"
