@@ -6903,6 +6903,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "publish_all_interfaces",
+          "nargs": 1,
+          "options": [
+            "--publish-all-interfaces"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "allow_insecure",
           "nargs": 1,
           "options": [

@@ -1662,26 +1662,14 @@ async def _validate_request_payload(request: Request, spec: OperationSpec) -> No
 
 
 def _warn_explicit_optional_in_production() -> None:
-    """Warn at startup when ``optional`` authorization is explicitly chosen in production.
+    """Evaluate the shared predicate at startup so an explicit ``optional`` is logged.
 
-    The unset default resolves to ``required`` in production; an explicit
-    ``optional`` is the user's decision and is honoured. In a production
-    environment the shared predicate logs the structured warning; under
-    regulated mode ``optional`` cannot lift enforcement, so say that instead.
+    The unset default resolves to ``required`` in production and regulated
+    mode; an explicit ``optional`` is the user's decision and is honoured. The
+    shared predicate logs the one-time structured warning.
     """
-    if not explicit_authorization_opt_out():
-        return
-    if not requires_http_authorization():
-        return
-    if is_regulated():
-        logger.warning(
-            "regulated_authorization_optional_ignored",
-            mode=_AUTHORIZATION_MODE_OPTIONAL,
-            message=(
-                f"{_AUTHORIZATION_MODE_ENV} is {_AUTHORIZATION_MODE_OPTIONAL!r} but regulated "
-                "mode is active: HTTP access control stays enforced."
-            ),
-        )
+    if explicit_authorization_opt_out():
+        requires_http_authorization()
 
 
 def install_manifest_enforcement(app: Any) -> None:

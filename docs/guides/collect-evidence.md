@@ -14,7 +14,7 @@ Set the PostgreSQL connection in the project environment.
 export PHLO_RUN_EVIDENCE_DB_URL=postgresql://<user>:<password>@<host>:<port>/<database>
 ```
 
-`default_run_evidence_store()` selects `PostgresRunEvidenceStore` when `PHLO_RUN_EVIDENCE_DB_URL` is set. Without it, local runs use `SQLiteRunEvidenceStore` at `.phlo/run-evidence.sqlite`. The production support boundary for durable reports is documented in [Package reference](../reference/packages.md#durable-run-report-support-boundary).
+`default_run_evidence_store()` selects `PostgresRunEvidenceStore` when `PHLO_RUN_EVIDENCE_DB_URL` is set. Without it, local runs use `SQLiteRunEvidenceStore` at `.phlo/run-evidence.sqlite`. In production, staging and regulated environments, startup refuses to run without the DSN unless you set `PHLO_RUN_EVIDENCE_SQLITE_PATH` explicitly; Phlo then logs a `run_evidence_sqlite_in_production` warning because that file is not shared between replicas and is lost with the container unless the path is on a persistent volume (incident and usage features still need the DSN). The production support boundary for durable reports is documented in [Package reference](../reference/packages.md#durable-run-report-support-boundary).
 
 ## 2. Read the operational audit log
 

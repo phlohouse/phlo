@@ -63,6 +63,8 @@ def _render_report(report) -> None:
     click.echo(f"Services: {', '.join(report.services) or '(none)'}")
     for check in report.checks:
         marker = "ok" if check.state in (ProductionReadinessState.PASSED,) else check.state.value
+        if check.state is ProductionReadinessState.PASSED and check.message.startswith("WARNING:"):
+            marker = "warning"
         click.echo(f"  [{marker:>12}] {check.id.value}: {check.message}")
 
 

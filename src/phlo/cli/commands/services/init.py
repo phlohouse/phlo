@@ -128,12 +128,15 @@ def _validate_production_credentials(
     existing_local_values: dict[str, str],
     *,
     allow_default_credentials: bool = False,
-) -> None:
+) -> bool:
     """Reject bundled or reused passwords before rendering a production profile.
 
     User names are identifiers, not secrets, and are never checked. With
     ``allow_default_credentials`` the same findings are warnings and rendering
     continues.
+
+    Returns whether the caller opted in to such passwords, so the choice can be
+    recorded for the production readiness check.
 
     Raises: click.ClickException when a password is empty, bundled or reused
     and the caller did not opt in.
@@ -154,7 +157,7 @@ def _validate_production_credentials(
         invalid.extend(sorted(supplied_passwords))
 
     if not invalid:
-        return
+        return False
     variables = ", ".join(sorted(set(invalid)))
     if allow_default_credentials:
         message = (
@@ -164,13 +167,27 @@ def _validate_production_credentials(
         )
         logger.warning("production_default_credentials_allowed", variables=sorted(set(invalid)))
         click.echo(f"Warning: {message}", err=True)
-        return
+        return True
     raise click.ClickException(
         "Production passwords must be non-empty, non-default, and independent: "
         f"{variables}. Replace them with `phlo secrets set NAME` (or remove them with "
         "`phlo secrets unset NAME` to have independent secrets generated), or pass "
         "--allow-default-credentials to accept them."
     )
+
+
+def _production_env_overrides(
+    env_overrides: dict, existing_local_values: dict[str, str], allow_default_credentials: bool
+) -> dict:
+    """Validate production credentials and return the overrides for the production profile."""
+    accepted = _validate_production_credentials(
+        env_overrides, existing_local_values, allow_default_credentials=allow_default_credentials
+    )
+    result = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
+    if accepted:
+        # Recorded so the production readiness check honours the same choice.
+        result["PHLO_ALLOW_DEFAULT_CREDENTIALS"] = "true"
+    return result
 
 
 def _check_observatory_dev_flags(
@@ -386,12 +403,9 @@ def init_cmd(
     env_overrides = _get_env_overrides(existing_config)
     existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
     if production:
-        _validate_production_credentials(
-            env_overrides,
-            existing_env_local,
-            allow_default_credentials=allow_default_credentials,
+        env_overrides = _production_env_overrides(
+            env_overrides, existing_env_local, allow_default_credentials
         )
-        env_overrides = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
 
     selection_plan, services_to_install = _select_initial_services(
         discovery, all_services, existing_config, user_overrides, env_overrides, profiles
@@ -668,7 +682,9 @@ def _apply_observatory_dev(
     without a flag. Only the explicit flag turns a refusal into an error.
     """
     if explicit:
-        _configure_observatory_dev(config, project_name, phlo_dir, config_file)
+        _configure_observatory_dev(
+            config, project_name, phlo_dir, config_file, allow_non_development=True
+        )
         return True
     if automatic:
         try:
@@ -726,6 +742,32 @@ def _wants_local_observatory(
     return environment.lower() in {"dev", "development", "local", "test"}
 
 
+def warn_observatory_dev_outside_development(environment: str) -> None:
+    """Warn loudly that the local dev identity is being set up outside development."""
+    message = (
+        f"--observatory-dev in environment {environment!r}: everyone who can reach "
+        "Observatory is signed in as the local dev user with admin privileges. "
+        "PHLO_ENVIRONMENT is left as configured."
+    )
+    logger.warning("observatory_dev_outside_development", environment=environment)
+    click.echo(f"Warning: {message}", err=True)
+
+
+def _check_observatory_environment(environment: str, allow_non_development: bool) -> bool:
+    """Return whether ``environment`` is development; refuse or warn otherwise."""
+    from phlo.security.mode import is_regulated
+
+    development = environment.lower() in {"dev", "development", "local", "test"}
+    if is_regulated() or (not development and not allow_non_development):
+        raise click.ClickException(
+            "Observatory development identity is forbidden outside development. "
+            "Pass --observatory-dev explicitly to set it up anyway."
+        )
+    if not development:
+        warn_observatory_dev_outside_development(environment)
+    return development
+
+
 def _configure_observatory_dev(
     config: dict,
     project_name: str,
@@ -733,22 +775,25 @@ def _configure_observatory_dev(
     config_file: Path,
     *,
     write: bool = True,
+    allow_non_development: bool = False,
 ) -> dict[Path, str]:
-    """Add the local development identity through the existing project config."""
+    """Add the local development identity through the existing project config.
+
+    The identity is for local development. A non-development ``PHLO_ENVIRONMENT``
+    is refused unless the caller passes ``allow_non_development`` (the explicit
+    ``--observatory-dev`` flag), which proceeds with a warning and leaves the
+    configured environment untouched. Regulated mode still refuses.
+    """
     import copy
 
     from phlo.config.env import load_project_env
-    from phlo.security.mode import is_regulated
 
     original = copy.deepcopy(config)
 
     env = config.setdefault("env", {})
     effective = load_project_env(config_file.parent)
     environment = effective.get("PHLO_ENVIRONMENT", "development")
-    if is_regulated() or environment.lower() not in {"dev", "development", "local", "test"}:
-        raise click.ClickException(
-            "Observatory development identity is forbidden outside development."
-        )
+    development = _check_observatory_environment(environment, allow_non_development)
     if any(
         effective.get(name) not in {None, "", "static"}
         for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
@@ -777,7 +822,9 @@ def _configure_observatory_dev(
         raise click.ClickException("Existing authorization files will not be overwritten.")
     config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
-    env.update({"PHLO_ENVIRONMENT": "development", "PHLO_AUTHORIZATION_MODE": "required"})
+    env.update({"PHLO_AUTHORIZATION_MODE": "required"})
+    if development:
+        env["PHLO_ENVIRONMENT"] = "development"
     config.setdefault(
         "environments",
         {
@@ -792,14 +839,14 @@ def _configure_observatory_dev(
     services = config.setdefault("services", {})
     for name in ("phlo-api", "observatory"):
         services.setdefault(name, {})["enabled"] = True
-    services["phlo-api"].setdefault("environment", {}).update(
-        {
-            "PHLO_ENVIRONMENT": "development",
-            "PHLO_AUTH_DEV_MODE": "true",
-            "PHLO_AUTHENTICATION_PROVIDER": "static",
-            "PHLO_AUTHORIZATION_MODE": "required",
-        }
-    )
+    api_environment = {
+        "PHLO_AUTH_DEV_MODE": "true",
+        "PHLO_AUTHENTICATION_PROVIDER": "static",
+        "PHLO_AUTHORIZATION_MODE": "required",
+    }
+    if development:
+        api_environment["PHLO_ENVIRONMENT"] = "development"
+    services["phlo-api"].setdefault("environment", {}).update(api_environment)
     try:
         ProjectConfig.model_validate(config)
     except ValidationError as exc:

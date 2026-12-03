@@ -38,6 +38,7 @@ import yaml
 
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
+from phlo.logging_context import get_logger
 
 # ---------------------------------------------------------------------------
 # Closed vocabulary
@@ -106,20 +107,20 @@ class ProductionReadinessReasonCode(StrEnum):
 # Backends the production profile removes from public host interfaces.
 _PROTECTED_SERVICES = frozenset({"postgres", "minio", "nessie", "trino"})
 
-# Credential defaults that are rejected in production (mirrors
+# Password defaults that are rejected in production (mirrors
 # phlo.cli.commands.services.init and phlo.plugins.compose.generator).
-_PRODUCTION_USERNAME_DEFAULTS = {
-    "POSTGRES_USER": "phlo",
-    "MINIO_ROOT_USER": "minio",
-}
+_ALLOW_DEFAULT_CREDENTIALS_ENV = "PHLO_ALLOW_DEFAULT_CREDENTIALS"
 _PRODUCTION_PASSWORD_DEFAULTS = {
     "POSTGRES_PASSWORD": "phlo",
     "MINIO_ROOT_PASSWORD": "minio123",
 }
 
+logger = get_logger(__name__)
+
 # Authentication provider environment keys (capabilities/authentication.py).
 _PHLO_ENVIRONMENT_ENV = "PHLO_ENVIRONMENT"
 _AUTH_DEV_MODE_ENV = "PHLO_AUTH_DEV_MODE"
+_AUTHORIZATION_MODE_ENV = "PHLO_AUTHORIZATION_MODE"
 _AUTH_JWT_SECRET_ENV = "PHLO_AUTH_JWT_SECRET"
 _AUTH_JWT_ISSUER_ENV = "PHLO_AUTH_JWT_ISSUER"
 _AUTH_JWT_AUDIENCE_ENV = "PHLO_AUTH_JWT_AUDIENCE"
@@ -392,6 +393,68 @@ def _check_compose_non_dev(context: _CheckContext) -> ProductionReadinessCheck:
     )
 
 
+def _dev_auth_explicit(effective_env: Mapping[str, str]) -> bool:
+    """Return whether the user explicitly enabled the development auth bypass."""
+    return effective_env.get(_AUTH_DEV_MODE_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _authorization_mode_value(context: _CheckContext) -> str:
+    """Return the explicitly chosen authorization mode (env, then phlo.yaml), or ``""``."""
+    effective_env = context["effective_env"]
+    mode = effective_env.get(_AUTHORIZATION_MODE_ENV, "").strip().lower()
+    if mode:
+        return mode
+    config = context.get("project_config") or {}
+    candidates = [
+        ((config.get("services") or {}).get("phlo-api") or {}).get("authorization"),
+        (config.get("api") or {}).get("authorization"),
+    ]
+    for candidate in candidates:
+        if isinstance(candidate, dict) and isinstance(candidate.get("mode"), str):
+            return candidate["mode"].strip().lower()
+    return ""
+
+
+def _explicit_auth_opt_out(context: _CheckContext) -> str:
+    """Name the explicit choice that opts production out of a verified provider.
+
+    The choice is either the development bypass (``PHLO_AUTH_DEV_MODE``) or an
+    ``optional`` authorization mode. Neither is ever implied: both must be set
+    by the user, so an unconfigured production stack is still refused.
+    """
+    if _dev_auth_explicit(context["effective_env"]):
+        return f"{_AUTH_DEV_MODE_ENV} is enabled"
+    if _authorization_mode_value(context) == "optional":
+        return f"{_AUTHORIZATION_MODE_ENV} is 'optional'"
+    return ""
+
+
+def _auth_opt_out_check(
+    check_id: ProductionReadinessCheckId, choice: str, what: str, source: str
+) -> ProductionReadinessCheck:
+    """Build the passing-with-warning result for an explicit authentication opt-out."""
+    message = (
+        f"WARNING: {what}, but {choice} (explicit opt-out); production HTTP access "
+        "control is not verified and anyone who can reach this stack may be able to use it"
+    )
+    logger.warning(
+        "production_readiness_auth_opted_out",
+        check=check_id.value,
+        choice=choice,
+        message=message,
+    )
+    return ProductionReadinessCheck(
+        id=check_id,
+        state=ProductionReadinessState.PASSED,
+        message=message,
+        remediation=(
+            "Configure the verified JWT provider (issuer, audience, and JWKS URL) and "
+            f"unset {_AUTH_DEV_MODE_ENV} / set {_AUTHORIZATION_MODE_ENV}=required to enforce it."
+        ),
+        source=source,
+    )
+
+
 def _check_http_authorization_required(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
     environment = context["environment"]
@@ -404,14 +467,12 @@ def _check_http_authorization_required(context: _CheckContext) -> ProductionRead
             remediation="",
             source=source,
         )
-    dev_mode = effective_env.get(_AUTH_DEV_MODE_ENV, "").strip().lower()
-    if dev_mode in ("1", "true", "yes", "on"):
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
-            state=ProductionReadinessState.FAILED,
-            message=f"{_AUTH_DEV_MODE_ENV} is enabled while the environment is production",
-            remediation="Disable the development authentication bypass for production.",
-            source=source,
+    if _dev_auth_explicit(effective_env):
+        return _auth_opt_out_check(
+            ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
+            f"{_AUTH_DEV_MODE_ENV} is enabled",
+            "the development authentication bypass is on while the environment is production",
+            source,
         )
     issuer_audience_jwks = bool(
         effective_env.get(_AUTH_JWT_ISSUER_ENV)
@@ -426,6 +487,14 @@ def _check_http_authorization_required(context: _CheckContext) -> ProductionRead
             message="a verified authentication path is configured and dev bypass is disabled",
             remediation="",
             source=source,
+        )
+    opt_out = _explicit_auth_opt_out(context)
+    if opt_out:
+        return _auth_opt_out_check(
+            ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
+            opt_out,
+            "HTTP authorization enforcement cannot be verified",
+            source,
         )
     return ProductionReadinessCheck(
         id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
@@ -461,6 +530,14 @@ def _check_authn_provider(context: _CheckContext) -> ProductionReadinessCheck:
             ),
             remediation=f"Set {_AUTH_JWT_ISSUER_ENV}, {_AUTH_JWT_AUDIENCE_ENV}, and {_AUTH_JWT_JWKS_URL_ENV} together.",
             source=source,
+        )
+    opt_out = _explicit_auth_opt_out(context)
+    if opt_out:
+        return _auth_opt_out_check(
+            ProductionReadinessCheckId.AUTHN_PROVIDER,
+            opt_out,
+            "no verified JWT/OIDC authentication provider is configured",
+            source,
         )
     proxy_only = any(
         key.startswith(_AUTH_PROXY_PREFIX) and bool(value) for key, value in effective_env.items()
@@ -602,6 +679,14 @@ def _check_oidc_issuer_audience_jwks(context: _CheckContext) -> ProductionReadin
             remediation="",
             source=source,
         )
+    opt_out = _explicit_auth_opt_out(context)
+    if opt_out and not (issuer or audience or jwks_url):
+        return _auth_opt_out_check(
+            ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+            opt_out,
+            "OIDC issuer, audience and JWKS URL are not configured",
+            source,
+        )
     if not issuer or not audience:
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
@@ -698,11 +783,7 @@ def _check_secrets_no_bundled_shared(context: _CheckContext) -> ProductionReadin
     effective_env = context["effective_env"]
     invalid: list[str] = []
 
-    for variable, default in _PRODUCTION_USERNAME_DEFAULTS.items():
-        value = effective_env.get(variable, "")
-        if not value.strip() or value.strip() == default:
-            invalid.append(variable)
-
+    # User names are identifiers, not secrets (as in `phlo services init`).
     supplied_passwords: list[str] = []
     for variable, default in _PRODUCTION_PASSWORD_DEFAULTS.items():
         value = effective_env.get(variable, "")
@@ -715,13 +796,39 @@ def _check_secrets_no_bundled_shared(context: _CheckContext) -> ProductionReadin
         invalid.extend(sorted(_PRODUCTION_PASSWORD_DEFAULTS))
 
     if invalid:
+        variables = sorted(set(invalid))
+        if effective_env.get(_ALLOW_DEFAULT_CREDENTIALS_ENV, "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        ):
+            message = (
+                f"WARNING: bundled or shared production credentials present: "
+                f"{', '.join(variables)} ({_ALLOW_DEFAULT_CREDENTIALS_ENV} is set; explicit "
+                "opt-out); anyone who knows the published defaults can sign in"
+            )
+            logger.warning("production_readiness_default_credentials_allowed", variables=variables)
+            return ProductionReadinessCheck(
+                id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,
+                state=ProductionReadinessState.PASSED,
+                message=message,
+                remediation="Set non-default, independent passwords and unset "
+                f"{_ALLOW_DEFAULT_CREDENTIALS_ENV}.",
+                source=source,
+                details={"variables": variables},
+            )
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,
             state=ProductionReadinessState.FAILED,
-            message=f"bundled or shared production credentials present: {', '.join(sorted(set(invalid)))}",
-            remediation="Set non-default, independent credentials for POSTGRES_USER/MINIO_ROOT_USER and their passwords.",
+            message=f"bundled or shared production credentials present: {', '.join(variables)}",
+            remediation=(
+                "Set non-default, independent passwords, or accept them with "
+                f"`phlo services init --production --allow-default-credentials` "
+                f"({_ALLOW_DEFAULT_CREDENTIALS_ENV}=true)."
+            ),
             source=source,
-            details={"variables": sorted(set(invalid))},
+            details={"variables": variables},
         )
     return ProductionReadinessCheck(
         id=ProductionReadinessCheckId.SECRETS_NO_BUNDLED_SHARED,
@@ -1052,6 +1159,7 @@ def run_production_readiness(
         "effective_env": effective_env,
         "compose_file": compose_file,
         "phlo_dir": phlo_dir,
+        "project_config": _project_config(project_root),
     }
 
     checks: list[ProductionReadinessCheck] = [builder(context) for _, builder in _CHECK_BUILDERS]
