@@ -24,6 +24,7 @@ from pydantic import Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
+from phlo.config.tls import ca_file, http_scheme
 
 
 class NessieSettings(BaseConfig):
@@ -49,18 +50,30 @@ class NessieSettings(BaseConfig):
         # fine here: the resolved values keep the declared types.
         object.__setattr__(self, "nessie_host", host)
         object.__setattr__(self, "nessie_port", port)
+        object.__setattr__(self, "_scheme", http_scheme())
+        object.__setattr__(self, "_ca_file", ca_file())
+
+    def nessie_scheme(self) -> str:
+        """Return ``https`` when the project runs with internal TLS, else ``http``."""
+        return getattr(self, "_scheme", "http")
+
+    def nessie_verify(self) -> str | bool:
+        """Return the ``verify=`` value for requests: the stack CA when TLS is on."""
+        return (
+            (getattr(self, "_ca_file", None) or True) if self.nessie_scheme() == "https" else True
+        )
 
     def nessie_uri(self) -> str:
         """Return the base Nessie API URI."""
-        return f"http://{self.nessie_host}:{self.nessie_port}/api"
+        return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/api"
 
     def nessie_api_uri(self) -> str:
         """Return the versioned Nessie API URI."""
-        return f"http://{self.nessie_host}:{self.nessie_port}/api/{self.nessie_api_version}"
+        return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/api/{self.nessie_api_version}"
 
     def nessie_iceberg_rest_uri(self) -> str:
         """Return the Nessie Iceberg REST catalog URI."""
-        return f"http://{self.nessie_host}:{self.nessie_port}/iceberg"
+        return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/iceberg"
 
 
 @project_root_cached

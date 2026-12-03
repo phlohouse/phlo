@@ -163,3 +163,19 @@ secret_env:
   conditional_variables:
     MINIO_OIDC_CONFIG_URL:
       MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET:-}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
+# The API (9000) and console (9001) both serve HTTPS from the certificates directory.
+tls:
+  certificate: true
+  owner: "1001:0"
+  compose:
+    command:
+      - server
+      - /bitnami/minio/data
+      - --console-address
+      - ":9001"
+      - --certs-dir
+      - /etc/phlo/tls
+    healthcheck:
+      test: ["CMD", "curl", "-f", "--cacert", "/etc/phlo/tls/ca.crt", "https://localhost:9000/minio/health/ready"]

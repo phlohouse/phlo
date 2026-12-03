@@ -687,11 +687,11 @@ def _fetch_branch_differences(
     """Fetch table differences from the Nessie diff API; return None when unsupported."""
     settings = get_nessie_settings()
     diff_url = (
-        f"http://{settings.nessie_host}:{settings.nessie_port}"
+        f"{settings.nessie_scheme()}://{settings.nessie_host}:{settings.nessie_port}"
         f"/api/v1/diffs/{source_branch}...{target_branch}"
     )
     try:
-        resp = requests.get(diff_url, timeout=10)
+        resp = requests.get(diff_url, timeout=10, verify=settings.nessie_verify())
         resp.raise_for_status()
         return _classify_diff_entries(resp.json().get("diffs", []))
     except Exception:

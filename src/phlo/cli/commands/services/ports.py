@@ -22,6 +22,7 @@ from phlo.cli.infrastructure.container_backend import select_project_container_b
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, missing_phlo_project_error
 from phlo.config.project_secrets import project_env_layers
+from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -456,6 +457,21 @@ def _format_table(port_mappings: list[PortMapping], conflicts: list[tuple[str, s
             click.echo(f"⚠ Port conflict: {s1} and {s2} both map to host port {port}")
 
 
+def _print_tls_hint(env: Mapping[str, str], phlo_dir: Path) -> None:
+    """Tell users of a TLS stack that its published ports speak TLS and how to trust the CA."""
+    if not tls_enabled(env):
+        return
+    ca = phlo_dir / "certs" / "ca.crt"
+    click.echo("")
+    click.echo("Internal TLS is on: Trino (HTTPS), MinIO (HTTPS), Nessie (HTTPS) and PostgreSQL")
+    click.echo(f"(TLS) use certificates signed by the project CA at {ca}.")
+    click.echo(f"  curl --cacert {ca} https://localhost:<trino port>/v1/info")
+    click.echo(
+        f'  psql "host=localhost port=<postgres port> sslmode=verify-full sslrootcert={ca} ..."'
+    )
+    click.echo("  Import the CA into your OS or browser trust store to open the MinIO console.")
+
+
 def _format_json(port_mappings: list[PortMapping]) -> None:
     """Format and print JSON output."""
     output = []
@@ -564,6 +580,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
         _format_json(port_mappings)
     else:
         _format_table(port_mappings, conflicts)
+        _print_tls_hint(env, phlo_dir)
 
     logger.info(
         "services_ports_completed",
