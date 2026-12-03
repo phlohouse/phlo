@@ -203,20 +203,45 @@ def resolve_dbt_runtime_config(
             ):
                 catalog = query_engine.provider.provision_ref_query_catalog(ref)
 
+    engine_type, host, port = _query_engine_connection(runtime, settings)
     return DbtRuntimeConfig(
         profile_name=resolve_dbt_profile_name(project_dir or settings.dbt_project_path),
         target_name=target_name,
-        engine_type=settings.dbt_query_engine_type,
+        engine_type=engine_type,
         password=settings.dbt_query_password,
         user=settings.dbt_query_user,
-        host=settings.dbt_query_host,
-        port=settings.dbt_query_port,
+        host=host,
+        port=port,
         catalog=catalog,
         schema=schema,
         threads=settings.dbt_query_threads,
         http_scheme=settings.dbt_query_http_scheme,
         method=settings.dbt_query_auth_method,
     )
+
+
+def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> tuple[str, str, int]:
+    """The dbt adapter, host and port: explicit DBT_QUERY_* settings win, then the
+    project's query engine capability, then the Trino defaults."""
+    engine_type = settings.dbt_query_engine_type
+    host, port = settings.dbt_query_host, settings.dbt_query_port
+    # Settings objects that do not track defaults hold explicit values only.
+    explicit = getattr(settings, "model_fields_set", None)
+    if explicit is None or "dbt_query_engine_type" in explicit:
+        return engine_type, host, port
+    try:
+        resolution = resolve_capability("query_engine", runtime=runtime)
+    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+        resolution = None
+    name = getattr(resolution, "name", None)
+    if not isinstance(name, str) or not name:
+        return engine_type, host, port
+    metadata = getattr(resolution, "metadata", None) or {}
+    if "dbt_query_host" not in explicit and metadata.get("host"):
+        host = str(metadata["host"])
+    if "dbt_query_port" not in explicit and metadata.get("port"):
+        port = int(metadata["port"])
+    return name, host, port
 
 
 def resolve_dbt_profile_name(project_dir: Path) -> str:

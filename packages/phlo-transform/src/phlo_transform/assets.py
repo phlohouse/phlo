@@ -165,7 +165,15 @@ def adapter_args(
 
     adapter = (settings.adapter or "").strip().lower() or None
     resolution = _query_engine_resolution(runtime)
-    metadata = resolution.metadata if resolution is not None else {}
+    engine = getattr(resolution, "name", None) if resolution is not None else None
+    if adapter is None and engine is not None:
+        # The project's query engine picks the adapter by name; an engine the
+        # binary has no adapter for fails below rather than borrowing Trino's.
+        adapter = str(engine).lower()
+    # Engine metadata describes the selected engine; it is never another
+    # adapter's endpoint.
+    same_engine = engine is None or str(engine).lower() == adapter
+    metadata = resolution.metadata if resolution is not None and same_engine else {}
     endpoint = settings.trino_endpoint
     if endpoint is None and metadata.get("host"):
         endpoint = f"http://{metadata['host']}:{metadata.get('port', 8080)}"
@@ -182,11 +190,19 @@ def adapter_args(
             args.extend(["--duckdb-path", settings.duckdb_path])
         return args
     if adapter != "trino":
+        source = (
+            f"the project's query engine '{engine}'"
+            if settings.adapter is None and engine is not None
+            else f"adapter '{adapter}'"
+        )
         raise PhloCapabilitySetupError(
             capability="transform",
             required=True,
-            message=f"unsupported phlo-transform adapter '{adapter}'",
-            suggestions=["Set PHLO_TRANSFORM_ADAPTER to trino or duckdb"],
+            message=f"phlo-transform has no adapter for {source}",
+            suggestions=[
+                "Set PHLO_TRANSFORM_ADAPTER to trino or duckdb, or select a query engine "
+                "phlo-transform supports with capabilities.defaults.query_engine"
+            ],
         )
 
     args = ["--adapter", "trino", "--trino-endpoint", endpoint or DEFAULT_TRINO_ENDPOINT]

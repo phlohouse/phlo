@@ -336,3 +336,27 @@ def test_single_project_keeps_shared_schema(monkeypatch, tmp_path) -> None:
     from phlo_dbt.runtime_config import resolve_dbt_runtime_config
 
     assert resolve_dbt_runtime_config(project_dir=sales).schema == "raw"
+
+
+def test_dbt_profile_follows_the_project_query_engine(monkeypatch) -> None:
+    """Without DBT_QUERY_* settings, dbt targets the project's query engine."""
+    from phlo_dbt.settings import DbtSettings
+
+    for name in ("DBT_QUERY_ENGINE_TYPE", "DBT_QUERY_HOST", "DBT_QUERY_PORT"):
+        monkeypatch.delenv(name, raising=False)
+    engine = SimpleNamespace(
+        name="clickhouse", provider=object(), metadata={"host": "ch", "port": 8123}
+    )
+    monkeypatch.setattr(runtime_config, "resolve_capability", lambda *args, **kwargs: engine)
+    monkeypatch.setattr(runtime_config, "get_dbt_settings", lambda: DbtSettings())
+
+    config = resolve_dbt_runtime_config()
+    assert (config.engine_type, config.host, config.port) == ("clickhouse", "ch", 8123)
+    assert (
+        config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]["type"]
+        == "clickhouse"
+    )
+
+    monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "trino")
+    config = resolve_dbt_runtime_config()
+    assert config.engine_type == "trino"
