@@ -444,6 +444,11 @@ The same gate is an explicit choice, not a wall: `phlo services start
 report, prints each failed or unavailable check as a `WARNING:`, logs
 `production_start_unready_allowed` and starts. Without it the start is refused.
 
+Compose override layers in a protected environment follow the same rule: refused
+by default, and `phlo services start --allow-compose-layers` (or
+`PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true`) uses them with the warning
+`production_compose_layers_allowed`.
+
 Run evidence follows the same rule. `default_run_evidence_store()` still
 raises in production, staging and regulated environments without
 `PHLO_RUN_EVIDENCE_DB_URL`, unless `PHLO_RUN_EVIDENCE_SQLITE_PATH` is set

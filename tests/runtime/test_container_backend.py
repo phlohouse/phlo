@@ -434,6 +434,48 @@ def test_compose_layers_reject_production(tmp_path: Path, filename: str) -> None
         _compose_base_cmd(binary="docker", phlo_dir=state, project_name="team")
 
 
+@pytest.mark.parametrize("where", ["env-file", "process", "phlo-yaml"])
+def test_compose_layers_allowed_in_production_by_explicit_opt_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, where: str
+) -> None:
+    from phlo.infrastructure.container_backend import _compose_base_cmd
+
+    monkeypatch.setattr(container_backend, "_layers_warned", False)
+    monkeypatch.delenv("PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS", raising=False)
+    state = tmp_path / ".phlo"
+    state.mkdir()
+    allow = "PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true\n"
+    if where == "env-file":
+        (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n' + allow)
+    elif where == "phlo-yaml":
+        (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n')
+        (tmp_path / "phlo.yaml").write_text(
+            "env:\n  PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS: 'true'\n"
+        )
+    else:
+        (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n')
+        monkeypatch.setenv("PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS", "true")
+    (state / "compose.shared.yaml").write_text("services: {}\n")
+
+    cmd = _compose_base_cmd(binary="docker", phlo_dir=state, project_name="team")
+
+    assert str(state / "compose.shared.yaml") in cmd
+    assert "do not see what the layers change" in capsys.readouterr().err
+
+
+def test_compose_layers_refusal_names_the_opt_out(tmp_path: Path) -> None:
+    import click
+
+    from phlo.infrastructure.container_backend import _compose_base_cmd
+
+    state = tmp_path / ".phlo"
+    state.mkdir()
+    (state / ".env").write_text('PHLO_ENVIRONMENT="production"\n')
+    (state / "compose.shared.yaml").write_text("services: {}\n")
+    with pytest.raises(click.ClickException, match="--allow-compose-layers"):
+        _compose_base_cmd(binary="docker", phlo_dir=state, project_name="team")
+
+
 def test_compose_environment_layers_match_settings_precedence(tmp_path: Path) -> None:
     from phlo.cli.infrastructure.container_backend import _compose_base_cmd
     from phlo.config.layout import project_env_paths
