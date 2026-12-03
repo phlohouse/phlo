@@ -132,7 +132,7 @@ def minio_group(ctx: click.Context, mc_args: tuple[str, ...]) -> None:
             $ phlo minio admin info --json
 
         Alias configuration:
-            $ phlo minio alias set myminio http://localhost:10001 minio minio123
+            $ phlo minio alias set myminio http://localhost:10001 minio "$MINIO_ROOT_PASSWORD"
 
     Note:
         The 'ls' and 'admin info' subcommands have dedicated handlers

@@ -41,7 +41,17 @@ def test_postgres_settings_store_uses_default_dsn() -> None:
             "postgresql://phlo:phlo@localhost:5432/phlo"
         )
         store = PostgresSettingsStore()
-    assert store._db_url == "postgresql://phlo:phlo@localhost:5432/phlo"
+        assert store._db_url == "postgresql://phlo:phlo@localhost:5432/phlo"
+
+
+def test_postgres_settings_store_registers_without_the_generated_password(monkeypatch) -> None:
+    # Capability discovery builds the store; it must not need the secret
+    # until settings are read or written.
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    monkeypatch.delenv("PHLO_OBSERVATORY_SETTINGS_DB_URL", raising=False)
+    with patch("phlo_postgres.settings_store.get_postgres_settings") as mock:
+        PostgresSettingsStore()
+        mock.assert_not_called()
 
 
 def test_postgres_settings_store_uses_dsn_override(monkeypatch) -> None:
@@ -126,13 +136,10 @@ def test_storage_unavailable_error_contains_no_dsn() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_recovery_after_database_becomes_available() -> None:
+def test_recovery_after_database_becomes_available(monkeypatch) -> None:
     """First call fails, second call succeeds in the same process."""
-    with patch("phlo_postgres.settings_store.get_postgres_settings") as mock:
-        mock.return_value.get_postgres_connection_string.return_value = (
-            "postgresql://localhost:5432/phlo"
-        )
-        store = PostgresSettingsStore()
+    monkeypatch.setenv("PHLO_OBSERVATORY_SETTINGS_DB_URL", "postgresql://localhost:5432/phlo")
+    store = PostgresSettingsStore()
 
     mock_cursor = MagicMock()
     mock_cursor.fetchone.return_value = ({"version": 1}, None)

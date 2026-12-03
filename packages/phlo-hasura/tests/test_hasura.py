@@ -11,6 +11,8 @@ import socket
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+from phlo.config.secrets import MissingSecretError
 import requests
 
 from phlo_hasura.client import HasuraClient
@@ -286,6 +288,18 @@ class TestHasuraClient:
 
 class TestHasuraTableTracker:
     """Tests for HasuraTableTracker."""
+
+    @pytest.fixture(autouse=True)
+    def _generated_postgres_password(self, monkeypatch):
+        monkeypatch.setenv("POSTGRES_PASSWORD", "generated")
+
+    def test_tracker_fails_closed_without_postgres_password(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("POSTGRES_PASSWORD")
+        tracker = HasuraTableTracker(hasura_client=HasuraClient(admin_secret="test-secret"))
+
+        with pytest.raises(MissingSecretError, match="POSTGRES_PASSWORD"):
+            tracker._get_db_connection()
 
     def test_tracker_resolves_unreachable_postgres_host(self, tmp_path, monkeypatch):
         phlo_dir = tmp_path / ".phlo"

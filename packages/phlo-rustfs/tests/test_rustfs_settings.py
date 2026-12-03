@@ -23,7 +23,7 @@ def test_rustfs_settings_defaults():
     Asserts:
         - rustfs_host == "localhost"
         - rustfs_access_key == "rustfsadmin"
-        - rustfs_secret_key == "rustfsadmin"
+        - rustfs_secret_key is empty: ``phlo services init`` generates it
         - rustfs_api_port == 9000
         - rustfs_console_port == 9001
         - s3_region == "us-east-1"
@@ -32,7 +32,7 @@ def test_rustfs_settings_defaults():
 
     assert settings.rustfs_host == "localhost"
     assert settings.rustfs_access_key == "rustfsadmin"
-    assert settings.rustfs_secret_key == "rustfsadmin"
+    assert settings.rustfs_secret_key == ""
     assert settings.rustfs_api_port == 9000
     assert settings.rustfs_console_port == 9001
     assert settings.s3_region == "us-east-1"

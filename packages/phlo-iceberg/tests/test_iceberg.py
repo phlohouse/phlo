@@ -27,6 +27,12 @@ from phlo_iceberg.tables import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `phlo services init` generates this; tests stand in for it.
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
+
+
 class TestCatalogOperations:
     """Unit tests for catalog operations."""
 

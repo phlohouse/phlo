@@ -7,6 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from phlo.config.secrets import MissingSecretError
+
 from phlo_nessie import cli_catalog
 from phlo_nessie import catalog_backend
 
@@ -16,9 +18,10 @@ def test_pyiceberg_catalog_config_resolves_unreachable_minio_endpoint(
 ) -> None:
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
-    (phlo_dir / ".env.local").write_text("MINIO_API_PORT=19001\n")
+    (phlo_dir / ".env.local").write_text("MINIO_API_PORT=19001\nMINIO_ROOT_PASSWORD=generated\n")
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("MINIO_API_PORT", raising=False)
+    monkeypatch.delenv("ICEBERG_S3_SECRET_KEY", raising=False)
     monkeypatch.delenv("ICEBERG_S3_ENDPOINT", raising=False)
     monkeypatch.delenv("S3_ENDPOINT", raising=False)
 
@@ -30,10 +33,22 @@ def test_pyiceberg_catalog_config_resolves_unreachable_minio_endpoint(
     config = catalog_backend._pyiceberg_catalog_config("main")
 
     assert config["s3.endpoint"] == "http://localhost:19001"
+    # Host-side commands use the project's generated object-store credential.
+    assert config["s3.secret-access-key"] == "generated"
+
+
+def test_pyiceberg_catalog_config_fails_closed_without_a_credential(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ICEBERG_S3_SECRET_KEY", raising=False)
+    monkeypatch.delenv("MINIO_ROOT_PASSWORD", raising=False)
+
+    with pytest.raises(MissingSecretError, match="ICEBERG_S3_SECRET_KEY"):
+        catalog_backend._pyiceberg_catalog_config("main")
 
 
 def test_pyiceberg_catalog_config_uses_nessie_warehouse_identifier(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_WAREHOUSE_PATH", "s3://other-lake/other-warehouse")
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
 
     config = catalog_backend._pyiceberg_catalog_config("main")
 

@@ -24,6 +24,7 @@ from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
 from phlo.config.env import load_project_env
 from phlo.logging import get_logger, setup_logging
+from phlo.config.secrets import require_secret
 
 logger = get_logger(__name__)
 
@@ -46,7 +47,7 @@ def get_db_connection(
         "port": port or int(env.get("POSTGRES_PORT", "5432")),
         "database": database or env.get("POSTGRES_DB", "lakehouse"),
         "user": user or env.get("POSTGRES_USER", "lake"),
-        "password": password or env.get("POSTGRES_PASSWORD", "lakepass"),
+        "password": require_secret(password or env.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"),
     }
 
     conn = psycopg2.connect(**conn_params)

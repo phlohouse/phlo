@@ -24,6 +24,7 @@ from phlo.capabilities.interfaces import QueryEngine
 from phlo.capabilities.resolver import resolve_capability
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
+from phlo.config.secrets import require_secret
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +102,7 @@ class MetricsBackendSettings(BaseConfig):
     postgres_host: str = Field(default="postgres", description="PostgreSQL host")
     postgres_port: int = Field(default=5432, description="PostgreSQL port")
     postgres_user: str = Field(default="phlo", description="PostgreSQL username")
-    postgres_password: str = Field(default="phlo", description="PostgreSQL password")
+    postgres_password: str = Field(default="", description="PostgreSQL password")
     postgres_db: str = Field(default="phlo", description="PostgreSQL database name")
     nessie_host: str = Field(default="nessie", description="Nessie host")
     nessie_port: int = Field(default=19120, description="Nessie port")
@@ -360,7 +361,7 @@ class MetricsCollector:
                 port=self.settings.postgres_port,
                 database=self.settings.postgres_db,
                 user=self.settings.postgres_user,
-                password=self.settings.postgres_password,
+                password=require_secret(self.settings.postgres_password, "POSTGRES_PASSWORD"),
             )
             cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
             since = datetime.now(UTC) - timedelta(hours=period_hours)
@@ -431,7 +432,7 @@ class MetricsCollector:
                 port=self.settings.postgres_port,
                 database=self.settings.postgres_db,
                 user=self.settings.postgres_user,
-                password=self.settings.postgres_password,
+                password=require_secret(self.settings.postgres_password, "POSTGRES_PASSWORD"),
             )
         except Exception as exc:
             raise MetricsDependencyError("Postgres unavailable for asset run lookup") from exc
@@ -509,7 +510,7 @@ class MetricsCollector:
                 port=self.settings.postgres_port,
                 database=self.settings.postgres_db,
                 user=self.settings.postgres_user,
-                password=self.settings.postgres_password,
+                password=require_secret(self.settings.postgres_password, "POSTGRES_PASSWORD"),
             )
         except Exception as exc:
             raise MetricsDependencyError("Postgres unavailable for asset table lookup") from exc
