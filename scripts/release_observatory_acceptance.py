@@ -30,7 +30,15 @@ import release_golden_path as golden
 
 # Loads a service's credentials (delivered as files, not container environment)
 # before running a command with `compose exec`; phlo is installed in the image.
-SECRET_ENV_EXEC = ("python", "-m", "phlo.plugins.compose.secret_env")
+# Releases before file-delivered credentials lack the loader module but keep
+# credentials in the container environment, so commands there run unchanged.
+SECRET_ENV_EXEC = (
+    "/bin/sh",
+    "-c",
+    'if python -c "import phlo.plugins.compose.secret_env" 2>/dev/null; then '
+    'exec python -m phlo.plugins.compose.secret_env "$@"; else exec "$@"; fi',
+    "phlo-secret-env",
+)
 
 ROUTES = {
     "": "Overview",

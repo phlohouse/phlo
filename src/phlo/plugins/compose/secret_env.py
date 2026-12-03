@@ -66,8 +66,11 @@ def _script(service_file_required: bool) -> str:
     else:
         check = ""
     return f"""{check}phlo_via_env=
-phlo_loaded=
-for phlo_file in {PROJECT_SECRETS_PATH} {service_file}; do
+phlo_dotted=
+# The service file is read first and the first value of a name wins, so it
+# overrides the project file. Like a Compose env_file, neither file overrides
+# a variable the container already sets: a port, or an override layer's value.
+for phlo_file in {service_file} {PROJECT_SECRETS_PATH}; do
   [ -f "$phlo_file" ] || continue
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue ;; 'export '*) line=${{line#export }} ;; esac
@@ -81,19 +84,22 @@ for phlo_file in {PROJECT_SECRETS_PATH} {service_file}; do
       esac
     fi
     case "$key" in
-      ''|[0-9]*|*[!A-Za-z0-9_]*) set -- "$key=$value" "$@"; phlo_via_env=1 ;;
+      '') continue ;;
+      [0-9]*|*[!A-Za-z0-9_]*)
+        # Property-style names the shell cannot export go through `env`.
+        case " $phlo_dotted " in *" $key "*) continue ;; esac
+        env | cut -d= -f1 | grep -qxF -- "$key" && continue
+        set -- "$key=$value" "$@"
+        phlo_dotted="$phlo_dotted $key"
+        phlo_via_env=1 ;;
       *)
-        # Like a Compose env_file, neither file overrides a variable the
-        # container already sets: a port, or a value from an override layer.
         eval "phlo_set=\\${{$key+x}}"
-        case " $phlo_loaded " in *" $key "*) phlo_set= ;; esac
         [ -n "$phlo_set" ] && continue
-        export "$key=$value"
-        phlo_loaded="$phlo_loaded $key" ;;
+        export "$key=$value" ;;
     esac
   done < "$phlo_file"
 done
-unset line key value phlo_file phlo_set phlo_loaded
+unset line key value phlo_file phlo_set phlo_dotted
 if [ -n "$phlo_via_env" ]; then unset phlo_via_env; exec env "$@"; fi
 unset phlo_via_env
 exec "$@"

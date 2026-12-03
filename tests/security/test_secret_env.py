@@ -60,7 +60,10 @@ def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) 
     result = _run_loader(
         secret_env._LOADER_SCRIPT,
         tmp_path,
-        project="# comment\nexport QUOTED='a b'\nDOUBLE=\"x\"\nSHARED=project\n",
+        project=(
+            "# comment\nexport QUOTED='a b'\nDOUBLE=\"x\"\nSHARED=project\n"
+            "nessie.catalog.secrets.key.secret=project\n"
+        ),
         service="RAW=$HOME`id`;'\"=x\nSHARED=service\nnessie.catalog.secrets.key.secret=s3c\n",
     )
     assert result.returncode == 0, result.stderr
@@ -69,7 +72,8 @@ def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) 
     assert environment["DOUBLE"] == "x"
     assert environment["RAW"] == "$HOME`id`;'\"=x"
     assert environment["SHARED"] == "service"
-    # Property-style names cannot be exported by a shell; they go through env.
+    # Property-style names cannot be exported by a shell; they go through env,
+    # and the service file still wins.
     assert environment["nessie.catalog.secrets.key.secret"] == "s3c"
 
 
@@ -77,8 +81,8 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
     """Like a Compose env_file: neither file replaces a value the container
     already sets, such as its port or an override layer's setting."""
     project_file, service_file = tmp_path / "project.env", tmp_path / "service.env"
-    project_file.write_text("POSTGRES_PORT=0\nPOSTGRES_PASSWORD=p\nTOKEN=project\n")
-    service_file.write_text("TOKEN=service\n")
+    project_file.write_text("POSTGRES_PORT=0\nPOSTGRES_PASSWORD=p\nTOKEN=project\na.b=project\n")
+    service_file.write_text("TOKEN=service\na.b=service\n")
     script = secret_env._LOADER_SCRIPT.replace(PROJECT_SECRETS_PATH, str(project_file)).replace(
         SECRET_ENV_PATH, str(service_file)
     )
@@ -87,7 +91,7 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": "/usr/bin:/bin", "POSTGRES_PORT": "5432", "TOKEN": "container"},
+        env={"PATH": "/usr/bin:/bin", "POSTGRES_PORT": "5432", "TOKEN": "container", "a.b": "c"},
     )
     assert result.returncode == 0, result.stderr
     environment = _environment(result.stdout)
@@ -95,7 +99,8 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
     assert environment["POSTGRES_PASSWORD"] == "p"
     # An override layer's value (here the container's own TOKEN) wins.
     assert environment["TOKEN"] == "container"
-    assert "phlo_set" not in environment and "phlo_loaded" not in environment
+    assert environment["a.b"] == "c"
+    assert "phlo_set" not in environment and "phlo_dotted" not in environment
 
 
 def test_entrypoint_loader_fails_closed_without_its_file(tmp_path) -> None:
@@ -143,24 +148,42 @@ def test_apply_secret_env_wraps_the_entrypoint_and_mounts_an_owned_file() -> Non
 def test_entrypoint_hands_its_file_to_the_runtime_user_it_drops_to(tmp_path) -> None:
     """Dagster starts as root and drops to the host user, and the CLI execs in as
     that user, so the entrypoint gives the file to that user."""
-    script = secret_env._LOADER_SCRIPT
-    assert 'chown "$PHLO_RUNTIME_UID:${PHLO_RUNTIME_GID:-$PHLO_RUNTIME_UID}"' in script
     service_file = tmp_path / "service.env"
     service_file.write_text("A=1\n")
-    result = subprocess.run(
-        ["/bin/sh", "-c", script.replace(SECRET_ENV_PATH, str(service_file)), "x", "env"],
-        capture_output=True,
-        text=True,
-        check=False,
-        env={
-            "PATH": "/usr/bin:/bin",
-            "PHLO_RUNTIME_UID": str(os.getuid()),
-            "PHLO_RUNTIME_GID": str(os.getgid()),
-        },
-    )
+    # Stand-ins for a root container: `id -u` reports root and `chown` records
+    # its arguments, so the hand-off runs whoever runs the test.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "chown.calls"
+    for name, body in (("id", "echo 0"), ("chown", f'echo "$@" >> {calls}')):
+        (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    script = secret_env._LOADER_SCRIPT.replace(SECRET_ENV_PATH, str(service_file))
+
+    def run(**env: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["/bin/sh", "-c", script, "x", "env"],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={"PATH": f"{bin_dir}:/usr/bin:/bin", **env},
+        )
+
+    result = run(PHLO_RUNTIME_UID="4321", PHLO_RUNTIME_GID="99")
     assert result.returncode == 0, result.stderr
-    assert service_file.stat().st_uid == os.getuid()
+    assert calls.read_text().split() == ["4321:99", str(service_file)]
     assert _environment(result.stdout)["A"] == "1"
+
+    # Without a runtime user nothing changes hands.
+    calls.unlink()
+    assert run().returncode == 0
+    assert not calls.exists()
+
+    # A failed hand-off stops the service rather than leaving the file unreadable.
+    (bin_dir / "chown").write_text("#!/bin/sh\nexit 1\n")
+    failed = run(PHLO_RUNTIME_UID="4321")
+    assert failed.returncode == 1
+    assert "cannot hand" in failed.stderr
 
 
 def test_module_entry_point_runs_a_command_through_the_exec_loader(monkeypatch) -> None:
