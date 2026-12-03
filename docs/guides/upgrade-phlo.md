@@ -85,6 +85,26 @@ UPGRADE_MIGRATIONS = (
 
 Apply runs the commands in one-off containers of `service` (`compose run --rm --no-deps`) while that service and the `stop` services are stopped, and re-checks after applying. A migration without `check` must be idempotent; it runs on every upgrade. Migrations for services that are not running are skipped. Migrations need no down step: rollback restores the backup.
 
+### Data moved onto volumes
+
+A release that moves a service's data from inside its container onto a named volume registers a `DataAdoption` under the `phlo.upgrade_adoptions` entry point. Before apply takes the old stack down, it stops that service, copies `path` out of the existing container into the new Compose volume, and keeps owners and modes. It changes nothing once the volume exists, when the service has no container, or when the container already mounts that path.
+
+```python
+from phlo.upgrade.migrations import DataAdoption
+
+DATA_ADOPTIONS = (
+    DataAdoption(
+        id="phlo-openmetadata.mysql-data",
+        service="openmetadata-mysql",
+        path="/var/lib/mysql",
+        volume="openmetadata-mysql-data",
+        description="the OpenMetadata catalog database",
+    ),
+)
+```
+
+OpenMetadata uses this: its catalog database and search index now live on the `openmetadata-mysql-data` and `openmetadata-elasticsearch-data` volumes, so they survive `phlo services stop`, upgrades and restores, and lakehouse backups copy them. The pre-upgrade backup of a project that kept them inside containers cannot include them. If such an upgrade rolls back, the old release starts with an empty catalog, but the copied data stays on the volumes and the next upgrade uses it.
+
 ## Manual upgrade steps
 
 The rest of this guide covers the individual commands `phlo upgrade` uses, for upgrades you need to run by hand.

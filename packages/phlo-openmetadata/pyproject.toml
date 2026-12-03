@@ -31,6 +31,9 @@ openmetadata = "phlo_openmetadata.resource_provider:OpenMetadataResourceProvider
 [project.entry-points."phlo.plugins.services"]
 openmetadata = "phlo_openmetadata.plugin:OpenMetadataServicePlugin"
 
+[project.entry-points."phlo.upgrade_adoptions"]
+openmetadata = "phlo_openmetadata.upgrade_adoptions:DATA_ADOPTIONS"
+
 [project.license]
 text = "MIT"
 

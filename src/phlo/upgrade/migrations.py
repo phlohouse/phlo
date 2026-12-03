@@ -54,3 +54,51 @@ def discover_migrations(
                 raise ValueError(f"duplicate upgrade migration id: {migration.id}")
             migrations[migration.id] = migration
     return tuple(migrations[key] for key in sorted(migrations))
+
+
+ADOPTION_ENTRY_POINT_GROUP = "phlo.upgrade_adoptions"
+
+
+@dataclass(frozen=True, slots=True)
+class DataAdoption:
+    """Data a service kept inside its container, moved onto a named volume.
+
+    An earlier release may have left a service's data in the container's own
+    filesystem, where removing the container loses it. When a release mounts a
+    named volume there instead, ``phlo upgrade apply`` copies the old
+    container's ``path`` into ``volume`` (the Compose volume key) before the
+    stack is taken down. It does nothing once the volume exists or when the
+    service has no container.
+    """
+
+    id: str
+    service: str
+    path: str
+    volume: str
+    description: str
+
+    def __post_init__(self) -> None:
+        if not (self.id and self.service and self.volume and self.path.startswith("/")):
+            raise ValueError(
+                "a data adoption needs an id, a service, a volume and an absolute path"
+            )
+
+
+def discover_adoptions(
+    loaded: Iterable[object] | None = None,
+) -> tuple[DataAdoption, ...]:
+    """Return the registered data adoptions in id order, refusing malformed or duplicate ones."""
+    if loaded is None:
+        loaded = [entry.load() for entry in entry_points(group=ADOPTION_ENTRY_POINT_GROUP)]
+    adoptions: dict[str, DataAdoption] = {}
+    for item in loaded:
+        for adoption in item if isinstance(item, (list, tuple)) else (item,):
+            if not isinstance(adoption, DataAdoption):
+                raise TypeError(
+                    f"{ADOPTION_ENTRY_POINT_GROUP} entry points must provide DataAdoption objects, "
+                    f"got {type(adoption).__name__}"
+                )
+            if adoption.id in adoptions:
+                raise ValueError(f"duplicate data adoption id: {adoption.id}")
+            adoptions[adoption.id] = adoption
+    return tuple(adoptions[key] for key in sorted(adoptions))

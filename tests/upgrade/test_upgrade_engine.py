@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -21,9 +23,23 @@ from phlo.upgrade.engine import (
     rollback_upgrade,
     upgrade_history,
 )
-from phlo.upgrade.migrations import UpgradeMigration, discover_migrations
+from phlo.upgrade.migrations import (
+    DataAdoption,
+    UpgradeMigration,
+    discover_adoptions,
+    discover_migrations,
+)
 
 OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
+ADOPTIONS = (
+    DataAdoption(
+        id="catalog.data",
+        service="catalog-db",
+        path="/var/lib/catalog",
+        volume="catalog-data",
+        description="the catalog",
+    ),
+)
 NEW = {"phlo": "0.20.0", "phlo-dagster": "0.20.0"}
 COMPOSE_OLD = "services:\n  dagster:\n    image: phlo-dagster:0.19.0\n"
 COMPOSE_NEW = "services:\n  dagster:\n    image: phlo-dagster:0.20.0\n"
@@ -146,6 +162,7 @@ class FakeStack:
         self.oneoff: dict[tuple[str, ...], list[int]] = {}
         self.events: list[str] = []
         self.running_before = set(running)
+        self.adoptable: set[str] = set()
 
     def running_services(self) -> tuple[str, ...]:
         return tuple(sorted(self.running))
@@ -175,6 +192,10 @@ class FakeStack:
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
         raise AssertionError("not used")
+
+    def adopt(self, adoption: DataAdoption) -> bool:
+        self.events.append(f"adopt {adoption.id}")
+        return adoption.id in self.adoptable
 
     def table_counts(self) -> dict[str, int] | None:
         if self.counts_after:
@@ -255,6 +276,7 @@ def _ctx(project, world, stack, backups, migrations, **overrides) -> UpgradeCont
         stack=stack,
         backups=backups,
         migrations=migrations,
+        adoptions=overrides.pop("adoptions", ADOPTIONS),
         prefix=overrides.pop("prefix", "/opt/uv-tools/phlo"),
         installed=installed.get,
         uv="uv",
@@ -388,6 +410,7 @@ def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
     assert (project / "uv.lock").read_text() == _lock(NEW)
     assert (project / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_NEW
     assert stack.events == [
+        "adopt catalog.data",
         "stop phlo-api",
         "run phlo-api check",
         "run phlo-api apply",
@@ -581,6 +604,37 @@ def test_discover_migrations_refuses_malformed_entries() -> None:
         UpgradeMigration(id="", service="s", description="d", apply=("x",))
 
 
+def test_container_data_moves_onto_its_volume_before_the_stack_goes_down(ctx, world, stack) -> None:
+    """Taking the old stack down would lose data kept inside a container."""
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    stack.adoptable.add("catalog.data")
+    reported: list[str] = []
+    ctx.report = reported.append
+
+    apply_upgrade(ctx, plan.token)
+
+    assert stack.events[0] == "adopt catalog.data"
+    assert world.call_keys()[0] == "services stop"
+    assert "Moved the catalog onto the catalog-data volume" in reported
+
+
+def test_discover_adoptions_refuses_malformed_entries() -> None:
+    adoption = ADOPTIONS[0]
+    assert discover_adoptions([(adoption,)]) == (adoption,)
+    with pytest.raises(ValueError, match="duplicate"):
+        discover_adoptions([adoption, (adoption,)])
+    with pytest.raises(TypeError, match="DataAdoption"):
+        discover_adoptions([object()])
+    with pytest.raises(ValueError, match="absolute path"):
+        DataAdoption(id="a", service="s", path="relative", volume="v", description="d")
+
+
+def test_installed_providers_register_their_adoptions() -> None:
+    ids = {adoption.id for adoption in discover_adoptions()}
+    assert {"phlo-openmetadata.mysql-data", "phlo-openmetadata.search-data"} <= ids
+
+
 def test_installed_providers_register_their_migrations() -> None:
     ids = {migration.id for migration in discover_migrations()}
     assert {"phlo-api.004-configurable-environments", "phlo-dagster.instance"} <= ids
@@ -599,3 +653,97 @@ def test_a_project_named_like_a_phlo_package_is_not_upgraded(tmp_path) -> None:
         + 'source = { editable = "." }\n'
     )
     assert engine._phlo_packages(lock) == OLD
+
+
+class _AdoptBackend:
+    name = "docker"
+
+    def __init__(self, containers: list[tuple[str, str]]) -> None:
+        self.containers = containers
+
+    def list_project_containers(self, _project: str):
+        from phlo.infrastructure.container_backend import ContainerInfo
+
+        return [
+            ContainerInfo(service=service, name=name, state="running", labels={}, ports="")
+            for service, name in self.containers
+        ]
+
+
+def _adopt_stack(project, monkeypatch, *, volume_exists, containers, mounts):
+    calls: list[tuple[str, ...]] = []
+
+    def run(argv, cwd=None, timeout=None):
+        calls.append(tuple(argv))
+        if argv[1:3] == ["volume", "inspect"]:
+            return CommandResult(0 if volume_exists else 1, "", "")
+        if argv[1] == "inspect" and argv[-1] == "lake-postgres-1":
+            return CommandResult(0, "postgres:18\n", "")
+        if argv[1] == "inspect":
+            return CommandResult(0, f"{json.dumps(mounts)}|catalog:1\n", "")
+        return CommandResult(0, "", "")
+
+    stack = engine.ComposeStack(project, run)
+    monkeypatch.setattr(stack, "_backend", lambda: _AdoptBackend(containers))
+    monkeypatch.setattr(stack, "_project_name", lambda: "lake")
+    return stack, calls
+
+
+@pytest.mark.parametrize(
+    ("volume_exists", "containers", "mounts"),
+    [
+        (True, [("catalog-db", "lake-catalog-db-1")], []),
+        (False, [], []),
+        (False, [("catalog-db", "lake-catalog-db-1")], [{"Destination": "/var/lib/catalog"}]),
+    ],
+    ids=["volume-exists", "no-container", "already-mounted"],
+)
+def test_adoption_changes_nothing_when_there_is_nothing_to_move(
+    project, monkeypatch, volume_exists, containers, mounts
+) -> None:
+    stack, calls = _adopt_stack(
+        project, monkeypatch, volume_exists=volume_exists, containers=containers, mounts=mounts
+    )
+    assert stack.adopt(ADOPTIONS[0]) is False
+    assert not any(
+        call[1] in ("stop", "cp", "run") or call[1:3] == ("volume", "create") for call in calls
+    )
+
+
+def test_adoption_copies_the_stopped_container_into_a_compose_volume(project, monkeypatch) -> None:
+    stack, calls = _adopt_stack(
+        project,
+        monkeypatch,
+        volume_exists=False,
+        containers=[("catalog-db", "lake-db-1"), ("postgres", "lake-postgres-1")],
+        mounts=[],
+    )
+    piped: list[list[str]] = []
+
+    class _Source:
+        stdout = io.BytesIO(b"archive")
+        stderr = io.BytesIO(b"")
+
+        def __init__(self, argv, **_kwargs) -> None:
+            piped.append(list(argv))
+
+        def wait(self, timeout=None) -> int:
+            return 0
+
+    def target(argv, **kwargs):
+        piped.append(list(argv))
+        return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+    monkeypatch.setattr(engine.subprocess, "Popen", _Source)
+    monkeypatch.setattr(engine.subprocess, "run", target)
+
+    assert stack.adopt(ADOPTIONS[0]) is True
+    assert ("docker", "stop", "lake-db-1") in calls
+    create = next(call for call in calls if call[1:3] == ("volume", "create"))
+    assert "com.docker.compose.volume=catalog-data" in create
+    assert create[-1] == "lake_catalog-data"
+    assert piped[0] == ["docker", "cp", "lake-db-1:/var/lib/catalog/.", "-"]
+    assert piped[1][-4:] == ["-C", "/volume", "-xpf", "-"]
+    assert "lake_catalog-data:/volume" in piped[1]
+    # The helper image is the stack's PostgreSQL image, which has tar.
+    assert "postgres:18" in piped[1]

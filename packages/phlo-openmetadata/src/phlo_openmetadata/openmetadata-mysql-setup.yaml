@@ -15,6 +15,9 @@ compose:
     MYSQL_DATABASE: ${OPENMETADATA_DB_NAME:-openmetadata_db}
     MYSQL_USER: ${OPENMETADATA_DB_USER:-openmetadata_user}
   volumes:
+    # The catalog itself. A named volume survives `phlo services stop`, upgrades
+    # and rollbacks, and lakehouse backups copy it.
+    - openmetadata-mysql-data:/var/lib/mysql
     - ./openmetadata/mysql-script.sql:/docker-entrypoint-initdb.d/mysql-script.sql:ro
   healthcheck:
     test:
