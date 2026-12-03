@@ -271,19 +271,21 @@ def _part(ids: set[str], *, host: str, fail: str | None = None) -> dict[str, obj
     return release_evidence.finalize_bundle(bundle)
 
 
+PARTS = ("core", "observatory-fresh", "observatory-upgrade", "lakehouse-upgrade")
+
+
 def _split(fail: str | None = None) -> list[dict[str, object]]:
     golden = importlib.import_module("release_golden_path")
     ids = {item for item, _ in release_evidence.REQUIRED_DEMONSTRATIONS}
     return [
-        _part({i for i in ids if golden.in_part(i, part)}, host=part, fail=fail)
-        for part in ("core", "observatory-fresh", "observatory-upgrade")
+        _part({i for i in ids if golden.in_part(i, part)}, host=part, fail=fail) for part in PARTS
     ]
 
 
 def test_golden_path_parts_cover_every_demonstration_once() -> None:
     golden = importlib.import_module("release_golden_path")
     ids = [item for item, _ in release_evidence.REQUIRED_DEMONSTRATIONS]
-    parts = ("core", "observatory-fresh", "observatory-upgrade")
+    parts = PARTS
     for demonstration_id in ids:
         owners = [part for part in parts if golden.in_part(demonstration_id, part)]
         if demonstration_id == "candidate_bom_verification":
@@ -299,11 +301,7 @@ def test_merged_parts_validate_like_one_bundle() -> None:
     assert merged["conclusion"] == release_evidence.CONCLUSION_PASSED
     ids = [item["id"] for item in merged["demonstrations"]]
     assert sorted(ids) == sorted(item for item, _ in release_evidence.REQUIRED_DEMONSTRATIONS)
-    assert [part["host"] for part in merged["environment"]["parts"]] == [
-        "core",
-        "observatory-fresh",
-        "observatory-upgrade",
-    ]
+    assert [part["host"] for part in merged["environment"]["parts"]] == list(PARTS)
 
 
 def test_a_missing_part_cannot_pass() -> None:

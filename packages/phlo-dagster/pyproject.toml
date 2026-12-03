@@ -40,6 +40,9 @@ dagster = "phlo_dagster.plugin:DagsterServicePlugin"
 dagster-code = "phlo_dagster.plugin:DagsterCodeServicePlugin"
 dagster-daemon = "phlo_dagster.plugin:DagsterDaemonServicePlugin"
 
+[project.entry-points."phlo.upgrade_migrations"]
+dagster = "phlo_dagster.upgrade_migrations:UPGRADE_MIGRATIONS"
+
 [project.license]
 text = "MIT"
 
