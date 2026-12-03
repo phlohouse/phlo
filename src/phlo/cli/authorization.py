@@ -78,6 +78,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "upgrade.apply",
         "upgrade.rollback",
         "migrate.database",
+        "migrate.config",
     }
 )
 
@@ -142,6 +143,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "upgrade.apply": "lakehouse",
     "upgrade.rollback": "lakehouse",
     "migrate.database": "lakehouse",
+    "migrate.config": "project",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -176,6 +178,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "upgrade.apply": "lakehouse.upgrade",
     "upgrade.rollback": "lakehouse.rollback",
     "migrate.database": "lakehouse.migrate",
+    "migrate.config": "project.configure",
 }
 
 

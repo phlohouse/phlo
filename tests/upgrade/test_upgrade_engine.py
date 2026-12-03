@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from phlo.config.migrations import plan_config_migration
+from phlo.config.project import load_project_model
 from phlo.operations.generated_stack import GeneratedStackPlan, digest
 from phlo.upgrade import engine
 from phlo.upgrade.engine import (
@@ -128,6 +130,11 @@ class FakeWorld:
             self.stack.running.clear()
         elif key == "services start":
             self.stack.running = set(self.stack.running_before)
+        elif key == "migrate config":
+            # What the project's `phlo migrate config --write --expect-sha256` does.
+            migration = plan_config_migration((self.root / "phlo.yaml").read_text())
+            assert migration.new_sha256 == argv[argv.index("--expect-sha256") + 1]
+            (self.root / "phlo.yaml").write_text(migration.new_text)
         elif key == "services upgrade --apply":
             (self.root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_NEW)
             receipts = self.root / ".phlo" / "upgrade-backups" / argv[argv.index("--confirm") + 1]
@@ -141,6 +148,8 @@ class FakeWorld:
             return "uv lock"
         if argv[:2] == ("uv", "sync"):
             return "uv sync"
+        if argv[-3:-1] == ("--write", "--expect-sha256") and "migrate" in argv:
+            return "migrate config"
         if "services" in argv:
             index = argv.index("services")
             action = argv[index + 1]
@@ -215,12 +224,16 @@ class FakeBackups:
     def create(self, root: Path, reason: str) -> str:
         if self.fail_create:
             raise RuntimeError("disk full")
+        # The real backup reads the project with this release, before the
+        # phlo.yaml rewrite, so an older format must still load here.
+        load_project_model(root)
         self.created.append(reason)
         return "20261202T000000Z-abcdef"
 
     def restore(self, root: Path, backup_id: str) -> None:
         if self.fail_restore:
             raise RuntimeError("restore exploded")
+        load_project_model(root)
         self.restored.append(backup_id)
 
 
@@ -228,7 +241,7 @@ class FakeBackups:
 def project(tmp_path: Path) -> Path:
     root = tmp_path / "lakehouse"
     (root / ".phlo").mkdir(parents=True)
-    (root / "phlo.yaml").write_text("name: lakehouse\n")
+    (root / "phlo.yaml").write_text("format_version: 2\nname: lakehouse\n")
     (root / "pyproject.toml").write_text('[project]\nname = "lakehouse"\n')
     (root / "uv.lock").write_text(_lock(OLD))
     (root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_OLD)
@@ -932,3 +945,53 @@ def test_migrate_metadata_does_nothing_when_current(project, world, stack, backu
     assert engine.migrate_metadata_schema(ctx)["state"] == "current"
     assert backups.created == []
     assert world.calls == []
+
+
+OLD_FORMAT_CONFIG = "# my lakehouse\nname: lakehouse\nregulated_mode: false  # pilot\n"
+
+
+def test_plan_reviews_the_phlo_yaml_rewrite_without_making_it(ctx, project, world) -> None:
+    (project / "phlo.yaml").write_text(OLD_FORMAT_CONFIG)
+
+    plan = plan_upgrade(ctx)
+
+    assert plan.blockers == []
+    assert (plan.config["from_version"], plan.config["to_version"]) == (1, 2)
+    assert [step["name"] for step in plan.config["steps"]] == ["regulated_mode-to-regulated"]
+    assert "+regulated: false  # pilot" in plan.config["diff"]
+    review = next(call for call in world.calls if "upgrade" in call and "--dry-run" in call)
+    assert "--read-older-config-format" in review
+    assert (project / "phlo.yaml").read_text() == OLD_FORMAT_CONFIG
+
+
+def test_a_phlo_yaml_the_rewrite_cannot_decide_blocks_the_plan(ctx, project) -> None:
+    (project / "phlo.yaml").write_text("name: lakehouse\nregulated: true\nregulated_mode: false\n")
+
+    plan = plan_upgrade(ctx)
+
+    assert plan.config == {}
+    assert any("regulated_mode and regulated disagree" in item for item in plan.blockers)
+    with pytest.raises(UpgradeError, match="has blockers"):
+        apply_upgrade(ctx, plan.token)
+
+
+def test_apply_rewrites_phlo_yaml_after_packages_and_rollback_restores_it(
+    ctx, project, world
+) -> None:
+    (project / "phlo.yaml").write_text(OLD_FORMAT_CONFIG)
+    plan = plan_upgrade(ctx)
+    world.calls.clear()
+    world.fail["services start"] = CommandResult(1, "", "dagster image failed to build")
+
+    with pytest.raises(UpgradeError, match="rolled back"):
+        apply_upgrade(ctx, plan.token)
+
+    keys = world.call_keys()
+    assert keys[:4] == ["services stop", "uv sync", "migrate config", "services upgrade --dry-run"]
+    assert (project / "phlo.yaml").read_text() == OLD_FORMAT_CONFIG
+
+    world.fail.clear()
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+    assert (project / "phlo.yaml").read_text() == (
+        "# my lakehouse\nformat_version: 2\nname: lakehouse\nregulated: false  # pilot\n"
+    )

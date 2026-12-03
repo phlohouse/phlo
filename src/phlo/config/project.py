@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +49,73 @@ def _default_project_root() -> Path:
     return Path.cwd()
 
 
+_read_older_format_in_memory = False
+
+
+@contextmanager
+def read_older_format_in_memory() -> Iterator[None]:
+    """Read an older phlo.yaml format as its migrated form inside this block.
+
+    Only ``phlo upgrade`` uses this: its plan reviews generated files against
+    the rewrite apply will make, and apply and rollback read the project with
+    this release while ``phlo.yaml`` is still (or again) in the older format.
+    Everything else refuses an older format that needs rewriting rather than
+    guessing.
+    """
+    global _read_older_format_in_memory
+    previous = _read_older_format_in_memory
+    _read_older_format_in_memory = True
+    clear_config_cache()
+    try:
+        yield
+    finally:
+        _read_older_format_in_memory = previous
+        clear_config_cache()
+
+
+def as_current_format(document: dict[str, Any]) -> dict[str, Any]:
+    """Refuse a phlo.yaml whose format this release reads differently."""
+    from phlo.config.migrations import (
+        CURRENT_FORMAT_VERSION,
+        FORMAT_KEY,
+        STEPS,
+        ConfigFormatError,
+        format_version,
+        migrate_document,
+    )
+
+    try:
+        version = format_version(document)
+    except ConfigFormatError as exc:
+        raise ProjectConfigError(str(exc)) from exc
+    if version > CURRENT_FORMAT_VERSION:
+        raise ProjectConfigError(
+            f"phlo.yaml is format {version}, written by a newer phlo; this release reads "
+            f"format {CURRENT_FORMAT_VERSION}"
+        )
+    if version == CURRENT_FORMAT_VERSION:
+        return document
+    migrated = migrate_document(document)
+    unchanged = {key: value for key, value in migrated.items() if key != FORMAT_KEY} == {
+        key: value for key, value in document.items() if key != FORMAT_KEY
+    }
+    # An older file that means the same in this format is read as it is.
+    if unchanged:
+        return document
+    if _read_older_format_in_memory:
+        return migrated
+    changes = "; ".join(
+        step.summary
+        for step in STEPS
+        if step.version > version and step.transform(document) != document
+    )
+    raise ProjectConfigError(
+        f"phlo.yaml is format {version} and needs rewriting for this release ({changes}); "
+        "run `phlo migrate config` to review the change and `phlo migrate config --write` "
+        "to make it (phlo upgrade apply does this for you)"
+    )
+
+
 @project_root_cached
 def load_project_model(project_root: Path) -> ProjectConfig:
     """Read and validate phlo.yaml once for all core configuration consumers."""
@@ -78,6 +147,7 @@ def load_project_model(project_root: Path) -> ProjectConfig:
         return ProjectConfig()
     if not isinstance(project_config, dict):
         raise ProjectConfigError("phlo.yaml root must be a mapping")
+    project_config = as_current_format(project_config)
     try:
         validated = ProjectConfig.model_validate(project_config)
     except ValidationError as exc:
