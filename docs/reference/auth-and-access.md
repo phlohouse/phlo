@@ -71,6 +71,8 @@ If one of those layers is missing, the deployment is only partially regulated.
 - `phlo-api` route guards only enforce authorisation when an authorisation backend is configured
 - with the default `PHLO_AUTHORIZATION_MODE=optional`, guarded routes remain reachable when `PHLO_AUTHORIZATION_BACKEND` is unset
 - set `PHLO_AUTHORIZATION_MODE=required` to fail closed with HTTP `503` on guarded routes when no authorisation backend is configured
+- in a production environment an unset mode resolves to `required`; an explicit `optional` is honoured with a startup warning (`production_authorization_opted_out`), except under regulated mode, which always enforces. An explicit `PHLO_AUTH_DEV_MODE=true` is honoured with a warning in the same situations
+- in regulated mode `pgweb` and direct OpenMetadata stay blocked unless `phlo.yaml` sets `surfaces.<service>.allow: true`, which logs a warning and records an audit event
 - once a backend is configured, route guards evaluate the caller normally and still return `401` or `403` based on authentication and policy decisions
 - regulated mode itself can be enabled with `PHLO_REGULATED=true` or `regulated: true` at the root of `phlo.yaml`
 
