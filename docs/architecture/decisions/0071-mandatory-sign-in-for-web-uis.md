@@ -1,8 +1,8 @@
-# ADR 0071: Sign-in in front of every web UI, with a local identity provider for development
+# ADR 0071: Opt-in sign-in for every web UI, with a local identity provider for development
 
 ## Status
 
-Accepted (2026-12-03). Replaces the no-login development identity (`dev_user`, static `dev_mode`) that `phlo services init` set up for local Observatory.
+Accepted (2026-12-03). Keeps the no-login development identity (`dev_user`, static `dev_mode`) as the default and adds sign-in that the operator turns on.
 
 - Decision owner: Phlo project maintainers
 
@@ -22,7 +22,8 @@ with authorisation required on every route. Before this decision:
   but only for an `https` issuer.
 
 The stack must work with nothing to set up after `phlo init`, and a deployment
-must be able to swap in its own identity provider.
+must be able to swap in its own identity provider. Phlo is a framework: whether
+a lakehouse has sign-in is its operator's decision, not Phlo's.
 
 ## Decision
 
@@ -52,25 +53,30 @@ must be able to swap in its own identity provider.
    readiness with a fresh token from Dex, and CLI calls to loopback gateway ports
    (`phlo status`, `phlo logs`, WAP launches) send one. Nothing writes the token
    to disk.
-6. **Upgrades move existing stacks over.** `phlo services upgrade` moves a
-   generated no-login development stack to the local sign-in in its reviewed
-   plan, giving the local account the roles `dev_user` had.
+6. **Upgrades never change it by themselves.** `phlo services upgrade --auth`
+   moves a generated no-login development stack to the local sign-in in its
+   reviewed plan, giving the local account the roles `dev_user` had; without
+   `--auth` a stack keeps what it has.
 7. **Deployments bring their own identity provider** by disabling `dex` and
    setting oauth2-proxy's issuer and client and the API's `PHLO_AUTH_JWT_*`.
-8. **Sign-in is the operator's choice.** `phlo services init --no-auth` turns it
-   off: the sign-in services are switched off in `phlo.yaml`, the UIs publish
-   their own ports, and the API treats every request as `dev_user` with the
-   `admin` role. Phlo refuses it nowhere, in production or regulated mode
-   included; it warns that anyone who can reach the ports gets admin rights.
-   Upgrades keep a `--no-auth` stack without sign-in.
+8. **Sign-in is the operator's choice, and off by default.** `phlo services init`
+   sets up the local Observatory without sign-in: the UIs publish their own
+   ports and the API treats every request as `dev_user` with the `admin` role.
+   `phlo services init --auth` sets up everything above. `--no-auth` asks for
+   no sign-in explicitly, also outside loopback development. Phlo never refuses
+   it, in production or regulated mode included; it warns that anyone who can
+   reach the ports gets admin rights.
 
 ## Consequences
 
-- Unless `--no-auth` was chosen, no web UI in a generated stack is reachable
-  without signing in, including in development. The local password is one more thing to find; `phlo services
-  start` says where it is.
+- With `--auth`, no web UI in a generated stack is reachable without signing
+  in, including in development. The local password is one more thing to find;
+  `phlo services start` says where it is.
+- Without it, anyone who can reach the UI and API ports is the admin. That is
+  the operator's call, and init says so.
 - oauth2-proxy, Dex and the gateway are in `phlo[defaults]` and the blessed core.
 - The gateway listens on the default host port numbers inside its container, so
   host ports stay configurable through each service's own variable.
-- Release acceptance signs in through the gateway, in the browser and for API
-  calls, instead of relying on a development identity.
+- Release acceptance covers both: the fresh journey uses `--auth` and signs in
+  through the gateway, in the browser and for API calls; the upgraded journey
+  keeps no sign-in.

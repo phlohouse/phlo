@@ -183,7 +183,8 @@ print('{}')
 """,
             str(dex_port),
         )
-    options = ("--profile", "api", "--no-dev") if legacy else ("--observatory-dev",)
+    # The fresh journey covers the local sign-in; the upgraded one keeps no sign-in.
+    options = ("--profile", "api", "--no-dev") if legacy else ("--observatory-dev", "--auth")
     golden.run(
         golden.command(str(config.operator_bin), "services", "init", *options),
         cwd=config.project_dir,

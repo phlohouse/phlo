@@ -61,9 +61,13 @@ from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 
 def _development_activation(
-    root: Path, config: dict, production: bool
+    root: Path, config: dict, production: bool, auth: bool = False
 ) -> dict[str, tuple[bytes, int]]:
-    """Render explicit local onboarding without writing or adopting existing auth."""
+    """Render explicit local onboarding without writing or adopting existing auth.
+
+    The local Observatory has no sign-in unless ``auth`` asks for the local
+    sign-in; a stack without sign-in moves to it only then.
+    """
     from phlo.config.env import load_project_env
     from phlo.security.mode import is_regulated
 
@@ -83,14 +87,18 @@ def _development_activation(
             name not in owned or file_digest(root, name) != owned[name] for name in names
         ):
             raise ValueError("Existing or edited authentication requires manual review")
-        if config["authentication"] == _DEV_AUTHENTICATION and not is_no_auth(config):
-            # Earlier releases had no sign-in to choose; `--no-auth` stacks keep theirs.
+        if auth and is_no_auth(config):
             return _replace_development_identity(root, config)
         return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
     return {
         path.relative_to(root).as_posix(): (content.encode(), 0o600)
         for path, content in _configure_observatory_dev(
-            config, config.get("name") or root.name, root / ".phlo", root / "phlo.yaml", write=False
+            config,
+            config.get("name") or root.name,
+            root / ".phlo",
+            root / "phlo.yaml",
+            write=False,
+            no_auth=not auth,
         ).items()
     }
 
@@ -102,9 +110,9 @@ _LOCAL_AUTHENTICATION = {"provider": "jwt"}
 def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[bytes, int]]:
     """Move a generated no-login development identity to the local sign-in.
 
-    Earlier releases signed every local request in as ``dev_user`` without a
-    login. The generated roles move to the local account, and the generated
-    policies stay as they are, so the same rights remain.
+    Asked for with ``--auth``. The generated roles move from ``dev_user`` to
+    the local account, and the generated policies stay as they are, so the
+    same rights remain.
     """
     import copy
 
@@ -135,7 +143,7 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
 def _automatic_activation(
     root: Path, config: dict, old: dict, production: bool
 ) -> dict[str, tuple[bytes, int]]:
-    """Set up the local Observatory sign-in a development stack lacks, as init does.
+    """Set up the local Observatory a development stack lacks, as init does, without sign-in.
 
     Only a stack with the API and UI, and no sign-in other than this one, takes
     part; anything the activation refuses is left for an explicit review.
@@ -171,7 +179,7 @@ def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> 
 
 
 def _candidate(
-    root: Path, production: bool, observatory_dev: bool | None = False
+    root: Path, production: bool, observatory_dev: bool | None = False, auth: bool = False
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
     config = as_current_format(
@@ -183,7 +191,9 @@ def _candidate(
     if observatory_dev is None:
         activation = _automatic_activation(root, config, old, production)
     else:
-        activation = _development_activation(root, config, production) if observatory_dev else {}
+        activation = (
+            _development_activation(root, config, production, auth) if observatory_dev else {}
+        )
     if "/opt/phlo-dev" in json.dumps(old):
         raise ValueError(
             "Source-mounted development stacks require an explicit non-dev regeneration"
@@ -414,9 +424,12 @@ def build_plan(
     production: bool,
     observatory_dev: bool | None = False,
     repair_empty_api_binds: bool = False,
+    auth: bool = False,
 ) -> tuple[GeneratedStackPlan, dict[str, tuple[bytes, int]]]:
+    if auth:
+        observatory_dev = True
     files, companions, order, migrations, images, additive = _candidate(
-        root, production, observatory_dev
+        root, production, observatory_dev, auth
     )
     # Only the sign-in activation adds phlo.yaml to the generated files.
     activated = bool(observatory_dev) or (observatory_dev is None and "phlo.yaml" in files)
@@ -696,10 +709,15 @@ def _write_upgrade(
     "--observatory-dev/--no-observatory-dev",
     default=None,
     help=(
-        "Include the local-development sign-in in the reviewed plan. Development stacks "
-        "with the API and UI and no sign-in of their own get it by default; "
-        "--no-observatory-dev leaves it out."
+        "Include the local Observatory in the reviewed plan. Development stacks with the "
+        "API and UI and no authentication of their own get it by default, without "
+        "sign-in; --no-observatory-dev leaves it out."
     ),
+)
+@click.option(
+    "--auth",
+    is_flag=True,
+    help="Include the local sign-in (Dex, oauth2-proxy and the gateway) in the plan.",
 )
 @click.option(
     "--repair-empty-api-binds",
@@ -728,6 +746,7 @@ def upgrade_cmd(
     previous_generated: Path | None,
     production: bool,
     observatory_dev: bool | None,
+    auth: bool,
     repair_empty_api_binds: bool,
     allow_insecure: bool,
     read_older_config_format: bool = False,
@@ -746,13 +765,16 @@ def upgrade_cmd(
         try:
             if dry_run and plan_path:
                 raise ValueError("--dry-run and --apply are mutually exclusive")
+            if auth and observatory_dev is False:
+                raise ValueError("--auth needs the local Observatory; drop --no-observatory-dev")
             current, files = build_plan(
                 root,
                 previous_generated,
                 production,
-                # Without either flag, a development stack gets the sign-in as init gives it.
+                # Without either flag, a development stack gets Observatory as init gives it.
                 observatory_dev,
                 repair_empty_api_binds,
+                auth=auth,
             )
             if plan_path:
                 reviewed = GeneratedStackPlan.model_validate_json(

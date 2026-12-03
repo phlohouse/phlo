@@ -81,12 +81,13 @@ def test_local_issuer_is_allowed_only_on_loopback_with_the_opt_in() -> None:
     ("name", "value"),
     [("PHLO_ENVIRONMENT", "production"), ("PHLO_REGULATED", "true")],
 )
-def test_insecure_http_is_refused_in_protected_deployments(monkeypatch, name, value) -> None:
-    """Verify the local-only http issuer cannot be switched on in production."""
+def test_insecure_http_is_the_operators_choice_in_protected_deployments(
+    monkeypatch, name, value
+) -> None:
+    """Verify an http issuer is allowed when asked for, in production too."""
     monkeypatch.setenv("PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP", "true")
     monkeypatch.setenv(name, value)
-    with pytest.raises(ValueError, match="local sign-in only"):
-        _load_jwt_config()
+    assert _load_jwt_config()["allow_insecure_loopback_http"] is True
 
 
 def test_legacy_shared_secret_is_ignored_when_issuer_keys_are_configured(monkeypatch) -> None:

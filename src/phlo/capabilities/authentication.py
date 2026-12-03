@@ -967,9 +967,11 @@ def _load_jwt_config() -> dict[str, Any]:
         value("PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP", "allow_insecure_loopback_http", "")
     ).strip().lower() in {"1", "true", "yes", "on"}
     if allow_insecure_http and _protected_deployment():
-        raise ValueError(
-            "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP is for local sign-in only; "
-            "use an https issuer in production or regulated mode"
+        # The operator's choice; say what it means.
+        logger.warning(
+            "jwt_insecure_http_issuer",
+            reason="PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP is set in production or regulated mode; "
+            "tokens and keys travel without TLS",
         )
     jwks_url = optional_string("PHLO_AUTH_JWT_JWKS_URL", "jwks_url")
     secret = value("PHLO_AUTH_JWT_SECRET", "secret", "") or None

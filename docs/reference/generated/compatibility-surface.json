@@ -5533,6 +5533,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "no_auth",
           "nargs": 1,
           "options": [
@@ -6554,6 +6569,21 @@
           "secondary_options": [
             "--no-observatory-dev"
           ],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "boolean"
         },
         {

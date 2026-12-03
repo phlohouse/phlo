@@ -205,8 +205,8 @@ def _observatory_dev_preflight(
             "reason_code": "provider_missing",
             "passed": (is_local_sign_in(project) and _uses_local_sign_in_gateway(compose))
             or project.get("authentication") == NO_AUTH_AUTHENTICATION,
-            "message": "Set up local sign-in with phlo services init --observatory-dev "
-            "(or --no-auth for no sign-in).",
+            "message": "Set up the local Observatory with phlo services init --observatory-dev "
+            "(add --auth for sign-in).",
         }
     )
     loader = RBACConfigLoader(phlo_dir)
@@ -314,7 +314,6 @@ def prepare_observatory_start(
         "dagster",
         "dagster-daemon",
         "nessie",
-        *LOCAL_SIGN_IN_SERVICES,
     ), prepare_observatory_development(backend_name)
 
 

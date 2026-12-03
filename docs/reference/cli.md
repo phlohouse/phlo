@@ -1767,6 +1767,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `phlo_source` | option | `--phlo-source` | `path` | false | `Sentinel.UNSET` | none |
 | `service_dev` | option | `--service-dev` | `boolean` | false | `false` | flag |
 | `observatory_dev` | option | `--observatory-dev` `--no-observatory-dev` | `boolean` | false | `none` | flag |
+| `auth` | option | `--auth` | `boolean` | false | `false` | flag |
 | `no_auth` | option | `--no-auth` | `boolean` | false | `false` | flag |
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `publish_all_interfaces` | option | `--publish-all-interfaces` | `boolean` | false | `false` | flag |
@@ -1936,6 +1937,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `previous_generated` | option | `--previous-generated` | `directory` | false | `Sentinel.UNSET` | none |
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `observatory_dev` | option | `--observatory-dev` `--no-observatory-dev` | `boolean` | false | `none` | flag |
+| `auth` | option | `--auth` | `boolean` | false | `false` | flag |
 | `repair_empty_api_binds` | option | `--repair-empty-api-binds` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `read_older_config_format` | option | `--read-older-config-format` | `boolean` | false | `false` | flag |

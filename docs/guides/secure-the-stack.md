@@ -102,10 +102,11 @@ You can instead set `authorization` under `services.phlo-api`. The service-speci
 The `default` authorisation backend evaluates the canonical project role
 assignments and policies. Authentication providers are separate from this backend.
 
-## Sign-in in front of every web UI
+## Sign-in for the web UIs
 
-Observatory, the API and every other web UI in the generated stack sit behind
-sign-in. A service declares the container ports of its web UI under `sign_in`
+Sign-in is your choice. By default a generated stack has none: every request
+acts as the local `dev_user`. `phlo services init --auth` puts Observatory,
+the API and every other web UI behind sign-in. A service declares the container ports of its web UI under `sign_in`
 in its service definition. When the stack includes the `gateway` service,
 `phlo services init` removes those ports from the service and publishes them
 through the gateway instead, on the same host ports and on loopback only. Each
@@ -138,7 +139,8 @@ http://localhost:10006/oauth2/callback
 http://localhost:10002/oauth2/callback
 ```
 
-Then turn the local identity provider off and point oauth2-proxy and the API
+Set up sign-in with `phlo services init --auth` first. Then turn the local
+identity provider off and point oauth2-proxy and the API
 at yours in `phlo.yaml`:
 
 ```yaml
@@ -156,8 +158,8 @@ env:
 Put the client secret in `.phlo/secrets/.env` as `OAUTH2_PROXY_CLIENT_SECRET`,
 replacing the generated one, and run `phlo services init` and
 `phlo services start`. Map your users' `sub` claims, or their groups, to roles
-with `phlo authz`. The issuer must use `https`. `PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP`
-exists only for the local identity provider and is refused in production and
+with `phlo authz`. Use an `https` issuer. `PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP` exists for the
+local identity provider; the API warns when it is set in production or
 regulated mode.
 
 ## 3. Choose an authentication provider

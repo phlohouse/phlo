@@ -49,15 +49,17 @@ def _init(tmp_path: Path, monkeypatch) -> Path:
     return tmp_path
 
 
-def _review(root: Path) -> GeneratedStackPlan:
-    result = CliRunner().invoke(upgrade_cmd, ["--dry-run", "--output", str(root / "review.json")])
+def _review(root: Path, *flags: str) -> GeneratedStackPlan:
+    result = CliRunner().invoke(
+        upgrade_cmd, ["--dry-run", "--output", str(root / "review.json"), *flags]
+    )
     assert result.exit_code == 0, result.output
     return GeneratedStackPlan.model_validate_json((root / "review.json").read_text())
 
 
-def _apply(root: Path, plan: GeneratedStackPlan):
+def _apply(root: Path, plan: GeneratedStackPlan, *flags: str):
     return CliRunner().invoke(
-        upgrade_cmd, ["--apply", str(root / "review.json"), "--confirm", plan.token()]
+        upgrade_cmd, ["--apply", str(root / "review.json"), "--confirm", plan.token(), *flags]
     )
 
 
@@ -336,7 +338,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
             "services:\n  phlo-api:\n    network_mode: host\n"
         )
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
-    options = ["--observatory-dev", "--output", str(tmp_path / "review.json")]
+    options = ["--observatory-dev", "--auth", "--output", str(tmp_path / "review.json")]
     result = runner.invoke(upgrade_cmd, [*options, "--dry-run"])
     assert result.exit_code == 0, result.output
     assert all(p.read_bytes() == content for p, content in before.items())
@@ -347,6 +349,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
             upgrade_cmd,
             [
                 "--observatory-dev",
+                "--auth",
                 "--apply",
                 str(tmp_path / "review.json"),
                 "--confirm",
@@ -496,8 +499,8 @@ def test_reviewed_empty_api_bind_repair_and_failure_recovery(tmp_path, monkeypat
     assert (saved / "retained.jsonl").read_text() == "preserve after restart\n"
 
 
-def test_upgrade_sets_up_the_local_sign_in_a_development_stack_lacks(tmp_path, monkeypatch):
-    """Verify a stack from before automatic sign-in gets it, once, without a flag."""
+def test_upgrade_sets_up_the_local_observatory_a_development_stack_lacks(tmp_path, monkeypatch):
+    """Verify a stack from before automatic onboarding gets it, without sign-in, once."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
@@ -511,8 +514,8 @@ def test_upgrade_sets_up_the_local_sign_in_a_development_stack_lacks(tmp_path, m
         result = _apply(tmp_path, plan)
         assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
-    assert config["authentication"] == {"provider": "jwt"}
-    assert all(config["services"][name]["enabled"] for name in ("oauth2-proxy", "dex", "gateway"))
+    assert config["authentication"]["provider"] == "static"
+    assert not {"oauth2-proxy", "dex", "gateway"} & set(config["services"])
     assert all(change.state == "unchanged" for change in _review(tmp_path).files)
 
 
@@ -586,8 +589,8 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
     assert yaml.safe_dump(first, sort_keys=False) == yaml.safe_dump(second, sort_keys=False)
 
 
-def test_upgrade_moves_a_no_login_development_stack_to_the_local_sign_in(tmp_path, monkeypatch):
-    """Verify the generated dev_user identity becomes the local account, keeping its rights."""
+def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path, monkeypatch):
+    """Verify --auth moves the generated dev_user identity to the local account, keeping its rights."""
     from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, local_subject
 
     monkeypatch.chdir(tmp_path)
@@ -622,9 +625,12 @@ def test_upgrade_moves_a_no_login_development_stack_to_the_local_sign_in(tmp_pat
     ]
     baseline.write_text(generation_baseline(tmp_path, sorted(set(owned))))
 
+    # Without --auth the stack keeps running without sign-in.
     plan = _review(tmp_path)
+    assert all(change.path != "phlo.yaml" or change.state == "unchanged" for change in plan.files)
+    plan = _review(tmp_path, "--auth")
     assert next(change for change in plan.files if change.path == "phlo.yaml").state == "replace"
-    result = _apply(tmp_path, plan)
+    result = _apply(tmp_path, plan, "--auth")
     assert result.exit_code == 0, result.output
 
     active = yaml.safe_load(config_file.read_text())
@@ -640,7 +646,7 @@ def test_upgrade_moves_a_no_login_development_stack_to_the_local_sign_in(tmp_pat
     assert set(LOCAL_SIGN_IN_SERVICES) <= set(compose["services"])
     # The UIs are published by the gateway only.
     assert "ports" not in compose["services"]["observatory"]
-    assert all(change.state == "unchanged" for change in _review(tmp_path).files)
+    assert all(change.state == "unchanged" for change in _review(tmp_path, "--auth").files)
 
 
 def test_upgrade_keeps_a_no_auth_stack_without_sign_in(tmp_path, monkeypatch):

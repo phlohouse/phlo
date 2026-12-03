@@ -1784,7 +1784,7 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     from phlo.infrastructure.sign_in import local_subject
 
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    result = CliRunner().invoke(init_cmd, ["--auth", "--no-dev"])
     assert result.exit_code == 0, result.output
     for name in ("logs", "audit", "state", "observatory"):
         path = tmp_path / ".phlo" / name
@@ -1825,16 +1825,18 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     assert checked.exit_code == 0, checked.output
 
 
-def test_no_auth_runs_the_local_stack_without_sign_in(tmp_path, monkeypatch):
+@pytest.mark.parametrize("flags", [[], ["--no-auth"], ["--observatory-dev"]])
+def test_the_local_stack_has_no_sign_in_unless_asked(tmp_path, monkeypatch, flags):
     from phlo.capabilities.authentication import StaticAuthenticationProvider
     from phlo.cli.commands.services.init import init_cmd
     from phlo.cli.commands.services.preflight import preflight_cmd
     from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
 
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev"])
+    result = CliRunner().invoke(init_cmd, ["--no-dev", *flags])
     assert result.exit_code == 0, result.output
     assert "without sign-in as dev_user" in result.output
+    assert "Use --auth to require sign-in" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
     assert config["authentication"] == {
@@ -1846,7 +1848,7 @@ def test_no_auth_runs_the_local_stack_without_sign_in(tmp_path, monkeypatch):
     assert api_environment["PHLO_AUTH_DEV_MODE"] == "true"
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     for name in LOCAL_SIGN_IN_SERVICES:
-        assert config["services"][name]["enabled"] is False
+        assert name not in config["services"]
         assert name not in compose["services"]
     for service in ("phlo-api", "observatory"):
         ports = compose["services"][service]["ports"]
@@ -1861,15 +1863,18 @@ def test_no_auth_runs_the_local_stack_without_sign_in(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "flags",
     [
-        ["--observatory-dev"],
-        ["--no-observatory-dev"],
+        ["--no-auth", "--no-observatory-dev"],
+        ["--auth", "--no-observatory-dev"],
+        ["--auth", "--no-auth"],
+        ["--auth", "--production"],
+        ["--auth", "--publish-all-interfaces"],
     ],
 )
-def test_no_auth_refuses_conflicting_options(tmp_path, monkeypatch, flags):
+def test_auth_flags_refuse_conflicting_options(tmp_path, monkeypatch, flags):
     from phlo.cli.commands.services.init import init_cmd
 
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev", *flags])
+    result = CliRunner().invoke(init_cmd, ["--no-dev", *flags])
     assert result.exit_code != 0
     assert not (tmp_path / "phlo.yaml").exists()
 
@@ -2038,7 +2043,7 @@ def test_adding_a_service_keeps_the_local_sign_in(tmp_path, monkeypatch):
     from phlo.plugins.discovery.services import ServiceDiscovery
 
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    result = CliRunner().invoke(init_cmd, ["--auth", "--no-dev"])
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     config["services"]["enabled"] = ["pgweb"]
@@ -2062,13 +2067,13 @@ def test_no_auth_is_the_operators_choice_outside_loopback_development(tmp_path, 
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev", *flags])
     assert result.exit_code == 0, result.output
-    assert "Anyone who can reach" in result.output
+    assert "anyone who can reach" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
     assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
 
 
-def test_moving_from_no_auth_to_sign_in_drops_the_no_login_user(tmp_path, monkeypatch):
+def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
     from phlo.cli.commands.services.init import init_cmd
     from phlo.infrastructure.sign_in import is_local_sign_in
 
@@ -2077,13 +2082,11 @@ def test_moving_from_no_auth_to_sign_in_drops_the_no_login_user(tmp_path, monkey
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     for key in ("authentication", "api"):
         config.pop(key)
-    for name in ("dex", "gateway", "oauth2-proxy"):
-        config["services"].pop(name)
     (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
     for path in (tmp_path / ".phlo/authorization").iterdir():
         path.unlink()
 
-    result = CliRunner().invoke(init_cmd, ["--no-dev", "--force"])
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--force", "--auth"])
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_local_sign_in(config)

@@ -1,6 +1,6 @@
 """The bundled local sign-in: Dex, oauth2-proxy and the sign-in gateway.
 
-`phlo services init` sets it up for a development stack. People sign in on
+`phlo services init --auth` sets it up for a development stack. People sign in on
 the local Dex with the generated password; the gateway publishes Observatory,
 the API and the other web UIs only after sign-in, and the API verifies the
 same signed tokens it would get from a real identity provider.
@@ -24,7 +24,8 @@ LOCAL_SIGN_IN_EMAIL = "admin@phlo.localhost"
 # The Dex user ID of the generated account and the connector it signs in with.
 LOCAL_USER_ID = "local-admin"
 _LOCAL_CONNECTOR = "local"
-# `phlo services init --no-auth`: no sign-in, every loopback request is this user.
+# Without sign-in (the default; `phlo services init --auth` adds it) every
+# request is this user.
 NO_AUTH_USER = "dev_user"
 NO_AUTH_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
 
@@ -60,14 +61,8 @@ def is_local_sign_in(project: Mapping[str, Any]) -> bool:
 
 
 def is_no_auth(project: Mapping[str, Any]) -> bool:
-    """Return whether phlo.yaml runs the local stack without sign-in (``--no-auth``)."""
-    services = project.get("services") or {}
-    dex = services.get("dex") if isinstance(services, Mapping) else None
-    return (
-        project.get("authentication") == NO_AUTH_AUTHENTICATION
-        and isinstance(dex, Mapping)
-        and dex.get("enabled") is False
-    )
+    """Return whether phlo.yaml runs the web UIs without sign-in (the default)."""
+    return project.get("authentication") == NO_AUTH_AUTHENTICATION
 
 
 def local_sign_in_issuer(env_values: Mapping[str, Any]) -> str:

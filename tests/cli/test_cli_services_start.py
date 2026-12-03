@@ -2131,7 +2131,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PHLO_AUTHZ_TOKEN", raising=False)
-    generated = CliRunner().invoke(init_cmd, ["--observatory-dev"])
+    generated = CliRunner().invoke(init_cmd, ["--observatory-dev", "--auth"])
     assert generated.exit_code == 0, generated.output
     for name in ("audit", "state", "observatory"):
         (tmp_path / ".phlo" / name).rmdir()
