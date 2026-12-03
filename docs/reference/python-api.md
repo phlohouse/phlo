@@ -60,6 +60,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `merge_config` | `dict[str, Any] \| None` | `None` | Merge overrides or required [history policy](#immutable-history-mode). |
 | `schema_policy` | `Literal["strict", "additive", "drop_extra"]` | `"strict"` | Schema handling for opted-in table stores. See [Iceberg write schema policies](#iceberg-write-schema-policies). |
 | `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |
+| `retention` | `Mapping[str, Any] \| None` | `None` | Opt-in [data retention](#data-retention-policy): delete rows older than a window. |
 | `add_metadata_columns` | `bool` | `True` | Add Phlo metadata columns. |
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
@@ -157,6 +158,20 @@ Kafka consumer assets already expose `schema_policy`, defaulting to `additive`. 
 
 This replaces Iceberg's previous implicit extra-column dropping and warning-only cast failures. The documented migration path is [`schema_policy="drop_extra"`](../guides/ingest-data.md#choose-a-schema-policy) for intentional projection, plus corrected input types and explicit schema migrations where necessary. `drop_extra` does not permit lossy casts or missing required fields.
 
+### Data retention policy
+
+`retention` is an argument of the ingestion decorators (`phlo.ingest.dlt`, `phlo.ingest.sling` and the Airbyte connection decorator), not a decorator of its own. It is a mapping with these keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `column` | `str` | Date, timestamp or timestamp-with-zone column rows are aged by. |
+| `keep` | duration | Rows older than this are deleted. An integer and a unit: `s`, `m`, `h`, `d`, `w`. |
+| `snapshots` | duration, optional | Also expire table history older than this, at least `7d`. |
+
+Omitted (the default), nothing is deleted, no job is created and the asset gains no metadata. A policy is validated when the decorator runs; a malformed one raises `PhloConfigError`. The asset records `phlo/retention` metadata with the policy and the tables it applies to. A dbt model opts in with `meta: {"phlo/retention": {...}}`, and `phlo.yaml` takes `retention:` (table name to the same keys) for tables Phlo did not create; one table cannot carry two different policies.
+
+Enforcement uses the table store, found by capability: a `table_store` provider declares `CapabilitySupport.supports_row_delete` and implements the `phlo.capabilities.RetentionTableStore` protocol (`count_rows_older_than`, `delete_rows_older_than`, and for `snapshots` `expire_history` with `supports_snapshot_expiry`). Core never names an engine; with no declaring store the run raises `PhloConfigError` listing what is installed. Iceberg declares both. `phlo.retention.run_retention` applies policies and returns a report; `phlo retention run [--dry-run] [--json] [--local]` and the daily `phlo_retention_daily` Dagster schedule call it. See [Delete data past its retention window](../guides/retain-data.md).
+
 ## phlo.ingest.sling
 
 `phlo.ingest.sling` resolves `phlo_sling.phlo_sling_replication`.
@@ -184,6 +199,7 @@ This replaces Iceberg's previous implicit extra-column dropping and warning-only
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |
+| `retention` | `Mapping[str, Any] \| None` | `None` | Opt-in [data retention](#data-retention-policy) for the landed table. |
 
 ```python
 import phlo

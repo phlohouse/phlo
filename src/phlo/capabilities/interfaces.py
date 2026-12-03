@@ -198,6 +198,54 @@ class TableStore(Protocol):
 
 
 @runtime_checkable
+class RetentionTableStore(Protocol):
+    """Optional capability to enforce a retention policy on a table.
+
+    A table-store plugin declares it with ``CapabilitySupport.supports_row_delete``
+    (the two row methods) and ``supports_snapshot_expiry`` (``expire_history``).
+    The store formats the age cutoff for the column's own type, so callers never
+    build a predicate.
+    """
+
+    def count_rows_older_than(
+        self,
+        *,
+        table_name: str,
+        column: str,
+        cutoff: datetime,
+        override_ref: str | None = None,
+    ) -> int:
+        """Return how many rows have ``column`` before the timezone-aware ``cutoff``."""
+        ...
+
+    def delete_rows_older_than(
+        self,
+        *,
+        table_name: str,
+        column: str,
+        cutoff: datetime,
+        override_ref: str | None = None,
+    ) -> dict[str, int]:
+        """Delete rows with ``column`` before ``cutoff``; return ``rows_deleted``."""
+        ...
+
+    def expire_history(
+        self,
+        *,
+        table_name: str,
+        older_than_hours: int,
+        dry_run: bool = True,
+        override_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Expire table history older than the window, so deleted rows are unreadable.
+
+        Returns ``status`` (``planned``, ``succeeded``, ``noop`` or ``blocked``),
+        ``snapshots_expired`` (planned when ``dry_run``) and a ``detail`` message.
+        """
+        ...
+
+
+@runtime_checkable
 class SchemaPolicyTableStore(TableStore, Protocol):
     """Optional write-policy contract for stores advertising ``schema_policies``.
 

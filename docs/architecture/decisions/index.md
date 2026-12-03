@@ -84,3 +84,4 @@ follow once a decision is accepted.
 | [0076](0076-provider-generated-service-files.md) | ADR 0076: Providers render service files from phlo.yaml, starting with Trino query guardrails | Accepted |
 | [0077](0077-source-schema-change-policy.md) | ADR 0077: Per-source schema-change policy on DLT ingestion | Accepted |
 | [0078](0078-backup-s3-destination.md) | ADR 0078: Optional S3 destination for backup sets, with encryption and object lock | Accepted |
+| [0083](0083-opt-in-data-retention.md) | ADR 0083: Opt-in data retention enforced through a declared table-store capability | Accepted |

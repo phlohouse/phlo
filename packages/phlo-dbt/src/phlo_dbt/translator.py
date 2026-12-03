@@ -29,7 +29,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.retention import RETENTION_METADATA_KEY, normalize_retention, retention_metadata
 from phlo_dbt.settings import DbtDescriptionSettings, DbtTranslatorSettings, get_settings
 
 logger = get_logger(__name__)
@@ -164,6 +166,17 @@ def get_compiled_sql_from_resource_props(
         truncated_sql = f"{truncated_sql}{marker}"
 
     return truncated_sql, was_truncated, original_bytes, source
+
+
+def _retention_metadata(name: str, meta: Any, relation: str | None) -> dict[str, Any]:
+    """Return the retention entry for a model that opts in with ``meta['phlo/retention']``."""
+    if not isinstance(meta, Mapping) or meta.get(RETENTION_METADATA_KEY) is None:
+        return {}
+    if relation is None:
+        raise PhloConfigError(
+            message=f"dbt model {name} sets {RETENTION_METADATA_KEY} but is not materialized as a table"
+        )
+    return retention_metadata(normalize_retention(meta[RETENTION_METADATA_KEY]), [relation])
 
 
 class DbtSpecTranslator:
@@ -349,6 +362,7 @@ class DbtSpecTranslator:
         if schema and alias and materialized != "ephemeral":
             metadata["phlo/relation"] = f"{schema}.{alias}"
         metadata["format"] = "dbt"
+        metadata.update(_retention_metadata(name, meta, metadata.get("phlo/relation")))
 
         columns = dbt_resource_props.get("columns", {})
         if isinstance(columns, dict) and columns:

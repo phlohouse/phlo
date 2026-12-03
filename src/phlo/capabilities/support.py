@@ -35,6 +35,8 @@ class CapabilitySupport:
     supports_alerts: bool = False
     supports_permissions: bool = False
     supports_attributes: bool = False
+    supports_row_delete: bool = False
+    supports_snapshot_expiry: bool = False
 
     def to_dict(self) -> dict[str, bool]:
         """Return the support metadata as a plain dictionary."""

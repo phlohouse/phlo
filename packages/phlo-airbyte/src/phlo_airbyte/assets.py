@@ -10,12 +10,14 @@ store; Phlo never stores them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any
 
 from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.exceptions import PhloConfigError
 from phlo.logging import log_event
+from phlo.retention import normalize_retention, retention_metadata
 
 from phlo_airbyte.client import AirbyteClient
 
@@ -105,11 +107,18 @@ def phlo_airbyte_connection(
     cron: str | None = None,
     client_factory: Callable[[], AirbyteClient] | None = None,
     on_schema_change: str | None = None,
+    retention: Mapping[str, Any] | None = None,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
 
     ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
     Airbyte owns schema handling in the connection. Raises: PhloConfigError when set.
+
+    ``retention`` is the opt-in data retention policy, for example
+    ``{"column": "event_ts", "keep": "400d"}``. It applies to every landed table in
+    ``tables``, which therefore all need that column; rows older than ``keep`` are
+    deleted by the scheduled retention job or ``phlo retention run``, after Airbyte
+    has written them. Omitted, nothing is ever deleted.
 
     ``connection_id`` must reference a connection that already exists in the
     Airbyte workspace; Phlo triggers and observes the sync but never mutates
@@ -124,6 +133,7 @@ def phlo_airbyte_connection(
             ],
         )
     _validate_connection_config(connection_id, tables)
+    retention_policy = normalize_retention(retention)
     asset_name = name or connection_id[:8]
     asset_key = f"{group}.{asset_name}"
     spec = AssetSpec(
@@ -144,6 +154,7 @@ def phlo_airbyte_connection(
             "output_tables": tables,
             "destination": destination,
             "group": group,
+            **retention_metadata(retention_policy, tables),
         },
         partitions=PartitionSpec(kind="daily"),
         resources=set(),

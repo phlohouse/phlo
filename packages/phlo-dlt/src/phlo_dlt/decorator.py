@@ -48,7 +48,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import timedelta
 from typing import Any, Literal
 
@@ -70,6 +70,7 @@ from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consume
 from phlo.exceptions import PhloConfigError
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
+from phlo.retention import normalize_retention, retention_metadata
 
 from phlo_dlt.dlt_helpers import (
     get_branch_from_context,
@@ -304,6 +305,7 @@ def phlo_ingestion(
     layer: Literal["bronze", "silver", "gold"] | None = None,
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
     on_schema_change: OnSchemaChange | None = None,
+    retention: Mapping[str, Any] | None = None,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
     validation_sample_size: int = 1_000,
@@ -365,6 +367,13 @@ def phlo_ingestion(
           Omitted, `schema_policy` alone applies. Combining it with a non-default
           `schema_policy` raises PhloConfigError. It needs a table store that
           reports its columns (Iceberg does) unless the value is ``"evolve"``.
+        - `retention` is the opt-in data retention policy, for example
+          ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``: rows whose
+          `column` is older than `keep` are deleted by the scheduled retention job
+          or ``phlo retention run``, and `snapshots` also expires table history
+          older than that window so deleted rows are really gone. Omitted, nothing
+          is ever deleted. It needs a table store that declares it can enforce it;
+          the policy is validated here and recorded in the asset metadata.
         - `partition_spec` format depends on the provider (e.g., Iceberg transforms).
         - `merge_strategy` selects ``"append"``, ``"merge"`` upserts on
           `unique_key`, or immutable ``"history"``. History requires
@@ -487,6 +496,7 @@ def phlo_ingestion(
         interval_lookback=interval_lookback,
     )
     schema_policy = resolve_store_schema_policy(on_schema_change, schema_policy)
+    retention_policy = normalize_retention(retention)
     _validate_unique_key_in_schema(unique_key, validation_schema)
     _validate_registration_options(
         layer,
@@ -732,6 +742,7 @@ def phlo_ingestion(
                 "consumers": serialize_consumers(normalized_consumers),
                 "sla": serialize_sla(sla),
                 **({"phlo/layer": layer} if layer is not None else {}),
+                **retention_metadata(retention_policy, [table_config.full_table_name]),
             },
             partitions=PartitionSpec(kind="daily") if partitioned else None,
             capability_overrides=dict(capabilities or {}),

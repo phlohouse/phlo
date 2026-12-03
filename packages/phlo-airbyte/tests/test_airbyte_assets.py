@@ -92,3 +92,18 @@ def test_asset_run_fails_closed_on_sync_failure() -> None:
     )
     with pytest.raises(RuntimeError, match="failed"):
         list(spec.run.fn(_runtime()))
+
+
+def test_retention_applies_to_every_landed_table():
+    spec = phlo_airbyte_connection(
+        "conn-1", ["raw.a", "raw.b"], "raw", retention={"column": "ts", "keep": "14d"}
+    )
+    assert spec.metadata["phlo/retention"] == {
+        "column": "ts",
+        "keep": "14d",
+        "tables": ["raw.a", "raw.b"],
+    }
+
+
+def test_no_retention_records_nothing():
+    assert "phlo/retention" not in phlo_airbyte_connection("conn-1", ["raw.a"], "raw").metadata
