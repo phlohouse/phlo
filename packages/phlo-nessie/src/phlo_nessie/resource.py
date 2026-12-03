@@ -77,7 +77,9 @@ class NessieResource:
             self.base_url = base_url.rstrip("/")
         else:
             settings = get_settings()
-            self.base_url = f"http://{settings.nessie_host}:{settings.nessie_port}"
+            self.base_url = (
+                f"{settings.nessie_scheme()}://{settings.nessie_host}:{settings.nessie_port}"
+            )
         logger.debug(
             "nessie_resource_initialized",
             base_url=self.base_url,
@@ -114,6 +116,7 @@ class NessieResource:
         request_fn = getattr(requests, method.lower())
         last_exc: Exception | None = None
         attempts = _MAX_RETRIES if retry else 1
+        kwargs.setdefault("verify", get_settings().nessie_verify())
         for attempt in range(1, attempts + 1):
             try:
                 response = request_fn(url, **kwargs)

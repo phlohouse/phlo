@@ -28,6 +28,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
 from phlo.config_schema import KERNEL_NETWORK_MODES
 from phlo.hooks.emitters import ServiceLifecycleEventContext
 from phlo.hooks.events import HookCorrelation
@@ -316,9 +317,16 @@ def detect_phlo_source_path() -> str | None:
 
 
 def _get_env_overrides(config: dict) -> dict[str, object]:
-    """Return the service environment override mapping from loaded configuration."""
+    """Return the service environment override mapping from loaded configuration.
+
+    ``tls: {enabled: true}`` contributes ``PHLO_TLS_ENABLED`` so generation and
+    every client of the stack read one switch.
+    """
     env_overrides = config.get("env", {})
-    return env_overrides if isinstance(env_overrides, dict) else {}
+    env_overrides = env_overrides if isinstance(env_overrides, dict) else {}
+    if project_tls_enabled(config):
+        return {**env_overrides, TLS_ENABLED_ENV: "true"}
+    return env_overrides
 
 
 def _normalize_service_name_list(names: object) -> list[str]:
@@ -790,6 +798,47 @@ def _get_service_overrides(project_config: dict) -> dict[str, dict]:
     return overrides
 
 
+def apply_project_tls(
+    services: list[ServiceDefinition],
+    config: Mapping[str, object],
+    phlo_dir: Path,
+    *,
+    issue: bool = True,
+    force: bool = False,
+    allow_insecure: bool = False,
+) -> list[ServiceDefinition]:
+    """Apply the TLS overlay when ``phlo.yaml`` turns TLS on, issuing missing certificates.
+
+    With TLS off the services come back untouched, so the render is identical to a
+    project that never heard of TLS. ``force`` reissues every leaf (rotation); the CA
+    is kept unless missing.
+    """
+    from phlo.plugins.compose.tls import apply_tls, tls_services
+
+    if not project_tls_enabled(config):
+        return services
+    overlaid = apply_tls(services, True)
+    if issue:
+        from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+        try:
+            result = ensure_certificates(
+                phlo_dir / "certs",
+                tls_services(overlaid),
+                force=force,
+                allow_insecure=allow_insecure,
+            )
+        except (OSError, ValueError) as exc:
+            raise user_error(
+                "could not generate TLS certificates", details={"Error": str(exc)}
+            ) from exc
+        if result.ca_created:
+            click.echo("Created: .phlo/certs/ca.crt (trust it on this host to use the stack's TLS)")
+        if result.issued:
+            click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
+    return overlaid
+
+
 def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
     """Generate Compose, reporting invalid project state as a CLI error."""
     try:
@@ -1111,6 +1160,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     services_to_install = expand_service_dependencies(
         discovery, services_to_install, excluded=disabled_names
     )
+    services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
 
     # Get user service overrides from config
     user_overrides = _get_service_overrides(config)
