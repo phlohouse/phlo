@@ -40,9 +40,10 @@ SECRETS_REVISION_LABEL = "phlo.secrets-revision"
 
 # Reads NAME=value lines without evaluating them, so a value may contain any
 # character except a newline. The project file follows dotenv rules: comments,
-# an optional `export ` prefix and one pair of surrounding quotes, and as with a
-# Compose env_file it only fills in variables the container does not set. A name the
-# shell cannot export, such as a Quarkus property name, is passed through `env`.
+# an optional `export ` prefix and one pair of surrounding quotes. The service
+# file wins over the project file, and as with a Compose env_file neither
+# replaces a variable the container already sets. A name the shell cannot
+# export, such as a Quarkus property name, is passed through `env`.
 # Runs outside a function so `set --` can prepend those to the command.
 def _script(service_file_required: bool) -> str:
     service_file = SECRET_ENV_PATH
@@ -62,6 +63,7 @@ def _script(service_file_required: bool) -> str:
     else:
         check = ""
     return f"""{check}phlo_via_env=
+phlo_loaded=
 for phlo_file in {PROJECT_SECRETS_PATH} {service_file}; do
   [ -f "$phlo_file" ] || continue
   while IFS= read -r line || [ -n "$line" ]; do
@@ -78,17 +80,17 @@ for phlo_file in {PROJECT_SECRETS_PATH} {service_file}; do
     case "$key" in
       ''|[0-9]*|*[!A-Za-z0-9_]*) set -- "$key=$value" "$@"; phlo_via_env=1 ;;
       *)
-        # Like a Compose env_file, the project file never overrides a
-        # variable the container already sets, such as POSTGRES_PORT.
-        if [ "$phlo_file" = {PROJECT_SECRETS_PATH} ]; then
-          eval "phlo_set=\\${{$key+x}}"
-          [ -n "$phlo_set" ] && continue
-        fi
-        export "$key=$value" ;;
+        # Like a Compose env_file, neither file overrides a variable the
+        # container already sets: a port, or a value from an override layer.
+        eval "phlo_set=\\${{$key+x}}"
+        case " $phlo_loaded " in *" $key "*) phlo_set= ;; esac
+        [ -n "$phlo_set" ] && continue
+        export "$key=$value"
+        phlo_loaded="$phlo_loaded $key" ;;
     esac
   done < "$phlo_file"
 done
-unset line key value phlo_file phlo_set
+unset line key value phlo_file phlo_set phlo_loaded
 if [ -n "$phlo_via_env" ]; then unset phlo_via_env; exec env "$@"; fi
 unset phlo_via_env
 exec "$@"

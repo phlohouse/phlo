@@ -49,6 +49,8 @@ service's `environment`, so `docker inspect` and `docker compose config
 - Dagster and the Phlo API run project code, so they also receive the whole
   `.phlo/secrets/.env` as a mounted file, read by the same wrapper. A source
   credential such as `GITHUB_TOKEN` reaches workflows without extra steps.
+- As with a Compose `env_file`, neither file replaces a variable the container
+  already sets, so a value from one of your override layers still wins.
 
 Commands that Phlo runs inside a container, such as `phlo services exec`, the
 dbt commands and `phlo services preflight`, load the same credentials first.

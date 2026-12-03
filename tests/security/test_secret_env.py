@@ -74,8 +74,8 @@ def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) 
 
 
 def test_project_file_never_overrides_the_container_environment(tmp_path) -> None:
-    """Like a Compose env_file: host-side settings such as a published port in the
-    project file do not replace the container's own value; the service file does."""
+    """Like a Compose env_file: neither file replaces a value the container
+    already sets, such as its port or an override layer's setting."""
     project_file, service_file = tmp_path / "project.env", tmp_path / "service.env"
     project_file.write_text("POSTGRES_PORT=0\nPOSTGRES_PASSWORD=p\nTOKEN=project\n")
     service_file.write_text("TOKEN=service\n")
@@ -93,8 +93,9 @@ def test_project_file_never_overrides_the_container_environment(tmp_path) -> Non
     environment = _environment(result.stdout)
     assert environment["POSTGRES_PORT"] == "5432"
     assert environment["POSTGRES_PASSWORD"] == "p"
-    assert environment["TOKEN"] == "service"
-    assert "phlo_set" not in environment
+    # An override layer's value (here the container's own TOKEN) wins.
+    assert environment["TOKEN"] == "container"
+    assert "phlo_set" not in environment and "phlo_loaded" not in environment
 
 
 def test_entrypoint_loader_fails_closed_without_its_file(tmp_path) -> None:
