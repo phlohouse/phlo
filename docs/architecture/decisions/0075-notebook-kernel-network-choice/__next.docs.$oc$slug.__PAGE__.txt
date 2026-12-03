@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2pqd-1pxncfzd.js"
+5:"/phlo/_next/static/chunks/2cu-fxev7s0p8.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/2tfk2iy47t3e0.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0075-notebook-kernel-network-is-the-projects-choice","title":"ADR 0075: Notebook kernel network is the project's choice"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0075-notebook-kernel-network-is-the-projects-choice","children":"ADR 0075: Notebook kernel network is the project's choice"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-03). Amends the notebook kernel isolation introduced with\nObservatory notebooks (the ",["$","code",null,{"children":"phlo-notebook-kernels"}]," service), whose \"no weaker\nmode\" rule is replaced by three explicit modes. The default is unchanged."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Notebook kernels run in the ",["$","code",null,{"children":"phlo-notebook-kernels"}]," container, one Unix user\nper kernel. The kernel host installed ",["$","code",null,{"children":"iptables"}]," rules that rejected every\nconnection from kernel users, probed that at startup and refused to start\notherwise: \"There is no weaker mode.\" That is the right default for notebooks\nthat run other people's code. It also meant a project that wanted a Python cell\nto read from MinIO directly, or to call an external API, had no supported way\nto say so. Phlo is a framework; hardening is opt-in and an explicit choice is\nwarned about, not refused."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A phlo.yaml setting."}]," ",["$","code",null,{"children":"notebooks.kernel_network"}]," is ",["$","code",null,{"children":"sealed"}],", ",["$","code",null,{"children":"lakehouse"}],"\nor ",["$","code",null,{"children":"open"}],". Absent means ",["$","code",null,{"children":"sealed"}],", so a plain install behaves as before. An\nunknown value is an error naming the allowed values. ",["$","code",null,{"children":"phlo services add notebooks"}],",\n",["$","code",null,{"children":"phlo services init --profile notebooks"}]," and ",["$","code",null,{"children":"phlo upgrade"}],"'s derived settings carry it into the kernel container as\n",["$","code",null,{"children":"PHLO_NOTEBOOK_KERNEL_NETWORK"}],"; an explicit ",["$","code",null,{"children":"env:"}]," entry wins."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"sealed"}],"."]}]," Today's rules and probe: no kernel connection of any kind."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"lakehouse"}],"."]}]," The container's entrypoint allows kernel users to reach the\nsubnets directly attached to the container (its Compose networks) and\nDocker's embedded DNS (",["$","code",null,{"children":"127.0.0.11"}],"), and rejects the network gateway (the\nDocker host), loopback and everything else, so the internet is out. IPv6\nstays sealed. The host probes the narrower policy: a kernel user must reach\nthe container's own address and must fail loopback and a public address."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"open"}],"."]}]," No kernel rules. The probe is skipped, the host logs a warning at\nstart and the CLI prints one when it writes the setting."]}],"\n",["$","li",null,{"children":["$L14"," The container still holds no secret except\nthe host's own root-only token. Reachability is not authentication: services\nthat require credentials stay closed to kernels. Trino in the default stack\naccepts any user, so ","$L15"," mode lets a kernel query it."]}],"\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0075-notebook-kernel-network-choice","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"sNeo655SCa0Ea2-GUxK7o"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","strong",null,{"children":"No credentials in any mode."}]
+15:["$","code",null,{"children":"lakehouse"}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"The installer user is unchanged."}]," Package installs keep their own rules."]}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"The default needs no setting and changes nothing for existing installs."}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"lakehouse"}]," is a convenience boundary, not a data-loss boundary: DNS lookups\ncan carry data out, and Trino access is not scoped to the notebook's author.\nThe guide says so."]}],"\n",["$","li",null,{"children":["The \"refuse to start unless sealed\" check became a check that the chosen mode\nholds, so a missing ",["$","code",null,{"children":"NET_ADMIN"}]," still stops the host for ",["$","code",null,{"children":"sealed"}]," and\n",["$","code",null,{"children":"lakehouse"}],"."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Resolve and allow named services only."}]," Rejected: the compose service\nlist is not known to the kernel container, and a per-service allowlist would\ngo stale as services are added."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Allow all private ranges for ",["$","code",null,{"children":"lakehouse"}],"."]}]," Rejected: it would reach the\nDocker host and other projects' networks."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Inject credentials so kernels can use MinIO or Trino as the user."}],"\nRejected for now: it needs a per-user credential design of its own."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"
