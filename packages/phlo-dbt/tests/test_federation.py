@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 from phlo_dbt.assets import build_dbt_asset_specs
@@ -120,6 +121,8 @@ def test_multi_project_build_merges_namespaced_specs(monkeypatch, tmp_path) -> N
     for spec in specs:
         assert spec.metadata["dbt_project"] in {"finance_domain", "sales_domain"}
         assert spec.metadata["transform_engine"] == "dbt"
+        assert is_transform(spec)
+        assert supports_full_refresh(spec)
     assert {spec.metadata["transform_model"] for spec in specs} == {
         "finance_domain.invoice_aging",
         "sales_domain.deal_pipeline",

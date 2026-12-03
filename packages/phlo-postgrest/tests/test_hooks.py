@@ -268,3 +268,13 @@ def test_configure_schemas_runs_as_the_project_postgres_user(monkeypatch, tmp_pa
 
     assert uris == ["postgresql://lake@postgres/lakehouse"]
     assert hooks._read_config_values(config_file)["db-anon-role"] == "anon"
+
+
+def test_shipped_config_only_names_schemas_that_exist_on_a_fresh_database() -> None:
+    """PostgREST is ready before the post_start hook creates the mart schemas."""
+    from phlo_postgrest import hooks
+
+    template = Path(hooks.__file__).parent / "conf" / "postgrest.conf"
+    config = hooks._read_config_values(template)
+
+    assert config["db-schemas"] == "public"

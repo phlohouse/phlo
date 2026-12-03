@@ -1,0 +1,97 @@
+"""Roles and abilities that assets declare, read the same way for every engine.
+
+Ingestion and transform plugins state what an asset is and what it can do
+through its tags. Shared code (schema contracts, the API, the CLI) reads only
+these declarations and never asks which engine or tool built the asset, so a
+new ingestion or transform plugin works everywhere once it sets them.
+
+Declarations:
+
+- ``asset_type``: the asset's stage, ``"ingestion"`` or ``"transform"``
+  (core also uses ``"publish"`` and ``"observe"``).
+- ``phlo/full_refresh``: ``"supported"`` when the asset can replace its whole
+  table on request (a ``phlo/full_refresh_asset`` run tag naming it).
+
+Ingestion assets name the tables they land in ``metadata["table_name"]`` (one
+table) or ``metadata["output_tables"]`` (several).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+ASSET_TYPE_TAG = "asset_type"
+INGESTION = "ingestion"
+TRANSFORM = "transform"
+FULL_REFRESH_TAG = "phlo/full_refresh"
+SUPPORTED = "supported"
+
+
+def _declared(asset: Any, key: str) -> str | None:
+    """Return a declaration from the asset's tags, falling back to its metadata."""
+    for source in (getattr(asset, "tags", None), getattr(asset, "metadata", None)):
+        if isinstance(source, Mapping):
+            value = source.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return None
+
+
+def asset_type(asset: Any) -> str | None:
+    """Return the stage an asset declares, or None when it declares none."""
+    return _declared(asset, ASSET_TYPE_TAG)
+
+
+def is_ingestion(asset: Any) -> bool:
+    """Return whether the asset declares itself an ingestion asset."""
+    return asset_type(asset) == INGESTION
+
+
+def is_transform(asset: Any) -> bool:
+    """Return whether the asset declares itself a transform asset."""
+    return asset_type(asset) == TRANSFORM
+
+
+def supports_full_refresh(asset: Any) -> bool:
+    """Return whether the asset declares it can replace its whole table."""
+    return _declared(asset, FULL_REFRESH_TAG) == SUPPORTED
+
+
+def landed_tables(asset: Any) -> list[str]:
+    """Return the tables an ingestion asset declares it lands, in declared order."""
+    metadata = getattr(asset, "metadata", None)
+    if not isinstance(metadata, Mapping):
+        return []
+    tables: list[str] = []
+    table_name = metadata.get("table_name")
+    if isinstance(table_name, str) and table_name:
+        tables.append(table_name)
+    output_tables = metadata.get("output_tables")
+    if isinstance(output_tables, (list, tuple)):
+        tables.extend(table for table in output_tables if isinstance(table, str) and table)
+    return list(dict.fromkeys(tables))
+
+
+def tag_list_declares(tags: Iterable[Any] | None, key: str, value: str) -> bool:
+    """Return whether a ``[{"key": ..., "value": ...}]`` tag list (as orchestrator
+    APIs return it) carries ``key`` set to ``value``."""
+    return any(
+        isinstance(tag, Mapping) and tag.get("key") == key and tag.get("value") == value
+        for tag in tags or ()
+    )
+
+
+__all__ = [
+    "ASSET_TYPE_TAG",
+    "FULL_REFRESH_TAG",
+    "INGESTION",
+    "SUPPORTED",
+    "TRANSFORM",
+    "asset_type",
+    "is_ingestion",
+    "is_transform",
+    "landed_tables",
+    "supports_full_refresh",
+    "tag_list_declares",
+]
