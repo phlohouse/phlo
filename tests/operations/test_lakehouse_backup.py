@@ -19,6 +19,7 @@ from phlo.backup import (
     list_backups,
     postgres,
     project_files,
+    replace_postgres_data,
     resolve_backup,
     restore_backup,
     verify_backup,
@@ -63,6 +64,29 @@ class FakeStack:
         names = tuple(services)
         self.calls.append(("up", names))
         self._running = sorted({*self._running, *names})
+
+    # Engine plumbing used when PostgreSQL's data volume is replaced.
+    engine = "docker"
+    engine_volumes: set[str] = set()
+
+    def compose_cmd(self, *args: str, all_profiles: bool = False) -> list[str]:
+        return ["compose", *args]
+
+    def volume_exists(self, name: str) -> bool:
+        return name in self.engine_volumes
+
+    def run(self, cmd, *, stdin=None, stdout=None, timeout=None) -> bytes:
+        cmd = tuple(cmd)
+        self.calls.append(("run", cmd))
+        if cmd[1:3] == ("ps", "-aq"):
+            return b"c0ffee\n" if cmd[-1].removeprefix("volume=") in self.engine_volumes else b""
+        if cmd[1] == "rm":
+            self._running = [name for name in self._running if name != "postgres"]
+        elif cmd[1:3] == ("volume", "create"):
+            self.engine_volumes = {*self.engine_volumes, cmd[3]}
+        elif cmd[1:3] == ("volume", "rm"):
+            self.engine_volumes = self.engine_volumes - {cmd[3]}
+        return b""
 
 
 def _model(tmp_path: Path) -> StackModel:
@@ -650,3 +674,66 @@ def test_running_services_fails_closed_when_the_runtime_is_unavailable(tmp_path)
     stack = ComposeStack(_project(tmp_path), backend=Backend())
     with pytest.raises(StackError, match="daemon unavailable"):
         stack.running_services()
+
+
+# --- PostgreSQL major-version moves -------------------------------------------
+
+
+def test_replacing_postgres_data_keeps_a_copy_and_reloads_the_backup(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
+    stack, result = _backup(tmp_path, [])
+    stack.engine_volumes = {"demo_postgres-data"}
+    monkeypatch.setattr(postgres, "server_version", lambda _stack: "19.0")
+    stack.calls.clear()
+
+    moved = replace_postgres_data(tmp_path, result.backup_id, stack=stack)
+
+    copy = f"demo_postgres-data-before-{result.backup_id}".lower()
+    assert moved["kept_volumes"] == [copy]
+    assert moved["to_version"] == "19.0"
+    commands = [call[1] for call in stack.calls if call[0] == "run"]
+    assert commands[0] == ("docker", "volume", "create", copy)
+    assert "demo_postgres-data:/from:ro" in commands[1] and f"{copy}:/to" in commands[1]
+    assert commands[2] == ("docker", "ps", "-aq", "--filter", "volume=demo_postgres-data")
+    assert commands[3] == ("docker", "rm", "--force", "c0ffee")
+    assert commands[4] == ("docker", "volume", "rm", "demo_postgres-data")
+    assert stack.calls[-2:] == [("up", ("postgres",)), ("stop", ("postgres",))]
+    assert fake_parts["restored"] == ["postgres"]
+    assert stack.engine_volumes == {copy}
+
+
+def test_replacing_postgres_data_refuses_a_running_stack(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, ["postgres"])
+
+    with pytest.raises(BackupError, match="stop the stack"):
+        replace_postgres_data(tmp_path, result.backup_id, stack=stack)
+    assert fake_parts["restored"] == []
+
+
+def test_replacing_postgres_data_fails_closed_on_a_row_count_mismatch(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
+    stack, result = _backup(tmp_path, [])
+    monkeypatch.setattr(postgres, "server_version", lambda _stack: "19.0")
+    fake_parts["pg_rows"] = {"phlo": {"public.t": 2}}
+
+    with pytest.raises(BackupError, match="does not match the backup"):
+        replace_postgres_data(tmp_path, result.backup_id, stack=stack)
+    assert stack.running_services() == []
+
+
+def test_a_fresh_postgres_restore_empties_the_data_volume_first(tmp_path, fake_parts) -> None:
+    stack, result = _backup(tmp_path, [])
+    stack.engine_volumes = {"demo_postgres-data"}
+    stack.calls.clear()
+
+    restore_backup(
+        tmp_path, result.backup_id, confirm=result.backup_id, stack=stack, fresh_postgres=True
+    )
+
+    runs = [call[1] for call in stack.calls if call[0] == "run"]
+    assert ("docker", "volume", "rm", "demo_postgres-data") in runs
+    assert stack.calls.index(("up", ("postgres",))) > stack.calls.index(
+        ("run", ("docker", "volume", "rm", "demo_postgres-data"))
+    )

@@ -673,6 +673,8 @@ def run_regulated_validation(
             )
         )
 
+    _record_operator_allowed_surfaces(report, service_result["operator_allowed"])
+
     _verify_compiled_rbac(report)
 
     if report.passed:
@@ -687,6 +689,40 @@ def run_regulated_validation(
         logger.warning("regulated_validation_warnings", warnings=report.warnings)
 
     return report
+
+
+def _record_operator_allowed_surfaces(
+    report: RegulatedValidationReport, services: list[str]
+) -> None:
+    """Warn and emit one audit event per unsupported surface the operator allowed."""
+    if not services:
+        return
+    from phlo.audit.events import (
+        AuditDecision,
+        AuditEventType,
+        CanonicalAuditEvent,
+        create_default_emitter,
+    )
+
+    emitter = create_default_emitter(surface="core")
+    for service in services:
+        report.warnings.append(
+            f"surfaces.{service}.allow: {service!r} is not an approved regulated entry point "
+            "and was allowed by the operator"
+        )
+        emitter.emit(
+            CanonicalAuditEvent(
+                event_type=AuditEventType.SYSTEM,
+                actor_subject="operator",
+                actor_type="platform",
+                action="regulated.surface.allow",
+                resource_type="service",
+                resource_id=service,
+                decision=AuditDecision.ALLOW,
+                reason_code="operator_surface_allow",
+                explanation=f"phlo.yaml surfaces.{service}.allow: true",
+            )
+        )
 
 
 def _check_canonical_taxonomy(

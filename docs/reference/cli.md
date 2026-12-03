@@ -757,6 +757,8 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `verbose` | option | `--verbose` | `boolean` | false | `false` | flag |
+| `security` | option | `--security` | `boolean` | false | `false` | flag |
+| `strict` | option | `--strict` | `boolean` | false | `false` | flag |
 
 ## `phlo env`
 
@@ -1425,6 +1427,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `plugin_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
+| `allow_unreleased` | option | `--allow-unreleased` | `boolean` | false | `false` | flag |
 
 ## `phlo plugin list`
 
@@ -1899,6 +1902,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `observatory_dev` | option | `--observatory-dev` `--no-observatory-dev` | `boolean` | false | `none` | flag |
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `publish_all_interfaces` | option | `--publish-all-interfaces` | `boolean` | false | `false` | flag |
+| `allow_default_credentials` | option | `--allow-default-credentials` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
@@ -2069,6 +2073,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `repair_empty_api_binds` | option | `--repair-empty-api-binds` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `read_older_config_format` | option | `--read-older-config-format` | `boolean` | false | `false` | flag |
+| `postgres_major_by_upgrade` | option | `--postgres-major-by-upgrade` | `boolean` | false | `false` | flag |
 
 ## `phlo sling`
 

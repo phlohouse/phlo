@@ -3419,6 +3419,38 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Report hardening options this project has left off (read-only; never blocks).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "security",
+          "nargs": 1,
+          "options": [
+            "--security"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --security, exit non-zero when any check warns (for CI gating).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "strict",
+          "nargs": 1,
+          "options": [
+            "--strict"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -6310,6 +6342,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Install first-party packages at the requested version even when it is not the one released with this phlo (warns; phlo itself may change).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_unreleased",
+          "nargs": 1,
+          "options": [
+            "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -8564,6 +8612,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "With --production, accept bundled default or reused passwords (warns instead of refusing).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_default_credentials",
+          "nargs": 1,
+          "options": [
+            "--allow-default-credentials"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Allow generated local secrets on platforms that cannot enforce 0600 permissions.",
           "is_flag": true,
           "kind": "option",
@@ -9744,6 +9808,22 @@
           "nargs": 1,
           "options": [
             "--read-older-config-format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Internal: `phlo upgrade` moves PostgreSQL's data to a new major version itself.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "postgres_major_by_upgrade",
+          "nargs": 1,
+          "options": [
+            "--postgres-major-by-upgrade"
           ],
           "required": false,
           "secondary_options": [],

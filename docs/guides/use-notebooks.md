@@ -58,10 +58,11 @@ user can read. The kernel host applies these rules before it accepts requests:
 
 - A kernel's connection file and key are readable only by its own user, so one
   kernel cannot attach to another.
-- Firewall rules reject every new connection a kernel user opens. Kernels cannot
-  reach each other, the kernel host's own API, the Phlo API, Trino, MinIO,
-  Postgres or the internet. The host checks this at startup and exits if a
-  kernel user can connect out.
+- By default (`sealed`) firewall rules reject every new connection a kernel user
+  opens. Kernels cannot reach each other, the kernel host's own API, the Phlo
+  API, Trino, MinIO, Postgres or the internet. The host checks this at startup
+  and exits if a kernel user can connect out. You can widen this; see
+  [Choose what kernels can reach](#choose-what-kernels-can-reach).
 - The kernel host holds no Phlo secrets. Its only secret is the token the API
   uses to call it.
 - The container drops every Linux capability it does not need, cannot gain new
@@ -74,13 +75,55 @@ SQL cells never run in a kernel. The API runs them on Trino as the signed-in
 user, and their results reach the kernel as data frames. A kernel has no
 credentials of its own.
 
+## Choose what kernels can reach
+
+Kernel network access is your choice. Set it in `phlo.yaml`:
+
+```yaml
+notebooks:
+  kernel_network: sealed # sealed | lakehouse | open
+```
+
+| Mode | Kernel code can reach | When to use it |
+| --- | --- | --- |
+| `sealed` (default) | Nothing. | Notebooks you do not fully trust. |
+| `lakehouse` | The stack's own services on the Compose network by name (`trino:8080`, MinIO's S3 API, Nessie, Postgres) and Docker's DNS, but not the internet, loopback or the Docker host. | Notebooks that should query or read the lakehouse directly. |
+| `open` | Whatever the container can: the internet and every service on the network. | Notebooks you trust, such as calling external APIs. |
+
+After changing it, run `phlo services add notebooks` to re-render the stack (or
+`phlo services init --profile notebooks` in a project you have not started
+yet), then `phlo services start`, which recreates the kernel host with the new
+policy. An unknown value stops either command with the allowed values. A bare
+`phlo services init` does not re-render notebook settings.
+
+What each mode does and does not do:
+
+- The host proves the mode at startup. `sealed` must fail every kernel
+  connection; `lakehouse` must let a kernel reach the container's own Compose
+  network and fail loopback and an internet address; the host exits if either
+  check fails. `open` has no rules to prove, so it is not probed and the host
+  logs a warning (the command that renders the setting prints one too).
+- Kernels get no API credentials in any mode. In `lakehouse` they can reach the
+  services, but not log in to them: MinIO, Nessie and Postgres need credentials
+  the kernel does not have, and the Phlo API needs a token it does not have.
+  Trino in the default stack accepts any user name, so a kernel in `lakehouse`
+  mode can run SQL there. Give notebook users only data you are content for them
+  to read through Trino.
+- `lakehouse` allows Docker's DNS so service names resolve. That resolver also
+  forwards lookups for outside names, so a kernel can still send small amounts
+  of data out through DNS queries. Use `sealed` if that matters.
+- `lakehouse` is IPv4 only. IPv6 stays sealed for kernels.
+- Package installs are unchanged: they run as the installer user with the rules
+  described below, whatever the mode.
+
 ## Packages
 
 When packages are allowed, a notebook lists the packages it needs. The kernel
 host installs them as a separate installer user into an environment shared by
 notebooks with the same package list. Installs accept wheels only, so no
 package build code runs. The installer user can reach DNS and HTTPS, plus the
-index and proxy you configure. Kernel users still have no network.
+index and proxy you configure. Kernel users get the network you chose above
+(none, by default).
 
 Point installs at your own index with `PHLO_NOTEBOOK_PACKAGE_INDEX`, or pass an
 `HTTPS_PROXY` to the kernel host. Both are allowed through the firewall.

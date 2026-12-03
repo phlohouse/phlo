@@ -312,3 +312,71 @@ def test_live_checks_skip_without_compose_file(tmp_path, monkeypatch) -> None:
         result.id == "live.services" and result.status == DiagnosticStatus.SKIP
         for result in results
     )
+
+
+def _write_advisor_project(root, ports) -> None:
+    phlo_dir = root / ".phlo"
+    (phlo_dir / "secrets").mkdir(parents=True)
+    (phlo_dir / "docker-compose.yml").write_text(
+        yaml.safe_dump({"services": {"trino": {"ports": ports}}})
+    )
+    (root / "phlo.yaml").write_text("name: lake\n")
+    secrets = phlo_dir / "secrets" / ".env"
+    secrets.write_text("POSTGRES_PASSWORD=generated\n")
+    secrets.chmod(0o600)
+
+
+def _advisor_cli(monkeypatch, tmp_path, ports):
+    from phlo.cli.commands import security_advisor as advisor
+
+    for name in ("PHLO_REGULATED", "PHLO_AUTHORIZATION_MODE", "PHLO_AUTHORIZATION_BACKEND"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(advisor, "_provider_checks", lambda ctx: [])
+    _write_advisor_project(tmp_path, ports)
+    return CliRunner()
+
+
+def test_doctor_security_exits_zero_even_when_it_warns(monkeypatch, tmp_path) -> None:
+    runner = _advisor_cli(monkeypatch, tmp_path, ["8080:8080"])
+
+    result = runner.invoke(doctor_cmd, ["--security"])
+
+    assert result.exit_code == 0
+    assert "WARN   network.published_on_all_interfaces" in result.output
+    assert "Phlo Doctor" not in result.output
+
+
+def test_doctor_security_strict_exits_non_zero_only_on_warnings(monkeypatch, tmp_path) -> None:
+    runner = _advisor_cli(monkeypatch, tmp_path, ["8080:8080"])
+    assert runner.invoke(doctor_cmd, ["--security", "--strict"]).exit_code == 1
+
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        yaml.safe_dump({"services": {"trino": {"ports": ["127.0.0.1:8080:8080"]}}})
+    )
+    assert runner.invoke(doctor_cmd, ["--security", "--strict"]).exit_code == 0
+
+
+def test_doctor_security_json_is_the_shared_envelope(monkeypatch, tmp_path) -> None:
+    import json
+
+    runner = _advisor_cli(monkeypatch, tmp_path, ["8080:8080"])
+
+    result = runner.invoke(cli, ["doctor", "--security", "--json"])
+
+    document = json.loads(result.output)
+    assert result.exit_code == 0
+    assert document["schema_version"] == 1
+    assert document["status"] == "success"
+    assert document["data"]["summary"]["warn"] >= 1
+    assert any(
+        check["id"] == "network.published_on_all_interfaces" and check["state"] == "warn"
+        for check in document["data"]["checks"]
+    )
+
+
+def test_doctor_strict_requires_security(monkeypatch) -> None:
+    result = CliRunner().invoke(doctor_cmd, ["--strict"])
+
+    assert result.exit_code == 2
+    assert "--strict requires --security" in result.output

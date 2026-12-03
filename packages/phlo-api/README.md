@@ -28,8 +28,11 @@ authorization backend is configured. `PHLO_AUTHORIZATION_MODE=required` makes
 guarded routes fail closed with HTTP `503` when no backend is available.
 
 Production (`PHLO_ENVIRONMENT=production`, `prod`, `staging`, or `regulated`,
-or any regulated deployment) defaults to `required` and fails startup if you
-explicitly configure `optional`. Development stays opt-in unless you set the
+or any regulated deployment) defaults to `required`. If you explicitly
+configure `optional` the API starts anyway and logs the warning
+`production_authorization_opted_out`: guarded routes are then not enforced.
+Regulated mode (`PHLO_REGULATED`) keeps enforcing whatever the mode says.
+Development stays opt-in unless you set the
 mode explicitly or enable regulated mode. Production requires an
 authentication provider and an authorization backend; the preflight report
 (`phlo services preflight --production`) verifies the locally inspectable part

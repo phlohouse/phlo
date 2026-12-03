@@ -243,12 +243,15 @@ def _apply_restore(
     running: list[str],
     restart: bool,
     progress: Progress,
+    fresh_postgres: bool = False,
 ) -> tuple[dict[str, object], dict[str, object], list[str]]:
     progress("Restoring secrets and project state")
     project_files.restore(project_dir, set_dir / "project", parts["project"])
     # Re-read Compose now that the restored env layers are in place.
     stack.reload()
     restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
+    if fresh_postgres:
+        _empty_postgres_data(stack, progress)
     progress("Starting postgres")
     stack.up([POSTGRES_SERVICE])
     restored_pg = postgres.restore(stack, set_dir / "postgres", parts["postgres"], progress)
@@ -385,6 +388,7 @@ def restore_backup(
     restart: bool = True,
     progress: Progress = _noop,
     stack: ComposeStack | None = None,
+    fresh_postgres: bool = False,
 ) -> RestoreResult:
     """Replace the project's lakehouse state with ``backup``, in place.
 
@@ -393,6 +397,10 @@ def restore_backup(
     restored; row counts and content digests are reconciled against the
     manifest. With ``restart`` the services that were running are recreated so
     they read the restored secrets; otherwise the stack is left stopped.
+
+    ``fresh_postgres`` empties PostgreSQL's data volume first, so a server of
+    the backup's major version initialises it again (undoing a major upgrade,
+    whose data directory the older server cannot read).
     """
     project_dir = Path(project_dir).resolve()
     set_dir = resolve_backup(project_dir, backup)
@@ -420,7 +428,7 @@ def restore_backup(
             stack.stop(running)
         try:
             restored_pg, restored_volumes, restarted = _apply_restore(
-                stack, project_dir, set_dir, parts, running, restart, progress
+                stack, project_dir, set_dir, parts, running, restart, progress, fresh_postgres
             )
         except (StackError, OSError, RuntimeError) as exc:
             if isinstance(exc, BackupError):
@@ -439,6 +447,118 @@ def restore_backup(
     )
 
 
+def _empty_postgres_data(stack: ComposeStack, progress: Progress) -> None:
+    """Remove PostgreSQL's container and data volumes so the next start initialises them."""
+    progress("Removing PostgreSQL's data volume so its server initialises it again")
+    for name in postgres.data_volumes(stack).values():
+        if not stack.volume_exists(name):
+            continue
+        # Every container that mounts it, running or not (a volume-setup job too).
+        users = stack.run([stack.engine, "ps", "-aq", "--filter", f"volume={name}"]).split()
+        if users:
+            stack.run([stack.engine, "rm", "--force", *(user.decode() for user in users)])
+        stack.run([stack.engine, "volume", "rm", name])
+
+
+def _keep_copy(stack: ComposeStack, name: str, copy: str, progress: Progress) -> None:
+    """Copy volume ``name`` into a new, unlabelled volume ``copy`` (Compose never removes it)."""
+    if stack.volume_exists(copy):
+        raise BackupError(f"volume {copy} already exists; remove it or keep it, then try again")
+    progress(f"Keeping the previous PostgreSQL data as volume {copy}")
+    stack.run([stack.engine, "volume", "create", copy])
+    stack.run(
+        [
+            stack.engine,
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--entrypoint",
+            "sh",
+            "-v",
+            f"{name}:/from:ro",
+            "-v",
+            f"{copy}:/to",
+            volumes.helper_image(stack),
+            "-c",
+            "cp -a /from/. /to/",
+        ],
+        timeout=3600,
+    )
+
+
+def replace_postgres_data(
+    project_dir: Path,
+    backup: str | Path,
+    *,
+    progress: Progress = _noop,
+    stack: ComposeStack | None = None,
+) -> dict[str, Any]:
+    """Load ``backup``'s databases into a freshly initialised PostgreSQL data volume.
+
+    This is how a PostgreSQL major-version upgrade moves data: the new server
+    cannot read the old data directory, so the stack's current PostgreSQL
+    image initialises an empty one and the backup's dumps (taken from the old
+    server) are restored into it, then reconciled by row count. Only
+    PostgreSQL changes; project files and other volumes are left as they are.
+    The stack must be stopped. The previous data directory is first copied to
+    a volume named ``<volume>-before-<backup id>``, which nothing removes.
+    """
+    project_dir = Path(project_dir).resolve()
+    set_dir = resolve_backup(project_dir, backup)
+    verification = verify_backup(set_dir)
+    if not verification.ok or verification.manifest is None:
+        raise BackupError(
+            "the backup failed verification, so PostgreSQL's data was not replaced:\n  "
+            + "\n  ".join(verification.problems)
+        )
+    manifest = verification.manifest
+    backup_id = str(manifest["backup_id"])
+    evidence = manifest["parts"]["postgres"]
+    with _project_lock(project_dir):
+        stack = stack or ComposeStack(project_dir)
+        running = stack.running_services()
+        if running:
+            raise BackupError(
+                f"stop the stack before replacing PostgreSQL's data ({', '.join(running)} running)"
+            )
+        kept = []
+        for name in postgres.data_volumes(stack).values():
+            if stack.volume_exists(name):
+                copy = f"{name}-before-{backup_id}".lower()
+                _keep_copy(stack, name, copy, progress)
+                kept.append(copy)
+        try:
+            _empty_postgres_data(stack, progress)
+            progress("Starting PostgreSQL on an empty data volume")
+            stack.up([POSTGRES_SERVICE])
+            version = postgres.server_version(stack)
+            restored = postgres.restore(stack, set_dir / "postgres", evidence, progress)
+            problems = postgres.reconcile(evidence, restored)
+        except (StackError, OSError, RuntimeError) as exc:
+            raise BackupError(
+                f"loading backup {backup_id} into the new PostgreSQL failed: {exc}\n"
+                f"The previous data is kept in {', '.join(kept) or 'no volume'}."
+            ) from exc
+        finally:
+            if POSTGRES_SERVICE in stack.running_services():
+                stack.stop([POSTGRES_SERVICE])
+        if problems:
+            raise BackupError(
+                "the new PostgreSQL does not match the backup:\n  " + "\n  ".join(problems)
+            )
+    progress(f"PostgreSQL {version} holds backup {backup_id}")
+    return {
+        "backup_id": backup_id,
+        "from_version": evidence.get("server_version"),
+        "to_version": version,
+        "kept_volumes": kept,
+        "databases": restored,
+    }
+
+
 __all__ = [
     "BackupError",
     "BackupResult",
@@ -447,6 +567,7 @@ __all__ = [
     "VerifyResult",
     "create_backup",
     "list_backups",
+    "replace_postgres_data",
     "resolve_backup",
     "restore_backup",
     "verify_backup",

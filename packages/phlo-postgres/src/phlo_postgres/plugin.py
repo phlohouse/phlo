@@ -27,6 +27,7 @@ from phlo.capabilities import (
     SettingsStoreSpec,
     SlingConnectionSpec,
     BackendReadinessSpec,
+    SecurityAdvisorSpec,
     CapabilitySupport,
     DatasetStateStoreSpec,
     GovernanceBackendSpec,
@@ -124,6 +125,12 @@ PostgresExporterServicePlugin = service_plugin_class(
 
 
 class PostgresResourceProvider(ResourceProviderPlugin):
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the postgres security advisor checks (read-only)."""
+        from phlo_postgres.security_advisor import PostgresSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="postgres", provider=PostgresSecurityAdvisor())]
+
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the postgres security readiness inspector (read-only)."""
         from phlo_postgres.security_readiness import PostgresReadinessProvider

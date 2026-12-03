@@ -173,15 +173,32 @@ class ComposeGenerator:
         development_identity = str(
             api_env.get("PHLO_AUTH_DEV_MODE", env_values.get("PHLO_AUTH_DEV_MODE", ""))
         ).lower() in {"1", "true"}
-        if development_identity and (
-            deployment_profile == "production"
-            or publish_all_interfaces
-            or str(env_values.get("PHLO_ENVIRONMENT", "development")).lower()
-            not in {"dev", "development", "local", "test"}
-        ):
-            raise ValueError(
-                "Development authentication requires a development profile and loopback ports"
-            )
+        if development_identity:
+            exposures = [
+                reason
+                for active, reason in (
+                    (deployment_profile == "production", "the production deployment profile"),
+                    (publish_all_interfaces, "ports published on all interfaces"),
+                    (
+                        str(env_values.get("PHLO_ENVIRONMENT", "development")).lower()
+                        not in {"dev", "development", "local", "test"},
+                        "a non-development PHLO_ENVIRONMENT",
+                    ),
+                )
+                if active
+            ]
+            if exposures:
+                # An explicit development identity is the user's choice; honour it loudly.
+                logger.warning(
+                    "development_authentication_exposed",
+                    exposures=exposures,
+                    message=(
+                        "PHLO_AUTH_DEV_MODE is enabled with "
+                        + ", ".join(exposures)
+                        + ": anyone who can reach this stack is signed in as the "
+                        "local dev user with admin privileges."
+                    ),
+                )
 
         compose: dict[str, Any] = {"services": {}}
 
@@ -211,7 +228,15 @@ class ComposeGenerator:
                     not isinstance(port, str) or not port.startswith(("127.0.0.1:", "[::1]:"))
                     for port in ports
                 ):
-                    raise ValueError("Development UI/API ports must bind to loopback")
+                    logger.warning(
+                        "development_authentication_ports_not_loopback",
+                        service=service.name,
+                        message=(
+                            f"{service.name} publishes ports beyond loopback while "
+                            "PHLO_AUTH_DEV_MODE is enabled: anyone who can reach this host "
+                            "is signed in as the local dev user."
+                        ),
+                    )
 
         if deployment_profile == "production":
             self._validate_workload_identity_references(env_values or {})
