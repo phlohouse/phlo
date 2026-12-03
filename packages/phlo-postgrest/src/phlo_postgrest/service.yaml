@@ -14,8 +14,8 @@ compose:
   labels:
     phlo.metrics.enabled: "false"
   environment:
-    # Project initialization generates POSTGRES_PASSWORD.  Override the
-    # static template's development fallback so PostgREST uses that secret.
+    # Project initialization generates POSTGRES_PASSWORD; the static template
+    # carries no password, so PostgREST connects only with that secret.
     PGRST_DB_URI: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     # The image has no shell or process tools; the healthcheck asks the
     # admin server, which listens inside the container only.

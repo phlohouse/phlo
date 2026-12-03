@@ -5,7 +5,15 @@ from __future__ import annotations
 
 import socket
 
+import pytest
+
 from phlo_iceberg.settings import IcebergSettings
+
+
+@pytest.fixture(autouse=True)
+def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `phlo services init` generates this; tests stand in for it.
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
 
 
 def test_get_pyiceberg_catalog_config_resolves_host_service_urls(monkeypatch) -> None:

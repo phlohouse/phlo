@@ -192,8 +192,8 @@ def test_clickhouse_connection_uses_native_settings(monkeypatch) -> None:
                 "type": "s3",
                 "bucket": "lake",
                 "endpoint": "http://localhost:9000",
-                "access_key": "minio",
-                "secret": "minio123",
+                "access_key": "ak",
+                "secret": "sk",
                 "region": "us-east-1",
             },
         ),
@@ -206,6 +206,9 @@ def test_delta_connection_reflects_warehouse_path(monkeypatch, warehouse_path, e
 
     from phlo_delta.settings import DeltaSettings
 
+    # Credentials come from the environment aliases, not constructor kwargs.
+    monkeypatch.setenv("DELTA_S3_ACCESS_KEY", "ak")
+    monkeypatch.setenv("DELTA_S3_SECRET_KEY", "sk")
     provider = DeltaSettings(
         delta_warehouse_path=warehouse_path,
         delta_s3_endpoint="http://minio:9000",

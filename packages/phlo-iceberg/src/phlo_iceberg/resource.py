@@ -80,6 +80,7 @@ from phlo.capabilities.interfaces import (
     TableStoreSupport,
 )
 from phlo.logging import get_logger
+from phlo.config.secrets import require_secret
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
@@ -215,7 +216,7 @@ def _s3_inventory_client() -> object:
     settings = get_settings()
     return s3fs.S3FileSystem(
         key=settings.iceberg_s3_access_key,
-        secret=settings.iceberg_s3_secret_key,
+        secret=require_secret(settings.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"),
         client_kwargs={
             "endpoint_url": settings.iceberg_s3_endpoint,
             "region_name": settings.iceberg_s3_region,

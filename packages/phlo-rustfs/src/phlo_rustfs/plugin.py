@@ -24,6 +24,7 @@ from typing import Any
 
 from phlo.capabilities import ObjectStoreSpec, ResourceSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+from phlo.config.secrets import require_secret
 
 
 RustfsServicePlugin = service_plugin_class(
@@ -77,7 +78,7 @@ class RustfsObjectStoreProvider:
             "type": "s3",
             "endpoint": f"http://{settings.rustfs_endpoint()}",
             "access_key_id": settings.rustfs_access_key,
-            "secret_access_key": settings.rustfs_secret_key,
+            "secret_access_key": require_secret(settings.rustfs_secret_key, "RUSTFS_SECRET_KEY"),
             "region": settings.s3_region,
         }
 
@@ -125,6 +126,8 @@ class RustfsResourceProvider(ResourceProviderPlugin):
             >>> stores[0].name
             "rustfs"
         """
+        from phlo_rustfs.settings import get_settings as get_rustfs_settings
+
         provider = RustfsObjectStoreProvider()
         return [
             ObjectStoreSpec(
@@ -133,7 +136,8 @@ class RustfsResourceProvider(ResourceProviderPlugin):
                 metadata={
                     "storage_system": "s3",
                     "type": "s3",
-                    "endpoint": provider.to_sling_connection()["endpoint"],
+                    # Endpoint only: registering the store must not need its secret.
+                    "endpoint": f"http://{get_rustfs_settings().rustfs_endpoint()}",
                 },
             )
         ]

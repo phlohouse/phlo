@@ -31,6 +31,8 @@ def test_pyiceberg_catalog_is_loaded_per_reference(monkeypatch: pytest.MonkeyPat
     import pyiceberg.catalog
 
     calls: list[dict] = []
+    # Catalog credentials fail closed, so a project must have generated one.
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
     monkeypatch.setattr(
         pyiceberg.catalog, "load_catalog", lambda **kwargs: calls.append(kwargs) or "catalog"
     )

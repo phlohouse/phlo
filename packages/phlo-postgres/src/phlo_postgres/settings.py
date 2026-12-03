@@ -9,7 +9,7 @@ Example:
     >>> settings = get_settings()
     >>> conn_str = settings.get_postgres_connection_string()
     >>> print(conn_str)
-    postgresql://phlo:phlo@postgres:5432/phlo
+    postgresql://phlo:<POSTGRES_PASSWORD>@postgres:5432/phlo
 
 
     Settings for the PostgreSQL service, built on the shared phlo.config base/cache/network helpers.
@@ -27,6 +27,7 @@ from pydantic import Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
+from phlo.config.secrets import require_secret
 
 
 class PostgresSettings(BaseConfig):
@@ -44,7 +45,7 @@ class PostgresSettings(BaseConfig):
         postgres
         >>> conn_str = settings.get_postgres_connection_string()
         >>> print(conn_str)
-        postgresql://phlo:phlo@postgres:5432/phlo
+        postgresql://phlo:<POSTGRES_PASSWORD>@postgres:5432/phlo
         >>>
         >>> # Override defaults
         >>> custom = PostgresSettings(
@@ -58,7 +59,7 @@ class PostgresSettings(BaseConfig):
     postgres_host: str = Field(default="postgres", description="PostgreSQL host")
     postgres_port: int = Field(default=5432, description="PostgreSQL port")
     postgres_user: str = Field(default="phlo", description="PostgreSQL username")
-    postgres_password: str = Field(default="phlo", description="PostgreSQL password")
+    postgres_password: str = Field(default="", description="PostgreSQL password")
     postgres_db: str = Field(default="phlo", description="PostgreSQL database name")
     postgres_mart_schema: str = Field(
         default="marts", description="Schema for published mart tables"
@@ -87,11 +88,11 @@ class PostgresSettings(BaseConfig):
         Example:
             >>> settings = PostgresSettings()
             >>> settings.get_postgres_connection_string()
-            'postgresql://phlo:phlo@postgres:5432/phlo'
+            'postgresql://phlo:<POSTGRES_PASSWORD>@postgres:5432/phlo'
             >>>
             >>> # Without database (for server-level operations)
             >>> settings.get_postgres_connection_string(include_db=False)
-            'postgresql://phlo:phlo@postgres:5432'
+            'postgresql://phlo:<POSTGRES_PASSWORD>@postgres:5432'
             >>>
             >>> # With special characters in password
             >>> settings = PostgresSettings(postgres_password="p@ssw/rd")
@@ -101,7 +102,7 @@ class PostgresSettings(BaseConfig):
         """
         db_part = f"/{self.postgres_db}" if include_db else ""
         user = quote_plus(self.postgres_user)
-        password = quote_plus(self.postgres_password)
+        password = quote_plus(require_secret(self.postgres_password, "POSTGRES_PASSWORD"))
         return f"postgresql://{user}:{password}@{self.postgres_host}:{self.postgres_port}{db_part}"
 
     def to_sling_connection(self) -> dict[str, Any]:
@@ -112,7 +113,7 @@ class PostgresSettings(BaseConfig):
             "port": self.postgres_port,
             "database": self.postgres_db,
             "user": self.postgres_user,
-            "password": self.postgres_password,
+            "password": require_secret(self.postgres_password, "POSTGRES_PASSWORD"),
             "schema": getattr(self, "postgres_schema", "public"),
         }
 

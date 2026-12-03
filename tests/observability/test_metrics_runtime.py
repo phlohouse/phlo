@@ -26,6 +26,12 @@ from phlo.metrics import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _generated_postgres_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `phlo services init` generates this; tests stand in for it.
+    monkeypatch.setenv("POSTGRES_PASSWORD", "generated")
+
+
 def test_metrics_collector_is_a_process_singleton() -> None:
     assert get_metrics_collector() is get_metrics_collector()
 

@@ -16,6 +16,7 @@ import requests as http_requests
 from phlo.config.env import load_project_env
 from phlo.config.network import resolve_host
 from phlo.logging import get_logger
+from phlo.config.secrets import require_secret
 from phlo_dagster.settings import get_settings
 
 logger = get_logger(__name__)
@@ -136,7 +137,7 @@ def _get_logs_from_postgres(filters: dict) -> list[dict]:
             port=port,
             database=env.get("POSTGRES_DB", "phlo"),
             user=env.get("POSTGRES_USER", "phlo"),
-            password=env.get("POSTGRES_PASSWORD", "phlo"),
+            password=require_secret(env.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"),
         )
     except Exception:
         logger.warning("dagster_logs_postgres_connect_failed", exc_info=True)

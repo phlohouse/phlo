@@ -52,6 +52,7 @@ from phlo.capabilities import (
     ResourceSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+from phlo.config.secrets import require_secret
 
 
 MinioServicePlugin = service_plugin_class(
@@ -135,7 +136,7 @@ class MinioObjectStoreProvider:
                     'type': 's3',
                     'endpoint': 'http://minio:10001',
                     'access_key_id': 'minio',
-                    'secret_access_key': 'minio123',
+                    'secret_access_key': '<MINIO_ROOT_PASSWORD>',
                     'region': 'us-east-1'
                 }
 
@@ -175,7 +176,9 @@ class MinioObjectStoreProvider:
             "type": "s3",
             "endpoint": f"http://{settings.minio_endpoint()}",
             "access_key_id": settings.minio_root_user,
-            "secret_access_key": settings.minio_root_password,
+            "secret_access_key": require_secret(
+                settings.minio_root_password, "MINIO_ROOT_PASSWORD"
+            ),
             "region": settings.s3_region,
         }
 
@@ -323,6 +326,8 @@ class MinioResourceProvider(ResourceProviderPlugin):
                 ... }
 
         """
+        from phlo_minio.settings import get_settings as get_minio_settings
+
         provider = MinioObjectStoreProvider()
         return [
             ObjectStoreSpec(
@@ -331,7 +336,8 @@ class MinioResourceProvider(ResourceProviderPlugin):
                 metadata={
                     "storage_system": "s3",
                     "type": "s3",
-                    "endpoint": provider.to_sling_connection()["endpoint"],
+                    # Endpoint only: registering the store must not need its secret.
+                    "endpoint": f"http://{get_minio_settings().minio_endpoint()}",
                 },
             )
         ]

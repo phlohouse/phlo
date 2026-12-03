@@ -21,6 +21,7 @@ from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
 from phlo.logging import get_logger
+from phlo.config.secrets import require_secret
 from phlo_hasura.client import HasuraClient
 from pydantic import Field
 
@@ -45,7 +46,7 @@ class HasuraPostgresSettings(BaseConfig):
     postgres_host: str = Field(default="postgres", description="PostgreSQL host")
     postgres_port: int = Field(default=5432, description="PostgreSQL port")
     postgres_user: str = Field(default="phlo", description="PostgreSQL username")
-    postgres_password: str = Field(default="phlo", description="PostgreSQL password")
+    postgres_password: str = Field(default="", description="PostgreSQL password")
     postgres_db: str = Field(default="phlo", description="PostgreSQL database name")
 
     def model_post_init(self, __context: object) -> None:
@@ -127,7 +128,7 @@ class HasuraTableTracker:
             port=self.db_port,
             database=self.db_name,
             user=self.db_user,
-            password=self.db_password,
+            password=require_secret(self.db_password, "POSTGRES_PASSWORD"),
         )
         conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
         return conn

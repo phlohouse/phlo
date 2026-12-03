@@ -125,17 +125,13 @@ def test_rustfs_resource_provider_exposes_object_store(monkeypatch) -> None:
     Asserts:
         - Object stores list has exactly one entry
         - Object store name is "rustfs"
-        - Endpoint metadata matches mocked value
+        - Endpoint metadata matches the provider's connection endpoint
     """
+    from phlo_rustfs.settings import RustfsSettings
+
+    # Settings are cached per project, so stand in for the generated secret directly.
     monkeypatch.setattr(
-        "phlo_rustfs.plugin.RustfsObjectStoreProvider.to_sling_connection",
-        lambda _self: {
-            "type": "s3",
-            "endpoint": "http://rustfs:9000",
-            "access_key_id": "rustfs",
-            "secret_access_key": "secret",
-            "region": "us-east-1",
-        },
+        "phlo_rustfs.settings.get_settings", lambda: RustfsSettings(rustfs_secret_key="generated")
     )
 
     provider = RustfsResourceProvider()
@@ -144,4 +140,7 @@ def test_rustfs_resource_provider_exposes_object_store(monkeypatch) -> None:
 
     assert len(object_stores) == 1
     assert object_stores[0].name == "rustfs"
-    assert object_stores[0].metadata["endpoint"] == "http://rustfs:9000"
+    assert (
+        object_stores[0].metadata["endpoint"]
+        == object_stores[0].provider.to_sling_connection()["endpoint"]
+    )

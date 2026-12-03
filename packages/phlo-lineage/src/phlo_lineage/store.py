@@ -37,6 +37,7 @@ import ulid
 from phlo.config.network import resolve_host
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from phlo.config.secrets import require_secret
 
 logger = get_logger(__name__)
 _row_id_lock = Lock()
@@ -104,9 +105,9 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
     First attempts to resolve from explicit lineage environment variables. If not
     found, constructs a connection string from standard PostgreSQL environment
     variables with sensible defaults: POSTGRES_HOST (default "postgres"),
-    POSTGRES_PORT (default 5432), POSTGRES_USER (default "phlo"),
-    POSTGRES_PASSWORD (default "phlo"), and POSTGRES_DB (default "phlo"). Returns
-    the PostgreSQL connection string, or None if resolution fails.
+    POSTGRES_PORT (default 5432), POSTGRES_USER (default "phlo") and POSTGRES_DB
+    (default "phlo"). POSTGRES_PASSWORD has no default: when it is unset this
+    raises MissingSecretError. Returns the PostgreSQL connection string.
 
     Example:
         >>> import os
@@ -121,7 +122,7 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
         int(os.environ.get("POSTGRES_PORT", "5432")),
     )
     user = quote_plus(os.environ.get("POSTGRES_USER", "phlo"))
-    password = quote_plus(os.environ.get("POSTGRES_PASSWORD", "phlo"))
+    password = quote_plus(require_secret(os.environ.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"))
     database = quote_plus(os.environ.get("POSTGRES_DB", "phlo"))
     return f"postgresql://{user}:{password}@{host}:{port}/{database}"
 
@@ -187,7 +188,7 @@ class LineageStore:
     ("postgresql://user:password@host:port/database").
 
     Example:
-        >>> store = LineageStore("postgresql://phlo:phlo@localhost:5432/phlo")
+        >>> store = LineageStore("postgresql://phlo:<POSTGRES_PASSWORD>@localhost:5432/phlo")
         >>> store.record_row("01ARZ3NDEKTSV4RRFFQ69G5FAV", "bronze.orders", "dlt")
         >>> ancestors = store.get_ancestors("01ARZ3NDEKTSV4RRFFQ69G5FAV")
 
