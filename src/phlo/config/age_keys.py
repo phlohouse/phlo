@@ -78,9 +78,25 @@ def _x25519():
 
 def public_key(identity: str) -> str:
     """The ``age1...`` recipient for an ``AGE-SECRET-KEY-1...`` identity."""
-    x25519 = _x25519()
+    import importlib
 
-    return str(x25519.Identity.from_str(identity.strip()).to_public())
+    pyrage = importlib.import_module("pyrage")
+    x25519 = _x25519()
+    try:
+        return str(x25519.Identity.from_str(identity.strip()).to_public())
+    except pyrage.IdentityError as exc:
+        raise ValueError(f"not an age identity: {exc}") from None
+
+
+def local_recipients() -> list[str]:
+    """The recipients this machine's keys answer for, skipping damaged key lines."""
+    recipients = []
+    for identity in load_identities():
+        try:
+            recipients.append(public_key(identity))
+        except ValueError:
+            continue
+    return recipients
 
 
 def ensure_identity() -> tuple[str, Path | None]:

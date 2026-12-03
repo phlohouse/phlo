@@ -47,8 +47,8 @@ def _guard(action):
 
 def _local_recipients() -> list[str]:
     try:
-        return [age_keys.public_key(identity) for identity in age_keys.load_identities()]
-    except (OSError, ValueError):
+        return age_keys.local_recipients()
+    except OSError:
         return []
 
 

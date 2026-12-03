@@ -396,7 +396,10 @@ def remove_recipient(phlo_dir: Path, recipient: str) -> list[str]:
     targets = [item for item in current if item != value]
     if not targets:
         raise ProjectSecretsError("Refusing to remove the last recipient: nobody could decrypt.")
-    local = {age_keys.public_key(identity) for identity in _identities()}
+    try:
+        local = set(age_keys.local_recipients())
+    except OSError as exc:
+        raise SecretsUnavailableError(str(exc)) from exc
     if not local & set(targets):
         raise ProjectSecretsError(
             "Refusing to remove the only recipient whose key is on this machine: "

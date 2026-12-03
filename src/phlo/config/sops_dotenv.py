@@ -217,13 +217,16 @@ def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
     if not document.age:
         raise SopsDecryptError("the file has no age recipients; phlo decrypts only through age")
     parsed = []
+    malformed = 0
     for identity in identities:
         try:
             parsed.append(x25519.Identity.from_str(identity))
-        except pyrage.IdentityError as exc:
-            raise SopsDecryptError(f"an age identity is malformed: {exc}") from None
+        except pyrage.IdentityError:
+            # One damaged line must not hide a valid key elsewhere in the file.
+            malformed += 1
+    skipped = f"; {malformed} malformed age key line(s) were skipped" if malformed else ""
     if not parsed:
-        raise SopsDecryptError("no age identity is available")
+        raise SopsDecryptError(f"no age identity is available{skipped}")
     for entry in document.age:
         armoured = entry.get("enc", "")
         if not armoured:
@@ -238,7 +241,7 @@ def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
         return key
     raise SopsDecryptError(
         "none of the available age keys is a recipient of this file "
-        f"(recipients: {', '.join(document.recipients) or 'none'})"
+        f"(recipients: {', '.join(document.recipients) or 'none'}){skipped}"
     )
 
 

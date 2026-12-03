@@ -139,3 +139,12 @@ def test_sops_command_decrypts_what_phlo_writes(tmp_path, monkeypatch):
     )
 
     assert result.stdout == "A=1\nB=two words\n"
+
+
+def test_a_malformed_key_line_does_not_hide_a_valid_key():
+    identity, recipient = _identity()
+    text = sops_dotenv.encrypt({"A": "1"}, [recipient])
+
+    assert sops_dotenv.decrypt(text, ["AGE-SECRET-KEY-1BROKEN", identity]) == {"A": "1"}
+    with pytest.raises(sops_dotenv.SopsDecryptError, match="1 malformed"):
+        sops_dotenv.decrypt(text, ["AGE-SECRET-KEY-1BROKEN"])
