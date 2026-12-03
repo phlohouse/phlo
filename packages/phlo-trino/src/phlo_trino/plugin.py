@@ -37,6 +37,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+from phlo_trino.guardrails import generate_service_files
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
@@ -61,6 +62,7 @@ TrinoServicePlugin = service_plugin_class(
     description="Distributed SQL query engine",
     author="Phlo Team",
     tags=["core", "query"],
+    file_generator=generate_service_files,
 )
 
 

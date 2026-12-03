@@ -184,6 +184,36 @@ For example, `config/grafana-dashboard.json` can contain `{"title": "Library met
 
 Prometheus and Loki YAML use the same merge mode. PostgREST's bundled `postgrest/conf/postgrest.conf` uses replacement mode. API and Dagster Dockerfiles and entrypoint scripts are also declared files, so deliberate whole-file replacement is available for those text files.
 
+### Trino query guardrails
+
+One runaway query can take a shared Trino's time and memory away from scheduled pipelines. Guardrails are off by default: without a `trino.guardrails` block the generated Trino files are exactly the bundled ones. Add the block and run `phlo services init` to turn them on:
+
+```yaml
+trino:
+  guardrails:
+    query_max_run_time: 30m          # Trino query.max-run-time
+    query_max_memory: 4GB            # query.max-memory
+    query_max_memory_per_node: 512MB # query.max-memory-per-node (bundled default 256MB)
+    resource_groups:                 # optional: keep pipelines and interactive use apart
+      pipelines: {soft_memory_limit: 70%, hard_concurrency_limit: 4}
+      interactive: {soft_memory_limit: 30%, hard_concurrency_limit: 2, max_queued: 20}
+    pipeline_users: [phlo-dagster, dagster]   # optional; this is the default
+```
+
+| Key | Meaning |
+| --- | --- |
+| `query_max_run_time` | A Trino duration such as `90s`, `30m` or `2h`. A query running longer fails with `EXCEEDED_TIME_LIMIT`. It applies to every query on this Trino, pipelines included, so choose a value longer than your slowest pipeline query. |
+| `query_max_memory` | A Trino data size such as `4GB` (units `B`, `kB`, `MB`, `GB`, `TB`, `PB`; case matters). |
+| `query_max_memory_per_node` | The same, per node, and not larger than `query_max_memory`. Trino refuses to start when this plus its heap headroom exceeds the JVM heap (`-Xmx1G` bundled); replace `trino/jvm.config` through `services.trino.files` to raise it. Phlo logs a warning when it detects this. |
+| `resource_groups.pipelines`, `resource_groups.interactive` | `hard_concurrency_limit` (required, at least 1), `soft_memory_limit` (a percentage such as `70%` or a data size, default `100%`) and `max_queued` (default `100`). |
+| `pipeline_users` | Trino users routed to `pipelines`. |
+
+With `resource_groups`, Phlo writes `trino/resource-groups.properties` and `trino/resource-groups.json` (Trino's file-based resource group manager) next to `config.properties`. Sessions whose Trino user is in `pipeline_users` run in `global.pipelines`: Dagster connects as `phlo-dagster`, and the Python resource and generated dbt profiles default to `dagster`, so both names are listed. Every other session runs in `global.interactive`: the Observatory API's own Trino connection (`phlo-api`), Superset and the Trino CLI. If you configure only one group, the other traffic runs in an unlimited `global.default` group. Remove the key and run `phlo services init` again to delete the generated group files.
+
+Observatory's Query page and notebook SQL cells do not use this Trino. They run on the separate read-only `trino-preview` server, which keeps its own fixed run-time, memory and concurrency limits, and guardrails do not change it.
+
+Invalid values stop `phlo services init` with the key and the reason, for example ``trino.guardrails.query_max_run_time: '30 minutes' is not a Trino duration``. Replacing `trino/config.properties` through `services.trino.files` replaces the generated limits too, and Phlo logs a warning. `phlo doctor --security` reports `trino.query_guardrails` at `info` level while the block is missing.
+
 ### Validation and secrets
 
 Phlo reads, merges, and validates all affected service files before replacing generated service files, Compose layers, environment files, or staged lock metadata. An invalid override reports its destination and, where a native schema is available, its field. Previously generated outputs remain intact. Individual file writes use atomic replacement, but an operating-system write failure is not a transaction across the entire generated directory. Run generation serially for a project.
