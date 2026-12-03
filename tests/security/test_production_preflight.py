@@ -351,22 +351,80 @@ def test_dev_mode_compose_fails(monkeypatch, tmp_path: Path) -> None:
     assert check.state is ProductionReadinessState.FAILED
 
 
-def test_dev_auth_mode_in_production_fails(monkeypatch, tmp_path: Path) -> None:
+def _auth_checks(tmp_path: Path, extra_env: str = "", phlo_yaml: str | None = None) -> dict:
     _write(
         tmp_path,
-        (".phlo/.env", "PHLO_ENVIRONMENT=production\n"),
+        (".phlo/.env", f"PHLO_ENVIRONMENT=production\n{extra_env}"),
         (".phlo/docker-compose.yml", "# Dev mode: false\nservices: {}\n"),
     )
-    monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "1")
+    if phlo_yaml is not None:
+        (tmp_path / "phlo.yaml").write_text(phlo_yaml)
     report = run_production_readiness(
         plan=_plan(tmp_path, service_names=[]),
         project_root=tmp_path,
         environment="production",
     )
-    check = next(
-        c for c in report.checks if c.id is ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED
+    return {c.id: c for c in report.checks}
+
+
+_AUTH_CHECKS = (
+    ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
+    ProductionReadinessCheckId.AUTHN_PROVIDER,
+    ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+)
+
+
+def test_unconfigured_production_auth_still_fails_by_default(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    checks = _auth_checks(tmp_path)
+    assert (
+        checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is ProductionReadinessState.FAILED
     )
-    assert check.state is ProductionReadinessState.FAILED
+    assert (
+        checks[ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS].state
+        is ProductionReadinessState.FAILED
+    )
+
+
+def test_dev_auth_mode_in_production_warns_instead_of_failing(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "1")
+    checks = _auth_checks(tmp_path)
+    for check_id in _AUTH_CHECKS:
+        check = checks[check_id]
+        assert check.state is ProductionReadinessState.PASSED
+        assert check.message.startswith("WARNING:")
+        assert "PHLO_AUTH_DEV_MODE is enabled" in check.message
+
+
+@pytest.mark.parametrize("where", ["env", "phlo.yaml"])
+def test_explicit_optional_authorization_opts_out_of_oidc_with_warning(
+    monkeypatch, tmp_path: Path, where: str
+) -> None:
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    if where == "env":
+        checks = _auth_checks(tmp_path, "PHLO_AUTHORIZATION_MODE=optional\n")
+    else:
+        checks = _auth_checks(tmp_path, phlo_yaml="api:\n  authorization:\n    mode: optional\n")
+    for check_id in (
+        ProductionReadinessCheckId.AUTHN_PROVIDER,
+        ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+    ):
+        assert checks[check_id].state is ProductionReadinessState.PASSED
+        assert "'optional'" in checks[check_id].message
+        assert checks[check_id].message.startswith("WARNING:")
+
+
+def test_opt_out_does_not_hide_partial_oidc_configuration(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    checks = _auth_checks(
+        tmp_path, "PHLO_AUTHORIZATION_MODE=optional\nPHLO_AUTH_JWT_ISSUER=https://issuer.example\n"
+    )
+    assert (
+        checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is ProductionReadinessState.FAILED
+    )
 
 
 @pytest.mark.parametrize(

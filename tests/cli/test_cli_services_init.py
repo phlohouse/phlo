@@ -1882,6 +1882,37 @@ def test_observatory_dev_on_all_interfaces_renders_with_a_warning(tmp_path, monk
         assert not any(port.startswith(("127.0.0.1:", "[::1]:")) for port in ports)
 
 
+def _staging_project(tmp_path):
+    (tmp_path / "phlo.yaml").write_text("name: staging-lake\nenv:\n  PHLO_ENVIRONMENT: staging\n")
+
+
+def test_plain_init_in_a_non_development_environment_skips_the_dev_sign_in(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    _staging_project(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert "authentication" not in config
+    assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
+
+
+def test_observatory_dev_in_a_non_development_environment_warns_and_proceeds(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    _staging_project(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    assert result.exit_code == 0, result.output
+    assert "Warning: --observatory-dev in environment 'staging'" in result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
+    # The configured environment is never rewritten to development.
+    assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
+    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+
+
 @pytest.mark.parametrize(
     ("flags", "message"),
     [

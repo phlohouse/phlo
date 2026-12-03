@@ -425,10 +425,26 @@ with the warning `auth_dev_mode_in_protected_environment`, and the Compose
 generator warns instead of refusing a development identity on a production
 profile or published beyond loopback.
 
-Regulated mode (`PHLO_REGULATED`) is a separate opt-in and keeps enforcing
-authorization whatever the authorization mode says; the startup log says so.
-The readiness report of `phlo services preflight --production` is unchanged:
-it still reports these choices as failed checks.
+Regulated mode (`PHLO_REGULATED`) is a separate opt-in. Its validation still
+fails when the authorization mode is unset, but an explicit `optional` is the
+operator's choice: validation reports it as a warning (`fail_closed_mode`) and
+the shared predicate honours it, logging `regulated_authorization_opted_out`.
+
+The readiness report of `phlo services preflight --production` (which also
+gates `phlo services start` in production) keeps failing a production stack
+with no verified OIDC/JWKS provider. An explicit `PHLO_AUTH_DEV_MODE` or an
+explicit `optional` authorization mode is the opt-out: the
+`http.authorization_required`, `authn.provider` and `oidc.issuer_audience_jwks`
+checks then pass with a `WARNING:` message and a
+`production_readiness_auth_opted_out` log event. A partially configured OIDC
+provider still fails.
+
+Run evidence follows the same rule. `default_run_evidence_store()` still
+raises in production, staging and regulated environments without
+`PHLO_RUN_EVIDENCE_DB_URL`, unless `PHLO_RUN_EVIDENCE_SQLITE_PATH` is set
+explicitly; the local SQLite file is then used with the warning
+`run_evidence_sqlite_in_production` (not shared between replicas, not durable
+unless the path is on a persistent volume).
 
 ## Related
 

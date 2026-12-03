@@ -42,11 +42,23 @@ def explicit_authorization_opt_out() -> bool:
     return mode is not None and mode.strip().lower() == "optional"
 
 
-def _warn_authorization_opt_out_once(environment: str) -> None:
+def _warn_authorization_opt_out_once(environment: str, *, regulated: bool = False) -> None:
     global _OPT_OUT_WARNED
     if _OPT_OUT_WARNED:
         return
     _OPT_OUT_WARNED = True
+    if regulated:
+        logger.warning(
+            "regulated_authorization_opted_out",
+            environment=environment,
+            mode="optional",
+            message=(
+                "PHLO_AUTHORIZATION_MODE is explicitly 'optional' while regulated mode is "
+                "active: HTTP access control is NOT enforced, which regulated deployments "
+                "do not support. Unset the mode or set 'required' to enforce it."
+            ),
+        )
+        return
     logger.warning(
         "production_authorization_opted_out",
         environment=environment,
@@ -68,15 +80,18 @@ def requires_http_authorization() -> bool:
     Development, test, blank, and absent values are false. An explicit
     ``optional`` authorization mode is the user's choice to opt out of the
     environment-based requirement: it is honoured with a one-time warning
-    per process. Regulated mode is a separate opt-in and always requires it.
+    per process, also under regulated mode (which otherwise always requires it).
 
     This is the production access-control predicate and is deliberately
     separate from :func:`is_regulated`: production must fail closed without
     claiming every regulated-compliance feature.
     """
-    if is_regulated():
-        return True
     environment = get_process_settings().phlo_environment
+    if is_regulated():
+        if explicit_authorization_opt_out():
+            _warn_authorization_opt_out_once((environment or "").strip().lower(), regulated=True)
+            return False
+        return True
     if environment is None or environment.strip().lower() not in _PRODUCTION_HTTP_ENVIRONMENTS:
         return False
     if explicit_authorization_opt_out():

@@ -594,7 +594,9 @@ def _apply_observatory_dev(
     without a flag. Only the explicit flag turns a refusal into an error.
     """
     if explicit:
-        _configure_observatory_dev(config, project_name, phlo_dir, config_file)
+        _configure_observatory_dev(
+            config, project_name, phlo_dir, config_file, allow_non_development=True
+        )
         return True
     if automatic:
         try:
@@ -652,6 +654,32 @@ def _wants_local_observatory(
     return environment.lower() in {"dev", "development", "local", "test"}
 
 
+def warn_observatory_dev_outside_development(environment: str) -> None:
+    """Warn loudly that the local dev identity is being set up outside development."""
+    message = (
+        f"--observatory-dev in environment {environment!r}: everyone who can reach "
+        "Observatory is signed in as the local dev user with admin privileges. "
+        "PHLO_ENVIRONMENT is left as configured."
+    )
+    logger.warning("observatory_dev_outside_development", environment=environment)
+    click.echo(f"Warning: {message}", err=True)
+
+
+def _check_observatory_environment(environment: str, allow_non_development: bool) -> bool:
+    """Return whether ``environment`` is development; refuse or warn otherwise."""
+    from phlo.security.mode import is_regulated
+
+    development = environment.lower() in {"dev", "development", "local", "test"}
+    if is_regulated() or (not development and not allow_non_development):
+        raise click.ClickException(
+            "Observatory development identity is forbidden outside development. "
+            "Pass --observatory-dev explicitly to set it up anyway."
+        )
+    if not development:
+        warn_observatory_dev_outside_development(environment)
+    return development
+
+
 def _configure_observatory_dev(
     config: dict,
     project_name: str,
@@ -659,22 +687,25 @@ def _configure_observatory_dev(
     config_file: Path,
     *,
     write: bool = True,
+    allow_non_development: bool = False,
 ) -> dict[Path, str]:
-    """Add the local development identity through the existing project config."""
+    """Add the local development identity through the existing project config.
+
+    The identity is for local development. A non-development ``PHLO_ENVIRONMENT``
+    is refused unless the caller passes ``allow_non_development`` (the explicit
+    ``--observatory-dev`` flag), which proceeds with a warning and leaves the
+    configured environment untouched. Regulated mode still refuses.
+    """
     import copy
 
     from phlo.config.env import load_project_env
-    from phlo.security.mode import is_regulated
 
     original = copy.deepcopy(config)
 
     env = config.setdefault("env", {})
     effective = load_project_env(config_file.parent)
     environment = effective.get("PHLO_ENVIRONMENT", "development")
-    if is_regulated() or environment.lower() not in {"dev", "development", "local", "test"}:
-        raise click.ClickException(
-            "Observatory development identity is forbidden outside development."
-        )
+    development = _check_observatory_environment(environment, allow_non_development)
     if any(
         effective.get(name) not in {None, "", "static"}
         for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
@@ -703,7 +734,9 @@ def _configure_observatory_dev(
         raise click.ClickException("Existing authorization files will not be overwritten.")
     config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
-    env.update({"PHLO_ENVIRONMENT": "development", "PHLO_AUTHORIZATION_MODE": "required"})
+    env.update({"PHLO_AUTHORIZATION_MODE": "required"})
+    if development:
+        env["PHLO_ENVIRONMENT"] = "development"
     config.setdefault(
         "environments",
         {
@@ -718,14 +751,14 @@ def _configure_observatory_dev(
     services = config.setdefault("services", {})
     for name in ("phlo-api", "observatory"):
         services.setdefault(name, {})["enabled"] = True
-    services["phlo-api"].setdefault("environment", {}).update(
-        {
-            "PHLO_ENVIRONMENT": "development",
-            "PHLO_AUTH_DEV_MODE": "true",
-            "PHLO_AUTHENTICATION_PROVIDER": "static",
-            "PHLO_AUTHORIZATION_MODE": "required",
-        }
-    )
+    api_environment = {
+        "PHLO_AUTH_DEV_MODE": "true",
+        "PHLO_AUTHENTICATION_PROVIDER": "static",
+        "PHLO_AUTHORIZATION_MODE": "required",
+    }
+    if development:
+        api_environment["PHLO_ENVIRONMENT"] = "development"
+    services["phlo-api"].setdefault("environment", {}).update(api_environment)
     try:
         ProjectConfig.model_validate(config)
     except ValidationError as exc:
