@@ -672,6 +672,26 @@ def _require_local_sign_in(config: dict, effective: Mapping[str, str]) -> None:
         )
 
 
+def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
+    """Refuse onboarding over environment mappings or security set up by hand."""
+    if effective.get("PHLO_V1_ENVIRONMENTS"):
+        raise click.ClickException(
+            "Move runtime environment mappings into phlo.yaml before development onboarding."
+        )
+    if not config.get("environments") and any(
+        config.get("services", {}).get(name) for name in ("dagster", "nessie")
+    ):
+        raise click.ClickException(
+            "Configure the actual Dagster location, Nessie ref and local Compose project in phlo.yaml environments before onboarding a customized provider stack."
+        )
+    if config.get("authentication"):
+        raise click.ClickException(
+            "Existing authentication must be reviewed manually; it will not be overwritten."
+        )
+    if config.get("api") or config.get("services", {}).get("phlo-api", {}).get("authorization"):
+        raise click.ClickException("Existing API authorization will not be overwritten.")
+
+
 def _configure_observatory_dev(
     config: dict,
     project_name: str,
@@ -706,22 +726,7 @@ def _configure_observatory_dev(
         _require_no_other_provider(effective, allowed="static")
     else:
         _require_local_sign_in(config, effective)
-    if effective.get("PHLO_V1_ENVIRONMENTS"):
-        raise click.ClickException(
-            "Move runtime environment mappings into phlo.yaml before development onboarding."
-        )
-    if not config.get("environments") and any(
-        config.get("services", {}).get(name) for name in ("dagster", "nessie")
-    ):
-        raise click.ClickException(
-            "Configure the actual Dagster location, Nessie ref and local Compose project in phlo.yaml environments before onboarding a customized provider stack."
-        )
-    if config.get("authentication"):
-        raise click.ClickException(
-            "Existing authentication must be reviewed manually; it will not be overwritten."
-        )
-    if config.get("api") or config.get("services", {}).get("phlo-api", {}).get("authorization"):
-        raise click.ClickException("Existing API authorization will not be overwritten.")
+    _require_untouched_security(config, effective)
     authorization = phlo_dir / "authorization"
     if any((authorization / name).exists() for name in ("roles.yaml", "policies.yaml")):
         raise click.ClickException("Existing authorization files will not be overwritten.")
@@ -750,7 +755,11 @@ def _configure_observatory_dev(
     for name in ("phlo-api", "observatory", *LOCAL_SIGN_IN_SERVICES):
         # Switched off explicitly without sign-in, so upgrades keep it that way.
         services.setdefault(name, {})["enabled"] = not (no_auth and name in LOCAL_SIGN_IN_SERVICES)
-    services["phlo-api"].setdefault("environment", {}).update(
+    api_environment = services["phlo-api"].setdefault("environment", {})
+    if not no_auth:
+        # A stack moving from --no-auth to sign-in must not keep the no-login user.
+        api_environment.pop("PHLO_AUTH_DEV_MODE", None)
+    api_environment.update(
         {
             **({} if no_auth else {"PHLO_ENVIRONMENT": "development"}),
             "PHLO_AUTHENTICATION_PROVIDER": "static" if no_auth else "jwt",
@@ -804,9 +813,7 @@ def _configure_observatory_dev(
 
         clear_config_cache()
         if no_auth:
-            click.echo(
-                f"Configured access without sign-in as {NO_AUTH_USER}."
-            )
+            click.echo(f"Configured access without sign-in as {NO_AUTH_USER}.")
         else:
             email = effective.get("PHLO_SIGN_IN_EMAIL") or LOCAL_SIGN_IN_EMAIL
             click.echo(f"Configured local sign-in for {email} (loopback only).")

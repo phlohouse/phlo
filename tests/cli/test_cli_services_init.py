@@ -2052,9 +2052,7 @@ def test_adding_a_service_keeps_the_local_sign_in(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("flags", [["--production"], ["--publish-all-interfaces"]])
-def test_no_auth_is_the_operators_choice_outside_loopback_development(
-    tmp_path, monkeypatch, flags
-):
+def test_no_auth_is_the_operators_choice_outside_loopback_development(tmp_path, monkeypatch, flags):
     from phlo.cli.commands.services.init import init_cmd
     from phlo.infrastructure.sign_in import is_no_auth
 
@@ -2068,3 +2066,25 @@ def test_no_auth_is_the_operators_choice_outside_loopback_development(
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
     assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+
+
+def test_moving_from_no_auth_to_sign_in_drops_the_no_login_user(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+    from phlo.infrastructure.sign_in import is_local_sign_in
+
+    monkeypatch.chdir(tmp_path)
+    assert CliRunner().invoke(init_cmd, ["--no-auth", "--no-dev"]).exit_code == 0
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    for key in ("authentication", "api"):
+        config.pop(key)
+    for name in ("dex", "gateway", "oauth2-proxy"):
+        config["services"].pop(name)
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
+    for path in (tmp_path / ".phlo/authorization").iterdir():
+        path.unlink()
+
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--force"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert is_local_sign_in(config)
+    assert "PHLO_AUTH_DEV_MODE" not in config["services"]["phlo-api"]["environment"]

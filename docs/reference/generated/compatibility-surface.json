@@ -5533,6 +5533,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "no_auth",
+          "nargs": 1,
+          "options": [
+            "--no-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "production",
           "nargs": 1,
           "options": [

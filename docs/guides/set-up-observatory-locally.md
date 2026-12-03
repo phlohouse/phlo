@@ -14,6 +14,9 @@ just because it came from this machine. Use the local account on a trusted
 development machine only; for a shared deployment, configure your own identity
 provider as described in [Secure the stack](secure-the-stack.md).
 
+To run without sign-in, for example on your own machine or a trusted internal
+network, see [Run without sign-in](#run-without-sign-in).
+
 ## Generate the development configuration
 
 1. Initialise the services configuration:
@@ -45,7 +48,8 @@ provider as described in [Secure the stack](secure-the-stack.md).
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   `--production` and `--publish-all-interfaces` are incompatible with this profile.
+   `--production` and `--publish-all-interfaces` are incompatible with this profile;
+   `--no-auth` is not.
 
 2. Start the configured stack:
 
@@ -364,3 +368,26 @@ The step replaces provider-owned environment constraints transactionally,
 validates existing rows, and preserves keys and identity strings. A lock timeout
 or invalid row aborts the transaction. Restore the backup if recovery requires
 reverting schema and data. Reverting code alone does not undo the migration.
+
+## Run without sign-in
+
+```bash
+phlo services init --no-auth
+phlo services start
+```
+
+`--no-auth` sets up the stack with no sign-in at all. Dex, oauth2-proxy and the
+gateway are switched off in `phlo.yaml`, Observatory and the API publish their
+own ports, and the API treats every request as `dev_user` with the `admin` role
+and the same policies as the local account. `phlo services start` checks
+readiness without a token and prints `Open Observatory: ...` as usual.
+
+It is your choice in any environment, including production, all interfaces
+(`--publish-all-interfaces`) and regulated mode. Init warns that anyone who can
+reach the web UI and API ports acts as `dev_user` with admin rights.
+`phlo services upgrade` keeps a `--no-auth` stack without sign-in.
+
+To add sign-in later, remove the `authentication` and `api` sections and the
+`services.dex`, `services.gateway` and `services.oauth2-proxy` entries from
+`phlo.yaml`, delete `.phlo/authorization/`, then run
+`phlo services init --force`.

@@ -8167,6 +8167,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Run the web UIs without sign-in: every request acts as dev_user with admin rights, in any environment.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_auth",
+          "nargs": 1,
+          "options": [
+            "--no-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Render the production deployment profile without core host ports.",
           "is_flag": true,
           "kind": "option",

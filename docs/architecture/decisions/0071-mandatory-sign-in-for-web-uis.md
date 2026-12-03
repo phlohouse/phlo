@@ -57,11 +57,17 @@ must be able to swap in its own identity provider.
    plan, giving the local account the roles `dev_user` had.
 7. **Deployments bring their own identity provider** by disabling `dex` and
    setting oauth2-proxy's issuer and client and the API's `PHLO_AUTH_JWT_*`.
+8. **Sign-in is the operator's choice.** `phlo services init --no-auth` turns it
+   off: the sign-in services are switched off in `phlo.yaml`, the UIs publish
+   their own ports, and the API treats every request as `dev_user` with the
+   `admin` role. Phlo refuses it nowhere, in production or regulated mode
+   included; it warns that anyone who can reach the ports gets admin rights.
+   Upgrades keep a `--no-auth` stack without sign-in.
 
 ## Consequences
 
-- No web UI in a generated stack is reachable without signing in, including in
-  development. The local password is one more thing to find; `phlo services
+- Unless `--no-auth` was chosen, no web UI in a generated stack is reachable
+  without signing in, including in development. The local password is one more thing to find; `phlo services
   start` says where it is.
 - oauth2-proxy, Dex and the gateway are in `phlo[defaults]` and the blessed core.
 - The gateway listens on the default host port numbers inside its container, so
