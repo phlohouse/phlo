@@ -63,9 +63,14 @@ from phlo.cli.infrastructure.container_backend import (
     ServiceStatus,
     select_project_container_backend,
 )
-from phlo.cli.infrastructure.utils import get_project_name, parse_env_file
+from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import missing_compose_file_error
-from phlo.config.layout import env_defaults_path, env_secrets_path, project_env_paths
+from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.project_secrets import (
+    project_env_layers,
+    secrets_form,
+    update_project_secrets,
+)
 from phlo.logging import get_logger
 from phlo.plugins.compose.env import missing_generated_secrets
 from phlo.plugins.discovery._service_definition import ServicePortRangeError
@@ -324,8 +329,7 @@ def _wait_for_services_ready(
 def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
     """Load project env values for native service subprocesses."""
     env_values: dict[str, str] = {}
-    for path in project_env_paths(project_root / ".phlo"):
-        values = parse_env_file(path, strip_quotes=True)
+    for _, values in project_env_layers(project_root / ".phlo", strip_quotes=True):
         for key, value in values.items():
             env_values[key.strip()] = value
     return env_values
@@ -630,8 +634,11 @@ def describe_missing_env(phlo_dir: Path, service: ServiceDefinition, names: list
         target = _project_relative(phlo_dir, env_defaults_path(phlo_dir))
         parts.append(f"set {', '.join(settings)} in {target} (or phlo.yaml env:)")
     if secrets:
-        target = _project_relative(phlo_dir, env_secrets_path(phlo_dir))
-        parts.append(f"set {', '.join(secrets)} in {target}")
+        if secrets_form(phlo_dir) == "encrypted":
+            parts.append(f"set {', '.join(secrets)} with `phlo secrets set NAME`")
+        else:
+            target = _project_relative(phlo_dir, env_secrets_path(phlo_dir))
+            parts.append(f"set {', '.join(secrets)} in {target}")
     return "; ".join(parts)
 
 
@@ -653,12 +660,18 @@ def _generate_missing_secrets(
     # there is a default an earlier release shipped (OPENMETADATA_PASSWORD=admin).
     defaults = env_defaults_path(phlo_dir)
     existing: dict[str, str] = {}
-    for layer in project_env_paths(phlo_dir):
-        if layer.is_file() and layer != defaults:
-            existing.update({k: v for k, v in parse_env_file(layer).items() if v})
+    for layer, values in project_env_layers(phlo_dir):
+        if layer != defaults:
+            existing.update({k: v for k, v in values.items() if v})
     existing.update({name: value for name, value in os.environ.items() if value})
     generated = missing_generated_secrets(services, existing)
     if not generated:
+        return
+    if secrets_form(phlo_dir) == "encrypted":
+        written = update_project_secrets(phlo_dir, generated)
+        click.echo(
+            f"Generated {', '.join(sorted(generated))} in {_project_relative(phlo_dir, written)}"
+        )
         return
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     appended: list[str] = []

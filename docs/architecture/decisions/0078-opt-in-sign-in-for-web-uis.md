@@ -1,4 +1,4 @@
-# ADR 0071: Opt-in sign-in for every web UI, with a local identity provider for development
+# ADR 0078: Opt-in sign-in for every web UI, with a local identity provider for development
 
 ## Status
 

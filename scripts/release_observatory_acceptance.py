@@ -189,7 +189,7 @@ print('{}')
         golden.command(str(config.operator_bin), "services", "init", *options),
         cwd=config.project_dir,
     )
-    secret_path = golden.env_secrets_path(config.project_dir / ".phlo")
+    secret_path = golden.settings_env_path(config.project_dir / ".phlo")
     with secret_path.open("a", encoding="utf-8") as stream:
         for name in (*golden.PORT_NAMES, "OBSERVATORY_PORT"):
             # The configured startup gate needs explicit API/UI URLs. Other
@@ -326,8 +326,12 @@ from phlo.config.layout import project_env_paths
 from phlo.infrastructure.utils import parse_env_file
 root=Path.cwd(); binding=json.loads(sys.argv[1]); private=root/'.phlo/acceptance-private'
 values={}
-for path in project_env_paths(root/'.phlo'):
-    values.update(parse_env_file(path))
+try:
+    from phlo.config.project_secrets import project_env_values
+    values=project_env_values(root/'.phlo')
+except ImportError:  # a release from before encrypted secrets
+    for path in project_env_paths(root/'.phlo'):
+        values.update(parse_env_file(path))
 props=('connector.name=iceberg\\niceberg.catalog.type=rest\\n'
        'iceberg.rest-catalog.uri=http://nessie:19120/iceberg\\n'
        'iceberg.rest-catalog.warehouse=warehouse\\n'
@@ -726,8 +730,12 @@ from psycopg2 import sql
 from phlo.config.layout import project_env_paths
 from phlo.infrastructure.utils import parse_env_file
 values={}
-for path in project_env_paths(Path.cwd()/'.phlo'):
-    values.update(parse_env_file(path))
+try:
+    from phlo.config.project_secrets import project_env_values
+    values=project_env_values(Path.cwd()/'.phlo')
+except ImportError:  # a release from before encrypted secrets
+    for path in project_env_paths(Path.cwd()/'.phlo'):
+        values.update(parse_env_file(path))
 with psycopg2.connect(host=sys.argv[1],port=int(sys.argv[2]),
         user=values.get('POSTGRES_USER','phlo'),password=values['POSTGRES_PASSWORD'],
         dbname=sys.argv[3] or values.get('POSTGRES_DB','phlo')) as connection:

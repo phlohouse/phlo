@@ -31,7 +31,7 @@ Adding notebooks:
 - adds the `phlo-notebook-kernels` service and builds the API with notebook support;
 - turns on kernels, notebook packages and schedules, and records that the
   generated API runs as one process, which kernels need;
-- writes two generated secrets to `.phlo/secrets/.env`: the token the API uses
+- writes two generated secrets to the project's secrets (`phlo secrets list` shows them): the token the API uses
   to reach the kernel host, and the key that signs schedules;
 - with the local Observatory that `phlo services init` sets up in development, lets `dev_user`
   (or the local account, with `--auth`) edit, run and query notebooks in each configured environment.

@@ -465,18 +465,67 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
                     {"error": str(exc)} if verbose else {},
                 )
             )
-    for path in (env_defaults_path(phlo_dir), env_secrets_path(phlo_dir)):
-        filename = path.relative_to(phlo_dir).as_posix()
-        results.append(
-            DiagnosticResult(
-                f"project.{filename}",
-                "Project",
-                DiagnosticStatus.OK if path.exists() else DiagnosticStatus.WARN,
-                f".phlo/{filename} found" if path.exists() else f".phlo/{filename} is missing",
-                None if path.exists() else "Run phlo services init.",
-            )
+    path = env_defaults_path(phlo_dir)
+    filename = path.relative_to(phlo_dir).as_posix()
+    results.append(
+        DiagnosticResult(
+            f"project.{filename}",
+            "Project",
+            DiagnosticStatus.OK if path.exists() else DiagnosticStatus.WARN,
+            f".phlo/{filename} found" if path.exists() else f".phlo/{filename} is missing",
+            None if path.exists() else "Run phlo services init.",
         )
+    )
+    results.append(_secrets_diagnostic(phlo_dir, verbose))
     return results
+
+
+def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
+    """Report where the project's secrets live and whether this machine can read them."""
+    from phlo.config.project_secrets import (
+        ProjectSecretsError,
+        encrypted_secrets_path,
+        read_project_secrets,
+        secrets_form,
+    )
+
+    plaintext = env_secrets_path(phlo_dir).relative_to(phlo_dir).as_posix()
+    try:
+        form = secrets_form(phlo_dir)
+        if form == "absent":
+            return DiagnosticResult(
+                f"project.{plaintext}",
+                "Project",
+                DiagnosticStatus.WARN,
+                "the project has no generated secrets",
+                "Run phlo services init.",
+            )
+        read_project_secrets(phlo_dir)
+    except ProjectSecretsError as exc:
+        return DiagnosticResult(
+            "project.secrets",
+            "Project",
+            DiagnosticStatus.FAIL,
+            "the project's secrets cannot be read",
+            str(exc),
+            {"error": str(exc)} if verbose else {},
+        )
+    if form == "encrypted":
+        name = encrypted_secrets_path(phlo_dir).relative_to(phlo_dir).as_posix()
+        return DiagnosticResult(
+            f"project.{name}",
+            "Project",
+            DiagnosticStatus.OK,
+            f".phlo/{name} found and an age key on this machine opens it",
+            None,
+        )
+    return DiagnosticResult(
+        f"project.{plaintext}",
+        "Project",
+        DiagnosticStatus.OK,
+        f".phlo/{plaintext} holds the project's secrets (not encrypted, not committed)",
+        None,
+    )
 
 
 def _collect_service_plugin_failures() -> list[dict[str, str]]:

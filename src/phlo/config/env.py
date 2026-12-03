@@ -19,6 +19,7 @@ import yaml
 
 from phlo.config.layout import project_env_paths
 from phlo.config.process_base import ProjectRootProcessSettings
+from phlo.config.project_secrets import project_env_layers
 
 # Per-context project root, consulted by resolve_project_root when callers
 # pass no explicit root. A ContextVar keeps nested settings construction
@@ -118,8 +119,9 @@ def load_project_env(
     """
     root = resolve_project_root(project_root)
     env: dict[str, str] = parse_project_config_env(root / "phlo.yaml")
-    for path in project_env_paths(root / ".phlo"):
-        env.update(parse_project_env_file(path))
+    # The secrets layer may be encrypted; project_env_layers decrypts it.
+    for _, values in project_env_layers(root / ".phlo", strip_quotes=True):
+        env.update(values)
     if include_os:
         env.update(os.environ)
     return env

@@ -102,6 +102,11 @@ from phlo_dlt.evidence import (
     staged_object_inventory,
     table_state,
 )
+from phlo_dlt.schema_change import (
+    apply_schema_change_policy,
+    contract_violation,
+    schema_change_error,
+)
 from phlo_dlt.pandera_checks import (
     PanderaContractEvaluation,
     PanderaContractValidationError,
@@ -719,12 +724,29 @@ class DltIngester(BaseIngester):
                     emitter, attempt, event_context, source_identity, project_error
                 )
 
-            staged = extract_to_parquet(
-                dlt_source=dlt_source,
-                pipeline_name=pipeline_name,
-                log=self.logger,
-                allow_empty=self.interval_column is not None,
+            mode = self.table_config.on_schema_change
+            dlt_source = apply_schema_change_policy(
+                dlt_source,
+                mode=mode,
+                table_store=self.table_store,
+                table_name=self.table_config.full_table_name,
+                ref=branch_name,
+                resource_name=self.table_config.table_name,
             )
+            try:
+                staged = extract_to_parquet(
+                    dlt_source=dlt_source,
+                    pipeline_name=pipeline_name,
+                    log=self.logger,
+                    allow_empty=self.interval_column is not None,
+                )
+            except Exception as staging_exc:
+                violation = contract_violation(staging_exc) if mode else None
+                if violation is None or mode is None:
+                    raise
+                raise schema_change_error(
+                    violation, table_name=self.table_config.full_table_name, mode=mode
+                ) from staging_exc
             parquet_paths = staged.parquet_paths
             dlt_elapsed = staged.elapsed_seconds
 

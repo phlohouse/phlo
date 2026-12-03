@@ -343,7 +343,9 @@ print(json.dumps(container_backend._compose_base_cmd(
         or not all(isinstance(token, str) for token in command)
     ):
         raise RuntimeError("Invalid installed Compose command")
-    return command
+    # The project's secrets are encrypted; the installed CLI decrypts them into
+    # Compose's environment, as `phlo services start` does.
+    return [str(executable(environment, "phlo")), "secrets", "exec", "--", *command]
 
 
 def select_buildable_services(

@@ -15,7 +15,7 @@ This package provides three services:
 
 ## Development
 
-`phlo services init` sets all three up in a development stack. Open
+`phlo services init --auth` sets all three up in a development stack. Open
 Observatory on `http://localhost:3001` and sign in as `admin@phlo.localhost`
 with the password in `PHLO_SIGN_IN_PASSWORD` in `.phlo/secrets/.env`.
 
@@ -32,7 +32,7 @@ env:
   OAUTH2_PROXY_CLIENT_ID: your-client-id
 ```
 
-Replace the generated `OAUTH2_PROXY_CLIENT_SECRET` in `.phlo/secrets/.env` with
+Replace the generated `OAUTH2_PROXY_CLIENT_SECRET` (`phlo secrets set OAUTH2_PROXY_CLIENT_SECRET`) with
 your identity provider's client secret. Regenerating the stack keeps it.
 
 See `docs/guides/secure-the-stack.md` for the full walkthrough, including the

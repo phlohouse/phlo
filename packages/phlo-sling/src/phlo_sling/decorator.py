@@ -301,8 +301,13 @@ def phlo_sling_replication(
     owner: str | None = None,
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
+    on_schema_change: str | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
+
+    ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
+    Sling evolves target schemas itself and Phlo cannot enforce freeze or discard
+    semantics on it. Raises: PhloConfigError when it is set.
 
     The decorated function receives a ``RuntimeContext`` and may return a
     dict of Sling overrides such as a dynamically resolved ``src_stream`` or
@@ -324,6 +329,14 @@ def phlo_sling_replication(
                 return {"where": f"updated_at >= '{context.partition_key}'"}
 
     """
+    if on_schema_change is not None:
+        raise PhloConfigError(
+            message=f"phlo-sling cannot enforce on_schema_change={on_schema_change!r}",
+            suggestions=[
+                "Remove on_schema_change; Sling manages the target schema itself",
+                "Use @phlo.ingest.dlt, which supports on_schema_change",
+            ],
+        )
     repl_config = _build_replication_config(
         stream_name=stream_name,
         table_name=table_name,

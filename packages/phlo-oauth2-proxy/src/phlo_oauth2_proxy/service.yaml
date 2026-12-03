@@ -64,10 +64,10 @@ env_vars:
   OAUTH2_PROXY_CLIENT_ID:
     description: OAuth2 client ID from your identity provider
   OAUTH2_PROXY_CLIENT_SECRET:
-    description: OAuth2 client secret; generated for the local sign-in, replace it with your identity provider's when you use one
+    description: OAuth2 client secret; generated for the local sign-in, replace it with your identity provider's (phlo secrets set OAUTH2_PROXY_CLIENT_SECRET) when you use one
     secret: true
   OAUTH2_PROXY_COOKIE_SECRET:
-    description: Base64url-encoded 32-byte key for cookie encryption (generated in .phlo/secrets/.env)
+    description: Base64url-encoded 32-byte key for cookie encryption (generated with the project's secrets)
     secret: true
   OAUTH2_PROXY_COOKIE_SECURE:
     default: "false"
