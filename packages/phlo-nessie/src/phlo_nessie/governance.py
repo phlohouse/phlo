@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.interfaces import AccessPolicy
+from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -83,7 +84,9 @@ def _default_live_check() -> bool:
     port = os.environ.get("NESSIE_PORT", "10003")
     try:
         with urllib.request.urlopen(
-            f"http://localhost:{port}/api/v1/config", timeout=3
+            f"{http_scheme()}://localhost:{port}/api/v1/config",
+            timeout=3,
+            context=ssl_context(),
         ) as response:
             return response.status == 200
     except Exception:

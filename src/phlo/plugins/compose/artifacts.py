@@ -3,6 +3,7 @@
 from pathlib import Path, PureWindowsPath
 
 _PRIVATE_NAMES = {
+    "certs",
     "overrides",
     "secrets",
     "volumes",

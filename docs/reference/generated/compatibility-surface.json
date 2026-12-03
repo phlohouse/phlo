@@ -5603,6 +5603,21 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "tls",
+          "nargs": 1,
+          "options": [
+            "--tls"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": "Sentinel.UNSET",
           "envvar": null,
           "is_flag": false,

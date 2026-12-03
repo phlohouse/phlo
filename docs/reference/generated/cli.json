@@ -8245,6 +8245,22 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "help": "Serve PostgreSQL, MinIO, Nessie and Trino over TLS with a generated local CA (.phlo/certs) and record `tls: {enabled: true}` in phlo.yaml. With --force, leaf certificates are reissued; the CA is kept.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "tls",
+          "nargs": 1,
+          "options": [
+            "--tls"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Enable optional profile services (e.g., --profile observability --profile api)",

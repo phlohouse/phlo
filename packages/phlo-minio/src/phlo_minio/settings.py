@@ -32,6 +32,7 @@ from pydantic import Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
+from phlo.config.tls import ca_file, http_scheme
 
 
 class MinioSettings(BaseConfig):
@@ -89,6 +90,16 @@ class MinioSettings(BaseConfig):
         )
         object.__setattr__(self, "minio_host", host)
         object.__setattr__(self, "minio_api_port", port)
+        object.__setattr__(self, "_scheme", http_scheme())
+        object.__setattr__(self, "_ca_file", ca_file())
+
+    def minio_url(self) -> str:
+        """Return the MinIO API URL; ``https`` when the project runs with internal TLS."""
+        return f"{getattr(self, '_scheme', 'http')}://{self.minio_endpoint()}"
+
+    def minio_ca_bundle(self) -> str | None:
+        """Return the CA file that verifies MinIO when internal TLS is on, else ``None``."""
+        return getattr(self, "_ca_file", None)
 
     def minio_endpoint(self) -> str:
         """Return the MinIO API endpoint as host:port string.

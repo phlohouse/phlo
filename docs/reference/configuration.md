@@ -28,12 +28,19 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `services` | `dict[str, ServiceOverride]` | `{}` | Per-service overrides. |
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
 | `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
+| `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 
 ### NotebooksConfig
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `kernel_network` | `Literal["sealed", "lakehouse", "open"]` | `"sealed"` | Network access for notebook kernel code: none, the stack's own services, or normal container access. See [Use notebooks](../guides/use-notebooks.md#choose-what-kernels-can-reach). |
+
+### TlsConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | `bool` | `false` | Generate a local CA and per-service certificates in `.phlo/certs` and serve PostgreSQL, MinIO, Nessie and Trino over TLS with the stack's clients verifying them. `phlo services init --tls` sets it. See [Secure the stack](../guides/secure-the-stack.md#encrypt-traffic-inside-the-stack). |
 
 ### InfrastructureConfig
 
