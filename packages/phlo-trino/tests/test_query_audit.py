@@ -42,7 +42,9 @@ def test_block_is_off_unless_set() -> None:
     assert parse_audit_log(_config(False)) is None
     assert parse_audit_log(_config(True)) is not None
     assert parse_audit_log(_config({})) is not None
-    assert parse_audit_log(_config({"retention_days": 30})).retention_days == 30  # type: ignore[union-attr]
+    block = parse_audit_log(_config({"retention_days": 30}))
+    assert block is not None
+    assert block.retention_days == 30
 
 
 @pytest.mark.parametrize(

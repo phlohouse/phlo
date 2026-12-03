@@ -150,10 +150,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self._reply(200 if urlparse(self.path).path == "/healthz" else 404, b"ok")
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         url = urlparse(self.path)
         engine = (parse_qs(url.query).get("engine") or ["trino"])[0]
         length = int(self.headers.get("Content-Length") or 0)
@@ -174,7 +174,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._reply(204)
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format, *args):
+        # Per-request access lines would drown the useful log; keep it quiet.
         return
 
 
