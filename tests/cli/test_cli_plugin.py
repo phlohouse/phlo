@@ -1291,7 +1291,7 @@ def test_plugin_install(monkeypatch):
 
     assert result.exit_code == 0, result.output
     assert calls == [(["phlo-plugin-registry==9.9.9"], True)]
-    assert "--allow-unreleased: installing the requested version" in result.output
+    assert result.output.count("--allow-unreleased: installing the requested version") == 1
 
 
 def test_plugin_update(monkeypatch):

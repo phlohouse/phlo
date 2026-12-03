@@ -70,6 +70,7 @@ def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
         if not output_json:
             console.print(f"Installing {display_name}...")
         warnings = []
+        notice = ""
         if allow_unreleased:
             notice = (
                 "--allow-unreleased: installing the requested version, which may not be the one "
@@ -117,7 +118,8 @@ def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
 
         console.print(f"[green]✓ Installed {display_name}[/green]")
         for warning in warnings:
-            console.print(f"[yellow]{warning}[/yellow]")
+            if warning != notice:  # already printed before the install
+                console.print(f"[yellow]{warning}[/yellow]")
     except Exception as e:
         logger.exception("plugin_install_failed", plugin_name=plugin_name)
         console.print(f"[red]Error installing plugin: {e}[/red]")
