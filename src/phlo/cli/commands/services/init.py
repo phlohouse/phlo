@@ -337,7 +337,7 @@ def init_cmd(
         discovery, all_services, existing_config, user_overrides, env_overrides, profiles
     )
     _record_profile_services(config_file, selection_plan, profiles)
-    env_overrides = apply_notebook_defaults(services_to_install, env_overrides)
+    env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
         services_to_install, env_overrides, existing_config.get("environments")
