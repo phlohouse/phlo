@@ -34,6 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import sleep as _sleep
+from typing import Any
 
 # The candidate-mode modules live beside this script; running as a script puts
 # this directory on sys.path already, but importlib-based test loads do not.
@@ -687,10 +688,11 @@ def local_access_token() -> str | None:
     The password grant needs the generated password and client secret, read
     from the project's private secrets file; neither is ever printed.
     """
-    config = SIGN_IN.get("config")
+    # The script also runs as __main__, whose RunConfig is a different class
+    # from the imported module's, so the stored config is not type-checked.
+    config: Any = SIGN_IN.get("config")
     if config is None:
         return None
-    assert isinstance(config, RunConfig)
     cached = SIGN_IN.get("token")
     if isinstance(cached, tuple) and cached[1] > time.monotonic():
         return cached[0]
