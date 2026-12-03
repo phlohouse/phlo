@@ -438,3 +438,13 @@ secret_env:
         PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
         PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
         PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the API trusts the stack CA and reaches Trino, Nessie and PostgreSQL over TLS.
+# Its own listener stays plain HTTP.
+tls:
+    client: true
+    compose:
+        environment:
+            TRINO_URL: ${TRINO_URL:-https://trino:8080}
+            NESSIE_URL: ${NESSIE_URL:-https://nessie:19120/api/v2}

@@ -35,6 +35,8 @@ def volumes_to_copy(stack: ComposeStack) -> dict[str, str]:
     skip = {
         mount.source for mount in (postgres.mounts if postgres else ()) if mount.type == "volume"
     }
+    # Regenerated from .phlo/certs by phlo-tls-setup; it holds private keys.
+    skip.add("phlo-tls")
     used = {
         mount.source
         for service in model.services.values()

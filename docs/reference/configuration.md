@@ -29,6 +29,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
 | `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
 | `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
+| `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 
 ### NotebooksConfig
 
@@ -54,6 +55,12 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `object_lock` | `{mode, days} \| None` | `None` | Retention on every object and, for a bucket Phlo creates, its default retention: `mode` is `governance` (default) or `compliance`, `days` is 1 to 36500. |
 
 Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and `BACKUP_REMOTE_SECRET_KEY` (or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`) in the environment or `.phlo/secrets/.env`, or point `BACKUP_REMOTE_ACCESS_KEY_FILE` and `BACKUP_REMOTE_SECRET_KEY_FILE` at files that hold them.
+
+### TlsConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | `bool` | `false` | Generate a local CA and per-service certificates in `.phlo/certs` and serve PostgreSQL, MinIO, Nessie and Trino over TLS with the stack's clients verifying them. `phlo services init --tls` sets it. See [Secure the stack](../guides/secure-the-stack.md#encrypt-traffic-inside-the-stack). |
 
 ### InfrastructureConfig
 
@@ -225,6 +232,9 @@ trino:
       pipelines: {soft_memory_limit: 70%, hard_concurrency_limit: 4}
       interactive: {soft_memory_limit: 30%, hard_concurrency_limit: 2, max_queued: 20}
     pipeline_users: [phlo-dagster, dagster]   # optional; this is the default
+    preview:                         # optional: the read-only preview Trino (see below)
+      query_max_run_time: 60s
+      query_max_memory: 512MB
 ```
 
 | Key | Meaning |
@@ -237,7 +247,8 @@ trino:
 
 With `resource_groups`, Phlo writes `trino/resource-groups.properties` and `trino/resource-groups.json` (Trino's file-based resource group manager) next to `config.properties`. Sessions whose Trino user is in `pipeline_users` run in `global.pipelines`: Dagster connects as `phlo-dagster`, and the Python resource and generated dbt profiles default to `dagster`, so both names are listed. Every other session runs in `global.interactive`: the Observatory API's own Trino connection (`phlo-api`), Superset and the Trino CLI. If you configure only one group, the other traffic runs in an unlimited `global.default` group. Remove the key and run `phlo services init` again to delete the generated group files.
 
-Observatory's Query page and notebook SQL cells do not use this Trino. They run on the separate read-only `trino-preview` server, which keeps its own fixed run-time, memory and concurrency limits, and guardrails do not change it.
+Observatory's Query page and notebook SQL cells do not use this Trino. They run on the separate read-only `trino-preview` server, which keeps its own run-time (`20s`), scan, memory and concurrency limits. The top-level limits above do not change it. To change its limits, set `preview.query_max_run_time` (a Trino duration, replacing the `20s` default) and/or `preview.query_max_memory` (adds `query.max-memory`) in the same block. Without a `preview` key its configuration is exactly the bundled one. Cells run longer than the limit fail with `EXCEEDED_TIME_LIMIT`, so raise it together with the notebook cell timeout when you need longer notebook queries.
+
 
 Invalid values stop `phlo services init` with the key and the reason, for example ``trino.guardrails.query_max_run_time: '30 minutes' is not a Trino duration``. Replacing `trino/config.properties` through `services.trino.files` replaces the generated limits too, and Phlo logs a warning. `phlo doctor --security` reports `trino.query_guardrails` at `info` level while the block is missing.
 

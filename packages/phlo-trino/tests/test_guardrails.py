@@ -198,3 +198,50 @@ def test_guardrails_plan_writes_and_later_removes_group_files(tmp_path: Path) ->
 def test_invalid_block_fails_the_plan(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="query_max_run_time"):
         _trino_plan(tmp_path, _block(query_max_run_time="soon"))
+
+
+PREVIEW_BUNDLED = (
+    files("phlo_trino").joinpath("preview/config.properties.template").read_text(encoding="utf-8")
+)
+
+
+def test_preview_defaults_are_untouched() -> None:
+    from phlo_trino.guardrails import generate_preview_files
+
+    assert generate_preview_files({}) == {}
+    assert generate_preview_files(_block(query_max_run_time="30m")) == {}
+
+
+def test_preview_overrides_replace_the_run_time_and_add_memory() -> None:
+    from phlo_trino.guardrails import generate_preview_files
+
+    (rendered,) = generate_preview_files(
+        _block(preview={"query_max_run_time": "60s", "query_max_memory": "512MB"})
+    ).values()
+    assert "query.max-run-time=60s\n" in rendered
+    assert "query.max-run-time=20s" not in rendered
+    assert rendered.endswith("query.max-memory=512MB\n")
+    assert rendered.replace("60s", "20s").startswith(PREVIEW_BUNDLED.rstrip("\n"))
+
+
+def test_preview_values_are_validated() -> None:
+    from phlo_trino.guardrails import generate_preview_files
+
+    with pytest.raises(ValueError, match="trino.guardrails.preview.query_max_run_time"):
+        generate_preview_files(_block(preview={"query_max_run_time": "fast"}))
+    with pytest.raises(ValueError, match="trino.guardrails.preview.query_max_runtime"):
+        generate_preview_files(_block(preview={"query_max_runtime": "1m"}))
+
+
+def test_preview_plan_writes_the_override_only_when_set(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        yaml.safe_dump(_block(preview={"query_max_run_time": "45s"})), encoding="utf-8"
+    )
+    service = ServiceDiscovery().discover()["trino-preview"]
+    plan = prepare_service_files([service], tmp_path / ".phlo")
+    content = plan.files["trino-preview/config.properties.template"][1]
+    assert content is not None and b"query.max-run-time=45s" in content
+
+    (tmp_path / "phlo.yaml").write_text("name: p\n", encoding="utf-8")
+    plan = prepare_service_files([service], tmp_path / ".phlo")
+    assert all(content is None for _, content in plan.files.values())

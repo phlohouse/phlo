@@ -146,6 +146,9 @@ class ServiceDefinition:
     # Container ports of web UIs and APIs that the sign-in gateway publishes
     # instead of the service itself; see phlo.plugins.compose.gateway.
     sign_in: list[int] = field(default_factory=list)
+    # Overlay applied only when the project turns on internal TLS
+    # (phlo.plugins.compose.tls); absent means the service has nothing to change.
+    tls: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -216,6 +219,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -248,6 +252,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),

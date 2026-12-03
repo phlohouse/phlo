@@ -465,6 +465,7 @@ def phlo_kafka_consumer(
             "kafka_topic": topic_pattern,
             "kafka_group": config.resolved_group_id(),
             "destination_table": destination_table,
+            "output_tables": [destination_table],
             "unique_key": normalized_key,
             "schema": config.schema,
             "schema_policy": schema_policy,
