@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Added
+- phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
+
 ## [phlo 0.17.0 + 38 packages] - 2026-09-22
 
 ## [phlo 0.19.0 + 39 packages] - 2026-11-15
