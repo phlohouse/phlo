@@ -23,6 +23,11 @@ and replaces every ``{{role.key}}`` placeholder in the consumer's compose
 block, configs, secrets, secret_env and env_vars defaults. Consumers never name the provider, so
 swapping MinIO for RustFS is enabling one service and disabling the other.
 
+The ``tls`` overlay is filled the same way, but a key the provider does not
+declare (for example ``tls_endpoint`` on a provider without TLS support) stays
+a placeholder. It only fails when the project turns internal TLS on: the overlay
+then moves it into the compose block, where rendering requires every value.
+
 Selecting two providers of one role is ambiguous and fails; so does a role
 with no provider, or a placeholder for a role the service does not require.
 """
@@ -124,6 +129,10 @@ class RoleBinder:
         def substitute(value: Any) -> Any:
             return _transform_strings(value, lambda text: _PLACEHOLDER.sub(fill, text))
 
+        def fill_if_declared(match: re.Match[str]) -> str:
+            role, key = match.groups()
+            return values[role].get(key, match.group(0))
+
         return replace(
             service,
             depends_on=depends_on,
@@ -132,6 +141,9 @@ class RoleBinder:
             secrets=substitute(service.secrets),
             secret_env=substitute(service.secret_env),
             env_vars=substitute(service.env_vars),
+            tls=_transform_strings(
+                service.tls, lambda text: _PLACEHOLDER.sub(fill_if_declared, text)
+            ),
         )
 
 
@@ -165,6 +177,7 @@ def _reject_placeholders(service: ServiceDefinition, allowed: set[str]) -> None:
         service.secrets,
         service.secret_env,
         service.env_vars,
+        service.tls,
     ):
         _transform_strings(block, collect)
     undeclared = sorted(found - allowed)

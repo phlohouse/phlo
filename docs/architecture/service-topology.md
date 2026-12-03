@@ -73,6 +73,11 @@ defaults. Generated Compose therefore contains only concrete names. Several
 enabled providers of one role with no default among them, a role with no provider, or a placeholder for a role the
 service does not require all fail generation with a message naming the fix.
 
+The internal TLS overlay (`tls:`) reads role values the same way, for example
+`S3_ENDPOINT: "{{object_store.tls_endpoint}}"`. A provider that serves TLS
+declares `tls_endpoint`; one that does not (RustFS today) leaves it out, which
+only fails generation when the project turns TLS on.
+
 Files copied verbatim, such as Trino catalog properties, read role values from
 the container environment instead (`s3.endpoint=${ENV:S3_ENDPOINT}`).
 

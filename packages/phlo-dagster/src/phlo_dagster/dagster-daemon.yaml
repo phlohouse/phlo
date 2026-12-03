@@ -90,6 +90,6 @@ tls:
   client: true
   compose:
     environment:
-      AWS_S3_ENDPOINT: https://minio:9000
+      AWS_S3_ENDPOINT: "{{object_store.tls_endpoint}}"
       AWS_S3_USE_SSL: "true"
-      ICEBERG_S3_ENDPOINT: https://minio:9000
+      ICEBERG_S3_ENDPOINT: "{{object_store.tls_endpoint}}"
