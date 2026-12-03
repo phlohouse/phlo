@@ -78,15 +78,19 @@ def _expand_selected_services(
     *,
     additional_services: list[ServiceDefinition] | None = None,
     excluded: Iterable[str] = (),
+    project_config: dict | None = None,
 ) -> list[ServiceDefinition]:
     """Expand selected services with declared dependencies and setup companions."""
     if not additional_services:
-        return expand_service_dependencies(discovery, services, excluded=excluded)
+        return expand_service_dependencies(
+            discovery, services, excluded=excluded, project_config=project_config
+        )
     return expand_service_dependencies(
         discovery,
         services,
         additional_services=additional_services,
         excluded=excluded,
+        project_config=project_config,
     )
 
 
@@ -994,6 +998,7 @@ def _select_initial_services(
         list(deduped_services.values()),
         additional_services=inline_services,
         excluded=selection_plan.disabled_names,
+        project_config=existing_config,
     )
     if any(service.name == "phlo-observer" for service in services_to_install):
         # Also when the observer is enabled in phlo.yaml rather than by profile.
