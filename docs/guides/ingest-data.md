@@ -157,6 +157,29 @@ For a rejected conflict, inspect the failed operation's `rows_conflicting` count
 
 Before changing identity or payload policy, stop all writers and perform a validated migration. Nonempty tables without a history policy cannot be adopted automatically. See the [history-mode reference](../reference/python-api.md#immutable-history-mode) for the concurrency guarantee, counts, and migration requirements.
 
+### Decide what happens when the source schema changes
+
+Set `on_schema_change` on `@phlo.ingest.dlt` when you want to choose, per source, how a changed upstream schema is handled. The table is defined by the first load; later loads are compared with it.
+
+```python
+@phlo.ingest.dlt(
+    table_name="watering",
+    unique_key="event_id",
+    group="raw",
+    validation_schema=Watering,
+    on_schema_change="freeze",
+)
+def watering(partition_date: str):
+    ...
+```
+
+- `evolve` adds new columns as nullable columns. Earlier rows read null.
+- `freeze` fails the run, naming the new column, before anything is written. The table and its snapshot stay as they were.
+- `discard_columns` drops the values of unknown columns and loads the rest.
+- `discard_rows` drops rows that carry unknown columns and loads the rest.
+
+Type changes follow the same choice but are never migrated. A new column that appears in a frozen source needs your decision: switch the policy to `evolve` or `discard_columns`, or change the source back, then re-run the partition. Omit `on_schema_change` to keep today's behaviour, the `schema_policy` described next, whose default is strict. The two cannot be combined; see the [reference](../reference/python-api.md#source-schema-change-policy) for how they relate and what Sling and Airbyte do (they refuse the argument).
+
 ### Choose a schema policy
 
 Iceberg writes now default to `schema_policy="strict"`. Extra source columns fail the batch instead of disappearing with a warning. This is an intentional compatibility change.

@@ -56,6 +56,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_dlt.registry import TableConfig
+from phlo_dlt.schema_change import contract_violation
 
 logger = get_logger(__name__)
 DLT_TABLE_STORE_SUPPORT = CapabilitySupport(supports_refs=True)
@@ -491,6 +492,18 @@ def extract_to_parquet(
     return stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
 
 
+def _run_pipeline(pipeline: Any, dlt_source: Any) -> LoadInfo:
+    """Run the staging pipeline, clearing a package that a schema contract rejected."""
+    try:
+        return pipeline.run(dlt_source, loader_file_format="parquet")
+    except Exception as exc:
+        if contract_violation(exc) is not None:
+            # A rejected package would otherwise be retried, and the next
+            # run's new data ignored, until someone cleared the pipeline.
+            pipeline.drop_pending_packages(with_partial_loads=True)
+        raise
+
+
 def stage_to_parquet(
     log: Any,
     pipeline: Any,
@@ -534,7 +547,7 @@ def stage_to_parquet(
             dlt_run.set_correlation(
                 invocation_id=f"{getattr(pipeline, 'pipeline_name', 'dlt')}-{ulid.ULID()}"
             )
-            load_info: LoadInfo = pipeline.run(dlt_source, loader_file_format="parquet")
+            load_info = _run_pipeline(pipeline, dlt_source)
             if load_info is None:
                 logger.error(
                     "dlt_stage_to_parquet_missing_load_info",

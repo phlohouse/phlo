@@ -59,6 +59,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `merge_strategy` | `Literal["append", "merge", "history"]` | `"merge"` | Append rows, upsert on `unique_key`, or insert immutable versions. |
 | `merge_config` | `dict[str, Any] \| None` | `None` | Merge overrides or required [history policy](#immutable-history-mode). |
 | `schema_policy` | `Literal["strict", "additive", "drop_extra"]` | `"strict"` | Schema handling for opted-in table stores. See [Iceberg write schema policies](#iceberg-write-schema-policies). |
+| `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |
 | `add_metadata_columns` | `bool` | `True` | Add Phlo metadata columns. |
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
@@ -130,6 +131,27 @@ Additive schema updates and data changes publish in the same transaction. Existi
 Table stores opt in by advertising `TableStoreSupport.schema_policies` and satisfying the optional `phlo.capabilities.SchemaPolicyTableStore` contract. Iceberg advertises all three policies. The mandatory legacy `TableStore` contract is unchanged. Every supported policy-aware write must accept `schema_policy`; ingestion callers check the selected method signatures before any write, because runtime protocol checks validate attributes rather than signatures. DLT passes unprojected Parquet to opted-in stores so they can detect drift. Providers without this opt-in retain their existing default behaviour and reject explicit alternatives to that default.
 
 Data migration specs expose `destination.schema_policy`, defaulting to `strict`. The executor forwards the selected policy for append, merge, and overwrite, including the append calls for later overwrite chunks. Column mapping preserves unmapped columns; use `drop_extra` for intentional projection rather than assuming mapping drops fields. Overwrite validates both replacement and subsequent append policy contracts before the first chunk is written.
+
+### Source schema-change policy
+
+`on_schema_change` on `phlo.ingest.dlt` chooses, per source, what happens when upstream data stops matching the existing table. It wraps DLT's `schema_contract` (`columns` and `data_type`) and does not reimplement it. DLT runs every partition in a fresh pipeline that remembers no earlier load, so Phlo first copies the destination table's columns into the source's DLT schema, then applies the contract to each selected resource. The first load of a table, or a table that does not exist yet, is not constrained: the source defines it.
+
+| Value | New columns | Changed types | DLT contract | Store `schema_policy` |
+| --- | --- | --- | --- | --- |
+| `evolve` | Added as nullable columns. | Not migrated. DLT's variant column is added as a new column. | DLT default. | `additive` |
+| `freeze` | The run fails before anything is written. | The run fails before anything is written. | `freeze` | `strict` |
+| `discard_columns` | Values dropped, the rest loads. | Offending values dropped. | `discard_value` | `drop_extra` |
+| `discard_rows` | Rows carrying them are dropped, the rest loads. | Offending rows dropped. | `discard_row` | `strict` |
+
+A `freeze` failure raises `SchemaChangeError` naming the table and the offending column, and states that nothing was written. DLT stops at the first violation, so fix or accept one column and re-run to meet the next. The rejected DLT package is dropped, so a corrected re-run of the same partition loads normally. Type changes are never migrated by any value; use an [explicit schema migration](../guides/manage-catalog-branches-and-migrations.md).
+
+`on_schema_change` and `schema_policy` are two layers of one decision. With `on_schema_change` set, the store policy is derived from the table above, so the layers cannot disagree. Combining it with a non-default `schema_policy` raises `PhloConfigError`. Omitted, nothing changes: `schema_policy` alone applies and its default is still `strict`. Note that `evolve` is therefore opt-in, not the default.
+
+The ingestion function must return a `@dlt.resource`, a `@dlt.source` or a generator. A resource whose table name is computed per item cannot be enforced and raises `PhloConfigError`. `freeze`, `discard_columns` and `discard_rows` need a table store that can report its columns through the optional `phlo.capabilities.TableSchemaObserver` contract (`observe_table_schema`); Iceberg implements it, and a store without it raises `PhloConfigError` before extraction. Columns that DLT and Phlo add themselves (`_dlt_*`, `_phlo_*`) are outside the contract. The asset records the choice in its `on_schema_change` metadata.
+
+Relationship to schema contracts and migrations: `on_schema_change` governs only drift the source introduces during an ingestion run. The schema registry (`phlo contracts`) records snapshots, and the schema-migration planner classifies and applies deliberate changes. Neither is read or written by an ingestion run, so they cannot contradict it. Use a migration to make a change on purpose, then keep `freeze` to guard against surprises.
+
+`phlo.ingest.sling` and the Airbyte connection decorator accept `on_schema_change` only to refuse it: those engines own target schema handling, so Phlo cannot enforce any value and raises `PhloConfigError` rather than ignoring it. Kafka consumers keep their own `schema_policy`.
 
 Kafka consumer assets already expose `schema_policy`, defaulting to `additive`. Their direct table-store stager now forwards it to opted-in stores. Additive writes add new nullable fields only; an audit-compatible type widening does not authorise migration of an existing field. Invalid batches fail without committing their source offsets. Non-opted-in stores keep Kafka's existing default calls; explicit non-default policies are rejected. This forwarding applies to the table-store path, not the separate snapshot-promotion catalog API.
 

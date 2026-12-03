@@ -58,6 +58,15 @@ class TableStateObserver(Protocol):
 
 
 @runtime_checkable
+class TableSchemaObserver(Protocol):
+    """Optional capability to read a table's current columns as an Arrow schema."""
+
+    def observe_table_schema(self, *, table_name: str, override_ref: str | None = None) -> Any:
+        """Return the table's ``pyarrow.Schema`` on the ref, or ``None`` when it is absent."""
+        ...
+
+
+@runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
 
