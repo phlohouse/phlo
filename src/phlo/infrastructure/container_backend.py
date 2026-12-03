@@ -30,8 +30,11 @@ from phlo.config.project_secrets import (
     render_dotenv,
     secrets_form,
 )
+from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
 from phlo.security.mode import requires_http_authorization
+
+logger = get_logger(__name__)
 
 BackendName = Literal["docker", "podman", "auto"]
 
@@ -120,10 +123,21 @@ class ContainerBackend(Protocol):
         """Return command tokens for executing a process inside a running container."""
 
 
+ALLOW_COMPOSE_LAYERS_ENV = "PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS"
+_TRUTHY = {"1", "true", "yes", "on"}
+_layers_warned = False
+
+
 def validate_development_compose_layers(phlo_dir: Path) -> None:
-    """Reject shared layers until production checks inspect effective Compose."""
-    # Existing production checks inspect the generated base, not merged layers.
-    # Check every source conservatively so local overrides cannot downgrade it.
+    """Refuse shared layers in production unless the user explicitly allows them.
+
+    Existing production checks inspect the generated base, not merged layers,
+    so by default every source is checked conservatively and a layer is
+    refused. ``PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true`` (environment,
+    phlo.yaml ``env:`` or the env files; ``phlo services start
+    --allow-compose-layers`` sets it for one run) is the explicit opt-out: the
+    layers are used and a warning says production checks do not see them.
+    """
     sources = [
         *(values for _, values in project_env_layers(phlo_dir, strip_quotes=True)),
         os.environ,
@@ -133,15 +147,31 @@ def validate_development_compose_layers(phlo_dir: Path) -> None:
         in {"prod", "production", "staging", "regulated"}
         # The removed PHLO_REGULATED_MODE still protects, so a stale value fails closed.
         or any(
-            source.get(key, "").strip().lower() in {"1", "true", "yes", "on"}
+            source.get(key, "").strip().lower() in _TRUTHY
             for key in ("PHLO_REGULATED", "PHLO_REGULATED_MODE")
         )
         for source in sources
     )
-    if protected:
+    if not protected:
+        return
+    allowed = any(
+        source.get(ALLOW_COMPOSE_LAYERS_ENV, "").strip().lower() in _TRUTHY for source in sources
+    )
+    if not allowed:
         raise click.ClickException(
             "Compose override layers are supported only for development. "
-            "Remove the layers and use phlo.yaml for production configuration."
+            "Remove the layers and use phlo.yaml for production configuration, or pass "
+            f"--allow-compose-layers ({ALLOW_COMPOSE_LAYERS_ENV}=true) to use them anyway."
+        )
+    global _layers_warned
+    if not _layers_warned:
+        _layers_warned = True
+        logger.warning("production_compose_layers_allowed", phlo_dir=str(phlo_dir))
+        click.echo(
+            f"WARNING: using Compose override layers in a protected environment "
+            f"({ALLOW_COMPOSE_LAYERS_ENV} is set). Production readiness checks inspect only "
+            "the generated base, so they do not see what the layers change.",
+            err=True,
         )
 
 
