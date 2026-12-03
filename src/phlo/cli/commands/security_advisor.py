@@ -197,7 +197,7 @@ def _check_plaintext_secrets(ctx: AdvisorContext) -> AdvisorCheck:
     return finding(
         check_id,
         AdvisorState.INFO,
-        f"Secrets are stored as plaintext in {relative} (mode 0600, ignored by Git).",
+        f"Secrets are stored as plaintext in {relative} (see secrets.file_permissions for its mode).",
         fix,
     )
 

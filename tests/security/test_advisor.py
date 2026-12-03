@@ -406,3 +406,12 @@ def test_installed_provider_packages_contribute_checks(
     ):
         assert results[check_id].source == source
         assert results[check_id].state is AdvisorState.INFO
+
+
+def test_plaintext_secrets_message_does_not_claim_a_file_mode(tmp_path: Path) -> None:
+    _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]}, mode=0o640)
+
+    results = _by_id(advisor.run_advisor(tmp_path))
+
+    assert "0600" not in results["secrets.plaintext_at_rest"].message
+    assert results["secrets.file_permissions"].details == {"mode": "0640"}
