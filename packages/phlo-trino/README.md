@@ -46,6 +46,14 @@ Optional and off by default. A `trino.guardrails` block in `phlo.yaml` sets
 file-based resource groups, then `phlo services init` renders them. See
 [Trino query guardrails](../../docs/reference/configuration.md#trino-query-guardrails).
 
+## Column masks and row filters
+
+Optional and off by default. Trino declares the `access_policy_enforcer`
+capability: the engine-agnostic top-level `access_policies` key in `phlo.yaml`
+is rendered as Trino's file-based access control and merged into the preview
+Trino. See
+[Column masks and row filters](../../docs/reference/configuration.md#column-masks-and-row-filters-access_policies).
+
 ## Auto-Configuration
 
 This package is **fully auto-configured**:

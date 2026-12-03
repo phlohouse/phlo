@@ -241,6 +241,43 @@ Observatory's Query page and notebook SQL cells do not use this Trino. They run 
 
 Invalid values stop `phlo services init` with the key and the reason, for example ``trino.guardrails.query_max_run_time: '30 minutes' is not a Trino duration``. Replacing `trino/config.properties` through `services.trino.files` replaces the generated limits too, and Phlo logs a warning. `phlo doctor --security` reports `trino.query_guardrails` at `info` level while the block is missing.
 
+### Column masks and row filters (`access_policies`)
+
+Every user of a query engine reads every column and row by default. To hide personal data from some users, opt in with a top-level `access_policies` list and run `phlo services init`. Without the key nothing is generated and the engine behaves as before. The policy is engine-agnostic: any installed engine that declares the `access_policy_enforcer` capability enforces it. `phlo-trino` does, for both the main Trino and the read-only preview Trino.
+
+```yaml
+access_policies:
+  - table: sales.customers          # schema.table
+    users: [analyst, bi.reader]     # these users are restricted
+    column_masks:
+      email: "'***'"
+      ssn: to_hex(sha256(to_utf8(ssn)))
+    row_filter: "region = 'EU'"
+  - table: sales.orders
+    except_users: [dagster, phlo-dagster, admin]   # everyone else is restricted
+    row_filter: "NOT is_internal"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `table` | `schema.table`. |
+| `catalog` | Optional engine catalog. Unset covers every catalog, so with Trino the branch catalog (`iceberg_dev`) and the preview catalogs of the same table are protected as well. |
+| `users` or `except_users` | Exactly one. `users` restricts the listed users; `except_users` restricts everyone not listed. |
+| `column_masks` | Column name to a SQL expression shown in its place, such as `'***'` or `to_hex(sha256(to_utf8(email)))`. It may use the table's other columns and must keep the column's type. The engine's SQL dialect applies. |
+| `row_filter` | A SQL predicate. Restricted users only see rows for which it is true. |
+
+Each entry needs `column_masks` and/or `row_filter`. Two entries that could match the same user on one table are rejected, because engines apply the first matching rule only. If `access_policies` is set and no installed component declares the `access_policy_enforcer` capability, `phlo services init` stops with an error saying so. Invalid values stop it with the key and the reason, for example ``access_policies.0.row_filter: 'region =' is not valid Trino SQL``. `phlo doctor --security` reports `data.access_policies` at `info` level while the key is missing.
+
+With Trino, Phlo renders Trino's file-based access control (`trino/access-control.properties` and `trino/access-control.json`, with `tables[].columns[].mask` and `tables[].filter`). A restricted user gets `SELECT` only on the table and none of its `$` metadata tables (`customers$files` holds raw column bounds); every other user keeps every privilege. Removing the key and running `phlo services init` deletes the generated files.
+
+Things to know:
+
+- A restricted user cannot write to the table. With Trino, pipelines connect as `phlo-dagster` and `dagster`: do not list them under `users`, and list them under `except_users`.
+- Only users are supported. Trino groups need a group provider that Phlo does not configure (a group rule would never match) and Iceberg has no SQL roles.
+- Without `TRINO_AUTH_TYPE` a Trino user name is whatever the client says, so `users` stops nobody who picks another name. Set authentication, or use `except_users`.
+- Policies apply in the query engine only. They do not cover object storage, Nessie or tools that read files directly.
+- Observatory's Query page and notebook SQL cells run on the read-only `trino-preview` server as service identities, so there every identity is restricted by every entry, whatever `users` or `except_users` says. The preview entrypoint merges the generated rules (`trino-preview/table-rules.json`) ahead of its own.
+
 ### Validation and secrets
 
 Phlo reads, merges, and validates all affected service files before replacing generated service files, Compose layers, environment files, or staged lock metadata. An invalid override reports its destination and, where a native schema is available, its field. Previously generated outputs remain intact. Individual file writes use atomic replacement, but an operating-system write failure is not a transaction across the entire generated directory. Run generation serially for a project.

@@ -15,7 +15,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from phlo.config.env import resolve_project_root
-from phlo.config.project import get_environment_targets
+from phlo.config.project import get_environment_targets, load_project_config
+from phlo_trino.access_control import merge_table_rules, preview_table_rules
 
 
 class PreviewProvisionConfig(BaseModel):
@@ -98,7 +99,9 @@ def provision_preview(config_file: Path, output: Path, project_root: Path | None
     }
     output.mkdir(mode=0o700)  # Fail if the destination already exists, including a symlink.
     try:
-        _write_bundle(output, config, ca, keystore, key_password, passwords, catalogs, mapping)
+        _write_bundle(
+            output, config, ca, keystore, key_password, passwords, catalogs, mapping, root
+        )
     except BaseException:
         shutil.rmtree(output)
         raise
@@ -113,6 +116,7 @@ def _write_bundle(
     passwords: dict[str, str],
     catalogs: dict[str, str],
     mapping: dict[str, dict[str, str]],
+    root: Path,
 ) -> None:
     package = files("phlo_trino")
 
@@ -154,6 +158,8 @@ def _write_bundle(
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],
     }
+    # Masks and row filters from trino.access_control apply to every identity here.
+    access = merge_table_rules(access, preview_table_rules(load_project_config(root)))
     write("trino/preview/access-control.json", json.dumps(access, indent=2))
     # All authenticated users on this dedicated server share the bounded group.
     groups = json.loads((package / "preview/resource-groups.json").read_text(encoding="utf-8"))

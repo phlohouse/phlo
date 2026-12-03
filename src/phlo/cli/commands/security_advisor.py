@@ -269,6 +269,36 @@ def _check_backup_remote(ctx: AdvisorContext) -> AdvisorCheck:
     return ok(check_id, f"Backups upload to backup.remote with {' and '.join(protections)}.")
 
 
+def _check_access_policies(ctx: AdvisorContext) -> AdvisorCheck:
+    from phlo.application.access_policies import check_access_policies
+    from phlo.security.access_policy import CAPABILITY, KEY
+
+    check_id = "data.access_policies"
+    try:
+        configured = check_access_policies(ctx.project)
+    except ValueError as exc:
+        return finding(
+            check_id,
+            AdvisorState.WARN,
+            f"The data access policies in phlo.yaml cannot be enforced: {exc}",
+            f"Fix the {KEY} key in phlo.yaml, then run phlo services init.",
+        )
+    if configured is None:
+        return finding(
+            check_id,
+            AdvisorState.INFO,
+            "No column masks or row filters configured: every user reads every column and "
+            "row of every table, including personal data.",
+            f"Add {KEY} (per table: users, column_masks, row_filter) to phlo.yaml with a "
+            f"query engine that declares the {CAPABILITY} capability, then run "
+            "phlo services init.",
+        )
+    return ok(
+        check_id,
+        "Column masks or row filters are configured and an installed engine enforces them.",
+    )
+
+
 def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
     check_id = "auth.local_dev_sign_in"
     authentication = ctx.project.get("authentication") or {}
@@ -350,6 +380,7 @@ CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
     _check_default_passwords,
     _check_regulated_blocked_services,
     _check_backup_remote,
+    _check_access_policies,
 )
 
 

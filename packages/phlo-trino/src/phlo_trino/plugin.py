@@ -25,7 +25,11 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from phlo.capabilities import (
+    AccessPolicyEnforcerSpec,
     BackendReadinessSpec,
     CapabilitySupport,
     ResourceSpec,
@@ -37,7 +41,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo_trino.guardrails import generate_service_files
+from phlo_trino import access_control, guardrails
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
@@ -55,6 +59,14 @@ TRINO_COMPATIBILITY_METADATA = {
 }
 
 
+def generate_trino_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
+    """Files the opt-in ``trino.guardrails`` and ``trino.access_control`` blocks render."""
+    return {
+        **guardrails.generate_service_files(project_config),
+        **access_control.generate_service_files(project_config),
+    }
+
+
 TrinoServicePlugin = service_plugin_class(
     "TrinoServicePlugin",
     name="trino",
@@ -62,7 +74,7 @@ TrinoServicePlugin = service_plugin_class(
     description="Distributed SQL query engine",
     author="Phlo Team",
     tags=["core", "query"],
-    file_generator=generate_service_files,
+    file_generator=generate_trino_files,
 )
 
 
@@ -74,6 +86,7 @@ TrinoPreviewServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["core", "query"],
     service_definition_file="preview-service.yaml",
+    file_generator=access_control.generate_preview_files,
 )
 
 
@@ -83,6 +96,16 @@ class TrinoResourceProvider(ResourceProviderPlugin):
         from phlo_trino.security_advisor import TrinoSecurityAdvisor
 
         return [SecurityAdvisorSpec(name="trino", provider=TrinoSecurityAdvisor())]
+
+    def get_access_policy_enforcers(self) -> list[AccessPolicyEnforcerSpec]:
+        """Declare that Trino enforces access policies through file-based access control."""
+        return [
+            AccessPolicyEnforcerSpec(
+                name="trino",
+                provider=access_control.TrinoAccessPolicyEnforcer(),
+                metadata={"services": ["trino", "trino-preview"]},
+            )
+        ]
 
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the trino security readiness inspector (read-only)."""
