@@ -16,11 +16,13 @@ from phlo.security.advisor import (
     ok,
 )
 
+from phlo_trino.guardrails import parse_guardrails
+
 _SOURCE = "trino"
 
 
 class TrinoSecurityAdvisor:
-    """Reports Trino sign-in and HTTPS left off."""
+    """Reports Trino sign-in, HTTPS and query guardrails left off."""
 
     def advise(self, context: AdvisorContext) -> Sequence[AdvisorCheck]:
         if "trino" not in context.services:
@@ -63,4 +65,31 @@ class TrinoSecurityAdvisor:
                     source=_SOURCE,
                 )
             )
+        results.append(_guardrails_check(context))
         return results
+
+
+def _guardrails_check(context: AdvisorContext) -> AdvisorCheck:
+    try:
+        configured = parse_guardrails(context.project)
+    except ValueError as exc:
+        return finding(
+            "trino.query_guardrails",
+            AdvisorState.WARN,
+            f"The Trino query guardrails in phlo.yaml are invalid: {exc}",
+            "Fix the trino.guardrails block in phlo.yaml, then run phlo services init.",
+            source=_SOURCE,
+        )
+    if configured is not None:
+        return ok(
+            "trino.query_guardrails", "Trino query guardrails are configured.", source=_SOURCE
+        )
+    return finding(
+        "trino.query_guardrails",
+        AdvisorState.INFO,
+        "No query guardrails configured: one runaway query can take all of Trino's time "
+        "and memory from scheduled pipelines.",
+        "Add trino.guardrails (query_max_run_time, query_max_memory, resource_groups) to "
+        "phlo.yaml, then run phlo services init.",
+        source=_SOURCE,
+    )

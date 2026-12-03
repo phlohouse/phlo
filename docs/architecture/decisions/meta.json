@@ -74,6 +74,7 @@
     "0072-versioned-metadata-schema-migrations",
     "0073-versioned-phlo-yaml-formats",
     "0074-postgres-major-and-nessie-image-upgrades",
-    "0075-notebook-kernel-network-choice"
+    "0075-notebook-kernel-network-choice",
+    "0076-provider-generated-service-files"
   ]
 }

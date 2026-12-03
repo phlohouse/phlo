@@ -39,6 +39,13 @@ group. Other catalog files and the bootstrap file keep their existing permission
 Custom files, including certificates and additional catalogs, require explicit
 runtime access permissions; the bootstrap does not change them recursively.
 
+## Query guardrails
+
+Optional and off by default. A `trino.guardrails` block in `phlo.yaml` sets
+`query.max-run-time`, `query.max-memory` and (with `resource_groups`) Trino's
+file-based resource groups, then `phlo services init` renders them. See
+[Trino query guardrails](../../docs/reference/configuration.md#trino-query-guardrails).
+
 ## Auto-Configuration
 
 This package is **fully auto-configured**:
