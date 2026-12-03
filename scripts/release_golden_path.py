@@ -49,11 +49,7 @@ import release_evidence  # noqa: E402
 # reason: Import candidate helpers after establishing the script path for importlib loads.
 import validate_support_manifest  # noqa: E402
 from golden_path_common import SHARED_LAYOUT_MARKER as SHARED_LAYOUT_MARKER  # noqa: E402
-from golden_path_common import (  # noqa: E402
-    env_destination,
-    project_env_paths,
-    read_project_env,  # noqa: E402
-)
+from golden_path_common import env_destination, project_env_paths  # noqa: E402
 from golden_path_common import read_env_file as parse_env_values  # noqa: E402
 
 PARTITION = "2025-01-15"
@@ -698,7 +694,10 @@ def local_access_token() -> str | None:
     cached = SIGN_IN.get("token")
     if isinstance(cached, tuple) and cached[1] > time.monotonic():
         return cached[0]
-    values = read_project_env(config.project_dir / ".phlo")
+    values: dict[str, str] = {}
+    for layer in project_env_paths(config.project_dir / ".phlo"):
+        if layer.is_file():
+            values.update(parse_env_values(layer))
     issuer = service_url(config, "dex", 5556, "/dex")
     body = urllib.parse.urlencode(
         {

@@ -872,7 +872,8 @@ def _assigned_roles(request: Request) -> set[str]:
 
     try:
         principal = resolve_request_principal(request, require_auth=True)
-    except Exception:  # noqa: BLE001 - an unresolved role store grants nothing.
+    # reason: an unresolved role store grants nothing, whatever the failure.
+    except Exception:  # noqa: BLE001
         logger.warning("scope_role_resolution_failed", exc_info=True)
         return set()
     return set(principal.roles) if principal is not None else set()
