@@ -507,6 +507,14 @@ def _check_http_authorization_required(context: _CheckContext) -> ProductionRead
             remediation="",
             source=source,
         )
+    opt_out = _explicit_auth_opt_out(context)
+    if opt_out:
+        return _auth_opt_out_check(
+            ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
+            opt_out,
+            "HTTP authorization enforcement cannot be verified",
+            source,
+        )
     return ProductionReadinessCheck(
         id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
         state=ProductionReadinessState.UNAVAILABLE,

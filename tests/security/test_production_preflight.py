@@ -408,10 +408,7 @@ def test_explicit_optional_authorization_opts_out_of_oidc_with_warning(
         checks = _auth_checks(tmp_path, "PHLO_AUTHORIZATION_MODE=optional\n")
     else:
         checks = _auth_checks(tmp_path, phlo_yaml="api:\n  authorization:\n    mode: optional\n")
-    for check_id in (
-        ProductionReadinessCheckId.AUTHN_PROVIDER,
-        ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
-    ):
+    for check_id in _AUTH_CHECKS:
         assert checks[check_id].state is ProductionReadinessState.PASSED
         assert "'optional'" in checks[check_id].message
         assert checks[check_id].message.startswith("WARNING:")
