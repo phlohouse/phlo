@@ -990,6 +990,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         for gateway in gateways:
             print(f"gateway {gateway}")
         return
+    if args.token_file is None:
+        parser.error("--token-file is required")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     kernel_network = parse_kernel_network(args.kernel_network)
     token = read_token(args.token_file)

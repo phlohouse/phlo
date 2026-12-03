@@ -155,3 +155,25 @@ def test_entrypoint_rejects_an_unknown_mode() -> None:
 def test_service_manifest_passes_the_mode_to_the_container() -> None:
     manifest = (HOST_FILES / "notebook-kernels.yaml").read_text(encoding="utf-8")
     assert "PHLO_NOTEBOOK_KERNEL_NETWORK: ${PHLO_NOTEBOOK_KERNEL_NETWORK:-sealed}" in manifest
+
+
+def test_main_requires_a_token_file(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        gateway.main(["--kernel-network", "sealed"])
+    assert exit_info.value.code == 2
+    assert "--token-file is required" in capsys.readouterr().err
+
+
+def test_main_rejects_an_unknown_mode_before_reading_the_token(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="Unknown PHLO_NOTEBOOK_KERNEL_NETWORK 'wide'"):
+        gateway.main(["--token-file", str(tmp_path / "missing"), "--kernel-network", "wide"])
+
+
+def test_main_prints_lakehouse_networks_without_a_token(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        Path, "read_text", lambda self, *a, **k: ROUTES if str(self) == "/proc/net/route" else ""
+    )
+    gateway.main(["--print-lakehouse-networks"])
+    assert capsys.readouterr().out.split("\n")[:2] == ["net 172.18.0.0/16", "gateway 172.18.0.1"]
