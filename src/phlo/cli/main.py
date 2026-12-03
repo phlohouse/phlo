@@ -106,6 +106,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.services.logs:logs_cmd",
         "View logs from Phlo infrastructure services.",
     ),
+    "upgrade": (
+        "phlo.cli.commands.upgrade:upgrade_group",
+        "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",
+    ),
     "workflow": ("phlo.cli.commands.workflow:workflow_group", "Manage workflows."),
     "config": ("phlo.cli.config:config", "Manage infrastructure configuration."),
     "env": ("phlo.cli.env:env", "Manage environment configuration."),
