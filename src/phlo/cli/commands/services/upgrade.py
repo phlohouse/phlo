@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 from contextlib import nullcontext
@@ -13,6 +14,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from phlo.backup.postgres import image_major
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import (
     _get_env_overrides,
@@ -179,7 +181,11 @@ def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> 
 
 
 def _candidate(
-    root: Path, production: bool, observatory_dev: bool | None = False, auth: bool = False
+    root: Path,
+    production: bool,
+    observatory_dev: bool | None = False,
+    postgres_major_by_upgrade: bool = False,
+    auth: bool = False,
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
     config = as_current_format(
@@ -237,7 +243,7 @@ def _candidate(
             deployment_profile="production" if production else "development",
         )
     )
-    migrations = _retain_storage(old, rendered)
+    migrations = _retain_storage(old, rendered, postgres_major_by_upgrade)
     # Preserve unrelated services and top-level networks/volumes verbatim.
     rendered["services"] = {**old["services"], **rendered["services"]}
     for key, value in old.items():
@@ -384,7 +390,66 @@ def parse_env_text(text: str) -> dict[str, str]:
     return values
 
 
-def _retain_storage(old: dict, candidate: dict) -> tuple[str, ...]:
+# Nessie reads repositories written by any release from this one on with a
+# stopped (or rolling) upgrade; earlier ones changed the persisted key index.
+NESSIE_STOPPED_UPGRADE_FROM = (0, 61, 0)
+
+
+def _nessie_version(image: str | None) -> tuple[int, ...] | None:
+    tag = (image or "").split("@", 1)[0].rpartition(":")[2]
+    if not re.fullmatch(r"\d+(\.\d+){1,2}", tag):
+        return None
+    # Compare as (major, minor, patch): a two-part tag means patch 0.
+    return (*(int(part) for part in tag.split(".")), 0, 0)[:3]
+
+
+def _image_change_blocker(
+    name: str, before: str | None, after: str | None, postgres_major_by_upgrade: bool
+) -> str | None:
+    """Why ``name`` cannot simply switch images, or None when it can."""
+    if name.startswith("minio"):
+        return (
+            "phlo minio migrate-image (preview), then --apply after verified object backup; "
+            "validate existing object reads before replanning"
+        )
+    if name == "postgres":
+        old_major, new_major = image_major(before), image_major(after)
+        if old_major is not None and old_major == new_major:
+            return None  # Minor releases share the on-disk format.
+        if (
+            postgres_major_by_upgrade
+            and old_major is not None
+            and new_major is not None
+            and new_major > old_major
+        ):
+            return None
+        if old_major is not None and new_major is not None and new_major > old_major:
+            return (
+                f"postgres: PostgreSQL {old_major} -> {new_major} needs its data dumped and "
+                "restored; run `phlo upgrade`, which does that from its backup"
+            )
+        return (
+            f"postgres: cannot tell that {before} -> {after} keeps PostgreSQL's data "
+            "readable; pin an image with a newer major version tag"
+        )
+    if name == "nessie":
+        old_version, new_version = _nessie_version(before), _nessie_version(after)
+        if (
+            old_version is not None
+            and new_version is not None
+            and NESSIE_STOPPED_UPGRADE_FROM <= old_version <= new_version
+        ):
+            return None
+        return (
+            f"nessie: {before} -> {after} is not an upgrade Nessie supports in place; "
+            "back up, follow Nessie's server upgrade notes and validate before replanning"
+        )
+    return f"{name}: provider-owned backup, supported migration and data validation required before replanning"
+
+
+def _retain_storage(
+    old: dict, candidate: dict, postgres_major_by_upgrade: bool = False
+) -> tuple[str, ...]:
     migrations = []
     for name in ("minio", "minio-setup", "postgres", "nessie"):
         current = old["services"].get(name)
@@ -392,13 +457,10 @@ def _retain_storage(old: dict, candidate: dict) -> tuple[str, ...]:
         if not current or not desired:
             continue
         if current.get("image") != desired.get("image"):
-            instruction = (
-                "phlo minio migrate-image (preview), then --apply after verified object backup; "
-                "validate existing object reads before replanning"
-                if name.startswith("minio")
-                else f"{name}: provider-owned backup, supported migration and data validation required before replanning"
+            instruction = _image_change_blocker(
+                name, current.get("image"), desired.get("image"), postgres_major_by_upgrade
             )
-            if instruction not in migrations:
+            if instruction and instruction not in migrations:
                 migrations.append(instruction)
         if name.endswith("-setup"):
             continue
@@ -424,12 +486,13 @@ def build_plan(
     production: bool,
     observatory_dev: bool | None = False,
     repair_empty_api_binds: bool = False,
+    postgres_major_by_upgrade: bool = False,
     auth: bool = False,
 ) -> tuple[GeneratedStackPlan, dict[str, tuple[bytes, int]]]:
     if auth:
         observatory_dev = True
     files, companions, order, migrations, images, additive = _candidate(
-        root, production, observatory_dev, auth
+        root, production, observatory_dev, postgres_major_by_upgrade, auth
     )
     # Only the sign-in activation adds phlo.yaml to the generated files.
     activated = bool(observatory_dev) or (observatory_dev is None and "phlo.yaml" in files)
@@ -735,6 +798,12 @@ def _write_upgrade(
     hidden=True,
     help="Internal: review against phlo.yaml as `phlo migrate config` would rewrite it.",
 )
+@click.option(
+    "--postgres-major-by-upgrade",
+    is_flag=True,
+    hidden=True,
+    help="Internal: `phlo upgrade` moves PostgreSQL's data to a new major version itself.",
+)
 @require_mutation_authorization(
     "services.upgrade", when=lambda kwargs: kwargs.get("plan_path") is not None
 )
@@ -750,6 +819,7 @@ def upgrade_cmd(
     repair_empty_api_binds: bool,
     allow_insecure: bool,
     read_older_config_format: bool = False,
+    postgres_major_by_upgrade: bool = False,
 ) -> None:
     """Reconcile installed templates, preserving secrets, volumes and personal overrides.
 
@@ -774,6 +844,7 @@ def upgrade_cmd(
                 # Without either flag, a development stack gets Observatory as init gives it.
                 observatory_dev,
                 repair_empty_api_binds,
+                postgres_major_by_upgrade,
                 auth=auth,
             )
             if plan_path:

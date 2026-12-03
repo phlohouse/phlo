@@ -79,3 +79,4 @@ follow once a decision is accepted.
 | [0071](0071-mandatory-sign-in-for-web-uis.md) | ADR 0071: Opt-in sign-in for every web UI, with a local identity provider for development | Accepted |
 | [0072](0072-versioned-metadata-schema-migrations.md) | ADR 0072: Versioned, forward-only migrations for Phlo's metadata database | Accepted |
 | [0073](0073-versioned-phlo-yaml-formats.md) | ADR 0073: Versioned phlo.yaml formats with checked rewrites | Accepted |
+| [0074](0074-postgres-major-and-nessie-image-upgrades.md) | ADR 0074: PostgreSQL major-version and Nessie image upgrades in phlo upgrade | Accepted |

@@ -669,3 +669,50 @@ def test_upgrade_keeps_a_no_auth_stack_without_sign_in(tmp_path, monkeypatch):
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     assert not set(LOCAL_SIGN_IN_SERVICES) & set(compose["services"])
     assert compose["services"]["observatory"]["ports"]
+
+
+PG18 = "postgres:18.4-alpine3.24@sha256:" + "a" * 64
+PG19 = "postgres:19.0-alpine3.24"
+NESSIE = "ghcr.io/projectnessie/nessie:{}"
+
+
+def _image_blockers(name: str, before: str, after: str, by_upgrade: bool = False):
+    old = {"services": {name: {"image": before}}}
+    candidate = {"services": {name: {"image": after}}}
+    return upgrade_module._retain_storage(old, candidate, by_upgrade)
+
+
+def test_a_postgres_minor_release_is_a_plain_image_change() -> None:
+    assert _image_blockers("postgres", PG18, "postgres:18.5-alpine3.24") == ()
+
+
+def test_a_postgres_major_upgrade_is_left_to_phlo_upgrade() -> None:
+    (blocker,) = _image_blockers("postgres", PG18, PG19)
+    assert "PostgreSQL 18 -> 19" in blocker and "phlo upgrade" in blocker
+    assert _image_blockers("postgres", PG18, PG19, by_upgrade=True) == ()
+
+
+@pytest.mark.parametrize(
+    "after", ["postgres:17.6-alpine", "postgres:latest", "postgres@sha256:" + "b" * 64]
+)
+def test_a_postgres_downgrade_or_unknown_major_is_refused_even_for_phlo_upgrade(after) -> None:
+    (blocker,) = _image_blockers("postgres", PG18, after, by_upgrade=True)
+    assert "postgres:" in blocker
+
+
+def test_nessie_upgrades_in_place_from_the_releases_that_support_it() -> None:
+    assert _image_blockers("nessie", NESSIE.format("0.108.3"), NESSIE.format("0.110.1")) == ()
+    assert _image_blockers("nessie", NESSIE.format("0.61"), NESSIE.format("0.61.0")) == ()
+    for before, after in (("0.60.0", "0.108.3"), ("0.108.3", "0.107.0"), ("0.108.3", "latest")):
+        (blocker,) = _image_blockers("nessie", NESSIE.format(before), NESSIE.format(after))
+        assert blocker.startswith("nessie:")
+
+
+def test_postgres_major_versions_come_from_the_image_tag() -> None:
+    from phlo.backup.postgres import image_major
+
+    assert image_major(PG18) == 18
+    assert image_major("registry.example:5000/postgres:16") == 16
+    assert image_major("registry.example:5000/postgres") is None
+    assert image_major("postgres:latest") is None
+    assert image_major(None) is None

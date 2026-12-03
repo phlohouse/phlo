@@ -1941,6 +1941,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `repair_empty_api_binds` | option | `--repair-empty-api-binds` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `read_older_config_format` | option | `--read-older-config-format` | `boolean` | false | `false` | flag |
+| `postgres_major_by_upgrade` | option | `--postgres-major-by-upgrade` | `boolean` | false | `false` | flag |
 
 ## `phlo sling`
 

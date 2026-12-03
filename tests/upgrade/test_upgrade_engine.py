@@ -55,7 +55,12 @@ def _lock(packages: dict[str, str]) -> str:
 
 
 def _stack_plan(
-    root: Path, *, conflict: bool = False, migrations: Sequence[str] = (), extra: bool = False
+    root: Path,
+    *,
+    conflict: bool = False,
+    migrations: Sequence[str] = (),
+    extra: bool = False,
+    images: dict[str, tuple[str, str]] | None = None,
 ) -> str:
     compose = root / ".phlo" / "docker-compose.yml"
     before = digest(compose.read_bytes())
@@ -76,7 +81,7 @@ def _stack_plan(
         project=str(root),
         source_distributions=OLD,
         distributions=NEW,
-        images={"dagster": ("phlo-dagster:0.19.0", "phlo-dagster:0.20.0")},
+        images={"dagster": ("phlo-dagster:0.19.0", "phlo-dagster:0.20.0"), **(images or {})},
         inputs={"phlo.yaml": digest((root / "phlo.yaml").read_bytes())},
         candidate_files={".phlo/docker-compose.yml": COMPOSE_NEW},
         files=(
@@ -106,6 +111,7 @@ class FakeWorld:
         self.stack_conflict = False
         self.stack_migrations: tuple[str, ...] = ()
         self.project_renders_extra = False
+        self.stack_images: dict[str, tuple[str, str]] = {}
 
     def __call__(
         self, argv: Sequence[str], *, cwd: Path, timeout: float | None = None
@@ -124,6 +130,7 @@ class FakeWorld:
                     conflict=self.stack_conflict,
                     migrations=self.stack_migrations,
                     extra=self.project_renders_extra and argv[0] == "uv",
+                    images=self.stack_images,
                 )
             )
         elif key == "services stop":
@@ -220,6 +227,9 @@ class FakeBackups:
         self.restored: list[str] = []
         self.fail_create = False
         self.fail_restore = False
+        self.fresh_restores: list[bool] = []
+        self.replaced: list[str] = []
+        self.fail_replace = False
 
     def create(self, root: Path, reason: str) -> str:
         if self.fail_create:
@@ -230,11 +240,18 @@ class FakeBackups:
         self.created.append(reason)
         return "20261202T000000Z-abcdef"
 
-    def restore(self, root: Path, backup_id: str) -> None:
+    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None:
         if self.fail_restore:
             raise RuntimeError("restore exploded")
         load_project_model(root)
         self.restored.append(backup_id)
+        self.fresh_restores.append(fresh_postgres)
+
+    def replace_postgres(self, root: Path, backup_id: str) -> dict:
+        self.replaced.append(backup_id)
+        if self.fail_replace:
+            raise RuntimeError("pg_restore failed")
+        return {"kept_volumes": ["lakehouse_postgres-data-before-x"], "to_version": "19.0"}
 
 
 @pytest.fixture
@@ -995,3 +1012,60 @@ def test_apply_rewrites_phlo_yaml_after_packages_and_rollback_restores_it(
     assert (project / "phlo.yaml").read_text() == (
         "# my lakehouse\nformat_version: 2\nname: lakehouse\nregulated: false  # pilot\n"
     )
+
+
+PG_MAJOR = {"postgres": ("postgres:18.4-alpine3.24", "postgres:19.0-alpine3.24")}
+
+
+def test_a_postgres_major_upgrade_is_planned_for_apply_to_do(ctx, world) -> None:
+    world.stack_images = PG_MAJOR
+
+    plan = plan_upgrade(ctx)
+
+    assert plan.postgres == {"from": 18, "to": 19}
+    assert plan.blockers == []
+    reviews = [call for call in world.calls if world._key(call) == "services upgrade --dry-run"]
+    assert all("--postgres-major-by-upgrade" in call for call in reviews)
+
+
+def test_apply_moves_postgres_data_after_files_and_before_migrations(
+    ctx, project, world, backups
+) -> None:
+    world.stack_images = PG_MAJOR
+    plan = plan_upgrade(ctx)
+
+    journal = apply_upgrade(ctx, plan.token)
+
+    steps = [step["step"] for step in journal.steps]
+    assert steps.index("files") < steps.index("postgres") < steps.index("migrate")
+    assert backups.replaced == [journal.backup_id]
+    assert journal.postgres_replaced
+    assert journal.postgres["to_version"] == "19.0"
+    applies = [call for call in world.calls if world._key(call) == "services upgrade --apply"]
+    assert all("--postgres-major-by-upgrade" in call for call in applies)
+
+
+def test_a_failed_postgres_move_rolls_back_onto_a_fresh_data_volume(
+    ctx, project, world, backups
+) -> None:
+    world.stack_images = PG_MAJOR
+    plan = plan_upgrade(ctx)
+    backups.fail_replace = True
+
+    with pytest.raises(UpgradeError, match="rolled back"):
+        apply_upgrade(ctx, plan.token)
+
+    assert backups.fresh_restores == [True]
+    assert load_journal(project, plan.token).state == "rolled_back"
+
+
+def test_a_rollback_without_a_postgres_move_keeps_the_data_volume(ctx, world, backups) -> None:
+    plan = plan_upgrade(ctx)
+    world.fail["services start"] = CommandResult(1, "", "boom")
+
+    with pytest.raises(UpgradeError, match="rolled back"):
+        apply_upgrade(ctx, plan.token)
+
+    assert plan.postgres == {}
+    assert backups.replaced == []
+    assert backups.fresh_restores == [False]

@@ -47,7 +47,7 @@ from phlo.upgrade.migrations import (
     discover_migrations,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 UPGRADES_DIR = Path(".phlo") / "upgrades"
 LOCK_NAME = ".lock"
 INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
@@ -145,7 +145,9 @@ class Stack(Protocol):
 class Backups(Protocol):
     def create(self, root: Path, reason: str) -> str: ...
 
-    def restore(self, root: Path, backup_id: str) -> None: ...
+    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None: ...
+
+    def replace_postgres(self, root: Path, backup_id: str) -> dict[str, Any]: ...
 
 
 @dataclass
@@ -213,6 +215,9 @@ class UpgradePlan:
     blockers: list[str]
     # The phlo.yaml rewrite apply makes (phlo.config.migrations), or {} for none.
     config: dict[str, Any] = field(default_factory=dict)
+    # PostgreSQL major versions {"from": 18, "to": 19} when apply reloads its
+    # data from the backup into a new data directory, or {} for none.
+    postgres: dict[str, int] = field(default_factory=dict)
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -239,6 +244,10 @@ class UpgradeJournal:
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
     migrations: list[dict[str, Any]] = field(default_factory=list)
+    # Set before PostgreSQL's data directory is replaced, so rollback knows to
+    # let the previous major version initialise an empty one again.
+    postgres_replaced: bool = False
+    postgres: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -403,7 +412,15 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
         stack_path = staging / "stack-plan.json"
         # Review generated files against phlo.yaml as apply will rewrite it.
         preview = ["--read-older-config-format"] if config else []
-        review = ["services", "upgrade", "--dry-run", *preview, "--output", str(stack_path)]
+        review = [
+            "services",
+            "upgrade",
+            "--dry-run",
+            "--postgres-major-by-upgrade",
+            *preview,
+            "--output",
+            str(stack_path),
+        ]
         _checked(ctx, _driver_phlo(ctx, *review), "reviewing generated service files")
         stack = json.loads(stack_path.read_text(encoding="utf-8"))
         stack_token = _stack_token(stack_path)
@@ -445,6 +462,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             ],
             blockers=blockers,
             config=config,
+            postgres=_postgres_major_change(stack["images"]),
         )
         plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)
@@ -481,6 +499,21 @@ def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[
     return {
         key: payload[key] for key in ("from_version", "to_version", "steps", "diff", "new_sha256")
     }, []
+
+
+def _postgres_major_change(images: Mapping[str, Sequence[str | None]]) -> dict[str, int]:
+    """The PostgreSQL major-version change apply makes, or {} when it keeps the major.
+
+    ``phlo services upgrade`` blocks any image change it cannot classify, so a
+    plan without blockers only reaches here with two known majors.
+    """
+    from phlo.backup.postgres import image_major
+
+    before, after = (list(images.get("postgres") or ()) + [None, None])[:2]
+    old_major, new_major = image_major(before), image_major(after)
+    if old_major is None or new_major is None or old_major == new_major:
+        return {}
+    return {"from": old_major, "to": new_major}
 
 
 def _stack_token(path: Path) -> str:
@@ -785,7 +818,15 @@ def _forward(run: _Run, candidate: Path) -> None:
     stack_path = run.directory / "stack-apply.json"
     _checked(
         ctx,
-        _project_phlo(ctx, "services", "upgrade", "--dry-run", "--output", str(stack_path)),
+        _project_phlo(
+            ctx,
+            "services",
+            "upgrade",
+            "--dry-run",
+            "--postgres-major-by-upgrade",
+            "--output",
+            str(stack_path),
+        ),
         "re-reviewing generated service files",
     )
     stack = json.loads(stack_path.read_text(encoding="utf-8"))
@@ -809,9 +850,22 @@ def _forward(run: _Run, candidate: Path) -> None:
                 str(stack_path),
                 "--confirm",
                 _stack_token(stack_path),
+                "--postgres-major-by-upgrade",
             ),
             "updating generated service files",
         )
+
+    if plan.postgres:
+        assert ctx.backups is not None and journal.backup_id is not None
+        run.step(
+            "postgres",
+            f"Moving PostgreSQL {plan.postgres['from']} data to PostgreSQL "
+            f"{plan.postgres['to']} from backup {journal.backup_id}",
+        )
+        journal.postgres_replaced = True
+        run.save()
+        journal.postgres = ctx.backups.replace_postgres(root, journal.backup_id)
+        run.save()
 
     # Migrations run before anything that writes starts: a service of the new
     # release refuses to serve a schema with a pending offline step.
@@ -1113,7 +1167,7 @@ def _rollback(run: _Run) -> None:
     _checked(ctx, _uv(ctx, "sync", "--frozen"), "reinstalling the previous packages", timeout=1800)
     if journal.backup_id:
         run.step("rollback-data", f"Restoring backup {journal.backup_id}")
-        ctx.backups.restore(ctx.root, journal.backup_id)
+        ctx.backups.restore(ctx.root, journal.backup_id, fresh_postgres=journal.postgres_replaced)
     if journal.running_services:
         run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
         _start(ctx, journal.profiles)
@@ -1416,10 +1470,18 @@ class PhloBackups:
         module = self._module()
         return module.create_backup(root, reason=reason, progress=self.progress).backup_id
 
-    def restore(self, root: Path, backup_id: str) -> None:
+    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None:
         self._module().restore_backup(
-            root, backup_id, confirm=backup_id, restart=False, progress=self.progress
+            root,
+            backup_id,
+            confirm=backup_id,
+            restart=False,
+            progress=self.progress,
+            fresh_postgres=fresh_postgres,
         )
+
+    def replace_postgres(self, root: Path, backup_id: str) -> dict[str, Any]:
+        return self._module().replace_postgres_data(root, backup_id, progress=self.progress)
 
     @staticmethod
     def _module():

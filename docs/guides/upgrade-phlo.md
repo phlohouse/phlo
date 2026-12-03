@@ -46,11 +46,27 @@
 4. Writes the planned `uv.lock` and installs it with `uv sync --frozen`.
 5. Rewrites `phlo.yaml` to the new release's format, as shown in the plan (`phlo migrate config --write`).
 6. Applies the reviewed generated-file plan (the same `phlo services upgrade` described below).
-7. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
-8. Runs provider data migrations, each with its service and writers stopped.
-9. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
+7. When the release moves PostgreSQL to a new major version, keeps a copy of the old data directory, starts the new server on an empty one and loads every database from the backup taken in step 2, then checks row counts. See [Service image upgrades](#service-image-upgrades).
+8. Runs data migrations, each with its service and writers stopped.
+9. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
+10. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
 
-A stack that was stopped before the upgrade is started for steps 7 to 9 and stopped again afterwards.
+A stack that was stopped before the upgrade is started for steps 8 to 10 and stopped again afterwards.
+
+### Service image upgrades
+
+A release can move the stack's storage services to new images. Apply handles the ones it can do safely and the plan blocks the rest:
+
+| Service | Change | What apply does |
+| --- | --- | --- |
+| PostgreSQL | Same major version (18.4 to 18.5) | Switches the image; minor releases read the same data directory. |
+| PostgreSQL | Newer major version (18 to 19) | The new server cannot read the old data directory. Apply copies it to a volume named `<volume>-before-<backup id>`, removes the original, starts the new server on an empty one, restores every database from the upgrade's backup and compares row counts. |
+| PostgreSQL | Older major version, or a tag without a version | Blocks the plan. |
+| Nessie | 0.61.0 or newer to the same or a newer release | Switches the image while the stack is stopped. Nessie reads repositories written by those releases. Its data lives in PostgreSQL, so it is in the backup. |
+| Nessie | From before 0.61.0, or to an older release | Blocks the plan; follow Nessie's server upgrade notes. |
+| MinIO | Any image change | Blocks the plan; run `phlo minio migrate-image` first. |
+
+Rolling back a PostgreSQL major upgrade removes the new data directory, lets the previous server initialise an empty one and restores the same backup into it. The `-before-` volume is kept either way. Delete it with `docker volume rm` once you no longer need it. `phlo services upgrade` on its own refuses a PostgreSQL major change, because only `phlo upgrade` takes the backup it restores from. The design is in [ADR 0074](../architecture/decisions/0074-postgres-major-and-nessie-image-upgrades.md).
 
 ### If something goes wrong
 
