@@ -817,21 +817,30 @@ def test_production_allowed_principal_reaches_handler(monkeypatch, tmp_path) -> 
     assert response.json() == {"name": "development"}
 
 
-def test_production_explicit_optional_authorization_fails_startup(monkeypatch) -> None:
+def test_production_explicit_optional_authorization_starts_with_a_warning(monkeypatch) -> None:
+    from phlo.security import mode as security_mode
     from phlo_api import security_manifest
 
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        security_mode.logger, "warning", lambda event, **fields: warnings.append(event)
+    )
+    monkeypatch.setattr(security_mode, "_OPT_OUT_WARNED", False)
+    monkeypatch.setenv("PHLO_REGULATED", "false")
     monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
     monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "optional")
-    with pytest.raises(RuntimeError, match="PHLO_AUTHORIZATION_MODE"):
-        security_manifest._reject_explicit_optional_in_production()
+
+    assert security_manifest._warn_explicit_optional_in_production() is None
+    assert warnings == ["production_authorization_opted_out"]
+    assert security_manifest.requires_http_authorization() is False
 
 
-def test_production_unset_mode_does_not_fail_startup(monkeypatch) -> None:
+def test_production_unset_mode_still_requires_authorization(monkeypatch) -> None:
     from phlo_api import security_manifest
 
+    monkeypatch.setenv("PHLO_REGULATED", "false")
     monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
     monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
 
-    # An unset mode is not an explicit opt-out: startup validation must return
-    # rather than raise, while the explicit "optional" case above still fails.
-    assert security_manifest._reject_explicit_optional_in_production() is None
+    assert security_manifest._warn_explicit_optional_in_production() is None
+    assert security_manifest.requires_http_authorization() is True

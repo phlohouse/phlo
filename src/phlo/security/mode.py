@@ -7,6 +7,9 @@ setting to determine whether regulated mode is active.
 from __future__ import annotations
 
 from phlo.config.process import get_process_settings
+from phlo.logging_context import get_logger
+
+logger = get_logger(__name__)
 
 PHLO_REGULATED_ENV = "PHLO_REGULATED"
 _REMOVED_REGULATED_MODE_ENV = "PHLO_REGULATED_MODE"
@@ -18,12 +21,54 @@ PHLO_ENVIRONMENT_ENV = "PHLO_ENVIRONMENT"
 _PRODUCTION_HTTP_ENVIRONMENTS = frozenset({"prod", "production", "staging", "regulated"})
 
 
+_OPT_OUT_WARNED = False
+
+
+def explicit_authorization_opt_out() -> bool:
+    """Return whether the user explicitly chose ``optional`` authorization.
+
+    Reads ``PHLO_AUTHORIZATION_MODE``, then the phlo-api ``authorization.mode``
+    in phlo.yaml. An unset mode is not an opt-out: it resolves to ``required``
+    in production.
+    """
+    mode = get_process_settings().phlo_authorization_mode
+    if mode is not None and not mode.strip():
+        mode = None
+    if mode is None:
+        from phlo.config.project import get_api_authorization_config
+
+        config = get_api_authorization_config()
+        mode = config.mode if config is not None else None
+    return mode is not None and mode.strip().lower() == "optional"
+
+
+def _warn_authorization_opt_out_once(environment: str) -> None:
+    global _OPT_OUT_WARNED
+    if _OPT_OUT_WARNED:
+        return
+    _OPT_OUT_WARNED = True
+    logger.warning(
+        "production_authorization_opted_out",
+        environment=environment,
+        mode="optional",
+        message=(
+            "PHLO_AUTHORIZATION_MODE is explicitly 'optional' while PHLO_ENVIRONMENT "
+            "is a production environment: HTTP access control is NOT enforced. "
+            "Anyone who can reach this service can use it. Unset the mode or set "
+            "'required' to enforce it."
+        ),
+    )
+
+
 def requires_http_authorization() -> bool:
     """Return whether production HTTP authorization is required.
 
     True for ``PHLO_ENVIRONMENT`` values ``prod``, ``production``,
     ``staging``, or ``regulated``, and whenever regulated mode is active.
-    Development, test, blank, and absent values are false.
+    Development, test, blank, and absent values are false. An explicit
+    ``optional`` authorization mode is the user's choice to opt out of the
+    environment-based requirement: it is honoured with a one-time warning
+    per process. Regulated mode is a separate opt-in and always requires it.
 
     This is the production access-control predicate and is deliberately
     separate from :func:`is_regulated`: production must fail closed without
@@ -32,7 +77,12 @@ def requires_http_authorization() -> bool:
     if is_regulated():
         return True
     environment = get_process_settings().phlo_environment
-    return environment is not None and environment.strip().lower() in _PRODUCTION_HTTP_ENVIRONMENTS
+    if environment is None or environment.strip().lower() not in _PRODUCTION_HTTP_ENVIRONMENTS:
+        return False
+    if explicit_authorization_opt_out():
+        _warn_authorization_opt_out_once(environment.strip().lower())
+        return False
+    return True
 
 
 def is_regulated(config_regulated: bool | None = None) -> bool:

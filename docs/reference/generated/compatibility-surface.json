@@ -4166,6 +4166,21 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_unreleased",
+          "nargs": 1,
+          "options": [
+            "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5552,6 +5567,21 @@
           "nargs": 1,
           "options": [
             "--publish-all-interfaces"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_default_credentials",
+          "nargs": 1,
+          "options": [
+            "--allow-default-credentials"
           ],
           "required": false,
           "secondary_options": [],

@@ -177,6 +177,13 @@ return URL from its own plain HTTP connection, so also set
 `OAUTH2_PROXY_SIGN_IN_QUERY=/oauth2/sign_in`. oauth2-proxy then returns the
 browser to `/` on the original `https` origin instead of an `http` URL.
 
+`phlo services init --production` refuses bundled default passwords
+(`POSTGRES_PASSWORD=phlo`, `MINIO_ROOT_PASSWORD=minio123`) and the same password
+reused across services; unset passwords are generated independently. User names
+such as `phlo` and `minio` are identifiers and are not checked. If you
+accept the risk, `--allow-default-credentials` renders the profile anyway and
+prints a warning.
+
 Terminate HTTPS at the trusted ingress and install the issuer's CA where the
 proxy and API require it. Do not disable TLS verification. The generated
 production profile removes direct API and UI host-port mappings while retaining

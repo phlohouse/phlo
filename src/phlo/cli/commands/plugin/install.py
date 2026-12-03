@@ -48,8 +48,16 @@ def resolve_install_target(plugin_name: str) -> tuple[str, str]:
 @click.command(name="install")
 @click.argument("plugin_name")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
+@click.option(
+    "--allow-unreleased",
+    is_flag=True,
+    help=(
+        "Install first-party packages at the requested version even when it is not the one "
+        "released with this phlo (warns; phlo itself may change)."
+    ),
+)
 @require_mutation_authorization("plugin.install")
-def install_cmd(plugin_name: str, output_json: bool):
+def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
     """Install a plugin from the registry into this project."""
     try:
         name_part = plugin_name.split("==", 1)[0]
@@ -61,7 +69,16 @@ def install_cmd(plugin_name: str, output_json: bool):
         )
         if not output_json:
             console.print(f"Installing {display_name}...")
-        target = install_packages([package_spec])
+        warnings = []
+        if allow_unreleased:
+            notice = (
+                "--allow-unreleased: installing the requested version, which may not be the one "
+                "released with this phlo; the installed phlo may change."
+            )
+            warnings.append(notice)
+            if not output_json:
+                console.print(f"[yellow]Warning: {notice}[/yellow]")
+        target = install_packages([package_spec], allow_unreleased=allow_unreleased)
         if target == "project-env":
             console.print(
                 "Added to the project; run phlo through `uv run phlo` to use it.",
@@ -78,7 +95,6 @@ def install_cmd(plugin_name: str, output_json: bool):
             plugin_name=plugin_name,
             package_spec=package_spec,
         )
-        warnings = []
         for plugin in maybe_installed:
             missing_capabilities = plugin.get("missing_capabilities") or []
             if missing_capabilities:

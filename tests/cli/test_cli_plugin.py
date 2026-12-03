@@ -1272,14 +1272,26 @@ def test_plugin_install(monkeypatch):
     )
     monkeypatch.setattr(
         "phlo.cli.commands.plugin.install.install_packages",
-        lambda packages: calls.append(packages) or "interpreter",
+        lambda packages, allow_unreleased=False: (
+            calls.append((packages, allow_unreleased)) or "interpreter"
+        ),
     )
 
     runner = CliRunner()
     result = runner.invoke(plugin_group, ["install", "registry_source"])
 
     assert result.exit_code == 0
-    assert calls == [["phlo-plugin-registry==1.0.0"]]
+    assert calls == [(["phlo-plugin-registry==1.0.0"], False)]
+    assert "allow-unreleased" not in result.output
+
+    calls.clear()
+    result = runner.invoke(
+        plugin_group, ["install", "registry_source==9.9.9", "--allow-unreleased"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert calls == [(["phlo-plugin-registry==9.9.9"], True)]
+    assert "--allow-unreleased: installing the requested version" in result.output
 
 
 def test_plugin_update(monkeypatch):
