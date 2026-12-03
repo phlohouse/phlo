@@ -38,6 +38,7 @@ from phlo.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
+from phlo.logging import get_logger
 from phlo.operations.api_runtime import (
     pending_directories,
     plan_api_runtime,
@@ -61,22 +62,36 @@ from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
+logger = get_logger(__name__)
+
 
 def _development_activation(
-    root: Path, config: dict, production: bool, auth: bool = False
+    root: Path, config: dict, production: bool, auth: bool = False, *, explicit: bool = False
 ) -> dict[str, tuple[bytes, int]]:
     """Render explicit local onboarding without writing or adopting existing auth.
 
     The local Observatory has no sign-in unless ``auth`` asks for the local
-    sign-in; a stack without sign-in moves to it only then.
+    sign-in; a stack without sign-in moves to it only then. ``explicit`` is the
+    ``--observatory-dev`` flag: it proceeds with a warning in a non-development
+    environment, where the automatic path declines.
     """
     from phlo.config.env import load_project_env
     from phlo.security.mode import is_regulated
 
     environment = load_project_env(root).get("PHLO_ENVIRONMENT", "development").lower()
-    if production or is_regulated() or environment not in {"dev", "development", "local", "test"}:
-        raise ValueError("Development activation is forbidden outside local development")
-    from phlo.cli.commands.services.init import _configure_observatory_dev
+    development = environment in {"dev", "development", "local", "test"}
+    if production or is_regulated() or (not development and not explicit):
+        raise ValueError(
+            "Development activation is forbidden outside local development; "
+            "pass --observatory-dev explicitly to activate it anyway"
+        )
+    from phlo.cli.commands.services.init import (
+        _configure_observatory_dev,
+        warn_observatory_dev_outside_development,
+    )
+
+    if not development:
+        warn_observatory_dev_outside_development(environment)
 
     baseline_path = checked_path(root, f".phlo/{BASELINE}")
     recorded = json.loads(baseline_path.read_text()) if baseline_path.exists() else {}
@@ -101,6 +116,7 @@ def _development_activation(
             root / "phlo.yaml",
             write=False,
             no_auth=not auth,
+            allow_non_development=explicit,
         ).items()
     }
 
@@ -208,7 +224,9 @@ def _candidate(
         activation = _automatic_activation(root, config, old, production)
     else:
         activation = (
-            _development_activation(root, config, production, auth) if observatory_dev else {}
+            _development_activation(root, config, production, auth, explicit=True)
+            if observatory_dev
+            else {}
         )
     if "/opt/phlo-dev" in json.dumps(old):
         raise ValueError(
@@ -495,6 +513,7 @@ def build_plan(
     production: bool,
     observatory_dev: bool | None = False,
     repair_empty_api_binds: bool = False,
+    publish_all_interfaces: bool = False,
     postgres_major_by_upgrade: bool = False,
     auth: bool = False,
 ) -> tuple[GeneratedStackPlan, dict[str, tuple[bytes, int]]]:
@@ -509,7 +528,9 @@ def build_plan(
     if repair_empty_api_binds:
         if select_project_container_backend().name != "docker":
             raise ValueError("Empty API bind ownership repair requires the Docker backend")
-        document = _validate_compose(root, files, allow_insecure=False)
+        document = _validate_compose(
+            root, files, allow_insecure=False, publish_all_interfaces=publish_all_interfaces
+        )
         runtime_ownership = plan_api_runtime(root, document)
     else:
         service = yaml.safe_load(files[".phlo/docker-compose.yml"][0])["services"].get(
@@ -580,6 +601,7 @@ def apply_plan(
     files: dict[str, tuple[bytes, int]],
     *,
     allow_insecure: bool,
+    publish_all_interfaces: bool = False,
 ) -> Path:
     backup = root / ".phlo" / "upgrade-backups" / reviewed.token()
     receipt_path = checked_path(root, f".phlo/upgrade-backups/{reviewed.token()}/receipt.json")
@@ -604,7 +626,9 @@ def apply_plan(
         raise ValueError(
             "Private backup permissions are unsupported; explicit --allow-insecure is required"
         )
-    _validate_compose(root, files, allow_insecure=allow_insecure)
+    _validate_compose(
+        root, files, allow_insecure=allow_insecure, publish_all_interfaces=publish_all_interfaces
+    )
     lock = root / ".phlo/upgrade.lock"
     checked_path(root, ".phlo/upgrade.lock/owner.json")
     lock.mkdir(mode=0o700)
@@ -628,9 +652,18 @@ def apply_plan(
 
 
 def _validate_compose(
-    root: Path, files: dict[str, tuple[bytes, int]], *, allow_insecure: bool
+    root: Path,
+    files: dict[str, tuple[bytes, int]],
+    *,
+    allow_insecure: bool,
+    publish_all_interfaces: bool = False,
 ) -> dict:
-    """Resolve candidate layers with the real backend, without applying them."""
+    """Resolve candidate layers with the real backend, without applying them.
+
+    A development sign-in on non-loopback API/UI bindings is refused unless
+    ``publish_all_interfaces`` (``--publish-all-interfaces``) accepts it, which
+    proceeds with a warning.
+    """
     state = root / ".phlo"
     backend = select_project_container_backend()
     command = backend.compose_base_cmd(phlo_dir=state, project_name="phlo-upgrade-review")
@@ -683,7 +716,18 @@ def _validate_compose(
                     port.get("host_ip") not in {"127.0.0.1", "::1"}
                     for port in service.get("ports", [])
                 ):
-                    raise ValueError("Development activation requires loopback API/UI bindings")
+                    if not publish_all_interfaces:
+                        raise ValueError(
+                            "Development activation requires loopback API/UI bindings; pass "
+                            "--publish-all-interfaces to accept them"
+                        )
+                    message = (
+                        f"Development sign-in with non-loopback {name} bindings: anyone who can "
+                        "reach this host on the network is signed in as the local dev user "
+                        "with admin privileges."
+                    )
+                    logger.warning("upgrade_dev_activation_non_loopback", service=name)
+                    click.echo(f"Warning: {message}", err=True)
         return document
 
 
@@ -798,6 +842,14 @@ def _write_upgrade(
     help="Review ownership-only repair of empty root-owned default API binds on Linux; requires a stopped API and local image.",
 )
 @click.option(
+    "--publish-all-interfaces",
+    is_flag=True,
+    help=(
+        "Accept the development sign-in on non-loopback API/UI bindings "
+        "(warns instead of refusing; anyone on the network is signed in as the dev user)."
+    ),
+)
+@click.option(
     "--allow-insecure",
     is_flag=True,
     help="Explicitly accept platforms without POSIX private-file guarantees.",
@@ -827,6 +879,7 @@ def upgrade_cmd(
     observatory_dev: bool | None,
     auth: bool,
     repair_empty_api_binds: bool,
+    publish_all_interfaces: bool,
     allow_insecure: bool,
     read_older_config_format: bool = False,
     postgres_major_by_upgrade: bool = False,
@@ -854,6 +907,7 @@ def upgrade_cmd(
                 # Without either flag, a development stack gets Observatory as init gives it.
                 observatory_dev,
                 repair_empty_api_binds,
+                publish_all_interfaces,
                 postgres_major_by_upgrade,
                 auth=auth,
             )
@@ -863,7 +917,14 @@ def upgrade_cmd(
                 )
                 if confirm != reviewed.token():
                     raise ValueError("--confirm must match the reviewed plan token")
-                backup = apply_plan(root, reviewed, current, files, allow_insecure=allow_insecure)
+                backup = apply_plan(
+                    root,
+                    reviewed,
+                    current,
+                    files,
+                    allow_insecure=allow_insecure,
+                    publish_all_interfaces=publish_all_interfaces,
+                )
                 click.echo(
                     f"Applied {'files and reviewed ownership repairs' if reviewed.api_runtime_ownership else 'files only'}. Private originals and recovery plan: {backup}"
                 )

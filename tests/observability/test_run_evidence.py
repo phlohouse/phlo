@@ -1610,6 +1610,28 @@ def test_production_requires_postgres_run_evidence_store(monkeypatch: pytest.Mon
         default_run_evidence_store()
 
 
+def test_production_explicit_sqlite_path_opts_out_with_warning(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from phlo.run_evidence import store as store_module
+
+    events: list[str] = []
+
+    class _Log:
+        def warning(self, event: str, **_fields) -> None:
+            events.append(event)
+
+    monkeypatch.setattr(store_module, "logger", _Log())
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.delenv("PHLO_RUN_EVIDENCE_DB_URL", raising=False)
+    monkeypatch.setenv("PHLO_RUN_EVIDENCE_SQLITE_PATH", str(tmp_path / "evidence.sqlite"))
+
+    store = default_run_evidence_store()
+
+    assert isinstance(store, SQLiteRunEvidenceStore)
+    assert events == ["run_evidence_sqlite_in_production"]
+
+
 def test_incomplete_correlation_is_not_persisted() -> None:
     provider = CoreRunEvidenceHookProvider(SQLiteRunEvidenceStore(":memory:"))
     provider._handle_event(

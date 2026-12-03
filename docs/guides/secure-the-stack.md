@@ -270,7 +270,16 @@ browser to `/` on the original `https` origin instead of an `http` URL.
 reused across services; unset passwords are generated independently. User names
 such as `phlo` and `minio` are identifiers and are not checked. If you
 accept the risk, `--allow-default-credentials` renders the profile anyway and
-prints a warning.
+prints a warning and records `PHLO_ALLOW_DEFAULT_CREDENTIALS=true`, which makes the
+production readiness check report those passwords as a warning instead of a failure.
+
+The production readiness gate (`phlo services preflight --production`, also run by
+`phlo services start` in production) fails a stack without a verified OIDC/JWKS
+provider. An explicit `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`
+turns those checks into warnings: the stack starts, and HTTP access control is not
+verified. Run evidence in production needs `PHLO_RUN_EVIDENCE_DB_URL`; an explicit
+`PHLO_RUN_EVIDENCE_SQLITE_PATH` is accepted with a warning that evidence is kept in
+a local file.
 
 Terminate HTTPS at the trusted ingress and install the issuer's CA where the
 proxy and API require it. Do not disable TLS verification. The generated

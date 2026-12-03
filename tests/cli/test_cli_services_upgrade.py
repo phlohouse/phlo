@@ -365,7 +365,22 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         )
         if shared:
             assert result.exit_code != 0 and "loopback" in result.output
+            assert "--publish-all-interfaces" in result.output
             assert all(p.read_bytes() == content for p, content in before.items())
+            # The explicit opt-out proceeds with a warning instead of refusing.
+            result = runner.invoke(
+                upgrade_cmd,
+                [
+                    "--observatory-dev",
+                    "--publish-all-interfaces",
+                    "--apply",
+                    str(tmp_path / "review.json"),
+                    "--confirm",
+                    plan.token(),
+                ],
+            )
+            assert result.exit_code == 0, result.output
+            assert "non-loopback" in result.output
             return
         assert result.exit_code == 0, result.output
     active = yaml.safe_load(config_file.read_text())
@@ -376,6 +391,36 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
     assert result.exit_code != 0 and "manual review" in result.output
     assert policy.read_text().endswith("# reviewed separately\n")
+
+
+def _stage(root: Path) -> None:
+    config_file = root / "phlo.yaml"
+    config = yaml.safe_load(config_file.read_text()) or {}
+    config.pop("authentication", None)
+    config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "staging"
+    config_file.write_text(yaml.safe_dump(config))
+
+
+def test_upgrade_automatic_sign_in_still_skips_a_non_development_environment(tmp_path, monkeypatch):
+    root = _init(tmp_path, monkeypatch)
+    _stage(root)
+    result = CliRunner().invoke(upgrade_cmd, ["--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "Warning" not in result.output
+    assert "authentication" not in yaml.safe_load((root / "phlo.yaml").read_text())
+
+
+def test_upgrade_observatory_dev_in_a_non_development_environment_warns_and_proceeds(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
+    )
+    root = _init(tmp_path, monkeypatch)
+    _stage(root)
+    result = CliRunner().invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "--observatory-dev in environment 'staging'" in result.output
 
 
 @pytest.mark.integration

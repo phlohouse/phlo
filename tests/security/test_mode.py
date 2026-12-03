@@ -155,11 +155,24 @@ def test_explicit_required_mode_keeps_production_enforced(
     assert opt_out_log.records == []
 
 
-def test_regulated_mode_is_not_lifted_by_optional(
+def test_regulated_mode_unset_authorization_still_requires_it(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.setenv("PHLO_REGULATED", "true")
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.setattr("phlo.config.project.get_api_authorization_config", lambda *a: None)
+
+    assert requires_http_authorization() is True
+    assert opt_out_log.records == []
+
+
+def test_regulated_mode_honours_explicit_optional_with_a_warning(
     monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
 ) -> None:
     monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
     monkeypatch.setenv("PHLO_REGULATED", "true")
     monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "optional")
 
-    assert requires_http_authorization() is True
+    assert requires_http_authorization() is False
+    assert [event for event, _ in opt_out_log.records] == ["regulated_authorization_opted_out"]

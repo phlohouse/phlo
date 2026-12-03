@@ -39,9 +39,12 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   With `--production`, pass `--no-auth` to set this up anyway.
-   `--publish-all-interfaces` is allowed. Either way init warns that anyone who
-   can reach the ports is signed in as `dev_user` with admin rights.
+   With `--production`, pass `--no-auth` to set this up anyway. In a
+   non-development `PHLO_ENVIRONMENT` the automatic setup is skipped, but an
+   explicit `--observatory-dev` sets it up anyway with a warning and leaves
+   `PHLO_ENVIRONMENT` as configured. `--publish-all-interfaces` is allowed.
+   Either way init warns that anyone who can reach the ports is signed in as
+   `dev_user` with admin rights.
 
 2. Start the configured stack:
 
