@@ -1045,6 +1045,22 @@ class ComposeStack:
         mounts_json, _, image = inspected.stdout.strip().partition("|")
         if any(mount.get("Destination") == adoption.path for mount in json.loads(mounts_json)):
             return False
+        # Not every service image ships tar (Elasticsearch's does not); the
+        # stack's PostgreSQL image does, as lakehouse backups rely on.
+        postgres = next(
+            (
+                item.name
+                for item in backend.list_project_containers(project)
+                if item.service == "postgres"
+            ),
+            None,
+        )
+        if postgres is not None:
+            helper = self.run(
+                [engine, "inspect", "--format", "{{.Config.Image}}", postgres], cwd=self.root
+            )
+            if helper.returncode == 0 and helper.stdout.strip():
+                image = helper.stdout.strip()
         # A consistent copy needs the service stopped; its container stays.
         stopped = self.run([engine, "stop", container], cwd=self.root, timeout=600)
         if stopped.returncode != 0:
@@ -1065,7 +1081,7 @@ class ComposeStack:
         if created.returncode != 0:
             raise UpgradeError(f"could not create volume {volume}:\n{created.tail()}")
         # The archive's "./" entry carries the directory's own owner and mode onto
-        # the volume root. The service's image has tar; root keeps every owner.
+        # the volume root; running as root keeps every owner.
         source = subprocess.Popen(
             [engine, "cp", f"{container}:{adoption.path.rstrip('/')}/.", "-"],
             stdout=subprocess.PIPE,

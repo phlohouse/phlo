@@ -677,6 +677,8 @@ def _adopt_stack(project, monkeypatch, *, volume_exists, containers, mounts):
         calls.append(tuple(argv))
         if argv[1:3] == ["volume", "inspect"]:
             return CommandResult(0 if volume_exists else 1, "", "")
+        if argv[1] == "inspect" and argv[-1] == "lake-postgres-1":
+            return CommandResult(0, "postgres:18\n", "")
         if argv[1] == "inspect":
             return CommandResult(0, f"{json.dumps(mounts)}|catalog:1\n", "")
         return CommandResult(0, "", "")
@@ -713,7 +715,7 @@ def test_adoption_copies_the_stopped_container_into_a_compose_volume(project, mo
         project,
         monkeypatch,
         volume_exists=False,
-        containers=[("catalog-db", "lake-db-1")],
+        containers=[("catalog-db", "lake-db-1"), ("postgres", "lake-postgres-1")],
         mounts=[],
     )
     piped: list[list[str]] = []
@@ -743,4 +745,5 @@ def test_adoption_copies_the_stopped_container_into_a_compose_volume(project, mo
     assert piped[0] == ["docker", "cp", "lake-db-1:/var/lib/catalog/.", "-"]
     assert piped[1][-4:] == ["-C", "/volume", "-xpf", "-"]
     assert "lake_catalog-data:/volume" in piped[1]
-    assert "catalog:1" in piped[1]
+    # The helper image is the stack's PostgreSQL image, which has tar.
+    assert "postgres:18" in piped[1]
