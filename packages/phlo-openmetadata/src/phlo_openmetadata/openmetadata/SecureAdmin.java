@@ -32,8 +32,9 @@ public class SecureAdmin {
         String name = email.substring(0, email.indexOf('@'));
         String password = env("OPENMETADATA_ADMIN_PASSWORD", "");
         if (password.isEmpty() || password.equals(BUILT_IN)) {
-            fail("OPENMETADATA_PASSWORD is missing or is the built-in password; "
-                    + "run phlo services start to generate it");
+            fail("OPENMETADATA_PASSWORD is missing or is OpenMetadata's built-in password. "
+                    + "Unset it in your shell and env files, then run phlo services start, "
+                    + "which generates one");
         }
 
         if (login(base, email, password) != null) {
