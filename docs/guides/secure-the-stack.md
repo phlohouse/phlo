@@ -56,11 +56,10 @@ Commands that Phlo runs inside a container, such as `phlo services exec`, the
 dbt commands and `phlo services preflight`, load the same credentials first.
 A plain `docker exec` does not, so prefer `phlo services exec`.
 
-After upgrading Phlo, run `phlo services init --force` and then
-`phlo services start` to regenerate the Compose file and recreate the
-containers. Existing credentials in `.phlo/secrets/.env` are kept. When you
-change a credential, run `phlo services start` again so Compose recreates the
-affected containers with the new value.
+`phlo upgrade apply` moves an existing project to this layout: it regenerates
+the Compose file and recreates the containers, and keeps the credentials in
+`.phlo/secrets/.env`. When you change a credential, run `phlo services start`
+again so Compose recreates the affected containers with the new value.
 
 The notebook kernel host is the one exception: its root filesystem is
 read-only, so Compose cannot copy a file into it. It receives
