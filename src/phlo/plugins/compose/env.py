@@ -240,14 +240,13 @@ def generate_env_local(
 
 def missing_generated_secrets(
     services: list[ServiceDefinition],
-    existing_values: dict[str, str],
-    environ: Mapping[str, str],
+    existing_values: Mapping[str, str],
 ) -> dict[str, str]:
     """Generate the secrets the services declare that the project does not have yet.
 
     A release can add a credential that an existing project's secrets file
-    predates. A value already in the secrets file or the process environment is
-    kept; a credential issued elsewhere (``generate: false``) is never invented.
+    predates. A value in ``existing_values`` (the project's env files and the
+    process environment) is kept; a credential issued elsewhere (``generate: false``) is never invented.
     """
     generated: dict[str, str] = {}
     for service in services:
@@ -256,7 +255,7 @@ def missing_generated_secrets(
                 continue
             if var_config.get("generate", True) is False or var_name in generated:
                 continue
-            if existing_values.get(var_name) or environ.get(var_name):
+            if existing_values.get(var_name):
                 continue
             generated[var_name] = generate_local_secret(var_name)
     return generated

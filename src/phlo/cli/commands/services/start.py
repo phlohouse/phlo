@@ -620,11 +620,8 @@ def _generate_missing_secrets(
     never rewrites the secrets file. Compose interpolates every service in the
     file, so this covers all of them, not only the ones being started.
     """
-    services = [
-        service
-        for name in load_compose_service_names(compose_file)
-        if (service := discovery.get_service(name)) is not None
-    ]
+    known = discovery.discover()
+    services = [known[name] for name in load_compose_service_names(compose_file) if name in known]
     path = env_secrets_path(phlo_dir)
     # A value set in any env layer is the project's choice and is kept. The
     # generated defaults layer is the exception: phlo rewrites it, and a value
@@ -634,7 +631,8 @@ def _generate_missing_secrets(
     for layer in project_env_paths(phlo_dir):
         if layer.is_file() and layer != defaults:
             existing.update({k: v for k, v in parse_env_file(layer).items() if v})
-    generated = missing_generated_secrets(services, existing, os.environ)
+    existing.update({name: value for name, value in os.environ.items() if value})
+    generated = missing_generated_secrets(services, existing)
     if not generated:
         return
     text = path.read_text(encoding="utf-8") if path.is_file() else ""

@@ -241,8 +241,7 @@ def test_start_generates_only_credentials_the_project_lacks() -> None:
     }
     generated = missing_generated_secrets(
         [service],
-        {"OPENMETADATA_DB_PASSWORD": "kept"},
-        {"PHLO_NOTEBOOK_GATEWAY_TOKEN": "from-env"},
+        {"OPENMETADATA_DB_PASSWORD": "kept", "PHLO_NOTEBOOK_GATEWAY_TOKEN": "from-env"},
     )
     assert list(generated) == ["OPENMETADATA_PASSWORD"]
     assert generated["OPENMETADATA_PASSWORD"].startswith("Phlo1!")
