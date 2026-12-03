@@ -1,0 +1,414 @@
+"""Security advisor runner: gathers project facts, runs checks, renders the report.
+
+Core checks read only the generated project files; provider checks come from the
+``security_advisor`` capability family. A check that raises is reported as an info
+result and never aborts the report. Imported by ``phlo doctor --security``.
+"""
+
+from __future__ import annotations
+
+import stat
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from phlo.config.env import load_project_env
+from phlo.config.layout import env_secrets_path
+from phlo.security.advisor import (
+    AdvisorCheck,
+    AdvisorContext,
+    AdvisorState,
+    finding,
+    not_applicable,
+    ok,
+)
+
+# Services that serve a web UI to a browser. Sign-in is judged per service.
+WEB_UI_SERVICES = frozenset(
+    {
+        "dagster",
+        "dagster-webserver",
+        "grafana",
+        "minio",
+        "observatory",
+        "pgweb",
+        "phlo-api",
+        "superset",
+    }
+)
+
+# A gateway that signs users in before traffic reaches a UI.
+SIGN_IN_GATEWAY_SERVICES = frozenset({"oauth2-proxy"})
+
+# Values the project shipped before it generated per-project credentials.
+BUNDLED_DEFAULT_PASSWORDS = {
+    "POSTGRES_PASSWORD": "phlo",
+    "MINIO_ROOT_PASSWORD": "minio123",
+}
+
+_LOOPBACK_HOSTS = ("127.0.0.1:", "[::1]:", "localhost:")
+_DEV_ENVIRONMENTS = frozenset({"", "dev", "development", "local", "test"})
+_SOPS_SECRETS_FILE = "secrets.sops.env"
+
+
+def _port_is_loopback(port: Any) -> bool:
+    if isinstance(port, Mapping):
+        return str(port.get("host_ip", "")) in ("127.0.0.1", "::1", "localhost")
+    return str(port).startswith(_LOOPBACK_HOSTS)
+
+
+def _published_beyond_loopback(compose: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    exposed: dict[str, tuple[str, ...]] = {}
+    for name, service in (compose.get("services") or {}).items():
+        ports = [p for p in (service or {}).get("ports") or [] if not _port_is_loopback(p)]
+        if ports:
+            exposed[str(name)] = tuple(str(p) for p in ports)
+    return exposed
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        loaded = yaml.safe_load(path.read_text())
+    except (OSError, yaml.YAMLError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def build_context(project_root: Path | None = None) -> AdvisorContext:
+    """Collect the project facts; absent files give empty facts, never errors."""
+    from phlo.security.mode import is_regulated
+
+    root = (project_root or Path.cwd()).resolve()
+    phlo_dir = root / ".phlo"
+    compose = _read_yaml(phlo_dir / "docker-compose.yml")
+    project = _read_yaml(root / "phlo.yaml")
+    try:
+        regulated = is_regulated(project.get("regulated"))
+    except (RuntimeError, ValueError):
+        regulated = False
+    return AdvisorContext(
+        project_root=root,
+        phlo_dir=phlo_dir,
+        services=frozenset(str(name) for name in (compose.get("services") or {})),
+        compose=compose,
+        env=load_project_env(root),
+        exposed_ports=_published_beyond_loopback(compose),
+        regulated=regulated,
+        project=project,
+        secrets_path=env_secrets_path(phlo_dir),
+    )
+
+
+def _secrets_encrypt_available() -> bool:
+    """Return whether the running phlo CLI ships ``phlo secrets encrypt``."""
+    import click
+
+    current = click.get_current_context(silent=True)
+    if current is None:
+        return False
+    root = current.find_root()
+    group = getattr(root.command, "get_command", None)
+    secrets = group(root, "secrets") if group else None
+    return bool(secrets is not None and "encrypt" in getattr(secrets, "commands", {}))
+
+
+def _check_ports(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "network.published_on_all_interfaces"
+    if not ctx.services:
+        return not_applicable(check_id, "No generated Compose file; run `phlo services init`.")
+    if not ctx.exposed_ports:
+        return ok(check_id, "Host ports are published on loopback only.")
+    names = ", ".join(sorted(ctx.exposed_ports))
+    return finding(
+        check_id,
+        AdvisorState.WARN,
+        f"Host ports are published on all network interfaces for: {names}.",
+        "Regenerate without `--publish-all-interfaces` (`phlo services init --force`) "
+        "to bind loopback only.",
+        details={"services": {k: list(v) for k, v in sorted(ctx.exposed_ports.items())}},
+    )
+
+
+def _check_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "auth.web_ui_without_sign_in"
+    uis = sorted(ctx.services & WEB_UI_SERVICES)
+    if not uis:
+        return not_applicable(check_id, "No web UI service is part of this stack.")
+    if ctx.services & SIGN_IN_GATEWAY_SERVICES:
+        return ok(check_id, "A sign-in gateway (oauth2-proxy) is part of this stack.")
+    return finding(
+        check_id,
+        ctx.severity_by_exposure(),
+        "Web UIs are reachable without sign-in: " + ", ".join(uis) + ".",
+        "Add the sign-in gateway: `phlo services add oauth2-proxy`, then set "
+        "OAUTH2_PROXY_OIDC_ISSUER_URL and OAUTH2_PROXY_CLIENT_ID in phlo.yaml env: "
+        "(see docs/guides/secure-the-stack.md).",
+        details={"services": uis},
+    )
+
+
+def _authorization_settings(ctx: AdvisorContext) -> tuple[str, str]:
+    service = ((ctx.project.get("services") or {}).get("phlo-api") or {}).get("authorization")
+    api = (ctx.project.get("api") or {}).get("authorization")
+    configured = service if isinstance(service, dict) else api if isinstance(api, dict) else {}
+    mode = str(ctx.env.get("PHLO_AUTHORIZATION_MODE") or configured.get("mode") or "").strip()
+    backend = str(ctx.env.get("PHLO_AUTHORIZATION_BACKEND") or configured.get("backend") or "")
+    return mode.lower(), backend.strip()
+
+
+def _check_authorization(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "auth.http_authorization_optional"
+    if "phlo-api" not in ctx.services:
+        return not_applicable(check_id, "phlo-api is not part of this stack.")
+    mode, backend = _authorization_settings(ctx)
+    if mode == "required" and backend:
+        return ok(check_id, f"HTTP authorization is required (backend: {backend}).")
+    problems = []
+    if mode != "required":
+        problems.append("authorization mode is optional")
+    if not backend:
+        problems.append("no authorization backend is configured")
+    return finding(
+        check_id,
+        ctx.severity_by_exposure(),
+        "phlo-api HTTP authorization is not enforced: " + " and ".join(problems) + ".",
+        "Set in phlo.yaml: `api: {authorization: {backend: default, mode: required}}`.",
+    )
+
+
+def _secrets_file_has_values(path: Path) -> bool:
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return False
+    return any(line.strip() and not line.lstrip().startswith("#") and "=" in line for line in lines)
+
+
+def _check_plaintext_secrets(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "secrets.plaintext_at_rest"
+    if (ctx.phlo_dir / _SOPS_SECRETS_FILE).exists():
+        return ok(check_id, f"Secrets are stored encrypted (.phlo/{_SOPS_SECRETS_FILE}).")
+    if not _secrets_file_has_values(ctx.secrets_path):
+        return not_applicable(check_id, "No secrets file with values was found.")
+    relative = ctx.secrets_path.relative_to(ctx.project_root)
+    fix = "Encrypt them with `phlo secrets encrypt`." if _secrets_encrypt_available() else None
+    return finding(
+        check_id,
+        AdvisorState.INFO,
+        f"Secrets are stored as plaintext in {relative} (mode 0600, ignored by Git).",
+        fix,
+    )
+
+
+def _check_secrets_permissions(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "secrets.file_permissions"
+    try:
+        mode = stat.S_IMODE(ctx.secrets_path.stat().st_mode)
+    except OSError:
+        return not_applicable(check_id, "No secrets file was found.")
+    relative = ctx.secrets_path.relative_to(ctx.project_root)
+    if mode & 0o077 == 0:
+        return ok(check_id, f"{relative} is readable by its owner only.")
+    return finding(
+        check_id,
+        AdvisorState.WARN,
+        f"{relative} has mode {mode:04o}; other users can read it.",
+        f"Run `chmod 600 {relative}`.",
+        details={"mode": f"{mode:04o}"},
+    )
+
+
+def _check_regulated(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "mode.regulated_off"
+    if ctx.regulated:
+        return ok(check_id, "Regulated mode is on.")
+    return finding(
+        check_id,
+        AdvisorState.INFO,
+        "Regulated mode is off; audit sealing, signatures and surface gating are not enforced.",
+        "Set `regulated: true` in phlo.yaml (or PHLO_REGULATED=true).",
+    )
+
+
+def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "auth.local_dev_sign_in"
+    authentication = ctx.project.get("authentication") or {}
+    static = authentication.get("static") or {}
+    api_env = (((ctx.project.get("services") or {}).get("phlo-api") or {}).get("environment")) or {}
+    flagged = str(api_env.get("PHLO_AUTH_DEV_MODE", ctx.env.get("PHLO_AUTH_DEV_MODE", "")))
+    active = (
+        authentication.get("provider") == "static" and static.get("dev_mode") is True
+    ) or flagged.lower() in {"1", "true", "yes", "on"}
+    if not active:
+        return ok(check_id, "The local Observatory development sign-in is not active.")
+    environment = str(ctx.env.get("PHLO_ENVIRONMENT", "development")).strip().lower()
+    severity = (
+        AdvisorState.WARN
+        if ctx.exposed or environment not in _DEV_ENVIRONMENTS
+        else AdvisorState.INFO
+    )
+    return finding(
+        check_id,
+        severity,
+        "The local Observatory development sign-in is active: anyone who can reach the "
+        "UI and API ports is signed in as an administrator.",
+        "Replace the `authentication:` block in phlo.yaml with a real provider and drop "
+        "PHLO_AUTH_DEV_MODE from services.phlo-api.environment, then run "
+        "`phlo services init --force` (see docs/guides/secure-the-stack.md).",
+    )
+
+
+def _check_default_passwords(ctx: AdvisorContext) -> AdvisorCheck:
+    check_id = "secrets.bundled_default_passwords"
+    in_use = sorted(
+        name for name, value in BUNDLED_DEFAULT_PASSWORDS.items() if ctx.env.get(name) == value
+    )
+    if not in_use:
+        return ok(check_id, "No bundled default password is in use.")
+    return finding(
+        check_id,
+        AdvisorState.WARN,
+        "Bundled default passwords are in use: " + ", ".join(in_use) + ".",
+        "Set new values in .phlo/secrets/.env; an existing database or bucket keeps "
+        "its old password until it is changed there too.",
+        details={"variables": in_use},
+    )
+
+
+def _check_regulated_blocked_services(ctx: AdvisorContext) -> AdvisorCheck:
+    from phlo.security.gating import get_blocked_services
+
+    check_id = "mode.services_unsupported_in_regulated"
+    blocked = sorted(ctx.services & set(get_blocked_services()))
+    if not blocked:
+        return ok(check_id, "No service in this stack is blocked in regulated mode.")
+    names = ", ".join(blocked)
+    if ctx.regulated:
+        return finding(
+            check_id,
+            AdvisorState.WARN,
+            f"Regulated mode is on and these services are not supported in it: {names}.",
+            "Remove them with `phlo services remove <service>`.",
+            details={"services": blocked},
+        )
+    return finding(
+        check_id,
+        AdvisorState.INFO,
+        f"These services would be blocked if regulated mode is turned on: {names}.",
+        "Remove them with `phlo services remove <service>` before enabling regulated mode.",
+        details={"services": blocked},
+    )
+
+
+CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
+    _check_ports,
+    _check_sign_in,
+    _check_authorization,
+    _check_plaintext_secrets,
+    _check_secrets_permissions,
+    _check_regulated,
+    _check_dev_sign_in,
+    _check_default_passwords,
+    _check_regulated_blocked_services,
+)
+
+
+def _provider_checks(ctx: AdvisorContext) -> list[AdvisorCheck]:
+    from phlo.application.discovery import discover_capabilities
+    from phlo.capabilities.registry import get_capability_registry
+
+    results: list[AdvisorCheck] = []
+    try:
+        discover_capabilities()
+        specs = get_capability_registry().list("security_advisor")
+    except Exception as exc:
+        return [
+            finding(
+                "advisor.provider_discovery",
+                AdvisorState.INFO,
+                f"Provider checks could not be loaded: {exc}",
+                source="advisor",
+            )
+        ]
+    for spec in sorted(specs, key=lambda item: item.name):
+        try:
+            results.extend(spec.provider.advise(ctx))
+        except Exception as exc:
+            results.append(
+                finding(
+                    f"advisor.provider.{spec.name}",
+                    AdvisorState.INFO,
+                    f"The {spec.name} checks could not run: {exc}",
+                    source=spec.name,
+                )
+            )
+    return results
+
+
+def run_advisor(project_root: Path | None = None) -> list[AdvisorCheck]:
+    """Run core and provider checks; never raises for a single failing check."""
+    ctx = build_context(project_root)
+    results: list[AdvisorCheck] = []
+    for check in CORE_CHECKS:
+        try:
+            results.append(check(ctx))
+        except Exception as exc:
+            results.append(
+                finding(
+                    f"advisor.{getattr(check, '__name__', 'check').removeprefix('_check_')}",
+                    AdvisorState.INFO,
+                    f"Check could not run: {exc}",
+                    source="advisor",
+                )
+            )
+    results.extend(_provider_checks(ctx))
+    return results
+
+
+def summarize(results: Sequence[AdvisorCheck]) -> dict[str, int]:
+    """Count results per state."""
+    return {state.value: sum(1 for r in results if r.state == state) for state in AdvisorState}
+
+
+def render_terminal(results: Sequence[AdvisorCheck]) -> str:
+    """Render the report as a table: state, id, message, and the fix that turns it on."""
+    labels = {
+        AdvisorState.OK: "ok",
+        AdvisorState.INFO: "info",
+        AdvisorState.WARN: "WARN",
+        AdvisorState.NOT_APPLICABLE: "n/a",
+    }
+    lines = [
+        "Phlo Security Advisor (read-only: nothing is blocked or changed)",
+        "",
+        f"{'STATE':<6} {'CHECK':<40} MESSAGE",
+    ]
+    for r in results:
+        lines.append(f"{labels[r.state]:<6} {r.id:<40} {r.message}")
+        if r.fix:
+            lines.append(f"{'':<6} {'':<40} Fix: {r.fix}")
+    counts = summarize(results)
+    lines += [
+        "",
+        f"Summary: {counts['warn']} warnings, {counts['info']} info, {counts['ok']} ok, "
+        f"{counts['not_applicable']} not applicable",
+        "Hardening is opt-in. Use `phlo doctor --security --strict` to exit non-zero on warnings.",
+    ]
+    return "\n".join(lines)
+
+
+def render_json(results: Sequence[AdvisorCheck]) -> str:
+    """Render the shared JSON envelope; warnings carry one line per warn result."""
+    from phlo.cli.output import json_envelope
+
+    return json_envelope(
+        data={"summary": summarize(results), "checks": [r.to_payload() for r in results]},
+        warnings=[f"{r.id}: {r.message}" for r in results if r.state == AdvisorState.WARN],
+    )
+
+
+def has_warnings(results: Sequence[AdvisorCheck]) -> bool:
+    """Return whether any result is a warning."""
+    return any(r.state == AdvisorState.WARN for r in results)
