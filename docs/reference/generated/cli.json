@@ -9784,6 +9784,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Accept the development sign-in on non-loopback API/UI bindings (warns instead of refusing; anyone on the network is signed in as the dev user).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "publish_all_interfaces",
+          "nargs": 1,
+          "options": [
+            "--publish-all-interfaces"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Explicitly accept platforms without POSIX private-file guarantees.",
           "is_flag": true,
           "kind": "option",

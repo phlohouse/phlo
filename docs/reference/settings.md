@@ -70,7 +70,7 @@ Inherited fields are documented once under their declaring model:
 | `phlo_regulated` | `["PHLO_REGULATED"]` | `bool \| None` | false | `none` | Regulated-mode override. Stripped lowercase 1/true/yes/on or 0/false/no/off; unknown falls through to configuration. |
 | `phlo_regulated_mode` | `["PHLO_REGULATED_MODE"]` | `str \| None` | false | `none` | Removed in 0.19.0; read only to fail closed. A non-empty value raises when PHLO_REGULATED and explicit config are absent. Use PHLO_REGULATED. |
 | `phlo_request_id` | `["PHLO_REQUEST_ID"]` | `str \| None` | false | `none` | CLI request correlation identifier override. |
-| `phlo_run_evidence_db_url` | `["PHLO_RUN_EVIDENCE_DB_URL"]` | `str \| None` | false | `none` | Run-evidence PostgreSQL DSN; required in production, staging and regulated environments. |
+| `phlo_run_evidence_db_url` | `["PHLO_RUN_EVIDENCE_DB_URL"]` | `str \| None` | false | `none` | Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns). |
 | `phlo_run_evidence_sqlite_path` | `["PHLO_RUN_EVIDENCE_SQLITE_PATH"]` | `str \| None` | false | `none` | Local run-evidence SQLite path; default .phlo/run-evidence.sqlite. |
 | `phlo_service_account` | `["PHLO_SERVICE_ACCOUNT"]` | `str \| None` | false | `none` | CLI service-account identity override. |
 | `phlo_service_credentials_file` | `["PHLO_SERVICE_CREDENTIALS_FILE"]` | `str \| None` | false | `none` | Scoped service-identity JSON credentials file; must be an owner-controlled regular file. |

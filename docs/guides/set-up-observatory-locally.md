@@ -38,7 +38,7 @@ shared network. It is not a production login mechanism.
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   `--production` is incompatible with this profile. `--publish-all-interfaces` is
+   `--production` is incompatible with this profile. In a non-development `PHLO_ENVIRONMENT` the automatic sign-in is skipped, but an explicit `--observatory-dev` sets it up anyway with a warning and leaves `PHLO_ENVIRONMENT` as configured. `--publish-all-interfaces` is
    allowed but warns: anyone who can reach the host on the network is signed in as
    the local dev user.
 

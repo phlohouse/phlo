@@ -270,7 +270,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_run_evidence_db_url: str | None = Field(
         None,
         validation_alias="PHLO_RUN_EVIDENCE_DB_URL",
-        description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments.",
+        description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns).",
     )
     phlo_run_evidence_sqlite_path: str | None = Field(
         None,
