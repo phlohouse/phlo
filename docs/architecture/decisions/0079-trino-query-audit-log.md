@@ -1,4 +1,4 @@
-# ADR 0078: Opt-in Trino query audit log through the HTTP event listener
+# ADR 0079: Opt-in Trino query audit log through the HTTP event listener
 
 ## Status
 

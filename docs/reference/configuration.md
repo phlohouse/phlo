@@ -250,7 +250,7 @@ Things to know before relying on it:
 - Queries through the preview server show the preview identity Trino sees (`phlo_api_preview_<environment>`), not the Observatory user. The API's own journal (`phlo audit query`) names that person.
 - The SQL text is stored as submitted, literals included. The directory is created with mode `0700`.
 - The sink has no published port and no credential: any container on the project network could post a record.
-- To stop recording, run `phlo services stop`, remove the key, then run `phlo services init` and start the services again; existing files stay until you delete them.
+- To stop recording, remove the key and run `phlo services init`. The running `trino-audit` container is removed by the next `phlo services stop` (which removes containers of services the project no longer generates); restart the services to unload the listener. Existing files stay until you delete them.
 
 Invalid values stop `phlo services init` with the key and the reason, for example ``trino.audit_log.retention_days: Input should be greater than or equal to 1``. `phlo doctor --security` reports `trino.query_audit_log` at `info` level while the key is missing and `ok` once it is set.
 
