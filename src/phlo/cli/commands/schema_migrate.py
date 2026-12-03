@@ -21,6 +21,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.application.discovery import discover_capabilities
+from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import (
     configured_capability_name,
@@ -194,13 +195,26 @@ def _select_default_table_store_name() -> str | None:
     return resolution.name if resolution is not None else None
 
 
+def _ingestion_assets_for_table(table_name: str) -> list[Any]:
+    """Return the ingestion assets that declare they land ``table_name``.
+
+    Any ingestion plugin qualifies by declaring its stage and landed tables
+    (see :mod:`phlo.capabilities.asset_roles`); the engine is never checked.
+    """
+    short_name = table_name.split(".")[-1]
+    return [
+        asset
+        for asset in get_capability_registry().list("asset")
+        if is_ingestion(asset) and {short_name, table_name} & set(landed_tables(asset))
+    ]
+
+
 def _collect_quality_checks(table_name: str) -> list[dict[str, Any]]:
     """Collect registered check metadata associated with a table asset."""
-    short_name = table_name.split(".")[-1]
-    target_key = f"dlt_{short_name}"
+    asset_keys = {asset.key for asset in _ingestion_assets_for_table(table_name)}
     checks: list[dict[str, Any]] = []
     for check in get_capability_registry().list("check"):
-        if check.asset_key != target_key:
+        if check.asset_key not in asset_keys:
             continue
         tags = dict(check.tags)
         consumers = tags.get("contract_consumers", "")
@@ -231,18 +245,11 @@ def _collect_quality_checks(table_name: str) -> list[dict[str, Any]]:
 
 def _collect_contract_metadata(table_name: str) -> dict[str, Any]:
     """Collect owner/consumer/SLA metadata for a table contract."""
-    short_name = table_name.split(".")[-1]
-    target_key = f"dlt_{short_name}"
     owner: str | None = None
     consumers: list[dict[str, Any]] = []
     sla: dict[str, Any] | None = None
 
-    for asset in get_capability_registry().list("asset"):
-        if asset.key != target_key:
-            continue
-        if asset.metadata.get("table_name") not in {short_name, table_name}:
-            continue
-
+    for asset in _ingestion_assets_for_table(table_name):
         asset_owner = asset.metadata.get("owner")
         if isinstance(asset_owner, str) and asset_owner:
             owner = asset_owner
@@ -262,14 +269,12 @@ def _collect_contract_metadata(table_name: str) -> dict[str, Any]:
 def _collect_transform_refs(table_name: str) -> list[str]:
     """Collect transform asset refs that likely depend on the table."""
     short_name = table_name.split(".")[-1]
-    target_key = f"dlt_{short_name}"
+    sources = {short_name} | {asset.key for asset in _ingestion_assets_for_table(table_name)}
     refs: list[str] = []
     for asset in get_capability_registry().list("asset"):
-        kinds = asset.kinds or set()
-        deps = asset.deps or []
-        if "dbt" not in kinds:
+        if not is_transform(asset):
             continue
-        if target_key in deps or short_name in deps:
+        if sources & set(asset.deps or []):
             refs.append(asset.key)
     return sorted(set(refs))
 
@@ -290,6 +295,7 @@ def export_contract_for_table(
         "contract_version": artifacts.CONTRACT_VERSION,
         "generated_at": now,
         "table_name": table_name,
+        "asset_key": next((asset.key for asset in _ingestion_assets_for_table(table_name)), None),
         "schema_class": getattr(native_schema, "__name__", None),
         "table_store": _select_default_table_store_name(),
         "schema_migrator": selected.name,
@@ -332,27 +338,14 @@ def refresh_contracts_for_selection(
 ) -> int:
     """Refresh contracts for a materialization selection. Returns write count."""
     registry = get_capability_registry()
-    candidate_tables: set[str] = set()
     selection_value = (selection or "").strip()
-    found_matching_dlt_asset = False
-
-    if selection_value.startswith("dlt_"):
-        candidate_tables.add(selection_value.removeprefix("dlt_"))
-
-    for asset in registry.list("asset"):
-        kinds = asset.kinds or set()
-        if "dlt" not in kinds:
-            continue
-        table_name = asset.metadata.get("table_name")
-        if not isinstance(table_name, str) or not table_name:
-            continue
-        if selection_value and selection_value.startswith("dlt_") and asset.key != selection_value:
-            continue
-        found_matching_dlt_asset = True
-        candidate_tables.add(table_name)
-
-    if found_matching_dlt_asset and selection_value.startswith("dlt_"):
-        candidate_tables.discard(selection_value.removeprefix("dlt_"))
+    ingestion_assets = [asset for asset in registry.list("asset") if is_ingestion(asset)]
+    # A selection naming an ingestion asset refreshes only that asset's tables;
+    # anything else refreshes every table an ingestion asset declares.
+    selected = [asset for asset in ingestion_assets if asset.key == selection_value]
+    candidate_tables = {
+        table for asset in (selected or ingestion_assets) for table in landed_tables(asset)
+    }
 
     refreshed_count = 0
     for table in sorted(candidate_tables):

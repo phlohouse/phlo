@@ -829,10 +829,18 @@ def test_collect_quality_checks_parses_contract_tags(monkeypatch) -> None:
 
     class FakeRegistry:
         def list(self, family: str):
+            if family == "asset":
+
+                class Asset:
+                    key = "sling_contract_demo"
+                    tags = {"asset_type": "ingestion"}
+                    metadata = {"table_name": "contract_demo"}
+
+                return [Asset()]
             assert family == "check"
 
             class Check:
-                asset_key = "dlt_contract_demo"
+                asset_key = "sling_contract_demo"
                 name = "quality_contract_demo"
                 severity = "error"
                 blocking = True
@@ -862,6 +870,7 @@ def test_collect_contract_metadata_filters_matching_asset(monkeypatch) -> None:
 
             class OtherAsset:
                 key = "dlt_other"
+                tags = {"asset_type": "ingestion"}
                 metadata = {
                     "table_name": "warehouse.other",
                     "owner": "wrong-team",
@@ -870,9 +879,10 @@ def test_collect_contract_metadata_filters_matching_asset(monkeypatch) -> None:
                 }
 
             class MatchingAsset:
-                key = "dlt_contract_demo"
+                key = "airbyte.contract_demo"
+                tags = {"asset_type": "ingestion"}
                 metadata = {
-                    "table_name": "raw.contract_demo",
+                    "output_tables": ["raw.contract_demo"],
                     "owner": "platform-team",
                     "consumers": [
                         {"name": "analytics", "contact": "#analytics", "usage": None},
@@ -893,42 +903,49 @@ def test_collect_contract_metadata_filters_matching_asset(monkeypatch) -> None:
 
 
 def test_collect_transform_refs_filters_and_deduplicates(monkeypatch) -> None:
-    """Only dbt assets that depend on the target table should be returned."""
+    """Only declared transform assets that depend on the target table are returned."""
 
     class FakeRegistry:
         def list(self, family: str):
             assert family == "asset"
 
+            class Source:
+                key = "sling_contract_demo"
+                tags = {"asset_type": "ingestion"}
+                metadata = {"table_name": "contract_demo"}
+                deps: list[str] = []
+
             class MatchingByKey:
                 key = "transform_a"
-                kinds = {"dbt"}
-                deps = ["dlt_contract_demo"]
+                tags = {"asset_type": "transform"}
+                deps = ["sling_contract_demo"]
 
             class MatchingByShortName:
                 key = "transform_b"
-                kinds = {"dbt"}
+                tags = {"asset_type": "transform"}
                 deps = ["contract_demo"]
 
             class DuplicateMatch:
                 key = "transform_a"
-                kinds = {"dbt"}
-                deps = ["dlt_contract_demo"]
+                tags = {"asset_type": "transform"}
+                deps = ["sling_contract_demo"]
 
-            class NonDbt:
+            class NotATransform:
                 key = "other"
-                kinds = {"service"}
-                deps = ["dlt_contract_demo"]
+                tags = {"asset_type": "publish"}
+                deps = ["sling_contract_demo"]
 
             class Irrelevant:
                 key = "transform_c"
-                kinds = {"dbt"}
+                tags = {"asset_type": "transform"}
                 deps = ["dlt_other"]
 
             return [
+                Source(),
                 MatchingByKey(),
                 MatchingByShortName(),
                 DuplicateMatch(),
-                NonDbt(),
+                NotATransform(),
                 Irrelevant(),
             ]
 
@@ -1001,7 +1018,7 @@ def test_refresh_contracts_skips_missing_tables_without_warning(monkeypatch) -> 
 
     class FakeAsset:
         key = "dlt_orders"
-        kinds = {"dlt"}
+        tags = {"asset_type": "ingestion"}
         metadata = {"table_name": "raw.orders"}
 
     class FakeRegistry:
