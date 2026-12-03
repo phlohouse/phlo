@@ -156,7 +156,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         url = urlparse(self.path)
         engine = (parse_qs(url.query).get("engine") or ["trino"])[0]
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._reply(400)
+            return
         if url.path != "/events" or engine not in ENGINES:
             self._reply(404)
         elif not 0 < length <= MAX_BODY:

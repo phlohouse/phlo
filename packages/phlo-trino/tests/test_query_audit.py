@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -240,6 +241,9 @@ def test_sink_stores_posted_events_and_rejects_bad_ones(sink: ModuleType, tmp_pa
         assert _post(port, "/events", b"not json") == 400
         assert _post(port, "/events", b"[1]") == 400
         assert _post(port, "/events", b"") == 400
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+            raw.sendall(b"POST /events HTTP/1.1\r\nHost: x\r\nContent-Length: abc\r\n\r\n")
+            assert raw.recv(64).startswith(b"HTTP/1.0 400")
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5) as response:
             assert response.status == 200
     finally:
