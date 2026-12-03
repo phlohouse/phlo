@@ -29,6 +29,11 @@ def _s3_error(code: str) -> S3Error:
     return S3Error(code, code, "/", "req", "host", None)
 
 
+class _Body(io.BytesIO):
+    def release_conn(self) -> None:
+        return None
+
+
 class FakeS3:
     def __init__(self, *, bucket_exists: bool = False, lock: bool = False) -> None:
         self.buckets: dict[str, dict[str, Any]] = {}
@@ -64,9 +69,7 @@ class FakeS3:
         objects = self.buckets[bucket]["objects"]
         if key not in objects:
             raise _s3_error("NoSuchKey")
-        body = io.BytesIO(objects[key])
-        body.release_conn = lambda: None  # type: ignore[attr-defined]
-        return body
+        return _Body(objects[key])
 
     def fget_object(self, bucket: str, key: str, path: str) -> None:
         Path(path).write_bytes(self.buckets[bucket]["objects"][key])
