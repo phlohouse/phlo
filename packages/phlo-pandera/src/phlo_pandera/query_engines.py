@@ -38,8 +38,10 @@ from phlo.capabilities.runtime import routing_from_context
 class CursorQueryEngine:
     """Adapt a DB-API resource to the tabular contract.
 
-    The resource either opens cursors (``cursor()``) or runs statements itself
-    (``execute(sql)`` returning a cursor-like result, as DuckDB and sqlite do).
+    The resource either runs statements itself (``execute(sql)`` returning a
+    cursor-like result, as DuckDB and sqlite do) or opens cursors (``cursor()``).
+    ``execute`` wins: a DuckDB cursor is a new connection that cannot see the
+    relations registered on the resource.
     """
 
     def __init__(self, resource: Any, is_nan: Callable[[str], str] | None = None) -> None:
@@ -47,7 +49,7 @@ class CursorQueryEngine:
         self._is_nan = is_nan or (lambda expression: f"isnan({expression})")
 
     def query(self, sql: str) -> QueryRows:
-        if hasattr(self._resource, "cursor"):
+        if not hasattr(self._resource, "execute"):
             cursor = self._resource.cursor()
             manager = cursor if hasattr(cursor, "__enter__") else nullcontext(cursor)
         else:

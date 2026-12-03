@@ -101,3 +101,14 @@ def test_quality_events_name_the_engine_that_ran(registered_engine) -> None:
 
     assert emitter._context.tags["backend"] == "column-store"
     assert telemetry._context.tags["backend"] == "column-store"
+
+
+def test_runtime_duckdb_connection_sees_registered_relations() -> None:
+    import pandas as pd
+
+    connection = duckdb.connect()
+    connection.register("observed_rows", pd.DataFrame({"id": [1]}))
+
+    _, engine = resolve_query_engine(_runtime(duckdb=connection), "duckdb")
+
+    assert engine.query("SELECT id FROM observed_rows").rows == [(1,)]
