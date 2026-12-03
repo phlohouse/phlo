@@ -46,6 +46,8 @@ import release_evidence  # noqa: E402
 
 # reason: Import candidate helpers after establishing the script path for importlib loads.
 import validate_support_manifest  # noqa: E402
+
+# reason: imported after the script directory is put on sys.path above.
 from golden_path_common import (  # noqa: E402
     ENCRYPTED_SECRETS_FILE,
     env_destination,
@@ -55,6 +57,8 @@ from golden_path_common import (  # noqa: E402
     settings_env_path,
 )
 from golden_path_common import SHARED_LAYOUT_MARKER as SHARED_LAYOUT_MARKER  # noqa: E402
+
+# reason: kept as this module's parse_env_values, which its tests call.
 from golden_path_common import read_env_file as parse_env_values  # noqa: E402, F401
 
 PARTITION = "2025-01-15"

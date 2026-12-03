@@ -28,6 +28,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# reason: imported after the script directory is put on sys.path above.
 from golden_path_common import (  # noqa: E402
     project_env_paths,
     read_project_env,

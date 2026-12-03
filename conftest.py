@@ -7,6 +7,7 @@ to all tests in the repository.
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -22,8 +23,6 @@ os.environ["DO_NOT_TRACK"] = "1"  # General standard
 # `phlo services init` encrypts secrets with the age key it finds or creates in
 # the user's sops key file. Tests get a throwaway key file so they never read
 # or append to the developer's real one.
-import tempfile  # noqa: E402
-
 os.environ.pop("SOPS_AGE_KEY", None)
 os.environ["SOPS_AGE_KEY_FILE"] = str(Path(tempfile.mkdtemp(prefix="phlo-test-age-")) / "keys.txt")
 

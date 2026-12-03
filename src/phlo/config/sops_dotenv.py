@@ -202,15 +202,13 @@ def _mac(values: Iterable[tuple[str, str]], metadata: Mapping[str, str]) -> str:
 
 
 def _age_modules():
-    try:
-        import importlib
+    import importlib
 
-        import pyrage
+    import pyrage
 
-        x25519 = importlib.import_module("pyrage.x25519")
-    except ImportError as exc:  # pragma: no cover - pyrage is a core dependency
-        raise SopsDecryptError("pyrage is not installed; reinstall phlo") from exc
-    return pyrage, x25519
+    # x25519 lives in pyrage's compiled extension; importing it by name keeps
+    # static type checkers from looking for a Python file.
+    return pyrage, importlib.import_module("pyrage.x25519")
 
 
 def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
@@ -222,7 +220,7 @@ def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
     for identity in identities:
         try:
             parsed.append(x25519.Identity.from_str(identity))
-        except Exception as exc:  # noqa: BLE001 - pyrage raises its own error types
+        except pyrage.IdentityError as exc:
             raise SopsDecryptError(f"an age identity is malformed: {exc}") from None
     if not parsed:
         raise SopsDecryptError("no age identity is available")
@@ -232,7 +230,8 @@ def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
             continue
         try:
             key = pyrage.decrypt(armoured.encode("ascii"), parsed)
-        except Exception:  # noqa: BLE001 - not one of our recipients; try the next
+        except pyrage.DecryptError:
+            # Not one of our recipients; try the next.
             continue
         if len(key) != 32:
             raise SopsFormatError("the decrypted data key is not 32 bytes")
@@ -277,18 +276,18 @@ def _armoured(key: bytes, recipient: str) -> str:
     pyrage, x25519 = _age_modules()
     try:
         parsed = x25519.Recipient.from_str(recipient)
-    except Exception as exc:  # noqa: BLE001 - pyrage raises its own error types
+    except pyrage.RecipientError as exc:
         raise ValueError(f"{recipient!r} is not an age recipient (age1...): {exc}") from None
     return pyrage.encrypt(key, [parsed], armored=True).decode("ascii")
 
 
 def validate_recipient(recipient: str) -> str:
     """Return ``recipient`` stripped when it is a valid age X25519 recipient."""
-    _, x25519 = _age_modules()
+    pyrage, x25519 = _age_modules()
     value = recipient.strip()
     try:
         x25519.Recipient.from_str(value)
-    except Exception as exc:  # noqa: BLE001 - pyrage raises its own error types
+    except pyrage.RecipientError as exc:
         raise ValueError(f"{recipient!r} is not an age recipient (age1...): {exc}") from None
     return value
 
