@@ -215,7 +215,10 @@ def _stop_compose_services(
         cmd.extend(["stop", *services_list])
     else:
         # Stop all services
-        cmd.append("down")
+        # Also remove containers of services the project no longer generates
+        # (a companion whose phlo.yaml key was removed), which would otherwise
+        # keep running unseen.
+        cmd.extend(["down", "--remove-orphans"])
         if volumes:
             cmd.append("-v")
             click.echo("Warning: Removing volumes will delete all data.")

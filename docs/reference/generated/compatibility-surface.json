@@ -87,6 +87,91 @@
       "parameters": []
     },
     {
+      "command": "phlo audit queries",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "user",
+          "nargs": 1,
+          "options": [
+            "--user"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "since",
+          "nargs": 1,
+          "options": [
+            "--since"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": 50,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "ok",
+            "error"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "status",
+          "nargs": 1,
+          "options": [
+            "--status"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo audit query",
       "package": "phlo",
       "parameters": [
@@ -7774,9 +7859,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 154,
+    "cli_commands": 155,
     "entry_point_groups": 14,
-    "entry_points": 49,
+    "entry_points": 50,
     "hook_event_types": 11,
     "http_routes": 205,
     "python_api_names": 59
@@ -7847,6 +7932,7 @@
       "phlo-postgres: postgres-exporter = phlo_postgres.plugin:PostgresExporterServicePlugin",
       "phlo-postgres: postgres-volume-setup = phlo_postgres.plugin:PostgresVolumeSetupServicePlugin",
       "phlo-trino: trino = phlo_trino.plugin:TrinoServicePlugin",
+      "phlo-trino: trino-audit = phlo_trino.plugin:TrinoAuditServicePlugin",
       "phlo-trino: trino-preview = phlo_trino.plugin:TrinoPreviewServicePlugin"
     ],
     "phlo.plugins.sources": [
