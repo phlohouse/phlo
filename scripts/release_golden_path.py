@@ -616,8 +616,30 @@ def verify_minio_storage(config: RunConfig) -> None:
     print("MinIO readiness and owned S3 write check passed")
 
 
+def gateway_listen_port(config: RunConfig, service: str, container_port: int) -> int | None:
+    """Return the sign-in gateway's port for ``service``'s web UI, if it publishes it.
+
+    With the gateway in the stack, a web UI's port is published by the gateway
+    instead of the service, on the entrypoint ``<service>-<port>``.
+    """
+    if not config.compose_file.exists():
+        return None
+    services = compose_config_json(config).get("services")
+    gateway = services.get("gateway") if isinstance(services, dict) else None
+    if not isinstance(gateway, dict):
+        return None
+    prefix = f"--entrypoints.{service}-{container_port}.address=:"
+    for item in gateway.get("command") or []:
+        if str(item).startswith(prefix):
+            return int(str(item)[len(prefix) :])
+    return None
+
+
 def service_url(config: RunConfig, service: str, container_port: int, path: str = "") -> str:
     """Resolve an owned Compose service's dynamically published host URL."""
+    listen = gateway_listen_port(config, service, container_port)
+    if listen is not None:
+        service, container_port = "gateway", listen
     result = run(
         compose_command(config, "port", service, str(container_port)),
         cwd=config.project_dir,

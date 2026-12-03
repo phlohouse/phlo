@@ -1,35 +1,39 @@
 # phlo-oauth2-proxy
 
-OAuth2/OIDC authentication proxy for Phlo services.
+Sign-in for every web UI in a Phlo stack.
 
-Provides a forward-auth gateway using [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/).
-When paired with `phlo-traefik`, protects `phlo-api` (and optionally other surfaces)
-behind SSO authentication.
+This package provides three services:
 
-## Quick Start
+- `oauth2-proxy` checks each request against your identity provider, using
+  [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/).
+- `gateway` is a small Traefik that publishes Observatory, the API, Dagster and
+  the other web UIs on their usual loopback ports, only through `oauth2-proxy`.
+  It needs no access to Docker: `phlo services init` generates its routes from
+  the ports each service lists under `sign_in`.
+- `dex` is a local identity provider with one generated account, so a
+  development stack has a working sign-in with nothing to set up.
 
-1. Set the issuer and client ID in `phlo.yaml` under `env:`:
+## Development
 
-   ```yaml
-   env:
-     OAUTH2_PROXY_OIDC_ISSUER_URL: https://your-idp.example.com
-     OAUTH2_PROXY_CLIENT_ID: your-client-id
-   ```
+`phlo services init` sets all three up in a development stack. Open
+Observatory on `http://localhost:3001` and sign in as `admin@phlo.localhost`
+with the password in `PHLO_SIGN_IN_PASSWORD` in `.phlo/secrets/.env`.
 
-   `phlo services init` writes a client secret placeholder and a generated
-   cookie key to `.phlo/secrets/.env`. Replace the placeholder with your
-   identity provider's client secret:
+## Your own identity provider
 
-   ```env
-   OAUTH2_PROXY_CLIENT_SECRET=your-client-secret
-   ```
+Disable `dex` and set the issuer and client in `phlo.yaml`:
 
-   Regenerating the stack keeps both values.
+```yaml
+services:
+  dex:
+    enabled: false
+env:
+  OAUTH2_PROXY_OIDC_ISSUER_URL: https://your-idp.example.com
+  OAUTH2_PROXY_CLIENT_ID: your-client-id
+```
 
-2. Start with the proxy profile:
+Replace the generated `OAUTH2_PROXY_CLIENT_SECRET` in `.phlo/secrets/.env` with
+your identity provider's client secret. Regenerating the stack keeps it.
 
-   ```bash
-   phlo services start --profile proxy
-   ```
-
-See `docs/guides/secure-the-stack.md` for the full operator walkthrough.
+See `docs/guides/secure-the-stack.md` for the full walkthrough, including the
+API settings and the Traefik ingress.

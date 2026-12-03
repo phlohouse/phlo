@@ -33,7 +33,7 @@ Adding notebooks:
   generated API runs as one process, which kernels need;
 - writes two generated secrets to `.phlo/secrets/.env`: the token the API uses
   to reach the kernel host, and the key that signs schedules;
-- with the local development sign-in from `--observatory-dev`, lets `dev_user`
+- with the local sign-in that `phlo services init` sets up in development, lets the local account
   edit, run and query notebooks in each configured environment.
 
 To keep a part off, set it to `0` in the `env:` block of `phlo.yaml`, for

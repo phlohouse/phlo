@@ -1,0 +1,213 @@
+"""Publish the stack's web UIs through the sign-in gateway.
+
+A service lists the container ports of its web UI or API under ``sign_in``.
+When the generated stack includes the ``gateway`` service, each such port is
+removed from the service and published by the gateway instead, on the same
+host port, behind oauth2-proxy. A browser without a session is sent to the
+sign-in page; a script may send the identity provider's access token. The
+gateway's routes are generated here, so it needs no access to Docker.
+
+Routes that the optional Traefik ingress serves from Docker labels get the
+same sign-in middlewares, so neither entry point serves a route without it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Any
+
+import yaml
+
+from phlo.plugins.discovery._service_definition import ServiceDefinition, ServicePort
+
+GATEWAY_SERVICE = "gateway"
+SIGN_IN_SERVICE = "oauth2-proxy"
+LOCAL_IDP_SERVICE = "dex"
+API_SERVICE = "phlo-api"
+ROUTES_CONFIG = "phlo-gateway-routes"
+ROUTES_TARGET = "/etc/phlo-gateway/routes.yaml"
+CALLBACK_PATH = "/oauth2/callback"
+# Defined by the phlo-api service's labels for the Traefik ingress.
+INGRESS_MIDDLEWARES = ("phlo-api-login@docker", "phlo-api-auth@docker")
+
+_PORT = re.compile(
+    r"^(?:(?P<ip>\d{1,3}(?:\.\d{1,3}){3}|\[[^\]]+\]):)?(?P<host>.+):(?P<target>\d+)(?:/tcp)?$"
+)
+
+
+def gateway_ports(compose: dict[str, Any], services: list[ServiceDefinition]) -> list[dict]:
+    """Return the published UI ports the gateway takes over, in service order.
+
+    The gateway listens on the port's default host port number, so every
+    entrypoint has a fixed container port while the host port stays
+    configurable through the service's own variable.
+    """
+    published = []
+    listening: set[int] = set()
+    for service in services:
+        config = compose["services"].get(service.name) or {}
+        for port in config.get("ports") or []:
+            match = _PORT.match(port) if isinstance(port, str) else None
+            if match is None or int(match["target"]) not in service.sign_in:
+                continue
+            try:
+                parsed = ServicePort.parse(f"{match['host']}:{match['target']}")
+            except ValueError:
+                continue
+            listen = parsed.host_port or int(match["target"])
+            while listen in listening:
+                listen += 1
+            listening.add(listen)
+            published.append(
+                {
+                    "service": service.name,
+                    "target": int(match["target"]),
+                    "host": match["host"],
+                    "listen": listen,
+                    "ip": match["ip"],
+                    "declaration": port,
+                    "entrypoint": f"{service.name}-{match['target']}",
+                }
+            )
+    return published
+
+
+def callback_urls(ports: list[dict]) -> list[str]:
+    """Return the sign-in callback URLs a browser can come back to."""
+    return [
+        f"http://{host}:{port['host']}{CALLBACK_PATH}"
+        for port in ports
+        for host in ("localhost", "127.0.0.1")
+    ]
+
+
+def routes_document(ports: list[dict]) -> dict[str, Any]:
+    """Return the gateway's Traefik dynamic configuration."""
+    routers: dict[str, Any] = {}
+    targets: dict[str, Any] = {
+        SIGN_IN_SERVICE: {"loadBalancer": {"servers": [{"url": "http://oauth2-proxy:4180"}]}}
+    }
+    for port in ports:
+        name = port["entrypoint"]
+        # Programs get a plain 401; a browser goes to the sign-in page.
+        routers[name] = {
+            "rule": "PathPrefix(`/`)",
+            "entryPoints": [name],
+            "middlewares": ["sign-in"],
+            "service": name,
+            "priority": 1,
+        }
+        routers[f"{name}-browser"] = {
+            "rule": "PathPrefix(`/`) && HeaderRegexp(`Accept`, `text/html`)",
+            "entryPoints": [name],
+            "middlewares": ["sign-in-redirect", "sign-in"],
+            "service": name,
+            "priority": 2,
+        }
+        targets[name] = {
+            "loadBalancer": {"servers": [{"url": f"http://{port['service']}:{port['target']}"}]}
+        }
+    routers["sign-in"] = {
+        "rule": "PathPrefix(`/oauth2/`)",
+        "entryPoints": [port["entrypoint"] for port in ports],
+        "service": SIGN_IN_SERVICE,
+        "priority": 100,
+    }
+    middlewares = {
+        "sign-in": {
+            "forwardAuth": {
+                "address": "http://oauth2-proxy:4180/oauth2/auth",
+                "trustForwardHeader": False,
+                "authResponseHeaders": ["X-Auth-Request-Access-Token"],
+                "addAuthCookiesToResponse": ["_oauth2_proxy"],
+            }
+        },
+        # A browser without a session goes to the sign-in page and comes back.
+        "sign-in-redirect": {
+            "errors": {
+                "status": ["401"],
+                "statusRewrites": {"401": 302},
+                "service": SIGN_IN_SERVICE,
+                "query": "/oauth2/sign_in?rd={url}",
+            }
+        },
+    }
+    return {"http": {"routers": routers, "middlewares": middlewares, "services": targets}}
+
+
+def apply_sign_in_gateway(
+    compose: dict[str, Any],
+    services: list[ServiceDefinition],
+    *,
+    publish_all_interfaces: bool = False,
+) -> None:
+    """Move every declared UI port behind the gateway, in place."""
+    rendered = compose["services"]
+    if SIGN_IN_SERVICE in rendered and "traefik" in rendered:
+        _protect_ingress_routes(rendered)
+    gateway = rendered.get(GATEWAY_SERVICE)
+    if gateway is None:
+        return
+    if SIGN_IN_SERVICE not in rendered:
+        raise ValueError("The sign-in gateway requires the oauth2-proxy service")
+    ports = gateway_ports(compose, services)
+    if not ports:
+        raise ValueError("The sign-in gateway has no web UI or API to publish")
+    for port in ports:
+        config = rendered[port["service"]]
+        config["ports"] = [item for item in config["ports"] if item != port["declaration"]]
+        if not config["ports"]:
+            del config["ports"]
+    command = list(gateway.get("command") or [])
+    published = list(gateway.get("ports") or [])
+    for port in ports:
+        command.append(f"--entrypoints.{port['entrypoint']}.address=:{port['listen']}")
+        binding = f"{port['host']}:{port['listen']}"
+        bind_ip = None if publish_all_interfaces else (port["ip"] or "127.0.0.1")
+        published.append(f"{bind_ip}:{binding}" if bind_ip else binding)
+    gateway["command"] = command
+    gateway["ports"] = published
+    document = yaml.safe_dump(routes_document(ports), sort_keys=True)
+    compose.setdefault("configs", {})[ROUTES_CONFIG] = {"content": document}
+    gateway["configs"] = [
+        *(gateway.get("configs") or []),
+        {"source": ROUTES_CONFIG, "target": ROUTES_TARGET, "mode": 0o444},
+    ]
+    labels = gateway.setdefault("labels", {})
+    # Compose does not recreate a container when only config content changes.
+    labels["phlo.gateway-routes"] = hashlib.sha256(document.encode()).hexdigest()[:16]
+    idp = rendered.get(LOCAL_IDP_SERVICE)
+    if idp is not None:
+        environment = idp.setdefault("environment", {})
+        environment["PHLO_SIGN_IN_REDIRECT_URIS"] = ",".join(callback_urls(ports))
+        # The API loads the identity provider's signing keys when it starts.
+        api = rendered.get(API_SERVICE)
+        if api is not None:
+            depends_on = api.get("depends_on") or {}
+            if isinstance(depends_on, list):
+                depends_on = {name: {"condition": "service_started"} for name in depends_on}
+            depends_on[LOCAL_IDP_SERVICE] = {"condition": "service_healthy"}
+            api["depends_on"] = depends_on
+
+
+def _protect_ingress_routes(rendered: dict[str, Any]) -> None:
+    """Require sign-in on every router the Traefik ingress builds from labels."""
+    for name, config in rendered.items():
+        if name == SIGN_IN_SERVICE:
+            continue
+        labels = config.get("labels")
+        if not isinstance(labels, dict):
+            continue
+        routers = {
+            key.split(".")[3]
+            for key in labels
+            if str(key).startswith("traefik.http.routers.") and str(key).endswith(".rule")
+        }
+        for router in routers:
+            key = f"traefik.http.routers.{router}.middlewares"
+            current = [item for item in str(labels.get(key) or "").split(",") if item]
+            bare = {item.split("@", 1)[0] for item in current}
+            missing = [item for item in INGRESS_MIDDLEWARES if item.split("@", 1)[0] not in bare]
+            if missing:
+                labels[key] = ",".join([*missing, *current])

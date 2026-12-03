@@ -29,3 +29,20 @@ def resolve_wap_dagster_url(config: WapConfig) -> str:
         port_env_var="DAGSTER_PORT",
     )
     return f"http://{host}:{port}/graphql"
+
+
+def resolve_wap_access_token(
+    config: WapConfig, dagster_url: str, configured: str | None
+) -> str | None:
+    """Return the token for WAP GraphQL calls, if any.
+
+    An explicit ``PHLO_DAGSTER_ACCESS_TOKEN`` wins. Otherwise the local
+    Dagster is published by the sign-in gateway, so the CLI signs in as the
+    local account; a remote endpoint never gets that token.
+    """
+    if configured or getattr(config, "dagster_url", None):
+        return configured
+    from phlo.infrastructure.sign_in import gateway_auth_headers
+
+    bearer = gateway_auth_headers(dagster_url).get("Authorization", "")
+    return bearer.removeprefix("Bearer ") or None

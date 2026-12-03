@@ -221,6 +221,34 @@
     },
     {
       "default": false,
+      "depends_on": [],
+      "name": "dex",
+      "package": "phlo-oauth2-proxy",
+      "ports": [
+        {
+          "container_port": 5556,
+          "env_var": "DEX_PORT",
+          "host_ip": null,
+          "host_port": 5556,
+          "protocol": "tcp"
+        }
+      ],
+      "profile": null,
+      "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml"
+    },
+    {
+      "default": false,
+      "depends_on": [
+        "oauth2-proxy"
+      ],
+      "name": "gateway",
+      "package": "phlo-oauth2-proxy",
+      "ports": [],
+      "profile": null,
+      "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [
         "loki",
         "postgres",
@@ -376,7 +404,7 @@
       "name": "oauth2-proxy",
       "package": "phlo-oauth2-proxy",
       "ports": [],
-      "profile": "proxy",
+      "profile": null,
       "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml"
     },
     {
@@ -761,6 +789,7 @@
     {
       "default": false,
       "depends_on": [
+        "oauth2-proxy",
         "traefik-docker"
       ],
       "name": "traefik",

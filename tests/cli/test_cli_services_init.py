@@ -1781,6 +1781,7 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
     from phlo.cli.commands.services.init import init_cmd
     from phlo.cli.commands.services.preflight import preflight_cmd
+    from phlo.infrastructure.sign_in import local_subject
 
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
@@ -1795,12 +1796,17 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert list(config["environments"]) == ["sandbox"]
     assert config["default_environment"] == "sandbox"
+    assert config["authentication"] == {"provider": "jwt"}
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     for service in ("phlo-api", "observatory"):
-        assert all(port.startswith("127.0.0.1:") for port in compose["services"][service]["ports"])
+        # Only the sign-in gateway publishes the UI and the API.
+        assert "ports" not in compose["services"][service]
+    assert all(port.startswith("127.0.0.1:") for port in compose["services"]["gateway"]["ports"])
+    roles = yaml.safe_load((tmp_path / ".phlo/authorization/roles.yaml").read_text())
+    assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
     policy = yaml.safe_load((tmp_path / ".phlo/authorization/policies.yaml").read_text())
     backend = DefaultAuthorizationPolicyBackend(policies=policy["policies"])
-    actor = Principal(subject="dev_user", principal_type="user", roles=("admin",))
+    actor = Principal(subject=local_subject(), principal_type="user", roles=("admin",))
     from phlo.capabilities import DecisionContext
 
     context = DecisionContext(environment="sandbox")
@@ -1974,3 +1980,23 @@ def test_services_init_guard_ignores_macos_folder_metadata(tmp_path) -> None:
     (tmp_path / ".phlo" / "logs").mkdir(parents=True)
 
     _require_project_folder(tmp_path / "phlo.yaml")
+
+
+def test_adding_a_service_keeps_the_local_sign_in(tmp_path, monkeypatch):
+    """Verify regenerating the stack keeps services phlo.yaml enables by name."""
+    from phlo.cli.commands.services import utils as service_utils
+    from phlo.cli.commands.services.init import init_cmd
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    config["services"]["enabled"] = ["pgweb"]
+    service_utils._regenerate_compose(ServiceDiscovery(), config, tmp_path / ".phlo")
+
+    services = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())["services"]
+    assert {"oauth2-proxy", "dex", "gateway", "pgweb"} <= set(services)
+    # pgweb's UI joins the others behind sign-in.
+    assert "ports" not in services["pgweb"]
+    assert any(":8081" in item for item in services["gateway"]["command"])

@@ -252,10 +252,10 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-oauth2-proxy`
 
-- Target profile: `optional`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `blocked`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`.
+- Blockers: `security`, `golden_path`.
 
 ### `phlo-observatory`
 
@@ -469,6 +469,20 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
 - Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
 
+### `dex`
+
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `blocked`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`.
+- Blockers: `security`, `golden_path`.
+
+### `gateway`
+
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `blocked`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`.
+- Blockers: `security`, `golden_path`.
+
 ### `grafana`
 
 - Target profile: `optional`; target status: `preview`.
@@ -534,10 +548,10 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `oauth2-proxy`
 
-- Target profile: `optional`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `blocked`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`.
+- Blockers: `security`, `golden_path`.
 
 ### `observatory`
 

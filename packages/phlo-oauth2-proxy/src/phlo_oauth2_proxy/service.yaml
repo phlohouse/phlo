@@ -1,8 +1,7 @@
 name: oauth2-proxy
-description: OAuth2/OIDC authentication proxy for forward-auth with Traefik
+description: OAuth2/OIDC sign-in for the Phlo API, Observatory and the stack's web UIs
 category: auth
 default: false
-profile: proxy
 
 image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561
 
@@ -35,6 +34,17 @@ compose:
     OAUTH2_PROXY_WHITELIST_DOMAINS: "${OAUTH2_PROXY_WHITELIST_DOMAINS:-${PHLO_API_HOST:-api.${TRAEFIK_DOMAIN:-phlo.localhost}},${OBSERVATORY_HOST:-observatory.${TRAEFIK_DOMAIN:-phlo.localhost}}}"
     OAUTH2_PROXY_UPSTREAMS: "static://202"
     OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+    OAUTH2_PROXY_APPROVAL_PROMPT: "${OAUTH2_PROXY_APPROVAL_PROMPT:-force}"
+    # Scripts and the CLI may send the identity provider's own access token
+    # instead of a browser session; it is verified against the issuer's keys.
+    OAUTH2_PROXY_SKIP_JWT_BEARER_TOKENS: "true"
+    # The local identity provider is reached at different addresses by the
+    # browser and by this container, so its endpoints are set explicitly
+    # instead of discovered (phlo services init sets them).
+    OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "${OAUTH2_PROXY_SKIP_OIDC_DISCOVERY:-false}"
+    OAUTH2_PROXY_LOGIN_URL: "${OAUTH2_PROXY_LOGIN_URL:-}"
+    OAUTH2_PROXY_REDEEM_URL: "${OAUTH2_PROXY_REDEEM_URL:-}"
+    OAUTH2_PROXY_OIDC_JWKS_URL: "${OAUTH2_PROXY_OIDC_JWKS_URL:-}"
   secrets:
     - source: oauth2_proxy_client_secret
       uid: "65532"
@@ -54,9 +64,8 @@ env_vars:
   OAUTH2_PROXY_CLIENT_ID:
     description: OAuth2 client ID from your identity provider
   OAUTH2_PROXY_CLIENT_SECRET:
-    description: OAuth2 client secret from your identity provider (set it in .phlo/secrets/.env; Phlo cannot generate it)
+    description: OAuth2 client secret; generated for the local sign-in, replace it with your identity provider's when you use one
     secret: true
-    generate: false
   OAUTH2_PROXY_COOKIE_SECRET:
     description: Base64url-encoded 32-byte key for cookie encryption (generated in .phlo/secrets/.env)
     secret: true

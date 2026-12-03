@@ -159,8 +159,15 @@ def test_init_sets_up_local_observatory_only_in_development(
 ) -> None:
     """Verify the local sign-in is automatic for development stacks with the UI."""
     monkeypatch.chdir(tmp_path)
-    installed = {"phlo-api": API, "observatory": _service("observatory")}
+    installed = {
+        "phlo-api": API,
+        "observatory": _service("observatory"),
+        **{name: _service(name) for name in ("oauth2-proxy", "dex", "gateway")},
+    }
     assert init_module._wants_local_observatory({}, installed, False, False) is True
+    # Never without sign-in: the UI is not published without the gateway.
+    without_sign_in = {"phlo-api": API, "observatory": _service("observatory")}
+    assert init_module._wants_local_observatory({}, without_sign_in, False, False) is False
     assert init_module._wants_local_observatory({}, installed, True, False) is False
     assert init_module._wants_local_observatory({}, installed, False, True) is False
     assert init_module._wants_local_observatory({}, {"phlo-api": API}, False, False) is False

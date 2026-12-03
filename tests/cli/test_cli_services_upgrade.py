@@ -360,7 +360,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         assert result.exit_code == 0, result.output
     active = yaml.safe_load(config_file.read_text())
     assert active["environments"] == config["environments"]
-    assert active["authentication"]["static"] == {"enabled": True, "dev_mode": True}
+    assert active["authentication"] == {"provider": "jwt"}
     policy = tmp_path / ".phlo/authorization/policies.yaml"
     policy.write_text(policy.read_text() + "\n# reviewed separately\n")
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
@@ -511,7 +511,8 @@ def test_upgrade_sets_up_the_local_sign_in_a_development_stack_lacks(tmp_path, m
         result = _apply(tmp_path, plan)
         assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
-    assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
+    assert config["authentication"] == {"provider": "jwt"}
+    assert all(config["services"][name]["enabled"] for name in ("oauth2-proxy", "dex", "gateway"))
     assert all(change.state == "unchanged" for change in _review(tmp_path).files)
 
 
@@ -583,3 +584,60 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
     second = {"services": {"nessie": deepcopy(desired)}}
     upgrade_module._retain_storage(deepcopy(first), second)
     assert yaml.safe_dump(first, sort_keys=False) == yaml.safe_dump(second, sort_keys=False)
+
+
+def test_upgrade_moves_a_no_login_development_stack_to_the_local_sign_in(tmp_path, monkeypatch):
+    """Verify the generated dev_user identity becomes the local account, keeping its rights."""
+    from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, local_subject
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
+    )
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"])
+    assert result.exit_code == 0, result.output
+    # What an earlier release generated: every request signed in as dev_user.
+    config_file = tmp_path / "phlo.yaml"
+    config = yaml.safe_load(config_file.read_text())
+    config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+    config.setdefault("services", {})["phlo-api"] = {
+        "enabled": True,
+        "environment": {"PHLO_AUTH_DEV_MODE": "true", "PHLO_AUTHENTICATION_PROVIDER": "static"},
+    }
+    config["services"]["observatory"] = {"enabled": True}
+    config_file.write_text(yaml.safe_dump(config))
+    authorization = tmp_path / ".phlo/authorization"
+    authorization.mkdir(parents=True, exist_ok=True)
+    (authorization / "roles.yaml").write_text(
+        yaml.safe_dump({"subjects": {"users": {"dev_user": ["admin"]}}})
+    )
+    policies = "policies:\n  - id: observatory-dev-admin\n    roles: [admin]\n"
+    (authorization / "policies.yaml").write_text(policies)
+    baseline = tmp_path / ".phlo" / BASELINE
+    owned = [
+        *json.loads(baseline.read_text())["files"],
+        "phlo.yaml",
+        ".phlo/authorization/roles.yaml",
+        ".phlo/authorization/policies.yaml",
+    ]
+    baseline.write_text(generation_baseline(tmp_path, sorted(set(owned))))
+
+    plan = _review(tmp_path)
+    assert next(change for change in plan.files if change.path == "phlo.yaml").state == "replace"
+    result = _apply(tmp_path, plan)
+    assert result.exit_code == 0, result.output
+
+    active = yaml.safe_load(config_file.read_text())
+    assert active["authentication"] == {"provider": "jwt"}
+    api_environment = active["services"]["phlo-api"]["environment"]
+    assert "PHLO_AUTH_DEV_MODE" not in api_environment
+    assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "jwt"
+    assert all(active["services"][name]["enabled"] for name in LOCAL_SIGN_IN_SERVICES)
+    roles = yaml.safe_load((authorization / "roles.yaml").read_text())
+    assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
+    assert (authorization / "policies.yaml").read_text() == policies
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    assert set(LOCAL_SIGN_IN_SERVICES) <= set(compose["services"])
+    # The UIs are published by the gateway only.
+    assert "ports" not in compose["services"]["observatory"]
+    assert all(change.state == "unchanged" for change in _review(tmp_path).files)

@@ -96,6 +96,10 @@ SERVICE_PRIMARY_OVERRIDES = {
     "phlo-trino": {
         "trino-preview": "src/phlo_trino/preview-service.yaml",
     },
+    "phlo-oauth2-proxy": {
+        "dex": "src/phlo_oauth2_proxy/dex.yaml",
+        "gateway": "src/phlo_oauth2_proxy/gateway.yaml",
+    },
     "phlo-postgres": {
         "postgres-exporter": "src/phlo_postgres/exporter_service.yaml",
         "postgres-volume-setup": "src/phlo_postgres/volume_setup.yaml",

@@ -45,6 +45,7 @@ from rich.table import Table
 from phlo.cli.output import json_envelope
 from phlo.cli.contract import PhloCommand
 from phlo.config.env import load_project_env
+from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
 from phlo_dagster.settings import get_settings
 
@@ -266,7 +267,12 @@ def _get_asset_status(
         """
 
         try:
-            response = http_requests.post(dagster_url, json={"query": query}, timeout=5)
+            response = http_requests.post(
+                dagster_url,
+                json={"query": query},
+                headers=gateway_auth_headers(dagster_url),
+                timeout=5,
+            )
             response.raise_for_status()
             result = response.json()
 
@@ -458,7 +464,9 @@ def _check_dagster_health(url: str) -> dict[str, Any]:
     """Check Dagster health via GraphQL."""
     try:
         start = time.time()
-        response = http_requests.post(url, json={"query": "{ version }"}, timeout=2)
+        response = http_requests.post(
+            url, json={"query": "{ version }"}, headers=gateway_auth_headers(url), timeout=5
+        )
         latency = (time.time() - start) * 1000
         try:
             body = response.json()

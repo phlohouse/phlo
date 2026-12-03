@@ -971,11 +971,26 @@ def _load_jwt_config() -> dict[str, Any]:
         raw = value(name, config_key)
         return None if raw is None or raw == "" else _optional_string(raw, path=name)
 
+    allow_insecure_http = str(
+        value("PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP", "allow_insecure_loopback_http", "")
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if allow_insecure_http and _protected_deployment():
+        raise ValueError(
+            "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP is for local sign-in only; "
+            "use an https issuer in production or regulated mode"
+        )
+    jwks_url = optional_string("PHLO_AUTH_JWT_JWKS_URL", "jwks_url")
+    secret = value("PHLO_AUTH_JWT_SECRET", "secret", "") or None
+    if secret and jwks_url:
+        # Earlier releases generated a legacy shared secret into every
+        # project's secrets file. Issuer keys verify tokens; the secret never does.
+        logger.warning("jwt_legacy_secret_ignored", reason="jwks_configured")
+        secret = None
     return {
-        "secret": value("PHLO_AUTH_JWT_SECRET", "secret", "") or None,
+        "secret": secret,
         "issuer": optional_string("PHLO_AUTH_JWT_ISSUER", "issuer"),
         "audience": optional_string("PHLO_AUTH_JWT_AUDIENCE", "audience"),
-        "jwks_url": optional_string("PHLO_AUTH_JWT_JWKS_URL", "jwks_url"),
+        "jwks_url": jwks_url,
         "groups_claim": optional_string("PHLO_AUTH_JWT_GROUPS_CLAIM", "groups_claim") or "groups",
         "ca_file": optional_string("PHLO_AUTH_JWT_CA_FILE", "ca_file"),
         "leeway_seconds": integer("PHLO_AUTH_JWT_LEEWAY", "leeway_seconds", 60),
@@ -985,13 +1000,16 @@ def _load_jwt_config() -> dict[str, Any]:
         "refresh_min_interval_seconds": integer(
             "PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS", "refresh_min_interval_seconds", 5
         ),
-        "allow_insecure_loopback_http": str(
-            value("PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP", "allow_insecure_loopback_http", "")
-        )
-        .strip()
-        .lower()
-        in {"1", "true", "yes", "on"},
+        "allow_insecure_loopback_http": allow_insecure_http,
     }
+
+
+def _protected_deployment() -> bool:
+    """Return whether this process serves a production or regulated deployment."""
+    from phlo.security.mode import is_regulated
+
+    environment = str(get_process_settings().phlo_environment or "development").lower()
+    return is_regulated() or environment in {"prod", "production"}
 
 
 def _provider_enabled(

@@ -8018,7 +8018,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Set up the loopback-only Observatory sign-in for the local dev identity. Development stacks with the API and UI get it by default; --no-observatory-dev leaves authentication to you.",
+          "help": "Set up the local sign-in (Dex, oauth2-proxy and the sign-in gateway) for the loopback-only web UIs. Development stacks with the API and UI get it by default; --no-observatory-dev leaves authentication to you.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

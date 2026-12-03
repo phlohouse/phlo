@@ -10,7 +10,7 @@ production mode rejects default credentials.
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 import click
@@ -29,6 +29,7 @@ from phlo.cli.commands.services.utils import (
     apply_action_defaults,
     apply_notebook_defaults,
     apply_preview_defaults,
+    apply_sign_in_defaults,
     apply_uv_lock_env_override,
     detect_phlo_source_path,
     expand_service_dependencies,
@@ -45,6 +46,11 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secr
 from phlo.config.project import get_enabled_disabled_service_names
 from phlo.config_schema import ProjectConfig
 from phlo.infrastructure.container_backend import project_container_host_identity
+from phlo.infrastructure.sign_in import (
+    LOCAL_SIGN_IN_EMAIL,
+    LOCAL_SIGN_IN_SERVICES,
+    local_subject,
+)
 from phlo.infrastructure.utils import compose_project_name
 from phlo.operations.generated_stack import BASELINE, generation_baseline
 from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compose_layers
@@ -176,7 +182,8 @@ def _validate_production_credentials(
     "--observatory-dev/--no-observatory-dev",
     default=None,
     help=(
-        "Set up the loopback-only Observatory sign-in for the local dev identity. "
+        "Set up the local sign-in (Dex, oauth2-proxy and the sign-in gateway) "
+        "for the loopback-only web UIs. "
         "Development stacks with the API and UI get it by default; "
         "--no-observatory-dev leaves authentication to you."
     ),
@@ -337,6 +344,7 @@ def init_cmd(
         discovery, all_services, existing_config, user_overrides, env_overrides, profiles
     )
     _record_profile_services(config_file, selection_plan, profiles)
+    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
@@ -583,7 +591,7 @@ def _render_project_config(config_file: Path, original: dict, config: dict) -> s
     if not text.strip() or any(key in original for key in changed):
         return yaml.safe_dump(config, sort_keys=False)
     added = yaml.safe_dump({key: config[key] for key in changed}, sort_keys=False)
-    return f"{text.rstrip()}\n\n# Local Observatory sign-in (development only)\n{added}"
+    return f"{text.rstrip()}\n\n# Local sign-in (development only)\n{added}"
 
 
 def _wants_local_observatory(
@@ -602,7 +610,7 @@ def _wants_local_observatory(
 
     if production or publish_all_interfaces or is_regulated():
         return False
-    if not {"phlo-api", "observatory"} <= set(all_services):
+    if not {"phlo-api", "observatory", *LOCAL_SIGN_IN_SERVICES} <= set(all_services):
         return False
     if config.get("authentication"):
         return False
@@ -613,6 +621,28 @@ def _wants_local_observatory(
         return False
     environment = load_project_env(Path.cwd()).get("PHLO_ENVIRONMENT", "development")
     return environment.lower() in {"dev", "development", "local", "test"}
+
+
+def _require_local_sign_in(config: dict, effective: Mapping[str, str]) -> None:
+    """Refuse local sign-in when its services are missing or another provider is set."""
+    missing = sorted(set(LOCAL_SIGN_IN_SERVICES) - set(ServiceDiscovery().discover()))
+    if missing:
+        raise click.ClickException(
+            f"Local sign-in needs the {', '.join(missing)} service(s) from phlo-oauth2-proxy; "
+            "install phlo[defaults] or phlo-oauth2-proxy."
+        )
+    if any(
+        effective.get(name) not in {None, "", "jwt"}
+        for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
+    ):
+        raise click.ClickException(
+            "Remove the conflicting authentication provider before local onboarding."
+        )
+    if config.get("services", {}).get("dex", {}).get("enabled") is False:
+        raise click.ClickException(
+            "The local identity provider (dex) is disabled in phlo.yaml; configure your own "
+            "identity provider instead."
+        )
 
 
 def _configure_observatory_dev(
@@ -630,7 +660,6 @@ def _configure_observatory_dev(
     from phlo.security.mode import is_regulated
 
     original = copy.deepcopy(config)
-
     env = config.setdefault("env", {})
     effective = load_project_env(config_file.parent)
     environment = effective.get("PHLO_ENVIRONMENT", "development")
@@ -638,13 +667,7 @@ def _configure_observatory_dev(
         raise click.ClickException(
             "Observatory development identity is forbidden outside development."
         )
-    if any(
-        effective.get(name) not in {None, "", "static"}
-        for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
-    ):
-        raise click.ClickException(
-            "Remove the conflicting authentication provider before local onboarding."
-        )
+    _require_local_sign_in(config, effective)
     if effective.get("PHLO_V1_ENVIRONMENTS"):
         raise click.ClickException(
             "Move runtime environment mappings into phlo.yaml before development onboarding."
@@ -664,7 +687,7 @@ def _configure_observatory_dev(
     authorization = phlo_dir / "authorization"
     if any((authorization / name).exists() for name in ("roles.yaml", "policies.yaml")):
         raise click.ClickException("Existing authorization files will not be overwritten.")
-    config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+    config["authentication"] = {"provider": "jwt"}
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
     env.update({"PHLO_ENVIRONMENT": "development", "PHLO_AUTHORIZATION_MODE": "required"})
     config.setdefault(
@@ -679,13 +702,12 @@ def _configure_observatory_dev(
     )
     config.setdefault("default_environment", next(iter(config["environments"])))
     services = config.setdefault("services", {})
-    for name in ("phlo-api", "observatory"):
+    for name in ("phlo-api", "observatory", *LOCAL_SIGN_IN_SERVICES):
         services.setdefault(name, {})["enabled"] = True
     services["phlo-api"].setdefault("environment", {}).update(
         {
             "PHLO_ENVIRONMENT": "development",
-            "PHLO_AUTH_DEV_MODE": "true",
-            "PHLO_AUTHENTICATION_PROVIDER": "static",
+            "PHLO_AUTHENTICATION_PROVIDER": "jwt",
             "PHLO_AUTHORIZATION_MODE": "required",
         }
     )
@@ -720,7 +742,7 @@ def _configure_observatory_dev(
     files = {
         config_file: _render_project_config(config_file, original, config),
         authorization / "roles.yaml": yaml.safe_dump(
-            {"roles": {"admin": {}}, "subjects": {"users": {"dev_user": ["admin"]}}}
+            {"roles": {"admin": {}}, "subjects": {"users": {local_subject(): ["admin"]}}}
         ),
         authorization / "policies.yaml": yaml.safe_dump({"policies": policies}),
     }
@@ -731,7 +753,8 @@ def _configure_observatory_dev(
         from phlo.config.project import clear_config_cache
 
         clear_config_cache()
-        click.echo("Configured the local Observatory sign-in (dev_user, loopback only).")
+        email = effective.get("PHLO_SIGN_IN_EMAIL") or LOCAL_SIGN_IN_EMAIL
+        click.echo(f"Configured local sign-in for {email} (loopback only).")
     return files
 
 

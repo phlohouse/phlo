@@ -137,6 +137,9 @@ class ServiceDefinition:
     # Variables an image reads only from its environment; see
     # phlo.plugins.compose.secret_env.
     secret_env: dict[str, Any] = field(default_factory=dict)
+    # Container ports of web UIs and APIs that the sign-in gateway publishes
+    # instead of the service itself; see phlo.plugins.compose.gateway.
+    sign_in: list[int] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -156,6 +159,11 @@ class ServiceDefinition:
             raise ValueError(f"{self.name}: companion_of must be a list of service identities")
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
+        if not isinstance(self.sign_in, list) or any(
+            isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535
+            for port in self.sign_in
+        ):
+            raise ValueError(f"{self.name}: sign_in must be a list of container ports")
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
@@ -211,6 +219,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            sign_in=data.get("sign_in", []),
         )
 
     @classmethod
@@ -242,6 +251,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            sign_in=data.get("sign_in", []),
         )
 
     @classmethod

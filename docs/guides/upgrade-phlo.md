@@ -152,6 +152,8 @@ Do not point this option at the customised live project. An unavailable previous
 
 To activate development Observatory on a legacy project, first configure the actual environment-to-provider bindings in `phlo.yaml`. Add `--observatory-dev` to both plan and apply. The plan includes the proposed project configuration, role/policy files and generated services for review; planning does not modify the project. Existing authentication, authorisation files and customised environment bindings are preserved or reported as conflicts, never replaced by an inferred development identity. This explicit loopback-only development activation is not production browser authentication.
 
+A development stack from an earlier release that signed every request in as `dev_user` without a login moves to the local sign-in in the same reviewed plan: the plan adds `oauth2-proxy`, `dex` and `gateway`, switches `phlo.yaml` to `jwt` authentication, and gives the local account the roles `dev_user` had. The policies are kept as they are. Files you edited after they were generated are reported for manual review instead.
+
 If the plan reports a MinIO image migration, use the existing provider command:
 
 ```bash

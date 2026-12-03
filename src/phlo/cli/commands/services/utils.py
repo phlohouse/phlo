@@ -31,6 +31,11 @@ from phlo.config.project import (
 from phlo.hooks.emitters import ServiceLifecycleEventContext
 from phlo.hooks.events import HookCorrelation
 from phlo.infrastructure.containers import resolve_container_name as _resolve_container_name
+from phlo.infrastructure.sign_in import (
+    LOCAL_IDP_INTERNAL_URL,
+    LOCAL_SIGN_IN_CLIENT_ID,
+    local_sign_in_issuer,
+)
 from phlo.logging import get_logger
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.service_files import prepare_service_files
@@ -826,6 +831,45 @@ def apply_notebook_defaults(services: list, env_overrides: dict) -> dict:
     return result
 
 
+def apply_sign_in_defaults(services: list, env_overrides: dict) -> dict:
+    """Return env overrides that sign people in with the bundled identity provider.
+
+    With ``dex`` in the stack, oauth2-proxy and the Phlo API trust it: the
+    browser reaches its sign-in page on loopback, while oauth2-proxy and the
+    API fetch tokens and keys from it over the Compose network. Values set in
+    phlo.yaml ``env:`` still win, which is how a project points both at its
+    own identity provider instead.
+    """
+    names = {service.name for service in services}
+    result = dict(env_overrides)
+    if "gateway" in names:
+        # Relative: the browser returns to the port it signed in from.
+        result.setdefault("OAUTH2_PROXY_REDIRECT_URL", "/oauth2/callback")
+        result.setdefault("OAUTH2_PROXY_WHITELIST_DOMAINS", "localhost:*,127.0.0.1:*")
+    if "dex" not in names:
+        return result
+    issuer = local_sign_in_issuer(result)
+    client_id = str(result.get("OAUTH2_PROXY_CLIENT_ID") or LOCAL_SIGN_IN_CLIENT_ID)
+    defaults = {
+        "PHLO_SIGN_IN_ISSUER": issuer,
+        "OAUTH2_PROXY_CLIENT_ID": client_id,
+        "OAUTH2_PROXY_OIDC_ISSUER_URL": issuer,
+        "OAUTH2_PROXY_SKIP_OIDC_DISCOVERY": "true",
+        "OAUTH2_PROXY_LOGIN_URL": f"{issuer}/auth",
+        "OAUTH2_PROXY_REDEEM_URL": f"{LOCAL_IDP_INTERNAL_URL}/token",
+        "OAUTH2_PROXY_OIDC_JWKS_URL": f"{LOCAL_IDP_INTERNAL_URL}/keys",
+        "OAUTH2_PROXY_APPROVAL_PROMPT": "auto",
+        "PHLO_AUTHENTICATION_PROVIDER": "jwt",
+        "PHLO_AUTH_JWT_ISSUER": issuer,
+        "PHLO_AUTH_JWT_AUDIENCE": client_id,
+        "PHLO_AUTH_JWT_JWKS_URL": f"{LOCAL_IDP_INTERNAL_URL}/keys",
+        "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP": "true",
+    }
+    for name, value in defaults.items():
+        result.setdefault(name, value)
+    return result
+
+
 def apply_action_defaults(services: list, env_overrides: dict) -> dict:
     """Return env overrides that turn on Observatory's asset, job and branch actions.
 
@@ -1044,8 +1088,13 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     # Get default services
     default_services = discovery.get_default_services()
 
-    # Get enabled/disabled services from normalized config
+    # Get enabled/disabled services from normalized config. Services switched
+    # on as `services.<name>.enabled: true` (as init does for the local
+    # sign-in) stay in the stack too.
     enabled_names, disabled_names = normalize_services_enabled_disabled_config(config)
+    mapped_enabled, mapped_disabled = get_enabled_disabled_service_names(config)
+    disabled_names = sorted({*disabled_names, *mapped_disabled})
+    enabled_names = sorted({*enabled_names, *mapped_enabled} - set(disabled_names))
 
     services_to_install = select_services_to_install(
         all_services=all_services,
@@ -1063,7 +1112,10 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         services_to_install,
         apply_action_defaults(
             services_to_install,
-            apply_notebook_defaults(services_to_install, _get_env_overrides(config)),
+            apply_notebook_defaults(
+                services_to_install,
+                apply_sign_in_defaults(services_to_install, _get_env_overrides(config)),
+            ),
         ),
         config.get("environments"),
     )

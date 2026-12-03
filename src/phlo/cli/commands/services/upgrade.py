@@ -19,6 +19,7 @@ from phlo.cli.commands.services.utils import (
     apply_action_defaults,
     apply_notebook_defaults,
     apply_preview_defaults,
+    apply_sign_in_defaults,
     dev_access_policies,
     ensure_compose_project,
     expand_service_dependencies,
@@ -32,6 +33,7 @@ from phlo.infrastructure.container_backend import (
     project_container_host_identity,
     select_project_container_backend,
 )
+from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES
 from phlo.operations.api_runtime import (
     pending_directories,
     plan_api_runtime,
@@ -75,11 +77,12 @@ def _development_activation(
     # Only a previous reviewed activation can be repeated. Existing OIDC or
     # hand-written roles are never adopted or converted to development auth.
     if config.get("authentication"):
-        if config["authentication"] != {
-            "provider": "static",
-            "static": {"enabled": True, "dev_mode": True},
-        } or any(name not in owned or file_digest(root, name) != owned[name] for name in names):
+        if config["authentication"] not in (_DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION) or any(
+            name not in owned or file_digest(root, name) != owned[name] for name in names
+        ):
             raise ValueError("Existing or edited authentication requires manual review")
+        if config["authentication"] == _DEV_AUTHENTICATION:
+            return _replace_development_identity(root, config)
         return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
     return {
         path.relative_to(root).as_posix(): (content.encode(), 0o600)
@@ -90,6 +93,40 @@ def _development_activation(
 
 
 _DEV_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+_LOCAL_AUTHENTICATION = {"provider": "jwt"}
+
+
+def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[bytes, int]]:
+    """Move a generated no-login development identity to the local sign-in.
+
+    Earlier releases signed every local request in as ``dev_user`` without a
+    login. The generated roles move to the local account, and the generated
+    policies stay as they are, so the same rights remain.
+    """
+    import copy
+
+    from phlo.infrastructure.sign_in import local_subject
+
+    updated = copy.deepcopy(config)
+    updated["authentication"] = dict(_LOCAL_AUTHENTICATION)
+    services = updated.setdefault("services", {})
+    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
+    api_environment.pop("PHLO_AUTH_DEV_MODE", None)
+    api_environment["PHLO_AUTHENTICATION_PROVIDER"] = "jwt"
+    for name in LOCAL_SIGN_IN_SERVICES:
+        services.setdefault(name, {})["enabled"] = True
+    roles_path = checked_path(root, ".phlo/authorization/roles.yaml")
+    roles = yaml.safe_load(roles_path.read_text(encoding="utf-8")) or {}
+    users = (roles.get("subjects") or {}).get("users") or {}
+    if set(users) != {"dev_user"}:
+        raise ValueError("Edited development roles require manual review")
+    roles["subjects"]["users"] = {local_subject(): users["dev_user"]}
+    policies = ".phlo/authorization/policies.yaml"
+    return {
+        "phlo.yaml": (yaml.safe_dump(updated, sort_keys=False).encode(), 0o600),
+        ".phlo/authorization/roles.yaml": (yaml.safe_dump(roles).encode(), 0o600),
+        policies: (checked_path(root, policies).read_bytes(), 0o600),
+    }
 
 
 def _automatic_activation(
@@ -103,12 +140,31 @@ def _automatic_activation(
     services = old["services"]
     if "phlo-api" not in services or "observatory" not in services:
         return {}
-    if config.get("authentication") not in (None, {}, _DEV_AUTHENTICATION):
+    if config.get("authentication") not in (None, {}, _DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION):
         return {}
     try:
         return _development_activation(root, config, production)
     except (ValueError, click.ClickException):
         return {}
+
+
+def _activated_config(config: dict, activation: dict[str, tuple[bytes, int]]) -> dict:
+    """Return phlo.yaml as the reviewed activation leaves it, to generate that stack."""
+    if "phlo.yaml" not in activation:
+        return config
+    return yaml.safe_load(activation["phlo.yaml"][0]) or {}
+
+
+def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> list[str]:
+    """Return the services to regenerate: the existing ones, plus sign-in when activated."""
+    names = list(old["services"])
+    if activated:
+        names += [
+            name
+            for name in LOCAL_SIGN_IN_SERVICES
+            if (overrides.get(name) or {}).get("enabled") is True and name not in names
+        ]
+    return names
 
 
 def _candidate(
@@ -129,9 +185,10 @@ def _candidate(
         )
     discovery = ServiceDiscovery()
     known = discovery.discover()
+    config = _activated_config(config, activation)
     overrides = _get_service_overrides(config)
     selected = []
-    for name in old["services"]:
+    for name in _candidate_service_names(old, overrides, activated="phlo.yaml" in activation):
         if name in known:
             selected.append(known[name])
         elif overrides.get(name, {}).get("type") == "inline":
@@ -143,7 +200,10 @@ def _candidate(
     configured_env = _get_env_overrides(config)
     derived_env = apply_preview_defaults(
         services,
-        apply_action_defaults(services, apply_notebook_defaults(services, configured_env)),
+        apply_action_defaults(
+            services,
+            apply_notebook_defaults(services, apply_sign_in_defaults(services, configured_env)),
+        ),
         config.get("environments"),
     )
     env = {**os.environ, **derived_env}

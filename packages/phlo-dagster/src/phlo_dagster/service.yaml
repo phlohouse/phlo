@@ -27,6 +27,10 @@ depends_on:
   - nessie
   - trino
 
+# With the sign-in gateway in the stack, the Dagster UI is published through it
+# and only after sign-in.
+sign_in: [3000]
+
 compose:
   restart: unless-stopped
   networks: [default, dagster-code]
