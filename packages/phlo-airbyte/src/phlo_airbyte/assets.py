@@ -104,13 +104,25 @@ def phlo_airbyte_connection(
     retry_delay_seconds: int = 60,
     cron: str | None = None,
     client_factory: Callable[[], AirbyteClient] | None = None,
+    on_schema_change: str | None = None,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
+
+    ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
+    Airbyte owns schema handling in the connection. Raises: PhloConfigError when set.
 
     ``connection_id`` must reference a connection that already exists in the
     Airbyte workspace; Phlo triggers and observes the sync but never mutates
     Airbyte configuration.
     """
+    if on_schema_change is not None:
+        raise PhloConfigError(
+            message=f"phlo-airbyte cannot enforce on_schema_change={on_schema_change!r}",
+            suggestions=[
+                "Remove on_schema_change; configure schema changes on the Airbyte connection",
+                "Use @phlo.ingest.dlt, which supports on_schema_change",
+            ],
+        )
     _validate_connection_config(connection_id, tables)
     asset_name = name or connection_id[:8]
     asset_key = f"{group}.{asset_name}"
