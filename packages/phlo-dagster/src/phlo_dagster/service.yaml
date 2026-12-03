@@ -216,5 +216,8 @@ secret_env:
     PHLO_SERVICE_NONCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-}
     PHLO_SERVICE_SECRET: ${PHLO_SERVICE_SECRET:-}
-    OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
-    OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"
+  # Observer credentials only reach the container when the observer is wired in.
+  conditional_variables:
+    OBSERVE_HTTP_ENDPOINT:
+      OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
+      OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"

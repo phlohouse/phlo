@@ -107,5 +107,8 @@ secret_env:
     ICEBERG_S3_SECRET_KEY: ${DAGSTER_MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
     POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}}
     PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
-    OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
-    OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"
+  # Observer credentials only reach the container when the observer is wired in.
+  conditional_variables:
+    OBSERVE_HTTP_ENDPOINT:
+      OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
+      OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"

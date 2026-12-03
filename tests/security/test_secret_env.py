@@ -261,7 +261,10 @@ def test_no_bundled_service_puts_credentials_in_its_environment(tmp_path, profil
     triggers = {
         str(trigger): "enabled"
         for definition in definitions
-        for trigger in (definition.compose.get("conditional_environment") or {})
+        for trigger in [
+            *(definition.compose.get("conditional_environment") or {}),
+            *(definition.secret_env.get("conditional_variables") or {}),
+        ]
     }
     rendered = yaml.safe_load(
         ComposeGenerator(discovery).generate_compose(
@@ -294,7 +297,12 @@ def test_wrapped_services_do_not_read_credentials_from_the_environment_later(
         if not definition.secret_env:
             continue
         healthcheck = str(rendered["services"][definition.name].get("healthcheck", ""))
-        for name in definition.secret_env["variables"]:
+        conditional = definition.secret_env.get("conditional_variables") or {}
+        names = [
+            *definition.secret_env.get("variables", {}),
+            *(name for entries in conditional.values() for name in entries),
+        ]
+        for name in names:
             if re.search(rf"\$\$\{{?{re.escape(name)}\b", healthcheck):
                 problems.append(f"{definition.name}: healthcheck reads {name}")
     assert not problems, problems

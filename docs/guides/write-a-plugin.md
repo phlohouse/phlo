@@ -99,6 +99,11 @@ secret_env:
   user: "1000:1000"        # the image's runtime user, unless compose.user is set
   variables:
     DATABASE_URL: postgresql://phlo:${POSTGRES_PASSWORD:?Run phlo services init}@postgres:5432/phlo
+  # Optional credentials: delivered only when the trigger variable is non-empty,
+  # for images that switch a feature on as soon as its secret is set.
+  conditional_variables:
+    MYDB_OIDC_URL:
+      MYDB_OIDC_CLIENT_SECRET: ${MYDB_OIDC_CLIENT_SECRET:-}
 ```
 
 The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must

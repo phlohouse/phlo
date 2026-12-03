@@ -90,11 +90,12 @@ def test_minio_compose_only_includes_openid_settings_with_a_discovery_url(
     assert {
         key: value for key, value in environment.items() if key.startswith("MINIO_IDENTITY_OPENID_")
     } == expected_openid
-    # The client secret always travels in the secret_env file, unused without a URL.
+    # MinIO starts OpenID as soon as it sees a client secret, so the secret
+    # travels in the secret_env file only alongside a discovery URL.
     assert (
         "MINIO_IDENTITY_OPENID_CLIENT_SECRET=${MINIO_OIDC_CLIENT_SECRET:-}\n"
         in (rendered["configs"]["minio-secret-env"]["content"])
-    )
+    ) is bool(expected_openid)
 
 
 @pytest.mark.parametrize("quoted_empty", ('""', "''"))

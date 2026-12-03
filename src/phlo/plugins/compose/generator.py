@@ -77,8 +77,28 @@ def _collect_top_level(compose: dict[str, Any], service: ServiceDefinition) -> N
             collected[name] = definition
 
 
+def _secret_env_declaration(
+    service: ServiceDefinition, env_values: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The service's secret_env with each conditional block whose trigger is set."""
+    declaration = dict(service.secret_env)
+    conditional = declaration.pop("conditional_variables", None) or {}
+    variables = dict(declaration.get("variables") or {})
+    for trigger, entries in conditional.items():
+        value = ComposeGenerator._normalise_optional_environment_value(
+            env_values.get(str(trigger), "")
+        )
+        if value and isinstance(entries, dict):
+            variables.update(entries)
+    declaration["variables"] = variables
+    return declaration
+
+
 def _apply_credential_files(
-    compose: dict[str, Any], service: ServiceDefinition, output_dir: Path
+    compose: dict[str, Any],
+    service: ServiceDefinition,
+    output_dir: Path,
+    env_values: Mapping[str, Any],
 ) -> None:
     """Deliver the service's credentials as files rather than Compose environment."""
     if service.phlo_dev and not service.secret_env:
@@ -94,8 +114,9 @@ def _apply_credential_files(
         compose.setdefault("secrets", {})[PROJECT_SECRETS_NAME] = {
             "file": env_secrets_path(output_dir).relative_to(output_dir).as_posix()
         }
-    if service.secret_env:
-        name, definition = apply_secret_env(service.name, service.secret_env, service_config)
+    declaration = _secret_env_declaration(service, env_values)
+    if declaration["variables"]:
+        name, definition = apply_secret_env(service.name, declaration, service_config)
         compose.setdefault("configs", {})[name] = definition
     label_secrets_revision(service_config)
 
@@ -169,7 +190,7 @@ class ComposeGenerator:
                 user_override=service_override,
                 env_values=env_values,
             )
-            _apply_credential_files(compose, service, output_dir)
+            _apply_credential_files(compose, service, output_dir, env_values or {})
             if not publish_all_interfaces and "ports" in compose["services"][service.name]:
                 config = compose["services"][service.name]
                 config["ports"] = [_loopback_port(port) for port in config["ports"]]
