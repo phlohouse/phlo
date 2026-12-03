@@ -4,7 +4,8 @@ Creates the .phlo project directory, selects services (expanding
 declared dependencies and setup companions), writes phlo.yaml and env
 files, and generates docker-compose via ComposeGenerator. Mutation is
 authorization-gated, re-init into a non-empty directory is refused, and
-production mode rejects default credentials.
+production mode rejects default or reused passwords unless
+--allow-default-credentials downgrades that to a warning.
 """
 
 import json
@@ -54,16 +55,15 @@ from phlo.infrastructure.sign_in import (
     local_subject,
 )
 from phlo.infrastructure.utils import compose_project_name
+from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE, generation_baseline
 from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compose_layers
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
-_PRODUCTION_USERNAME_DEFAULTS = {
-    "POSTGRES_USER": "phlo",
-    "MINIO_ROOT_USER": "minio",
-}
+logger = get_logger(__name__)
+
 _PRODUCTION_PASSWORD_DEFAULTS = {
     "POSTGRES_PASSWORD": "phlo",
     "MINIO_ROOT_PASSWORD": "minio123",
@@ -126,14 +126,19 @@ def _load_existing_project_config(config_file: Path) -> dict:
 def _validate_production_credentials(
     env_overrides: dict,
     existing_local_values: dict[str, str],
+    *,
+    allow_default_credentials: bool = False,
 ) -> None:
-    """Reject bundled credential values before rendering a production profile."""
-    invalid: list[str] = []
+    """Reject bundled or reused passwords before rendering a production profile.
 
-    for variable, default in _PRODUCTION_USERNAME_DEFAULTS.items():
-        value = env_overrides.get(variable)
-        if not isinstance(value, str) or not value.strip() or value.strip() == default:
-            invalid.append(variable)
+    User names are identifiers, not secrets, and are never checked. With
+    ``allow_default_credentials`` the same findings are warnings and rendering
+    continues.
+
+    Raises: click.ClickException when a password is empty, bundled or reused
+    and the caller did not opt in.
+    """
+    invalid: list[str] = []
 
     supplied_passwords: dict[str, str] = {}
     for variable, default in _PRODUCTION_PASSWORD_DEFAULTS.items():
@@ -148,13 +153,24 @@ def _validate_production_credentials(
     if len(set(supplied_passwords.values())) != len(supplied_passwords):
         invalid.extend(sorted(supplied_passwords))
 
-    if invalid:
-        variables = ", ".join(sorted(set(invalid)))
-        raise click.ClickException(
-            "Production credentials must be non-empty, non-default, and independent: "
-            f"{variables}. Set POSTGRES_USER and MINIO_ROOT_USER under phlo.yaml env:, "
-            "then replace any existing default passwords in .phlo/secrets/.env."
+    if not invalid:
+        return
+    variables = ", ".join(sorted(set(invalid)))
+    if allow_default_credentials:
+        message = (
+            "Production credentials are empty, bundled or reused "
+            f"({variables}); continuing because --allow-default-credentials was given. "
+            "Anyone who knows the published defaults can sign in to these services."
         )
+        logger.warning("production_default_credentials_allowed", variables=sorted(set(invalid)))
+        click.echo(f"Warning: {message}", err=True)
+        return
+    raise click.ClickException(
+        "Production passwords must be non-empty, non-default, and independent: "
+        f"{variables}. Replace them in .phlo/secrets/.env (or remove them to have "
+        "independent secrets generated), or pass --allow-default-credentials to "
+        "accept them."
+    )
 
 
 @click.command("init")
@@ -216,6 +232,13 @@ def _validate_production_credentials(
     help="Publish generated host ports on all interfaces instead of loopback (LAN exposure).",
 )
 @click.option(
+    "--allow-default-credentials",
+    is_flag=True,
+    help=(
+        "With --production, accept bundled default or reused passwords (warns instead of refusing)."
+    ),
+)
+@click.option(
     "--allow-insecure",
     is_flag=True,
     help="Allow generated local secrets on platforms that cannot enforce 0600 permissions.",
@@ -239,6 +262,7 @@ def init_cmd(
     no_auth: bool,
     production: bool,
     publish_all_interfaces: bool,
+    allow_default_credentials: bool,
     allow_insecure: bool,
     profiles: tuple[str, ...],
 ):
@@ -266,13 +290,14 @@ def init_cmd(
         phlo services init --dev --service-dev
         phlo services init --no-dev --force  # Regenerate without dev mode
         phlo services init --production --no-dev
+        phlo services init --production --no-dev --allow-default-credentials
         phlo services init --publish-all-interfaces  # Expose host ports to the LAN
         phlo services init --auth  # Require sign-in for every web UI
         phlo services init --no-auth --publish-all-interfaces  # No sign-in, on the LAN
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
-    _check_auth_flags(observatory_dev, auth, no_auth, production or publish_all_interfaces)
+    _check_auth_flags(observatory_dev, auth, no_auth, production, publish_all_interfaces)
 
     marker = phlo_dir / ".gitignore"
     shared_layout = marker.is_file() and SHARED_LAYOUT_MARKER in marker.read_text(encoding="utf-8")
@@ -359,7 +384,11 @@ def init_cmd(
     env_overrides = _get_env_overrides(existing_config)
     existing_env_local = parse_env_file(env_secrets_path(phlo_dir))
     if production:
-        _validate_production_credentials(env_overrides, existing_env_local)
+        _validate_production_credentials(
+            env_overrides,
+            existing_env_local,
+            allow_default_credentials=allow_default_credentials,
+        )
         env_overrides = {**env_overrides, "PHLO_ENVIRONMENT": "production"}
 
     selection_plan, services_to_install = _select_initial_services(
@@ -477,8 +506,13 @@ def init_cmd(
 
 
 def _check_auth_flags(
-    observatory_dev: bool | None, auth: bool, no_auth: bool, exposed: bool
+    observatory_dev: bool | None,
+    auth: bool,
+    no_auth: bool,
+    production: bool,
+    publish_all_interfaces: bool,
 ) -> None:
+    exposed = production or publish_all_interfaces
     if auth and no_auth:
         raise click.UsageError("Choose one of --auth and --no-auth.")
     if (auth or no_auth) and observatory_dev is False:
@@ -488,10 +522,10 @@ def _check_auth_flags(
             "The local sign-in is for development on loopback ports. Configure your own "
             "identity provider (see the Secure the stack guide), or pass --no-auth."
         )
-    if observatory_dev and not no_auth and exposed:
+    if observatory_dev and not no_auth and production:
         raise click.UsageError(
-            "--observatory-dev on production or LAN ports needs --no-auth, or your own "
-            "identity provider (see the Secure the stack guide)."
+            "--observatory-dev with --production needs --no-auth, or your own identity "
+            "provider (see the Secure the stack guide)."
         )
 
 

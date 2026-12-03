@@ -161,6 +161,36 @@ class ComposeGenerator:
         sorted_services = self.discovery.resolve_dependencies(services)
         user_overrides = user_overrides or {}
         env_values = env_values or {}
+        api_env = user_overrides.get("phlo-api", {}).get("environment", {})
+        development_identity = str(
+            api_env.get("PHLO_AUTH_DEV_MODE", env_values.get("PHLO_AUTH_DEV_MODE", ""))
+        ).lower() in {"1", "true"}
+        if development_identity:
+            exposures = [
+                reason
+                for active, reason in (
+                    (deployment_profile == "production", "the production deployment profile"),
+                    (publish_all_interfaces, "ports published on all interfaces"),
+                    (
+                        str(env_values.get("PHLO_ENVIRONMENT", "development")).lower()
+                        not in {"dev", "development", "local", "test"},
+                        "a non-development PHLO_ENVIRONMENT",
+                    ),
+                )
+                if active
+            ]
+            if exposures:
+                # An explicit development identity is the user's choice; honour it loudly.
+                logger.warning(
+                    "development_authentication_exposed",
+                    exposures=exposures,
+                    message=(
+                        "PHLO_AUTH_DEV_MODE is enabled with "
+                        + ", ".join(exposures)
+                        + ": anyone who can reach this stack is signed in as the "
+                        "local dev user with admin privileges."
+                    ),
+                )
 
         compose: dict[str, Any] = {"services": {}}
 
@@ -184,6 +214,21 @@ class ComposeGenerator:
                 config["ports"] = [_loopback_port(port) for port in config["ports"]]
             if deployment_profile == "production":
                 self._apply_production_profile(service.name, compose["services"][service.name])
+            if development_identity and service.name in {"phlo-api", "observatory"}:
+                ports = compose["services"][service.name].get("ports", [])
+                if any(
+                    not isinstance(port, str) or not port.startswith(("127.0.0.1:", "[::1]:"))
+                    for port in ports
+                ):
+                    logger.warning(
+                        "development_authentication_ports_not_loopback",
+                        service=service.name,
+                        message=(
+                            f"{service.name} publishes ports beyond loopback while "
+                            "PHLO_AUTH_DEV_MODE is enabled: anyone who can reach this host "
+                            "is signed in as the local dev user."
+                        ),
+                    )
 
         apply_sign_in_gateway(
             compose, sorted_services, publish_all_interfaces=publish_all_interfaces

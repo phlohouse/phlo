@@ -746,6 +746,19 @@ class TestJWTAuthenticationProvider:
         assert provider._validate_claims(claims) is True
 
 
+class _RecordingLogger:
+    """Records (level, event, fields) instead of logging."""
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str, dict]] = []
+
+    def __getattr__(self, level: str):
+        def record(event: str, **fields) -> None:
+            self.records.append((level, event, fields))
+
+        return record
+
+
 class TestAuthenticationProviderRegistration:
     """Tests for authentication provider registration."""
 
@@ -781,16 +794,41 @@ class TestAuthenticationProviderRegistration:
             assert len(providers) == 0
 
     @pytest.mark.parametrize("environment", ["prod", "production", "staging", "regulated"])
-    @pytest.mark.parametrize("regulated", ["false", "true"])
-    def test_no_login_dev_admin_is_the_operators_choice_anywhere(
-        self, monkeypatch, environment, regulated
+    def test_explicit_dev_mode_is_honoured_in_production_with_a_warning(
+        self, monkeypatch, environment
     ):
-        """`phlo services init --no-auth` works wherever the operator asks for it."""
         monkeypatch.setenv("PHLO_ENVIRONMENT", environment)
-        monkeypatch.setenv("PHLO_REGULATED", regulated)
+        monkeypatch.setenv("PHLO_REGULATED", "false")
         monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "true")
+        recorder = _RecordingLogger()
+        monkeypatch.setattr("phlo.capabilities.authentication.logger", recorder)
         register_default_capability_providers()
-        assert len(get_capability_registry().list("authentication_provider")) == 1
+        providers = get_capability_registry().list("authentication_provider")
+        assert [p.name for p in providers] == ["static"]
+        assert providers[0].metadata["dev_mode"] is True
+        assert ("warning", "auth_dev_mode_active") in [r[:2] for r in recorder.records]
+        assert ("warning", "auth_dev_mode_in_protected_environment") in [
+            r[:2] for r in recorder.records
+        ]
+
+    def test_dev_mode_stays_off_without_an_explicit_choice(self, monkeypatch):
+        monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+        monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+        register_default_capability_providers()
+        assert get_capability_registry().list("authentication_provider") == []
+
+    def test_explicit_dev_mode_is_honoured_in_regulated_mode_with_a_warning(self, monkeypatch):
+        monkeypatch.setenv("PHLO_REGULATED", "true")
+        monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "true")
+        recorder = _RecordingLogger()
+        monkeypatch.setattr("phlo.capabilities.authentication.logger", recorder)
+        register_default_capability_providers()
+        providers = get_capability_registry().list("authentication_provider")
+        assert [p.name for p in providers] == ["static"]
+        fields = next(
+            f for _, e, f in recorder.records if e == "auth_dev_mode_in_protected_environment"
+        )
+        assert fields["regulated"] is True
 
     def test_register_proxy_provider_loads_shared_secret_from_environment(self):
         """Test proxy shared secret is wired through environment config."""

@@ -176,7 +176,7 @@ def _observatory_dev_preflight(
             "passed": not production
             and not model.regulated
             and environment in {"dev", "development", "local", "test"},
-            "message": "Use only a development deployment with loopback UI/API ports.",
+            "message": "Use only a development deployment.",
         }
     )
     compose = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text())
@@ -190,13 +190,20 @@ def _observatory_dev_preflight(
     ]
     checks.append(
         {
-            "reason_code": "loopback_required",
-            "passed": bool(ports)
-            and all(
-                isinstance(port, str) and port.startswith(("127.0.0.1:", "[::1]:"))
-                for port in ports
+            "reason_code": "ports_published",
+            "passed": bool(ports),
+            "message": (
+                "Publish the development UI/API ports"
+                + (
+                    " (warning: beyond loopback, so anyone on the network is signed in "
+                    "as the dev user)."
+                    if any(
+                        not (isinstance(port, str) and port.startswith(("127.0.0.1:", "[::1]:")))
+                        for port in ports
+                    )
+                    else " (loopback only)."
+                )
             ),
-            "message": "Publish development UI/API ports on loopback only.",
         }
     )
     project = _project_document(phlo_dir.parent)
@@ -355,21 +362,31 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
         )
     services = json.loads(result.stdout)["services"]
     urls = []
+    exposed: list[str] = []
     for service, port in (("phlo-api", 4000), ("observatory", 3000)):
         bindings = _published_bindings(services, service, port)
-        if not bindings or any(
-            binding.get("host_ip") not in {"127.0.0.1", "::1"} for binding in bindings
-        ):
+        if not bindings:
             raise click.ClickException(
-                "Effective UI/API ports must bind only to loopback. Review Compose override layers."
+                "Local UI/API ports must be published. Review Compose override layers."
             )
         selected = [binding for binding in bindings if str(binding.get("target")) == str(port)]
         if "gateway" in services:
             selected = bindings
         if len(selected) != 1 or not str(selected[0].get("published", "")).isdigit():
             raise click.ClickException("Local UI/API ports must have one explicit published port.")
-        host = "[::1]" if selected[0]["host_ip"] == "::1" else "127.0.0.1"
+        host_ip = selected[0].get("host_ip")
+        if host_ip not in {"127.0.0.1", "::1"}:
+            exposed.append(service)
+        host = "[::1]" if host_ip == "::1" else "127.0.0.1"
         urls.append(f"http://{host}:{selected[0]['published']}")
+    if exposed:
+        # Publishing beyond loopback is the user's choice (--publish-all-interfaces).
+        message = (
+            f"{' and '.join(exposed)} published beyond loopback: anyone who can reach this "
+            "host on the network is signed in as the local dev user."
+        )
+        logger.warning("observatory_dev_exposed_beyond_loopback", services=exposed)
+        click.echo(f"Warning: {message}", err=True)
     (phlo_dir / "observatory-ready.json").unlink(missing_ok=True)
     return urls[0], urls[1]
 

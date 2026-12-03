@@ -9,6 +9,7 @@ Categorizes services by regulatory boundary status:
 - WRITE_RESTRICTED_SERVICES: ingress-optional surfaces that must be read-only in
   regulated mode unless explicitly opted in via phlo.yaml surfaces.{name}.allow_writes
 - UNSUPPORTED_SERVICES: blocked surfaces not suitable for regulated deployments
+  unless the operator opts in via phlo.yaml surfaces.{name}.allow
 - PENDING_ADAPTER_SERVICES: surfaces with adapters awaiting approval (currently empty)
 
 CLI Plugin Packages (APPROVED_CLI_PACKAGES):
@@ -122,6 +123,10 @@ def check_service_allowed(service_name: str, regulated: bool | None = None) -> N
 
     normalized = service_name.lower().replace("_", "-").replace(" ", "-")
 
+    if normalized in UNSUPPORTED_SERVICES and is_unsupported_surface_allowed(normalized):
+        _warn_unsupported_surface_allowed(service_name)
+        return
+
     if normalized in UNSUPPORTED_SERVICES:
         raise UnsupportedSurfaceError(
             surface=service_name,
@@ -192,6 +197,40 @@ def get_write_restricted_services() -> list[str]:
     return sorted(WRITE_RESTRICTED_SERVICES)
 
 
+def _surface_flag(normalized: str, key: str) -> bool:
+    """Return whether phlo.yaml sets ``surfaces.<normalized>.<key>: true``."""
+    try:
+        from phlo.config.project import load_project_config
+
+        surfaces_config = load_project_config().get("surfaces", {})
+        service_config = surfaces_config.get(normalized, {})
+        return service_config.get(key) is True
+    except Exception:
+        return False
+
+
+def is_unsupported_surface_allowed(service_name: str) -> bool:
+    """Return whether the operator opted an unsupported service into regulated mode.
+
+    The opt-in is phlo.yaml ``surfaces.<service>.allow: true``. The default
+    stays blocked; the choice is the operator's and is reported loudly by
+    :func:`_warn_unsupported_surface_allowed` and the validation audit event.
+    """
+    normalized = service_name.lower().replace("_", "-").replace(" ", "-")
+    return normalized in UNSUPPORTED_SERVICES and _surface_flag(normalized, "allow")
+
+
+def _warn_unsupported_surface_allowed(service_name: str) -> None:
+    logger.warning(
+        "unsupported_surface_allowed_in_regulated_mode",
+        service=service_name,
+        note=(
+            "Operator set surfaces.<service>.allow: true. This service is not an approved "
+            "regulated entry point and is not mediated by Phlo authorization."
+        ),
+    )
+
+
 def is_write_restricted(service_name: str, regulated: bool | None = None) -> bool:
     """Check if a service is write-restricted in regulated mode.
 
@@ -211,21 +250,13 @@ def is_write_restricted(service_name: str, regulated: bool | None = None) -> boo
         return False
 
     # Check for operator opt-in via phlo.yaml surfaces.<service>.allow_writes
-    try:
-        from phlo.config.project import load_project_config
-
-        project_config = load_project_config()
-        surfaces_config = project_config.get("surfaces", {})
-        service_config = surfaces_config.get(normalized, {})
-        if service_config.get("allow_writes") is True:
-            logger.info(
-                "write_restriction_opted_out",
-                service=service_name,
-                note="Operator has explicitly enabled writes for this service",
-            )
-            return False
-    except Exception:
-        pass
+    if _surface_flag(normalized, "allow_writes"):
+        logger.info(
+            "write_restriction_opted_out",
+            service=service_name,
+            note="Operator has explicitly enabled writes for this service",
+        )
+        return False
 
     return True
 
@@ -265,13 +296,17 @@ def validate_service_selection(
         "blocked": [],
         "unknown": [],
         "ingress_optional": [],
+        "operator_allowed": [],
         "regulated": regulated,
     }
 
     for service in services:
         normalized = service.lower().replace("_", "-").replace(" ", "-")
 
-        if normalized in UNSUPPORTED_SERVICES:
+        if normalized in UNSUPPORTED_SERVICES and is_unsupported_surface_allowed(normalized):
+            result["allowed"].append(service)
+            result["operator_allowed"].append(service)
+        elif normalized in UNSUPPORTED_SERVICES:
             result["blocked"].append(
                 {"service": service, "reason": "Not an approved regulated entry point"}
             )

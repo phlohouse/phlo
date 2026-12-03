@@ -1427,6 +1427,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `plugin_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
+| `allow_unreleased` | option | `--allow-unreleased` | `boolean` | false | `false` | flag |
 
 ## `phlo plugin list`
 
@@ -1773,6 +1774,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `no_auth` | option | `--no-auth` | `boolean` | false | `false` | flag |
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `publish_all_interfaces` | option | `--publish-all-interfaces` | `boolean` | false | `false` | flag |
+| `allow_default_credentials` | option | `--allow-default-credentials` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 

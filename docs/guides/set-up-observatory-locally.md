@@ -39,9 +39,9 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   With `--production` or `--publish-all-interfaces`, pass `--no-auth` to set
-   this up anyway; init warns that anyone who can reach the ports gets admin
-   rights.
+   With `--production`, pass `--no-auth` to set this up anyway.
+   `--publish-all-interfaces` is allowed. Either way init warns that anyone who
+   can reach the ports is signed in as `dev_user` with admin rights.
 
 2. Start the configured stack:
 
