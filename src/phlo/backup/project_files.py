@@ -1,7 +1,7 @@
 """Back up the project files the stack owns: secrets, env layers and runtime state.
 
-Secrets are the generated credentials under ``.phlo/secrets/`` and the env
-layers Compose reads; the data volumes were initialised with those values, so
+Secrets are the generated credentials, under ``.phlo/secrets/`` or encrypted
+in ``.phlo/secrets.sops.env``, and the env layers Compose reads; the data volumes were initialised with those values, so
 they always travel with the data. Runtime state is every directory inside the
 project that a service mounts read-write (Observatory settings, API state,
 uploads, notebooks and their runs, and so on), found from the resolved Compose
@@ -20,12 +20,15 @@ from pathlib import Path
 from typing import Any
 
 from phlo.backup.stack import ComposeStack
+from phlo.config import age_keys, sops_dotenv
 from phlo.config.layout import project_env_paths
+from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
 
 ARCHIVE_NAME = "files.tar.gz"
 _BASELINE = Path(".phlo/upgrade-baseline.json")
 _EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
 _SECRETS_DIR = Path(".phlo/secrets")
+_ENCRYPTED_SECRETS = Path(".phlo") / ENCRYPTED_SECRETS_FILE
 _PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
 
 
@@ -48,7 +51,7 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     """Return project-relative paths to back up, sorted, without overlaps."""
     project_dir = stack.project_dir
     generated = _generated_files(project_dir)
-    paths: set[Path] = {_SECRETS_DIR}
+    paths: set[Path] = {_SECRETS_DIR, _ENCRYPTED_SECRETS}
     for env_path in project_env_paths(stack.phlo_dir):
         paths.add(env_path.relative_to(project_dir))
     # Personal Compose overrides are git-ignored, so only a backup keeps them.
@@ -122,8 +125,38 @@ def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
         if entry["kind"] != "dir" and target.is_dir() and not target.is_symlink():
             # A file, or a path absent at backup time, must not stay a directory.
             target.rmdir()
+    if not any(str(entry["path"]) == _ENCRYPTED_SECRETS.as_posix() for entry in entries):
+        # A backup from before encryption keeps its secrets in .phlo/secrets/;
+        # an encrypted file left beside them would hold the wrong credentials.
+        (project_dir / _ENCRYPTED_SECRETS).unlink(missing_ok=True)
     with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
         tar.extractall(project_dir, filter="data")
+
+
+def unopenable_secrets(source: Path) -> str | None:
+    """Why this machine could not open the backup's encrypted secrets, or None.
+
+    Restoring secrets that no local age key opens would leave a lakehouse that
+    cannot start, so restore checks this before it changes anything.
+    """
+    with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
+        try:
+            member = tar.getmember(_ENCRYPTED_SECRETS.as_posix())
+        except KeyError:
+            return None
+        handle = tar.extractfile(member)
+        if handle is None:
+            return None
+        text = handle.read().decode("utf-8")
+    try:
+        document = sops_dotenv.parse(text)
+        sops_dotenv.data_key(document, age_keys.load_identities())
+    except (sops_dotenv.SopsFormatError, sops_dotenv.SopsDecryptError, OSError) as exc:
+        return (
+            f"the backup's secrets are encrypted and cannot be opened here ({exc}). "
+            f"Put the project's age key in {age_keys.key_file()} or set SOPS_AGE_KEY_FILE."
+        )
+    return None
 
 
 def reconcile(project_dir: Path, evidence: dict[str, Any]) -> list[str]:

@@ -289,7 +289,7 @@ def test_family_shards_retain_every_build_and_health_result_after_failures(
     )
 
     def run_container(command, **_kwargs):
-        operation = command[2]
+        operation = command[command.index("compose") + 1]
         service = command[-1] if operation != "down" else None
         operations.append((operation, service))
         failed = (operation, service) in {("build", "minio"), ("up", "dagster")}
@@ -542,6 +542,10 @@ def test_compose_builder_runs_in_isolated_installed_interpreter(tmp_path, monkey
         environment=environment, consumer=consumer, env=HARNESS.external_environment()
     )
     assert command == [
+        str(HARNESS.executable(environment, "phlo")),
+        "secrets",
+        "exec",
+        "--",
         "docker",
         "compose",
         "-p",

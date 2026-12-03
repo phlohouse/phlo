@@ -48,24 +48,21 @@ add checks for their own service (MinIO, Trino, Postgres and Nessie today).
 
 ## 1. Keep secrets in local configuration
 
-Put credentials in `.phlo/secrets/.env`, which is the highest-precedence project environment file and should be mode `0600`:
+`phlo services init` generates every credential and keeps it in the project's secrets, the highest-precedence project environment layer: `.phlo/secrets/.env`, mode `0600` and ignored by Git. To encrypt them at rest with SOPS and age, so they can be committed, run `phlo secrets encrypt`; the age key stays in your user configuration. Change a value with `phlo secrets set`, which prompts without echoing:
 
 ```bash
-umask 077
-cat >> .phlo/secrets/.env <<'EOF'
-POSTGRES_PASSWORD=replace-me
-MINIO_ROOT_PASSWORD=replace-me
-PHLO_ICEBERG_S3_SECRET_KEY=replace-me
-EOF
-chmod 600 .phlo/secrets/.env
+phlo secrets set POSTGRES_PASSWORD
+phlo secrets set GITHUB_TOKEN
 ```
 
-The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or a tracked file.
+The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or plaintext in a tracked file. [Manage secrets](manage-secrets.md) covers encryption and sharing the secrets with a teammate or a server.
 
 ### How credentials reach the containers
 
-`phlo services init` generates every credential the stack needs into
-`.phlo/secrets/.env`. The generated Compose file never puts those values in a
+When phlo runs Compose, it reads the project's secrets (decrypting them in
+memory when they are encrypted) and gives them to Compose through its
+environment; it writes no extra plaintext copy.
+The generated Compose file never puts those values in a
 service's `environment`, so `docker inspect` and `docker compose config
 --no-interpolate` do not show them:
 
@@ -77,8 +74,8 @@ service's `environment`, so `docker inspect` and `docker compose config
   Compose copies those variables into a file only the service's user can read,
   and a small wrapper exports them just before the image's own entrypoint runs.
   The values then exist only in that process's environment.
-- Dagster and the Phlo API run project code, so they also receive the whole
-  `.phlo/secrets/.env` as a mounted file, read by the same wrapper. A source
+- Dagster and the Phlo API run project code, so they also receive every
+  project secret as a file Compose copies in, read by the same wrapper. A source
   credential such as `GITHUB_TOKEN` reaches workflows without extra steps.
 - As with a Compose `env_file`, neither file replaces a variable the container
   already sets, so a value from one of your override layers still wins.
@@ -88,9 +85,9 @@ dbt commands and `phlo services preflight`, load the same credentials first.
 A plain `docker exec` does not, so prefer `phlo services exec`.
 
 `phlo upgrade apply` moves an existing project to this layout: it regenerates
-the Compose file and recreates the containers, and keeps the credentials in
-`.phlo/secrets/.env`. When a newer release adds a credential, `phlo services
-start` generates it into that file. When you change a credential, run `phlo
+the Compose file and recreates the containers, and keeps the credentials where
+they are, encrypted or not. When a newer release adds a credential, `phlo
+services start` generates it into the project's secrets. When you change a credential, run `phlo
 services start` again so Compose recreates the affected containers with the
 new value.
 
@@ -135,7 +132,7 @@ assignments and policies. Authentication providers are separate from this backen
 
 ## 3. Choose an authentication provider
 
-Set provider-specific values in `.phlo/secrets/.env` and keep the mode declaration in project configuration:
+Set provider-specific values with `phlo secrets set NAME` (or in `.phlo/overrides/.env` for values that are not secret) and keep the mode declaration in project configuration:
 
 ```bash
 PHLO_AUTHENTICATION_PROVIDER=jwt
@@ -279,12 +276,12 @@ Phlo records request-time authentication and authorisation evidence for its gove
 ## Verify
 
 ```bash
-stat -c '%a' .phlo/secrets/.env
+phlo secrets status
 docker inspect "$(docker compose -p <project> ps -q postgres)" --format '{{json .Config.Env}}'
 phlo authz verify
 ```
 
-The file mode is `600`, the container environment lists `POSTGRES_PASSWORD_FILE`
+Status names where the secrets are and whether this machine can read them, the container environment lists `POSTGRES_PASSWORD_FILE`
 but no password, and verification reports whether backend state matches the desired policy.
 
 ## Related

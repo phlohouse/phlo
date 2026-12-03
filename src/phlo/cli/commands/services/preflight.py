@@ -26,11 +26,11 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.infrastructure.utils import get_project_name, parse_env_file
+from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope
-from phlo.config.layout import project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
+from phlo.config.project_secrets import project_env_layers
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.rbac.config import RBACConfigLoader
@@ -50,8 +50,8 @@ def _resolve_environment(phlo_dir: Path, production: bool) -> str:
     if production:
         return "production"
     values: dict[str, str] = {}
-    for env_file in project_env_paths(phlo_dir):
-        values.update(parse_env_file(env_file))
+    for _, layer in project_env_layers(phlo_dir):
+        values.update(layer)
     value = values.get("PHLO_ENVIRONMENT", "dev").strip().lower()
     return value or "dev"
 
@@ -158,8 +158,8 @@ def _observatory_dev_preflight(
     """Report setup failures separately, without claiming live dependency readiness."""
     checks = []
     values = {}
-    for path in project_env_paths(phlo_dir):
-        values.update(parse_env_file(path))
+    for _, layer in project_env_layers(phlo_dir):
+        values.update(layer)
     values.update(os.environ)
     model = load_project_model(phlo_dir.parent)
     environment = values.get("PHLO_ENVIRONMENT", "development").lower()

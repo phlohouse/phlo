@@ -30,11 +30,16 @@ import shlex
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from phlo.config.project_secrets import RUNTIME_SECRETS_PATH
+
 SECRET_ENV_PATH = "/run/secrets/phlo-secret-env"
 # The project's own secrets file, for services that run project code and so
 # need any credential the project defines (such as a source API key).
-PROJECT_SECRETS_PATH = "/run/secrets/phlo-project-secrets.env"
+PROJECT_SECRETS_PATH = RUNTIME_SECRETS_PATH.as_posix()
 PROJECT_SECRETS_NAME = "phlo-project-secrets"
+# The CLI exports the project's secrets as one dotenv-formatted variable when
+# it runs Compose; Compose copies it into the container as PROJECT_SECRETS_PATH.
+PROJECT_SECRETS_VARIABLE = "PHLO_PROJECT_SECRETS"
 # Set by the CLI to a digest of the project's environment files; see
 # phlo.infrastructure.container_backend._export_secrets_revision.
 SECRETS_REVISION_VARIABLE = "PHLO_SECRETS_REVISION"
@@ -58,9 +63,12 @@ def _script(service_file_required: bool) -> str:
             f"if [ ! -r {service_file} ]; then\n"
             f"  echo 'phlo-secret-env: cannot read {service_file}' >&2\n  exit 1\nfi\n"
             'if [ -n "${PHLO_RUNTIME_UID:-}" ] && [ "$(id -u)" = 0 ]; then\n'
-            f'  chown "$PHLO_RUNTIME_UID:${{PHLO_RUNTIME_GID:-$PHLO_RUNTIME_UID}}" {service_file}'
-            f" || {{ echo 'phlo-secret-env: cannot hand {service_file} to the runtime user' >&2;"
+            f"  for phlo_file in {service_file} {PROJECT_SECRETS_PATH}; do\n"
+            '    [ -f "$phlo_file" ] || continue\n'
+            '    chown "$PHLO_RUNTIME_UID:${PHLO_RUNTIME_GID:-$PHLO_RUNTIME_UID}" "$phlo_file"'
+            ' || { echo "phlo-secret-env: cannot hand $phlo_file to the runtime user" >&2;'
             " exit 1; }\n"
+            "  done\n"
             "fi\n"
         )
     else:
@@ -183,7 +191,12 @@ def label_secrets_revision(service_config: dict[str, Any]) -> None:
         labels.append(f"{SECRETS_REVISION_LABEL}={value}")
 
 
-def _owner(declared: Any, config: dict[str, Any]) -> tuple[str, str]:
+def secret_file_owner(declared: Any, config: Mapping[str, Any]) -> tuple[str, str]:
+    """The ``uid, gid`` a file Compose copies into the service should belong to."""
+    return _owner(declared, config)
+
+
+def _owner(declared: Any, config: Mapping[str, Any]) -> tuple[str, str]:
     # The user Compose runs the service as wins: on Linux the generator runs
     # some services as the host user rather than the image's own user.
     owner = str(config.get("user") or declared or "0:0")

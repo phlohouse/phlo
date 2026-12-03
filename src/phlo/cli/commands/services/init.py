@@ -40,10 +40,18 @@ from phlo.cli.commands.services.utils import (
     resolve_phlo_package_dir,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.infrastructure.utils import parse_env_file
 from phlo.cli.output import user_error
+from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names
+from phlo.config.project_secrets import (
+    encrypted_secrets_path,
+    parse_dotenv,
+    project_recipients,
+    read_project_secrets,
+    secrets_form,
+    write_project_secrets,
+)
 from phlo.config_schema import ProjectConfig
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.infrastructure.utils import compose_project_name
@@ -162,9 +170,9 @@ def _validate_production_credentials(
         return True
     raise click.ClickException(
         "Production passwords must be non-empty, non-default, and independent: "
-        f"{variables}. Replace them in .phlo/secrets/.env (or remove them to have "
-        "independent secrets generated), or pass --allow-default-credentials to "
-        "accept them."
+        f"{variables}. Replace them with `phlo secrets set NAME` (or remove them with "
+        "`phlo secrets unset NAME` to have independent secrets generated), or pass "
+        "--allow-default-credentials to accept them."
     )
 
 
@@ -180,6 +188,21 @@ def _production_env_overrides(
         # Recorded so the production readiness check honours the same choice.
         result["PHLO_ALLOW_DEFAULT_CREDENTIALS"] = "true"
     return result
+
+
+def _check_observatory_dev_flags(
+    observatory_dev: bool | None, *, production: bool, publish_all_interfaces: bool
+) -> None:
+    if observatory_dev and production:
+        raise click.UsageError("--observatory-dev cannot be combined with --production.")
+    if observatory_dev and publish_all_interfaces:
+        message = (
+            "--observatory-dev with --publish-all-interfaces: anyone who can reach this "
+            "host on the network is signed in to Observatory as the local dev user "
+            "with admin privileges."
+        )
+        logger.warning("observatory_dev_published_on_all_interfaces")
+        click.echo(f"Warning: {message}", err=True)
 
 
 @click.command("init")
@@ -237,6 +260,12 @@ def _production_env_overrides(
     help="Allow generated local secrets on platforms that cannot enforce 0600 permissions.",
 )
 @click.option(
+    "--encrypt-secrets",
+    is_flag=True,
+    help="Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, "
+    "which can be committed. Off by default; `phlo secrets encrypt` turns it on later.",
+)
+@click.option(
     "--profile",
     "profiles",
     multiple=True,
@@ -255,6 +284,7 @@ def init_cmd(
     publish_all_interfaces: bool,
     allow_default_credentials: bool,
     allow_insecure: bool,
+    encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
     """Initialize Phlo infrastructure in .phlo/ directory.
@@ -286,16 +316,9 @@ def init_cmd(
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
-    if observatory_dev and production:
-        raise click.UsageError("--observatory-dev cannot be combined with --production.")
-    if observatory_dev and publish_all_interfaces:
-        message = (
-            "--observatory-dev with --publish-all-interfaces: anyone who can reach this "
-            "host on the network is signed in to Observatory as the local dev user "
-            "with admin privileges."
-        )
-        logger.warning("observatory_dev_published_on_all_interfaces")
-        click.echo(f"Warning: {message}", err=True)
+    _check_observatory_dev_flags(
+        observatory_dev, production=production, publish_all_interfaces=publish_all_interfaces
+    )
 
     marker = phlo_dir / ".gitignore"
     shared_layout = marker.is_file() and SHARED_LAYOUT_MARKER in marker.read_text(encoding="utf-8")
@@ -378,7 +401,7 @@ def init_cmd(
     # overrides as Compose generation.
     existing_config["services"] = user_overrides
     env_overrides = _get_env_overrides(existing_config)
-    existing_env_local = parse_env_file(env_secrets_path(phlo_dir))
+    existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
     if production:
         env_overrides = _production_env_overrides(
             env_overrides, existing_env_local, allow_default_credentials
@@ -449,8 +472,14 @@ def init_cmd(
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(env_content, encoding="utf-8")
     click.echo(f"Created: {env_file.relative_to(Path.cwd())}")
-    write_sensitive_file(env_local_file, env_local_content, allow_insecure=allow_insecure)
-    click.echo(f"Created: {env_local_file.relative_to(Path.cwd())}")
+    env_local_file = _write_initial_secrets(
+        phlo_dir,
+        env_local_file,
+        env_local_content,
+        shared_layout,
+        allow_insecure,
+        encrypt=encrypt_secrets,
+    )
 
     _write_initial_gitignore(phlo_dir, shared_layout, composer, services_to_install)
 
@@ -490,11 +519,56 @@ def init_cmd(
         click.echo(f"Optional profiles: {', '.join(sorted(available_profiles))}")
 
     click.echo("")
-    click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
+    if env_local_file == encrypted_secrets_path(phlo_dir):
+        click.echo(
+            f"Generated credentials are encrypted in {env_local_file.relative_to(Path.cwd())}; "
+            "read them with `phlo secrets get NAME`."
+        )
+    else:
+        click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
     click.echo("")
     click.echo("Next steps:")
     click.echo("  1. Run: phlo services start")
     click.echo("  2. Check the stack with: phlo doctor")
+
+
+def _write_initial_secrets(
+    phlo_dir: Path,
+    plaintext_file: Path,
+    content: str,
+    shared_layout: bool,
+    allow_insecure: bool,
+    *,
+    encrypt: bool = False,
+) -> Path:
+    """Write the generated secrets in the form the project already uses.
+
+    A new project gets the plaintext file unless ``encrypt`` asks for SOPS and
+    age; encryption is opt-in, so a plain local init needs no key. A project
+    that already encrypts keeps doing so. The legacy layout has nowhere to put
+    an encrypted file.
+    """
+    form = secrets_form(phlo_dir)
+    if encrypt and not shared_layout:
+        raise click.ClickException(
+            "--encrypt-secrets needs the shared .phlo layout; run `phlo services migrate` first."
+        )
+    if form == "plaintext" or (form == "absent" and not encrypt):
+        write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
+        click.echo(f"Created: {plaintext_file.relative_to(Path.cwd())}")
+        return plaintext_file
+    created_key: Path | None = None
+    if form == "absent":
+        _, created_key = age_keys.ensure_identity()
+    path = write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
+    recipients = ", ".join(project_recipients(phlo_dir))
+    click.echo(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
+    if created_key is not None:
+        click.echo(
+            f"Created an age key in {created_key}. Back it up somewhere safe: without it "
+            "nobody can start this lakehouse or restore its backups."
+        )
+    return path
 
 
 def _record_initial_generation(

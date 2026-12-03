@@ -25,7 +25,7 @@ Part of the `observability` profile.
 | `GRAFANA_PORT`           | `3003`   | Grafana web UI port |
 | `GRAFANA_VERSION`        | `13.1.1` | Grafana version     |
 | `GRAFANA_ADMIN_USER`     | `admin`  | Admin username      |
-| `GRAFANA_ADMIN_PASSWORD` | generated | Admin password, in `.phlo/secrets/.env` |
+| `GRAFANA_ADMIN_PASSWORD` | generated | Admin password; read it with `phlo secrets get GRAFANA_ADMIN_PASSWORD` |
 
 ## Auto-Configuration
 
@@ -60,7 +60,7 @@ phlo services start --service grafana
 ## Endpoints
 
 - **Web UI**: `http://localhost:3003`
-- **Login**: `admin` with the generated `GRAFANA_ADMIN_PASSWORD` from `.phlo/secrets/.env`
+- **Login**: `admin` with the generated password from `phlo secrets get GRAFANA_ADMIN_PASSWORD`
 
 ## Entry Points
 

@@ -17,11 +17,11 @@ behind SSO authentication.
    ```
 
    `phlo services init` writes a client secret placeholder and a generated
-   cookie key to `.phlo/secrets/.env`. Replace the placeholder with your
+   cookie key to the project's secrets. Replace the placeholder with your
    identity provider's client secret:
 
-   ```env
-   OAUTH2_PROXY_CLIENT_SECRET=your-client-secret
+   ```bash
+   phlo secrets set OAUTH2_PROXY_CLIENT_SECRET
    ```
 
    Regenerating the stack keeps both values.

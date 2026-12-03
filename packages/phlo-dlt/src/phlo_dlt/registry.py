@@ -86,6 +86,7 @@ class TableConfig:
     group_name: str
     partition_spec: list[tuple[str, str]] | None = None
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict"
+    on_schema_change: Literal["evolve", "freeze", "discard_columns", "discard_rows"] | None = None
     namespace: str | None = None
     asset_key: str | None = None
 
