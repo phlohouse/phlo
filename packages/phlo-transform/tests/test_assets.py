@@ -411,6 +411,7 @@ def test_adapter_args_provision_the_runtime_ref_catalog(
             """Match the query-engine ref catalog protocol."""
 
     resolution = SimpleNamespace(
+        name="trino",
         provider=CatalogManager(),
         metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
     )
@@ -432,7 +433,9 @@ def test_adapter_args_use_the_engine_catalog_without_a_ref(
     from types import SimpleNamespace
 
     resolution = SimpleNamespace(
-        provider=object(), metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"}
+        name="trino",
+        provider=object(),
+        metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
     )
     monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: resolution)
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
@@ -477,5 +480,7 @@ def test_adapter_args_never_point_trino_at_another_engine(
         adapter_args(FakeRuntimeContext(), settings)
 
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
+    clickhouse.metadata["default_catalog"] = "clickhouse_db"
     args = adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
     assert "http://clickhouse:8123" not in args
+    assert "clickhouse_db" not in args

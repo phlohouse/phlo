@@ -227,7 +227,7 @@ def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> t
     host, port = settings.dbt_query_host, settings.dbt_query_port
     # Settings objects that do not track defaults hold explicit values only.
     explicit = getattr(settings, "model_fields_set", None)
-    if explicit is None or "dbt_query_engine_type" in explicit:
+    if explicit is None:
         return engine_type, host, port
     try:
         resolution = resolve_capability("query_engine", runtime=runtime)
@@ -236,6 +236,11 @@ def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> t
     name = getattr(resolution, "name", None)
     if not isinstance(name, str) or not name:
         return engine_type, host, port
+    if "dbt_query_engine_type" in explicit:
+        if engine_type.lower() != name.lower():
+            # Another engine's endpoint is never this adapter's.
+            return engine_type, host, port
+        name = engine_type
     metadata = getattr(resolution, "metadata", None) or {}
     if "dbt_query_host" not in explicit and metadata.get("host"):
         host = str(metadata["host"])

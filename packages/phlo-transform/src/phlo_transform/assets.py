@@ -138,12 +138,13 @@ def _trino_catalog(
         routing = routing_from_context(runtime)
         ref = routing.ref
     catalog = settings.trino_catalog
-    if catalog is None:
-        resolution = _query_engine_resolution(runtime)
-        if resolution is not None and resolution.metadata.get("default_catalog"):
-            catalog = str(resolution.metadata["default_catalog"])
+    resolution = _query_engine_resolution(runtime)
+    # Only the Trino engine's catalog and branch catalogs apply to the Trino adapter.
+    if resolution is not None and str(resolution.name).lower() != "trino":
+        resolution = None
+    if catalog is None and resolution is not None and resolution.metadata.get("default_catalog"):
+        catalog = str(resolution.metadata["default_catalog"])
     if ref and ref != "main":
-        resolution = _query_engine_resolution(runtime)
         provider = resolution.provider if resolution is not None else None
         if isinstance(provider, RefQueryCatalogManager):
             catalog = provider.provision_ref_query_catalog(ref)

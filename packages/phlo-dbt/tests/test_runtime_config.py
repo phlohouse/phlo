@@ -360,3 +360,9 @@ def test_dbt_profile_follows_the_project_query_engine(monkeypatch) -> None:
     monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "trino")
     config = resolve_dbt_runtime_config()
     assert config.engine_type == "trino"
+    # Another engine's endpoint is never borrowed for an explicit adapter.
+    assert (config.host, config.port) != ("ch", 8123)
+
+    monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "clickhouse")
+    config = resolve_dbt_runtime_config()
+    assert (config.engine_type, config.host, config.port) == ("clickhouse", "ch", 8123)
