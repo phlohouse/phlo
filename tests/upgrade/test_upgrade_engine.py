@@ -659,7 +659,9 @@ class _AdoptBackend:
     name = "docker"
 
 
-def _adopt_stack(project, monkeypatch, *, volume_exists, containers):
+def _adopt_stack(
+    project, monkeypatch, *, volume_exists, containers, scheme="com.docker.compose", rm_fails=False
+):
     """``containers`` maps a service to its container, running or stopped."""
     calls: list[tuple[str, ...]] = []
 
@@ -670,16 +672,21 @@ def _adopt_stack(project, monkeypatch, *, volume_exists, containers):
         if argv[1] == "ps":
             assert "--all" in argv
             service = next(
-                arg.rsplit("=", 1)[1]
-                for arg in argv
-                if arg.startswith("label=com.docker.compose.service=")
+                (
+                    arg.rsplit("=", 1)[1]
+                    for arg in argv
+                    if arg.startswith(f"label={scheme}.service=")
+                ),
+                None,
             )
-            name = containers.get(service)
+            name = containers.get(service) if service else None
             return CommandResult(0, f"{name}\n" if name else "", "")
         if argv[1] == "inspect" and argv[-1] == "lake-postgres-1":
             return CommandResult(0, "postgres:18\n", "")
         if argv[1] == "inspect":
             return CommandResult(0, "catalog:1\n", "")
+        if argv[1:3] == ["volume", "rm"] and rm_fails:
+            return CommandResult(1, "", "volume is in use")
         return CommandResult(0, "", "")
 
     stack = engine.ComposeStack(project, run)
@@ -758,10 +765,7 @@ def test_adoption_copies_the_container_into_a_compose_volume(project, monkeypatc
     assert ("docker", "volume", "rm", "lake_catalog-data") not in calls
 
 
-def test_adoption_removes_the_volume_when_the_copy_times_out(project, monkeypatch) -> None:
-    stack, calls = _adopt_stack(
-        project, monkeypatch, volume_exists=False, containers={"catalog-db": "lake-db-1"}
-    )
+def _failing_copy(monkeypatch) -> list[_Source]:
     sources: list[_Source] = []
 
     def start(argv, **kwargs):
@@ -774,8 +778,50 @@ def test_adoption_removes_the_volume_when_the_copy_times_out(project, monkeypatc
 
     monkeypatch.setattr(engine.subprocess, "Popen", start)
     monkeypatch.setattr(engine.subprocess, "run", target)
+    return sources
+
+
+def test_adoption_removes_the_volume_when_the_copy_times_out(project, monkeypatch) -> None:
+    stack, calls = _adopt_stack(
+        project, monkeypatch, volume_exists=False, containers={"catalog-db": "lake-db-1"}
+    )
+    sources = _failing_copy(monkeypatch)
 
     with pytest.raises(subprocess.TimeoutExpired):
         stack.adopt(ADOPTIONS[0])
-    assert ("docker", "volume", "rm", "lake_catalog-data") in calls
+    # The helper container goes first, as it would otherwise hold the volume.
+    helper = calls.index(("docker", "rm", "--force", "lake-adopt-catalog-data"))
+    assert calls.index(("docker", "volume", "rm", "lake_catalog-data")) > helper
     assert sources[0].killed
+
+
+def test_adoption_fails_loudly_when_a_partial_volume_stays(project, monkeypatch) -> None:
+    stack, _calls = _adopt_stack(
+        project,
+        monkeypatch,
+        volume_exists=False,
+        containers={"catalog-db": "lake-db-1"},
+        rm_fails=True,
+    )
+    _failing_copy(monkeypatch)
+
+    with pytest.raises(engine.UpgradeError, match="docker volume rm lake_catalog-data"):
+        stack.adopt(ADOPTIONS[0])
+
+
+def test_adoption_finds_podman_compose_containers(project, monkeypatch) -> None:
+    stack, calls = _adopt_stack(
+        project,
+        monkeypatch,
+        volume_exists=False,
+        containers={"catalog-db": "lake_catalog-db_1"},
+        scheme="io.podman.compose",
+    )
+    _Source.started = []
+    monkeypatch.setattr(engine.subprocess, "Popen", _Source)
+    monkeypatch.setattr(
+        engine.subprocess, "run", lambda argv, **_: subprocess.CompletedProcess(argv, 0, b"", b"")
+    )
+
+    assert stack.adopt(ADOPTIONS[0]) is True
+    assert ("docker", "stop", "lake_catalog-db_1") in calls

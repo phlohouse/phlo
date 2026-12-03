@@ -1015,25 +1015,32 @@ class ComposeStack:
         return self.run(command, cwd=self.root, timeout=1800)
 
     def _service_container(self, engine: str, project: str, service: str) -> str | None:
-        """Name a Compose service's container, running or stopped, or None."""
-        listed = self.run(
-            [
-                engine,
-                "ps",
-                "--all",
-                "--filter",
-                f"label=com.docker.compose.project={project}",
-                "--filter",
-                f"label=com.docker.compose.service={service}",
-                "--format",
-                "{{.Names}}",
-            ],
-            cwd=self.root,
-        )
-        if listed.returncode != 0:
-            raise UpgradeError(f"could not list {service} containers:\n{listed.tail()}")
-        names = listed.stdout.split()
-        return names[0] if names else None
+        """Name a Compose service's container, running or stopped, or None.
+
+        Docker Compose and podman-compose label containers differently, so both
+        label schemes are tried.
+        """
+        for scheme in ("com.docker.compose", "io.podman.compose"):
+            listed = self.run(
+                [
+                    engine,
+                    "ps",
+                    "--all",
+                    "--filter",
+                    f"label={scheme}.project={project}",
+                    "--filter",
+                    f"label={scheme}.service={service}",
+                    "--format",
+                    "{{.Names}}",
+                ],
+                cwd=self.root,
+            )
+            if listed.returncode != 0:
+                raise UpgradeError(f"could not list {service} containers:\n{listed.tail()}")
+            names = listed.stdout.split()
+            if names:
+                return names[0]
+        return None
 
     def adopt(self, adoption: DataAdoption) -> bool:
         """Copy ``adoption.path`` out of the service's container onto its new volume.
@@ -1095,12 +1102,16 @@ class ComposeStack:
             stderr=subprocess.PIPE,
         )
         copied = False
+        # Named, so a copy interrupted on this side can still be stopped.
+        helper_name = f"{project}-adopt-{adoption.volume}"
         try:
             target = subprocess.run(
                 [
                     engine,
                     "run",
                     "--rm",
+                    "--name",
+                    helper_name,
                     "-i",
                     "--network",
                     "none",
@@ -1137,7 +1148,14 @@ class ComposeStack:
                 if source.poll() is None:
                     source.kill()
                     source.wait()
-                self.run([engine, "volume", "rm", volume], cwd=self.root)
+                self.run([engine, "rm", "--force", helper_name], cwd=self.root)
+                removed = self.run([engine, "volume", "rm", volume], cwd=self.root)
+                if removed.returncode != 0:
+                    raise UpgradeError(
+                        f"{adoption.description} was only partly copied and the {volume} "
+                        f"volume could not be removed; remove it with `{engine} volume rm "
+                        f"{volume}` before upgrading again:\n{removed.tail()}"
+                    )
         return True
 
     def table_counts(self) -> dict[str, int] | None:
