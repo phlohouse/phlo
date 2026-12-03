@@ -1,0 +1,124 @@
+// Replaces OpenMetadata's built-in admin password with the generated one.
+//
+// OpenMetadata creates its admin user with the password "admin" and offers no
+// setting to change that, so openmetadata-admin-setup runs this once the server
+// is healthy. It succeeds when the generated password already works, changes
+// "admin" to it otherwise, and fails when neither password signs in, so a stack
+// never keeps the built-in password unnoticed.
+//
+// Reads OPENMETADATA_URL (the API base), OPENMETADATA_USERNAME and
+// OPENMETADATA_ADMIN_PASSWORD from its environment.
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class SecureAdmin {
+    private static final String BUILT_IN = "admin";
+    private static final HttpClient HTTP =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final Pattern TOKEN = Pattern.compile("\"accessToken\"\\s*:\\s*\"([^\"]+)\"");
+
+    public static void main(String[] args) throws Exception {
+        String base = env("OPENMETADATA_URL", "http://openmetadata:8585/api/v1");
+        String username = env("OPENMETADATA_USERNAME", "admin");
+        String email = username.contains("@") ? username : username + "@open-metadata.org";
+        String name = email.substring(0, email.indexOf('@'));
+        String password = env("OPENMETADATA_ADMIN_PASSWORD", "");
+        if (password.isEmpty() || password.equals(BUILT_IN)) {
+            fail("OPENMETADATA_PASSWORD is missing or is the built-in password; "
+                    + "run phlo services start to generate it");
+        }
+
+        if (login(base, email, password) != null) {
+            System.out.println("OpenMetadata admin already uses the generated password");
+            return;
+        }
+        String token = login(base, email, BUILT_IN);
+        if (token == null) {
+            fail("OpenMetadata accepts neither the generated nor the built-in admin password for "
+                    + email + "; set OPENMETADATA_PASSWORD to the admin's current password");
+        }
+        String body = "{\"username\":" + json(name) + ",\"oldPassword\":" + json(BUILT_IN)
+                + ",\"newPassword\":" + json(password) + ",\"confirmPassword\":" + json(password)
+                + ",\"requestType\":\"SELF\"}";
+        HttpResponse<String> changed = send(HttpRequest.newBuilder(URI.create(base + "/users/changePassword"))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body))
+                .build());
+        if (changed.statusCode() != 200) {
+            fail("OpenMetadata refused the new admin password (HTTP " + changed.statusCode() + "): "
+                    + changed.body());
+        }
+        if (login(base, email, password) == null || login(base, email, BUILT_IN) != null) {
+            fail("OpenMetadata did not switch the admin to the generated password");
+        }
+        System.out.println("OpenMetadata admin now uses the generated password");
+    }
+
+    private static String login(String base, String email, String password) throws Exception {
+        String encoded = Base64.getEncoder().encodeToString(password.getBytes(StandardCharsets.UTF_8));
+        HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(base + "/users/login"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"email\":" + json(email) + ",\"password\":" + json(encoded) + "}"))
+                .build());
+        if (response.statusCode() != 200) {
+            return null;
+        }
+        Matcher match = TOKEN.matcher(response.body());
+        return match.find() ? match.group(1) : null;
+    }
+
+    private static HttpResponse<String> send(HttpRequest request) throws Exception {
+        // The server reports healthy before every API route answers; retry briefly.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 500 || attempt == 30) {
+                    return response;
+                }
+            } catch (ConnectException exc) {
+                if (attempt == 30) {
+                    throw exc;
+                }
+            }
+            Thread.sleep(2000);
+        }
+    }
+
+    private static String json(String value) {
+        StringBuilder out = new StringBuilder("\"");
+        for (char c : value.toCharArray()) {
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.append('"').toString();
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+
+    private static void fail(String message) {
+        System.err.println("openmetadata-admin-setup: " + message);
+        System.exit(1);
+    }
+}

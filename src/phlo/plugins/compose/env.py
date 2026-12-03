@@ -8,6 +8,7 @@ true/false) before rendering.
 
 import base64
 import secrets
+from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
@@ -46,6 +47,10 @@ def generate_local_secret(var_name: str | None = None) -> str:
     if var_name and var_name.upper() == "OAUTH2_PROXY_COOKIE_SECRET":
         # oauth2-proxy requires a 16, 24 or 32 byte AES key.
         return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    if var_name and var_name.upper() == "OPENMETADATA_PASSWORD":
+        # OpenMetadata requires 8-56 characters with upper and lower case
+        # letters, a digit and a special character.
+        return f"Phlo1!{secrets.token_urlsafe(24)}"
     if var_name and var_name.upper() == "POLARIS_ROOT_CREDENTIALS":
         return f"root:{secrets.token_urlsafe(32)}"
     if var_name and var_name.upper() in {
@@ -231,3 +236,27 @@ def generate_env_local(
             "",
         ],
     )
+
+
+def missing_generated_secrets(
+    services: list[ServiceDefinition],
+    existing_values: dict[str, str],
+    environ: Mapping[str, str],
+) -> dict[str, str]:
+    """Generate the secrets the services declare that the project does not have yet.
+
+    A release can add a credential that an existing project's secrets file
+    predates. A value already in the secrets file or the process environment is
+    kept; a credential issued elsewhere (``generate: false``) is never invented.
+    """
+    generated: dict[str, str] = {}
+    for service in services:
+        for var_name, var_config in service.env_vars.items():
+            if not isinstance(var_config, dict) or not var_config.get("secret", False):
+                continue
+            if var_config.get("generate", True) is False or var_name in generated:
+                continue
+            if existing_values.get(var_name) or environ.get(var_name):
+                continue
+            generated[var_name] = generate_local_secret(var_name)
+    return generated

@@ -12,7 +12,7 @@ Example:
     >>> client = OpenMetadataClient(
     ...     base_url=settings.openmetadata_uri(),
     ...     username=settings.openmetadata_username,
-    ...     password=settings.openmetadata_password,
+    ...     password=settings.admin_password(),
     ... )
     >>> client.health_check()
     True

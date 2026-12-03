@@ -58,13 +58,24 @@ A plain `docker exec` does not, so prefer `phlo services exec`.
 
 `phlo upgrade apply` moves an existing project to this layout: it regenerates
 the Compose file and recreates the containers, and keeps the credentials in
-`.phlo/secrets/.env`. When you change a credential, run `phlo services start`
-again so Compose recreates the affected containers with the new value.
+`.phlo/secrets/.env`. When a newer release adds a credential, `phlo services
+start` generates it into that file. When you change a credential, run `phlo
+services start` again so Compose recreates the affected containers with the
+new value.
 
-The notebook kernel host is the one exception: its root filesystem is
-read-only, so Compose cannot copy a file into it. It receives
-`PHLO_NOTEBOOK_GATEWAY_TOKEN` in its environment and its entrypoint moves the
-token into a root-only file before any kernel starts.
+The notebook kernel host runs on a read-only root filesystem, where Compose
+cannot copy a file. The one-shot `phlo-notebook-kernels-token-setup` service
+receives `PHLO_NOTEBOOK_GATEWAY_TOKEN` as a Compose secret and writes it,
+root-only, to a volume the kernel host mounts read-only. The host's entrypoint
+then moves the token into a private file before any kernel starts.
+
+OpenMetadata ships one admin password (`admin`) and one token-signing key pair
+in every copy of its image. Phlo replaces both: `openmetadata-setup` generates
+this installation's key pair before the server first starts, and
+`openmetadata-admin-setup` changes the admin password to the generated
+`OPENMETADATA_PASSWORD` once the server is healthy. Until that step finishes,
+the server accepts the built-in password, so its port is published on the
+loopback interface only.
 Legacy Dagster `.phlo/.env` and `.phlo/.env.local` attachments were removed in 0.19.0.
 Generating services for a project that still has either file fails and names the migration.
 Run `phlo services migrate --dry-run` to preview the move, then run

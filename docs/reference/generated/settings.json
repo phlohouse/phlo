@@ -3562,8 +3562,8 @@
         {
           "alias": "openmetadata_password",
           "annotation": "<class 'str'>",
-          "default": "admin",
-          "description": "OpenMetadata admin password",
+          "default": "",
+          "description": "OpenMetadata admin password; generated, read with admin_password()",
           "environment_names": [
             "OPENMETADATA_PASSWORD"
           ],

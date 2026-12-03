@@ -19,7 +19,7 @@ def test_get_client_returns_none_when_configuration_is_unavailable(monkeypatch) 
     settings = SimpleNamespace(
         openmetadata_sync_enabled=True,
         openmetadata_username="user",
-        openmetadata_password="pass",
+        admin_password=lambda: "pass",
         openmetadata_verify_ssl=True,
         openmetadata_service_name="warehouse",
         openmetadata_uri=lambda: "http://openmetadata:8585/api",

@@ -14,7 +14,30 @@ compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/bin/bash"]
   restart: "no"
-  command: "./bootstrap/openmetadata-ops.sh migrate"
+  # Root only to hand the key pair to the server's user (1000) before migrating.
+  user: "0:0"
+  # The image ships one token-signing key pair to every installation. Generate
+  # this installation's own pair once, keep it on a volume only the server's
+  # user can read, then run the image's database migrations.
+  command:
+    - -c
+    - |
+      set -eu
+      keys=/opt/phlo-keys
+      if [ ! -s "$$keys/private_key.der" ] || [ ! -s "$$keys/public_key.der" ]; then
+        echo "Generating this installation's OpenMetadata token-signing keys"
+        umask 077
+        java /opt/phlo-openmetadata/GenerateKeys.java "$$keys/private_key.new" "$$keys/public_key.new"
+        mv -f "$$keys/public_key.new" "$$keys/public_key.der"
+        mv -f "$$keys/private_key.new" "$$keys/private_key.der"
+      fi
+      chown 1000:1000 "$$keys" "$$keys/private_key.der" "$$keys/public_key.der"
+      chmod 0700 "$$keys"
+      chmod 0400 "$$keys/private_key.der" "$$keys/public_key.der"
+      exec ./bootstrap/openmetadata-ops.sh migrate
+  volumes:
+    - openmetadata-keys:/opt/phlo-keys
+    - ./openmetadata:/opt/phlo-openmetadata:ro
   environment:
     OPENMETADATA_CLUSTER_NAME: ${OPENMETADATA_CLUSTER_NAME:-openmetadata}
     SERVER_PORT: ${OPENMETADATA_PORT:-8585}
@@ -38,3 +61,7 @@ secret_env:
   user: "1000:1000"
   variables:
     DB_USER_PASSWORD: ${OPENMETADATA_DB_PASSWORD:?Run phlo services init to generate OPENMETADATA_DB_PASSWORD}
+
+files:
+  - source: openmetadata/GenerateKeys.java
+    dest: openmetadata/GenerateKeys.java

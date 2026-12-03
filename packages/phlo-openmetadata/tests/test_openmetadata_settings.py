@@ -8,15 +8,34 @@ and service type win over values resolved from the query-engine capability.
 import socket
 from unittest.mock import Mock, patch
 
+import pytest
+from phlo.config.secrets import MissingSecretError
+
 from phlo_openmetadata.settings import OpenMetadataSettings
 
 
-def test_openmetadata_settings_defaults() -> None:
-    """Settings keep local-development credentials by default."""
+def test_openmetadata_settings_defaults(tmp_path, monkeypatch) -> None:
+    """The admin user defaults to admin, but its password is never defaulted."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("OPENMETADATA_PASSWORD", raising=False)
     settings = OpenMetadataSettings()
 
     assert settings.openmetadata_username == "admin"
-    assert settings.openmetadata_password == "admin"
+    assert settings.openmetadata_password == ""
+    with pytest.raises(MissingSecretError):
+        settings.admin_password()
+
+
+def test_openmetadata_admin_password_refuses_built_in_password() -> None:
+    """The image's built-in password is refused even when configured explicitly."""
+    with pytest.raises(RuntimeError, match="built-in password"):
+        OpenMetadataSettings(openmetadata_password="admin").admin_password()
+
+
+def test_openmetadata_admin_password_returns_generated_password() -> None:
+    settings = OpenMetadataSettings(openmetadata_password="Phlo1!generated")
+
+    assert settings.admin_password() == "Phlo1!generated"
 
 
 def test_openmetadata_settings_resolves_unreachable_host(tmp_path, monkeypatch) -> None:

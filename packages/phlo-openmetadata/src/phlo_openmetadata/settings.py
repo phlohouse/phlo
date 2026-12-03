@@ -22,6 +22,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
+from phlo.config.secrets import require_secret
 from phlo_openmetadata.capabilities import (
     resolve_query_engine_catalog,
     resolve_query_engine_service_type,
@@ -58,7 +59,10 @@ class OpenMetadataSettings(BaseConfig):
     )
     openmetadata_port: int = Field(default=8585, description="OpenMetadata server port")
     openmetadata_username: str = Field(default="admin", description="OpenMetadata admin username")
-    openmetadata_password: str = Field(default="admin", description="OpenMetadata admin password")
+    openmetadata_password: str = Field(
+        default="",
+        description="OpenMetadata admin password; generated, read with admin_password()",
+    )
     openmetadata_verify_ssl: bool = Field(
         default=False, description="Verify SSL certificates for OpenMetadata connections"
     )
@@ -106,6 +110,16 @@ class OpenMetadataSettings(BaseConfig):
         )
         object.__setattr__(self, "openmetadata_host", host)
         object.__setattr__(self, "openmetadata_port", port)
+
+    def admin_password(self) -> str:
+        """Return the generated admin password; never the image's built-in one."""
+        password = require_secret(self.openmetadata_password, "OPENMETADATA_PASSWORD")
+        if password == "admin":
+            raise RuntimeError(
+                "OPENMETADATA_PASSWORD is OpenMetadata's built-in password. Remove it from "
+                "the project's env files and run `phlo services start` to generate one."
+            )
+        return password
 
     def openmetadata_uri(self) -> str:
         """Build the OpenMetadata API base URI."""

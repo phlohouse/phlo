@@ -30,8 +30,10 @@ compose:
     AUTHENTICATION_PROVIDER: ${OPENMETADATA_AUTH_PROVIDER:-basic}
     AUTHENTICATION_RESPONSE_TYPE: ${OPENMETADATA_AUTH_RESPONSE_TYPE:-id_token}
     AUTHENTICATION_ENABLE_SELF_SIGNUP: ${OPENMETADATA_AUTH_ENABLE_SELF_SIGNUP:-true}
-    RSA_PUBLIC_KEY_FILE_PATH: ${OPENMETADATA_RSA_PUBLIC_KEY_FILE_PATH:-./conf/public_key.der}
-    RSA_PRIVATE_KEY_FILE_PATH: ${OPENMETADATA_RSA_PRIVATE_KEY_FILE_PATH:-./conf/private_key.der}
+    # This installation's own token-signing keys (openmetadata-setup makes
+    # them), not the pair every copy of the image ships with.
+    RSA_PUBLIC_KEY_FILE_PATH: ${OPENMETADATA_RSA_PUBLIC_KEY_FILE_PATH:-/opt/phlo-keys/public_key.der}
+    RSA_PRIVATE_KEY_FILE_PATH: ${OPENMETADATA_RSA_PRIVATE_KEY_FILE_PATH:-/opt/phlo-keys/private_key.der}
     JWT_ISSUER: ${OPENMETADATA_JWT_ISSUER:-open-metadata.org}
     JWT_KEY_ID: ${OPENMETADATA_JWT_KEY_ID:-Gb389a-9f76-gdjs-a92j-0242bk94356}
     DB_DRIVER_CLASS: ${OPENMETADATA_DB_DRIVER_CLASS:-com.mysql.cj.jdbc.Driver}
@@ -46,6 +48,8 @@ compose:
     ELASTICSEARCH_SCHEME: ${OPENMETADATA_ES_SCHEME:-http}
     SEARCH_TYPE: ${OPENMETADATA_SEARCH_TYPE:-elasticsearch}
     PIPELINE_SERVICE_CLIENT_ENABLED: ${OPENMETADATA_PIPELINE_CLIENT_ENABLED:-false}
+  volumes:
+    - openmetadata-keys:/opt/phlo-keys:ro
   healthcheck:
     test: ["CMD", "wget", "-q", "--spider", "http://localhost:8586/healthcheck"]
     interval: 15s
@@ -69,8 +73,9 @@ env_vars:
     default: admin
     description: OpenMetadata admin username
   OPENMETADATA_PASSWORD:
-    default: admin
+    # openmetadata-admin-setup replaces the image's built-in "admin" with it.
     description: OpenMetadata admin password
+    secret: true
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).
