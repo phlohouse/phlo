@@ -109,10 +109,8 @@ def _install_hint(engine_name: str) -> str:
     return "install its plugin"
 
 
-def resolve_query_engine(
-    runtime: RuntimeContext, name: str | None = None
-) -> tuple[str, TabularQueryEngine]:
-    """Return the engine name and a tabular engine for ``name`` (or the default)."""
+def query_engine_name(runtime: RuntimeContext, name: str | None = None) -> str:
+    """Return the query engine quality checks run on: ``name``, else the selected one."""
     registered = resolve_capability("query_engine", name, runtime=runtime)
     engine_name = (
         name
@@ -122,6 +120,15 @@ def resolve_query_engine(
     )
     if engine_name is None:
         raise ValueError("No query engine selected for quality checks")
+    return engine_name
+
+
+def resolve_query_engine(
+    runtime: RuntimeContext, name: str | None = None
+) -> tuple[str, TabularQueryEngine]:
+    """Return the engine name and a tabular engine for ``name`` (or the default)."""
+    engine_name = query_engine_name(runtime, name)
+    registered = resolve_capability("query_engine", engine_name, runtime=runtime)
     engine = _runtime_resource(runtime, engine_name)
     if engine is None and registered is not None:
         engine = registered.provider

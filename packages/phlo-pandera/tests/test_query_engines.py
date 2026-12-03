@@ -91,3 +91,13 @@ def test_wrapped_engine_types_are_normalised() -> None:
 
     assert frame.attrs["floating_columns"] == {"f"}
     assert frame.attrs["timestamp_columns"] == {"t"}
+
+
+def test_quality_events_name_the_engine_that_ran(registered_engine) -> None:
+    from phlo_pandera.decorator_helpers import _make_emitters
+
+    runtime = SimpleNamespace(resources={}, get_resource=lambda name: None, run_id="r1")
+    emitter, telemetry = _make_emitters(runtime, "orders", None, "phlo", None)
+
+    assert emitter._context.tags["backend"] == "column-store"
+    assert telemetry._context.tags["backend"] == "column-store"

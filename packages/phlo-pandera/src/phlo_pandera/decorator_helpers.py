@@ -58,7 +58,7 @@ from phlo_pandera.aggregate_checks import (
 )
 from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.partitioning import PartitionScope
-from phlo_pandera.query_engines import load_frame, resolve_query_engine
+from phlo_pandera.query_engines import load_frame, query_engine_name, resolve_query_engine
 
 logger = get_logger(__name__)
 
@@ -200,6 +200,7 @@ def _make_emitters(
         ```
 
     """
+    backend = query_engine_name(runtime, backend)
     correlation = HookCorrelation(
         run_id=runtime.run_id,
         asset_key=asset_key,
@@ -211,7 +212,7 @@ def _make_emitters(
             asset_key=asset_key,
             run_id=runtime.run_id,
             partition_key=partition_key_value,
-            tags={"source": source, "backend": backend or "default"},
+            tags={"source": source, "backend": backend},
             correlation=correlation,
         )
     )
@@ -220,7 +221,7 @@ def _make_emitters(
             tags={
                 "asset": asset_key,
                 "source": source,
-                "backend": backend or "default",
+                "backend": backend,
             },
             correlation=correlation,
         )
@@ -235,7 +236,7 @@ def _load_data(
 ) -> Any:
     """Load query results as a DataFrame from the named (or default) query engine.
 
-    Raises ValueError when no such engine is available.
+    Raises ImportError when no such engine is installed.
 
     Example:
         ```python
