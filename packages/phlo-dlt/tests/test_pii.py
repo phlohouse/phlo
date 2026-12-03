@@ -1,0 +1,226 @@
+"""pii pseudonymises columns before rows are staged, and fails closed without a key."""
+
+import hashlib
+import hmac
+from types import SimpleNamespace
+
+import dlt
+import pandas as pd
+import phlo
+import pyarrow as pa
+import pytest
+from pandera.pandas import DataFrameModel
+from pyiceberg.catalog.sql import SqlCatalog
+
+from phlo.config.env import use_project_root
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
+from phlo_dlt.pii import (
+    PII_KEY_NAME,
+    REDACTED,
+    apply_pii_policy,
+    make_row_transform,
+    normalize_pii_policy,
+    resolve_pii_key,
+)
+from phlo_iceberg.resource import IcebergResource
+
+KEY = "k" * 64
+
+
+class Customers(DataFrameModel):
+    customer_id: int
+    email: str
+    phone: str
+    city: str
+
+
+class Stored(DataFrameModel):
+    customer_id: int
+    email: str
+    city: str
+
+
+def _hmac(value: str, key: str = KEY) -> str:
+    return hmac.new(key.encode(), value.encode(), hashlib.sha256).hexdigest()
+
+
+def _project(tmp_path, key: str | None):
+    secrets = tmp_path / ".phlo" / "secrets"
+    secrets.mkdir(parents=True)
+    (secrets / ".env").write_text(f"{PII_KEY_NAME}={key}\n" if key is not None else "OTHER=1\n")
+    return tmp_path
+
+
+@pytest.fixture
+def lakehouse(tmp_path, monkeypatch):
+    warehouse = tmp_path / "warehouse"
+    warehouse.mkdir()
+    catalog = SqlCatalog(
+        "ingestion", uri=f"sqlite:///{tmp_path / 'catalog.db'}", warehouse=warehouse.as_uri()
+    )
+    for module in ("tables", "resource", "catalog"):
+        monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
+    monkeypatch.setattr(
+        "phlo_dlt.decorator._resolve_table_store_capability",
+        lambda runtime: (IcebergResource(), "iceberg"),
+    )
+
+    def setup_pipeline(pipeline_name, dataset_name):
+        pipeline = dlt.pipeline(
+            pipeline_name=pipeline_name,
+            destination=dlt.destinations.filesystem(bucket_url=str(tmp_path / "bucket")),
+            dataset_name=dataset_name,
+            pipelines_dir=str(tmp_path / "pipelines"),
+        )
+        return pipeline, tmp_path / "pipelines" / pipeline_name
+
+    monkeypatch.setattr("phlo_dlt.dlt_helpers.setup_dlt_pipeline", setup_pipeline)
+    clear_ingestion_assets()
+    yield catalog
+    clear_ingestion_assets()
+    catalog.engine.dispose()
+
+
+ROWS = [
+    {"customer_id": 1, "email": "ada@example.com", "phone": "555-0100", "city": "London"},
+    {"customer_id": 2, "email": "bob@example.com", "phone": "555-0101", "city": "Leeds"},
+]
+
+
+def _ingest(schema=Customers, **options):
+    @phlo.ingest.dlt(
+        table_name="customers",
+        unique_key="customer_id",
+        group="raw",
+        validation_schema=schema,
+        validate=False,
+        strict_validation=False,
+        **options,
+    )
+    def customers(partition_date):
+        yield from ROWS
+
+    return customers
+
+
+def _run(partition_key="2026-10-07"):
+    runtime = SimpleNamespace(
+        run_id="pii",
+        partition_key=partition_key,
+        tags={"phlo/ref": "main", "phlo/project_id": "pii-test"},
+        resources={},
+        logger=get_logger("pii"),
+    )
+    return list(get_ingestion_assets()[0].run.fn(runtime))
+
+
+def test_hash_drop_and_redact_never_reach_the_table(lakehouse, tmp_path):
+    _ingest(Stored, pii={"email": "hash", "phone": "drop", "city": "redact"})
+    with use_project_root(_project(tmp_path, KEY)):
+        _run()
+    table = lakehouse.load_table("raw.customers")
+    assert "phone" not in table.schema().column_names
+    rows = {r["customer_id"]: r for r in table.scan().to_arrow().to_pylist()}
+    assert rows[1]["email"] == _hmac("ada@example.com")
+    assert rows[2]["email"] == _hmac("bob@example.com")
+    assert {r["city"] for r in rows.values()} == {REDACTED}
+    assert "ada@example.com" not in str(table.scan().to_arrow().to_pylist())
+
+
+def test_hash_is_stable_across_runs_and_keyed(lakehouse, tmp_path):
+    _ingest(pii={"email": "hash"})
+    with use_project_root(_project(tmp_path, KEY)):
+        _run("2026-10-07")
+        _run("2026-10-08")
+    emails = [
+        r["email"] for r in lakehouse.load_table("raw.customers").scan().to_arrow().to_pylist()
+    ]
+    assert set(emails) == {_hmac("ada@example.com"), _hmac("bob@example.com")}
+    assert _hmac("ada@example.com") != _hmac("ada@example.com", "z" * 64)
+    assert _hmac("ada@example.com") != hashlib.sha256(b"ada@example.com").hexdigest()
+
+
+def test_off_by_default_changes_nothing(lakehouse, tmp_path):
+    _ingest()
+    spec = get_ingestion_assets()[0]
+    assert "pii" not in spec.metadata
+    _run()
+    rows = lakehouse.load_table("raw.customers").scan().to_arrow().to_pylist()
+    assert {r["email"] for r in rows} == {"ada@example.com", "bob@example.com"}
+
+
+def test_asset_metadata_records_the_policy():
+    _ingest(Stored, pii={"email": "hash", "phone": "drop"})
+    spec = get_ingestion_assets()[0]
+    assert spec.metadata["pii"] == {"email": "hash", "phone": "drop"}
+
+
+@pytest.mark.parametrize("key", [None, "short"])
+def test_missing_or_weak_key_fails_closed_before_reading_the_source(lakehouse, tmp_path, key):
+    _ingest(pii={"email": "hash"})
+    with use_project_root(_project(tmp_path, key)), pytest.raises(PhloConfigError) as raised:
+        _run()
+    assert PII_KEY_NAME in str(raised.value)
+    with pytest.raises(Exception):
+        lakehouse.load_table("raw.customers")
+
+
+def test_missing_key_error_says_how_to_create_it(tmp_path):
+    with use_project_root(_project(tmp_path, None)), pytest.raises(PhloConfigError) as raised:
+        resolve_pii_key()
+    text = " ".join([str(raised.value), *map(str, raised.value.suggestions)])
+    assert "phlo services start" in text
+    assert "phlo secrets set" in text
+
+
+def test_policy_validation():
+    assert normalize_pii_policy(None) is None
+    with pytest.raises(PhloConfigError, match="Unknown pii action"):
+        normalize_pii_policy({"email": "encrypt"})
+    with pytest.raises(PhloConfigError, match="non-empty mapping"):
+        normalize_pii_policy({})
+    with pytest.raises(PhloConfigError, match="unique_key"):
+        normalize_pii_policy({"customer_id": "drop"}, unique_key="customer_id")
+    with pytest.raises(PhloConfigError, match="still declares"):
+        normalize_pii_policy({"phone": "drop"}, schemas=(Customers,), unique_key="customer_id")
+    assert normalize_pii_policy({"customer_id": "hash"}, unique_key="customer_id") == {
+        "customer_id": "hash"
+    }
+
+
+def test_row_transform_handles_dicts_frames_and_arrow():
+    transform = make_row_transform(
+        {"email": "hash", "phone": "drop", "city": "redact"}, KEY.encode()
+    )
+    expected = {"id": 1, "email": _hmac("a@b.c"), "city": REDACTED}
+    row = {"id": 1, "email": "a@b.c", "phone": "1", "city": "X"}
+    assert transform(row) == expected
+    assert row["phone"] == "1"  # input untouched
+    assert transform([row]) == [expected]
+    frame = transform(pd.DataFrame([row]))
+    assert frame.to_dict("records") == [expected]
+    table = transform(pa.Table.from_pylist([row]))
+    assert table.to_pylist() == [expected]
+    batch = transform(pa.RecordBatch.from_pylist([row]))
+    assert batch.to_pylist() == [expected]
+    with pytest.raises(PhloConfigError, match="cannot transform"):
+        transform(object())
+
+
+def test_null_values_stay_null():
+    transform = make_row_transform({"email": "hash", "city": "redact"}, KEY.encode())
+    assert transform({"email": None, "city": None}) == {"email": None, "city": None}
+
+
+def test_nested_values_hash_deterministically():
+    transform = make_row_transform({"tags": "hash"}, KEY.encode())
+    assert transform({"tags": {"b": 1, "a": 2}}) == transform({"tags": {"a": 2, "b": 1}})
+
+
+def test_apply_without_policy_returns_source_untouched():
+    source = object()
+    assert apply_pii_policy(source, policy=None, key=None, name="t") is source
+    with pytest.raises(PhloConfigError):
+        apply_pii_policy(source, policy={"a": "hash"}, key=None, name="t")

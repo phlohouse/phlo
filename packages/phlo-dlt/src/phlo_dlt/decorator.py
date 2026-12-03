@@ -48,7 +48,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import timedelta
 from typing import Any, Literal
 
@@ -81,6 +81,7 @@ from phlo_dlt.pandera_checks import (
     PANDERA_CONTRACT_CHECK_NAME,
     PanderaContractValidationError,
 )
+from phlo_dlt.pii import normalize_pii_policy
 from phlo_dlt.registry import TableConfig
 from phlo_dlt.schema_change import OnSchemaChange, resolve_store_schema_policy
 
@@ -304,6 +305,7 @@ def phlo_ingestion(
     layer: Literal["bronze", "silver", "gold"] | None = None,
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
     on_schema_change: OnSchemaChange | None = None,
+    pii: Mapping[str, Literal["hash", "drop", "redact"]] | None = None,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
     validation_sample_size: int = 1_000,
@@ -365,6 +367,12 @@ def phlo_ingestion(
           Omitted, `schema_policy` alone applies. Combining it with a non-default
           `schema_policy` raises PhloConfigError. It needs a table store that
           reports its columns (Iceberg does) unless the value is ``"evolve"``.
+        - `pii` pseudonymises columns before anything is staged or written to
+          Iceberg. It maps a column name to ``"hash"`` (keyed HMAC-SHA256 hex digest,
+          joinable but not reversible), ``"drop"`` or ``"redact"`` (fixed marker).
+          Omitted, nothing changes. It needs the project's ``PHLO_PII_HASH_KEY``
+          secret and fails the run before reading the source when it is missing.
+          Top-level columns only; the asset metadata lists the policy.
         - `partition_spec` format depends on the provider (e.g., Iceberg transforms).
         - `merge_strategy` selects ``"append"``, ``"merge"`` upserts on
           `unique_key`, or immutable ``"history"``. History requires
@@ -487,6 +495,9 @@ def phlo_ingestion(
         interval_lookback=interval_lookback,
     )
     schema_policy = resolve_store_schema_policy(on_schema_change, schema_policy)
+    pii_policy = normalize_pii_policy(
+        pii, schemas=(validation_schema, table_schema), unique_key=unique_key
+    )
     _validate_unique_key_in_schema(unique_key, validation_schema)
     _validate_registration_options(
         layer,
@@ -505,6 +516,7 @@ def phlo_ingestion(
         partition_spec=partition_spec,
         schema_policy=schema_policy,
         on_schema_change=on_schema_change,
+        pii=pii_policy,
         namespace=namespace,
         asset_key=asset_key,
     )
@@ -727,6 +739,7 @@ def phlo_ingestion(
                 else None,
                 "unique_key": table_config.unique_key,
                 "on_schema_change": on_schema_change,
+                **({"pii": dict(pii_policy)} if pii_policy else {}),
                 "group": table_config.group_name,
                 "owner": owner,
                 "consumers": serialize_consumers(normalized_consumers),

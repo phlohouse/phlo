@@ -23,7 +23,7 @@ Private Functions:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Literal
 
 from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
@@ -302,9 +302,11 @@ def phlo_sling_replication(
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
     on_schema_change: str | None = None,
+    pii: Mapping[str, str] | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
 
+    ``pii`` exists only to reject the DLT pseudonymisation policy loudly.
     ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
     Sling evolves target schemas itself and Phlo cannot enforce freeze or discard
     semantics on it. Raises: PhloConfigError when it is set.
@@ -329,6 +331,14 @@ def phlo_sling_replication(
                 return {"where": f"updated_at >= '{context.partition_key}'"}
 
     """
+    if pii is not None:
+        raise PhloConfigError(
+            message="phlo-sling cannot apply the pii policy",
+            suggestions=[
+                "Remove pii; Sling moves rows without Phlo seeing them",
+                "Use @phlo.ingest.dlt, which supports pii",
+            ],
+        )
     if on_schema_change is not None:
         raise PhloConfigError(
             message=f"phlo-sling cannot enforce on_schema_change={on_schema_change!r}",

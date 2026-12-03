@@ -179,6 +179,11 @@ env_vars:
   PHLO_DAGSTER_GRAPHQL_WS_INIT_TIMEOUT_SECONDS:
     default: "10"
     description: Seconds allowed for graphql-ws connection_init before the socket is closed (maximum 60)
+  PHLO_PII_HASH_KEY:
+    description: >-
+      HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion
+      decorator). Generated per project and never given a default.
+    secret: true
   PHLO_SERVICE_SECRET:
     default: ""
     description: Development-only HMAC secret for trusted local service calls

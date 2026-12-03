@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- phlo-dlt: add opt-in PII pseudonymisation at ingest: a `pii` argument on `@phlo.ingest.dlt` maps columns to `hash` (keyed HMAC-SHA256), `drop` or `redact`, applied before rows are staged or written to Iceberg, with the policy recorded in asset metadata. The key is a generated per-project secret (`PHLO_PII_HASH_KEY`); a missing key fails the run, never an unkeyed hash. Off by default; assets without `pii` are unchanged
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
 

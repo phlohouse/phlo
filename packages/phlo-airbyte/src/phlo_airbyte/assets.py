@@ -10,7 +10,7 @@ store; Phlo never stores them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 
 from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
 from phlo.capabilities.runtime import RuntimeContext
@@ -105,6 +105,7 @@ def phlo_airbyte_connection(
     cron: str | None = None,
     client_factory: Callable[[], AirbyteClient] | None = None,
     on_schema_change: str | None = None,
+    pii: Mapping[str, str] | None = None,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
 
@@ -115,6 +116,14 @@ def phlo_airbyte_connection(
     Airbyte workspace; Phlo triggers and observes the sync but never mutates
     Airbyte configuration.
     """
+    if pii is not None:
+        raise PhloConfigError(
+            message="phlo-airbyte cannot apply the pii policy",
+            suggestions=[
+                "Remove pii; Airbyte moves rows without Phlo seeing them",
+                "Use @phlo.ingest.dlt, which supports pii",
+            ],
+        )
     if on_schema_change is not None:
         raise PhloConfigError(
             message=f"phlo-airbyte cannot enforce on_schema_change={on_schema_change!r}",

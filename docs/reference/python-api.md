@@ -60,6 +60,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `merge_config` | `dict[str, Any] \| None` | `None` | Merge overrides or required [history policy](#immutable-history-mode). |
 | `schema_policy` | `Literal["strict", "additive", "drop_extra"]` | `"strict"` | Schema handling for opted-in table stores. See [Iceberg write schema policies](#iceberg-write-schema-policies). |
 | `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |
+| `pii` | `Mapping[str, Literal["hash", "drop", "redact"]] \| None` | `None` | Pseudonymise columns before staging. `hash` is a keyed HMAC-SHA256 hex digest using the project secret `PHLO_PII_HASH_KEY`. See [PII pseudonymisation](#pii-pseudonymisation). |
 | `add_metadata_columns` | `bool` | `True` | Add Phlo metadata columns. |
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
@@ -131,6 +132,12 @@ Additive schema updates and data changes publish in the same transaction. Existi
 Table stores opt in by advertising `TableStoreSupport.schema_policies` and satisfying the optional `phlo.capabilities.SchemaPolicyTableStore` contract. Iceberg advertises all three policies. The mandatory legacy `TableStore` contract is unchanged. Every supported policy-aware write must accept `schema_policy`; ingestion callers check the selected method signatures before any write, because runtime protocol checks validate attributes rather than signatures. DLT passes unprojected Parquet to opted-in stores so they can detect drift. Providers without this opt-in retain their existing default behaviour and reject explicit alternatives to that default.
 
 Data migration specs expose `destination.schema_policy`, defaulting to `strict`. The executor forwards the selected policy for append, merge, and overwrite, including the append calls for later overwrite chunks. Column mapping preserves unmapped columns; use `drop_extra` for intentional projection rather than assuming mapping drops fields. Overwrite validates both replacement and subsequent append policy contracts before the first chunk is written.
+
+### PII pseudonymisation
+
+`pii` on `phlo.ingest.dlt` maps column names to `hash`, `drop` or `redact`. It is validated at decoration: an unknown action, an empty mapping, a dropped `unique_key` or a dropped column that `validation_schema` or `table_schema` still declares raises `PhloConfigError`. At run time Phlo reads `PHLO_PII_HASH_KEY` from the project secrets (decrypting them when they are encrypted) before calling the source; a missing key, an unreadable secrets store or a key shorter than 32 characters raises `PhloConfigError` naming `phlo services start` and `phlo secrets set`. There is no fallback to an unkeyed hash.
+
+The transform is a DLT map step on every selected resource, so it runs before the staging parquet is written. It accepts dict rows, lists of rows, pandas DataFrames and Arrow tables or batches; any other item type raises. `hash` is `HMAC-SHA256(key, value)` as lowercase hex over the UTF-8 text of the value (strings as is, other scalars with `str`, nested values as sorted compact JSON). It is not salted per column, so a value hashes identically wherever it appears. Nulls stay null and the column becomes a string. A policy column absent from an item is ignored. The asset records the policy in `pii` metadata, and the key is never logged or recorded. `phlo.ingest.sling` and the Airbyte connection decorator accept `pii` only to refuse it. Decision record: [ADR 0081](../architecture/decisions/0081-opt-in-pii-pseudonymisation-at-ingest.md).
 
 ### Source schema-change policy
 
