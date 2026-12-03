@@ -1,5 +1,5 @@
 {
-  "command_count": 212,
+  "command_count": 213,
   "commands": [
     {
       "capabilities": {
@@ -2149,7 +2149,7 @@
         "json": false
       },
       "command": "phlo config upgrade",
-      "description": "Upgrade phlo.yaml through ordered detect -> plan -> apply -> validate steps.",
+      "description": "Add the default infrastructure section to phlo.yaml.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -5098,6 +5098,67 @@
       "kind": "group",
       "package": "phlo",
       "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo migrate config",
+      "description": "Bring phlo.yaml to this release's format (ADR 0073).",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Rewrite phlo.yaml; without it nothing changes.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "write",
+          "nargs": 1,
+          "options": [
+            "--write"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable state.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Internal: refuse unless the rewrite is exactly the one an upgrade plan reviewed.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "expect_sha256",
+          "nargs": 1,
+          "options": [
+            "--expect-sha256"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -9667,6 +9728,22 @@
           "nargs": 1,
           "options": [
             "--allow-insecure"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Internal: review against phlo.yaml as `phlo migrate config` would rewrite it.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "read_older_config_format",
+          "nargs": 1,
+          "options": [
+            "--read-older-config-format"
           ],
           "required": false,
           "secondary_options": [],

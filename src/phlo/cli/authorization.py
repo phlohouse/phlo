@@ -84,6 +84,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "secrets.recipients.add",
         "secrets.recipients.remove",
         "migrate.database",
+        "migrate.config",
     }
 )
 
@@ -159,6 +160,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "secrets.recipients.add": "secrets",
     "secrets.recipients.remove": "secrets",
     "migrate.database": "lakehouse",
+    "migrate.config": "project",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -199,6 +201,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "secrets.recipients.add": "secrets.share",
     "secrets.recipients.remove": "secrets.share",
     "migrate.database": "lakehouse.migrate",
+    "migrate.config": "project.configure",
 }
 
 

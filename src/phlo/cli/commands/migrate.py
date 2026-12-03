@@ -320,3 +320,84 @@ def database_apply(output_json: bool) -> None:
         click.echo("Metadata schema is already current; nothing to do.")
     else:
         click.echo(f"Metadata schema migrated. Backup {result['backup_id']} was taken first.")
+
+
+@migrate_group.command("config")
+@click.option("--write", is_flag=True, help="Rewrite phlo.yaml; without it nothing changes.")
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable state.")
+@click.option(
+    "--expect-sha256",
+    hidden=True,
+    help="Internal: refuse unless the rewrite is exactly the one an upgrade plan reviewed.",
+)
+@require_mutation_authorization("migrate.config", when=lambda values: bool(values.get("write")))
+def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> None:
+    """Bring phlo.yaml to this release's format (ADR 0073).
+
+    Shows the rewrite as a diff and exits 1 when one is pending. `--write`
+    keeps a copy of the old file in .phlo/config-backups and rewrites it,
+    keeping comments. Settings the rewrite cannot decide for you are listed
+    and nothing is written.
+    """
+    from phlo.config.migrations import ConfigFormatError, plan_config_migration
+
+    path = Path.cwd() / "phlo.yaml"
+    if not path.is_file():
+        raise click.ClickException("No phlo.yaml here; run this from the project directory.")
+    text = path.read_text(encoding="utf-8")
+    try:
+        migration = plan_config_migration(text)
+    except ConfigFormatError as exc:
+        raise click.ClickException(str(exc)) from exc
+    payload = migration.to_dict()
+    if migration.blockers:
+        if output_json:
+            click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        raise click.ClickException(
+            "phlo.yaml needs changes the rewrite cannot make for you:\n"
+            + "\n".join(f"  - {blocker}" for blocker in migration.blockers)
+        )
+    if write and migration.pending:
+        if expect_sha256 and expect_sha256 != migration.new_sha256:
+            raise click.ClickException(
+                "phlo.yaml changed since the upgrade was planned; nothing was written. "
+                "Plan the upgrade again."
+            )
+        payload["backup"] = _write_config(path, migration)
+        payload["state"] = "migrated"
+    if output_json:
+        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    elif not migration.pending:
+        click.echo(f"phlo.yaml is already format {migration.to_version}; nothing to do.")
+    else:
+        click.echo(f"phlo.yaml format {migration.from_version} -> {migration.to_version}:")
+        for step in migration.steps:
+            click.echo(f"  {step['version']}: {step['summary']}")
+        if not migration.steps:
+            click.echo("  no setting changes; only format_version is added")
+        click.echo(migration.diff(), nl=False)
+        if write:
+            click.echo(f"Rewrote phlo.yaml; the previous file is {payload['backup']}.")
+        else:
+            click.echo("Nothing was changed. Apply with: phlo migrate config --write")
+    if migration.pending and not write:
+        sys.exit(1)
+
+
+def _write_config(path: Path, migration) -> str:
+    """Keep the old file, then replace phlo.yaml in one rename."""
+    import os
+    from datetime import UTC, datetime
+
+    backups = path.parent / ".phlo" / "config-backups"
+    backups.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    backup = backups / f"phlo.yaml.format-{migration.from_version}.{stamp}"
+    mode = path.stat().st_mode & 0o777
+    backup.write_text(migration.text, encoding="utf-8")
+    backup.chmod(mode)
+    staged = path.with_name(f".phlo.yaml.{os.getpid()}.tmp")
+    staged.write_text(migration.new_text, encoding="utf-8")
+    staged.chmod(mode)
+    staged.replace(path)
+    return backup.relative_to(path.parent).as_posix()

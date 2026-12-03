@@ -11,7 +11,7 @@
    uv run phlo upgrade plan --to 0.20.0
    ```
 
-   The plan lists every Phlo package and image that changes, the generated files it will replace, the services it will restart and the data migrations it will check. It ends with the command to apply it.
+   The plan lists every Phlo package and image that changes, the `phlo.yaml` rewrite (with its diff) when the release changed the file's format, the generated files it will replace, the services it will restart and the data migrations it will check. It ends with the command to apply it.
 
    A project on a release older than `phlo upgrade` has no such command yet. Run the newest release's CLI for this one upgrade instead:
 
@@ -44,16 +44,17 @@
 2. Counts the rows of every Iceberg table through Trino and takes a whole-lakehouse backup with [`phlo backup create`](back-up-and-restore.md). A failure here changes nothing.
 3. Stops the stack with the old release's `phlo services stop`.
 4. Writes the planned `uv.lock` and installs it with `uv sync --frozen`.
-5. Applies the reviewed generated-file plan (the same `phlo services upgrade` described below).
-6. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
-7. Runs provider data migrations, each with its service and writers stopped.
-8. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
+5. Rewrites `phlo.yaml` to the new release's format, as shown in the plan (`phlo migrate config --write`).
+6. Applies the reviewed generated-file plan (the same `phlo services upgrade` described below).
+7. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
+8. Runs provider data migrations, each with its service and writers stopped.
+9. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
 
-A stack that was stopped before the upgrade is started for steps 6 to 8 and stopped again afterwards.
+A stack that was stopped before the upgrade is started for steps 7 to 9 and stopped again afterwards.
 
 ### If something goes wrong
 
-If any step after the backup fails, apply rolls back on its own: it stops the stack, puts back `pyproject.toml`, `uv.lock` and the generated files, reinstalls the old packages, restores the backup and starts the old stack with the old release, then checks health and row counts again. The error names the step that failed. Fix the cause and apply the same plan again.
+If any step after the backup fails, apply rolls back on its own: it stops the stack, puts back `pyproject.toml`, `uv.lock`, `phlo.yaml` and the generated files, reinstalls the old packages, restores the backup and starts the old stack with the old release, then checks health and row counts again. The error names the step that failed. Fix the cause and apply the same plan again.
 
 Pass `--no-rollback` to leave a failed upgrade in place for diagnosis, then run `phlo upgrade rollback`. If the rollback itself fails, the error names the backup and the file snapshot under `.phlo/upgrades/<token>/`; both are intact, and `phlo upgrade rollback` can be run again once the cause is fixed. Only one upgrade or rollback runs at a time.
 
@@ -256,21 +257,31 @@ The release owner must supply a distinct immutable candidate BOM, its hash-match
 
 ## Migrate project configuration
 
-Preview the current configuration migration:
+`phlo.yaml` records its format in `format_version`; a file without one is format 1. When a release removes or renames a key, it moves the format on and ships a rewrite. `phlo upgrade apply` runs it for you. For a project whose packages were upgraded another way, run it yourself:
 
 ```bash
-phlo config upgrade --plan-only
+phlo migrate config           # show the diff; exits 1 when a rewrite is pending
+phlo migrate config --write   # rewrite phlo.yaml, keeping the old file under .phlo/config-backups/
 ```
 
-`phlo config upgrade` has one step: add the default `infrastructure` section to `phlo.yaml`. If that section exists, the command refuses unless `--force` replaces it. The command validates a temporary candidate and atomically replaces `phlo.yaml` only after validation.
+The rewrite edits the file in place, so comments and layout stay. Each edit is checked: the rewritten file must parse to exactly what the step specifies, or the command names the change to make by hand and writes nothing. Until the file is rewritten, commands that read `phlo.yaml` refuse it and name the command. A file in a format newer than the installed release is refused too.
+
+| Format | First written by | Change |
+| --- | --- | --- |
+| 2 | the release after 0.19.0 | `regulated_mode` is renamed to `regulated` (or dropped when both hold the same value). |
+
+The design is in [ADR 0073](../architecture/decisions/0073-versioned-phlo-yaml-formats.md).
+
+### Add the default infrastructure section
+
+`phlo config upgrade` adds the default `infrastructure` section to `phlo.yaml`. It is optional and not a format change. If that section exists, the command refuses unless `--force` replaces it. It re-writes the file from the parsed YAML, so comments are lost; keep a copy first.
 
 ```bash
 cp phlo.yaml phlo.yaml.before
+phlo config upgrade --plan-only
 phlo config upgrade
 phlo config validate
 ```
-
-Review before using `--force`; it discards the existing infrastructure section.
 
 ## Migrate data and code
 

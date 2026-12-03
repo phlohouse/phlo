@@ -556,7 +556,7 @@ def test_get_regulated_config_rejects_removed_regulated_mode_key(tmp_path: Path)
     """A removed regulated_mode key must fail closed instead of disabling regulated mode."""
     _write_phlo_yaml(tmp_path / "phlo.yaml", {"regulated_mode": True})
 
-    with pytest.raises(ValueError, match="'regulated_mode' was removed in 0.19.0; use 'regulated'"):
+    with pytest.raises(ValueError, match="rename the removed regulated_mode key to regulated"):
         get_regulated_config(tmp_path)
 
 

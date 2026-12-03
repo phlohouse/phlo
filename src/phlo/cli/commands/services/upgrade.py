@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 import click
@@ -26,6 +27,7 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
+from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
 from phlo.infrastructure.container_backend import (
     project_compose_paths,
@@ -125,7 +127,9 @@ def _candidate(
     root: Path, production: bool, observatory_dev: bool | None = False
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
-    config = yaml.safe_load(checked_path(root, "phlo.yaml").read_text(encoding="utf-8")) or {}
+    config = as_current_format(
+        yaml.safe_load(checked_path(root, "phlo.yaml").read_text(encoding="utf-8")) or {}
+    )
     old = yaml.safe_load(checked_path(root, ".phlo/docker-compose.yml").read_text(encoding="utf-8"))
     if not isinstance(old, dict) or not isinstance(old.get("services"), dict):
         raise ValueError("Existing Compose must contain services")
@@ -653,6 +657,12 @@ def _write_upgrade(
     is_flag=True,
     help="Explicitly accept platforms without POSIX private-file guarantees.",
 )
+@click.option(
+    "--read-older-config-format",
+    is_flag=True,
+    hidden=True,
+    help="Internal: review against phlo.yaml as `phlo migrate config` would rewrite it.",
+)
 @require_mutation_authorization(
     "services.upgrade", when=lambda kwargs: kwargs.get("plan_path") is not None
 )
@@ -666,6 +676,7 @@ def upgrade_cmd(
     observatory_dev: bool | None,
     repair_empty_api_binds: bool,
     allow_insecure: bool,
+    read_older_config_format: bool = False,
 ) -> None:
     """Reconcile installed templates, preserving secrets, volumes and personal overrides.
 
@@ -674,37 +685,45 @@ def upgrade_cmd(
     provider data migrations separately; container health is not data validation.
     """
     root = ensure_compose_project().parent
-    try:
-        if dry_run and plan_path:
-            raise ValueError("--dry-run and --apply are mutually exclusive")
-        current, files = build_plan(
-            root,
-            previous_generated,
-            production,
-            # Without either flag, a development stack gets the sign-in as init gives it.
-            observatory_dev,
-            repair_empty_api_binds,
-        )
-        if plan_path:
-            reviewed = GeneratedStackPlan.model_validate_json(plan_path.read_text(encoding="utf-8"))
-            if confirm != reviewed.token():
-                raise ValueError("--confirm must match the reviewed plan token")
-            backup = apply_plan(root, reviewed, current, files, allow_insecure=allow_insecure)
-            click.echo(
-                f"Applied {'files and reviewed ownership repairs' if reviewed.api_runtime_ownership else 'files only'}. Private originals and recovery plan: {backup}"
+    if read_older_config_format and plan_path:
+        raise click.UsageError("--read-older-config-format only reviews; it cannot apply")
+    preview = read_older_format_in_memory() if read_older_config_format else nullcontext()
+    with preview:
+        try:
+            if dry_run and plan_path:
+                raise ValueError("--dry-run and --apply are mutually exclusive")
+            current, files = build_plan(
+                root,
+                previous_generated,
+                production,
+                # Without either flag, a development stack gets the sign-in as init gives it.
+                observatory_dev,
+                repair_empty_api_binds,
             )
-        else:
-            if output:
-                write_sensitive_file(
-                    output, current.model_dump_json(indent=2), allow_insecure=allow_insecure
+            if plan_path:
+                reviewed = GeneratedStackPlan.model_validate_json(
+                    plan_path.read_text(encoding="utf-8")
                 )
-            # Full candidate content belongs only in the private review file;
-            # project replacements can contain literals that must not hit logs.
-            click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
-            click.echo(f"Plan token: {current.token()}")
-    except ValidationError as exc:
-        raise click.ClickException("Invalid upgrade plan; inspect the private plan file") from exc
-    except yaml.YAMLError as exc:
-        raise click.ClickException("Invalid YAML input; no upgrade files were applied") from exc
-    except (ValueError, OSError, RuntimeError) as exc:
-        raise click.ClickException(str(exc)) from exc
+                if confirm != reviewed.token():
+                    raise ValueError("--confirm must match the reviewed plan token")
+                backup = apply_plan(root, reviewed, current, files, allow_insecure=allow_insecure)
+                click.echo(
+                    f"Applied {'files and reviewed ownership repairs' if reviewed.api_runtime_ownership else 'files only'}. Private originals and recovery plan: {backup}"
+                )
+            else:
+                if output:
+                    write_sensitive_file(
+                        output, current.model_dump_json(indent=2), allow_insecure=allow_insecure
+                    )
+                # Full candidate content belongs only in the private review file;
+                # project replacements can contain literals that must not hit logs.
+                click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
+                click.echo(f"Plan token: {current.token()}")
+        except ValidationError as exc:
+            raise click.ClickException(
+                "Invalid upgrade plan; inspect the private plan file"
+            ) from exc
+        except yaml.YAMLError as exc:
+            raise click.ClickException("Invalid YAML input; no upgrade files were applied") from exc
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise click.ClickException(str(exc)) from exc

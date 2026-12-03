@@ -3244,6 +3244,57 @@
       "parameters": []
     },
     {
+      "command": "phlo migrate config",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "write",
+          "nargs": 1,
+          "options": [
+            "--write"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "expect_sha256",
+          "nargs": 1,
+          "options": [
+            "--expect-sha256"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
       "command": "phlo migrate database",
       "package": "phlo",
       "parameters": []
@@ -6800,6 +6851,21 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "read_older_config_format",
+          "nargs": 1,
+          "options": [
+            "--read-older-config-format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7482,7 +7548,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 152,
+    "cli_commands": 153,
     "entry_point_groups": 14,
     "entry_points": 49,
     "hook_event_types": 11,

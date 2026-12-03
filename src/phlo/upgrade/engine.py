@@ -38,6 +38,7 @@ from typing import Any, Protocol
 import yaml
 from packaging.version import InvalidVersion, Version
 
+from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
 from phlo.upgrade.migrations import (
     DataAdoption,
@@ -46,7 +47,7 @@ from phlo.upgrade.migrations import (
     discover_migrations,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 UPGRADES_DIR = Path(".phlo") / "upgrades"
 LOCK_NAME = ".lock"
 INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
@@ -210,6 +211,8 @@ class UpgradePlan:
     profiles: list[str]
     migrations: list[str]
     blockers: list[str]
+    # The phlo.yaml rewrite apply makes (phlo.config.migrations), or {} for none.
+    config: dict[str, Any] = field(default_factory=dict)
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -395,13 +398,13 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             raise UpgradeError(f"already on phlo {current['phlo']}; nothing to upgrade")
         _require_driver(ctx, target)
 
+        config, config_blockers = _plan_config(ctx, root)
         ctx.report("Reviewing generated service files against the new release")
         stack_path = staging / "stack-plan.json"
-        _checked(
-            ctx,
-            _driver_phlo(ctx, "services", "upgrade", "--dry-run", "--output", str(stack_path)),
-            "reviewing generated service files",
-        )
+        # Review generated files against phlo.yaml as apply will rewrite it.
+        preview = ["--read-older-config-format"] if config else []
+        review = ["services", "upgrade", "--dry-run", *preview, "--output", str(stack_path)]
+        _checked(ctx, _driver_phlo(ctx, *review), "reviewing generated service files")
         stack = json.loads(stack_path.read_text(encoding="utf-8"))
         stack_token = _stack_token(stack_path)
 
@@ -412,6 +415,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             if change["state"] == "conflict"
         ]
         blockers += list(stack.get("migrations", []))
+        blockers += config_blockers
 
         assert ctx.stack is not None
         running = sorted(ctx.stack.running_services())
@@ -440,6 +444,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
                 if migration.service in stack_services
             ],
             blockers=blockers,
+            config=config,
         )
         plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)
@@ -451,6 +456,31 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
+
+
+def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[str]]:
+    """The phlo.yaml rewrite this (target) release needs, reviewed in memory."""
+    from phlo.config.migrations import ConfigFormatError, plan_config_migration
+
+    path = root / "phlo.yaml"
+    if not path.is_file():
+        return {}, []
+    try:
+        migration = plan_config_migration(path.read_text(encoding="utf-8"))
+    except ConfigFormatError as exc:
+        return {}, [f"phlo.yaml: {exc}"]
+    if migration.blockers:
+        return {}, [f"phlo.yaml: {blocker}" for blocker in migration.blockers]
+    if not migration.pending:
+        return {}, []
+    ctx.report(
+        f"phlo.yaml will be rewritten from format {migration.from_version} "
+        f"to {migration.to_version}"
+    )
+    payload = migration.to_dict()
+    return {
+        key: payload[key] for key in ("from_version", "to_version", "steps", "diff", "new_sha256")
+    }, []
 
 
 def _stack_token(path: Path) -> str:
@@ -558,6 +588,16 @@ def apply_upgrade(
     ctx: UpgradeContext, token: str | None = None, *, rollback_on_failure: bool = True
 ) -> UpgradeJournal:
     """Apply a reviewed plan; on failure, put the project back where it started."""
+    # This release backs up (and on failure restores) the project before the
+    # reviewed phlo.yaml rewrite runs, and after a rollback puts the old file
+    # back, so it reads an older format here as the rewrite will leave it.
+    with read_older_format_in_memory():
+        return _apply_upgrade(ctx, token, rollback_on_failure=rollback_on_failure)
+
+
+def _apply_upgrade(
+    ctx: UpgradeContext, token: str | None, *, rollback_on_failure: bool
+) -> UpgradeJournal:
     root = ctx.root
     plan = load_plan(root, token)
     journal = load_journal(root, plan.token)
@@ -656,7 +696,12 @@ def _snapshot(run: _Run) -> None:
     snapshot = run.directory / "snapshot"
     if snapshot.exists():
         shutil.rmtree(snapshot)
-    paths = [*PROJECT_FILES, *STACK_RECORDS, *(c["path"] for c in run.plan.stack_changes)]
+    paths = [
+        *PROJECT_FILES,
+        "phlo.yaml",
+        *STACK_RECORDS,
+        *(c["path"] for c in run.plan.stack_changes),
+    ]
     manifest: dict[str, int | None] = {}
     for relative in dict.fromkeys(paths):
         source = root / relative
@@ -712,6 +757,25 @@ def _forward(run: _Run, candidate: Path) -> None:
         root / "uv.lock", candidate.read_bytes(), (root / "uv.lock").stat().st_mode & 0o777
     )
     _checked(ctx, _uv(ctx, "sync", "--frozen"), "installing the upgraded packages", timeout=1800)
+
+    if plan.config:
+        run.step(
+            "config",
+            f"Rewriting phlo.yaml from format {plan.config['from_version']} "
+            f"to {plan.config['to_version']}",
+        )
+        _checked(
+            ctx,
+            _project_phlo(
+                ctx,
+                "migrate",
+                "config",
+                "--write",
+                "--expect-sha256",
+                str(plan.config["new_sha256"]),
+            ),
+            "rewriting phlo.yaml",
+        )
 
     run.step("files", "Updating generated service files")
     # Generated files can name paths inside the environment that rendered them
@@ -1006,6 +1070,12 @@ def _migrate_metadata_locked(ctx: UpgradeContext) -> dict[str, Any]:
 
 def rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> UpgradeJournal:
     """Return the project to the packages, files and data it had before ``token``."""
+    # Rollback restores the pre-upgrade phlo.yaml, possibly an older format.
+    with read_older_format_in_memory():
+        return _rollback_upgrade(ctx, token, confirm=confirm)
+
+
+def _rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> UpgradeJournal:
     root = ctx.root
     plan = load_plan(root, token)
     _require_driver(ctx, plan.target)
