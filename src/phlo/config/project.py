@@ -16,6 +16,7 @@ from phlo.config.cache import project_root_cached
 from phlo.config.process import get_process_settings
 from phlo.config_schema import (
     ApiAuthorizationConfig,
+    BackupConfig,
     EnvironmentId,
     EnvironmentTarget,
     InfrastructureConfig,
@@ -241,6 +242,13 @@ def load_wap_config(project_root: Path | None = None) -> WapConfig:
     """
     root = project_root or _default_project_root()
     return load_project_model(root).wap
+
+
+@project_root_cached
+def load_backup_config(project_root: Path | None = None) -> BackupConfig:
+    """Load the project's ``backup:`` block; absent means local backups only."""
+    root = project_root or _default_project_root()
+    return load_project_model(root).backup
 
 
 def get_project_name_from_config(project_root: Path | None = None) -> str | None:
