@@ -6,11 +6,12 @@
 
 | Command | Effect |
 | --- | --- |
-| `phlo backup create [--reason TEXT] [--target DIR] [--json]` | Write a new backup set. Requires mutation authorisation for `backup.create`. |
-| `phlo backup list [--json]` | List the sets under `.phlo/backups`, newest first. |
-| `phlo backup verify BACKUP [--json]` | Check a set's manifest and every file digest. Read-only. Exits `1` when the set fails. |
-| `phlo restore BACKUP` | Verify the set and describe what a restore would replace. Changes nothing. |
-| `phlo restore BACKUP --confirm BACKUP_ID [--no-restart] [--json]` | Replace the project's state with the set. Requires mutation authorisation for `restore`. |
+| `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. Requires mutation authorisation for `backup.create`. |
+| `phlo backup push BACKUP [--json]` | Upload an existing set to `backup.remote`. |
+| `phlo backup list [--remote] [--json]` | List the sets under `.phlo/backups`, or in `backup.remote`, newest first. |
+| `phlo backup verify BACKUP [--remote] [--json]` | Check a set's manifest and every file digest. With `--remote`, a set that is not local is downloaded first. Exits `1` when the set fails. |
+| `phlo restore BACKUP [--remote]` | Verify the set and describe what a restore would replace. Changes nothing. |
+| `phlo restore BACKUP --confirm BACKUP_ID [--remote] [--no-restart] [--json]` | Replace the project's state with the set. Requires mutation authorisation for `restore`. |
 
 `BACKUP` is a backup id from `phlo backup list` or a path to a set directory. `--confirm` must repeat the backup id exactly.
 
@@ -84,6 +85,17 @@ The PostgreSQL dumps are logical, so a set restores onto the same or a newer Pos
 ## Off-host copies
 
 Sets are stored inside the project by default. Copy each set, for example with `rsync -a .phlo/backups/<id> <remote>`, to storage that does not share the host's disk, and run `phlo backup verify <path>` on the copy. `phlo restore <path> --confirm <id>` restores directly from a copied set.
+
+## S3 destination (opt-in)
+
+With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.md#backupremoteconfig)), `phlo backup create` also uploads the finished set to the bucket. Without it nothing changes: no network access, no extra files. The code is [`phlo.backup.remote`](../../src/phlo/backup/remote.py).
+
+- One object per file under `<prefix>/<backup id>/`, `manifest.json` last. A set without a manifest is an interrupted upload and is not listed.
+- `encryption` sends the server-side encryption header on every upload and the upload then reads the manifest object back; if the store does not report encryption, Phlo warns. `sse-s3` works on AWS S3 and on MinIO with a KMS key configured (`MINIO_KMS_SECRET_KEY`); a store with no key rejects the upload and Phlo says so. `sse-kms` needs `key_id` and an `https` endpoint.
+- `object_lock` creates a missing bucket with object lock enabled, sets its default retention, and sets retention on every uploaded object. Object lock can be turned on only when a bucket is created. If the bucket already exists without it, Phlo warns, explains the fix (create a new bucket with object lock and point `bucket` at it) and uploads without retention. It never creates a different bucket for you and never refuses.
+- Pointing the endpoint at the project's own MinIO, or at this host, is allowed; Phlo warns that the backup shares the machine with the data.
+- Phlo never deletes or prunes remote sets, so retention cannot make an operation fail. Delete a set yourself once its retention has passed.
+- A failed upload leaves the local set in place and exits non-zero; `phlo backup push <id>` retries it.
 
 ## Used by upgrades
 

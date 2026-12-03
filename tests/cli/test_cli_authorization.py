@@ -394,6 +394,7 @@ class TestAuthorizationWrappers:
             "services.start",
             "operations.maintenance.apply",
             "backup.create",
+            "backup.push",
             "restore",
         ],
     )
