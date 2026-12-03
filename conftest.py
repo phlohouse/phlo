@@ -112,6 +112,10 @@ def reset_discovery_caches():
     discovery = sys.modules.get("phlo.plugins.discovery")
     if discovery is not None:
         discovery.refresh()
+    metadata_schema = sys.modules.get("phlo.metadata_schema.ledger")
+    if metadata_schema is not None:
+        # Each test is its own process as far as schema checks go.
+        metadata_schema.reset_ensured_cache()
     yield
     discovery = sys.modules.get("phlo.plugins.discovery")
     if discovery is not None:

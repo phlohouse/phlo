@@ -1,5 +1,5 @@
 {
-  "command_count": 209,
+  "command_count": 212,
   "commands": [
     {
       "capabilities": {
@@ -5098,6 +5098,76 @@
       "kind": "group",
       "package": "phlo",
       "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo migrate database",
+      "description": "Phlo's own metadata database schema (ADR 0072).",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo migrate database apply",
+      "description": "Back up, stop writers, apply pending steps and restart the stack.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable state.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo migrate database status",
+      "description": "Show each component's schema version against this release; changes nothing.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable state.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {

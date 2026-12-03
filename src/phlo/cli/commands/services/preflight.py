@@ -402,19 +402,22 @@ def wait_observatory_development(
             "exec",
             "-T",
             "phlo-api",
-            *with_secret_env(["python", "-m", "phlo_api.migrations", "--check", "--json"]),
+            *with_secret_env(["python", "-m", "phlo.metadata_schema", "--check", "--json"]),
         ],
         check=False,
     )
     try:
-        compatible = (
-            result.returncode == 0 and json.loads(result.stdout).get("state") == "compatible"
-        )
+        # Additive steps ("pending") are applied by each store when it first
+        # connects; only a step that needs writers stopped blocks the stack.
+        compatible = result.returncode in (0, 1) and json.loads(result.stdout).get("state") in {
+            "current",
+            "pending",
+        }
     except (ValueError, TypeError, AttributeError):
         compatible = False
     if not compatible:
         raise click.ClickException(
-            "API schema compatibility is not verified. Check the installed phlo_api.migrations module. If migration 004 is required, take a verified backup, stop writers and run --apply --backup-confirmed explicitly. No migration was applied."
+            "The metadata database schema needs a migration with writers stopped for this release. Run `phlo migrate database status` to see what is pending, then `phlo migrate database apply`, which backs up and stops writers first. No migration was applied."
         )
     deadline = monotonic() + timeout
     click.echo("Waiting for authenticated Observatory dashboard capabilities...")
@@ -462,7 +465,7 @@ def wait_observatory_development(
                 pass
             sleep(2)
     raise click.ClickException(
-        "Observatory is not ready. Run services logs and services preflight --observatory-dev. Check actual target mapping and /api/v1/readiness. An installed legacy schema requires the explicit backed-up phlo_api.migrations command; startup never applies migration 004. Services and data have been preserved."
+        "Observatory is not ready. Run services logs and services preflight --observatory-dev. Check actual target mapping and /api/v1/readiness. A metadata schema step that needs writers stopped is applied by `phlo migrate database apply`; startup never applies one. Services and data have been preserved."
     )
 
 

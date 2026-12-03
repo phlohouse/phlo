@@ -142,7 +142,7 @@ def plan_cmd(to_version: str | None, output_json: bool = False) -> None:
         "Services to restart: " + (", ".join(plan.running_services) or "none (stack is stopped)")
     )
     if plan.migrations:
-        click.echo("Data migrations checked after start: " + ", ".join(plan.migrations))
+        click.echo("Data migrations run before start: " + ", ".join(plan.migrations))
     if plan.blockers:
         click.echo("\nBlocked; resolve these and plan again:")
         for blocker in plan.blockers:

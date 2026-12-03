@@ -108,6 +108,9 @@ version = "0.19.0"
 
 [project.entry-points."phlo.plugins.transforms"]
 
+[project.entry-points."phlo.metadata_schema"]
+phlo = "phlo.metadata_schema.core:COMPONENTS"
+
 [project.optional-dependencies]
 codemods = ["libcst>=1.5.0"]
 core-services = [

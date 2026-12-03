@@ -305,37 +305,34 @@ after its production build to cover cache headers and request-body limits.
 ## Upgrade an existing incident and query database
 
 Fresh database schemas accept bounded environment IDs. Existing databases with
-the old `prod` and `staging` CHECK constraints need explicit migration `004`.
-Application startup does not apply this ALTER migration.
+the old `prod` and `staging` CHECK constraints need the API's
+`configurable_environments` schema step (step 5 of the `phlo-api` component,
+formerly migration `004`). It rewrites constraints that writers rely on, so
+the API never applies it at startup: it refuses to start until the step has
+run.
 
-1. Select the installation's database using `PHLO_RUN_EVIDENCE_DB_URL`, then check:
+`phlo upgrade apply` runs it for you. If you upgraded the packages another way,
+run from the project directory:
 
-   ```bash
-   python -m phlo_api.migrations --check --json
-   ```
+```bash
+phlo migrate database status
+phlo migrate database apply
+```
 
-   The read-only command emits `migration: "004_configurable_environments"`
-   and `state: "compatible"` with exit code `0`, or `state: "required"` with exit
-   code `1`. Connection errors fail without printing the database URL.
+`apply` takes and verifies a lakehouse backup, stops the stack, applies every
+pending metadata schema step in one transaction with only Postgres running and
+starts the services again. Where CLI authorisation is enforced, it needs an
+identity authorised for `migrate.database`. Inside a generated API container
+the same check is `python -m phlo.metadata_schema --check --json`
+(`python -m phlo_api.migrations` still works and runs the same command). It
+exits 0 when the schema is current, 1 when a step is pending and 2 on any other
+problem, and never prints the database URL. Its `state` is `current`, `pending`
+(only additive steps, which each store applies when it first connects, so a
+fresh lakehouse often shows this) or `migration-required` (a step that needs
+writers stopped). Only `migration-required` stops the Observatory development
+start and makes `phlo migrate database status` exit 1.
 
-2. Before applying, take and verify a restorable database backup. Stop API
-   writers and scheduled incident or usage writers for this installation.
-   Use an operator identity authorised for `services.migrate` where CLI
-   authorisation is enforced. Do not use container health as a migration check.
-
-3. Apply and recheck:
-
-   ```bash
-   python -m phlo_api.migrations --apply --backup-confirmed --json
-   python -m phlo_api.migrations --check --json
-   ```
-
-   In a generated API container, run the same module through
-   `docker compose exec -T phlo-api python -m phlo_api.migrations --check --json`,
-   using the installation's Compose files and environment-file options. The
-   container already receives the selected database URL. Do not paste it into logs.
-
-The migration replaces provider-owned environment constraints transactionally,
+The step replaces provider-owned environment constraints transactionally,
 validates existing rows, and preserves keys and identity strings. A lock timeout
-or invalid row aborts the transaction. Restore the verified backup if recovery
-requires reverting schema and data. Reverting code alone does not undo the migration.
+or invalid row aborts the transaction. Restore the backup if recovery requires
+reverting schema and data. Reverting code alone does not undo the migration.

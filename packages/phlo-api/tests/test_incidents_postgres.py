@@ -425,6 +425,7 @@ def test_explicit_environment_upgrade_checks_real_constraints_and_preserves_rows
     import psycopg2
     from click.testing import CliRunner
 
+    from phlo.metadata_schema.ledger import LEDGER, reset_ensured_cache
     from phlo_api import migrations, usage
 
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
@@ -433,10 +434,16 @@ def test_explicit_environment_upgrade_checks_real_constraints_and_preserves_rows
         incidents.initialize_incidents()
         usage.initialize_usage()
         runner = CliRunner()
+        # The compatibility entry point runs the whole metadata schema check.
         fresh = runner.invoke(migrations.main, ["--check", "--json"])
-        assert fresh.exit_code == 0, fresh.output
-        assert json.loads(fresh.output)["state"] == "compatible"
+        assert fresh.exit_code == 1, fresh.output  # other components are not yet created
+        assert runner.invoke(migrations.main, ["--apply"]).exit_code != 0
+        applied = runner.invoke(migrations.main, ["--apply", "--backup-confirmed", "--json"])
+        assert applied.exit_code == 0, applied.output
+        assert json.loads(applied.output)["state"] == "current"
+        # Turn it into a database from before the ledger with the old constraint.
         with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
+            cursor.execute(f"DELETE FROM {LEDGER} WHERE component = 'phlo-api'")
             cursor.execute(
                 "INSERT INTO phlo.incident (incident_id, env, asset_id, kind, title, status) VALUES ('kept', 'prod', 'orders', 'quality', 'Existing incident', 'open')"
             )
@@ -444,13 +451,18 @@ def test_explicit_environment_upgrade_checks_real_constraints_and_preserves_rows
             cursor.execute(
                 "ALTER TABLE phlo.incident ADD CONSTRAINT incident_env_check CHECK (env IN ('prod', 'staging'))"
             )
+        reset_ensured_cache()
         required = runner.invoke(migrations.main, ["--check", "--json"])
         assert required.exit_code == 1, required.output
-        assert json.loads(required.output)["state"] == "required"
-        assert runner.invoke(migrations.main, ["--apply"]).exit_code != 0
+        api = next(
+            item
+            for item in json.loads(required.output)["components"]
+            if item["component"] == "phlo-api"
+        )
+        assert api["state"] == "migration-required"
         applied = runner.invoke(migrations.main, ["--apply", "--backup-confirmed", "--json"])
         assert applied.exit_code == 0, applied.output
-        assert json.loads(applied.output)["state"] == "compatible"
+        assert json.loads(applied.output)["state"] == "current"
         with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
             cursor.execute("SELECT env FROM phlo.incident WHERE incident_id = 'kept'")
             assert cursor.fetchone() == ("prod",)
