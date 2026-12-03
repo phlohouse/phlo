@@ -23,6 +23,7 @@ from __future__ import annotations
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
     BackendReadinessSpec,
+    SecurityAdvisorSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
@@ -56,6 +57,12 @@ class NessieResourceProvider(ResourceProviderPlugin):
             required_records=(RequiredEvidenceRecord(family="catalog_change", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="nessie.catalog", provider=contribution)]
+
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the nessie security advisor checks (read-only)."""
+        from phlo_nessie.security_advisor import NessieSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="nessie", provider=NessieSecurityAdvisor())]
 
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the nessie security readiness inspector (read-only)."""

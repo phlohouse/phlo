@@ -46,6 +46,7 @@ from typing import Any
 
 from phlo.capabilities import (
     BackendReadinessSpec,
+    SecurityAdvisorSpec,
     CapabilitySupport,
     GovernanceBackendSpec,
     ObjectStoreSpec,
@@ -184,6 +185,12 @@ class MinioObjectStoreProvider:
 
 
 class MinioResourceProvider(ResourceProviderPlugin):
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the minio security advisor checks (read-only)."""
+        from phlo_minio.security_advisor import MinioSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="minio", provider=MinioSecurityAdvisor())]
+
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the minio security readiness inspector (read-only)."""
         from phlo_minio.security_readiness import MinioReadinessProvider
