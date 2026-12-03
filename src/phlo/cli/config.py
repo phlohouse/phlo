@@ -194,10 +194,11 @@ def validate(output_json: bool = False):
     help="Print the ordered upgrade plan without applying it",
 )
 def upgrade(force: bool, plan_only: bool):
-    """Upgrade phlo.yaml through ordered detect -> plan -> apply -> validate steps.
+    """Add the default infrastructure section to phlo.yaml.
 
-    v1 carries one migration step (infrastructure); the ordered protocol is
-    the contract later steps plug into.
+    This writes optional defaults. Rewrites between phlo.yaml formats (removed
+    or renamed keys) are `phlo migrate config`, which `phlo upgrade apply`
+    runs for you.
 
     \b
     Examples:
