@@ -35,7 +35,7 @@ class _Failure(click.ClickException):
     exit_code = 2
 
 
-def _connect():  # pragma: no cover - exercised against a live database
+def _connect():
     import psycopg2
 
     dsn = get_process_settings().phlo_run_evidence_db_url

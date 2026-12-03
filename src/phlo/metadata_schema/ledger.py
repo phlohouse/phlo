@@ -211,7 +211,7 @@ def _phlo_version() -> str:
         from importlib.metadata import version
 
         return f"phlo {version('phlo')}"
-    except Exception:  # pragma: no cover - source checkout without metadata
+    except Exception:  # A source checkout without package metadata.
         return "phlo (unknown)"
 
 
