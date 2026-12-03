@@ -601,6 +601,22 @@ class RetentionRuleConfig(BaseModel):
         return self
 
 
+class TlsConfig(BaseModel):
+    """Opt-in TLS for traffic inside the generated stack (off by default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Generate a local CA and per-service certificates in .phlo/certs and serve "
+            "PostgreSQL, MinIO, Nessie and Trino over TLS, with the stack's clients "
+            "verifying them. `phlo services init --tls` records this."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -625,6 +641,8 @@ class ProjectConfig(BaseModel):
     # Table name -> retention policy, for tables Phlo did not create. Absent
     # means no table-level retention is configured here.
     retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)
+
+    tls: TlsConfig = Field(default_factory=TlsConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

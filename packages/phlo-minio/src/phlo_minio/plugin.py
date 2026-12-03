@@ -173,15 +173,18 @@ class MinioObjectStoreProvider:
         from phlo_minio.settings import get_settings
 
         settings = get_settings()
-        return {
+        config = {
             "type": "s3",
-            "endpoint": f"http://{settings.minio_endpoint()}",
+            "endpoint": settings.minio_url(),
             "access_key_id": settings.minio_root_user,
             "secret_access_key": require_secret(
                 settings.minio_root_password, "MINIO_ROOT_PASSWORD"
             ),
             "region": settings.s3_region,
         }
+        if ca_bundle := settings.minio_ca_bundle():
+            config["ca_bundle"] = ca_bundle
+        return config
 
 
 class MinioResourceProvider(ResourceProviderPlugin):
@@ -344,7 +347,7 @@ class MinioResourceProvider(ResourceProviderPlugin):
                     "storage_system": "s3",
                     "type": "s3",
                     # Endpoint only: registering the store must not need its secret.
-                    "endpoint": f"http://{get_minio_settings().minio_endpoint()}",
+                    "endpoint": get_minio_settings().minio_url(),
                 },
             )
         ]

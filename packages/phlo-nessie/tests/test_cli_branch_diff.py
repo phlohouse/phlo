@@ -53,7 +53,7 @@ def nessie(monkeypatch):
         refs = [SimpleNamespace(name=name) for name in state.refs]
         return SimpleNamespace(references=refs) if state.wrap_refs else refs
 
-    def get(url: str, timeout: int):
+    def get(url: str, timeout: int, **_kwargs):
         state.requested.append(url)
         return _Response({"diffs": state.diffs}, state.status)
 
@@ -64,7 +64,12 @@ def nessie(monkeypatch):
     monkeypatch.setattr(
         cli_branch,
         "get_nessie_settings",
-        lambda: SimpleNamespace(nessie_host="nessie", nessie_port=19120),
+        lambda: SimpleNamespace(
+            nessie_host="nessie",
+            nessie_port=19120,
+            nessie_scheme=lambda: "http",
+            nessie_verify=lambda: True,
+        ),
     )
     monkeypatch.setattr(cli_branch.requests, "get", get)
     monkeypatch.setattr(cli_branch, "console", Console(file=output, width=200, color_system=None))

@@ -28,6 +28,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from phlo.config.env import load_project_env
+from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,7 +51,8 @@ def _get_json(url: str) -> dict[str, Any]:
         url=url,
     )
     req = Request(url, headers={"Accept": "application/json"})
-    with urlopen(req, timeout=5) as response:  # nosec B310
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
+    with urlopen(req, timeout=5, context=ssl_context()) as response:  # nosec B310
         payload = response.read().decode("utf-8")
     data = json.loads(payload)
     logger.debug(
@@ -81,7 +83,8 @@ def _post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
     )
     data = json.dumps(payload).encode("utf-8")
     req = Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
-    with urlopen(req, timeout=10) as response:  # nosec B310
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
+    with urlopen(req, timeout=10, context=ssl_context()) as response:  # nosec B310
         body = response.read().decode("utf-8")
     if not body:
         logger.debug(
@@ -116,7 +119,8 @@ def _delete(url: str) -> int:
         url=url,
     )
     req = Request(url, method="DELETE")
-    with urlopen(req, timeout=10) as response:  # nosec B310
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
+    with urlopen(req, timeout=10, context=ssl_context()) as response:  # nosec B310
         status_code = response.getcode()
     logger.debug(
         "nessie_hooks_delete_succeeded",
@@ -138,7 +142,7 @@ def _resolve_nessie_url() -> str:
     if url := env.get("NESSIE_URL"):
         return url.rstrip("/")
     port = env.get("NESSIE_PORT", "19120")
-    return f"http://localhost:{port}"
+    return f"{http_scheme(env)}://localhost:{port}"
 
 
 def _get_ref_log(base_url: str, ref: str) -> list[dict[str, Any]]:

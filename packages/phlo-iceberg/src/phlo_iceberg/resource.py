@@ -81,6 +81,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
+from phlo.config.tls import ca_file
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
@@ -220,6 +221,7 @@ def _s3_inventory_client() -> object:
         client_kwargs={
             "endpoint_url": settings.iceberg_s3_endpoint,
             "region_name": settings.iceberg_s3_region,
+            **({"verify": bundle} if (bundle := ca_file()) else {}),
         },
         config_kwargs={"s3": {"addressing_style": "path"}},
     )

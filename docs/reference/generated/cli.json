@@ -8853,6 +8853,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Serve PostgreSQL, MinIO, Nessie and Trino over TLS with a generated local CA (.phlo/certs) and record `tls: {enabled: true}` in phlo.yaml. With --force, leaf certificates are reissued; the CA is kept.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "tls",
+          "nargs": 1,
+          "options": [
+            "--tls"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, which can be committed. Off by default; `phlo secrets encrypt` turns it on later.",
           "is_flag": true,
           "kind": "option",
