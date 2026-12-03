@@ -326,7 +326,8 @@ def _nessie_version(image: str | None) -> tuple[int, ...] | None:
     tag = (image or "").split("@", 1)[0].rpartition(":")[2]
     if not re.fullmatch(r"\d+(\.\d+){1,2}", tag):
         return None
-    return tuple(int(part) for part in tag.split("."))
+    # Compare as (major, minor, patch): a two-part tag means patch 0.
+    return (*(int(part) for part in tag.split(".")), 0, 0)[:3]
 
 
 def _image_change_blocker(

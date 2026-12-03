@@ -616,6 +616,7 @@ def test_a_postgres_downgrade_or_unknown_major_is_refused_even_for_phlo_upgrade(
 
 def test_nessie_upgrades_in_place_from_the_releases_that_support_it() -> None:
     assert _image_blockers("nessie", NESSIE.format("0.108.3"), NESSIE.format("0.110.1")) == ()
+    assert _image_blockers("nessie", NESSIE.format("0.61"), NESSIE.format("0.61.0")) == ()
     for before, after in (("0.60.0", "0.108.3"), ("0.108.3", "0.107.0"), ("0.108.3", "latest")):
         (blocker,) = _image_blockers("nessie", NESSIE.format(before), NESSIE.format(after))
         assert blocker.startswith("nessie:")
