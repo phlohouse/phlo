@@ -2026,7 +2026,7 @@ def _invoke_start_with_production(
 
     if preflight_behaviour == "fail":
 
-        def _fail(plan, **_kwargs):  # noqa: ANN001
+        def _fail(plan, **_kwargs):
             preflight_calls.append("preflight")
             import click
 
@@ -2035,7 +2035,7 @@ def _invoke_start_with_production(
         monkeypatch.setattr(start_module, "_run_production_preflight", _fail)
     elif preflight_behaviour == "pass":
 
-        def _pass(plan, **_kwargs):  # noqa: ANN001
+        def _pass(plan, **_kwargs):
             preflight_calls.append("preflight")
 
         monkeypatch.setattr(start_module, "_run_production_preflight", _pass)
