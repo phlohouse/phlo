@@ -78,3 +78,6 @@ follow once a decision is accepted.
 | [0070](0070-in-place-lakehouse-upgrade.md) | ADR 0070: In-place lakehouse upgrade with backup and rollback | Accepted |
 | [0072](0072-versioned-metadata-schema-migrations.md) | ADR 0072: Versioned, forward-only migrations for Phlo's metadata database | Accepted |
 | [0073](0073-versioned-phlo-yaml-formats.md) | ADR 0073: Versioned phlo.yaml formats with checked rewrites | Accepted |
+| [0074](0074-postgres-major-and-nessie-image-upgrades.md) | ADR 0074: PostgreSQL major-version and Nessie image upgrades in phlo upgrade | Accepted |
+| [0075](0075-notebook-kernel-network-choice.md) | ADR 0075: Notebook kernel network is the project's choice | Accepted |
+| [0076](0076-provider-generated-service-files.md) | ADR 0076: Providers render service files from phlo.yaml, starting with Trino query guardrails | Accepted |

@@ -25,13 +25,19 @@ Example:
 
 from __future__ import annotations
 
-from phlo.capabilities import BackendReadinessSpec, CapabilitySupport, ResourceSpec
+from phlo.capabilities import (
+    BackendReadinessSpec,
+    CapabilitySupport,
+    ResourceSpec,
+    SecurityAdvisorSpec,
+)
 from phlo.capabilities.specs import (
     GovernanceBackendSpec,
     MaintenanceExecutorSpec,
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+from phlo_trino.guardrails import generate_service_files
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
@@ -56,6 +62,7 @@ TrinoServicePlugin = service_plugin_class(
     description="Distributed SQL query engine",
     author="Phlo Team",
     tags=["core", "query"],
+    file_generator=generate_service_files,
 )
 
 
@@ -71,6 +78,12 @@ TrinoPreviewServicePlugin = service_plugin_class(
 
 
 class TrinoResourceProvider(ResourceProviderPlugin):
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the trino security advisor checks (read-only)."""
+        from phlo_trino.security_advisor import TrinoSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="trino", provider=TrinoSecurityAdvisor())]
+
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the trino security readiness inspector (read-only)."""
         from phlo_trino.security_readiness import TrinoReadinessProvider

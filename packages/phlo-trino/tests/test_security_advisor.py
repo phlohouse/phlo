@@ -1,0 +1,90 @@
+"""Trino advisor reports missing authentication and plain HTTP."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from phlo.security.advisor import AdvisorContext, AdvisorState
+
+from phlo_trino.plugin import TrinoResourceProvider
+from phlo_trino.security_advisor import TrinoSecurityAdvisor
+
+
+def _context(services, env=None, ports=None) -> AdvisorContext:
+    return AdvisorContext(
+        project_root=Path("."),
+        phlo_dir=Path(".phlo"),
+        services=frozenset(services),
+        compose={},
+        env=env or {},
+        exposed_ports=ports or {},
+        regulated=False,
+        project={},
+        secrets_path=Path(".phlo/secrets/.env"),
+    )
+
+
+def _states(env, ports=None):
+    checks = TrinoSecurityAdvisor().advise(_context({"trino"}, env, ports))
+    return {c.id: c for c in checks}
+
+
+def test_default_trino_has_no_authentication_and_plain_http() -> None:
+    checks = _states({"TRINO_AUTH_TYPE": "", "TRINO_HTTPS_ENABLED": "false"})
+
+    assert checks["trino.authentication"].state is AdvisorState.INFO
+    assert "TRINO_AUTH_TYPE" in (checks["trino.authentication"].fix or "")
+    assert checks["trino.https"].state is AdvisorState.INFO
+    assert "TRINO_HTTPS_ENABLED" in (checks["trino.https"].fix or "")
+
+
+def test_missing_authentication_warns_when_ports_are_exposed() -> None:
+    checks = _states({}, ports={"trino": ("8080:8080",)})
+
+    assert checks["trino.authentication"].state is AdvisorState.WARN
+
+
+def test_configured_authentication_and_https_are_ok() -> None:
+    checks = _states({"TRINO_AUTH_TYPE": "OAUTH2", "TRINO_HTTPS_ENABLED": "true"})
+    checks.pop("trino.query_guardrails")
+
+    assert {c.state for c in checks.values()} == {AdvisorState.OK}
+
+
+def test_not_applicable_without_trino() -> None:
+    (check,) = TrinoSecurityAdvisor().advise(_context({"minio"}))
+
+    assert check.state is AdvisorState.NOT_APPLICABLE
+
+
+def test_provider_exposes_the_advisor_capability() -> None:
+    (spec,) = TrinoResourceProvider().get_security_advisor_checks()
+
+    assert spec.name == "trino"
+    assert isinstance(spec.provider, TrinoSecurityAdvisor)
+
+
+def _guardrails(project):
+    context = _context({"trino"})
+    context = AdvisorContext(**{**context.__dict__, "project": project})
+    return {c.id: c for c in TrinoSecurityAdvisor().advise(context)}["trino.query_guardrails"]
+
+
+def test_missing_query_guardrails_is_info_pointing_at_the_key() -> None:
+    check = _guardrails({})
+
+    assert check.state is AdvisorState.INFO
+    assert "trino.guardrails" in (check.fix or "")
+
+
+def test_configured_query_guardrails_are_ok() -> None:
+    assert _guardrails({"trino": {"guardrails": {"query_max_run_time": "30m"}}}).state is (
+        AdvisorState.OK
+    )
+
+
+def test_invalid_query_guardrails_warn() -> None:
+    check = _guardrails({"trino": {"guardrails": {"query_max_run_time": "soon"}}})
+
+    assert check.state is AdvisorState.WARN
+    assert "query_max_run_time" in check.message

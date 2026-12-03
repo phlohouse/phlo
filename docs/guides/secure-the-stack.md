@@ -15,6 +15,37 @@ and protect every exposed service with appropriate network controls and authenti
 This flag affects host publishing only; services continue to listen on their
 container networks. Reapply the flag when regenerating with `services init`.
 
+## See what is left off
+
+Hardening in Phlo is opt-in, so a plain `phlo init` runs without sign-in,
+encryption or regulated mode. `phlo doctor --security` lists each option you have
+not turned on, how serious leaving it off is, and the exact flag or `phlo.yaml`
+key that turns it on:
+
+```bash
+phlo doctor --security            # table
+phlo doctor --security --json     # shared JSON envelope; one warning per warn result
+phlo doctor --security --strict   # exit 1 when any check warns (for CI)
+```
+
+The advisor only reads the generated project files. It never blocks a command,
+changes a file or contacts a running service, and it exits `0` unless you pass
+`--strict`. Each check ends in one of four states:
+
+| State | Meaning |
+| --- | --- |
+| `ok` | The option is on. |
+| `info` | The option is off; that is a normal choice for a local stack. |
+| `warn` | The option is off and the stack is exposed or misconfigured (for example host ports on all interfaces, secrets readable by other users, or a bundled default password). |
+| `not_applicable` | The service the check is about is not in this stack. |
+
+Sign-in and authorization findings rise from `info` to `warn` once any host port
+is published beyond loopback. Core checks cover published ports, web UIs without
+sign-in, optional HTTP authorization, plaintext or loosely protected secrets,
+regulated mode, the local Observatory development sign-in, bundled default
+passwords and services that regulated mode does not support. Provider packages
+add checks for their own service (MinIO, Trino, Postgres and Nessie today).
+
 ## 1. Keep secrets in local configuration
 
 Put credentials in `.phlo/secrets/.env`, which is the highest-precedence project environment file and should be mode `0600`:

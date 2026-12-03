@@ -59,6 +59,7 @@ if TYPE_CHECKING:
         EvidenceProfileContributionProvider,
     )
     from phlo.security.adapters import RegulatedSurfaceAdapter
+    from phlo.security.advisor import SecurityAdvisorProvider
     from phlo.security.readiness import BackendReadinessProvider
 
 
@@ -288,6 +289,20 @@ class BackendReadinessSpec:
 
     name: str
     provider: BackendReadinessProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class SecurityAdvisorSpec:
+    """A provider-owned security advisor check set (read-only).
+
+    The provider reports which hardening options of its own service are left
+    off; it must not change anything or contact a running service.
+    """
+
+    name: str
+    provider: SecurityAdvisorProvider
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

@@ -123,6 +123,7 @@ class ServiceManifestResolver:
                     source_path=source_path,
                 ) from exc
             definition.file_validator = plugin.validate_service_file
+            definition.file_generator = plugin.generate_service_files
             if definition.name in names:
                 continue
             names.add(definition.name)

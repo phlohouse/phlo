@@ -746,8 +746,12 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
     )
     import asyncio
 
-    now = datetime.now(UTC).replace(second=0, microsecond=0)
-    slot = now - timedelta(minutes=now.minute % 15)
+    # Count from when the schedule was set, not from now: the two can fall in
+    # different 15-minute slots when the test runs across a boundary.
+    notebook = json.loads((root / "notebooks" / "market" / "trials.ipynb").read_text())
+    since = datetime.fromtimestamp(notebook["metadata"]["phlo"]["schedule"]["since"], UTC)
+    since = since.replace(second=0, microsecond=0)
+    slot = since - timedelta(minutes=since.minute % 15)
     # The slot the schedule was set in already passed: it does not run at once.
     assert asyncio.run(scheduler.tick(slot + timedelta(minutes=14, seconds=59))) == []
     now = slot + timedelta(minutes=17)

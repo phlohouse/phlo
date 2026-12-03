@@ -502,6 +502,25 @@ class ProjectServices(BaseModel):
         return result
 
 
+KernelNetwork = Literal["sealed", "lakehouse", "open"]
+KERNEL_NETWORK_MODES: tuple[str, ...] = ("sealed", "lakehouse", "open")
+
+
+class NotebooksConfig(BaseModel):
+    """Notebook settings that belong to the project rather than one service."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kernel_network: KernelNetwork = Field(
+        default="sealed",
+        description=(
+            "Network access for notebook kernel code. 'sealed': none. 'lakehouse': the "
+            "stack's own services on the Compose network, not the internet. 'open': normal "
+            "container network access."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -521,6 +540,7 @@ class ProjectConfig(BaseModel):
     authentication: AuthenticationConfig | None = None
     api: ApiConfig | None = None
     wap: WapConfig = Field(default_factory=WapConfig)
+    notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

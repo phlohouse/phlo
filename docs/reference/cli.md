@@ -757,6 +757,8 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `verbose` | option | `--verbose` | `boolean` | false | `false` | flag |
+| `security` | option | `--security` | `boolean` | false | `false` | flag |
+| `strict` | option | `--strict` | `boolean` | false | `false` | flag |
 
 ## `phlo env`
 
@@ -1941,6 +1943,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `publish_all_interfaces` | option | `--publish-all-interfaces` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `read_older_config_format` | option | `--read-older-config-format` | `boolean` | false | `false` | flag |
+| `postgres_major_by_upgrade` | option | `--postgres-major-by-upgrade` | `boolean` | false | `false` | flag |
 
 ## `phlo sling`
 
