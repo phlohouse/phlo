@@ -1,6 +1,6 @@
 # Companion service for phlo-api: runs Observatory notebook kernels.
 name: phlo-notebook-kernels
-description: Observatory notebook kernels, one Unix user per kernel and no network for kernel code
+description: Observatory notebook kernels, one Unix user per kernel; kernel network is sealed by default (notebooks.kernel_network in phlo.yaml)
 category: api
 default: false
 profile: notebooks
@@ -16,7 +16,7 @@ build:
 compose:
     restart: unless-stopped
     # Root inside the container only to run each kernel as its own user and to
-    # install the network rules; every other capability is dropped.
+    # install the kernel network rules (PHLO_NOTEBOOK_KERNEL_NETWORK); every other capability is dropped.
     user: "0:0"
     cap_drop:
         - ALL
@@ -50,6 +50,7 @@ compose:
         phlo.secrets-revision: ${PHLO_SECRETS_REVISION:-}
     environment:
         PHLO_NOTEBOOK_PACKAGE_INDEX: ${PHLO_NOTEBOOK_PACKAGE_INDEX:-}
+        PHLO_NOTEBOOK_KERNEL_NETWORK: ${PHLO_NOTEBOOK_KERNEL_NETWORK:-sealed}
     ports:
         - "${PHLO_NOTEBOOK_GATEWAY_PORT:-10090}:8890"
     volumes:
@@ -76,6 +77,9 @@ env_vars:
     PHLO_NOTEBOOK_PACKAGE_INDEX:
         default: ""
         description: Package index URL for notebook packages; empty uses PyPI. The host installs wheels only
+    PHLO_NOTEBOOK_KERNEL_NETWORK:
+        default: sealed
+        description: "Network access for kernel code: sealed (none), lakehouse (the stack's own services, not the internet) or open. Set notebooks.kernel_network in phlo.yaml"
     PHLO_NOTEBOOK_GATEWAY_PORT:
         default: 10090
         description: Host port for the notebook kernel host, used by an API running outside Docker
