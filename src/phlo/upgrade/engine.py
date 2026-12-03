@@ -1014,11 +1014,39 @@ class ComposeStack:
         command = backend.container_exec_cmd(container_name=container, command=list(argv))
         return self.run(command, cwd=self.root, timeout=1800)
 
+    def _service_container(self, engine: str, project: str, service: str) -> str | None:
+        """Name a Compose service's container, running or stopped, or None.
+
+        Docker Compose and podman-compose label containers differently, so both
+        label schemes are tried.
+        """
+        for scheme in ("com.docker.compose", "io.podman.compose"):
+            listed = self.run(
+                [
+                    engine,
+                    "ps",
+                    "--all",
+                    "--filter",
+                    f"label={scheme}.project={project}",
+                    "--filter",
+                    f"label={scheme}.service={service}",
+                    "--format",
+                    "{{.Names}}",
+                ],
+                cwd=self.root,
+            )
+            if listed.returncode != 0:
+                raise UpgradeError(f"could not list {service} containers:\n{listed.tail()}")
+            names = listed.stdout.split()
+            if names:
+                return names[0]
+        return None
+
     def adopt(self, adoption: DataAdoption) -> bool:
         """Copy ``adoption.path`` out of the service's container onto its new volume.
 
-        Returns False, changing nothing, when the volume already exists, the
-        service has no container, or the container already mounts that path.
+        Returns False, changing nothing, when the volume already exists or the
+        service has no container, running or stopped.
         """
         backend = self._backend()
         engine = backend.name
@@ -1026,35 +1054,21 @@ class ComposeStack:
         volume = f"{project}_{adoption.volume}"
         if self.run([engine, "volume", "inspect", volume], cwd=self.root).returncode == 0:
             return False
-        container = next(
-            (
-                item.name
-                for item in backend.list_project_containers(project)
-                if item.service == adoption.service
-            ),
-            None,
-        )
+        # A stopped container still holds its data, so look at every state.
+        container = self._service_container(engine, project, adoption.service)
         if container is None:
             return False
+        # The volume does not exist yet, so anything mounted at the path (an
+        # anonymous volume, a bind mount) is a source to copy, not the target.
         inspected = self.run(
-            [engine, "inspect", "--format", "{{json .Mounts}}|{{.Config.Image}}", container],
-            cwd=self.root,
+            [engine, "inspect", "--format", "{{.Config.Image}}", container], cwd=self.root
         )
         if inspected.returncode != 0:
             raise UpgradeError(f"could not inspect {container}:\n{inspected.tail()}")
-        mounts_json, _, image = inspected.stdout.strip().partition("|")
-        if any(mount.get("Destination") == adoption.path for mount in json.loads(mounts_json)):
-            return False
+        image = inspected.stdout.strip()
         # Not every service image ships tar (Elasticsearch's does not); the
         # stack's PostgreSQL image does, as lakehouse backups rely on.
-        postgres = next(
-            (
-                item.name
-                for item in backend.list_project_containers(project)
-                if item.service == "postgres"
-            ),
-            None,
-        )
+        postgres = self._service_container(engine, project, "postgres")
         if postgres is not None:
             helper = self.run(
                 [engine, "inspect", "--format", "{{.Config.Image}}", postgres], cwd=self.root
@@ -1087,41 +1101,61 @@ class ComposeStack:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        target = subprocess.run(
-            [
-                engine,
-                "run",
-                "--rm",
-                "-i",
-                "--network",
-                "none",
-                "--user",
-                "0:0",
-                "--entrypoint",
-                "tar",
-                "-v",
-                f"{volume}:/volume",
-                image,
-                "-C",
-                "/volume",
-                "-xpf",
-                "-",
-            ],
-            stdin=source.stdout,
-            capture_output=True,
-            timeout=3600,
-            check=False,
-        )
-        assert source.stdout is not None
-        source.stdout.close()
-        source_error = source.stderr.read() if source.stderr else b""
-        if source.wait(timeout=60) != 0 or target.returncode != 0:
-            # Leave no half-filled volume behind: the next attempt starts again.
-            self.run([engine, "volume", "rm", volume], cwd=self.root)
-            raise UpgradeError(
-                f"could not move {adoption.description} onto the {adoption.volume} volume:\n"
-                + (source_error or target.stderr).decode(errors="replace")[-2000:]
+        copied = False
+        # Named, so a copy interrupted on this side can still be stopped.
+        helper_name = f"{project}-adopt-{adoption.volume}"
+        try:
+            target = subprocess.run(
+                [
+                    engine,
+                    "run",
+                    "--rm",
+                    "--name",
+                    helper_name,
+                    "-i",
+                    "--network",
+                    "none",
+                    "--user",
+                    "0:0",
+                    "--entrypoint",
+                    "tar",
+                    "-v",
+                    f"{volume}:/volume",
+                    image,
+                    "-C",
+                    "/volume",
+                    "-xpf",
+                    "-",
+                ],
+                stdin=source.stdout,
+                capture_output=True,
+                timeout=3600,
+                check=False,
             )
+            assert source.stdout is not None
+            source.stdout.close()
+            source_error = source.stderr.read() if source.stderr else b""
+            copied = source.wait(timeout=60) == 0 and target.returncode == 0
+            if not copied:
+                raise UpgradeError(
+                    f"could not move {adoption.description} onto the {adoption.volume} volume:\n"
+                    + (source_error or target.stderr).decode(errors="replace")[-2000:]
+                )
+        finally:
+            if not copied:
+                # Leave no half-filled volume behind, whatever stopped the copy:
+                # the next attempt starts again.
+                if source.poll() is None:
+                    source.kill()
+                    source.wait()
+                self.run([engine, "rm", "--force", helper_name], cwd=self.root)
+                removed = self.run([engine, "volume", "rm", volume], cwd=self.root)
+                if removed.returncode != 0:
+                    raise UpgradeError(
+                        f"{adoption.description} was only partly copied and the {volume} "
+                        f"volume could not be removed; remove it with `{engine} volume rm "
+                        f"{volume}` before upgrading again:\n{removed.tail()}"
+                    )
         return True
 
     def table_counts(self) -> dict[str, int] | None:
