@@ -524,7 +524,7 @@ def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
         "Project",
         DiagnosticStatus.OK,
         f".phlo/{plaintext} holds the project's secrets (not encrypted, not committed)",
-        "To commit them encrypted with SOPS and age: phlo secrets encrypt",
+        None,
     )
 
 
