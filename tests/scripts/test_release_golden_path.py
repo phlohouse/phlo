@@ -1809,7 +1809,8 @@ def test_wipe_and_restore_runs_restore_while_the_stack_is_down(tmp_path: Path, m
 
     def fake_run(argv, **_kwargs):
         commands.append(list(argv))
-        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+        stdout = "trino\nphlo-api\n" if "ps" in argv else ""
+        return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr="")
 
     def fake_phlo(_config, *args, environment):
         assert environment["PHLO_SERVICE_ACCOUNT"] == release_golden_path.OPERATOR_SERVICE_ACCOUNT
@@ -1828,5 +1829,25 @@ def test_wipe_and_restore_runs_restore_while_the_stack_is_down(tmp_path: Path, m
     result = release_golden_path.wipe_and_restore(config, "20261202T000000Z-abcdef")
 
     assert result["backup_id"] == "20261202T000000Z-abcdef"
-    assert "down" in commands[0] and "--volumes" in commands[0]
+    assert "ps" in commands[0] and "running" in commands[0]
+    assert "down" in commands[1] and "--volumes" in commands[1]
+    # Only the services that were running are awaited, so a one-shot setup
+    # service that exits with status 0 does not fail `up --wait`.
     assert "up" in commands[-1] and "--wait" in commands[-1]
+    assert commands[-1][-2:] == ["phlo-api", "trino"]
+    assert result["services"] == ["phlo-api", "trino"]
+
+
+def test_wipe_and_restore_refuses_when_nothing_was_running(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    commands: list[list[str]] = []
+
+    def fake_run(argv, **_kwargs):
+        commands.append(list(argv))
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(release_golden_path, "run", fake_run)
+
+    with pytest.raises(release_golden_path.CandidateError, match="no services were running"):
+        release_golden_path.wipe_and_restore(config, "20261202T000000Z-abcdef")
+    assert len(commands) == 1, "nothing may be wiped when the stack state is unknown"

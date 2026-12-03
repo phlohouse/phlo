@@ -1881,6 +1881,16 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
     The final row queries after this step only pass if the restore brought
     back the catalogue, the lake's objects and the credentials together.
     """
+    # Wait for exactly the services that were running. One-shot setup services
+    # such as minio-setup exit when done, and `up --wait` fails on any targeted
+    # container that has exited, even with status 0.
+    running = run(
+        compose_command(config, "--profile", "*", "ps", "--services", "--status", "running"),
+        cwd=config.project_dir,
+        capture_output=True,
+    ).stdout.split()
+    if not running:
+        raise CandidateError("no services were running before the wipe")
     run(
         compose_command(config, "--profile", "*", "down", "--volumes", "--timeout", "30"),
         cwd=config.project_dir,
@@ -1899,14 +1909,19 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
         raise CandidateError("restore did not bring back the generated secrets")
     try:
         run(
-            compose_command(config, "--profile", "api", "up", "--detach", "--no-build", "--wait"),
+            compose_command(
+                config, "--profile", "*", "up", "--detach", "--no-build", "--wait", *sorted(running)
+            ),
             cwd=config.project_dir,
             capture_output=True,
         )
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError as exc:
         emit_runtime_diagnostics(config)
-        raise
-    return {"backup_id": backup_id, "restored": data}
+        # Compose's own progress output names the container that failed and
+        # carries no environment values, so it is safe to surface.
+        detail = (exc.stderr or "").strip()[-2000:]
+        raise CandidateError(f"the restored stack did not become ready:\n{detail}") from exc
+    return {"backup_id": backup_id, "restored": data, "services": sorted(running)}
 
 
 def verify_support_boundary(config: RunConfig) -> dict[str, object]:
