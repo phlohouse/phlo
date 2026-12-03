@@ -14,8 +14,9 @@ from typing import Any
 
 import yaml
 
-from phlo.config.env import load_project_env
+from phlo.config.env import load_project_env, parse_project_config_env
 from phlo.config.layout import env_secrets_path
+from phlo.config.project_secrets import ProjectSecretsError, secrets_form
 from phlo.security.advisor import (
     AdvisorCheck,
     AdvisorContext,
@@ -50,7 +51,6 @@ BUNDLED_DEFAULT_PASSWORDS = {
 
 _LOOPBACK_HOSTS = ("127.0.0.1:", "[::1]:", "localhost:")
 _DEV_ENVIRONMENTS = frozenset({"", "dev", "development", "local", "test"})
-_SOPS_SECRETS_FILE = "secrets.sops.env"
 
 
 def _port_is_loopback(port: Any) -> bool:
@@ -88,12 +88,17 @@ def build_context(project_root: Path | None = None) -> AdvisorContext:
         regulated = is_regulated(project.get("regulated"))
     except (RuntimeError, ValueError):
         regulated = False
+    try:
+        env = load_project_env(root)
+    except ProjectSecretsError:
+        # Secrets this machine cannot read; secrets.plaintext_at_rest reports why.
+        env = parse_project_config_env(root / "phlo.yaml")
     return AdvisorContext(
         project_root=root,
         phlo_dir=phlo_dir,
         services=frozenset(str(name) for name in (compose.get("services") or {})),
         compose=compose,
-        env=load_project_env(root),
+        env=env,
         exposed_ports=_published_beyond_loopback(compose),
         regulated=regulated,
         project=project,
@@ -188,8 +193,12 @@ def _secrets_file_has_values(path: Path) -> bool:
 
 def _check_plaintext_secrets(ctx: AdvisorContext) -> AdvisorCheck:
     check_id = "secrets.plaintext_at_rest"
-    if (ctx.phlo_dir / _SOPS_SECRETS_FILE).exists():
-        return ok(check_id, f"Secrets are stored encrypted (.phlo/{_SOPS_SECRETS_FILE}).")
+    try:
+        form = secrets_form(ctx.phlo_dir)
+    except ProjectSecretsError as exc:
+        return finding(check_id, AdvisorState.WARN, str(exc))
+    if form == "encrypted":
+        return ok(check_id, "Secrets are stored encrypted (.phlo/secrets.sops.env).")
     if not _secrets_file_has_values(ctx.secrets_path):
         return not_applicable(check_id, "No secrets file with values was found.")
     relative = ctx.secrets_path.relative_to(ctx.project_root)

@@ -41,10 +41,10 @@ def _compose_validation(request, monkeypatch):
         monkeypatch.setattr(upgrade_module, "_validate_compose", lambda *args, **kwargs: None)
 
 
-def _init(tmp_path: Path, monkeypatch) -> Path:
+def _init(tmp_path: Path, monkeypatch, *options: str) -> Path:
     monkeypatch.chdir(tmp_path)
     # Real installed provider discovery and templates, not fake service files.
-    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    result = CliRunner().invoke(init_cmd, ["--no-dev", *options])
     assert result.exit_code == 0, result.output
     return tmp_path
 
@@ -85,9 +85,11 @@ def test_reviewed_plan_is_stable_between_cli_processes(tmp_path, monkeypatch):
     assert plans[0] == plans[1] == plans[2]
 
 
-def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatch):
-    root = _init(tmp_path, monkeypatch)
-    secrets = root / ".phlo/secrets/.env"
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatch, encrypted):
+    root = _init(tmp_path, monkeypatch, *(["--encrypt-secrets"] if encrypted else []))
+    # The upgrade must leave the secrets alone, encrypted or not.
+    secrets = root / (".phlo/secrets.sops.env" if encrypted else ".phlo/secrets/.env")
     original_secrets = secrets.read_bytes()
     unrelated = root / ".phlo/trino/catalog/custom.properties"
     unrelated.parent.mkdir(parents=True, exist_ok=True)
@@ -110,7 +112,9 @@ def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatc
         assert all(p.stat().st_mode & 0o777 == 0o600 for p in backup.rglob("*") if p.is_file())
     repeat = _apply(root, plan)
     assert repeat.exit_code == 0, repeat.output
-    secrets.write_text(secrets.read_text() + "\nAFTER_REVIEW=changed\n")
+    from phlo.config.project_secrets import update_project_secrets
+
+    update_project_secrets(root / ".phlo", {"AFTER_REVIEW": "changed"})
     assert _apply(root, plan).exit_code != 0
 
 
@@ -207,9 +211,12 @@ def test_apply_folds_recorded_rewrites_into_the_new_baseline(tmp_path, monkeypat
     assert recorded[".phlo/docker-compose.yml"] == digest(target.read_bytes())
 
 
-@pytest.mark.parametrize("relative", [".phlo/docker-compose.yml", ".phlo/secrets/.env"])
+@pytest.mark.parametrize(
+    "relative", [".phlo/docker-compose.yml", ".phlo/secrets/.env", ".phlo/secrets.sops.env"]
+)
 def test_upgrade_refuses_symlinked_inputs(tmp_path, monkeypatch, relative):
-    root = _init(tmp_path, monkeypatch)
+    options = ["--encrypt-secrets"] if relative.endswith(".sops.env") else []
+    root = _init(tmp_path, monkeypatch, *options)
     target = root / relative
     outside = root / "outside"
     outside.write_bytes(target.read_bytes())
@@ -355,7 +362,22 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         )
         if shared:
             assert result.exit_code != 0 and "loopback" in result.output
+            assert "--publish-all-interfaces" in result.output
             assert all(p.read_bytes() == content for p, content in before.items())
+            # The explicit opt-out proceeds with a warning instead of refusing.
+            result = runner.invoke(
+                upgrade_cmd,
+                [
+                    "--observatory-dev",
+                    "--publish-all-interfaces",
+                    "--apply",
+                    str(tmp_path / "review.json"),
+                    "--confirm",
+                    plan.token(),
+                ],
+            )
+            assert result.exit_code == 0, result.output
+            assert "non-loopback" in result.output
             return
         assert result.exit_code == 0, result.output
     active = yaml.safe_load(config_file.read_text())
@@ -366,6 +388,36 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
     assert result.exit_code != 0 and "manual review" in result.output
     assert policy.read_text().endswith("# reviewed separately\n")
+
+
+def _stage(root: Path) -> None:
+    config_file = root / "phlo.yaml"
+    config = yaml.safe_load(config_file.read_text()) or {}
+    config.pop("authentication", None)
+    config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "staging"
+    config_file.write_text(yaml.safe_dump(config))
+
+
+def test_upgrade_automatic_sign_in_still_skips_a_non_development_environment(tmp_path, monkeypatch):
+    root = _init(tmp_path, monkeypatch)
+    _stage(root)
+    result = CliRunner().invoke(upgrade_cmd, ["--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "Warning" not in result.output
+    assert "authentication" not in yaml.safe_load((root / "phlo.yaml").read_text())
+
+
+def test_upgrade_observatory_dev_in_a_non_development_environment_warns_and_proceeds(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
+    )
+    root = _init(tmp_path, monkeypatch)
+    _stage(root)
+    result = CliRunner().invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "--observatory-dev in environment 'staging'" in result.output
 
 
 @pytest.mark.integration

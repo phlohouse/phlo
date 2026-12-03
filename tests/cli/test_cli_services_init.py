@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from phlo.cli.commands.services.utils import detect_phlo_source_path
 from phlo.cli.infrastructure.selection import select_services_to_install
 from phlo.config.env import parse_project_env_file
+from phlo.config.layout import env_secrets_path
 from phlo.config_schema import ServiceOverride
 from phlo.infrastructure import container_backend as container_backend_module
 from phlo.plugins.compose import generator as generator_module
@@ -32,26 +33,68 @@ _PHLO_DEV_COMPOSE = {"entrypoint": ["/entrypoint.sh"]}
 _PHLO_DEV_SECRET_ENV = {"variables": {"PHLO_TEST_SECRET": "${PHLO_TEST_SECRET:-}"}}
 
 
-def test_production_credentials_reject_defaults_and_require_safe_usernames() -> None:
+def test_production_credentials_reject_default_and_reused_passwords_by_default() -> None:
     from phlo.cli.commands.services.init import _validate_production_credentials
-
-    with pytest.raises(click.ClickException, match="MINIO_ROOT_USER, POSTGRES_USER"):
-        _validate_production_credentials({}, {})
 
     with pytest.raises(click.ClickException, match="POSTGRES_PASSWORD"):
         _validate_production_credentials(
-            {"POSTGRES_USER": "lakehouse", "MINIO_ROOT_USER": "object-admin"},
+            {},
             {"POSTGRES_PASSWORD": "phlo", "MINIO_ROOT_PASSWORD": "independent-secret"},
+        )
+    with pytest.raises(click.ClickException, match="MINIO_ROOT_PASSWORD, POSTGRES_PASSWORD"):
+        _validate_production_credentials(
+            {}, {"POSTGRES_PASSWORD": "same-secret", "MINIO_ROOT_PASSWORD": "same-secret"}
         )
 
 
-def test_production_credentials_allow_generated_passwords_and_safe_usernames() -> None:
+def test_production_credentials_accept_default_usernames_and_generated_passwords() -> None:
     from phlo.cli.commands.services.init import _validate_production_credentials
 
-    _validate_production_credentials(
-        {"POSTGRES_USER": "lakehouse", "MINIO_ROOT_USER": "object-admin"},
+    _validate_production_credentials({}, {})
+    _validate_production_credentials({"POSTGRES_USER": "phlo", "MINIO_ROOT_USER": "minio"}, {})
+
+
+def test_allow_default_credentials_downgrades_the_refusal_to_a_warning(capsys) -> None:
+    from phlo.cli.commands.services.init import _validate_production_credentials
+
+    accepted = _validate_production_credentials(
         {},
+        {"POSTGRES_PASSWORD": "phlo", "MINIO_ROOT_PASSWORD": "minio123"},
+        allow_default_credentials=True,
     )
+
+    assert accepted is True
+    err = capsys.readouterr().err
+    assert "Warning:" in err
+    assert "MINIO_ROOT_PASSWORD, POSTGRES_PASSWORD" in err
+
+
+def test_services_init_production_refuses_default_passwords_unless_allowed(
+    tmp_path, monkeypatch
+) -> None:
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(
+        "name: demo\nenv:\n  POSTGRES_PASSWORD: phlo\n  MINIO_ROOT_PASSWORD: minio123\n"
+    )
+    refused = CliRunner().invoke(init_cmd, ["--production", "--no-dev", "--allow-insecure"])
+    assert refused.exit_code != 0
+    assert "--allow-default-credentials" in refused.output
+    assert not (tmp_path / ".phlo" / "docker-compose.yml").exists()
+
+    allowed = CliRunner().invoke(
+        init_cmd, ["--production", "--no-dev", "--allow-insecure", "--allow-default-credentials"]
+    )
+    assert allowed.exit_code == 0, allowed.output
+    assert "Warning: Production credentials" in allowed.output
+    secrets = env_secrets_path(tmp_path / ".phlo").read_text()
+    assert "POSTGRES_PASSWORD=phlo" in secrets.splitlines()
+    # The choice is recorded where the production readiness check reads it.
+    from phlo.security.production_preflight import load_effective_environment
+
+    effective = load_effective_environment(tmp_path / ".phlo", tmp_path)
+    assert effective.get("PHLO_ALLOW_DEFAULT_CREDENTIALS") == "true"
 
 
 @pytest.mark.parametrize(
@@ -494,9 +537,15 @@ def test_compose_generator_attaches_only_shared_env_files_to_phlo_services(tmp_p
     dagster = compose["services"]["dagster"]
     assert dagster["env_file"] == ["overrides/.env"]
     assert dagster["secrets"] == [
-        {"source": "phlo-project-secrets", "target": "/run/secrets/phlo-project-secrets.env"}
+        {
+            "source": "phlo-project-secrets",
+            "target": "/run/secrets/phlo-project-secrets.env",
+            "uid": "0",
+            "gid": "0",
+            "mode": 0o400,
+        }
     ]
-    assert compose["secrets"]["phlo-project-secrets"] == {"file": "secrets/.env"}
+    assert compose["secrets"]["phlo-project-secrets"] == {"environment": "PHLO_PROJECT_SECRETS"}
     (tmp_path / ".env.local").write_text("PHLO_SOURCE_MODE=fake\n")
     with pytest.raises(ValueError, match=r"\(\.env\.local\) were removed.*phlo services migrate"):
         generator.generate_compose(services=[service], output_dir=tmp_path)
@@ -1491,6 +1540,21 @@ def test_services_init_production_writes_env_local_at_0600(
     assert env_local.exists()
     assert env_local.stat().st_mode & 0o7777 == 0o600
     assert "independent-secret" in env_local.read_text()
+    assert not (tmp_path / ".phlo" / "secrets.sops.env").exists()
+
+    # Encryption is opt-in: --encrypt-secrets on a new project writes only the
+    # encrypted file, mode 0600, with the same generated values.
+    from phlo.config.project_secrets import read_project_secrets
+
+    env_local.unlink()
+    result = CliRunner().invoke(init_module.init_cmd, ["--production", "--encrypt-secrets"])
+    assert result.exit_code == 0, result.output
+    phlo_dir = tmp_path / ".phlo"
+    encrypted = phlo_dir / "secrets.sops.env"
+    assert not env_local.exists()
+    assert encrypted.stat().st_mode & 0o7777 == 0o600
+    assert "independent-secret" not in encrypted.read_text()
+    assert read_project_secrets(phlo_dir)["POSTGRES_PASSWORD"] == "independent-secret"
 
 
 def test_services_init_replaces_permissive_env_local_at_0600(
@@ -1819,14 +1883,61 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
     assert checked.exit_code == 0, checked.output
 
 
-@pytest.mark.parametrize("flag", ["--production", "--publish-all-interfaces"])
-def test_observatory_dev_rejects_exposed_profiles_before_writing(tmp_path, monkeypatch, flag):
+def test_observatory_dev_with_production_is_still_a_contradiction(tmp_path, monkeypatch):
     from phlo.cli.commands.services.init import init_cmd
 
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev", flag])
+    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev", "--production"])
     assert result.exit_code != 0
+    assert "cannot be combined with --production" in result.output
     assert not (tmp_path / "phlo.yaml").exists()
+
+
+def test_observatory_dev_on_all_interfaces_renders_with_a_warning(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(
+        init_cmd, ["--observatory-dev", "--no-dev", "--publish-all-interfaces"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "signed in to Observatory as the local dev user" in result.output
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    for service in ("phlo-api", "observatory"):
+        ports = compose["services"][service]["ports"]
+        assert ports
+        assert not any(port.startswith(("127.0.0.1:", "[::1]:")) for port in ports)
+
+
+def _staging_project(tmp_path):
+    (tmp_path / "phlo.yaml").write_text("name: staging-lake\nenv:\n  PHLO_ENVIRONMENT: staging\n")
+
+
+def test_plain_init_in_a_non_development_environment_skips_the_dev_sign_in(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    _staging_project(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert "authentication" not in config
+    assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
+
+
+def test_observatory_dev_in_a_non_development_environment_warns_and_proceeds(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    _staging_project(tmp_path)
+    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    assert result.exit_code == 0, result.output
+    assert "Warning: --observatory-dev in environment 'staging'" in result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
+    # The configured environment is never rewritten to development.
+    assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
+    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
 
 
 @pytest.mark.parametrize(

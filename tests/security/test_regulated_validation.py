@@ -314,3 +314,55 @@ def test_regulated_validation_accepts_postgres_settings_backend(monkeypatch) -> 
     check = next(item for item in report.checks if item.name == "settings_backend_durable")
     assert check.passed is True
     assert "durable" in check.message.lower()
+
+
+def _fail_closed(monkeypatch, env_mode: str | None, config_mode: str | None):
+    from types import SimpleNamespace
+
+    from phlo.security.validation import _check_fail_closed_mode
+
+    if env_mode is None:
+        monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    else:
+        monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", env_mode)
+    monkeypatch.setattr(
+        "phlo.config.project.get_api_authorization_config",
+        lambda *a: None if config_mode is None else SimpleNamespace(mode=config_mode),
+    )
+    return _check_fail_closed_mode()
+
+
+def test_regulated_fail_closed_mode_unset_still_fails(monkeypatch) -> None:
+    result = _fail_closed(monkeypatch, None, None)
+    assert result.passed is False
+    assert "required" in result.message
+
+
+def test_regulated_fail_closed_mode_required_passes_without_warning(monkeypatch) -> None:
+    result = _fail_closed(monkeypatch, "required", None)
+    assert result.passed is True
+    assert not result.message.startswith("WARNING:")
+
+
+@pytest.mark.parametrize(("env_mode", "config_mode"), [("optional", None), (None, "optional")])
+def test_regulated_fail_closed_mode_explicit_optional_warns_and_passes(
+    monkeypatch, env_mode, config_mode
+) -> None:
+    result = _fail_closed(monkeypatch, env_mode, config_mode)
+    assert result.passed is True
+    assert result.message.startswith("WARNING:")
+    assert "NOT enforced" in result.message
+
+
+def test_regulated_fail_closed_mode_rejects_unknown_value(monkeypatch) -> None:
+    assert _fail_closed(monkeypatch, "bogus", None).passed is False
+
+
+def test_regulated_report_lists_explicit_optional_as_warning(monkeypatch) -> None:
+    from phlo.security.validation import RegulatedValidationReport, _check_fail_closed_mode
+
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "optional")
+    report = RegulatedValidationReport(regulated_enabled=True, passed=True)
+    report.add_check(_check_fail_closed_mode())
+    assert report.passed is True and report.errors == []
+    assert report.warnings and report.warnings[0].startswith("fail_closed_mode: WARNING:")

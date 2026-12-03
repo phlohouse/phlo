@@ -47,8 +47,8 @@ def _authorization_is_required(
 ) -> bool:
     if regulated == "true":
         return True
-    if environment in _PROD_LIKE_ENVIRONMENTS:
-        return True
+    if environment in _PROD_LIKE_ENVIRONMENTS and authorization_mode != "optional":
+        return True  # an explicit "optional" opts out of the production requirement
     return authorization_mode == "required"
 
 

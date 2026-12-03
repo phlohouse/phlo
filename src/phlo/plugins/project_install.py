@@ -8,6 +8,9 @@ version is refused rather than silently changing the Phlo the project runs.
 A first-party package is pinned to the version released with this Phlo. One
 that is not part of the release is refused, because the resolver would
 otherwise settle on an old release written for a different Phlo.
+``allow_unreleased=True`` is the user's explicit opt-out: the requested
+specifier is installed as given, Phlo itself is no longer held fixed, and
+the risk is logged as a warning.
 """
 
 from __future__ import annotations
@@ -109,7 +112,9 @@ def _refusal(packages: list[str], version: str) -> PluginInstallError:
     )
 
 
-def _add_to_project(root: Path, packages: list[str], version: str, uv: str) -> None:
+def _add_to_project(
+    root: Path, packages: list[str], version: str, uv: str, *, hold_phlo: bool = True
+) -> None:
     pyproject, lock = root / "pyproject.toml", root / "uv.lock"
     saved = {path: path.read_bytes() for path in (pyproject, lock) if path.is_file()}
     # Resolve and lock first; only sync once the lock keeps this phlo.
@@ -117,7 +122,7 @@ def _add_to_project(root: Path, packages: list[str], version: str, uv: str) -> N
         [uv, "add", "--no-sync", *packages], cwd=root, capture_output=True, text=True
     )
     locked = _locked_version(lock, "phlo") if result.returncode == 0 else None
-    if result.returncode != 0 or locked != version:
+    if result.returncode != 0 or (hold_phlo and locked != version):
         for path, content in saved.items():
             path.write_bytes(content)
         if not saved.get(lock) and lock.exists() and result.returncode == 0:
@@ -130,13 +135,15 @@ def _add_to_project(root: Path, packages: list[str], version: str, uv: str) -> N
     subprocess.run([uv, "sync", "--inexact"], cwd=root, check=True)
 
 
-def _install_into_interpreter(packages: list[str], version: str, uv: str | None) -> None:
+def _install_into_interpreter(
+    packages: list[str], version: str, uv: str | None, *, hold_phlo: bool = True
+) -> None:
     # Requiring the installed version keeps it; an editable install satisfies it.
-    pin = f"phlo=={version}"
+    pins = [f"phlo=={version}"] if hold_phlo else []
     command = (
-        [uv, "pip", "install", "--python", sys.executable, *packages, pin]
+        [uv, "pip", "install", "--python", sys.executable, *packages, *pins]
         if uv
-        else [sys.executable, "-m", "pip", "install", *packages, pin]
+        else [sys.executable, "-m", "pip", "install", *packages, *pins]
     )
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
@@ -154,23 +161,40 @@ def _refresh_discovery() -> None:
     refresh_services()
 
 
-def install_packages(packages: list[str], *, cwd: Path | None = None) -> str:
+def install_packages(
+    packages: list[str], *, cwd: Path | None = None, allow_unreleased: bool = False
+) -> str:
     """Install ``packages`` for this project and return where they went.
 
     Returns ``"project"`` when they were added to the project's pyproject and
     lock and this process runs in that environment, ``"project-env"`` when they
     were added to a project whose environment is not this interpreter, and
     ``"interpreter"`` outside a uv project.
+
+    With ``allow_unreleased`` first-party packages are installed at the
+    requested version instead of the one released with this Phlo, and the
+    installed Phlo may change to satisfy them.
     """
     version = installed_phlo_version()
-    packages = pin_to_release(packages, version)
+    if allow_unreleased:
+        logger.warning(
+            "plugin_install_unreleased_allowed",
+            packages=packages,
+            phlo_version=version,
+            note=(
+                "Packages are installed at the requested version, not the one released "
+                f"with phlo {version}; they may need a different phlo."
+            ),
+        )
+    else:
+        packages = pin_to_release(packages, version)
     uv = shutil.which("uv")
     root = _project_root((cwd or Path.cwd()).resolve())
     if root is not None and uv is not None:
-        _add_to_project(root, packages, version, uv)
+        _add_to_project(root, packages, version, uv, hold_phlo=not allow_unreleased)
         where = "project" if _runs_in(root) else "project-env"
     else:
-        _install_into_interpreter(packages, version, uv)
+        _install_into_interpreter(packages, version, uv, hold_phlo=not allow_unreleased)
         where = "interpreter"
     importlib.invalidate_caches()
     _refresh_discovery()

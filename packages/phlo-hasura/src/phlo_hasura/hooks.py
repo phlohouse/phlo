@@ -24,7 +24,7 @@ import os
 import sys
 from pathlib import Path
 
-from phlo.config.layout import project_env_paths
+from phlo.config.project_secrets import project_env_layers
 from phlo.logging import get_logger, setup_logging
 
 logger = get_logger(__name__)
@@ -36,26 +36,14 @@ def _load_env_files() -> None:
     With dotenv installed, local layers override previous values. The minimal
     fallback retains existing environment variables.
     """
-    try:
-        from dotenv import load_dotenv
-
-        phlo_dir = Path.cwd() / ".phlo"
-        for index, env_file in enumerate(project_env_paths(phlo_dir)):
-            if env_file.exists():
-                load_dotenv(env_file, override=index > 0)
-    except ImportError:
-        # dotenv not available, try manual parsing
-        phlo_dir = Path.cwd() / ".phlo"
-        for env_file in project_env_paths(phlo_dir):
-            if env_file.exists():
-                with open(env_file) as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and not line.startswith("#") and "=" in line:
-                            key, _, value = line.partition("=")
-                            # Remove quotes if present
-                            value = value.strip().strip('"').strip("'")
-                            os.environ.setdefault(key.strip(), value)
+    phlo_dir = Path.cwd() / ".phlo"
+    # project_env_layers decrypts the secrets layer when it is encrypted.
+    for index, (_, values) in enumerate(project_env_layers(phlo_dir, strip_quotes=True)):
+        for key, value in values.items():
+            if index > 0:
+                os.environ[key] = value
+            else:
+                os.environ.setdefault(key, value)
 
 
 def track_tables(schemas: str = "api") -> None:

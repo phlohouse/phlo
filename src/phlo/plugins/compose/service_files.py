@@ -111,6 +111,8 @@ class ServiceFilePlan:
     files: dict[str, tuple[Path, bytes | None]] = field(default_factory=dict)
     directories: list[str] = field(default_factory=list)
     overridden: set[str] = field(default_factory=set)
+    # Generated files whose project configuration no longer asks for them.
+    removed: list[str] = field(default_factory=list)
 
     def write(self, *, overwrite: bool = True) -> list[str]:
         """Replace generated files after all overrides have passed validation.
@@ -119,7 +121,7 @@ class ServiceFilePlan:
         still regenerate. Validation failure writes nothing; I/O failure is not a
         multi-file transaction.
         """
-        for relative in [*self.directories, *self.files]:
+        for relative in [*self.directories, *self.files, *self.removed]:
             _check_output_path(self.output_dir, Path(relative))
         preserved_directories = [
             Path(relative)
@@ -157,6 +159,8 @@ class ServiceFilePlan:
             finally:
                 temporary.unlink(missing_ok=True)
             copied.append(relative)
+        for relative in self.removed:
+            (self.output_dir / relative).unlink(missing_ok=True)
         return copied
 
 
@@ -239,4 +243,44 @@ def prepare_service_files(
         for destination, source in files.items():
             if destination not in overrides:
                 plan.files[destination] = (source, None)
+        _apply_generated(service, plan, files, overrides, root)
     return plan
+
+
+def _project_config(root: Path) -> dict[str, Any]:
+    try:
+        loaded = yaml.safe_load((root / "phlo.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _apply_generated(
+    service: ServiceDefinition,
+    plan: ServiceFilePlan,
+    files: dict[str, Path],
+    overrides: dict[str, ServiceFileOverride],
+    root: Path,
+) -> None:
+    """Add what the provider renders from phlo.yaml; an explicit file override wins."""
+    if service.file_generator is None or not files:
+        return
+    for destination, content in service.file_generator(_project_config(root)).items():
+        relative = _relative_path(destination)
+        _check_output_path(plan.output_dir, relative)
+        if destination in overrides:
+            if content is not None:
+                logger.warning(
+                    "compose_service_file_override_replaces_generated",
+                    service_name=service.name,
+                    destination=destination,
+                )
+            continue
+        if content is None:
+            if destination not in files:
+                plan.removed.append(destination)
+            continue
+        # A new file takes its mode from the provider's first bundled file.
+        source = files.get(destination) or next(iter(files.values()))
+        plan.files[destination] = (source, content.encode("utf-8"))
+        plan.overridden.add(destination)

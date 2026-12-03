@@ -24,8 +24,7 @@ from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.rbac.models import CanonicalAction
 from phlo.security import enforce, is_regulated
-from phlo.security.mode import requires_http_authorization
-from phlo.infrastructure.config import get_api_authorization_config
+from phlo.security.mode import explicit_authorization_opt_out, requires_http_authorization
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -1662,33 +1661,21 @@ async def _validate_request_payload(request: Request, spec: OperationSpec) -> No
         raise HTTPException(status_code=400, detail={"error": "unsupported_query"})
 
 
-def _reject_explicit_optional_in_production() -> None:
-    """Reject an explicitly configured ``optional`` authorization mode in production.
+def _warn_explicit_optional_in_production() -> None:
+    """Evaluate the shared predicate at startup so an explicit ``optional`` is logged.
 
-    The unset default is resolved to ``required`` by ``get_authorization_mode()``;
-    an explicit ``optional`` in production is a configuration contradiction and
-    must fail startup with a clear error rather than being silently overridden.
+    The unset default resolves to ``required`` in production and regulated
+    mode; an explicit ``optional`` is the user's decision and is honoured. The
+    shared predicate logs the one-time structured warning.
     """
-    explicit_mode = get_process_settings().phlo_authorization_mode
-    if explicit_mode is None:
-        config = get_api_authorization_config()
-        explicit_mode = config.mode if config is not None and config.mode is not None else None
-    if (
-        explicit_mode is not None
-        and explicit_mode.strip().lower() == _AUTHORIZATION_MODE_OPTIONAL
-        and requires_http_authorization()
-    ):
-        raise RuntimeError(
-            f"{_AUTHORIZATION_MODE_ENV} cannot be {_AUTHORIZATION_MODE_OPTIONAL!r} "
-            "when production HTTP authorization is required; set it to "
-            f"{_AUTHORIZATION_MODE_REQUIRED!r}."
-        )
+    if explicit_authorization_opt_out():
+        requires_http_authorization()
 
 
 def install_manifest_enforcement(app: Any) -> None:
     """Validate and install the mandatory pre-handler enforcement boundary."""
     validate_manifest(app)
-    _reject_explicit_optional_in_production()
+    _warn_explicit_optional_in_production()
 
     @app.middleware("http")
     async def _manifest_middleware(request: Request, call_next: Any) -> Any:

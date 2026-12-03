@@ -25,7 +25,7 @@ Inherited fields are documented once under their declaring model:
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |
 | `phlo_audit_hmac_key` | `["PHLO_AUDIT_HMAC_KEY"]` | `str \| None` | false | `none` | Audit HMAC key, also fallback for evidence and signature keys. No deployed default. |
-| `phlo_auth_dev_mode` | `["PHLO_AUTH_DEV_MODE"]` | `bool \| None` | false | `none` | Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; blocked in production and regulated mode. |
+| `phlo_auth_dev_mode` | `["PHLO_AUTH_DEV_MODE"]` | `bool \| None` | false | `none` | Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode. |
 | `phlo_auth_groups` | `["PHLO_AUTH_GROUPS"]` | `list[str]` | false | `[]` | CLI principal groups, comma-separated, stripped with blanks removed; default empty. |
 | `phlo_auth_jwt_allow_insecure_http` | `["PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP"]` | `bool \| None` | false | `none` | JWT loopback HTTP override; stripped lowercase 1/true/yes/on enable; YAML then disabled. |
 | `phlo_auth_jwt_audience` | `["PHLO_AUTH_JWT_AUDIENCE"]` | `str \| None` | false | `none` | JWT audience override; presence including blank takes precedence over YAML. |
@@ -50,7 +50,7 @@ Inherited fields are documented once under their declaring model:
 | `phlo_authentication_method` | `["PHLO_AUTHENTICATION_METHOD"]` | `str \| None` | false | `none` | Authentication method override, stripped before YAML fallback. |
 | `phlo_authentication_provider` | `["PHLO_AUTHENTICATION_PROVIDER"]` | `str \| None` | false | `none` | Authentication provider override, stripped before YAML fallback. |
 | `phlo_authorization_backend` | `["PHLO_AUTHORIZATION_BACKEND"]` | `str \| None` | false | `none` | Authorization backend override, stripped before YAML fallback. |
-| `phlo_authorization_mode` | `["PHLO_AUTHORIZATION_MODE"]` | `str \| None` | false | `none` | HTTP authorization mode override. Consumers preserve production fail-closed validation. |
+| `phlo_authorization_mode` | `["PHLO_AUTHORIZATION_MODE"]` | `str \| None` | false | `none` | HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning. |
 | `phlo_authz_token` | `["PHLO_AUTHZ_TOKEN"]` | `pydantic.types.SecretStr \| None` | false | `none` | Caller bearer credential for explicit trusted-endpoint CLI verification; never persisted. |
 | `phlo_container_backend` | `["PHLO_CONTAINER_BACKEND"]` | `str \| None` | false | `none` | Container backend override after explicit CLI argument, before project config; final default docker. |
 | `phlo_dataset_state_store` | `["PHLO_DATASET_STATE_STORE"]` | `str \| None` | false | `none` | Dataset-state storage override after explicit argument; final default durable. |
@@ -70,7 +70,7 @@ Inherited fields are documented once under their declaring model:
 | `phlo_regulated` | `["PHLO_REGULATED"]` | `bool \| None` | false | `none` | Regulated-mode override. Stripped lowercase 1/true/yes/on or 0/false/no/off; unknown falls through to configuration. |
 | `phlo_regulated_mode` | `["PHLO_REGULATED_MODE"]` | `str \| None` | false | `none` | Removed in 0.19.0; read only to fail closed. A non-empty value raises when PHLO_REGULATED and explicit config are absent. Use PHLO_REGULATED. |
 | `phlo_request_id` | `["PHLO_REQUEST_ID"]` | `str \| None` | false | `none` | CLI request correlation identifier override. |
-| `phlo_run_evidence_db_url` | `["PHLO_RUN_EVIDENCE_DB_URL"]` | `str \| None` | false | `none` | Run-evidence PostgreSQL DSN; required in production, staging and regulated environments. |
+| `phlo_run_evidence_db_url` | `["PHLO_RUN_EVIDENCE_DB_URL"]` | `str \| None` | false | `none` | Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns). |
 | `phlo_run_evidence_sqlite_path` | `["PHLO_RUN_EVIDENCE_SQLITE_PATH"]` | `str \| None` | false | `none` | Local run-evidence SQLite path; default .phlo/run-evidence.sqlite. |
 | `phlo_service_account` | `["PHLO_SERVICE_ACCOUNT"]` | `str \| None` | false | `none` | CLI service-account identity override. |
 | `phlo_service_credentials_file` | `["PHLO_SERVICE_CREDENTIALS_FILE"]` | `str \| None` | false | `none` | Scoped service-identity JSON credentials file; must be an owner-controlled regular file. |

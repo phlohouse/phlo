@@ -11,7 +11,7 @@ command utilities.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -126,6 +126,12 @@ class ServiceDefinition:
     # depends_on, so a companion can start alongside the services it serves.
     companion_of: list[str] = field(default_factory=list)
     file_validator: Callable[[str, str], None] | None = field(
+        default=None, repr=False, compare=False
+    )
+    # Files a provider generates from phlo.yaml: maps destination to content, or
+    # to None to remove a stale generated file. Absent configuration must map
+    # to the bundled files, so a plain project is unchanged.
+    file_generator: Callable[[Mapping[str, Any]], Mapping[str, str | None]] | None = field(
         default=None, repr=False, compare=False
     )
     networks: dict[str, dict[str, Any]] = field(default_factory=dict)

@@ -39,7 +39,9 @@ hide drift between backends and risk data loss on upgrade or restore.
 2. **Selection fails closed outside development.** `default_run_evidence_store()`
    uses `PHLO_RUN_EVIDENCE_DB_URL` when it is set. Without it, `prod`,
    `production`, `staging` and `regulated` environments raise an error instead of
-   falling back to SQLite. Development uses `PHLO_RUN_EVIDENCE_SQLITE_PATH`,
+   falling back to SQLite, unless `PHLO_RUN_EVIDENCE_SQLITE_PATH` is set
+   explicitly: that choice is honoured with a `run_evidence_sqlite_in_production`
+   warning. Development uses `PHLO_RUN_EVIDENCE_SQLITE_PATH`,
    defaulting to `.phlo/run-evidence.sqlite`.
 3. **Append is transactional, idempotent and tenant-scoped.** Producer and event
    identities and normalised record identifiers are scoped by `project_id` through

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from phlo.security import mode as security_mode
 from phlo.security.mode import is_regulated, requires_http_authorization
 
 
@@ -85,3 +86,93 @@ def test_http_authorization_environment(
     monkeypatch.setenv("PHLO_REGULATED", str(regulated).lower())
 
     assert requires_http_authorization() is expected
+
+
+class _RecordingLogger:
+    def __init__(self) -> None:
+        self.records: list[tuple[str, dict]] = []
+
+    def warning(self, event: str, **fields) -> None:
+        self.records.append((event, fields))
+
+
+@pytest.fixture
+def opt_out_log(monkeypatch: pytest.MonkeyPatch) -> _RecordingLogger:
+    recorder = _RecordingLogger()
+    monkeypatch.setattr(security_mode, "logger", recorder)
+    monkeypatch.setattr(security_mode, "_OPT_OUT_WARNED", False)
+    monkeypatch.setenv("PHLO_REGULATED", "false")
+    return recorder
+
+
+@pytest.mark.parametrize("environment", ["prod", "production", "staging", "regulated"])
+def test_unset_authorization_mode_still_requires_authorization(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger, environment: str
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", environment)
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.setattr("phlo.config.project.get_api_authorization_config", lambda *a: None)
+
+    assert requires_http_authorization() is True
+    assert opt_out_log.records == []
+
+
+@pytest.mark.parametrize("environment", ["prod", "production", "staging", "regulated"])
+def test_explicit_optional_mode_is_honoured_in_production_with_one_warning(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger, environment: str
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", environment)
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", " Optional ")
+
+    assert requires_http_authorization() is False
+    assert requires_http_authorization() is False
+    assert [event for event, _ in opt_out_log.records] == ["production_authorization_opted_out"]
+
+
+def test_explicit_optional_in_phlo_yaml_is_honoured(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
+) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.setattr(
+        "phlo.config.project.get_api_authorization_config",
+        lambda *a: SimpleNamespace(mode="optional"),
+    )
+
+    assert requires_http_authorization() is False
+    assert len(opt_out_log.records) == 1
+
+
+def test_explicit_required_mode_keeps_production_enforced(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "required")
+
+    assert requires_http_authorization() is True
+    assert opt_out_log.records == []
+
+
+def test_regulated_mode_unset_authorization_still_requires_it(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.setenv("PHLO_REGULATED", "true")
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.setattr("phlo.config.project.get_api_authorization_config", lambda *a: None)
+
+    assert requires_http_authorization() is True
+    assert opt_out_log.records == []
+
+
+def test_regulated_mode_honours_explicit_optional_with_a_warning(
+    monkeypatch: pytest.MonkeyPatch, opt_out_log: _RecordingLogger
+) -> None:
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    monkeypatch.setenv("PHLO_REGULATED", "true")
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "optional")
+
+    assert requires_http_authorization() is False
+    assert [event for event, _ in opt_out_log.records] == ["regulated_authorization_opted_out"]

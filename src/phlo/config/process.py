@@ -80,12 +80,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_authorization_mode: str | None = Field(
         None,
         validation_alias="PHLO_AUTHORIZATION_MODE",
-        description="HTTP authorization mode override. Consumers preserve production fail-closed validation.",
+        description="HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning.",
     )
     phlo_auth_dev_mode: bool | None = Field(
         None,
         validation_alias="PHLO_AUTH_DEV_MODE",
-        description="Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; blocked in production and regulated mode.",
+        description="Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode.",
     )
     phlo_auth_static_enabled: bool = Field(
         False,
@@ -270,7 +270,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_run_evidence_db_url: str | None = Field(
         None,
         validation_alias="PHLO_RUN_EVIDENCE_DB_URL",
-        description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments.",
+        description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns).",
     )
     phlo_run_evidence_sqlite_path: str | None = Field(
         None,

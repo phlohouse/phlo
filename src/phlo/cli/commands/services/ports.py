@@ -19,9 +19,9 @@ import yaml
 from phlo.cli.commands.services.utils import _get_env_overrides, get_enabled_disabled_service_names
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
-from phlo.cli.infrastructure.utils import get_project_name, parse_env_file
+from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, missing_phlo_project_error
-from phlo.config.layout import project_env_paths
+from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
@@ -95,10 +95,8 @@ def _load_environment(phlo_dir: Path, config: dict[str, Any]) -> dict[str, str]:
     """
     env: dict[str, str] = {}
 
-    for file_path in project_env_paths(phlo_dir):
-        if file_path.exists():
-            parsed = parse_env_file(file_path)
-            env.update(parsed)
+    for _, parsed in project_env_layers(phlo_dir):
+        env.update(parsed)
 
     env.update({k: str(v) for k, v in _get_env_overrides(config).items() if isinstance(k, str)})
     env.update(os.environ)

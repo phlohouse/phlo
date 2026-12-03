@@ -76,8 +76,11 @@ follow once a decision is accepted.
 | [0068](0068-release-publishing.md) | ADR 0068: Release publishing | Accepted |
 | [0069](0069-whole-lakehouse-backup-and-in-place-restore.md) | ADR 0069: Whole-lakehouse backup and in-place restore | Accepted |
 | [0070](0070-in-place-lakehouse-upgrade.md) | ADR 0070: In-place lakehouse upgrade with backup and rollback | Accepted |
+| [0071](0071-secrets-encrypted-at-rest-with-sops-and-age.md) | ADR 0071: Secrets encrypted at rest with SOPS and age | Accepted |
 | [0072](0072-versioned-metadata-schema-migrations.md) | ADR 0072: Versioned, forward-only migrations for Phlo's metadata database | Accepted |
 | [0073](0073-versioned-phlo-yaml-formats.md) | ADR 0073: Versioned phlo.yaml formats with checked rewrites | Accepted |
 | [0074](0074-postgres-major-and-nessie-image-upgrades.md) | ADR 0074: PostgreSQL major-version and Nessie image upgrades in phlo upgrade | Accepted |
 | [0075](0075-notebook-kernel-network-choice.md) | ADR 0075: Notebook kernel network is the project's choice | Accepted |
-| [0076](0076-internal-tls.md) | ADR 0076: Opt-in TLS inside the generated stack | Accepted |
+| [0076](0076-provider-generated-service-files.md) | ADR 0076: Providers render service files from phlo.yaml, starting with Trino query guardrails | Accepted |
+| [0077](0077-source-schema-change-policy.md) | ADR 0077: Per-source schema-change policy on DLT ingestion | Accepted |
+| [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |

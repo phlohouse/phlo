@@ -73,6 +73,8 @@ class RegulatedValidationReport:
         if not result.passed and result.required:
             self.errors.append(f"{result.name}: {result.message}")
             self.passed = False
+        elif result.passed and result.message.startswith("WARNING:"):
+            self.warnings.append(f"{result.name}: {result.message}")
 
 
 RegulatedModeValidationReport = RegulatedValidationReport  # deprecated alias
@@ -113,7 +115,12 @@ def _check_authorization_backend() -> ValidationResult:
 
 
 def _check_fail_closed_mode() -> ValidationResult:
-    """Validate fail-closed mode is enabled."""
+    """Validate fail-closed mode is enabled.
+
+    An unset mode fails (the default must be explicit in regulated mode). An
+    explicit ``optional`` is the operator's choice: it passes with a loud
+    warning and is honoured by the shared authorization predicate.
+    """
     from phlo.config.project import get_api_authorization_config
 
     mode_env = get_process_settings().get("PHLO_AUTHORIZATION_MODE", "").strip().lower()
@@ -125,12 +132,8 @@ def _check_fail_closed_mode() -> ValidationResult:
             message=f"Fail-closed mode enabled via environment ({REQUIRED_AUTHORIZATION_MODE})",
         )
 
-    if mode_env and mode_env != REQUIRED_AUTHORIZATION_MODE:
-        return ValidationResult(
-            name="fail_closed_mode",
-            passed=False,
-            message=f"Authorization mode is '{mode_env}' but regulated mode requires '{REQUIRED_AUTHORIZATION_MODE}'",
-        )
+    if mode_env:
+        return _fail_closed_choice(mode_env, "environment")
 
     config = get_api_authorization_config()
     mode = config.mode if config else None
@@ -142,10 +145,30 @@ def _check_fail_closed_mode() -> ValidationResult:
             message=f"Fail-closed mode enabled via config ({REQUIRED_AUTHORIZATION_MODE})",
         )
 
+    if mode:
+        return _fail_closed_choice(mode, "config")
+
     return ValidationResult(
         name="fail_closed_mode",
         passed=False,
-        message=f"Authorization mode is '{mode or 'optional (default)'}' but regulated mode requires '{REQUIRED_AUTHORIZATION_MODE}'",
+        message=f"Authorization mode is 'optional (default)' but regulated mode requires '{REQUIRED_AUTHORIZATION_MODE}' unless you explicitly set 'optional'",
+    )
+
+
+def _fail_closed_choice(mode: str, source: str) -> ValidationResult:
+    """Accept an explicit ``optional`` with a warning; reject unknown values."""
+    if mode.strip().lower() == "optional":
+        message = (
+            f"WARNING: authorization mode is explicitly 'optional' (via {source}) in regulated "
+            "mode: HTTP access control is NOT enforced and regulated deployments do not "
+            f"support this; set '{REQUIRED_AUTHORIZATION_MODE}' to enforce it"
+        )
+        logger.warning("regulated_authorization_optional_opted_out", source=source, message=message)
+        return ValidationResult(name="fail_closed_mode", passed=True, message=message)
+    return ValidationResult(
+        name="fail_closed_mode",
+        passed=False,
+        message=f"Authorization mode is '{mode}' but regulated mode expects '{REQUIRED_AUTHORIZATION_MODE}' or an explicit 'optional'",
     )
 
 
@@ -673,6 +696,8 @@ def run_regulated_validation(
             )
         )
 
+    _record_operator_allowed_surfaces(report, service_result["operator_allowed"])
+
     _verify_compiled_rbac(report)
 
     if report.passed:
@@ -687,6 +712,40 @@ def run_regulated_validation(
         logger.warning("regulated_validation_warnings", warnings=report.warnings)
 
     return report
+
+
+def _record_operator_allowed_surfaces(
+    report: RegulatedValidationReport, services: list[str]
+) -> None:
+    """Warn and emit one audit event per unsupported surface the operator allowed."""
+    if not services:
+        return
+    from phlo.audit.events import (
+        AuditDecision,
+        AuditEventType,
+        CanonicalAuditEvent,
+        create_default_emitter,
+    )
+
+    emitter = create_default_emitter(surface="core")
+    for service in services:
+        report.warnings.append(
+            f"surfaces.{service}.allow: {service!r} is not an approved regulated entry point "
+            "and was allowed by the operator"
+        )
+        emitter.emit(
+            CanonicalAuditEvent(
+                event_type=AuditEventType.SYSTEM,
+                actor_subject="operator",
+                actor_type="platform",
+                action="regulated.surface.allow",
+                resource_type="service",
+                resource_id=service,
+                decision=AuditDecision.ALLOW,
+                reason_code="operator_surface_allow",
+                explanation=f"phlo.yaml surfaces.{service}.allow: true",
+            )
+        )
 
 
 def _check_canonical_taxonomy(

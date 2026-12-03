@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Self
 
 from phlo.config.process import RunEvidencePoolSettings, get_process_settings
+from phlo.logging_context import get_logger
 from phlo.run_evidence.models import (
     RUN_EVIDENCE_SCHEMA_VERSION,
     EvidenceCompleteness,
@@ -69,6 +70,8 @@ _RUN_EVIDENCE_MIGRATIONS = (
     (4, "005_run_evidence_resource_identity.sql", "005_run_evidence_resource_identity_sqlite.sql"),
     (5, "006_run_evidence_run_list_index.sql", "006_run_evidence_run_list_index_sqlite.sql"),
 )
+
+logger = get_logger(__name__)
 
 
 def _migration_checksum(sql: str) -> str:
@@ -1945,15 +1948,39 @@ class PostgresRunEvidenceStore(_SqlRunEvidenceStore):
 
 
 def default_run_evidence_store() -> SQLiteRunEvidenceStore | PostgresRunEvidenceStore:
-    """Resolve the production DSN or durable local path from environment."""
-    dsn = get_process_settings().phlo_run_evidence_db_url
+    """Resolve the production DSN or the local SQLite path from environment.
+
+    In production, staging and regulated environments an unset DSN is refused
+    unless ``PHLO_RUN_EVIDENCE_SQLITE_PATH`` is set explicitly: that is the
+    operator's choice to keep run evidence in a local SQLite file, which is
+    honoured with a warning (it is not shared between replicas and is lost
+    with the container unless the path is on a persistent volume).
+    """
+    settings = get_process_settings()
+    dsn = settings.phlo_run_evidence_db_url
     if dsn:
         return PostgresRunEvidenceStore(dsn)
-    environment = get_process_settings().get("PHLO_ENVIRONMENT", "dev").lower()
+    explicit_path = (settings.phlo_run_evidence_sqlite_path or "").strip()
+    environment = settings.get("PHLO_ENVIRONMENT", "dev").lower()
     if environment in {"prod", "production", "staging", "regulated"}:
-        raise RuntimeError(
-            "Run evidence requires PHLO_RUN_EVIDENCE_DB_URL in production, staging, "
-            "and regulated environments; SQLite is local-only."
+        if not explicit_path:
+            raise RuntimeError(
+                "Run evidence requires PHLO_RUN_EVIDENCE_DB_URL in production, staging, "
+                "and regulated environments. To use a local SQLite file instead, set "
+                "PHLO_RUN_EVIDENCE_SQLITE_PATH explicitly; run evidence is then not "
+                "durable or shared."
+            )
+        logger.warning(
+            "run_evidence_sqlite_in_production",
+            environment=environment,
+            path=explicit_path,
+            message=(
+                "PHLO_RUN_EVIDENCE_DB_URL is not set and PHLO_RUN_EVIDENCE_SQLITE_PATH is "
+                "explicit: run evidence is stored in a local SQLite file, is not shared "
+                "between replicas and is NOT persisted if the path is not on a durable "
+                "volume. Incident and usage features need PHLO_RUN_EVIDENCE_DB_URL."
+            ),
         )
-    path = get_process_settings().get("PHLO_RUN_EVIDENCE_SQLITE_PATH", ".phlo/run-evidence.sqlite")
+        return SQLiteRunEvidenceStore(explicit_path)
+    path = settings.get("PHLO_RUN_EVIDENCE_SQLITE_PATH", ".phlo/run-evidence.sqlite")
     return SQLiteRunEvidenceStore(path)

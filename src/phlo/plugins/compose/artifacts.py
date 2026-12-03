@@ -70,6 +70,8 @@ def render_shared_gitignore(paths: list[str], existing: str = "") -> str:
         "compose.windows.yaml",
         "compose.linux.yaml",
         "compose.macos.yaml",
+        # Encrypted to the project's age recipients, so it is safe to commit.
+        "secrets.sops.env",
         *paths,
         *previous_paths,
     }
