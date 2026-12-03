@@ -278,3 +278,17 @@ def test_retention_deletes_only_expired_days(sink: ModuleType, tmp_path: Path) -
     assert (data / names["recent"]).exists()
     assert (data / names["today"]).exists()
     assert (data / "notes.txt").exists()
+
+
+def test_audit_listener_keeps_preview_guardrail_limits(tmp_path: Path) -> None:
+    config = {
+        "name": "p",
+        "trino": {
+            "audit_log": True,
+            "guardrails": {"preview": {"query_max_run_time": "60s"}},
+        },
+    }
+    _plan(tmp_path, "trino-preview", config).write()
+    template = (tmp_path / ".phlo" / "trino-preview" / "config.properties.template").read_text()
+    assert "query.max-run-time=60s" in template
+    assert "event-listener.config-files=" in template

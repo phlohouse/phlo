@@ -100,6 +100,29 @@ class ResourceGroup(BaseModel):
         return _memory_share(value)
 
 
+class PreviewLimits(BaseModel):
+    """Overrides for the read-only preview Trino behind Observatory's Query page and notebooks."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    query_max_run_time: str | None = Field(
+        default=None, description="Preview query.max-run-time (bundled default 20s)."
+    )
+    query_max_memory: str | None = Field(
+        default=None, description="Preview query.max-memory (Trino's default when unset)."
+    )
+
+    @field_validator("query_max_run_time")
+    @classmethod
+    def _run_time(cls, value: str | None) -> str | None:
+        return None if value is None else _duration(value)
+
+    @field_validator("query_max_memory")
+    @classmethod
+    def _memory(cls, value: str | None) -> str | None:
+        return None if value is None else _data_size(value)
+
+
 class Guardrails(BaseModel):
     """The validated ``trino.guardrails`` block."""
 
@@ -117,6 +140,10 @@ class Guardrails(BaseModel):
     resource_groups: dict[str, ResourceGroup] | None = Field(
         default=None,
         description="Resource groups named 'pipelines' and 'interactive'.",
+    )
+    preview: PreviewLimits | None = Field(
+        default=None,
+        description="Limits for the preview Trino; unset keys keep its bundled 20s run time.",
     )
     pipeline_users: list[str] = Field(
         default_factory=lambda: list(DEFAULT_PIPELINE_USERS),
@@ -292,6 +319,34 @@ def render_resource_groups(guardrails: Guardrails) -> dict[str, str]:
         RESOURCE_GROUPS_PROPERTIES: properties,
         RESOURCE_GROUPS_JSON: json.dumps(document, indent=2) + "\n",
     }
+
+
+PREVIEW_TEMPLATE = "trino-preview/config.properties.template"
+
+
+def render_preview_template(project_config: Mapping[str, Any]) -> str | None:
+    """Return the preview coordinator template with the ``preview`` overrides, else ``None``."""
+    guardrails = parse_guardrails(project_config)
+    if guardrails is None or guardrails.preview is None:
+        return None
+    limits = guardrails.preview
+    template = _bundled("preview/config.properties.template")
+    if limits.query_max_run_time:
+        template = re.sub(
+            r"^query\.max-run-time=.*$",
+            f"query.max-run-time={limits.query_max_run_time}",
+            template,
+            flags=re.MULTILINE,
+        )
+    if limits.query_max_memory:
+        template = template.rstrip("\n") + f"\nquery.max-memory={limits.query_max_memory}\n"
+    return template
+
+
+def generate_preview_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
+    """Preview service files from ``trino.guardrails.preview``; nothing when it is unset."""
+    template = render_preview_template(project_config)
+    return {} if template is None else {PREVIEW_TEMPLATE: template}
 
 
 def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:

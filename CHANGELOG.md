@@ -2,6 +2,7 @@
 
 ### Added
 - phlo-trino: add an opt-in query audit log: `trino.audit_log` in `phlo.yaml` records who ran which SQL on Trino and on the preview Trino (time, duration, rows, bytes, success or error) through Trino's HTTP event listener into `.phlo/audit/trino`, with optional `retention_days`; read it with `phlo audit queries --user --since --status --limit`. Off by default; a project without the key renders unchanged, and `phlo doctor --security` reports `trino.query_audit_log`
+- phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
 

@@ -219,7 +219,16 @@ The production readiness gate (`phlo services preflight --production`, also run 
 `phlo services start` in production) fails a stack without a verified OIDC/JWKS
 provider. An explicit `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`
 turns those checks into warnings: the stack starts, and HTTP access control is not
-verified. Run evidence in production needs `PHLO_RUN_EVIDENCE_DB_URL`; an explicit
+verified. If other readiness checks fail (workload identities, audit key, authorization backend,
+backend readiness adapters, TLS evidence), `phlo services start` in production refuses.
+`phlo services start --allow-unready-production` (or `PHLO_ALLOW_UNREADY_PRODUCTION=true`)
+starts anyway: every failed check is printed as a `WARNING:` naming what is missing and
+logged as `production_start_unready_allowed`. Production also refuses Compose override layers (`.phlo/overrides/compose.yaml` and
+the other layers), because the readiness checks inspect only the generated base.
+`phlo services start --allow-compose-layers` (or `PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true`
+in phlo.yaml `env:`, an env file or the process environment, which the other `phlo
+services` commands also read) uses the layers anyway and prints a warning that the
+checks do not see them. Run evidence in production needs `PHLO_RUN_EVIDENCE_DB_URL`; an explicit
 `PHLO_RUN_EVIDENCE_SQLITE_PATH` is accepted with a warning that evidence is kept in
 a local file.
 

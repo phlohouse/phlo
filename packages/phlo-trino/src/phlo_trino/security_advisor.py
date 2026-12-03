@@ -82,7 +82,15 @@ def _guardrails_check(context: AdvisorContext) -> AdvisorCheck:
             "Fix the trino.guardrails block in phlo.yaml, then run phlo services init.",
             source=_SOURCE,
         )
-    if configured is not None:
+    limited = configured is not None and any(
+        (
+            configured.query_max_run_time,
+            configured.query_max_memory,
+            configured.query_max_memory_per_node,
+            configured.resource_groups,
+        )
+    )
+    if limited:
         return ok(
             "trino.query_guardrails", "Trino query guardrails are configured.", source=_SOURCE
         )

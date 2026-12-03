@@ -708,8 +708,36 @@ def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
     return env.get("PHLO_ENVIRONMENT", "dev").strip().lower() or "dev"
 
 
-def _run_production_preflight(plan: StartPreflightPlan) -> None:
-    """Run the production readiness evaluator before any backend contact."""
+_ALLOW_UNREADY_PRODUCTION_ENV = "PHLO_ALLOW_UNREADY_PRODUCTION"
+
+
+def _apply_compose_layers_opt_out(flag: bool) -> None:
+    """Make ``--allow-compose-layers`` visible to every Compose call of this run."""
+    if flag:
+        from phlo.infrastructure.container_backend import ALLOW_COMPOSE_LAYERS_ENV
+
+        os.environ[ALLOW_COMPOSE_LAYERS_ENV] = "true"
+
+
+def _unready_production_allowed(plan: StartPreflightPlan, flag: bool) -> bool:
+    """Return whether the user explicitly chose to start production with failed checks."""
+    if flag:
+        return True
+    from phlo.security.production_preflight import load_effective_environment
+
+    value = load_effective_environment(plan.phlo_dir, plan.project_root).get(
+        _ALLOW_UNREADY_PRODUCTION_ENV, ""
+    )
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool = False) -> None:
+    """Run the production readiness evaluator before any backend contact.
+
+    A failed report refuses the start unless the user explicitly chose
+    ``--allow-unready-production`` (or ``PHLO_ALLOW_UNREADY_PRODUCTION=true``):
+    each failed check is then reported as a warning and the start proceeds.
+    """
     from phlo.security.production_preflight import (
         ProductionReadinessState,
         run_production_readiness,
@@ -726,14 +754,32 @@ def _run_production_preflight(plan: StartPreflightPlan) -> None:
 
     _render_report(report)
 
-    if not report.passed:
-        failed_ids = [
-            check.id.value
-            for check in report.checks
-            if check.state
-            in (ProductionReadinessState.FAILED, ProductionReadinessState.UNAVAILABLE)
-        ]
-        raise click.ClickException("production readiness failed; checks: " + ", ".join(failed_ids))
+    if report.passed:
+        return
+    failing = [
+        check
+        for check in report.checks
+        if check.state in (ProductionReadinessState.FAILED, ProductionReadinessState.UNAVAILABLE)
+    ]
+    failed_ids = [check.id.value for check in failing]
+    if not _unready_production_allowed(plan, allow_unready):
+        raise click.ClickException(
+            "production readiness failed; checks: "
+            + ", ".join(failed_ids)
+            + ". Pass --allow-unready-production to start anyway."
+        )
+    logger.warning(
+        "production_start_unready_allowed",
+        project_name=plan.project_name,
+        failed_checks=failed_ids,
+    )
+    click.echo(
+        "WARNING: starting production although the readiness checks failed "
+        "(--allow-unready-production). Missing or unverified:",
+        err=True,
+    )
+    for check in failing:
+        click.echo(f"WARNING: {check.id.value}: {check.message}", err=True)
 
 
 @click.command("start", help="Start Phlo infrastructure services.")
@@ -774,6 +820,23 @@ def _run_production_preflight(plan: StartPreflightPlan) -> None:
     is_flag=True,
     help="Set up and start a loopback-only local Observatory, then wait for dashboard readiness.",
 )
+@click.option(
+    "--allow-unready-production",
+    is_flag=True,
+    help=(
+        "In production, start even though the readiness checks fail: each failed check is "
+        "reported as a warning (also PHLO_ALLOW_UNREADY_PRODUCTION=true)."
+    ),
+)
+@click.option(
+    "--allow-compose-layers",
+    is_flag=True,
+    help=(
+        "In production, use Compose override layers (overrides/compose.yaml) instead of "
+        "refusing them; warns that readiness checks do not see them "
+        "(also PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true)."
+    ),
+)
 @require_mutation_authorization("services.start")
 def start_cmd(
     detach: bool,
@@ -783,6 +846,8 @@ def start_cmd(
     native: bool,
     backend_name: str | None,
     observatory_dev: bool = False,
+    allow_unready_production: bool = False,
+    allow_compose_layers: bool = False,
 ):
     """Start Phlo infrastructure services.
 
@@ -794,6 +859,8 @@ def start_cmd(
         phlo services start --native
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start
+
+    _apply_compose_layers_opt_out(allow_compose_layers)
 
     # A previous observation is not evidence about this startup attempt.
     (Path.cwd() / ".phlo" / "observatory-ready.json").unlink(missing_ok=True)
@@ -900,6 +967,7 @@ def start_cmd(
         docker_service_names,
         environment,
         build,
+        allow_unready_production,
     )
 
     def _stop_docker_services(service_names: set[str]) -> None:
@@ -1080,6 +1148,7 @@ def _preflight_start_plan(
     docker_service_names: list[str],
     environment: str,
     build: bool,
+    allow_unready_production: bool = False,
 ) -> None:
     if not skip_docker_compose:
         preflight_plan = build_start_preflight_plan(
@@ -1093,7 +1162,7 @@ def _preflight_start_plan(
             environment=environment,
         )
         if environment == "production":
-            _run_production_preflight(preflight_plan)
+            _run_production_preflight(preflight_plan, allow_unready=allow_unready_production)
         require_container_backend(backend_name)
         _preflight_requested_host_ports(
             plan=preflight_plan,

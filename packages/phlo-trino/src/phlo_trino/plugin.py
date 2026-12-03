@@ -40,7 +40,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo_trino.guardrails import generate_service_files
+from phlo_trino.guardrails import generate_preview_files, generate_service_files
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
     generate_sink_files,
@@ -69,8 +69,8 @@ def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
 
 
 def _preview_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
-    """Preview files for the opt-in query audit listener; none without it."""
-    return with_audit_preview(project_config, {})
+    """Preview guardrail files with the opt-in query audit listener layered over them."""
+    return with_audit_preview(project_config, generate_preview_files(project_config))
 
 
 TrinoServicePlugin = service_plugin_class(
