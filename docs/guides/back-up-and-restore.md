@@ -46,6 +46,42 @@ To restore a copied set, pass its path instead of the id:
 phlo restore /path/to/<backup-id> --confirm <backup-id>
 ```
 
+## Send sets to an S3 bucket
+
+Off by default. To keep an encrypted, immutable copy off this machine, add one block to `phlo.yaml`:
+
+```yaml
+backup:
+  remote:
+    endpoint: https://s3.eu-west-1.amazonaws.com   # no default; MinIO is host:port
+    bucket: my-lakehouse-backups
+    encryption: sse-s3                  # or {mode: sse-kms, key_id: <key>}
+    object_lock: {mode: governance, days: 30}
+```
+
+Put the credentials in `.phlo/secrets/.env` (or the environment), never in `phlo.yaml`:
+
+```bash
+BACKUP_REMOTE_ACCESS_KEY=...
+BACKUP_REMOTE_SECRET_KEY=...
+```
+
+Now `phlo backup create` uploads each finished set as well. Then:
+
+```bash
+phlo backup list --remote                       # sets in the bucket
+phlo backup verify <backup-id> --remote         # downloads it if needed, then checks every digest
+phlo restore <backup-id> --remote --confirm <backup-id>
+phlo backup push <backup-id>                    # retry an upload that failed
+```
+
+Things to know:
+
+- Object lock can only be enabled when a bucket is created. If `bucket` already exists without it, Phlo warns and uploads without retention; create a new bucket with object lock enabled and point `bucket` at it. Governance retention can be bypassed by an account with the right permission; compliance cannot, even by the root user.
+- Pointing the endpoint at this project's own MinIO is allowed, but the backup then shares the machine with the data it protects. Phlo warns.
+- Phlo does not delete remote sets. After the retention period you can remove old ones yourself.
+- `phlo doctor --security` reports whether a remote, encryption and object lock are configured.
+
 ## If a restore fails
 
 The services stay stopped and the error names the step that failed. Fix the cause, for example free disk space, and run the same restore command again. Each run replaces everything from the backup, so a repeated run is safe.

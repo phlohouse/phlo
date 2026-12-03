@@ -420,3 +420,29 @@ def test_plaintext_secrets_message_does_not_claim_a_file_mode(tmp_path: Path) ->
 
     assert "0600" not in results["secrets.plaintext_at_rest"].message
     assert results["secrets.file_permissions"].details == {"mode": "0640"}
+
+
+def test_backup_remote_check_info_when_off_ok_when_on(tmp_path: Path) -> None:
+    _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})
+    assert (
+        _by_id(advisor.run_advisor(tmp_path))["backup.remote_hardening"].state is AdvisorState.INFO
+    )
+
+    remote = {"endpoint": "https://s3.example.com", "bucket": "b"}
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={"backup": {"remote": remote}},
+    )
+    assert (
+        _by_id(advisor.run_advisor(tmp_path))["backup.remote_hardening"].state is AdvisorState.INFO
+    )
+
+    hardened = {**remote, "encryption": "sse-s3", "object_lock": {"mode": "governance", "days": 7}}
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={"backup": {"remote": hardened}},
+    )
+    check = _by_id(advisor.run_advisor(tmp_path))["backup.remote_hardening"]
+    assert check.state is AdvisorState.OK

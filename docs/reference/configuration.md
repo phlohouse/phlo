@@ -28,12 +28,32 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `services` | `dict[str, ServiceOverride]` | `{}` | Per-service overrides. |
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
 | `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
+| `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
 
 ### NotebooksConfig
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `kernel_network` | `Literal["sealed", "lakehouse", "open"]` | `"sealed"` | Network access for notebook kernel code: none, the stack's own services, or normal container access. See [Use notebooks](../guides/use-notebooks.md#choose-what-kernels-can-reach). |
+
+### BackupConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `remote` | `BackupRemoteConfig \| None` | `None` | Optional S3-compatible destination. Off by default. See [Back up and restore](../guides/back-up-and-restore.md#send-sets-to-an-s3-bucket). |
+
+### BackupRemoteConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `endpoint` | `str` | required | `https://host[:port]`, `http://host[:port]` or `host[:port]` (TLS). There is no default endpoint. |
+| `bucket` | `str` | required | Bucket for backup sets. Created when missing. |
+| `region` | `str \| None` | `None` | Region for bucket creation and signing. |
+| `prefix` | `str` | `phlo-backups` | Key prefix; a set is stored under `<prefix>/<backup id>/`. |
+| `encryption` | `{mode, key_id} \| "sse-s3" \| None` | `None` | Server-side encryption on every object: `sse-s3`, or `sse-kms` with a `key_id` (needs an https endpoint). |
+| `object_lock` | `{mode, days} \| None` | `None` | Retention on every object and, for a bucket Phlo creates, its default retention: `mode` is `governance` (default) or `compliance`, `days` is 1 to 36500. |
+
+Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and `BACKUP_REMOTE_SECRET_KEY` (or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`) in the environment or `.phlo/secrets/.env`, or point `BACKUP_REMOTE_ACCESS_KEY_FILE` and `BACKUP_REMOTE_SECRET_KEY_FILE` at files that hold them.
 
 ### InfrastructureConfig
 
