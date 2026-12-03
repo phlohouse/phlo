@@ -90,6 +90,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.backup:restore_cmd",
         "Restore a backup into this project's stack, replacing its current data.",
     ),
+    "secrets": (
+        "phlo.cli.commands.secrets:secrets_group",
+        "Read and change the project's secrets, encrypted with SOPS and age.",
+    ),
     "schema-migrate": (
         "phlo.cli.commands.schema_migrate:schema_migrate_group",
         "Schema migration between quality schemas and storage tables.",
@@ -487,7 +491,15 @@ def _create_project_structure(project_dir: Path, project_name: str, template: st
 
 def main():
     """Main entry point for CLI."""
-    cli()
+    from phlo.config.project_secrets import ProjectSecretsError
+
+    try:
+        cli()
+    except ProjectSecretsError as exc:
+        # Raised below a command (for example while Compose is prepared) when
+        # the project's secrets cannot be read; say why instead of a traceback.
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

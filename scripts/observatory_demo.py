@@ -228,7 +228,7 @@ def prepare(config: golden.RunConfig, binary: Path, digest: str) -> tuple[str, s
         },
         viewer: {"subject": "demo-viewer", "groups": ["viewer"], "claims": {"scopes": []}},
     }
-    path = golden.env_secrets_path(root / ".phlo")
+    path = golden.settings_env_path(root / ".phlo")
     lines = [
         line
         for line in path.read_text().splitlines()

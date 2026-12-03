@@ -80,7 +80,7 @@ capabilities:
     table_store: iceberg
     query_engine: trino
 #
-# Secrets belong in .phlo/secrets/.env (not committed).
+# Secrets belong in the project's secrets: set them with `phlo secrets set NAME`.
 """
 
 
@@ -1085,7 +1085,12 @@ def _existing_dev_source(phlo_dir: Path) -> str | None:
 def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     """Regenerate docker-compose.yml based on current config."""
     from phlo.cli.infrastructure.selection import select_services_to_install
-    from phlo.cli.infrastructure.utils import parse_env_file
+    from phlo.config.project_secrets import (
+        parse_dotenv,
+        read_project_secrets,
+        secrets_form,
+        write_project_secrets,
+    )
     from phlo.infrastructure.container_backend import project_container_host_identity
     from phlo.plugins.compose.generator import ComposeGenerator
 
@@ -1122,7 +1127,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         # observer in the stack, Dagster containers send it their events.
         env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
     env_local_file = env_secrets_path(phlo_dir)
-    existing_env_local = parse_env_file(env_local_file)
+    existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
 
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
@@ -1163,8 +1168,14 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(env_content, encoding="utf-8")
     click.echo(f"Updated: {env_file}")
-    write_sensitive_file(env_local_file, env_local_content)
-    click.echo(f"Updated: {env_local_file}")
+    if secrets_form(phlo_dir) == "encrypted":
+        written = write_project_secrets(
+            phlo_dir, parse_dotenv(env_local_content, strip_quotes=False)
+        )
+        click.echo(f"Updated: {written}")
+    else:
+        write_sensitive_file(env_local_file, env_local_content)
+        click.echo(f"Updated: {env_local_file}")
 
     grant_dev_access(phlo_dir, services_to_install, config.get("environments") or {})
 

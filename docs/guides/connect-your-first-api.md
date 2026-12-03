@@ -54,11 +54,14 @@ Configure pagination and record selection in the dlt REST API source when the re
 
 ## 3. Add authentication without committing it
 
-Store credentials in `.phlo/secrets/.env`, which is ignored by Git:
+Store the token in the project's secrets, which Git ignores (or which are encrypted, if you ran `phlo secrets encrypt`). `phlo secrets set` prompts for it without echoing:
 
-```dotenv
-ACCOUNTS_API_TOKEN=replace-me
+```bash
+phlo secrets set ACCOUNTS_API_TOKEN
+phlo services start
 ```
+
+Services that run project code, such as Dagster, receive it in their environment.
 
 Read the token at runtime and add the header to the generated client:
 

@@ -6,6 +6,9 @@
     "f'{env_prefix}_DSN'",
     "f'{env_prefix}_URL'"
   ],
+  "src/phlo/infrastructure/container_backend.py": [
+    "name"
+  ],
   "src/phlo/telemetry.py": [
     "name"
   ],
