@@ -32,6 +32,7 @@ from phlo.capabilities import (
     resolve_runtime_ref,
     routing_from_context,
 )
+from phlo.config.tls import ca_file, tls_enabled
 from phlo.logging import get_logger
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
@@ -75,6 +76,8 @@ class DbtRuntimeConfig:
     http_scheme: str = "http"
     method: str = "none"
     password: str = ""
+    # CA bundle dbt-trino verifies an https Trino against (internal TLS).
+    cert: str = ""
 
     def to_profile_payload(self) -> dict[str, Any]:
         """Return the config in dbt `profiles.yml` shape.
@@ -107,6 +110,7 @@ class DbtRuntimeConfig:
             "schema": self.schema,
             "http_scheme": self.http_scheme,
             "threads": self.threads,
+            **({"cert": self.cert} if self.cert else {}),
         }
 
     def _clickhouse_output(self) -> dict[str, Any]:
@@ -203,6 +207,12 @@ def resolve_dbt_runtime_config(
             ):
                 catalog = query_engine.provider.provision_ref_query_catalog(ref)
 
+    # Internal TLS: the stack's Trino serves HTTPS, verified against the stack CA.
+    # An explicit DBT_QUERY_HTTP_SCHEME other than the default http wins.
+    http_scheme = settings.dbt_query_http_scheme
+    cert = ""
+    if tls_enabled() and settings.dbt_query_engine_type == "trino" and http_scheme == "http":
+        http_scheme, cert = "https", ca_file() or ""
     return DbtRuntimeConfig(
         profile_name=resolve_dbt_profile_name(project_dir or settings.dbt_project_path),
         target_name=target_name,
@@ -214,8 +224,9 @@ def resolve_dbt_runtime_config(
         catalog=catalog,
         schema=schema,
         threads=settings.dbt_query_threads,
-        http_scheme=settings.dbt_query_http_scheme,
+        http_scheme=http_scheme,
         method=settings.dbt_query_auth_method,
+        cert=cert,
     )
 
 

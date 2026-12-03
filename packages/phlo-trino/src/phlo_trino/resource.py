@@ -47,6 +47,7 @@ from phlo.capabilities import (
     RuntimeContext,
     resolve_runtime_ref,
 )
+from phlo.config.tls import http_scheme
 from phlo.logging import get_logger
 from phlo.references import LogicalRelation, quote_identifier
 from phlo_trino._errors import iter_exception_chain
@@ -329,11 +330,12 @@ class TrinoResource:
 
     def _dynamic_catalog_properties(self, ref: str) -> dict[str, str]:
         """Return the direct Nessie catalog properties for one exact reference."""
-        s3_endpoint = os.environ.get("S3_ENDPOINT", "http://minio:9000")
+        scheme = http_scheme()
+        s3_endpoint = os.environ.get("S3_ENDPOINT", f"{scheme}://minio:9000")
         s3_region = os.environ.get("AWS_REGION", "us-east-1")
         return {
             "iceberg.catalog.type": "nessie",
-            "iceberg.nessie-catalog.uri": "http://nessie:19120/api/v2",
+            "iceberg.nessie-catalog.uri": f"{scheme}://nessie:19120/api/v2",
             "iceberg.nessie-catalog.ref": ref,
             "iceberg.nessie-catalog.default-warehouse-dir": "s3://lake/warehouse",
             "fs.native-s3.enabled": "true",
@@ -365,6 +367,7 @@ class TrinoResource:
             user=self.user,
             catalog="system",
             schema="runtime",
+            **get_trino_settings().trino_connect_args(),
         )
         try:
             with bootstrap.cursor() as cursor:
@@ -415,6 +418,7 @@ class TrinoResource:
             user=self.user,
             catalog="system",
             schema="runtime",
+            **get_trino_settings().trino_connect_args(),
         )
         try:
             with bootstrap.cursor() as cursor:
@@ -434,6 +438,7 @@ class TrinoResource:
             user=self.user,
             catalog=self._resolved_catalog(),
             schema=schema,
+            **get_trino_settings().trino_connect_args(),
         )
         return _GovernedConnection(
             connection, ref=self._resolved_ref(), catalog=self._resolved_catalog(), schema=schema
