@@ -148,3 +148,41 @@ def test_health_fails_cleanly_when_service_type_cannot_be_resolved():
     assert "does not declare service_type metadata" not in result.output
     assert "Error: OpenMetadata service type is not configured" in result.output
     assert "Run: phlo openmetadata health" in result.output
+
+
+def _health_settings() -> Mock:
+    return Mock(
+        openmetadata_database=Mock(return_value="iceberg"),
+        openmetadata_database_service_type=Mock(return_value="Trino"),
+        openmetadata_uri=Mock(return_value="http://openmetadata:8585/api"),
+        openmetadata_username="admin",
+        admin_password=Mock(return_value="Phlo1!generated"),
+        openmetadata_verify_ssl=False,
+        openmetadata_service_name="phlo",
+    )
+
+
+def test_health_signs_in_with_the_generated_admin_password():
+    """Health uses the generated password and reports a reachable server."""
+    client = Mock(health_check=Mock(return_value=True))
+    with (
+        patch("phlo_openmetadata.cli_openmetadata.get_settings", return_value=_health_settings()),
+        patch("phlo_openmetadata.cli_openmetadata.OpenMetadataClient", return_value=client) as cls,
+    ):
+        result = CliRunner().invoke(openmetadata, ["health"])
+
+    assert result.exit_code == 0
+    assert "OpenMetadata is reachable" in result.output
+    assert cls.call_args.kwargs["password"] == "Phlo1!generated"
+
+
+def test_health_exits_1_when_the_server_is_unreachable():
+    client = Mock(health_check=Mock(return_value=False))
+    with (
+        patch("phlo_openmetadata.cli_openmetadata.get_settings", return_value=_health_settings()),
+        patch("phlo_openmetadata.cli_openmetadata.OpenMetadataClient", return_value=client),
+    ):
+        result = CliRunner().invoke(openmetadata, ["health"])
+
+    assert result.exit_code == 1
+    assert "not reachable" in result.output
