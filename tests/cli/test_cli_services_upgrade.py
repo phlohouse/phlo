@@ -555,6 +555,7 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
         "image": image,
         "entrypoint": wrap_entrypoint(["/opt/run-java.sh"]),
         "command": [],
+        "healthcheck": {"test": ["CMD", "true"]},
     }
     candidate = {"services": {"nessie": deepcopy(desired)}}
     upgrade_module._retain_storage({"services": {"nessie": {"image": image}}}, candidate)
@@ -575,3 +576,10 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
         {"services": {"nessie": {"image": image, "entrypoint": stale}}}, candidate
     )
     assert candidate["services"]["nessie"]["entrypoint"] == desired["entrypoint"]
+
+    # Re-planning an applied upgrade renders byte-identical output.
+    first = {"services": {"nessie": deepcopy(desired)}}
+    upgrade_module._retain_storage({"services": {"nessie": {"image": image}}}, first)
+    second = {"services": {"nessie": deepcopy(desired)}}
+    upgrade_module._retain_storage(deepcopy(first), second)
+    assert yaml.safe_dump(first, sort_keys=False) == yaml.safe_dump(second, sort_keys=False)

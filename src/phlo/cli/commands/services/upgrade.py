@@ -330,14 +330,15 @@ def _retain_storage(old: dict, candidate: dict) -> tuple[str, ...]:
         # the MinIO image migration's preserved layout/ownership decisions.
         target = wrapped_entrypoint_target(desired.get("entrypoint"))
         for key in ("volumes", "command", "entrypoint", "user"):
-            if key in current:
+            if key == "entrypoint" and target is not None:
+                # The retained entrypoint still runs behind the credential
+                # loader, or the service starts without its secret_env values.
+                # Assigning in place keeps the rendered key order stable.
+                desired[key] = wrap_entrypoint(current.get(key, target))
+            elif key in current:
                 desired[key] = current[key]
             else:
                 desired.pop(key, None)
-        if target is not None:
-            # The retained entrypoint still runs behind the credential loader,
-            # or the service would start without its secret_env variables.
-            desired["entrypoint"] = wrap_entrypoint(current.get("entrypoint", target))
     return tuple(migrations)
 
 
