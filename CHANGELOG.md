@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
 
 ## [phlo 0.17.0 + 38 packages] - 2026-09-22

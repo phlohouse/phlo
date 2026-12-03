@@ -409,6 +409,27 @@ Rejected for production. A production claim made without required policy or audi
 
 Rejected. Logs qualify only when they are durable, attributable, complete for the required event class, and verifiably delivered.
 
+## Amendment 2026-12-03: explicit opt-outs are honoured
+
+Phlo is a framework and does not make the operator's decision. Production
+defaults stay: an unset `PHLO_AUTHORIZATION_MODE` resolves to `required` when
+`PHLO_ENVIRONMENT` is `prod`, `production`, `staging` or `regulated`. The
+hard startup failure for an explicit `optional` in those environments is
+removed. An explicit `optional` (environment variable or phlo.yaml
+`api.authorization.mode`) is honoured and logs the structured warning
+`production_authorization_opted_out` once per process, from the one shared
+predicate (`requires_http_authorization`), so phlo-api and the Dagster
+webserver, operations and incident sensor behave the same way. An explicit
+`PHLO_AUTH_DEV_MODE` is likewise honoured in production or regulated mode
+with the warning `auth_dev_mode_in_protected_environment`, and the Compose
+generator warns instead of refusing a development identity on a production
+profile or published beyond loopback.
+
+Regulated mode (`PHLO_REGULATED`) is a separate opt-in and keeps enforcing
+authorization whatever the authorization mode says; the startup log says so.
+The readiness report of `phlo services preflight --production` is unchanged:
+it still reports these choices as failed checks.
+
 ## Related
 
 - ADR 0041: Capability Primitives and Orchestrator Adapters

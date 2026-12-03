@@ -80,12 +80,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_authorization_mode: str | None = Field(
         None,
         validation_alias="PHLO_AUTHORIZATION_MODE",
-        description="HTTP authorization mode override. Consumers preserve production fail-closed validation.",
+        description="HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning.",
     )
     phlo_auth_dev_mode: bool | None = Field(
         None,
         validation_alias="PHLO_AUTH_DEV_MODE",
-        description="Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; blocked in production and regulated mode.",
+        description="Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode.",
     )
     phlo_auth_static_enabled: bool = Field(
         False,

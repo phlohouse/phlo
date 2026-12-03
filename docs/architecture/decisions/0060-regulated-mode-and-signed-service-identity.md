@@ -40,7 +40,9 @@ caller could spoof.
    compiled backend RBAC (Trino, PostgreSQL, MinIO, Nessie), ingress-gated and
    write-restricted (Hasura, PostgREST, Superset), inherited protection, or blocked
    (pgweb, direct OpenMetadata). In regulated mode, blocked services cannot be
-   selected and write-restricted services are read-only unless `phlo.yaml` opts in.
+   selected unless `phlo.yaml` sets `surfaces.<service>.allow: true` (a warning and
+   an audit event record the choice), and write-restricted services are read-only
+   unless `phlo.yaml` opts in.
 3. **Three principal types.** `user` (a human through IdP, proxy or JWT),
    `service` (`service:<name>`) and `platform` (for example
    `platform:dagster-daemon`, for scheduled and sensor runs with no human request).

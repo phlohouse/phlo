@@ -46,6 +46,7 @@ def test_missing_authentication_warns_when_ports_are_exposed() -> None:
 
 def test_configured_authentication_and_https_are_ok() -> None:
     checks = _states({"TRINO_AUTH_TYPE": "OAUTH2", "TRINO_HTTPS_ENABLED": "true"})
+    checks.pop("trino.query_guardrails")
 
     assert {c.state for c in checks.values()} == {AdvisorState.OK}
 
@@ -61,3 +62,29 @@ def test_provider_exposes_the_advisor_capability() -> None:
 
     assert spec.name == "trino"
     assert isinstance(spec.provider, TrinoSecurityAdvisor)
+
+
+def _guardrails(project):
+    context = _context({"trino"})
+    context = AdvisorContext(**{**context.__dict__, "project": project})
+    return {c.id: c for c in TrinoSecurityAdvisor().advise(context)}["trino.query_guardrails"]
+
+
+def test_missing_query_guardrails_is_info_pointing_at_the_key() -> None:
+    check = _guardrails({})
+
+    assert check.state is AdvisorState.INFO
+    assert "trino.guardrails" in (check.fix or "")
+
+
+def test_configured_query_guardrails_are_ok() -> None:
+    assert _guardrails({"trino": {"guardrails": {"query_max_run_time": "30m"}}}).state is (
+        AdvisorState.OK
+    )
+
+
+def test_invalid_query_guardrails_warn() -> None:
+    check = _guardrails({"trino": {"guardrails": {"query_max_run_time": "soon"}}})
+
+    assert check.state is AdvisorState.WARN
+    assert "query_max_run_time" in check.message

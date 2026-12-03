@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
@@ -57,6 +57,15 @@ class ServicePlugin(Plugin, ABC):
         Core checks format only. Providers override this hook for native schemas
         and raise ValueError with field-level diagnostics that do not echo values.
         """
+
+    def generate_service_files(self, project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
+        """Return files this provider renders from phlo.yaml, keyed by destination.
+
+        A value replaces (or adds) that generated file; ``None`` removes a stale one.
+        Return an empty mapping when phlo.yaml asks for nothing, so default output is
+        the bundled files. Raise ValueError naming the phlo.yaml key for invalid input.
+        """
+        return {}
 
     def get_dependencies(self) -> list[str]:
         """Return list of service names this depends on."""
@@ -109,6 +118,7 @@ def service_plugin_class(
     service_definition_file: str = "service.yaml",
     service_definition_package: str | None = None,
     file_validator: Callable[[str, str], None] | None = None,
+    file_generator: Callable[[Mapping[str, Any]], Mapping[str, str | None]] | None = None,
 ) -> type[PackageYamlServicePlugin]:
     """Create a YAML-backed service plugin class from static metadata."""
     frame = inspect.currentframe()
@@ -135,6 +145,14 @@ def service_plugin_class(
             """Apply the provider's native file validator when declared."""
             if file_validator is not None:
                 file_validator(destination, content)
+
+        def generate_service_files(
+            self, project_config: Mapping[str, Any]
+        ) -> Mapping[str, str | None]:
+            """Render provider files from phlo.yaml when a generator is declared."""
+            if file_generator is None:
+                return {}
+            return file_generator(project_config)
 
     DeclarativeYamlServicePlugin.__name__ = class_name
     DeclarativeYamlServicePlugin.__qualname__ = class_name

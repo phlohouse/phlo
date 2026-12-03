@@ -29,7 +29,7 @@
           "alias": "PHLO_AUTH_DEV_MODE",
           "annotation": "bool | None",
           "default": null,
-          "description": "Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; blocked in production and regulated mode.",
+          "description": "Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode.",
           "environment_names": [
             "PHLO_AUTH_DEV_MODE"
           ],
@@ -304,7 +304,7 @@
           "alias": "PHLO_AUTHORIZATION_MODE",
           "annotation": "str | None",
           "default": null,
-          "description": "HTTP authorization mode override. Consumers preserve production fail-closed validation.",
+          "description": "HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning.",
           "environment_names": [
             "PHLO_AUTHORIZATION_MODE"
           ],
