@@ -80,10 +80,6 @@
   "src/phlo/logging.py": [
     "PHLO_PROJECT_PATH"
   ],
-  "src/phlo/operations/runtime.py": [
-    "PHLO_DEPLOYMENT_ID",
-    "PHLO_PROJECT_NAME"
-  ],
   "src/phlo/plugins/observatory_settings.py": [
     "PHLO_V1_ENVIRONMENTS"
   ],

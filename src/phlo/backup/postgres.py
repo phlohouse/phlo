@@ -1,0 +1,184 @@
+"""Logical PostgreSQL backup and restore of every database in the stack.
+
+Dumps run with the server's own client tools inside the running ``postgres``
+container: roles and their password hashes (``pg_dumpall --globals-only``)
+plus one custom-format ``pg_dump`` per database. That includes the Nessie
+catalogue, Dagster run storage, the API's state and any database a plugin
+created. Restore drops and recreates each database from its dump, so it does
+not depend on any Phlo schema version.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
+
+GLOBALS_FILE = "globals.sql"
+_MAINTENANCE_DB = "template1"
+_SKIP_DATABASES = frozenset({"template0", "template1"})
+_CREATE_ROLE = re.compile(r'^CREATE ROLE ("(?:[^"]|"")+"|[A-Za-z_][A-Za-z0-9_$]*);$')
+
+_ROW_COUNT_SQL = r"""
+SELECT format(
+  'SELECT %L, count(*) FROM %I.%I',
+  schemaname || '.' || tablename, schemaname, tablename
+)
+FROM pg_tables
+WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+ORDER BY schemaname, tablename
+\gexec
+"""
+
+Progress = Callable[[str], None]
+
+
+def superuser(stack: ComposeStack) -> str:
+    """Return the bootstrap superuser Compose resolved for the postgres service."""
+    service = stack.model().services.get(POSTGRES_SERVICE)
+    if service is None:
+        raise RuntimeError("the project's Compose files define no postgres service")
+    return service.environment.get("POSTGRES_USER") or "postgres"
+
+
+def _psql(stack: ComposeStack, database: str, sql: str, *, tuples: bool = True) -> str:
+    args = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", superuser(stack), "-d", database]
+    if tuples:
+        args += ["-A", "-t", "-F", "\t"]
+    return stack.exec(POSTGRES_SERVICE, args, stdin=sql.encode()).decode()
+
+
+def list_databases(stack: ComposeStack) -> list[str]:
+    """Return every non-template database, sorted."""
+    output = _psql(
+        stack,
+        _MAINTENANCE_DB,
+        "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate "
+        "ORDER BY datname;",
+    )
+    return [name for name in output.splitlines() if name and name not in _SKIP_DATABASES]
+
+
+def row_counts(stack: ComposeStack, database: str) -> dict[str, int]:
+    """Return the exact row count of every user table in ``database``."""
+    output = _psql(stack, database, _ROW_COUNT_SQL)
+    counts: dict[str, int] = {}
+    for line in output.splitlines():
+        if "\t" in line:
+            table, count = line.rsplit("\t", 1)
+            counts[table] = int(count)
+    return dict(sorted(counts.items()))
+
+
+def server_version(stack: ComposeStack) -> str:
+    """Return the server's ``server_version`` setting."""
+    return _psql(stack, _MAINTENANCE_DB, "SHOW server_version;").strip()
+
+
+def dump(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, Any]:
+    """Dump roles and every database into ``destination``; return the evidence."""
+    destination.mkdir(parents=True, exist_ok=True)
+    user = superuser(stack)
+    with (destination / GLOBALS_FILE).open("wb") as handle:
+        stack.exec(
+            POSTGRES_SERVICE,
+            ["pg_dumpall", "-U", user, "--globals-only", "--no-tablespaces"],
+            stdout=handle,
+        )
+    databases: dict[str, dict[str, Any]] = {}
+    for database in list_databases(stack):
+        progress(f"Dumping database {database}")
+        with (destination / f"{database}.dump").open("wb") as handle:
+            stack.exec(
+                POSTGRES_SERVICE,
+                ["pg_dump", "-U", user, "-Fc", "--create", "-d", database],
+                stdout=handle,
+            )
+        databases[database] = {"file": f"{database}.dump", "rows": row_counts(stack, database)}
+    return {
+        "server_version": server_version(stack),
+        "superuser": user,
+        "globals": GLOBALS_FILE,
+        "databases": databases,
+    }
+
+
+def _idempotent_globals(sql: str, bootstrap: str) -> str:
+    """Make role creation repeatable; ALTER ROLE lines then set exact attributes.
+
+    The bootstrap superuser already exists in every Postgres container, and a
+    restore into a non-empty server meets roles that setup jobs created, so a
+    plain ``CREATE ROLE`` would abort the replay.
+    """
+    lines = []
+    for line in sql.splitlines():
+        match = _CREATE_ROLE.match(line.strip())
+        if match:
+            role = match.group(1)
+            if role.strip('"') == bootstrap:
+                continue
+            line = (
+                "DO $phlo$ BEGIN CREATE ROLE "
+                + role
+                + "; EXCEPTION WHEN duplicate_object THEN NULL; END $phlo$;"
+            )
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def restore(
+    stack: ComposeStack,
+    source: Path,
+    evidence: dict[str, Any],
+    progress: Progress,
+) -> dict[str, Any]:
+    """Make the server hold exactly the backed-up roles' state and databases."""
+    user = superuser(stack)
+    globals_sql = (source / GLOBALS_FILE).read_text(encoding="utf-8")
+    progress("Restoring roles")
+    _psql(stack, _MAINTENANCE_DB, _idempotent_globals(globals_sql, user), tuples=False)
+
+    wanted = dict(evidence.get("databases") or {})
+    for database in list_databases(stack):
+        progress(f"Dropping database {database}")
+        _psql(
+            stack,
+            _MAINTENANCE_DB,
+            f"DROP DATABASE IF EXISTS {_quote_ident(database)} WITH (FORCE);",
+            tuples=False,
+        )
+    restored: dict[str, dict[str, int]] = {}
+    for database, record in sorted(wanted.items()):
+        progress(f"Restoring database {database}")
+        dump_path = source / str(record["file"])
+        with dump_path.open("rb") as handle:
+            stack.exec(
+                POSTGRES_SERVICE,
+                ["pg_restore", "-U", user, "--create", "--exit-on-error", "-d", _MAINTENANCE_DB],
+                stdin=handle,
+            )
+        restored[database] = row_counts(stack, database)
+    return {"databases": restored}
+
+
+def reconcile(evidence: dict[str, Any], restored: dict[str, Any]) -> list[str]:
+    """Compare per-table row counts; return human-readable mismatches."""
+    problems: list[str] = []
+    expected = dict(evidence.get("databases") or {})
+    actual = dict(restored.get("databases") or {})
+    for database, record in sorted(expected.items()):
+        if database not in actual:
+            problems.append(f"database {database} was not restored")
+            continue
+        if dict(record.get("rows") or {}) != actual[database]:
+            problems.append(f"database {database} row counts differ from the backup")
+    for database in sorted(set(actual) - set(expected)):
+        problems.append(f"database {database} exists but is not in the backup")
+    return problems

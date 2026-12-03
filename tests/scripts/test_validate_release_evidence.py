@@ -77,9 +77,7 @@ def test_alpha_evidence_cannot_qualify_a_production_release() -> None:
     bundle = _completed_bundle()
     bundle["qualification"] = "artifact"
     bundle["demonstrations"] = [
-        entry
-        for entry in bundle["demonstrations"]
-        if entry["id"] not in {"production_preflight", "supported_upgrade", "upgrade_recovery"}
+        entry for entry in bundle["demonstrations"] if entry["id"] != "production_preflight"
     ]
     release_evidence.finalize_bundle(bundle)
     assert release_evidence.validate_bundle(bundle, bom) is bundle

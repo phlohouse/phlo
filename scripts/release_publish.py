@@ -8,7 +8,8 @@ step checks what is already public first:
 * the ``v<version>`` tag is created only when missing, and must name the
   release commit;
 * a PyPI file that already exists is skipped when its SHA-256 matches and
-  stops the release when it differs;
+  stops the release when it differs; a new upload carries a PEP 740
+  attestation signed by this workflow, checked before and after upload;
 * an image tag that already exists must resolve to the tested digest;
 * a GitHub release asset that already exists must carry the same digest.
 
@@ -22,6 +23,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -35,6 +37,11 @@ SIGNING_IDENTITY = (
     "https://github.com/phlohouse/phlo/.github/workflows/release-promotion.yml@refs/heads/main"
 )
 SIGNING_ISSUER = "https://token.actions.githubusercontent.com"
+REPOSITORY_URL = f"https://github.com/{github.REPOSITORY}"
+# Signs PEP 740 attestations with the workflow's ambient OIDC identity, as
+# ``<file>.publish.attestation``. uv uploads an attestation only when it is
+# among the files it is given, so both are passed explicitly.
+PYPI_ATTESTATIONS = ["uvx", "--from", "pypi-attestations==0.0.31", "pypi-attestations"]
 PYPI_SIMPLE = "https://pypi.org/simple/"
 TOKEN_VARIABLES = (
     "UV_PUBLISH_TOKEN",
@@ -105,6 +112,7 @@ class Release:
             raise PublishError("refusing to publish a rehearsal BOM")
         self.bom = bom_module.load_bom(candidate / "bom.json")
         self.bom_path = candidate / "bom.json"
+        self.upload_dir = candidate.parent / "pypi-upload"
         self.commit = str(self.bom["release_commit"])
         if provenance.get("candidate_sha") != self.commit:
             raise PublishError("provenance and BOM name different commits")
@@ -185,12 +193,35 @@ def verify_pypi(
     raise PublishError(f"PyPI still does not list: {', '.join(path.name for path in missing)}")
 
 
+def stage_uploads(release: Release, paths: list[Path]) -> list[Path]:
+    """Copy files to upload into a fresh directory, so their attestations sit beside them.
+
+    The candidate directory must hold only BOM files, so attestations never go there.
+    """
+    shutil.rmtree(release.upload_dir, ignore_errors=True)
+    release.upload_dir.mkdir(parents=True)
+    staged = []
+    for path in paths:
+        target = release.upload_dir / path.name
+        shutil.copyfile(path, target)
+        staged.append(target)
+    return staged
+
+
 def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
-    """Upload only the files PyPI lacks, through trusted publishing, then verify."""
+    """Upload only the files PyPI lacks, attested and through trusted publishing, then verify."""
     if any(os.environ.get(name) for name in TOKEN_VARIABLES):
         raise PublishError("PyPI publication uses trusted publishing, not token credentials")
     missing = missing_pypi_files(release, files)
+    if missing and not _dry(runner) and not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
+        # Without it, signing would fall back to an interactive browser sign-in.
+        raise PublishError("PyPI publication needs the workflow's OIDC token (id-token: write)")
     if missing:
+        uploads = list(map(str, stage_uploads(release, missing)))
+        runner([*PYPI_ATTESTATIONS, "sign", *uploads])
+        runner(
+            [*PYPI_ATTESTATIONS, "verify", "attestation", "--identity", SIGNING_IDENTITY, *uploads]
+        )
         runner(
             [
                 "uv",
@@ -199,13 +230,26 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
                 "always",
                 "--check-url",
                 PYPI_SIMPLE,
-                *map(str, missing),
+                *uploads,
+                *(f"{upload}.publish.attestation" for upload in uploads),
             ]
         )
     else:
         print("every distribution is already on PyPI with the tested digest")
-    if not _dry(runner):
-        verify_pypi(release, files)
+    if _dry(runner):
+        return
+    verify_pypi(release, files)
+    for path in missing:
+        runner(
+            [
+                *PYPI_ATTESTATIONS,
+                "verify",
+                "pypi",
+                "--repository",
+                REPOSITORY_URL,
+                f"pypi:{path.name}",
+            ]
+        )
 
 
 def _remote_digest(reference: str) -> str | None:

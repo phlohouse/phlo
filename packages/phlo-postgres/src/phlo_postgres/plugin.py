@@ -27,7 +27,6 @@ from phlo.capabilities import (
     SettingsStoreSpec,
     SlingConnectionSpec,
     BackendReadinessSpec,
-    BackupContributorSpec,
     CapabilitySupport,
     DatasetStateStoreSpec,
     GovernanceBackendSpec,
@@ -130,12 +129,6 @@ class PostgresResourceProvider(ResourceProviderPlugin):
         from phlo_postgres.security_readiness import PostgresReadinessProvider
 
         return [BackendReadinessSpec(name="postgres", provider=PostgresReadinessProvider())]
-
-    def get_backup_contributors(self) -> list[BackupContributorSpec]:
-        """Expose the postgres backup contribution capability (ADR 0049 §3)."""
-        from phlo_postgres.continuity import PostgresBackupContributor
-
-        return [BackupContributorSpec(name="postgres", provider=PostgresBackupContributor())]
 
     def get_governance_backends(self) -> list[GovernanceBackendSpec]:
         """Expose the postgres governance backend for SQL grants."""

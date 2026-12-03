@@ -8,7 +8,7 @@ The core stays small. Everything else, from Dagster and dlt to Iceberg, Nessie, 
 
 Phlo is useful when you want one Python project to own ingestion, validation, transformation, orchestration, and a local lakehouse stack. It is designed for teams that want replaceable providers without assembling every integration themselves.
 
-Phlo is currently alpha and is not production-ready. Choose it for evaluation, local development, prototypes, and contributions where API and project-layout changes are acceptable. Do not choose it yet when you need a stable 1.0 compatibility promise, a supported live restore path, or an already-certified production deployment. The [support matrix](reference/support-matrix.md) separates target support from current maturity and release blockers.
+Phlo is currently alpha and is not production-ready. Choose it for evaluation, local development, prototypes, and contributions where API and project-layout changes are acceptable. Do not choose it yet when you need a stable 1.0 compatibility promise or an already-certified production deployment. The [support matrix](reference/support-matrix.md) separates target support from current maturity and release blockers.
 
 ## Start here
 
@@ -83,7 +83,7 @@ Reference pages describe what exists. They do not teach:
 - [Support matrix](reference/support-matrix.md): generated target profiles, current maturity, gates, and blockers.
 - [HTTP API](reference/http-api.md): generated FastAPI endpoint inventory and security boundary.
 - [Auth and access](reference/auth-and-access.md): principals, roles, and route guards.
-- [Continuity](reference/continuity.md): what backup, verification, restore fixtures, and exclusions actually guarantee.
+- [Backup and restore](reference/backup-and-restore.md): what a lakehouse backup captures, how it is verified, and how restore puts it back.
 - [Errors](reference/errors.md): every `PHLO-` error code, its cause, and its fix.
 - [Glossary](reference/glossary.md): the terms these docs use.
 - [Templates](reference/templates.md): project starters and generated files.
