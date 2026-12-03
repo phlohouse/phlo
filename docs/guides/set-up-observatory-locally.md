@@ -38,7 +38,9 @@ shared network. It is not a production login mechanism.
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   `--production` and `--publish-all-interfaces` are incompatible with this profile.
+   `--production` is incompatible with this profile. `--publish-all-interfaces` is
+   allowed but warns: anyone who can reach the host on the network is signed in as
+   the local dev user.
 
 2. Start the configured stack:
 

@@ -110,3 +110,46 @@ def test_outside_a_project_the_install_requires_the_installed_phlo(
             "phlo==0.19.0",
         ]
     ]
+
+
+def test_allow_unreleased_installs_the_requested_first_party_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    calls = _fake_uv(monkeypatch, locked_phlo="0.19.0")
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        project_install.logger, "warning", lambda event, **fields: warnings.append(event)
+    )
+
+    assert install_packages(["phlo-grafana==0.1.0"], cwd=root, allow_unreleased=True) == (
+        "project-env"
+    )
+
+    assert calls[0] == ["/bin/uv", "add", "--no-sync", "phlo-grafana==0.1.0"]
+    assert warnings == ["plugin_install_unreleased_allowed"]
+
+
+def test_allow_unreleased_does_not_hold_phlo_fixed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    _fake_uv(monkeypatch, locked_phlo="0.17.0")
+
+    install_packages(["phlo-trino==0.17.0"], cwd=root, allow_unreleased=True)
+
+    assert (root / "pyproject.toml").read_text() == "changed by uv add\n"
+
+
+def test_allow_unreleased_outside_a_project_installs_without_the_phlo_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _fake_uv(monkeypatch, locked_phlo="unused")
+
+    assert (
+        install_packages(["phlo-grafana==0.1.0"], cwd=tmp_path, allow_unreleased=True)
+        == "interpreter"
+    )
+    assert calls == [
+        ["/bin/uv", "pip", "install", "--python", sys.executable, "phlo-grafana==0.1.0"]
+    ]

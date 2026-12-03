@@ -14,7 +14,7 @@ The platform enforces access across four layers, not just at the UI/API boundary
 | Data-plane governed | Trino, PostgreSQL, MinIO, Nessie | Compiled RBAC applied to backend-native auth; verified at startup |
 | Ingress-gated read surfaces | Hasura, PostgREST, Superset | Ingress auth + compiled read-only permissions; writes blocked by default |
 | Inherited protection | Observatory, dbt/dlt/sling libraries | Protected by upstream enforced surfaces |
-| Blocked | pgweb, OpenMetadata (direct) | Startup gating prevents use |
+| Blocked | pgweb, OpenMetadata (direct) | Startup gating prevents use unless `surfaces.<service>.allow: true` is set in `phlo.yaml` (warned and audited) |
 
 ### Principal Types
 
