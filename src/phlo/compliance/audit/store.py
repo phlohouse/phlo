@@ -138,35 +138,11 @@ class PostgresAuditStore(AuditStore):
         self._ensure_table()
 
     def _ensure_table(self) -> None:
-        """Create the audit log table if it doesn't exist."""
-        cursor = self._conn.cursor()
-        try:
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS compliance_audit_log (
-                    id SERIAL PRIMARY KEY,
-                    surface VARCHAR(255) NOT NULL,
-                    sequence_number BIGINT NOT NULL,
-                    sealed_at TIMESTAMPTZ NOT NULL,
-                    previous_hash VARCHAR(64) NOT NULL,
-                    record_hash VARCHAR(64) NOT NULL,
-                    event_data JSONB NOT NULL,
-                    UNIQUE(surface, sequence_number)
-                )
-                """,
-            )
-            cursor.execute(
-                """
-                CREATE INDEX IF NOT EXISTS idx_compliance_audit_log_surface_seq
-                ON compliance_audit_log(surface, sequence_number)
-                """,
-            )
-            self._conn.commit()
-        except Exception:
-            self._conn.rollback()
-            raise
-        finally:
-            cursor.close()
+        """Bring the audit log table up to this release's schema."""
+        from phlo.metadata_schema.core import COMPLIANCE_AUDIT
+        from phlo.metadata_schema.ledger import ensure_current
+
+        ensure_current(self._conn, COMPLIANCE_AUDIT)
 
     def append_event(self, event: CanonicalAuditEvent, hmac_key: bytes) -> SealedAuditRecord:
         """Seal and append one event under a PostgreSQL cross-process lock."""

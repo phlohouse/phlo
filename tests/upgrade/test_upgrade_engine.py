@@ -160,6 +160,7 @@ class FakeStack:
         self.counts_after: list[dict[str, int] | None] = []
         self.unhealthy: list[str] = []
         self.oneoff: dict[tuple[str, ...], list[int]] = {}
+        self.oneoff_stdout: dict[tuple[str, ...], str] = {}
         self.events: list[str] = []
         self.running_before = set(running)
         self.adoptable: set[str] = set()
@@ -182,7 +183,8 @@ class FakeStack:
     ) -> CommandResult:
         self.events.append(f"run {service} {' '.join(argv)}")
         codes = self.oneoff.get(tuple(argv), [0])
-        return CommandResult(codes.pop(0) if len(codes) > 1 else codes[0], "", "boom")
+        code = codes.pop(0) if len(codes) > 1 else codes[0]
+        return CommandResult(code, self.oneoff_stdout.get(tuple(argv), ""), "boom")
 
     def stop_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
         self.events.append(f"stop {','.join(services)}")
@@ -302,7 +304,8 @@ def test_plan_reviews_packages_files_and_services_without_changing_the_project(
     assert plan.images == {"dagster": ["phlo-dagster:0.19.0", "phlo-dagster:0.20.0"]}
     assert [change["path"] for change in plan.stack_changes] == [".phlo/docker-compose.yml"]
     assert plan.running_services == ["dagster", "postgres", "trino"]
-    assert plan.migrations == ["api.004", "dagster.instance"]
+    # phlo-api is not in this stack, so its migration is not part of the plan.
+    assert plan.migrations == ["dagster.instance"]
     assert plan.blockers == []
     lock_call = next(call for call in world.calls if call[:2] == ("uv", "lock"))
     assert lock_call.count("--upgrade-package") == 2
@@ -402,7 +405,10 @@ def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
         "services upgrade --apply",
         "services start",
         "services start",
+        "services start",
     ]
+    # Migrations run against the database alone, before any writer starts.
+    assert world.calls[4][-2:] == ("--service", "postgres")
     assert world.calls[-1][-2:] == ("--profile", "api")
     stop = world.calls[0]
     assert stop[:5] == ("uv", "run", "--frozen", "--no-sync", "phlo")
@@ -411,14 +417,10 @@ def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
     assert (project / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_NEW
     assert stack.events == [
         "adopt catalog.data",
-        "stop phlo-api",
         "run phlo-api check",
         "run phlo-api apply",
         "run phlo-api check",
-        "start phlo-api",
-        "stop dagster,trino",
         "run dagster dagster instance migrate",
-        "start dagster,trino",
     ]
     assert journal.migrations == [
         {"id": "api.004", "outcome": "applied"},
@@ -436,7 +438,26 @@ def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
 def test_apply_skips_migrations_for_services_that_were_not_running(ctx, stack) -> None:
     plan = plan_upgrade(ctx)
     journal = apply_upgrade(ctx, plan.token)
-    assert journal.migrations[0] == {"id": "api.004", "outcome": "skipped: service not running"}
+    assert journal.migrations[0] == {
+        "id": "api.004",
+        "outcome": "skipped: service not in this stack",
+    }
+
+
+def test_a_stopped_stack_still_migrates_the_services_it_will_start(
+    ctx, project, world, stack
+) -> None:
+    (project / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  dagster: {}\n  phlo-api:\n    profiles: [api]\n"
+    )
+    stack.running.clear()
+    stack.running_before.clear()
+    plan = plan_upgrade(ctx)
+    journal = apply_upgrade(ctx, plan.token)
+    assert journal.migrations == [
+        {"id": "api.004", "outcome": "skipped: service not in this stack"},
+        {"id": "dagster.instance", "outcome": "applied"},
+    ]
 
 
 def test_apply_refuses_a_stale_plan_before_any_backup(ctx, project, backups) -> None:
@@ -527,14 +548,16 @@ def test_changed_row_counts_fail_verification_and_roll_back(ctx, project, stack)
     assert load_journal(project, plan.token).state == "rolled_back"
 
 
-def test_a_failing_migration_check_rolls_back(ctx, project, stack) -> None:
+def test_a_failing_migration_check_rolls_back(ctx, project, stack, backups) -> None:
     plan = plan_upgrade(ctx)
     stack.running.add("phlo-api")
     stack.running_before.add("phlo-api")
     stack.oneoff[("check",)] = [2]
     with pytest.raises(UpgradeError, match="checking migration api.004 failed"):
         apply_upgrade(ctx, plan.token)
-    assert "start phlo-api" in stack.events
+    # Nothing was migrated, so the rollback restores the backup and stack.
+    assert stack.events[-1] == "stop_all"
+    assert backups.restored == ["20261202T000000Z-abcdef"]
 
 
 def test_no_rollback_leaves_the_failure_for_diagnosis(ctx, project, world, backups) -> None:
@@ -637,7 +660,11 @@ def test_installed_providers_register_their_adoptions() -> None:
 
 def test_installed_providers_register_their_migrations() -> None:
     ids = {migration.id for migration in discover_migrations()}
-    assert {"phlo-api.004-configurable-environments", "phlo-dagster.instance"} <= ids
+    assert {
+        "phlo-api.metadata-schema",
+        "phlo-dagster.instance",
+        "phlo-dagster.metadata-schema",
+    } <= ids
 
 
 def test_subprocess_runner_reports_missing_tools(tmp_path) -> None:
@@ -825,3 +852,83 @@ def test_adoption_finds_podman_compose_containers(project, monkeypatch) -> None:
 
     assert stack.adopt(ADOPTIONS[0]) is True
     assert ("docker", "stop", "lake_catalog-db_1") in calls
+
+
+METADATA = UpgradeMigration(
+    id="phlo-api.metadata-schema",
+    service="phlo-api",
+    description="metadata schema",
+    check=("schema", "--check"),
+    apply=("schema", "--apply"),
+)
+
+
+def _schema_state(state: str) -> str:
+    component = {"component": "phlo-api", "current": 4, "head": 5, "pending": [5]}
+    if state == "current":
+        component.update(current=5, pending=[])
+    return "entrypoint noise\n" + json.dumps({"state": state, "components": [component]})
+
+
+def test_metadata_status_reads_the_check_of_each_image_in_the_stack(
+    project, world, stack, backups
+) -> None:
+    ctx = _ctx(project, world, stack, backups, (METADATA,))
+    stack.running.add("phlo-api")
+    stack.oneoff[("schema", "--check")] = [1]
+    stack.oneoff_stdout[("schema", "--check")] = _schema_state("pending")
+
+    status = engine.metadata_schema_status(ctx)
+
+    assert status["state"] == "pending"
+    assert status["components"][0]["pending"] == [5]
+    assert world.calls == []  # postgres was already running
+    assert backups.created == []
+
+
+def test_metadata_status_refuses_a_stack_without_the_migration(
+    project, world, stack, backups
+) -> None:
+    ctx = _ctx(project, world, stack, backups, (METADATA,))
+    with pytest.raises(UpgradeError, match="no service in this stack"):
+        engine.metadata_schema_status(ctx)
+
+
+def test_migrate_metadata_backs_up_stops_writers_applies_and_restarts(
+    project, world, stack, backups
+) -> None:
+    ctx = _ctx(project, world, stack, backups, (METADATA,))
+    stack.running.add("phlo-api")
+    stack.running_before.add("phlo-api")
+    stack.oneoff[("schema", "--check")] = [1, 1, 0]
+    stack.oneoff_stdout[("schema", "--check")] = _schema_state("pending")
+
+    result = engine.migrate_metadata_schema(ctx)
+
+    assert result["state"] == "applied"
+    assert backups.created == ["before metadata schema migration"]
+    # Stop everything, start only postgres for the migration, then the stack.
+    assert world.call_keys() == [
+        "services stop",
+        "services start",
+        "services start",
+        "services start",
+    ]
+    assert world.calls[1][-2:] == ("--service", "postgres")
+    assert stack.events == [
+        "run phlo-api schema --check",
+        "run phlo-api schema --check",
+        "run phlo-api schema --apply",
+        "run phlo-api schema --check",
+    ]
+    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+
+
+def test_migrate_metadata_does_nothing_when_current(project, world, stack, backups) -> None:
+    ctx = _ctx(project, world, stack, backups, (METADATA,))
+    stack.running.add("phlo-api")
+    stack.oneoff_stdout[("schema", "--check")] = _schema_state("current")
+
+    assert engine.migrate_metadata_schema(ctx)["state"] == "current"
+    assert backups.created == []
+    assert world.calls == []

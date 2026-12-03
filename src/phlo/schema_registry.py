@@ -11,14 +11,15 @@ import json
 import os
 import threading
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from phlo.metadata_schema.ledger import SchemaStateError, ensure_current
 
 logger = get_logger(__name__)
 
@@ -125,6 +126,9 @@ class SchemaRegistry:
             try:
                 self._setup_schema()
                 SchemaRegistry._initialized_connections.add(connection_key)
+            except SchemaStateError:
+                # A schema this release cannot serve is never papered over.
+                raise
             except Exception as e:
                 if "already exists" in str(e).lower():
                     SchemaRegistry._initialized_connections.add(connection_key)
@@ -132,13 +136,10 @@ class SchemaRegistry:
                     logger.warning("schema_registry_init_failed", error=str(e))
 
     def _setup_schema(self) -> None:
-        sql_path = Path(__file__).parent / "sql" / "001_create_schema_registry.sql"
-        with sql_path.open() as f:
-            schema_sql = f.read()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(schema_sql)
-            conn.commit()
+        from phlo.metadata_schema.core import SCHEMA_REGISTRY
+
+        with closing(psycopg2.connect(self.connection_string)) as conn:
+            ensure_current(conn, SCHEMA_REGISTRY)
         logger.info("schema_registry_setup_complete")
 
     def snapshot_schema(

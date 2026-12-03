@@ -1934,67 +1934,12 @@ class PostgresRunEvidenceStore(_SqlRunEvidenceStore):
             self._pool = None
 
     def _initialize_schema(self) -> None:
-        sql_root = Path(__file__).parent.parent / "sql"
+        from phlo.metadata_schema.core import RUN_EVIDENCE
+        from phlo.metadata_schema.ledger import ensure_current
+
         connection = self._connect()
         try:
-            for version, postgres_name, _ in _RUN_EVIDENCE_MIGRATIONS:
-                sql = (sql_root / postgres_name).read_text(encoding="utf-8")
-                checksum = _migration_checksum(sql)
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT to_regclass('phlo.run_evidence_schema_version')")
-                    exists = cursor.fetchone()[0] is not None
-                    if exists:
-                        cursor.execute(
-                            "ALTER TABLE phlo.run_evidence_schema_version ADD COLUMN IF NOT EXISTS checksum TEXT"
-                        )
-                        cursor.execute(
-                            "SELECT version, checksum FROM phlo.run_evidence_schema_version ORDER BY version"
-                        )
-                        rows = cursor.fetchall()
-                        for found_version, found_checksum in rows:
-                            expected = next(
-                                (
-                                    _migration_checksum(
-                                        (sql_root / name).read_text(encoding="utf-8")
-                                    )
-                                    for candidate, name, _ in _RUN_EVIDENCE_MIGRATIONS
-                                    if candidate == found_version
-                                ),
-                                None,
-                            )
-                            if expected is None or found_version > RUN_EVIDENCE_SCHEMA_VERSION:
-                                raise RuntimeError(
-                                    f"unsupported run-evidence schema version {found_version}"
-                                )
-                            if found_checksum is not None and found_checksum != expected:
-                                raise RuntimeError(
-                                    f"run-evidence migration checksum drift at version {found_version}"
-                                )
-                        applied = {row[0] for row in rows}
-                        if applied and applied != set(range(1, max(applied) + 1)):
-                            raise RuntimeError(
-                                "run-evidence schema has non-contiguous migration versions"
-                            )
-                        if any(row[0] == version for row in rows):
-                            cursor.execute(
-                                "UPDATE phlo.run_evidence_schema_version SET checksum=%s "
-                                "WHERE version=%s AND checksum IS NULL",
-                                (checksum, version),
-                            )
-                            connection.commit()
-                            continue
-                    cursor.execute(sql)
-                    cursor.execute(
-                        "ALTER TABLE phlo.run_evidence_schema_version ADD COLUMN IF NOT EXISTS checksum TEXT"
-                    )
-                    cursor.execute(
-                        "UPDATE phlo.run_evidence_schema_version SET checksum=%s WHERE version=%s",
-                        (checksum, version),
-                    )
-                connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
+            ensure_current(connection, RUN_EVIDENCE)
         finally:
             self._close_connection(connection)
 

@@ -227,42 +227,44 @@ class TestSchemaBootstrap:
 
     @pytest.mark.parametrize("fail", [False, True])
     def test_schema_setup_closes_owned_connection(self, monkeypatch, fail):
+        from phlo_lineage.metadata_schema import LINEAGE
+
         fake_driver = _FakeDriver()
         monkeypatch.setattr(store_module.psycopg2, "connect", fake_driver.connect)
+        ensured = []
+
+        def ensure(connection, component):
+            ensured.append(component)
+            if fail:
+                raise RuntimeError("schema failed")
+
+        monkeypatch.setattr("phlo.metadata_schema.ledger.ensure_current", ensure)
         store = LineageStore(LINEAGE_DSN)
 
         if fail:
-            with (
-                patch.object(_FakeCursor, "execute", side_effect=RuntimeError("schema failed")),
-                pytest.raises(RuntimeError, match="schema failed"),
-            ):
+            with pytest.raises(RuntimeError, match="schema failed"):
                 store.setup_schema()
         else:
             store.setup_schema()
 
+        assert ensured == [LINEAGE]
         assert len(fake_driver.connections) == 1
         assert fake_driver.connections[0].closed
-        assert fake_driver.connections[0].commits == (0 if fail else 1)
 
-    def test_existing_tables_skip_migration_but_still_serve_the_operation(
-        self, driver, stub_schema_setup
-    ):
-        driver.script_fetchone(
-            (
-                "phlo.asset_lineage_nodes",
-                "phlo.asset_lineage_edges",
-                "phlo.column_lineage",
-                "phlo.row_lineage",
-            )
-        )
+    def test_existing_tables_still_go_through_the_versioned_steps(self, driver, stub_schema_setup):
+        # Tables from an earlier release may still miss later steps, so the
+        # store never skips setup just because they exist.
         store = LineageStore(LINEAGE_DSN)
 
         store.record_row("01KC7SKJE0WARM", "bronze.orders", "dlt")
+        store.record_row("01KC7SKJE0WARM2", "bronze.orders", "dlt")
 
-        assert stub_schema_setup == []  # tables exist, so no migration attempted
-        assert len(driver.statements) == 2  # existence probe, then the insert
-        assert driver.statements[0].params is None  # probe binds no parameters
-        assert driver.statements[1].params == (
+        assert stub_schema_setup == [store]  # once per store
+        assert [statement.params[0] for statement in driver.statements] == [
+            "01KC7SKJE0WARM",
+            "01KC7SKJE0WARM2",
+        ]
+        assert driver.statements[0].params == (
             "01KC7SKJE0WARM",
             "bronze.orders",
             "dlt",
@@ -270,35 +272,7 @@ class TestSchemaBootstrap:
             None,
         )
 
-    def test_missing_tables_run_migration_once_then_the_operation_proceeds(
-        self, driver, stub_schema_setup
-    ):
-        driver.script_fetchone((None, None, None))
-        store = LineageStore(LINEAGE_DSN)
-
-        store.record_row("01KC7SKJE0COLD", "bronze.orders", "dlt")
-
-        assert stub_schema_setup == [store]
-        assert driver.statements[1].params == (
-            "01KC7SKJE0COLD",
-            "bronze.orders",
-            "dlt",
-            None,
-            None,
-        )
-
-    def test_failed_existence_probe_falls_back_to_migration(self, driver, stub_schema_setup):
-        driver.fail_next_connect()
-        store = LineageStore(LINEAGE_DSN)
-
-        store.record_row("01KC7SKJE0PROBEFAIL", "bronze.orders", "dlt")
-
-        # Unreachable probe is treated as missing schema, and the row still lands.
-        assert stub_schema_setup == [store]
-        assert driver.statements[0].params[0] == "01KC7SKJE0PROBEFAIL"
-
     def test_each_database_is_initialized_independently(self, driver, stub_schema_setup):
-        driver.script_fetchone((None, None, None))
         first = LineageStore(LINEAGE_DSN)
         first.record_row("01KC7SKJE0ONE", "bronze.orders", "dlt")
 
@@ -306,8 +280,8 @@ class TestSchemaBootstrap:
         second.record_row("01KC7SKJE0TWO", "silver.orders", "dbt")
 
         assert stub_schema_setup == [first, second]
-        assert len(driver.connections) == 4
-        assert driver.statements[3].params == (
+        assert len(driver.connections) == 2
+        assert driver.statements[1].params == (
             "01KC7SKJE0TWO",
             "silver.orders",
             "dbt",
@@ -323,20 +297,6 @@ class TestSchemaBootstrap:
         getattr(store, method)("missing")
         assert stub_schema_setup == [store]
 
-    def test_missing_row_table_requires_migration(self, driver, stub_schema_setup, monkeypatch):
-        import re
-
-        available = {"phlo.asset_lineage_nodes", "phlo.asset_lineage_edges", "phlo.column_lineage"}
-
-        def probe():
-            relations = re.findall(r"to_regclass\('([^']+)'\)", driver.statements[-1].sql)
-            return tuple(name if name in available else None for name in relations)
-
-        monkeypatch.setattr(driver, "next_fetchone", probe)
-        store = LineageStore(LINEAGE_DSN)
-        store.record_row("row-1", "orders")
-        assert stub_schema_setup == [store]
-
     def test_failed_setup_propagates_and_remains_retryable(self, driver, monkeypatch):
         store = LineageStore(LINEAGE_DSN)
 
@@ -349,7 +309,8 @@ class TestSchemaBootstrap:
             store.record_row("row-1", "orders")
         assert driver.total_affected == 0
         monkeypatch.setattr(LineageStore, "setup_schema", successful_setup)
-        driver.script_affected(-1, 1)
+        monkeypatch.setattr("phlo.metadata_schema.ledger.ensure_current", lambda *_args: [])
+        driver.script_affected(1)
         store.record_row("row-1", "orders")
         assert driver.total_affected == 1
 
@@ -513,21 +474,16 @@ class TestAssetEdges:
         assert driver.connections == []
         assert f"lineage_{method}_failed" in caplog.text
 
-    def test_cold_schema_probe_is_separate_from_owned_event_connection(self, driver):
-        driver.script_fetchone(
-            (
-                "phlo.asset_lineage_nodes",
-                "phlo.asset_lineage_edges",
-                "phlo.column_lineage",
-                "phlo.row_lineage",
-            )
-        )
+    def test_cold_schema_setup_is_separate_from_owned_event_connection(
+        self, driver, stub_schema_setup
+    ):
+        store = LineageStore(LINEAGE_DSN)
+        assert store.record_asset_edges([("a", "b")]) == 1
 
-        assert LineageStore(LINEAGE_DSN).record_asset_edges([("a", "b")]) == 1
-
-        assert len(driver.connections) == 2  # one schema probe, one event
+        assert stub_schema_setup == [store]
+        assert len(driver.connections) == 1  # the event's own connection
         assert all(conn.closed for conn in driver.connections)
-        assert driver.connections[1].commits == 2
+        assert driver.connections[0].commits == 2
 
     def test_persists_nodes_before_edges_with_exact_values(self, ready_store, driver):
         count = ready_store.record_asset_edges(

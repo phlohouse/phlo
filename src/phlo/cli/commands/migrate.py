@@ -233,3 +233,90 @@ def status(limit: int, fmt: str) -> None:
         )
 
     console.print(table)
+
+
+@migrate_group.group("database")
+def database_group() -> None:
+    """Phlo's own metadata database schema (ADR 0072).
+
+    Stores apply additive steps themselves when they start. Steps that rewrite
+    data need writers stopped and run through `phlo upgrade apply`, or through
+    `phlo migrate database apply` when the packages are already upgraded.
+    """
+
+
+def _database_context(output_json: bool):
+    from phlo.upgrade.engine import UpgradeContext
+
+    return UpgradeContext(
+        root=Path.cwd(),
+        report=(lambda message: None)
+        if output_json
+        else (lambda message: click.echo(f"• {message}")),
+    )
+
+
+def _print_components(status: dict) -> None:
+    for item in status.get("components", []):
+        pending = item.get("pending") or []
+        offline = set(item.get("offline_pending") or [])
+        detail = (
+            "current"
+            if not pending
+            else "pending "
+            + ", ".join(f"{v}{' (writers stopped)' if v in offline else ''}" for v in pending)
+        )
+        click.echo(f"  {item['component']}: {item['current']}/{item['head']}  {detail}")
+
+
+@database_group.command("status")
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable state.")
+def database_status(output_json: bool) -> None:
+    """Show each component's schema version against this release; changes nothing."""
+    from phlo.infrastructure.container_backend import ContainerRuntimeUnavailable
+    from phlo.upgrade.engine import UpgradeError, metadata_schema_status
+
+    try:
+        status = metadata_schema_status(_database_context(output_json))
+    except UpgradeError as exc:
+        hint = f"\nNext: {exc.hint}" if exc.hint else ""
+        raise click.ClickException(f"{exc}{hint}") from exc
+    except ContainerRuntimeUnavailable as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        click.echo(json.dumps(status, indent=2, sort_keys=True))
+    else:
+        click.echo(f"Metadata schema: {status.get('state')}")
+        _print_components(status)
+        if status.get("state") == "pending":
+            click.echo(
+                "Only additive steps are pending; each store applies its own when it first "
+                "starts, so nothing needs doing."
+            )
+    # Exit 1 only when stores will refuse to start until a migration runs.
+    if status.get("state") == "migration-required":
+        sys.exit(1)
+
+
+@database_group.command("apply")
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable state.")
+@require_mutation_authorization("migrate.database")
+def database_apply(output_json: bool) -> None:
+    """Back up, stop writers, apply pending steps and restart the stack."""
+    from phlo.infrastructure.container_backend import ContainerRuntimeUnavailable
+    from phlo.upgrade.engine import UpgradeError, migrate_metadata_schema
+
+    try:
+        result = migrate_metadata_schema(_database_context(output_json))
+    except UpgradeError as exc:
+        hint = f"\nNext: {exc.hint}" if exc.hint else ""
+        raise click.ClickException(f"{exc}{hint}") from exc
+    except ContainerRuntimeUnavailable as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        click.echo(json.dumps(result, indent=2, sort_keys=True))
+        return
+    if result["state"] == "current":
+        click.echo("Metadata schema is already current; nothing to do.")
+    else:
+        click.echo(f"Metadata schema migrated. Backup {result['backup_id']} was taken first.")

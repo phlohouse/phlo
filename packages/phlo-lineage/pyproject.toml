@@ -31,6 +31,9 @@ lineage = "phlo_lineage.hooks_plugin:LineageHookPlugin"
 [project.entry-points."phlo.plugins.observatory"]
 lineage = "phlo_lineage.observatory_plugin:LineageObservatoryExtension"
 
+[project.entry-points."phlo.metadata_schema"]
+phlo-lineage = "phlo_lineage.metadata_schema:COMPONENTS"
+
 [project.entry-points."phlo.plugins.resources"]
 lineage = "phlo_lineage.resource_provider:LineageResourceProvider"
 

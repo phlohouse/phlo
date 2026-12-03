@@ -38,6 +38,7 @@ from typing import Any, Protocol
 import yaml
 from packaging.version import InvalidVersion, Version
 
+from phlo.metadata_schema.ledger import overall_state
 from phlo.upgrade.migrations import (
     DataAdoption,
     UpgradeMigration,
@@ -414,6 +415,8 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
 
         assert ctx.stack is not None
         running = sorted(ctx.stack.running_services())
+        # Apply skips migrations for services this stack does not run.
+        stack_services = set(_services_to_start(root, running))
         plan = UpgradePlan(
             token="",
             created_at=_now(),
@@ -431,7 +434,11 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             images={name: list(pair) for name, pair in sorted(stack["images"].items())},
             running_services=running,
             profiles=list(ctx.stack.profiles_for(running)),
-            migrations=[migration.id for migration in ctx.get_migrations()],
+            migrations=[
+                migration.id
+                for migration in ctx.get_migrations()
+                if migration.service in stack_services
+            ],
             blockers=blockers,
         )
         plan.token = _plan_token(plan)
@@ -742,12 +749,16 @@ def _forward(run: _Run, candidate: Path) -> None:
             "updating generated service files",
         )
 
+    # Migrations run before anything that writes starts: a service of the new
+    # release refuses to serve a schema with a pending offline step.
+    run.step("migrate", "Running data migrations")
+    journal.migrations = _migrate(
+        ctx, _services_to_start(root, journal.running_services), journal.profiles
+    )
+    run.save()
+
     run.step("start", f"Starting the phlo {plan.to_version} stack")
     _start(ctx, journal.profiles)
-
-    run.step("migrate", "Running data migrations")
-    journal.migrations = _migrate(ctx, journal.profiles)
-    run.save()
 
     run.step("verify", "Checking services and data")
     _verify(ctx, journal)
@@ -782,21 +793,51 @@ def _start(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
         )
 
 
-def _migrate(ctx: UpgradeContext, profiles: Sequence[str]) -> list[dict[str, Any]]:
+def _services_to_start(root: Path, running: Sequence[str]) -> list[str]:
+    """The services the upgrade starts: those running before, else the defaults."""
+    if running:
+        return list(running)
+    path = root / ".phlo" / "docker-compose.yml"
+    compose = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    definitions = compose.get("services", {}) if isinstance(compose, dict) else {}
+    return sorted(name for name, spec in definitions.items() if not (spec or {}).get("profiles"))
+
+
+def _migrate(
+    ctx: UpgradeContext, started: Sequence[str], profiles: Sequence[str]
+) -> list[dict[str, Any]]:
+    """Run every registered migration against the stopped stack.
+
+    Only the stores a migration needs (``requires``) are started, through the
+    project's upgraded CLI, so no writer sees a half-migrated store. Migrations
+    for a service the upgrade will not start are skipped: that service is not
+    part of this stack.
+    """
     assert ctx.stack is not None
     stack = ctx.stack
-    running = set(stack.running_services())
     outcomes: list[dict[str, Any]] = []
+    due: list[UpgradeMigration] = []
     for migration in ctx.get_migrations():
-        if migration.service not in running:
-            outcomes.append({"id": migration.id, "outcome": "skipped: service not running"})
-            continue
-        paused = [name for name in (migration.service, *migration.stop) if name in running]
-        stack.stop_services(paused, profiles)
-        try:
-            outcomes.append(_run_migration(ctx, migration, profiles))
-        finally:
-            stack.start_services(paused, profiles)
+        if migration.service in started:
+            due.append(migration)
+        else:
+            outcomes.append({"id": migration.id, "outcome": "skipped: service not in this stack"})
+    stores = list(dict.fromkeys(name for migration in due for name in migration.requires))
+    if stores:
+        _checked(
+            ctx,
+            _project_phlo(ctx, "services", "start", "--service", ",".join(stores)),
+            f"starting {', '.join(stores)} for migrations",
+            timeout=1800,
+        )
+        unhealthy = stack.wait_healthy(stores, HEALTH_TIMEOUT_SECONDS)
+        if unhealthy:
+            raise UpgradeError(
+                "stores needed for migrations did not become healthy: "
+                + ", ".join(sorted(unhealthy))
+            )
+    for migration in due:
+        outcomes.append(_run_migration(ctx, migration, profiles))
     return outcomes
 
 
@@ -844,6 +885,120 @@ def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     ]
     if changed:
         raise UpgradeError("tables changed during the upgrade:\n- " + "\n- ".join(changed))
+
+
+# --------------------------------------------------------------------------- in place
+
+
+METADATA_MIGRATION_SUFFIX = ".metadata-schema"
+
+
+def _metadata_migrations(ctx: UpgradeContext) -> list[UpgradeMigration]:
+    """The metadata-schema migrations of images this stack runs."""
+    assert ctx.stack is not None
+    in_stack = set(_services_to_start(ctx.root, ctx.stack.running_services()))
+    found = [
+        migration
+        for migration in ctx.get_migrations()
+        if migration.id.endswith(METADATA_MIGRATION_SUFFIX) and migration.service in in_stack
+    ]
+    if not found:
+        raise UpgradeError(
+            "no service in this stack runs the metadata schema migration",
+            hint="start the stack with `phlo services start` and try again",
+        )
+    return found
+
+
+def _ensure_stores(ctx: UpgradeContext, stores: Sequence[str]) -> None:
+    assert ctx.stack is not None
+    missing = [name for name in stores if name not in ctx.stack.running_services()]
+    if missing:
+        _checked(
+            ctx,
+            _project_phlo(ctx, "services", "start", "--service", ",".join(missing)),
+            f"starting {', '.join(missing)}",
+            timeout=1800,
+        )
+    unhealthy = ctx.stack.wait_healthy(list(stores), HEALTH_TIMEOUT_SECONDS)
+    if unhealthy:
+        raise UpgradeError("did not become healthy: " + ", ".join(sorted(unhealthy)))
+
+
+def _check_metadata(ctx: UpgradeContext, migration: UpgradeMigration) -> tuple[int, dict[str, Any]]:
+    assert ctx.stack is not None and migration.check is not None
+    profiles = ctx.stack.profiles_for([migration.service])
+    result = ctx.stack.run_oneoff(migration.service, migration.check, profiles)
+    lines = [line for line in result.stdout.splitlines() if line.strip().startswith("{")]
+    if result.returncode not in (0, 1) or not lines:
+        raise UpgradeError(
+            f"checking the metadata schema in {migration.service} failed:\n{result.tail()}"
+        )
+    return result.returncode, json.loads(lines[-1])
+
+
+def metadata_schema_status(ctx: UpgradeContext) -> dict[str, Any]:
+    """Report the metadata database schema of the installed release, changing nothing."""
+    _require_project(ctx.root)
+    migrations = _metadata_migrations(ctx)
+    _ensure_stores(ctx, list(dict.fromkeys(n for m in migrations for n in m.requires)))
+    components: dict[str, dict[str, Any]] = {}
+    for migration in migrations:
+        _, status = _check_metadata(ctx, migration)
+        for item in status.get("components", []):
+            components.setdefault(item["component"], item)
+    listed = [components[name] for name in sorted(components)]
+    return {"state": overall_state(listed), "components": listed}
+
+
+def migrate_metadata_schema(ctx: UpgradeContext) -> dict[str, Any]:
+    """Apply pending metadata migrations of the installed release, writers stopped.
+
+    For a project whose packages are already on the new release (``uv sync``
+    instead of ``phlo upgrade apply``). Backs up first, stops the stack, runs
+    the migration against the database alone and starts what was running.
+    """
+    status = metadata_schema_status(ctx)
+    if status.get("state") == "current":
+        return {"state": "current", "backup_id": None, "status": status}
+    lock = _acquire(ctx.root)
+    try:
+        return _migrate_metadata_locked(ctx)
+    finally:
+        lock.rmdir()
+
+
+def _migrate_metadata_locked(ctx: UpgradeContext) -> dict[str, Any]:
+    assert ctx.stack is not None and ctx.backups is not None
+    migrations = _metadata_migrations(ctx)
+    running = sorted(ctx.stack.running_services())
+    profiles = list(ctx.stack.profiles_for(running))
+    ctx.report("Backing up the lakehouse")
+    backup_id = ctx.backups.create(ctx.root, reason="before metadata schema migration")
+    ctx.report("Stopping the stack")
+    _stop(ctx, profiles)
+    try:
+        _ensure_stores(ctx, list(dict.fromkeys(n for m in migrations for n in m.requires)))
+        outcome = [_run_migration(ctx, migration, profiles) for migration in migrations]
+    except Exception as exc:
+        raise UpgradeError(
+            f"{exc}",
+            hint=f"the migration runs in one transaction, so the database is unchanged; "
+            f"backup {backup_id} was taken first. The stack was left stopped.",
+        ) from exc
+    if running:
+        ctx.report("Starting the stack again")
+        _start(ctx, profiles)
+        unhealthy = ctx.stack.wait_healthy(running, HEALTH_TIMEOUT_SECONDS)
+        if unhealthy:
+            raise UpgradeError(
+                "services did not become healthy after the migration: "
+                + ", ".join(sorted(unhealthy)),
+                hint=f"backup {backup_id} was taken before the migration",
+            )
+    else:
+        _stop(ctx, profiles)
+    return {"state": "applied", "backup_id": backup_id, "outcome": outcome}
 
 
 # --------------------------------------------------------------------------- rollback
