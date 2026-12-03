@@ -30,7 +30,7 @@ printf '%s' "$TOKEN" | phlo secrets set GITHUB_TOKEN --stdin
 phlo secrets unset GITHUB_TOKEN
 ```
 
-Then run `phlo services start`: Compose recreates the containers whose credentials changed.
+Then run `phlo services start`: Compose recreates the containers that read the secrets, so they get the new values.
 
 Commit `.phlo/secrets.sops.env` after a change. Only the changed values differ in the diff.
 

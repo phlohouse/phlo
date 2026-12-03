@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -215,6 +216,40 @@ def test_settings_read_encrypted_secrets_below_the_process_environment(
 
     assert settings.postgres_password == "from-secrets"
     assert settings.minio_root_password == "from-shell"
+
+
+def test_without_the_key_settings_load_and_the_cli_explains(
+    key_file, phlo_dir, monkeypatch, tmp_path
+):
+    from pydantic import Field
+
+    from phlo.cli.commands.secrets import secrets_group
+    from phlo.config.base import BaseConfig
+
+    class _Settings(BaseConfig):
+        postgres_password: str = Field(default="")
+
+    store.write_project_secrets(phlo_dir, {"POSTGRES_PASSWORD": "from-secrets"})
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    monkeypatch.setenv("SOPS_AGE_KEY_FILE", str(tmp_path / "elsewhere" / "keys.txt"))
+    monkeypatch.chdir(phlo_dir.parent)
+
+    # Settings load on import of the CLI, so a missing key must not break them.
+    assert _Settings(_project_root=phlo_dir.parent).postgres_password == ""
+    status = CliRunner().invoke(secrets_group, ["status"])
+    assert status.exit_code == 0
+    assert "No age key on this machine opens them" in status.output
+
+    result = subprocess.run(
+        [sys.executable, "-c", "from phlo.cli.main import main; main()", "secrets", "list"],
+        cwd=phlo_dir.parent,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "no age key on this machine opens them" in result.stderr
 
 
 def test_compose_gets_decrypted_secrets_through_its_environment(key_file, phlo_dir, monkeypatch):

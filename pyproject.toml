@@ -146,7 +146,7 @@ runtime = [
 ]
 
 [project.scripts]
-phlo = "phlo.cli.main:cli"
+phlo = "phlo.cli.main:main"
 
 [tool.hatch.build.targets.sdist]
 include = [

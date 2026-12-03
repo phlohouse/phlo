@@ -387,6 +387,9 @@ def _new_run(args: argparse.Namespace) -> GoldenPathRun:
     project_dir = (
         args.project_dir.expanduser() if args.project_dir else default_project_root / project_name
     )
+    # Steps that query the stack from this process (Trino, Postgres) load the
+    # project's settings, including its secrets, from the project directory.
+    os.environ["PHLO_PROJECT_PATH"] = str(project_dir)
     return GoldenPathRun(
         args=args,
         project_name=project_name,

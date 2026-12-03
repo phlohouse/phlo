@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from pydantic_settings.sources import EnvSettingsSource
 
 from phlo.config.env import project_env_files, resolve_project_root, use_project_root
-from phlo.config.project_secrets import read_project_secrets, secrets_form
+from phlo.config.project_secrets import ProjectSecretsError, read_project_secrets, secrets_form
 
 
 class ProjectSecretsSettingsSource(EnvSettingsSource):
@@ -25,10 +25,19 @@ class ProjectSecretsSettingsSource(EnvSettingsSource):
 
     def _load_env_vars(self) -> Mapping[str, str | None]:
         phlo_dir = resolve_project_root() / ".phlo"
-        if secrets_form(phlo_dir) != "encrypted":
+        try:
+            if secrets_form(phlo_dir) != "encrypted":
+                return {}
+            secrets = read_project_secrets(phlo_dir)
+        except ProjectSecretsError:
+            # Settings load on import, including for `phlo secrets status` and
+            # `phlo doctor`, which must work on a machine without the key.
+            # Without the secrets layer, a setting that needs a credential is
+            # missing and fails closed; commands that hand credentials to
+            # services read the store directly and name the missing key.
             return {}
         values: dict[str, str | None] = {}
-        for key, value in read_project_secrets(phlo_dir).items():
+        for key, value in secrets.items():
             if self.env_ignore_empty and value == "":
                 continue
             parsed = None if value == self.env_parse_none_str else value
