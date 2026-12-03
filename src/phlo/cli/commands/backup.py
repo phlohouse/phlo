@@ -129,6 +129,7 @@ def _upload_if_configured(set_dir: Path, data: dict[str, Any], output_json: bool
 @backup_group.command("push", cls=PhloCommand)
 @click.argument("backup")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.push")
 def backup_push(backup: str, output_json: bool) -> None:
     """Upload an existing backup set to backup.remote.
 

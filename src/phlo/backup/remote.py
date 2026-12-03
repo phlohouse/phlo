@@ -365,6 +365,8 @@ class RemoteStore:
         """Download a set into ``destination/<id>``; the caller verifies digests."""
         from minio.error import S3Error
 
+        if not _ID_PATTERN.match(backup_id):
+            raise RemoteError(f"{backup_id!r} is not a backup id like 20261203T120000Z-abcdef")
         manifest = self._manifest(backup_id)
         if manifest is None:
             raise RemoteError(

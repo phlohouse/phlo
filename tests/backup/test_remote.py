@@ -225,3 +225,11 @@ def test_unreachable_endpoint_is_a_clear_error(tmp_path: Path) -> None:
         store.upload(_set(tmp_path))
     with pytest.raises(RemoteError):
         store.list_backups()
+
+
+@pytest.mark.parametrize("bad", ["../../etc", "/abs", "20261203T120000Z-abcdef/../x", ""])
+def test_download_rejects_unsafe_backup_ids(tmp_path: Path, bad: str) -> None:
+    store = RemoteStore(_config(), {}, client=FakeS3())
+    with pytest.raises(RemoteError, match="not a backup id"):
+        store.download(bad, tmp_path)
+    assert not list(tmp_path.iterdir())
