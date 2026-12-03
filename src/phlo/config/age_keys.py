@@ -19,6 +19,8 @@ import platform
 from datetime import UTC, datetime
 from pathlib import Path
 
+from phlo.config.sops_dotenv import age_modules
+
 AGE_KEY_ENV = "SOPS_AGE_KEY"
 AGE_KEY_FILE_ENV = "SOPS_AGE_KEY_FILE"
 _IDENTITY_PREFIX = "AGE-SECRET-KEY-1"
@@ -68,20 +70,9 @@ def load_identities() -> list[str]:
     return list(dict.fromkeys(identities))
 
 
-def _x25519():
-    # pyrage's x25519 is a submodule of its compiled extension; importing it by
-    # name keeps static type checkers from looking for a Python file.
-    import importlib
-
-    return importlib.import_module("pyrage.x25519")
-
-
 def public_key(identity: str) -> str:
     """The ``age1...`` recipient for an ``AGE-SECRET-KEY-1...`` identity."""
-    import importlib
-
-    pyrage = importlib.import_module("pyrage")
-    x25519 = _x25519()
+    pyrage, x25519 = age_modules()
     try:
         return str(x25519.Identity.from_str(identity.strip()).to_public())
     except pyrage.IdentityError as exc:
@@ -108,7 +99,7 @@ def ensure_identity() -> tuple[str, Path | None]:
     existing = load_identities()
     if existing:
         return existing[0], None
-    x25519 = _x25519()
+    _, x25519 = age_modules()
 
     identity = x25519.Identity.generate()
     path = key_file()

@@ -201,7 +201,8 @@ def _mac(values: Iterable[tuple[str, str]], metadata: Mapping[str, str]) -> str:
     return digest.hexdigest().upper()
 
 
-def _age_modules():
+def age_modules():
+    """Return the ``pyrage`` module and its ``x25519`` submodule."""
     import importlib
 
     import pyrage
@@ -213,7 +214,7 @@ def _age_modules():
 
 def data_key(document: SopsDotenv, identities: Sequence[str]) -> bytes:
     """Open the file's data key with any of ``identities`` (AGE-SECRET-KEY-1... strings)."""
-    pyrage, x25519 = _age_modules()
+    pyrage, x25519 = age_modules()
     if not document.age:
         raise SopsDecryptError("the file has no age recipients; phlo decrypts only through age")
     parsed = []
@@ -276,7 +277,7 @@ def _last_modified(document: SopsDotenv) -> str:
 
 
 def _armoured(key: bytes, recipient: str) -> str:
-    pyrage, x25519 = _age_modules()
+    pyrage, x25519 = age_modules()
     try:
         parsed = x25519.Recipient.from_str(recipient)
     except pyrage.RecipientError as exc:
@@ -286,7 +287,7 @@ def _armoured(key: bytes, recipient: str) -> str:
 
 def validate_recipient(recipient: str) -> str:
     """Return ``recipient`` stripped when it is a valid age X25519 recipient."""
-    pyrage, x25519 = _age_modules()
+    pyrage, x25519 = age_modules()
     value = recipient.strip()
     try:
         x25519.Recipient.from_str(value)
