@@ -6342,6 +6342,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Install first-party packages at the requested version even when it is not the one released with this phlo (warns; phlo itself may change).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_unreleased",
+          "nargs": 1,
+          "options": [
+            "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -8223,6 +8239,22 @@
           "nargs": 1,
           "options": [
             "--publish-all-interfaces"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --production, accept bundled default or reused passwords (warns instead of refusing).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_default_credentials",
+          "nargs": 1,
+          "options": [
+            "--allow-default-credentials"
           ],
           "required": false,
           "secondary_options": [],
