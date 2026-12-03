@@ -225,33 +225,6 @@ class LineageStore:
             self.setup_schema()
             self._schema_initialized = True
 
-    def _schema_exists(self) -> bool:
-        """Check if the lineage schema tables exist.
-
-        Verifies the asset nodes, asset edges, column lineage, and row lineage
-        tables using PostgreSQL's to_regclass function. Returns True only when
-        all four exist. Connection errors are caught internally and result in False
-        rather than propagating.
-        """
-        try:
-            with closing(psycopg2.connect(self.connection_string)) as conn, conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        SELECT
-                            to_regclass('phlo.asset_lineage_nodes'),
-                            to_regclass('phlo.asset_lineage_edges'),
-                            to_regclass('phlo.column_lineage'),
-                            to_regclass('phlo.row_lineage')
-                        """
-                    )
-                    result = cur.fetchone()
-        except Exception:
-            return False
-        if result is None:
-            return False
-        return all(value is not None for value in result)
-
     def setup_schema(self) -> None:
         """Create the lineage schema and tables by executing SQL migrations.
 

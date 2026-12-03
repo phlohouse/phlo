@@ -753,6 +753,67 @@ class TestRowQueries:
             }
         ]
 
+    def test_list_asset_nodes_maps_rows_and_timestamps(self, ready_store, driver):
+        driver.script_fetchall(
+            [
+                (
+                    "bronze.orders",
+                    "ingestion",
+                    "success",
+                    "Raw orders",
+                    {"owner": "ops"},
+                    {"tier": "1"},
+                    datetime(2026, 5, 1, 9, 0),
+                    None,
+                ),
+            ]
+        )
+
+        assert ready_store.list_asset_nodes() == [
+            {
+                "asset_key": "bronze.orders",
+                "asset_type": "ingestion",
+                "status": "success",
+                "description": "Raw orders",
+                "metadata": {"owner": "ops"},
+                "tags": {"tier": "1"},
+                "created_at": "2026-05-01T09:00:00",
+                "updated_at": None,
+            }
+        ]
+
+    def test_list_asset_edges_maps_rows_and_timestamps(self, ready_store, driver):
+        driver.script_fetchall(
+            [
+                (
+                    "bronze.orders",
+                    "silver.orders",
+                    None,
+                    None,
+                    None,
+                    datetime(2026, 5, 2, 9, 0),
+                ),
+            ]
+        )
+
+        assert ready_store.list_asset_edges() == [
+            {
+                "source_asset": "bronze.orders",
+                "target_asset": "silver.orders",
+                "metadata": None,
+                "tags": None,
+                "created_at": None,
+                "updated_at": "2026-05-02T09:00:00",
+            }
+        ]
+
+    def test_get_downstream_columns_without_a_column_filters_by_asset_only(
+        self, ready_store, driver
+    ):
+        ready_store.get_downstream_columns("bronze.orders")
+
+        assert driver.statements[-1].params == ("bronze.orders",)
+
 
 class TestResolveLineageDbUrl:
     """Tests for lineage DB URL resolution."""
