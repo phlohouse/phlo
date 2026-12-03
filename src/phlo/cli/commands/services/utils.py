@@ -1122,3 +1122,26 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     copied_files = service_files.write()
     for f in copied_files:
         click.echo(f"Updated: .phlo/{f}")
+    _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
+
+
+def _record_regenerated_files(phlo_dir: Path, generated: list[str]) -> None:
+    """Record regenerated files in the upgrade baseline, as services init does.
+
+    Without this, a file that `services add` or `services remove` rewrote looks
+    hand-edited to a later `phlo upgrade plan`, which then refuses to upgrade.
+    """
+    from phlo.operations.generated_stack import BASELINE, file_digest
+
+    path = phlo_dir / BASELINE
+    if not path.is_file():
+        return
+    root = phlo_dir.parent
+    names = [name if name.startswith(".phlo/") else f".phlo/{name}" for name in generated]
+    if (phlo_dir / "overrides" / "compose.host.yaml").is_file():
+        names.append(".phlo/overrides/compose.host.yaml")
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    files = recorded.setdefault("files", {})
+    files.update({name: file_digest(root, name) for name in names})
+    recorded["files"] = dict(sorted(files.items()))
+    write_sensitive_file(path, json.dumps(recorded, indent=2) + "\n")

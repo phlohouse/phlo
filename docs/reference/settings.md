@@ -593,7 +593,7 @@ Source: `packages/phlo-openmetadata/src/phlo_openmetadata/settings.py`
 | `openmetadata_dbt_catalog_path` | `["OPENMETADATA_DBT_CATALOG_PATH"]` | `<class 'str'>` | false | `workflows/transforms/dbt/target/catalog.json` | Path to dbt catalog.json for metadata sync |
 | `openmetadata_dbt_manifest_path` | `["OPENMETADATA_DBT_MANIFEST_PATH"]` | `<class 'str'>` | false | `workflows/transforms/dbt/target/manifest.json` | Path to dbt manifest.json for metadata sync |
 | `openmetadata_host` | `["OPENMETADATA_HOST"]` | `<class 'str'>` | false | `openmetadata-server` | OpenMetadata server hostname |
-| `openmetadata_password` | `["OPENMETADATA_PASSWORD"]` | `<class 'str'>` | false | `admin` | OpenMetadata admin password |
+| `openmetadata_password` | `["OPENMETADATA_PASSWORD"]` | `<class 'str'>` | false | `""` | OpenMetadata admin password; generated, read with admin_password() |
 | `openmetadata_port` | `["OPENMETADATA_PORT"]` | `<class 'int'>` | false | `8585` | OpenMetadata server port |
 | `openmetadata_query_engine` | `["OPENMETADATA_QUERY_ENGINE"]` | `str \| None` | false | `none` | Query engine capability name used to infer the OpenMetadata database name |
 | `openmetadata_service_name` | `["OPENMETADATA_SERVICE_NAME"]` | `<class 'str'>` | false | `phlo` | OpenMetadata database service name for Phlo metadata sync |

@@ -19,8 +19,12 @@ from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     grant_dev_access,
 )
-from phlo.plugins.compose.env import render_env
-from tests.support import _service
+from phlo.plugins.compose.env import (
+    generate_local_secret,
+    missing_generated_secrets,
+    render_env,
+)
+from tests.support import FakeDiscovery, _service
 
 API = _service("phlo-api")
 DAGSTER = _service("dagster")
@@ -212,3 +216,85 @@ def test_init_sign_in_is_on_by_default_and_can_be_left_out(
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text(encoding="utf-8")) or {}
     assert ("authentication" in config) is (not flag)
+
+
+def test_openmetadata_password_meets_the_server_policy() -> None:
+    """The generated admin password passes OpenMetadata's password rules."""
+    password = generate_local_secret("OPENMETADATA_PASSWORD")
+    assert 8 <= len(password) <= 56
+    assert any(c.isupper() for c in password)
+    assert any(c.islower() for c in password)
+    assert any(c.isdigit() for c in password)
+    assert any(not c.isalnum() for c in password)
+    assert password != generate_local_secret("OPENMETADATA_PASSWORD")
+
+
+def test_start_generates_only_credentials_the_project_lacks() -> None:
+    """A credential a newer release added is generated; set or external ones are not."""
+    service = _service("openmetadata")
+    service.env_vars = {
+        "OPENMETADATA_PASSWORD": {"secret": True},
+        "OPENMETADATA_DB_PASSWORD": {"secret": True},
+        "OPENMETADATA_PORT": {"default": 8585},
+        "OPENMETADATA_SSO_SECRET": {"secret": True, "generate": False},
+        "PHLO_NOTEBOOK_GATEWAY_TOKEN": {"secret": True},
+    }
+    generated = missing_generated_secrets(
+        [service],
+        {"OPENMETADATA_DB_PASSWORD": "kept", "PHLO_NOTEBOOK_GATEWAY_TOKEN": "from-env"},
+    )
+    assert list(generated) == ["OPENMETADATA_PASSWORD"]
+    assert generated["OPENMETADATA_PASSWORD"].startswith("Phlo1!")
+
+
+def test_start_writes_new_credentials_into_the_secrets_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Upgraded projects get new credentials without touching values they already have."""
+    phlo_dir = tmp_path / ".phlo"
+    (phlo_dir / "secrets").mkdir(parents=True)
+    (phlo_dir / ".gitignore").write_text("secrets/\n")
+    secrets_file = phlo_dir / "secrets" / ".env"
+    secrets_file.write_text("POSTGRES_PASSWORD=kept\nOPENMETADATA_PASSWORD=\n")
+    (phlo_dir / ".env.local").write_text("PHLO_NOTEBOOK_GATEWAY_TOKEN=chosen\n")
+    # An earlier release wrote OpenMetadata's built-in password as a default.
+    (phlo_dir / "overrides").mkdir()
+    (phlo_dir / "overrides" / ".env").write_text("OPENMETADATA_PASSWORD=admin\n")
+    compose_file = phlo_dir / "docker-compose.yml"
+    compose_file.write_text(
+        yaml.safe_dump({"services": {"openmetadata": {}, "phlo-notebook-kernels": {}}})
+    )
+    openmetadata = _service("openmetadata")
+    openmetadata.env_vars = {"OPENMETADATA_PASSWORD": {"secret": True}}
+    kernels = _service("phlo-notebook-kernels")
+    kernels.env_vars = {
+        "PHLO_NOTEBOOK_GATEWAY_TOKEN": {"secret": True},
+        "PHLO_NOTEBOOK_SIGNING_KEY": {"secret": True},
+    }
+    for name in ("OPENMETADATA_PASSWORD", "PHLO_NOTEBOOK_GATEWAY_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("PHLO_NOTEBOOK_SIGNING_KEY", raising=False)
+
+    start_module._generate_missing_secrets(
+        phlo_dir,
+        compose_file,
+        FakeDiscovery({"openmetadata": openmetadata, "phlo-notebook-kernels": kernels}),
+    )
+
+    values = dict(
+        line.split("=", 1) for line in secrets_file.read_text().splitlines() if "=" in line
+    )
+    assert values["POSTGRES_PASSWORD"] == "kept"
+    assert values["OPENMETADATA_PASSWORD"].startswith("Phlo1!")
+    assert values["PHLO_NOTEBOOK_SIGNING_KEY"]
+    assert "PHLO_NOTEBOOK_GATEWAY_TOKEN" not in values
+    assert secrets_file.read_text().count("OPENMETADATA_PASSWORD=") == 1
+    assert secrets_file.stat().st_mode & 0o777 == 0o600
+
+    before = secrets_file.read_text()
+    start_module._generate_missing_secrets(
+        phlo_dir,
+        compose_file,
+        FakeDiscovery({"openmetadata": openmetadata, "phlo-notebook-kernels": kernels}),
+    )
+    assert secrets_file.read_text() == before

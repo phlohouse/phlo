@@ -61,6 +61,8 @@ include-package-data = true
 phlo_openmetadata = [
     "service.yaml",
     "openmetadata-setup.yaml",
+    "openmetadata-admin-setup.yaml",
+    "openmetadata/*.java",
     "openmetadata-mysql-setup.yaml",
     "openmetadata-elasticsearch-setup.yaml",
     "mysql-script.sql",

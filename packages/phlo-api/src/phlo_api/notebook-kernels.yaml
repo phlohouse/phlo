@@ -5,6 +5,9 @@ category: api
 default: false
 profile: notebooks
 
+depends_on:
+    - phlo-notebook-kernels-token-setup
+
 image: ghcr.io/phlohouse/phlo-notebook-kernels:0.19.0
 build:
     context: ./phlo-notebook-kernels
@@ -32,16 +35,27 @@ compose:
         - /tmp
     pids_limit: 1024
     mem_limit: ${PHLO_NOTEBOOK_KERNELS_MEMORY:-4g}
+    # The token arrives in a root-only file on a read-only volume (see
+    # phlo-notebook-kernels-token-setup), never in the container configuration.
+    # The image's entrypoint then moves it to a private file and starts the host.
+    entrypoint:
+        - /bin/sh
+        - -c
+        - >-
+            PHLO_NOTEBOOK_GATEWAY_TOKEN="$$(cat /run/phlo-secrets/token)" &&
+            export PHLO_NOTEBOOK_GATEWAY_TOKEN &&
+            exec /opt/phlo-kernels/entrypoint.sh
+    labels:
+        # Recreated, so it reads the token again, when a credential changes.
+        phlo.secrets-revision: ${PHLO_SECRETS_REVISION:-}
     environment:
-        # Interpolated even when the profile is off, so it must not be required here;
-        # the kernel host itself refuses a token under 32 characters.
-        PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
         PHLO_NOTEBOOK_PACKAGE_INDEX: ${PHLO_NOTEBOOK_PACKAGE_INDEX:-}
     ports:
         - "${PHLO_NOTEBOOK_GATEWAY_PORT:-10090}:8890"
     volumes:
         # Kernel folders (wiped on start) and the per-notebook package cache.
         - notebook-kernels:/var/lib/phlo-kernels
+        - notebook-kernels-secrets:/run/phlo-secrets:ro
     healthcheck:
         test:
             [

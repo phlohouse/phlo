@@ -75,7 +75,7 @@ def health() -> None:
     client = OpenMetadataClient(
         base_url=cfg.openmetadata_uri(),
         username=cfg.openmetadata_username,
-        password=cfg.openmetadata_password,
+        password=cfg.admin_password(),
         verify_ssl=cfg.openmetadata_verify_ssl,
         timeout=10,
         service_name=cfg.openmetadata_service_name,
@@ -121,7 +121,7 @@ def sync(
     client = OpenMetadataClient(
         base_url=cfg.openmetadata_uri(),
         username=cfg.openmetadata_username,
-        password=cfg.openmetadata_password,
+        password=cfg.admin_password(),
         verify_ssl=cfg.openmetadata_verify_ssl,
         timeout=30,
         service_name=cfg.openmetadata_service_name,
