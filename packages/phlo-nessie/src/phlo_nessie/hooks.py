@@ -51,6 +51,7 @@ def _get_json(url: str) -> dict[str, Any]:
         url=url,
     )
     req = Request(url, headers={"Accept": "application/json"})
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
     with urlopen(req, timeout=5, context=ssl_context()) as response:  # nosec B310
         payload = response.read().decode("utf-8")
     data = json.loads(payload)
@@ -82,6 +83,7 @@ def _post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
     )
     data = json.dumps(payload).encode("utf-8")
     req = Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
     with urlopen(req, timeout=10, context=ssl_context()) as response:  # nosec B310
         body = response.read().decode("utf-8")
     if not body:
@@ -117,6 +119,7 @@ def _delete(url: str) -> int:
         url=url,
     )
     req = Request(url, method="DELETE")
+    # reason: the URL is the configured Nessie endpoint (http or https), not user input
     with urlopen(req, timeout=10, context=ssl_context()) as response:  # nosec B310
         status_code = response.getcode()
     logger.debug(
