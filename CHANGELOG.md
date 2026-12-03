@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Changed
+- phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
+
 ### Added
 - phlo-pandera: quality checks run on any installed query engine. `backend=` names a `query_engine` capability (Trino and ClickHouse ship one) or in-process `duckdb`, and when omitted uses the project's configured default; engines implement the new `TabularQueryEngine` contract (`query` and `is_nan`) instead of pandera special-casing Trino and DuckDB. Default behaviour is unchanged: with Trino installed, checks still run on Trino
 - phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits

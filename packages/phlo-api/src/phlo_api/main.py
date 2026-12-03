@@ -36,6 +36,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.application.discovery import discover_capabilities
 from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
@@ -497,43 +498,41 @@ def _list_contracts() -> list[dict[str, Any]]:
             }
         )
 
-    dlt_assets: dict[str, Any] = {}
-    dbt_assets: list[Any] = []
-    for asset in assets:
-        kinds = asset.kinds or set()
-        if "dlt" in kinds:
-            dlt_assets[asset.key] = asset
-        if "dbt" in kinds:
-            dbt_assets.append(asset)
+    # Engines are never named here: assets declare their stage and landed
+    # tables (phlo.capabilities.asset_roles), so every ingestion and transform
+    # plugin contributes contracts the same way.
+    ingestion_assets = [asset for asset in assets if is_ingestion(asset)]
+    transform_assets = [asset for asset in assets if is_transform(asset)]
 
-    for asset_key, asset in dlt_assets.items():
-        table_name = asset.metadata.get("table_name")
-        if not isinstance(table_name, str) or not table_name:
-            continue
-
-        # dlt assets without a schema qualifier are assumed to land in the raw schema.
-        qualified_table = table_name if "." in table_name else f"raw.{table_name}"
-        transform_refs: list[str] = []
-        for dbt_asset in dbt_assets:
-            deps = dbt_asset.deps or []
-            if asset_key in deps or table_name in deps:
-                transform_refs.append(dbt_asset.key)
-
-        contracts[qualified_table] = {
-            "table_name": qualified_table,
-            "asset_key": asset_key,
-            "table_store": table_store,
-            "schema_migrator": schema_migrator,
-            "contract_metadata": {
-                "owner": asset.metadata.get("owner"),
-                "consumers": asset.metadata.get("consumers", []),
-                "sla": asset.metadata.get("sla"),
-            },
-            "quality_checks": quality_checks_by_asset.get(asset_key, []),
-            "transform_refs": sorted(set(transform_refs)),
-            "generated_at": None,
-            "source": "registry",
-        }
+    for asset in ingestion_assets:
+        asset_key = asset.key
+        for table_name in landed_tables(asset):
+            # Unqualified tables land in the raw schema.
+            qualified_table = table_name if "." in table_name else f"raw.{table_name}"
+            # The first asset to declare a table owns its contract, as in
+            # `phlo schema-migrate`.
+            if qualified_table in contracts:
+                continue
+            transform_refs = [
+                transform.key
+                for transform in transform_assets
+                if {asset_key, table_name} & set(transform.deps or [])
+            ]
+            contracts[qualified_table] = {
+                "table_name": qualified_table,
+                "asset_key": asset_key,
+                "table_store": table_store,
+                "schema_migrator": schema_migrator,
+                "contract_metadata": {
+                    "owner": asset.metadata.get("owner"),
+                    "consumers": asset.metadata.get("consumers", []),
+                    "sla": asset.metadata.get("sla"),
+                },
+                "quality_checks": quality_checks_by_asset.get(asset_key, []),
+                "transform_refs": sorted(set(transform_refs)),
+                "generated_at": None,
+                "source": "registry",
+            }
 
     artifacts = _load_contract_artifacts()
     for table_name, artifact in artifacts.items():
@@ -547,7 +546,7 @@ def _list_contracts() -> list[dict[str, Any]]:
 
         contracts[table_name] = {
             "table_name": table_name,
-            "asset_key": f"dlt_{table_name.split('.')[-1]}",
+            "asset_key": artifact.get("asset_key"),
             "table_store": artifact.get("table_store"),
             "schema_migrator": artifact.get("schema_migrator"),
             "contract_metadata": artifact.get(
