@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-02). Supersedes the supported-version-pair upgrade in [ADR 0049](0049-v1-continuity-and-upgrade-contract.md) §5, which only ever ran against a fixture. Builds on [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) for backups.
+Accepted (2026-12-02). Amended by [ADR 0072](0072-versioned-metadata-schema-migrations.md), which moves provider migrations before the upgraded stack starts. Supersedes the supported-version-pair upgrade in [ADR 0049](0049-v1-continuity-and-upgrade-contract.md) §5, which only ever ran against a fixture. Builds on [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) for backups.
 
 - Decision owner: Phlo project maintainers
 

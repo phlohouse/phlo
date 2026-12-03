@@ -213,19 +213,11 @@ class PostgresSettingsStore:
     def _ensure_table(self, conn) -> None:
         if self._table_ensured:
             return
-        with conn.cursor() as cursor:
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS phlo_settings (
-                    scope TEXT NOT NULL,
-                    namespace TEXT NOT NULL,
-                    settings JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY (scope, namespace)
-                )
-                """
-            )
-            conn.commit()
+        from phlo.metadata_schema.ledger import ensure_current
+
+        from phlo_postgres.metadata_schema import SETTINGS
+
+        ensure_current(conn, SETTINGS)
         self._table_ensured = True
         logger.debug("observatory_settings_table_ensured")
 

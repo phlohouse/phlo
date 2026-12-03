@@ -77,3 +77,4 @@ follow once a decision is accepted.
 | [0069](0069-whole-lakehouse-backup-and-in-place-restore.md) | ADR 0069: Whole-lakehouse backup and in-place restore | Accepted |
 | [0070](0070-in-place-lakehouse-upgrade.md) | ADR 0070: In-place lakehouse upgrade with backup and rollback | Accepted |
 | [0071](0071-mandatory-sign-in-for-web-uis.md) | ADR 0071: Sign-in in front of every web UI, with a local identity provider for development | Accepted |
+| [0072](0072-versioned-metadata-schema-migrations.md) | ADR 0072: Versioned, forward-only migrations for Phlo's metadata database | Accepted |

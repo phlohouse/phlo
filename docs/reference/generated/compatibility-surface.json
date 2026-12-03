@@ -3244,6 +3244,53 @@
       "parameters": []
     },
     {
+      "command": "phlo migrate database",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "command": "phlo migrate database apply",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate database status",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo migrate decorators-2026-05",
       "package": "phlo",
       "parameters": [
@@ -7154,7 +7201,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 136,
+    "cli_commands": 139,
     "entry_point_groups": 14,
     "entry_points": 52,
     "hook_event_types": 11,

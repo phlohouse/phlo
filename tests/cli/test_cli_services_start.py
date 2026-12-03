@@ -2160,7 +2160,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     seen_authorization = set()
 
     def command(cmd, **kwargs):
-        output = json.dumps(compose) if "config" in cmd else json.dumps({"state": "compatible"})
+        output = json.dumps(compose) if "config" in cmd else json.dumps({"state": "current"})
         return CompletedProcess(cmd, 0, stdout=output)
 
     monkeypatch.setattr(start, "run_command", command)

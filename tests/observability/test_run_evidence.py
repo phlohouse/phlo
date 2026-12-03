@@ -1512,18 +1512,26 @@ def test_sqlite_migration_fails_closed_for_unknown_or_non_contiguous_versions(tm
         SQLiteRunEvidenceStore(database)._initialize_schema()
 
 
-def test_postgres_migration_fails_closed_for_non_contiguous_versions() -> None:
+def test_postgres_store_migrates_through_the_metadata_schema_and_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from phlo.metadata_schema.core import RUN_EVIDENCE
+    from phlo.metadata_schema.ledger import SchemaStateError
+
     connection = MagicMock()
-    cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchone.return_value = ("phlo.run_evidence_schema_version",)
-    cursor.fetchall.return_value = [(1, None), (3, None)]
+    seen = []
+
+    def refuse(conn, component):
+        seen.append((conn, component))
+        raise SchemaStateError("phlo.run-evidence schema has gaps in its recorded versions")
+
+    monkeypatch.setattr("phlo.metadata_schema.ledger.ensure_current", refuse)
     store = PostgresRunEvidenceStore("unused", connection_factory=lambda: connection)
 
-    with pytest.raises(RuntimeError, match="non-contiguous migration versions"):
+    with pytest.raises(RuntimeError, match="gaps"):
         store._initialize_schema()
 
-    connection.rollback.assert_called_once_with()
-    connection.commit.assert_not_called()
+    assert seen == [(connection, RUN_EVIDENCE)]
     connection.close.assert_called_once_with()
 
 
