@@ -1,9 +1,9 @@
 """`phlo secrets`: read and change the project's generated secrets.
 
-New projects keep their secrets encrypted with SOPS and age in
+Projects keep their secrets in ``.phlo/secrets/.env`` (ignored by Git) until
+`phlo secrets encrypt` moves them, encrypted with SOPS and age, into
 ``.phlo/secrets.sops.env``, which is safe to commit. The age key stays in the
-user's sops key file, outside the project. These commands work the same on a
-project that still keeps plaintext secrets in ``.phlo/secrets/.env``.
+user's sops key file, outside the project. These commands work on either form.
 """
 
 from __future__ import annotations
@@ -84,8 +84,8 @@ def secrets_status(output_json: bool) -> None:
         click.echo("This project has no secrets yet. Run `phlo services init`.")
         return
     if form == "plaintext":
-        click.echo(f"Secrets are NOT encrypted: {data['file']} holds them in plaintext.")
-        click.echo("Encrypt them with: phlo secrets encrypt")
+        click.echo(f"Secrets are in {data['file']}: not encrypted and not committed.")
+        click.echo("To commit them encrypted with SOPS and age: phlo secrets encrypt")
         return
     click.echo(f"Secrets are encrypted in {data['file']} (safe to commit).")
     click.echo("Recipients who can decrypt them:")

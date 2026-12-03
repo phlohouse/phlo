@@ -323,7 +323,7 @@ def test_secrets_cli_round_trip(key_file, phlo_dir, monkeypatch):
     runner = CliRunner()
 
     status = runner.invoke(secrets_group, ["status"])
-    assert "NOT encrypted" in status.output
+    assert "not encrypted and not committed" in status.output
     assert runner.invoke(secrets_group, ["encrypt"]).exit_code == 0
     assert (
         runner.invoke(secrets_group, ["set", "API_TOKEN", "--stdin"], input="tok\n").exit_code == 0

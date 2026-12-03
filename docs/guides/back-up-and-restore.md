@@ -22,7 +22,7 @@ The command prints the backup id, for example `20261202T215903Z-5216c0`, and the
 phlo backup verify <backup-id>
 ```
 
-Verification checks the manifest and the SHA-256 of every file. Copy the set off the host, for example with `rsync -a .phlo/backups/<backup-id> <remote>/`, and verify the copy there too. The set contains your generated secrets. In a project that encrypts them (the default), the set holds only the encrypted `.phlo/secrets.sops.env`, but it still holds the data, so store it carefully. Restoring on another machine needs the project's age key there; see [Manage secrets](manage-secrets.md).
+Verification checks the manifest and the SHA-256 of every file. Copy the set off the host, for example with `rsync -a .phlo/backups/<backup-id> <remote>/`, and verify the copy there too. The set contains your generated secrets. Store it like a secret. In a project that encrypts them with `phlo secrets encrypt`, the set holds only the encrypted `.phlo/secrets.sops.env`, but it still holds the data, so store it carefully. Restoring on another machine needs the project's age key there; see [Manage secrets](manage-secrets.md).
 
 ## 3. See what a restore would replace
 

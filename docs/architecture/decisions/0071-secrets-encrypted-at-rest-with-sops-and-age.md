@@ -25,11 +25,13 @@ Requiring the `sops` and `age` binaries would break plug and play: a fresh
 
 ## Decision
 
-1. **Encrypted by default.** New projects keep their secrets in
+1. **Encryption is opt-in.** Projects keep plaintext `.phlo/secrets/.env` by
+   default, so a local or internal lakehouse needs no key. `phlo secrets
+   encrypt` (or `phlo services init --encrypt-secrets`) moves them into
    `.phlo/secrets.sops.env`, a SOPS dotenv file encrypted to one or more age
    recipients. It is listed in the shared `.phlo/.gitignore` so it is committed
-   with the project. Existing projects keep plaintext until
-   `phlo secrets encrypt`; both forms at once are refused.
+   with the project. Both forms at once are refused; `phlo secrets decrypt`
+   turns encryption off again.
 2. **phlo implements the format.** `phlo.config.sops_dotenv` reads and writes
    what `sops` writes for a `.env` path: AES-256-GCM per value with the key name
    as additional data, a data key age-encrypted to each recipient, and an
@@ -40,12 +42,12 @@ Requiring the `sops` and `age` binaries would break plug and play: a fresh
    half-reading them.
 3. **The key stays outside the project.** phlo looks for age keys where `sops`
    does: `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE`, then `sops/age/keys.txt` in the
-   user configuration directory. When no key exists, init creates one there
-   (mode `0600`) and says to back it up.
-4. **No plaintext on disk.** One store (`phlo.config.project_secrets`) serves
+   user configuration directory. When encryption is turned on and no key
+   exists, phlo creates one there (mode `0600`) and says to back it up.
+4. **No plaintext on disk once encrypted.** One store (`phlo.config.project_secrets`) serves
    every reader: settings classes, `load_project_env`, preflight, ports and
    upgrade planning see the decrypted values as the secrets layer, with the same
-   precedence the plaintext file had. When phlo runs Compose it exports the
+   precedence the plaintext file has. When phlo runs Compose it exports the
    values into Compose's environment (a variable already set in the shell still
    wins) and the whole set as `PHLO_PROJECT_SECRETS`, which Compose copies into
    services that run project code as `/run/secrets/phlo-project-secrets.env`.
@@ -66,8 +68,8 @@ Requiring the `sops` and `age` binaries would break plug and play: a fresh
 - Backups and upgrades carry the encrypted file with the data. Restoring a
   backup from before encryption puts its plaintext secrets back and removes
   the encrypted file, so the restored data and credentials always match.
-- Losing the age key loses the credentials. Init says so when it creates the
-  key, and `phlo doctor` reports whether this machine can read them.
+- For an encrypted project, losing the age key loses the credentials. phlo
+  says so when it creates the key, and `phlo doctor` reports whether this machine can read them.
 - Compose files generated before this change mount `.phlo/secrets/.env`
   directly. `phlo secrets encrypt` refuses until the project is regenerated
   (`phlo upgrade apply` or `phlo services init --force`).

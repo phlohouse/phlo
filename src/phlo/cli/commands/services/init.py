@@ -205,6 +205,12 @@ def _validate_production_credentials(
     help="Allow generated local secrets on platforms that cannot enforce 0600 permissions.",
 )
 @click.option(
+    "--encrypt-secrets",
+    is_flag=True,
+    help="Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, "
+    "which can be committed. Off by default; `phlo secrets encrypt` turns it on later.",
+)
+@click.option(
     "--profile",
     "profiles",
     multiple=True,
@@ -222,6 +228,7 @@ def init_cmd(
     production: bool,
     publish_all_interfaces: bool,
     allow_insecure: bool,
+    encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
     """Initialize Phlo infrastructure in .phlo/ directory.
@@ -407,7 +414,12 @@ def init_cmd(
     env_file.write_text(env_content, encoding="utf-8")
     click.echo(f"Created: {env_file.relative_to(Path.cwd())}")
     env_local_file = _write_initial_secrets(
-        phlo_dir, env_local_file, env_local_content, shared_layout, allow_insecure
+        phlo_dir,
+        env_local_file,
+        env_local_content,
+        shared_layout,
+        allow_insecure,
+        encrypt=encrypt_secrets,
     )
 
     _write_initial_gitignore(phlo_dir, shared_layout, composer, services_to_install)
@@ -467,14 +479,22 @@ def _write_initial_secrets(
     content: str,
     shared_layout: bool,
     allow_insecure: bool,
+    *,
+    encrypt: bool = False,
 ) -> Path:
-    """Write the generated secrets: encrypted for a new project, as they were otherwise.
+    """Write the generated secrets in the form the project already uses.
 
-    A project that already keeps plaintext secrets keeps them until
-    `phlo secrets encrypt`; the legacy layout has nowhere to put an encrypted file.
+    A new project gets the plaintext file unless ``encrypt`` asks for SOPS and
+    age; encryption is opt-in, so a plain local init needs no key. A project
+    that already encrypts keeps doing so. The legacy layout has nowhere to put
+    an encrypted file.
     """
     form = secrets_form(phlo_dir)
-    if form == "plaintext" or (form == "absent" and not shared_layout):
+    if encrypt and not shared_layout:
+        raise click.ClickException(
+            "--encrypt-secrets needs the shared .phlo layout; run `phlo services migrate` first."
+        )
+    if form == "plaintext" or (form == "absent" and not encrypt):
         write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
         click.echo(f"Created: {plaintext_file.relative_to(Path.cwd())}")
         return plaintext_file

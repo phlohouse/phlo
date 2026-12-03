@@ -1888,6 +1888,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `publish_all_interfaces` | option | `--publish-all-interfaces` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
+| `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 
 ## `phlo services list`

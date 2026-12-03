@@ -1493,11 +1493,22 @@ def test_services_init_production_writes_env_local_at_0600(
     result = CliRunner().invoke(init_module.init_cmd, ["--production"])
     assert result.exit_code == 0, result.output
 
+    env_local = tmp_path / ".phlo" / "secrets" / ".env"
+    assert env_local.exists()
+    assert env_local.stat().st_mode & 0o7777 == 0o600
+    assert "independent-secret" in env_local.read_text()
+    assert not (tmp_path / ".phlo" / "secrets.sops.env").exists()
+
+    # Encryption is opt-in: --encrypt-secrets on a new project writes only the
+    # encrypted file, mode 0600, with the same generated values.
     from phlo.config.project_secrets import read_project_secrets
 
+    env_local.unlink()
+    result = CliRunner().invoke(init_module.init_cmd, ["--production", "--encrypt-secrets"])
+    assert result.exit_code == 0, result.output
     phlo_dir = tmp_path / ".phlo"
     encrypted = phlo_dir / "secrets.sops.env"
-    assert not (phlo_dir / "secrets" / ".env").exists()
+    assert not env_local.exists()
     assert encrypted.stat().st_mode & 0o7777 == 0o600
     assert "independent-secret" not in encrypted.read_text()
     assert read_project_secrets(phlo_dir)["POSTGRES_PASSWORD"] == "independent-secret"
@@ -1756,8 +1767,7 @@ def test_services_init_writes_env_defaults_as_utf8_with_non_ascii_descriptions(
     failure. Generation must pin UTF-8 rather than inherit the platform
     default.
     """
-    from phlo.config.layout import env_defaults_path
-    from phlo.config.project_secrets import encrypted_secrets_path
+    from phlo.config.layout import env_defaults_path, env_secrets_path
 
     _install_windows_default_encoding(monkeypatch)
     service = ServiceDefinition(
@@ -1784,7 +1794,7 @@ def test_services_init_writes_env_defaults_as_utf8_with_non_ascii_descriptions(
     phlo_dir = tmp_path / ".phlo"
     defaults = env_defaults_path(phlo_dir).read_bytes().decode("utf-8")
     assert "—" in defaults
-    encrypted_secrets_path(phlo_dir).read_bytes().decode("utf-8")
+    env_secrets_path(phlo_dir).read_bytes().decode("utf-8")
 
 
 def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monkeypatch):

@@ -1,12 +1,14 @@
 # Manage secrets
 
-Every credential a Phlo lakehouse uses is generated per project by `phlo services init`. New projects keep them encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org) in `.phlo/secrets.sops.env`, which is safe to commit. This guide shows how to read and change them, share them with a teammate or a server, and turn encryption on for an older project.
+Every credential a Phlo lakehouse uses is generated per project by `phlo services init`. By default they live in `.phlo/secrets/.env` (mode `0600`, ignored by Git), which is all a local or internal lakehouse needs. When you want to commit them with the project, or keep them off disk in plaintext, turn on encryption with [SOPS](https://getsops.io) and [age](https://age-encryption.org). This guide shows how to read and change them, turn encryption on, and share encrypted secrets with a teammate or a server.
 
-## How it works
+## How encryption works
+
+Encryption is off until you turn it on with `phlo secrets encrypt` (or `phlo services init --encrypt-secrets` for a new project). Then:
 
 - `.phlo/secrets.sops.env` holds the values, each encrypted with a key that is itself encrypted to one or more age public keys (recipients). Commit it with the project.
 - The age private key stays in your user configuration, where the `sops` command looks too: `~/.config/sops/age/keys.txt` on Linux, `~/Library/Application Support/sops/age/keys.txt` on macOS, `%AppData%\sops\age\keys.txt` on Windows, or `$XDG_CONFIG_HOME/sops/age/keys.txt`. `SOPS_AGE_KEY_FILE` or `SOPS_AGE_KEY` override it.
-- When you run `phlo services init` on a machine with no age key, phlo creates one and tells you where. **Back it up**: without it, nobody can start the lakehouse or restore its backups.
+- When you turn encryption on and this machine has no age key, phlo creates one and tells you where. **Back it up**: without it, nobody can start the lakehouse or restore its backups.
 - Phlo decrypts the values in memory when it needs them. No plaintext copy is written to disk: Compose receives them through its environment, and services that run project code receive them as a file Compose copies into the container.
 - The file is tamper-evident. A value changed without the key is rejected.
 
@@ -61,9 +63,9 @@ phlo secrets recipients remove age1...
 
 The file is re-encrypted under a new key, so the removed key cannot open new versions. It may still hold an older copy, so rotate the credentials it could read: set new values with `phlo secrets set`, then change them in the services too (for example the PostgreSQL role password) before you run `phlo services start`.
 
-## Turn encryption on for an existing project
+## Turn encryption on
 
-Projects created before encryption keep `.phlo/secrets/.env` in plaintext, and `phlo doctor` warns about it. To encrypt it:
+To encrypt a project's plaintext `.phlo/secrets/.env`:
 
 ```bash
 phlo secrets encrypt

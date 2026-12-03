@@ -5788,6 +5788,21 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "encrypt_secrets",
+          "nargs": 1,
+          "options": [
+            "--encrypt-secrets"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": "Sentinel.UNSET",
           "envvar": null,
           "is_flag": false,

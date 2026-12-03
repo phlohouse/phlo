@@ -48,7 +48,7 @@ jobs:
           export SOPS_AGE_KEY_FILE="$RUNNER_TEMP/age-keys.txt"
           cd "$project"
           uv --project "$GITHUB_WORKSPACE/source" run --locked phlo init . --template csv-batch --force
-          uv --project "$GITHUB_WORKSPACE/source" run --locked phlo services init --no-dev
+          uv --project "$GITHUB_WORKSPACE/source" run --locked phlo services init --no-dev --encrypt-secrets
 
           test -f .phlo/docker-compose.yml
           test -f .phlo/.gitignore

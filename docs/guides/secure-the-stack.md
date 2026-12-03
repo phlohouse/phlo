@@ -17,19 +17,20 @@ container networks. Reapply the flag when regenerating with `services init`.
 
 ## 1. Keep secrets in local configuration
 
-`phlo services init` generates every credential and keeps it in the project's secrets, the highest-precedence project environment layer. New projects encrypt them with SOPS and age in `.phlo/secrets.sops.env`, which is safe to commit; the age key stays in your user configuration. Change a value with `phlo secrets set`, which prompts without echoing:
+`phlo services init` generates every credential and keeps it in the project's secrets, the highest-precedence project environment layer: `.phlo/secrets/.env`, mode `0600` and ignored by Git. To encrypt them at rest with SOPS and age, so they can be committed, run `phlo secrets encrypt`; the age key stays in your user configuration. Change a value with `phlo secrets set`, which prompts without echoing:
 
 ```bash
 phlo secrets set POSTGRES_PASSWORD
 phlo secrets set GITHUB_TOKEN
 ```
 
-The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or plaintext in a tracked file. [Manage secrets](manage-secrets.md) covers sharing them with a teammate or a server, and encrypting an older project's plaintext `.phlo/secrets/.env`.
+The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or plaintext in a tracked file. [Manage secrets](manage-secrets.md) covers encryption and sharing the secrets with a teammate or a server.
 
 ### How credentials reach the containers
 
-When phlo runs Compose, it decrypts the project's secrets in memory and gives
-them to Compose through its environment; no plaintext copy is written to disk.
+When phlo runs Compose, it reads the project's secrets (decrypting them in
+memory when they are encrypted) and gives them to Compose through its
+environment; it writes no extra plaintext copy.
 The generated Compose file never puts those values in a
 service's `environment`, so `docker inspect` and `docker compose config
 --no-interpolate` do not show them:
@@ -233,7 +234,7 @@ docker inspect "$(docker compose -p <project> ps -q postgres)" --format '{{json 
 phlo authz verify
 ```
 
-The secrets are encrypted and this machine can read them, the container environment lists `POSTGRES_PASSWORD_FILE`
+Status names where the secrets are and whether this machine can read them, the container environment lists `POSTGRES_PASSWORD_FILE`
 but no password, and verification reports whether backend state matches the desired policy.
 
 ## Related

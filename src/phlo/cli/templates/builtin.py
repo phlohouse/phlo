@@ -145,10 +145,10 @@ Phlo data workflows for {project_name}.
    ```
 
    Commit shared Compose and service configuration files under `.phlo/`.
-   Local defaults live in `.phlo/overrides/.env`, which is ignored by Git.
-   Credentials are encrypted in `.phlo/secrets.sops.env`, which is safe to
-   commit; read or change them with `phlo secrets get NAME` and
-   `phlo secrets set NAME`.
+   Local defaults live in `.phlo/overrides/.env`; credentials live in
+   `.phlo/secrets/.env`. These directories are ignored by Git. Read or
+   change a credential with `phlo secrets get NAME` and `phlo secrets set
+   NAME`; `phlo secrets encrypt` encrypts them so they can be committed.
    Optional `.phlo/compose.windows.yaml`, `.phlo/compose.linux.yaml`, and
    `.phlo/compose.macos.yaml` apply only on that host OS (WSL uses Linux).
    Personal Compose overrides belong in `.phlo/overrides/compose.yaml`.

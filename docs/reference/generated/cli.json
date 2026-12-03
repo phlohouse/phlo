@@ -8517,6 +8517,22 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "help": "Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, which can be committed. Off by default; `phlo secrets encrypt` turns it on later.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "encrypt_secrets",
+          "nargs": 1,
+          "options": [
+            "--encrypt-secrets"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Enable optional profile services (e.g., --profile observability --profile api)",
