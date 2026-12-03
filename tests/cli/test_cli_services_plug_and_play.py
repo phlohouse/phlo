@@ -258,6 +258,9 @@ def test_start_writes_new_credentials_into_the_secrets_file(
     secrets_file = phlo_dir / "secrets" / ".env"
     secrets_file.write_text("POSTGRES_PASSWORD=kept\nOPENMETADATA_PASSWORD=\n")
     (phlo_dir / ".env.local").write_text("PHLO_NOTEBOOK_GATEWAY_TOKEN=chosen\n")
+    # An earlier release wrote OpenMetadata's built-in password as a default.
+    (phlo_dir / "overrides").mkdir()
+    (phlo_dir / "overrides" / ".env").write_text("OPENMETADATA_PASSWORD=admin\n")
     compose_file = phlo_dir / "docker-compose.yml"
     compose_file.write_text(
         yaml.safe_dump({"services": {"openmetadata": {}, "phlo-notebook-kernels": {}}})

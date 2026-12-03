@@ -626,10 +626,13 @@ def _generate_missing_secrets(
         if (service := discovery.get_service(name)) is not None
     ]
     path = env_secrets_path(phlo_dir)
-    # A value set in any env layer is the project's choice and is kept.
+    # A value set in any env layer is the project's choice and is kept. The
+    # generated defaults layer is the exception: phlo rewrites it, and a value
+    # there is a default an earlier release shipped (OPENMETADATA_PASSWORD=admin).
+    defaults = env_defaults_path(phlo_dir)
     existing: dict[str, str] = {}
     for layer in project_env_paths(phlo_dir):
-        if layer.is_file():
+        if layer.is_file() and layer != defaults:
             existing.update({k: v for k, v in parse_env_file(layer).items() if v})
     generated = missing_generated_secrets(services, existing, os.environ)
     if not generated:
