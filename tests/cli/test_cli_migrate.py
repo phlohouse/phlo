@@ -279,3 +279,56 @@ def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
         assert result.exit_code == 1
         assert "Decorator codemods require the codemods extra." in result.output
         assert "Traceback" not in result.output
+
+
+def test_migrate_database_status_exits_one_only_when_a_migration_is_required(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`phlo migrate database status` lists each component and fails when behind."""
+    import phlo.upgrade.engine as engine
+
+    status = {
+        "state": "migration-required",
+        "components": [
+            {"component": "phlo.run-evidence", "current": 5, "head": 5, "pending": []},
+            {
+                "component": "phlo-api",
+                "current": 4,
+                "head": 5,
+                "pending": [5],
+                "offline_pending": [5],
+            },
+        ],
+    }
+    monkeypatch.setattr(engine, "metadata_schema_status", lambda ctx: status)
+
+    result = CliRunner().invoke(cli, ["migrate", "database", "status"])
+
+    assert result.exit_code == 1
+    assert "phlo.run-evidence: 5/5  current" in result.output
+    assert "phlo-api: 4/5  pending 5 (writers stopped)" in result.output
+
+    status["state"] = "pending"
+    status["components"][1]["offline_pending"] = []
+    result = CliRunner().invoke(cli, ["migrate", "database", "status"])
+
+    assert result.exit_code == 0
+    assert "each store applies its own when it first starts" in result.output
+
+
+def test_migrate_database_status_reports_an_unreachable_docker_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import phlo.upgrade.engine as engine
+    from phlo.infrastructure.container_backend import ContainerRuntimeUnavailable
+
+    def unreachable(ctx):
+        raise ContainerRuntimeUnavailable("Docker isn't reachable")
+
+    monkeypatch.setattr(engine, "metadata_schema_status", unreachable)
+
+    result = CliRunner().invoke(cli, ["migrate", "database", "status"])
+
+    assert result.exit_code == 1
+    assert "Error: Docker isn't reachable" in result.output
+    assert not isinstance(result.exception, ContainerRuntimeUnavailable)

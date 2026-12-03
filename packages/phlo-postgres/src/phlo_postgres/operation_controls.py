@@ -15,6 +15,7 @@ from typing import Any
 import psycopg2
 from psycopg2.extensions import cursor
 
+from phlo.metadata_schema.ledger import ensure_current
 from phlo.operations.journal import (
     OperationJournalEntry,
     OperationJournalState,
@@ -25,41 +26,9 @@ from phlo.operations.journal import (
     transition_entry,
 )
 from phlo.plugins.observatory_settings import StorageUnavailableError
+from phlo_postgres.metadata_schema import OPERATION_CONTROLS
 
 RATE_BUCKET_CAP = 4096
-
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS phlo_api_operations (
-    namespace TEXT NOT NULL, key_hash TEXT NOT NULL, operation TEXT NOT NULL,
-    target TEXT NOT NULL, exclusion_target TEXT NOT NULL,
-    state TEXT NOT NULL, response_json TEXT NOT NULL DEFAULT '',
-    expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '24 hours'),
-    PRIMARY KEY (namespace, key_hash, operation, target)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS phlo_api_operations_active_target
-    ON phlo_api_operations(namespace, operation, exclusion_target)
-    WHERE state IN ('pending', 'unknown');
-CREATE TABLE IF NOT EXISTS phlo_api_operation_resolutions (
-    id BIGSERIAL PRIMARY KEY, namespace TEXT NOT NULL, key_hash TEXT NOT NULL,
-    operation TEXT NOT NULL, target TEXT NOT NULL, resolution TEXT NOT NULL,
-    resolved_by TEXT NOT NULL, evidence_json TEXT NOT NULL,
-    resolved_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS phlo_api_rate_buckets (
-    namespace TEXT NOT NULL, subject_hash TEXT NOT NULL, operation TEXT NOT NULL,
-    events DOUBLE PRECISION[] NOT NULL,
-    PRIMARY KEY(namespace, subject_hash, operation)
-);
-CREATE TABLE IF NOT EXISTS phlo_api_operation_journal (
-    namespace TEXT NOT NULL, operation_id TEXT NOT NULL,
-    action TEXT NOT NULL, target TEXT NOT NULL, state TEXT NOT NULL,
-    entry_json TEXT NOT NULL,
-    PRIMARY KEY(namespace, operation_id)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS phlo_api_journal_active_target
-    ON phlo_api_operation_journal(namespace, action, target)
-    WHERE state IN ('claimed', 'submitted', 'unknown');
-"""
 
 
 class PostgresOperationControls:
@@ -85,14 +54,7 @@ class PostgresOperationControls:
                 # Commit DDL before waiting for the namespace lock. Otherwise
                 # a cold replica's table locks can deadlock with a warm writer
                 # that already owns the namespace and needs those tables.
-                with conn, conn.cursor() as cur:
-                    cur.execute("SET LOCAL lock_timeout = '5s'")
-                    cur.execute("SET LOCAL statement_timeout = '10s'")
-                    # Concurrent CREATE IF NOT EXISTS can race on catalog keys.
-                    cur.execute(
-                        "SELECT pg_advisory_xact_lock(hashtext('phlo-api-controls-schema'))"
-                    )
-                    cur.execute(_SCHEMA)
+                ensure_current(conn, OPERATION_CONTROLS)
                 self._schema_ready = True
             with conn, conn.cursor() as cur:
                 cur.execute("SET LOCAL lock_timeout = '5s'")

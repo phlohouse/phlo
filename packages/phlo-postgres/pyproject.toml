@@ -25,6 +25,9 @@ postgres = "phlo_postgres.cli_plugin:PostgresCliPlugin"
 [project.entry-points."phlo.plugins.resources"]
 postgres = "phlo_postgres.plugin:PostgresResourceProvider"
 
+[project.entry-points."phlo.metadata_schema"]
+phlo-postgres = "phlo_postgres.metadata_schema:COMPONENTS"
+
 [project.entry-points."phlo.plugins.services"]
 postgres = "phlo_postgres.plugin:PostgresServicePlugin"
 postgres-exporter = "phlo_postgres.plugin:PostgresExporterServicePlugin"
@@ -55,6 +58,7 @@ phlo_postgres = [
     "service.yaml",
     "exporter_service.yaml",
     "volume_setup.yaml",
+    "sql/*.sql",
 ]
 
 [tool.setuptools.package-dir]

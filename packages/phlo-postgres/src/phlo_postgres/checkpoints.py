@@ -30,33 +30,6 @@ _TABLE_NAME = "ingestion_checkpoints"
 _OPEN_STATUSES = ("claimed", "staged", "failed")
 _RESTAGABLE_STATUSES = ("claimed", "staged", "failed")
 
-_DDL_STATEMENTS = (
-    f"CREATE SCHEMA IF NOT EXISTS {_SCHEMA_NAME}",
-    f"""
-    CREATE TABLE IF NOT EXISTS {_SCHEMA_NAME}.{_TABLE_NAME} (
-        checkpoint_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        source_id TEXT NOT NULL,
-        target_table TEXT NOT NULL,
-        status TEXT NOT NULL,
-        ranges JSONB NOT NULL DEFAULT '[]'::jsonb,
-        snapshot_id BIGINT,
-        release_id TEXT,
-        idempotency_key TEXT,
-        failure_reason TEXT,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-    """,
-    f"""
-    CREATE UNIQUE INDEX IF NOT EXISTS {_TABLE_NAME}_idempotency_key_idx
-    ON {_SCHEMA_NAME}.{_TABLE_NAME} (idempotency_key)
-    WHERE idempotency_key IS NOT NULL
-    """,
-    f"""
-    CREATE INDEX IF NOT EXISTS {_TABLE_NAME}_source_status_idx
-    ON {_SCHEMA_NAME}.{_TABLE_NAME} (source_id, status)
-    """,
-)
 
 _SELECT_COLUMNS = (
     "checkpoint_id, source_id, target_table, status, ranges, snapshot_id, "
@@ -137,10 +110,12 @@ class PostgresIngestionCheckpointStore(IngestionCheckpointStore):
     def _ensure_table(self) -> None:
         if self._table_ensured:
             return
-        resource = self._ensure_resource()
-        with resource.transactional_cursor() as cursor:
-            for statement in _DDL_STATEMENTS:
-                cursor.execute(statement)
+        from phlo.metadata_schema.ledger import ensure_current
+
+        from phlo_postgres.metadata_schema import INGESTION_CHECKPOINTS
+
+        with self._ensure_resource().cursor() as cursor:
+            ensure_current(cursor.connection, INGESTION_CHECKPOINTS)
         self._table_ensured = True
 
     def claim(

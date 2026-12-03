@@ -63,6 +63,9 @@ class _RegistryConnection:
     def commit(self) -> None:
         return None
 
+    def close(self) -> None:
+        return None
+
 
 class _RegistryCursor:
     """Record setup and snapshot statements while returning deterministic snapshot IDs."""
@@ -103,6 +106,14 @@ def _isolated_schema_registry_state(monkeypatch: pytest.MonkeyPatch):
     """Reset process-global schema setup state for each public-path regression."""
     monkeypatch.setattr(SchemaRegistry, "_initialized_connections", set())
     monkeypatch.setattr(SchemaRegistry, "_initialization_lock", threading.Lock())
+
+    # The ledger's own statements are covered against real PostgreSQL in
+    # tests/metadata_schema; here one setup statement stands for the component.
+    def one_statement(connection, component) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(component.steps[0].sql)
+
+    monkeypatch.setattr("phlo.schema_registry.ensure_current", one_statement)
 
 
 class TestCanonicalSchemaJson:

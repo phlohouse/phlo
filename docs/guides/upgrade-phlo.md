@@ -187,15 +187,16 @@ Original ownership metadata is saved in the private plan before mutation. An ord
 
 Inspect the resolved Compose configuration before restarting in the reported dependency order. Complete the provider's data checks and the installed-consumer Observatory acceptance journey before discarding backups.
 
-### Check durable API schema separately
+### Check the metadata database schema separately
 
-Generated-file apply does not inspect a database or authorise schema changes. Releases that introduce configurable environments delegate the incident/query constraint migration to the installed API package:
+Generated-file apply does not inspect a database or authorise schema changes. Phlo's own tables in the stack's Postgres database (run evidence, incidents, query usage, lineage, operation controls, settings and so on) are versioned per component in the `phlo.metadata_schema_migrations` ledger ([ADR 0072](../architecture/decisions/0072-versioned-metadata-schema-migrations.md)). `phlo upgrade apply` brings them up to date for you, with writers stopped and after a backup. When you upgraded the packages some other way, check and apply from the project directory:
 
 ```bash
-python -m phlo_api.migrations --check --json
+phlo migrate database status
+phlo migrate database apply
 ```
 
-This command uses `PHLO_RUN_EVIDENCE_DB_URL`, checks in a read-only transaction, and reports `004_configurable_environments` as `compatible` (exit 0) or `required` (exit 1). A connection failure is not compatibility. If required, stop writers, verify a database backup, obtain `services.migrate` authorisation, and follow the installed API migration instructions before running `--apply --backup-confirmed --json`. Do not pass backup confirmation merely because generated-file originals exist: they are not a database backup. No startup `ALTER`, automatic database migration, or compatibility inference from container liveness occurs in `services upgrade`.
+`status` reports each component's recorded version against the installed release. It exits 1 only when a step needs writers stopped (`migration-required`); `pending` means only additive steps remain, which each service applies itself when it first connects. `apply` takes a lakehouse backup, stops the stack, applies every pending step in one transaction with only Postgres running, and starts what was running before. Services apply additive steps themselves when they start; a step that rewrites data or constraints only runs through `apply`, and a service refuses to start until it has. A database migrated by a newer release, or a recorded step whose SQL differs from the installed one, is refused rather than served. Going back is `phlo upgrade rollback`, which restores the pre-upgrade backup; there are no down migrations.
 
 ### Recover generated files
 
