@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlencode
 
 from pydantic import Field
 
@@ -28,6 +28,7 @@ from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
 from phlo.config.secrets import require_secret
+from phlo.config.tls import postgres_ssl_params
 
 
 class PostgresSettings(BaseConfig):
@@ -103,7 +104,11 @@ class PostgresSettings(BaseConfig):
         db_part = f"/{self.postgres_db}" if include_db else ""
         user = quote_plus(self.postgres_user)
         password = quote_plus(require_secret(self.postgres_password, "POSTGRES_PASSWORD"))
-        return f"postgresql://{user}:{password}@{self.postgres_host}:{self.postgres_port}{db_part}"
+        uri = f"postgresql://{user}:{password}@{self.postgres_host}:{self.postgres_port}{db_part}"
+        if ssl := postgres_ssl_params():
+            # Internal TLS: verify the server with the stack CA.
+            uri += "?" + urlencode(ssl)
+        return uri
 
     def to_sling_connection(self) -> dict[str, Any]:
         """Return a Sling-compatible connection dict for this PostgreSQL."""
@@ -115,6 +120,7 @@ class PostgresSettings(BaseConfig):
             "user": self.postgres_user,
             "password": require_secret(self.postgres_password, "POSTGRES_PASSWORD"),
             "schema": getattr(self, "postgres_schema", "public"),
+            **postgres_ssl_params(),
         }
 
 

@@ -579,6 +579,22 @@ class BackupConfig(BaseModel):
     remote: BackupRemoteConfig | None = None
 
 
+class TlsConfig(BaseModel):
+    """Opt-in TLS for traffic inside the generated stack (off by default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Generate a local CA and per-service certificates in .phlo/certs and serve "
+            "PostgreSQL, MinIO, Nessie and Trino over TLS, with the stack's clients "
+            "verifying them. `phlo services init --tls` records this."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -600,6 +616,8 @@ class ProjectConfig(BaseModel):
     wap: WapConfig = Field(default_factory=WapConfig)
     notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
+
+    tls: TlsConfig = Field(default_factory=TlsConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

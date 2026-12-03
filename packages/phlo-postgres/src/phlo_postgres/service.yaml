@@ -78,3 +78,21 @@ env_vars:
   POSTGRES_SSL_CA_FILE:
     default: ""
     description: "Path to SSL CA certificate file"
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
+# Plain connections stay accepted so clients that predate TLS keep working;
+# the stack's own clients connect with sslmode=verify-full.
+tls:
+  certificate: true
+  owner: "70:70"
+  compose:
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/phlo/tls/server.crt
+      - -c
+      - ssl_key_file=/etc/phlo/tls/server.key
+      - -c
+      - ssl_ca_file=/etc/phlo/tls/ca.crt

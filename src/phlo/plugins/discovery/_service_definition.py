@@ -196,6 +196,9 @@ class ServiceDefinition:
     secret_env: dict[str, Any] = field(default_factory=dict)
     # How a template upgrade treats this service's state; see ServiceUpgradePolicy.
     upgrade: ServiceUpgradePolicy | None = None
+    # Overlay applied only when the project turns on internal TLS
+    # (phlo.plugins.compose.tls); absent means the service has nothing to change.
+    tls: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -261,6 +264,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -293,6 +297,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),

@@ -41,3 +41,19 @@ compose:
 secrets:
   minio_root_password:
     environment: MINIO_ROOT_PASSWORD
+
+# Applied only with `tls: {enabled: true}`: reach MinIO over HTTPS, trusting the stack CA.
+tls:
+  client: true
+  compose:
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5 &&
+      minio_password=$$(cat /run/secrets/minio_root_password) &&
+      mc alias set myminio https://minio:9000 \"$${MINIO_ROOT_USER}\" \"$${minio_password}\" &&
+      until mc ready myminio; do sleep 2; done &&
+      mc mb --ignore-existing myminio/lake &&
+      mc mb --ignore-existing myminio/lake/warehouse &&
+      mc mb --ignore-existing myminio/lake/stage &&
+      echo 'Buckets created successfully'
+      "

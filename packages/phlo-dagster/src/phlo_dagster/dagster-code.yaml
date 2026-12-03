@@ -112,3 +112,13 @@ secret_env:
     OBSERVE_HTTP_ENDPOINT:
       OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
       OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# trust the stack CA and reach MinIO, Nessie, Trino and PostgreSQL over TLS.
+tls:
+  client: true
+  compose:
+    environment:
+      AWS_S3_ENDPOINT: https://minio:9000
+      AWS_S3_USE_SSL: "true"
+      ICEBERG_S3_ENDPOINT: https://minio:9000

@@ -40,6 +40,7 @@ from __future__ import annotations
 from typing import Any
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field
 
@@ -47,7 +48,22 @@ from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url as _resolve_service_url
 from phlo.config.secrets import require_secret
+from phlo.config.tls import ca_file, tls_enabled
 from phlo_iceberg.compatibility import validate_pyiceberg_rest_catalog_config
+
+
+_STACK_HOSTS = frozenset({"minio", "nessie", "localhost", "127.0.0.1"})
+
+
+def _stack_url_scheme(url: str) -> str:
+    """Use https for a URL that points into the stack when internal TLS is on.
+
+    Endpoints of other hosts are the operator's choice and are left untouched.
+    """
+    if not tls_enabled() or not url.startswith("http://"):
+        return url
+    host = urlsplit(url).hostname
+    return "https://" + url.removeprefix("http://") if host in _STACK_HOSTS else url
 
 
 class IcebergSettings(BaseConfig):
@@ -187,9 +203,13 @@ class IcebergSettings(BaseConfig):
                 tables = catalog.list_tables("raw")
 
         """
-        catalog_uri = _resolve_service_url(self.iceberg_catalog_uri, port_env_var="NESSIE_PORT")
-        s3_endpoint = _resolve_service_url(self.iceberg_s3_endpoint, port_env_var="MINIO_API_PORT")
-        config = {
+        catalog_uri = _stack_url_scheme(
+            _resolve_service_url(self.iceberg_catalog_uri, port_env_var="NESSIE_PORT")
+        )
+        s3_endpoint = _stack_url_scheme(
+            _resolve_service_url(self.iceberg_s3_endpoint, port_env_var="MINIO_API_PORT")
+        )
+        config: dict[str, Any] = {
             "type": "rest",
             "uri": f"{catalog_uri}/{ref}",
             # Nessie's REST catalog uses its configured warehouse identifier here;
@@ -203,6 +223,9 @@ class IcebergSettings(BaseConfig):
             "s3.path-style-access": "true",
             "s3.region": self.iceberg_s3_region,
         }
+        if tls_enabled() and (bundle := ca_file()):
+            # PyIceberg verifies the REST catalog against this bundle.
+            config["ssl"] = {"cabundle": bundle}
         validate_pyiceberg_rest_catalog_config(config)
         return config
 
