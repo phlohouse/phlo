@@ -10,6 +10,7 @@ environment, the project's env layers or ``*_FILE`` secret files, never from
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -111,6 +112,28 @@ def same_host_warning(config: BackupRemoteConfig, env: Mapping[str, str]) -> str
     return None
 
 
+def _unreachable(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Turn connection and protocol errors into a RemoteError that names the endpoint."""
+
+    @functools.wraps(func)
+    def wrapper(self: RemoteStore, *args: Any, **kwargs: Any) -> Any:
+        from minio.error import MinioException
+        from urllib3.exceptions import HTTPError
+
+        try:
+            return func(self, *args, **kwargs)
+        except RemoteError:
+            raise
+        except (HTTPError, MinioException, ValueError) as exc:
+            reason = getattr(exc, "reason", None) or exc
+            raise RemoteError(
+                f"cannot use backup.remote at {self.config.endpoint}: {reason}. "
+                "Check the endpoint, that the service is running, and the credentials."
+            ) from exc
+
+    return wrapper
+
+
 class RemoteStore:
     """Upload, list and download backup sets in one bucket."""
 
@@ -187,6 +210,7 @@ class RemoteStore:
             raise
         return True
 
+    @_unreachable
     def ensure_bucket(self) -> bool:
         """Create the bucket when missing; return whether object lock is usable on it."""
         from minio.error import S3Error
@@ -228,6 +252,7 @@ class RemoteStore:
 
     # -- upload ---------------------------------------------------------
 
+    @_unreachable
     def upload(self, set_dir: Path) -> list[str]:
         """Upload every file of a finished set (manifest last); return the warnings raised."""
         from minio.commonconfig import GOVERNANCE
@@ -292,6 +317,7 @@ class RemoteStore:
 
     # -- list / download -------------------------------------------------
 
+    @_unreachable
     def list_backups(self) -> list[dict[str, Any]]:
         """Return complete sets (those with a manifest) in the bucket, newest first."""
         rows: list[dict[str, Any]] = []
@@ -334,6 +360,7 @@ class RemoteStore:
                 response.close()
                 response.release_conn()
 
+    @_unreachable
     def download(self, backup_id: str, destination: Path) -> Path:
         """Download a set into ``destination/<id>``; the caller verifies digests."""
         from minio.error import S3Error

@@ -211,3 +211,14 @@ def test_configured_store_reads_phlo_yaml(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setenv("BACKUP_REMOTE_SECRET_KEY", "s")
     store = configured_store(tmp_path)
     assert store is not None and store.config.bucket == "b"
+
+
+def test_unreachable_endpoint_is_a_clear_error(tmp_path: Path) -> None:
+    store = RemoteStore(
+        _config(endpoint="http://127.0.0.1:1"),
+        {"BACKUP_REMOTE_ACCESS_KEY": "a", "BACKUP_REMOTE_SECRET_KEY": "s"},
+    )
+    with pytest.raises(RemoteError, match="cannot use backup.remote at http://127.0.0.1:1"):
+        store.upload(_set(tmp_path))
+    with pytest.raises(RemoteError):
+        store.list_backups()
