@@ -439,6 +439,11 @@ checks then pass with a `WARNING:` message and a
 `production_readiness_auth_opted_out` log event. A partially configured OIDC
 provider still fails.
 
+The same gate is an explicit choice, not a wall: `phlo services start
+--allow-unready-production` (or `PHLO_ALLOW_UNREADY_PRODUCTION=true`) renders the
+report, prints each failed or unavailable check as a `WARNING:`, logs
+`production_start_unready_allowed` and starts. Without it the start is refused.
+
 Run evidence follows the same rule. `default_run_evidence_store()` still
 raises in production, staging and regulated environments without
 `PHLO_RUN_EVIDENCE_DB_URL`, unless `PHLO_RUN_EVIDENCE_SQLITE_PATH` is set

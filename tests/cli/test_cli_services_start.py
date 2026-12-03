@@ -2026,7 +2026,7 @@ def _invoke_start_with_production(
 
     if preflight_behaviour == "fail":
 
-        def _fail(plan):  # noqa: ANN001
+        def _fail(plan, **_kwargs):
             preflight_calls.append("preflight")
             import click
 
@@ -2035,12 +2035,12 @@ def _invoke_start_with_production(
         monkeypatch.setattr(start_module, "_run_production_preflight", _fail)
     elif preflight_behaviour == "pass":
 
-        def _pass(plan):  # noqa: ANN001
+        def _pass(plan, **_kwargs):
             preflight_calls.append("preflight")
 
         monkeypatch.setattr(start_module, "_run_production_preflight", _pass)
     else:
-        monkeypatch.setattr(start_module, "_run_production_preflight", lambda plan: None)
+        monkeypatch.setattr(start_module, "_run_production_preflight", lambda plan, **_kwargs: None)
 
     result = CliRunner().invoke(start_module.start_cmd, [])
     return result, backend_calls, preflight_calls
@@ -2218,3 +2218,61 @@ def test_saved_local_configuration_starts_without_repeated_flag(
         assert receipt["observed_at"]
         assert receipt["browser_login_verified"] is False
     assert {path: path.read_bytes() for path in paths} == before
+
+
+def _unready_plan(tmp_path):
+    from types import SimpleNamespace
+
+    (tmp_path / ".phlo").mkdir(exist_ok=True)
+    return SimpleNamespace(
+        phlo_dir=tmp_path / ".phlo",
+        project_root=tmp_path,
+        project_name="demo",
+        environment="production",
+        compose_file=tmp_path / ".phlo" / "docker-compose.yml",
+        service_names=[],
+    )
+
+
+@pytest.mark.parametrize("opt_out", ["default", "flag", "env"])
+def test_production_start_refuses_failed_readiness_unless_explicitly_allowed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, capsys, opt_out
+) -> None:
+    import click
+
+    import phlo.cli.commands.services.start as start_module
+    from phlo.security import production_preflight as pp
+
+    for key in ("PHLO_ALLOW_UNREADY_PRODUCTION",):
+        monkeypatch.delenv(key, raising=False)
+    if opt_out == "env":
+        monkeypatch.setenv("PHLO_ALLOW_UNREADY_PRODUCTION", "true")
+    plan = _unready_plan(tmp_path)
+    check = pp.ProductionReadinessCheck(
+        id=pp.ProductionReadinessCheckId.AUDIT_KEY_BACKEND,
+        state=pp.ProductionReadinessState.FAILED,
+        message="audit HMAC keys are not configured: PHLO_AUDIT_HMAC_KEY",
+        remediation="",
+        source="effective environment",
+    )
+    report = pp.ProductionReadinessReport(
+        schema_version="1",
+        stage="static_preflight",
+        report_id="r",
+        environment="production",
+        generated_at="now",
+        passed=False,
+        services=(),
+        digests={},
+        checks=(check,),
+    )
+    monkeypatch.setattr(pp, "run_production_readiness", lambda **_kwargs: report)
+
+    if opt_out == "default":
+        with pytest.raises(click.ClickException, match="--allow-unready-production"):
+            start_module._run_production_preflight(plan)
+        return
+    start_module._run_production_preflight(plan, allow_unready=opt_out == "flag")
+    err = capsys.readouterr().err
+    assert "WARNING: starting production although the readiness checks failed" in err
+    assert "WARNING: audit.key_backend: audit HMAC keys are not configured" in err
