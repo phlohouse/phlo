@@ -137,6 +137,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | `telemetry.py::_hidden_env(name)` | Internal transport hook; only `OBSERVE_DRAINS` is hidden and restored verbatim. |
 | MinIO, Nessie, Polaris, PostgreSQL and Trino `security_readiness.py` | Closed lists of third-party credential references, none with PHLO prefix. |
 | OpenTelemetry exporter and endpoint selectors | Construct only third-party `OTEL_*` keys. |
+| `infrastructure/container_backend.py::_export_project_secrets` | Project secret names, decrypted from `.phlo/secrets.sops.env` and exported for Compose interpolation. Reads only check whether the shell already set a name, so a shell value keeps winning; none are Phlo settings. |
 | `phlo-testing/profile_harness.py` dynamic key snapshots | Internal harness setup/restore; carries test controls and temporary environment updates, not additional supported settings. |
 | `config/env.py`, service init/utils/ports, production preflight | Environment composition and validation. Arbitrary project keys, including nested `PHLO_SETTINGS__*` workflow values, are caller configuration rather than new fixed setting names. Their precedence is unchanged. |
 | Native process manager, dbt subprocesses, API subprocesses and test harnesses | Environment forwarding. Copies preserve unknown third-party and user workflow keys rather than coercing them through a fixed Phlo model. |

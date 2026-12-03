@@ -13,6 +13,7 @@
     "use-notebooks",
     "export-files",
     "secure-the-stack",
+    "manage-secrets",
     "monitor-and-debug",
     "troubleshoot-errors",
     "test-a-project",

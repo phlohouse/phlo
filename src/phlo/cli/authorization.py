@@ -77,6 +77,12 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "restore",
         "upgrade.apply",
         "upgrade.rollback",
+        "secrets.set",
+        "secrets.unset",
+        "secrets.encrypt",
+        "secrets.decrypt",
+        "secrets.recipients.add",
+        "secrets.recipients.remove",
         "migrate.database",
         "migrate.config",
     }
@@ -108,6 +114,11 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "workflow",
         "backup.list",
         "backup.verify",
+        "secrets.status",
+        "secrets.list",
+        "secrets.get",
+        "secrets.export",
+        "secrets.exec",
     }
 )
 
@@ -142,6 +153,12 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "restore": "lakehouse",
     "upgrade.apply": "lakehouse",
     "upgrade.rollback": "lakehouse",
+    "secrets.set": "secrets",
+    "secrets.unset": "secrets",
+    "secrets.encrypt": "secrets",
+    "secrets.decrypt": "secrets",
+    "secrets.recipients.add": "secrets",
+    "secrets.recipients.remove": "secrets",
     "migrate.database": "lakehouse",
     "migrate.config": "project",
 }
@@ -177,6 +194,12 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "restore": "lakehouse.restore",
     "upgrade.apply": "lakehouse.upgrade",
     "upgrade.rollback": "lakehouse.rollback",
+    "secrets.set": "secrets.write",
+    "secrets.unset": "secrets.write",
+    "secrets.encrypt": "secrets.encrypt",
+    "secrets.decrypt": "secrets.decrypt",
+    "secrets.recipients.add": "secrets.share",
+    "secrets.recipients.remove": "secrets.share",
     "migrate.database": "lakehouse.migrate",
     "migrate.config": "project.configure",
 }

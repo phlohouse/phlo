@@ -12,8 +12,7 @@ from typing import Any
 import click
 import yaml
 
-from phlo.cli.infrastructure.utils import parse_env_file
-from phlo.config.layout import env_secrets_path
+from phlo.config.project_secrets import read_project_secrets
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.logging import get_logger
 from phlo.plugins.compose.generator import ComposeGenerator
@@ -80,8 +79,7 @@ def export_env(include_secrets: bool, output: Path | None, _format: str) -> None
     env_content = composer.generate_env(services_to_install, env_overrides=env_overrides)
 
     if include_secrets:
-        env_local_path = env_secrets_path(Path.cwd() / ".phlo")
-        existing_env_local = parse_env_file(env_local_path)
+        existing_env_local = read_project_secrets(Path.cwd() / ".phlo", strip_quotes=False)
         env_local_content = composer.generate_env_local(
             services_to_install,
             env_overrides=env_overrides,

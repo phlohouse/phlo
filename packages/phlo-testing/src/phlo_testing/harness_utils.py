@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.project_secrets import secrets_form, update_project_secrets
 
 from phlo_testing.harness_core import (
     log,
@@ -74,6 +75,12 @@ __all__ = [
 
 def apply_env_updates(phlo_dir: Path, updates: dict[str, str]) -> None:
     """Apply env updates to defaults and secrets in the project's active layout."""
-    for env_path in (env_defaults_path(phlo_dir), env_secrets_path(phlo_dir)):
-        env_path.parent.mkdir(parents=True, exist_ok=True)
-        upsert_env_file(env_path, updates)
+    defaults = env_defaults_path(phlo_dir)
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    upsert_env_file(defaults, updates)
+    if secrets_form(phlo_dir) == "encrypted":
+        update_project_secrets(phlo_dir, updates)
+        return
+    secrets = env_secrets_path(phlo_dir)
+    secrets.parent.mkdir(parents=True, exist_ok=True)
+    upsert_env_file(secrets, updates)

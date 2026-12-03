@@ -18,7 +18,7 @@ Examples:
 
 MinIO runs on ports 10001 (API) and 10002 (Console) by default. The root
 user defaults to ``minio``; ``phlo services init`` generates the password
-(``MINIO_ROOT_PASSWORD`` in ``.phlo/secrets/.env``).
+(``MINIO_ROOT_PASSWORD`` in the project's secrets).
 """
 
 from phlo_minio.plugin import MinioServicePlugin

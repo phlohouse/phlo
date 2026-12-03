@@ -225,7 +225,7 @@ def _dev_service(**kwargs) -> ServiceDefinition:
     )
 
 
-def test_phlo_dev_services_get_project_secrets_as_a_file(tmp_path) -> None:
+def test_phlo_dev_services_get_project_secrets_from_the_cli_environment(tmp_path) -> None:
     (tmp_path / ".gitignore").write_text("# Phlo shared layout v1\n")
     service = _dev_service(
         compose={"entrypoint": ["/entrypoint.sh"]},
@@ -236,8 +236,15 @@ def test_phlo_dev_services_get_project_secrets_as_a_file(tmp_path) -> None:
 
     dagster = rendered["services"]["dagster"]
     assert dagster["env_file"] == ["overrides/.env"]
-    assert {"source": "phlo-project-secrets", "target": PROJECT_SECRETS_PATH} in dagster["secrets"]
-    assert rendered["secrets"]["phlo-project-secrets"] == {"file": "secrets/.env"}
+    assert {
+        "source": "phlo-project-secrets",
+        "target": PROJECT_SECRETS_PATH,
+        "uid": "0",
+        "gid": "0",
+        "mode": 0o400,
+    } in dagster["secrets"]
+    # No plaintext file on disk: the CLI exports the (decrypted) secrets.
+    assert rendered["secrets"]["phlo-project-secrets"] == {"environment": "PHLO_PROJECT_SECRETS"}
     assert "POSTGRES_PASSWORD" not in dagster.get("environment", {})
 
 

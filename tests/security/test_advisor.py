@@ -157,6 +157,11 @@ def test_plaintext_secrets_suggest_encrypt_only_when_the_command_exists(
     assert with_command.fix == "Encrypt them with `phlo secrets encrypt`."
 
     (tmp_path / ".phlo" / "secrets.sops.env").write_text("ENC[...]\n")
+    both = _by_id(advisor.run_advisor(tmp_path))["secrets.plaintext_at_rest"]
+    assert both.state is AdvisorState.WARN
+    assert "both exist" in both.message
+
+    (tmp_path / ".phlo" / "secrets" / ".env").unlink()
     assert _by_id(advisor.run_advisor(tmp_path))["secrets.plaintext_at_rest"].state is (
         AdvisorState.OK
     )
