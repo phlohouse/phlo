@@ -406,8 +406,8 @@ def _image_change_blocker(
             f"back up, follow {label}'s server upgrade notes and validate before replanning"
         )
     return policy.instructions or (
-        f"{name}: provider-owned backup, supported migration and data validation required "
-        "before replanning"
+        f"{name}: {label} image change needs a provider-owned backup, supported migration "
+        "and data validation before replanning"
     )
 
 

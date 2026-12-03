@@ -694,10 +694,12 @@ def test_any_service_declaring_retained_storage_keeps_its_state() -> None:
 
     (blocker,) = upgrade_module._retain_storage(old, candidate, policies=policies)
 
-    assert blocker.startswith("vault: provider-owned backup")
+    assert blocker.startswith("vault: Vault image change needs a provider-owned backup")
     assert candidate["services"]["vault"]["volumes"] == ["vault-data:/data"]
-    # Undeclared services are rendered from the template as before.
-    assert upgrade_module._retain_storage(old, deepcopy(candidate), policies={}) == ()
+    # Undeclared services keep the volumes rendered from the template.
+    fresh = {"services": {"vault": {"image": "vault:2", "volumes": ["/tmp:/data"]}}}
+    assert upgrade_module._retain_storage(old, fresh, policies={}) == ()
+    assert fresh["services"]["vault"]["volumes"] == ["/tmp:/data"]
 
 
 def test_rustfs_keeps_its_objects_like_minio() -> None:
