@@ -36,6 +36,31 @@ ORDER BY schemaname, tablename
 Progress = Callable[[str], None]
 
 
+def image_major(image: str | None) -> int | None:
+    """The PostgreSQL major version an image reference names, or None if unknown.
+
+    ``postgres:18.4-alpine3.24@sha256:...`` is 18. A reference without a
+    numeric tag (``latest``, a digest only) cannot be told apart, so callers
+    treat None as "might be a different major".
+    """
+    if not image:
+        return None
+    reference = image.split("@", 1)[0]
+    name, _, tag = reference.rpartition(":")
+    if not name or "/" in tag:
+        return None
+    match = re.match(r"(\d+)(?:[.\-]|$)", tag)
+    return int(match.group(1)) if match else None
+
+
+def data_volumes(stack: ComposeStack) -> dict[str, str]:
+    """PostgreSQL's named data volumes (Compose key -> engine name)."""
+    model = stack.model()
+    service = model.services.get(POSTGRES_SERVICE)
+    keys = {mount.source for mount in (service.mounts if service else ()) if mount.type == "volume"}
+    return {key: model.volumes[key] for key in sorted(keys) if key in model.volumes}
+
+
 def superuser(stack: ComposeStack) -> str:
     """Return the bootstrap superuser Compose resolved for the postgres service."""
     service = stack.model().services.get(POSTGRES_SERVICE)
