@@ -30,7 +30,9 @@ def test_bundled_manifests_have_no_known_secret_fallbacks() -> None:
             if (
                 re.search(r"PASSWORD|SECRET|TOKEN|CREDENTIAL", variable)
                 and fallback
-                and not fallback.startswith("${")
+                # Another variable, or a role value bound from the provider's
+                # required secret (see phlo.plugins.discovery.service_roles).
+                and not fallback.startswith(("${", "{{"))
             ):
                 failures.append(f"{path.relative_to(ROOT)}: {variable}")
         for name, config in document.get("env_vars", {}).items():

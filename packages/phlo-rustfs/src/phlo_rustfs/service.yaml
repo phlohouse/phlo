@@ -6,6 +6,14 @@ default: false
 depends_on:
   - rustfs-volume-setup
 
+# The object-store role. Enable rustfs and disable minio to move every
+# object-store consumer (Trino, Nessie, Dagster, ...) onto RustFS.
+provides:
+  object_store:
+    endpoint: http://rustfs:9000
+    access_key: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+    secret_key: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}
+
 image: rustfs/rustfs:1.0.0-beta.11@sha256:84ce557a0245a06a9aae5516f55ee0f007fca78d41df356f419306fdc0cb168c
 
 compose:

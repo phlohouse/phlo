@@ -41,6 +41,57 @@ mode, and production exposure rules remain the Compose generator's concern.
 Generated Compose is authoritative for that selected deployment, not a
 competing authored topology.
 
+## Service roles
+
+A service never names the provider of something it only uses. It lists the
+roles it needs under `requires`, and providers list the roles they fill under
+`provides`, with the values consumers read:
+
+```yaml
+# packages/phlo-minio/src/phlo_minio/service.yaml
+provides:
+  object_store:
+    endpoint: http://minio:9000
+    access_key: ${MINIO_ROOT_USER:-minio}
+    secret_key: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
+
+# packages/phlo-trino/src/phlo_trino/service.yaml
+requires:
+  - object_store
+compose:
+  environment:
+    S3_ENDPOINT: "{{object_store.endpoint}}"
+```
+
+When services are selected, [`RoleBinder`](../../src/phlo/plugins/discovery/service_roles.py)
+binds each required role to one provider: the enabled provider (the one marked
+`default: true` when several are enabled), or else the one installed provider
+marked `default: true`. It adds that provider to the
+consumer's `depends_on` and fills every `{{role.key}}` placeholder in the
+consumer's compose block, configs, secrets, `secret_env` and `env_vars`
+defaults. Generated Compose therefore contains only concrete names. Several
+enabled providers of one role with no default among them, a role with no provider, or a placeholder for a role the
+service does not require all fail generation with a message naming the fix.
+
+The internal TLS overlay (`tls:`) reads role values the same way, for example
+`S3_ENDPOINT: "{{object_store.tls_endpoint}}"`. A provider that serves TLS
+declares `tls_endpoint`; one that does not (RustFS today) leaves it out, which
+only fails generation when the project turns TLS on.
+
+Files copied verbatim, such as Trino catalog properties, read role values from
+the container environment instead (`s3.endpoint=${ENV:S3_ENDPOINT}`).
+
+Swapping a provider is a selection change. To store the lake in RustFS instead
+of MinIO:
+
+```bash
+phlo services remove minio
+phlo services add --service rustfs
+```
+
+Trino, Nessie, Polaris, Dagster and Airbyte then use RustFS without edits.
+`object_store` is the first role; others follow the same pattern.
+
 ## Core and API topology
 
 ```text
