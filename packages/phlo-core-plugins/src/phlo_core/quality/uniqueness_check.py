@@ -37,6 +37,8 @@ from typing import Any
 
 from phlo.plugins import PluginMetadata, QualityCheckPlugin
 
+from phlo_core.quality._backend import create_check
+
 
 class UniquenessCheckPlugin(QualityCheckPlugin[Any]):
     """Plugin for performing uniqueness validation on data columns.
@@ -134,6 +136,4 @@ class UniquenessCheckPlugin(QualityCheckPlugin[Any]):
         if not isinstance(allow_threshold, (int, float)):
             raise TypeError("allow_threshold must be numeric")
 
-        from phlo_pandera.checks import UniqueCheck
-
-        return UniqueCheck(columns=columns, allow_threshold=allow_threshold)
+        return create_check("unique", columns=columns, allow_threshold=allow_threshold)

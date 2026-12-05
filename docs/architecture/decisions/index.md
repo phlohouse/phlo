@@ -88,3 +88,4 @@ follow once a decision is accepted.
 | [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |
 | [0081](0081-opt-in-pii-pseudonymisation-at-ingest.md) | ADR 0081: Opt-in PII pseudonymisation at ingest | Accepted |
 | [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |
+| [0085](0085-plugins-depend-only-on-core.md) | ADR 0085: Plugins depend only on core; they reach each other through capabilities | Accepted |

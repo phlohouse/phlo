@@ -17,6 +17,13 @@ from typing import Any, Protocol
 
 from phlo.capabilities.maintenance import MaintenanceOperationResult
 
+# Upper bound on distinct rate-limit buckets any shared control store keeps.
+RATE_BUCKET_CAP = 4096
+
+
+class OperationExclusionConflict(RuntimeError):
+    """Another instance holds the compound-action exclusion for the same target."""
+
 
 class OperationJournalState(StrEnum):
     """Atomic journal states (ADR 0049 §1)."""

@@ -49,17 +49,18 @@ from abc import ABC
 from typing import Any
 
 from phlo.logging import get_logger
-from phlo.plugins.base.plugin import Plugin
+from phlo.plugins.base.orchestrator import OrchestratorExtensionPlugin
 
 logger = get_logger(__name__)
 
 
-class DagsterExtensionPlugin(Plugin, ABC):
+class DagsterExtensionPlugin(OrchestratorExtensionPlugin, ABC):
     """
     Base class for Dagster extension plugins.
 
     These plugins contribute Dagster definitions (assets/resources/schedules/sensors/etc.)
-    to the running Phlo instance.
+    to the running Phlo instance. Extensions that must not depend on this package can
+    subclass ``phlo.plugins.OrchestratorExtensionPlugin`` instead.
     """
 
     def get_definitions(self) -> Any:
@@ -74,17 +75,3 @@ class DagsterExtensionPlugin(Plugin, ABC):
             )
             raise RuntimeError("Dagster is required for DagsterExtensionPlugin") from exc
         return dg.Definitions()
-
-    def get_exports(self) -> dict[str, Any]:
-        """
-        Return exported symbols to attach to the `phlo` public API.
-
-        Example: {"my_helper": my_helper}
-        """
-        return {}
-
-    def clear_registries(self) -> None:
-        """
-        Clear any global registries used by this plugin (primarily for module reload and tests).
-        """
-        ...

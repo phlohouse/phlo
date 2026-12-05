@@ -119,7 +119,7 @@ from typing import TYPE_CHECKING
 
 from phlo.plugins.base.catalog import CatalogPlugin
 from phlo.plugins.base.cli import cli_command_plugin_class
-from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin
+from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin, OrchestratorExtensionPlugin
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 from phlo.plugins.base.providers import AssetProviderPlugin, ResourceProviderPlugin
 from phlo.plugins.base.quality import QualityCheckPlugin
@@ -224,6 +224,7 @@ __all__ = [
     "CatalogPlugin",
     "ResourceProviderPlugin",
     "OrchestratorAdapterPlugin",
+    "OrchestratorExtensionPlugin",
     "HookPlugin",
     "HookProvider",
     "HookHandler",

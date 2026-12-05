@@ -55,6 +55,7 @@ from typing import Any, Callable
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
+    QualityBackendSpec,
     SchemaDiscoverySpec,
     WorkflowValidationSpec,
     WorkflowContributionMode,
@@ -137,6 +138,12 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
 
 
 class PanderaQualityProvider(QualityProviderPlugin):
+    def get_quality_backends(self) -> list[QualityBackendSpec]:
+        """Expose Pandera as the ``quality_backend`` capability."""
+        from phlo_pandera.quality_backend import get_quality_backends
+
+        return get_quality_backends()
+
     def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
         """Declare this provider's blessed run-evidence contribution."""
         from phlo.run_evidence.profiles import EvidenceProfileContribution

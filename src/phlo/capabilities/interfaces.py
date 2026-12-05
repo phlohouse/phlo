@@ -11,6 +11,7 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -1341,8 +1342,78 @@ class ApiBackend(Protocol):
     def health_check(self) -> bool: ...
 
 
+@dataclass(frozen=True, slots=True)
+class QualityCheckDescription:
+    """Neutral description of a quality check, independent of the backend that runs it.
+
+    ``kind`` is one of ``not_null``, ``unique``, ``range``, ``freshness``,
+    ``count``, ``custom_sql``, ``schema`` or ``other``. ``columns`` lists the
+    columns the check targets; ``parameters`` carries the kind's settings
+    (for example ``min_value``/``max_value`` for ``range``).
+    """
+
+    kind: str
+    columns: tuple[str, ...] = ()
+    parameters: Mapping[str, Any] = field(default_factory=dict)
+    name: str | None = None
+
+
+@runtime_checkable
+class ExecutableQualityCheck(Protocol):
+    """A check built by a quality backend; ``execute`` returns an object with
+    ``passed``, ``metric_value`` and ``failure_message``."""
+
+    def execute(self, df: Any, context: Any) -> Any: ...
+
+
+@runtime_checkable
 class QualityBackend(Protocol):
-    """Reserved capability with no registered implementations or consumer operations."""
+    """Builds, runs and describes quality checks.
+
+    Consumers (quality plugins, API audits, catalog sync) ask the registered
+    backend for checks by neutral ``kind`` and never import the backend package.
+    """
+
+    def create_check(self, kind: str, **parameters: Any) -> ExecutableQualityCheck:
+        """Return a configured check; raises ``ValueError`` for an unsupported kind."""
+        ...
+
+    def describe_check(self, check: Any) -> QualityCheckDescription | None:
+        """Describe a check this backend built, or None when it is not one of its own."""
+        ...
+
+
+@runtime_checkable
+class CoordinationLockProvider(Protocol):
+    """Provides a cross-process mutual-exclusion lock held for a ``with`` block."""
+
+    def lock(self, key: str) -> AbstractContextManager[None]:
+        """Return a context manager that holds the named lock while entered."""
+        ...
+
+
+@runtime_checkable
+class OperationControlStoreProvider(Protocol):
+    """Opens the shared store for operation idempotency, rate limits and exclusion."""
+
+    def open(self, db_url: str, namespace: str) -> Any:
+        """Return a store bound to ``db_url`` and ``namespace``."""
+        ...
+
+
+@runtime_checkable
+class OrchestratorLauncherProvider(Protocol):
+    """Launches runs, retries, cancellations and backfills on an orchestrator."""
+
+    async def launch_materialize(self, **kwargs: Any) -> Any: ...
+
+    async def launch_retry(self, **kwargs: Any) -> Any: ...
+
+    async def terminate(self, **kwargs: Any) -> Any: ...
+
+    async def launch_backfill(self, **kwargs: Any) -> Any: ...
+
+    async def list_partitions(self, **kwargs: Any) -> list[dict[str, str]]: ...
 
 
 class SecretBackend(Protocol):

@@ -36,6 +36,8 @@ from typing import Any
 
 from phlo.plugins import PluginMetadata, QualityCheckPlugin
 
+from phlo_core.quality._backend import create_check
+
 
 class NullCheckPlugin(QualityCheckPlugin[Any]):
     """Plugin for performing null value validation on data columns.
@@ -105,6 +107,4 @@ class NullCheckPlugin(QualityCheckPlugin[Any]):
         if not isinstance(allow_threshold, (int, float)):
             raise TypeError("allow_threshold must be numeric")
 
-        from phlo_pandera.checks import NullCheck
-
-        return NullCheck(columns=columns, allow_threshold=allow_threshold)
+        return create_check("not_null", columns=columns, allow_threshold=allow_threshold)

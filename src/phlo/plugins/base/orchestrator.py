@@ -13,6 +13,25 @@ from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.plugins.base.plugin import Plugin
 
 
+class OrchestratorExtensionPlugin(Plugin, ABC):
+    """Base class for plugins that contribute definitions to the running orchestrator.
+
+    The orchestrator adapter discovers these through its own entry-point group and
+    merges what ``get_definitions`` returns, so extensions depend only on core.
+    """
+
+    def get_definitions(self) -> Any:
+        """Return the orchestrator definitions to merge (the adapter's native type)."""
+        raise NotImplementedError
+
+    def get_exports(self) -> dict[str, Any]:
+        """Return exported symbols to attach to the ``phlo`` public API."""
+        return {}
+
+    def clear_registries(self) -> None:
+        """Clear any global registries used by this plugin (module reload and tests)."""
+
+
 class OrchestratorAdapterPlugin(Plugin, ABC):
     """Base class for orchestrator adapters."""
 

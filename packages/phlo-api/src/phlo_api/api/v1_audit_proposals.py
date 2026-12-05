@@ -128,20 +128,28 @@ def evaluate_audit_rules(
 ) -> list[AuditRuleResult]:
     """Use the same check implementations as the generated runtime contract."""
     import pandas as pd
-    from phlo_pandera import NullCheck, RangeCheck, UniqueCheck
+    from phlo.application.discovery import require_capability
+
+    backend = require_capability(
+        "quality_backend",
+        needed_for="Audit rule evaluation",
+        install_hint="install a quality provider such as phlo-pandera",
+    ).provider
 
     frame = pd.DataFrame(rows, columns=columns)
     results = []
     for rule in rules:
         match rule:
             case NotNullRule(column=column):
-                check = NullCheck(columns=[column])
+                check = backend.create_check("not_null", columns=[column])
                 metric_key = column
             case UniqueRule(column=column):
-                check = UniqueCheck(columns=[column])
+                check = backend.create_check("unique", columns=[column])
                 metric_key = "duplicate_count"
             case RangeRule(column=column, minimum=minimum, maximum=maximum):
-                check = RangeCheck(column=column, min_value=minimum, max_value=maximum)
+                check = backend.create_check(
+                    "range", column=column, min_value=minimum, max_value=maximum
+                )
                 metric_key = "out_of_range"
         # phlo_pandera skips an empty table before calling individual rules.
         result = check.execute(frame, None) if rows else None

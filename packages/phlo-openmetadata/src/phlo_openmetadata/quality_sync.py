@@ -23,51 +23,31 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Optional, TypeAlias, TypeVar
 
+from phlo.application.discovery import discover_capabilities
+from phlo.capabilities import QualityCheckDescription, get_capability_registry
 from phlo.logging import get_logger
 
-# phlo_pandera is an optional dependency. When it is absent, the stub classes
-# below keep this module importable and every isinstance() dispatch against
-# them simply returns False, degrading mapped checks to OpenMetadata's
-# generic customCheck.
-try:
-    from phlo_pandera.checks import (
-        CountCheck as _CountCheck,
-        FreshnessCheck as _FreshnessCheck,
-        NullCheck as _NullCheck,
-        QualityCheckResult as _QualityCheckResult,
-        RangeCheck as _RangeCheck,
-        UniqueCheck as _UniqueCheck,
-    )
-    from phlo_pandera.checks_extra import CustomSQLCheck as _CustomSQLCheck
-except Exception:  # noqa: BLE001 - optional dependency for quality sync
+QualityCheckResult: TypeAlias = Any
 
-    class _CountCheck:
-        pass
 
-    class _FreshnessCheck:
-        pass
+def describe_check(check: Any) -> QualityCheckDescription | None:
+    """Describe a check through whichever registered ``quality_backend`` built it.
 
-    class _NullCheck:
-        pass
+    Returns None when no backend recognises the check (or none is installed),
+    which degrades the check to OpenMetadata's generic ``customCheck``.
+    """
+    registry = get_capability_registry()
+    if not registry.list("quality_backend"):
+        try:
+            discover_capabilities()
+        except Exception:  # noqa: BLE001 - discovery trouble must not stop quality sync
+            logger.debug("openmetadata_quality_backend_discovery_failed", exc_info=True)
+    for spec in registry.list("quality_backend"):
+        described = spec.provider.describe_check(check)
+        if described is not None:
+            return described
+    return None
 
-    class _RangeCheck:
-        pass
-
-    class _UniqueCheck:
-        pass
-
-    class _CustomSQLCheck:
-        pass
-
-    _QualityCheckResult: TypeAlias = Any
-
-CountCheck = _CountCheck
-FreshnessCheck = _FreshnessCheck
-NullCheck = _NullCheck
-RangeCheck = _RangeCheck
-UniqueCheck = _UniqueCheck
-CustomSQLCheck = _CustomSQLCheck
-QualityCheckResult = _QualityCheckResult
 
 if TYPE_CHECKING:
     from phlo_openmetadata.openmetadata import OpenMetadataClient
@@ -138,6 +118,17 @@ class QualityCheckMapper:
         "CustomSQLCheck": "customSQLCheck",
     }
 
+    # The same mapping keyed by the backend-neutral check kind.
+    _KIND_TEST_TYPE = {
+        "not_null": "nullCheck",
+        "range": "rangeCheck",
+        "unique": "uniqueCheck",
+        "count": "countCheck",
+        "freshness": "freshnessCheck",
+        "schema": "schemaCheck",
+        "custom_sql": "customSQLCheck",
+    }
+
     @classmethod
     def map_check_to_openmetadata_test_definition(
         cls,
@@ -145,8 +136,12 @@ class QualityCheckMapper:
         table_fqn: str,
     ) -> dict[str, Any]:
         """Convert a quality check instance to OpenMetadata test definition format."""
-        check_type = type(check).__name__
-        om_test_type = cls.CHECK_TYPE_MAP.get(check_type, "customCheck")
+        described = describe_check(check)
+        om_test_type = (
+            cls._KIND_TEST_TYPE.get(described.kind, "customCheck")
+            if described is not None
+            else "customCheck"
+        )
 
         # Get human-readable test name
         test_name = cls._get_test_name(check)
@@ -258,21 +253,24 @@ class QualityCheckMapper:
     @staticmethod
     def _get_test_name(check: Any) -> str:
         """Return an OpenMetadata-friendly sanitized test name for a check."""
-        if isinstance(check, NullCheck):
-            cols = "_".join(check.columns)
-            return QualityCheckMapper._sanitize_name(f"null_check_{cols}")
-        if isinstance(check, RangeCheck):
-            return QualityCheckMapper._sanitize_name(f"range_check_{check.column}")
-        if isinstance(check, UniqueCheck):
-            cols = "_".join(check.columns)
-            return QualityCheckMapper._sanitize_name(f"unique_check_{cols}")
-        if isinstance(check, CountCheck):
-            return "count_check"
-        if isinstance(check, FreshnessCheck):
-            return QualityCheckMapper._sanitize_name(f"freshness_check_{check.timestamp_column}")
-        if isinstance(check, CustomSQLCheck):
-            return QualityCheckMapper._sanitize_name(check.name_)
-        return QualityCheckMapper._sanitize_name(type(check).__name__.lower())
+        described = describe_check(check)
+        sanitize = QualityCheckMapper._sanitize_name
+        if described is not None:
+            cols = "_".join(described.columns)
+            match described.kind:
+                case "not_null":
+                    return sanitize(f"null_check_{cols}")
+                case "range":
+                    return sanitize(f"range_check_{cols}")
+                case "unique":
+                    return sanitize(f"unique_check_{cols}")
+                case "count":
+                    return "count_check"
+                case "freshness":
+                    return sanitize(f"freshness_check_{cols}")
+                case "custom_sql":
+                    return sanitize(described.name or "custom_sql")
+        return sanitize(type(check).__name__.lower())
 
     @staticmethod
     def _sanitize_name(value: str) -> str:
@@ -294,47 +292,58 @@ class QualityCheckMapper:
     @classmethod
     def _get_entity_link(cls, check: Any, table_fqn: str) -> str:
         """Build an entity link scoped to the check's single target column, or to the table."""
+        described = describe_check(check)
         column: str | None = None
-        if isinstance(check, NullCheck) and len(check.columns) == 1:
-            column = check.columns[0]
-        elif isinstance(check, RangeCheck):
-            column = check.column
-        elif isinstance(check, FreshnessCheck):
-            column = check.timestamp_column
-        elif isinstance(check, UniqueCheck) and len(check.columns) == 1:
-            column = check.columns[0]
+        if (
+            described is not None
+            and described.kind in {"not_null", "range", "freshness", "unique"}
+            and len(described.columns) == 1
+        ):
+            column = described.columns[0]
         return cls._build_entity_link(table_fqn, column)
 
     @staticmethod
     def _get_entity_type(check: Any) -> str:
         """Return 'COLUMN' for column-scoped checks and 'TABLE' otherwise."""
-        if isinstance(check, (NullCheck, RangeCheck, FreshnessCheck)):
+        described = describe_check(check)
+        if described is None:
+            return "TABLE"
+        if described.kind in {"not_null", "range", "freshness"}:
             return "COLUMN"
-        if isinstance(check, UniqueCheck) and len(check.columns) == 1:
+        if described.kind == "unique" and len(described.columns) == 1:
             return "COLUMN"
         return "TABLE"
 
     @staticmethod
     def _get_test_description(check: Any) -> str:
         """Describe in prose what the check asserts."""
-        if isinstance(check, NullCheck):
-            return f"Check that columns {', '.join(check.columns)} have no null values"
-        if isinstance(check, RangeCheck):
-            return (
-                f"Check that column {check.column} values are between "
-                f"{check.min_value} and {check.max_value}"
-            )
-        if isinstance(check, UniqueCheck):
-            return f"Check that columns {', '.join(check.columns)} values are unique"
-        if isinstance(check, CountCheck):
-            return f"Check that row count is between {check.min_rows} and {check.max_rows}"
-        if isinstance(check, FreshnessCheck):
-            return (
-                f"Check that data is not older than {check.max_age_hours} hours based on "
-                f"{check.timestamp_column}"
-            )
-        if isinstance(check, CustomSQLCheck):
-            return f"Custom SQL quality check: {check.name_}"
+        described = describe_check(check)
+        if described is None:
+            return "Quality check"
+        cols = ", ".join(described.columns)
+        params = described.parameters
+        match described.kind:
+            case "not_null":
+                return f"Check that columns {cols} have no null values"
+            case "range":
+                return (
+                    f"Check that column {cols} values are between "
+                    f"{params.get('min_value')} and {params.get('max_value')}"
+                )
+            case "unique":
+                return f"Check that columns {cols} values are unique"
+            case "count":
+                return (
+                    f"Check that row count is between {params.get('min_rows')} "
+                    f"and {params.get('max_rows')}"
+                )
+            case "freshness":
+                return (
+                    f"Check that data is not older than {params.get('max_age_hours')} hours "
+                    f"based on {cols}"
+                )
+            case "custom_sql":
+                return f"Custom SQL quality check: {described.name}"
         return "Quality check"
 
     @staticmethod
@@ -343,62 +352,61 @@ class QualityCheckMapper:
 
         Each entry carries name, dataType, and required.
         """
-        if isinstance(check, NullCheck):
-            return [
+        described = describe_check(check)
+        kind = described.kind if described is not None else None
+        definitions: dict[str | None, list[dict[str, Any]]] = {
+            "not_null": [
                 {"name": "columns", "dataType": "STRING", "required": True},
                 {"name": "allow_threshold", "dataType": "NUMBER", "required": False},
-            ]
-        if isinstance(check, RangeCheck):
-            return [
+            ],
+            "range": [
                 {"name": "column", "dataType": "STRING", "required": True},
                 {"name": "min_value", "dataType": "NUMBER", "required": False},
                 {"name": "max_value", "dataType": "NUMBER", "required": False},
-            ]
-        if isinstance(check, UniqueCheck):
-            return [
-                {"name": "columns", "dataType": "STRING", "required": True},
-            ]
-        if isinstance(check, CountCheck):
-            return [
+            ],
+            "unique": [{"name": "columns", "dataType": "STRING", "required": True}],
+            "count": [
                 {"name": "min_rows", "dataType": "NUMBER", "required": False},
                 {"name": "max_rows", "dataType": "NUMBER", "required": False},
-            ]
-        if isinstance(check, FreshnessCheck):
-            return [
+            ],
+            "freshness": [
                 {"name": "timestamp_column", "dataType": "STRING", "required": True},
                 {"name": "max_age_hours", "dataType": "NUMBER", "required": True},
-            ]
-        if isinstance(check, CustomSQLCheck):
-            return [
-                {"name": "sql", "dataType": "STRING", "required": True},
-            ]
-        return []
+            ],
+            "custom_sql": [{"name": "sql", "dataType": "STRING", "required": True}],
+        }
+        return definitions.get(kind, [])
 
     @staticmethod
     def _get_parameter_values(check: Any) -> list[dict[str, str]]:
         """Extract a check's configured values as OpenMetadata parameter dicts."""
+        described = describe_check(check)
+        if described is None:
+            return []
+        cols = ",".join(described.columns)
+        values = described.parameters
         params: list[dict[str, str]] = []
-
-        if isinstance(check, NullCheck):
-            params.append({"name": "columns", "value": ",".join(check.columns)})
-            params.append({"name": "allow_threshold", "value": str(check.allow_threshold)})
-        elif isinstance(check, RangeCheck):
-            params.append({"name": "column", "value": check.column})
-            params.append({"name": "min_value", "value": str(check.min_value)})
-            params.append({"name": "max_value", "value": str(check.max_value)})
-        elif isinstance(check, UniqueCheck):
-            params.append({"name": "columns", "value": ",".join(check.columns)})
-        elif isinstance(check, CountCheck):
-            if check.min_rows is not None:
-                params.append({"name": "min_rows", "value": str(check.min_rows)})
-            if check.max_rows is not None:
-                params.append({"name": "max_rows", "value": str(check.max_rows)})
-        elif isinstance(check, FreshnessCheck):
-            params.append({"name": "timestamp_column", "value": check.timestamp_column})
-            params.append({"name": "max_age_hours", "value": str(check.max_age_hours)})
-        elif isinstance(check, CustomSQLCheck):
-            params.append({"name": "sql", "value": check.sql})
-
+        match described.kind:
+            case "not_null":
+                params.append({"name": "columns", "value": cols})
+                params.append(
+                    {"name": "allow_threshold", "value": str(values.get("allow_threshold"))}
+                )
+            case "range":
+                params.append({"name": "column", "value": cols})
+                params.append({"name": "min_value", "value": str(values.get("min_value"))})
+                params.append({"name": "max_value", "value": str(values.get("max_value"))})
+            case "unique":
+                params.append({"name": "columns", "value": cols})
+            case "count":
+                for key in ("min_rows", "max_rows"):
+                    if values.get(key) is not None:
+                        params.append({"name": key, "value": str(values[key])})
+            case "freshness":
+                params.append({"name": "timestamp_column", "value": cols})
+                params.append({"name": "max_age_hours", "value": str(values.get("max_age_hours"))})
+            case "custom_sql":
+                params.append({"name": "sql", "value": str(values.get("sql"))})
         return params
 
     @staticmethod

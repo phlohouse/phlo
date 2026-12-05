@@ -37,6 +37,8 @@ from phlo.plugins.observatory_settings import (
     StorageUnavailableError,
     get_operational_settings,
 )
+from phlo.application.discovery import require_capability
+from phlo.operations.journal import RATE_BUCKET_CAP, OperationExclusionConflict
 from phlo.security.mode import requires_http_authorization
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import get_authorization_mode
@@ -44,11 +46,6 @@ from phlo_api.errors import BackendUnavailableError
 from phlo_api.settings import get_process_settings
 from phlo_api.settings import get_settings as get_api_settings
 from phlo_api.settings import get_deployment_settings
-from phlo_postgres.operation_controls import (
-    RATE_BUCKET_CAP,
-    OperationExclusionConflict,
-    PostgresOperationControls,
-)
 
 _TOKEN_CONFIG_ENV = "PHLO_API_TOKENS"
 _DEFAULT_IDEMPOTENCY_RETENTION_HOURS = 24
@@ -67,11 +64,16 @@ logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
-def _postgres_controls(db_url: str, namespace: str) -> PostgresOperationControls:
-    return PostgresOperationControls(db_url, namespace)
+def _shared_controls(db_url: str, namespace: str) -> Any:
+    provider = require_capability(
+        "operation_control_store",
+        needed_for="Shared operation controls",
+        install_hint="install a provider such as phlo-postgres",
+    ).provider
+    return provider.open(db_url, namespace)
 
 
-def shared_operation_controls() -> PostgresOperationControls | None:
+def shared_operation_controls() -> Any | None:
     """Resolve package-owned settings without tying shared identity to local paths."""
     settings = get_api_settings()
     if not settings.phlo_api_operation_controls_db_url:
@@ -79,7 +81,7 @@ def shared_operation_controls() -> PostgresOperationControls | None:
     namespace = settings.phlo_api_operation_controls_namespace.strip()
     if not namespace:
         raise BackendUnavailableError("Shared operation controls require a stable namespace.")
-    return _postgres_controls(settings.phlo_api_operation_controls_db_url, namespace)
+    return _shared_controls(settings.phlo_api_operation_controls_db_url, namespace)
 
 
 def initialize_operation_controls() -> None:

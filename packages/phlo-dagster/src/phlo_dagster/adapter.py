@@ -64,6 +64,7 @@ from phlo.capabilities.runtime import (
     runtime_ref_from_tags,
 )
 from phlo.capabilities.specs import (
+    OrchestratorLauncherSpec,
     AssetCheckSpec,
     AssetSpec,
     CheckResult,
@@ -313,6 +314,12 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         return [EvidenceProfileContributionSpec(name="dagster.terminal", provider=contribution)]
 
     """Translate capability specs into Dagster definitions."""
+
+    def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
+        """Expose Dagster as the ``orchestrator_launcher`` capability."""
+        from phlo_dagster.launcher import get_orchestrator_launchers
+
+        return get_orchestrator_launchers()
 
     def exec_service_name(self) -> str | None:
         """Return the service container used for orchestrator-scoped CLI execution."""

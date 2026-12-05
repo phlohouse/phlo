@@ -113,13 +113,14 @@ class IcebergReleaseStore:
         release. Every writer must use the same PostgreSQL database. Process
         failure releases the lock when PostgreSQL closes the connection.
         """
-        from phlo_postgres.resource import PostgresResource
+        from phlo.application.discovery import require_capability
 
-        with PostgresResource() as database, database.transactional_cursor() as cursor:
-            cursor.execute(
-                "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                (f"phlo:polaris:release:{self._full_table_name}",),
-            )
+        coordination = require_capability(
+            "coordination_lock",
+            needed_for="Polaris release publication",
+            install_hint="install a provider such as phlo-postgres",
+        ).provider
+        with coordination.lock(f"phlo:polaris:release:{self._full_table_name}"):
             yield
 
     def ensure_table(self) -> Any:

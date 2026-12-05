@@ -223,7 +223,7 @@ def clear_workflow_registries() -> None:
 
 def _discover_dagster_extensions() -> list[Any]:
     try:
-        from phlo_dagster.dagster_ext import DagsterExtensionPlugin
+        from phlo.plugins.base.orchestrator import OrchestratorExtensionPlugin
     except Exception:
         return []
 
@@ -234,7 +234,7 @@ def _discover_dagster_extensions() -> list[Any]:
 
     entry_points = importlib.metadata.entry_points(group="phlo.plugins.dagster")
 
-    extensions: list[DagsterExtensionPlugin] = []
+    extensions: list[OrchestratorExtensionPlugin] = []
     for entry_point in entry_points:
         if not _is_plugin_allowed(entry_point.name, settings):
             continue
@@ -249,7 +249,7 @@ def _discover_dagster_extensions() -> list[Any]:
                 exc_info=True,
             )
             continue
-        if not isinstance(plugin, DagsterExtensionPlugin):
+        if not isinstance(plugin, OrchestratorExtensionPlugin):
             logger.warning(
                 "dagster_extension_invalid_type",
                 entry_point_name=entry_point.name,

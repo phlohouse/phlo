@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from types import ModuleType
 from typing import Any
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from phlo.application.discovery import require_capability
+from phlo.capabilities import OrchestratorLauncherProvider
 from phlo.config.env import project_env_value
+from phlo.exceptions import PhloConfigError
 from phlo.config.network import resolve_url
 from phlo.helpers.partitions import partition_range as _partition_range
 from phlo.logging import get_bound_correlation_context, get_logger
@@ -26,16 +28,20 @@ logger = get_logger(__name__)
 DEFAULT_DAGSTER_URL = "http://dagster:3000/graphql"
 
 
-def _dagster_operations() -> ModuleType:
+def _dagster_operations() -> OrchestratorLauncherProvider:
+    """Return the registered ``orchestrator_launcher`` provider.
+
+    Fails closed with ``ImportError`` (the shape callers already handle for a
+    missing optional backend) when no orchestrator is installed.
+    """
     try:
-        from phlo_dagster import operations
-    except ModuleNotFoundError as exc:
-        if exc.name != "phlo_dagster":
-            raise
-        raise ImportError(
-            "Dagster operations require 'phlo-api[dagster]'; install that extra"
-        ) from exc
-    return operations
+        return require_capability(
+            "orchestrator_launcher",
+            needed_for="Orchestrator run operations",
+            install_hint="install an orchestrator such as phlo-dagster (phlo-api[dagster])",
+        ).provider
+    except PhloConfigError as exc:
+        raise ImportError(str(exc)) from exc
 
 
 def resolve_dagster_url() -> str:
