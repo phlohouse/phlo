@@ -344,6 +344,21 @@ phlo authz plan
 
 `validate` checks the policy files, and `plan` shows intended changes without applying them. The current CLI does not expose `authz check` or `authz explain`. Use `phlo authz verify` after synchronisation to compare backend state with the desired policy.
 
+### Hide personal data from some users (optional)
+
+Every user of the query engine reads every column and row by default. To mask a column or filter rows for chosen users, add `access_policies` to `phlo.yaml`:
+
+```yaml
+access_policies:
+  - table: sales.customers
+    users: [analyst]
+    column_masks:
+      email: "'***'"
+    row_filter: "region = 'EU'"
+```
+
+`phlo services init` hands the policy to the installed engine that declares the `access_policy_enforcer` capability (`phlo-trino` for Trino, including Observatory's Query page) and fails if there is none. With Trino, set `TRINO_AUTH_TYPE` as well: without it a user name is only a claim. The keys, limits and the `except_users` alternative are in [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies).
+
 ## 6. Regenerate and preflight
 
 Render the service settings, then run the production checks without contacting Docker:

@@ -15,6 +15,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from phlo.application.access_policies import check_access_policies
 from phlo.backup.postgres import image_major
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import (
@@ -236,6 +237,7 @@ def _candidate(
         if host["services"]:
             files[".phlo/overrides/compose.host.yaml"] = (yaml.safe_dump(host).encode(), 0o600)
     files[".phlo/docker-compose.yml"] = (yaml.safe_dump(rendered, sort_keys=False).encode(), 0o600)
+    check_access_policies(config)
     prepared = prepare_service_files(services, state, user_overrides=overrides)
     for name, (source, content) in prepared.files.items():
         target = checked_path(root, f".phlo/{name}")
