@@ -15,7 +15,8 @@ Functions:
     _is_transient_trino_error: Check if an exception indicates transient error.
 
 Example:
-    >>> from phlo_trino.resource import TrinoResource
+    >>> from phlo_trino import telemetry as trino_telemetry
+from phlo_trino.resource import TrinoResource
     >>> trino = TrinoResource()
     >>> results = trino.execute("SELECT * FROM iceberg.my_schema.my_table")
     >>> trino.wait_ready(timeout=30.0)
@@ -50,6 +51,7 @@ from phlo.capabilities import (
 from phlo.config.tls import http_scheme
 from phlo.logging import get_logger
 from phlo.references import LogicalRelation, quote_identifier
+from phlo_trino import telemetry as trino_telemetry
 from phlo_trino._errors import iter_exception_chain
 from phlo_trino.settings import get_settings as get_trino_settings
 from phlo_trino.sql_policy import require_governed_sql
@@ -103,7 +105,7 @@ class _ObservedCursor:
         """
         require_governed_sql(sql, ref=self._ref, catalog=self._catalog)
         self._finish_query(None)
-        scope = phlo_observe.trino_query(sql=sql, catalog=self._catalog, schema=self._schema)
+        scope = trino_telemetry.trino_query(sql=sql, catalog=self._catalog, schema=self._schema)
         evt = scope.__enter__()
         phlo_observe.bind_run_entity(evt)
         try:

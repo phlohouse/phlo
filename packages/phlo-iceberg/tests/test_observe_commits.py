@@ -14,6 +14,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import phlo.telemetry as phlo_observe
+from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.tables import (
     _current_snapshot_id,
     _finish_iceberg_commit,
@@ -54,7 +55,7 @@ def _patched_scope(monkeypatch) -> tuple[list[dict[str, Any]], list[_RecordingSc
         scopes.append(scope)
         return scope
 
-    monkeypatch.setattr(phlo_observe, "iceberg_commit", _factory)
+    monkeypatch.setattr(iceberg_telemetry, "iceberg_commit", _factory)
     return calls, scopes
 
 

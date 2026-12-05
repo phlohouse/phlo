@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import phlo.telemetry as phlo_observe
+from phlo_dagster import telemetry as dagster_telemetry
 from phlo._correlation import ProjectIdentity
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 
@@ -161,7 +162,7 @@ def test_wap_launch_emits_branch_create(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
     scopes: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        phlo_observe,
+        dagster_telemetry,
         "wap_branch_create",
         lambda **kw: (scopes.append(kw), _FakeScope())[1],
     )
@@ -209,7 +210,7 @@ def test_branch_launch_restamps_entity_with_catalog_system(
         def set_entity(self, role: str, identifier: Any) -> None:
             entities[role] = str(identifier)
 
-    monkeypatch.setattr(phlo_observe, "wap_branch_create", lambda **kw: _FakeScope())
+    monkeypatch.setattr(dagster_telemetry, "wap_branch_create", lambda **kw: _FakeScope())
     monkeypatch.setattr(
         phlo_observe,
         "branch_entity_id",
@@ -289,7 +290,7 @@ def test_wap_launch_branch_create_failure_records_failure(
         def set(self, **attrs: Any) -> None:
             pass
 
-    monkeypatch.setattr(phlo_observe, "wap_branch_create", lambda **kw: _RecordingScope())
+    monkeypatch.setattr(dagster_telemetry, "wap_branch_create", lambda **kw: _RecordingScope())
 
     catalog = MagicMock(spec=VersionedCatalog)
     catalog.get_branch_hash.side_effect = lambda ref: "h0" if ref == "main" else None
