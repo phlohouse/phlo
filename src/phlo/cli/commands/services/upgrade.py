@@ -185,7 +185,9 @@ def _candidate(
         elif overrides.get(name, {}).get("type") == "inline":
             selected.append(ServiceDefinition.from_inline(name, overrides[name]))
     _, disabled = normalize_services_enabled_disabled_config(config)
-    services = expand_service_dependencies(discovery, selected, excluded=disabled)
+    services = expand_service_dependencies(
+        discovery, selected, excluded=disabled, project_config=config
+    )
     services = apply_project_tls(services, config, state, issue=False)
     # The same derived settings `phlo services init` writes, so a service the
     # upgrade brings in (such as trino-preview) is switched on, not left idle.

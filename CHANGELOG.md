@@ -1,11 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+- phlo-transform: the execution adapter follows the project's query engine by name. Before, any engine with a host (ClickHouse included) was driven with the Trino adapter at that host; an engine phlo-transform has no adapter for now fails with a message naming it
+- phlo-dbt: without `DBT_QUERY_ENGINE_TYPE`, generated dbt profiles target the project's query engine (adapter, host and port from its capability) instead of always Trino; explicit `DBT_QUERY_*` settings still win
+
 ### Changed
 - phlo: `phlo services upgrade` reads each service's `upgrade` declaration (`retain_storage`, `image_change`, `label`, `instructions`) instead of hard-coding MinIO, PostgreSQL and Nessie rules. Those services declare the same rules as before; RustFS now keeps its objects across upgrades like MinIO, and any third-party service can declare its own
 - phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
 
 ### Added
+- phlo-api: table history, schema, snapshot and rollback reads go through the project's `table_store` capability instead of importing `phlo_iceberg`. Stores implement the new `TableRevisionStore` contract (`get_catalog` and `rollback_table`); Iceberg does, a store without it fails closed with a clear 503, and Iceberg is the declared `table_store` family default so behaviour is unchanged
 - phlo: add opt-in internal TLS (`phlo services init --tls` or `tls: {enabled: true}` in `phlo.yaml`): a local CA and per-service certificates in `.phlo/certs`, PostgreSQL, MinIO, Nessie and Trino served over TLS, and the stack's clients verifying them; `phlo doctor --security` reports TLS off and certificates expiring within 30 days
+- phlo-trino: add an opt-in query audit log: `trino.audit_log` in `phlo.yaml` records who ran which SQL on Trino and on the preview Trino (time, duration, rows, bytes, success or error) through Trino's HTTP event listener into `.phlo/audit/trino`, with optional `retention_days`; read it with `phlo audit queries --user --since --status --limit`. Off by default; a project without the key renders unchanged, and `phlo doctor --security` reports `trino.query_audit_log`
 - phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits
 - phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
 - phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks

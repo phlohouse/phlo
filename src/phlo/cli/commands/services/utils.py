@@ -121,11 +121,16 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
     """Create default API writable binds before Docker can create them as root.
 
     Existing files, permissions and ownership are deliberately not changed.
-    The generated Linux API runs as the operator's UID/GID.
+    The generated Linux API runs as the operator's UID/GID, and so does the
+    opt-in Trino query audit sink, which writes ``.phlo/audit/trino``.
     """
-    if "phlo-api" not in service_names:
-        return
+    names = set(service_names)
     root = phlo_dir.parent
+    if "trino-audit" in names:
+        for relative in (".phlo/audit", ".phlo/audit/trino"):
+            _make_private_directory(root, relative, 0o700)
+    if "phlo-api" not in names:
+        return
     for relative, mode in (
         (".phlo/logs", 0o700),
         (".phlo/audit", 0o700),
@@ -144,10 +149,14 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
         # The generated preview Trino's certificate and passwords.
         (".phlo/query-preview", 0o700),
     ):
-        path = root / relative
-        if any(parent.is_symlink() for parent in (path, path.parent)):
-            raise click.ClickException(f"API writable bind must not follow a symlink: {relative}")
-        path.mkdir(mode=mode, parents=True, exist_ok=True)
+        _make_private_directory(root, relative, mode)
+
+
+def _make_private_directory(root: Path, relative: str, mode: int) -> None:
+    path = root / relative
+    if any(parent.is_symlink() for parent in (path, path.parent)):
+        raise click.ClickException(f"Writable bind must not follow a symlink: {relative}")
+    path.mkdir(mode=mode, parents=True, exist_ok=True)
 
 
 def stage_uv_lock_metadata(project_root: Path, phlo_dir: Path) -> bool:
@@ -752,11 +761,13 @@ def expand_service_dependencies(
     *,
     additional_services: list[ServiceDefinition] | None = None,
     excluded: Iterable[str] = (),
+    project_config: Mapping[str, Any] | None = None,
 ) -> list[ServiceDefinition]:
     """Expand a list of services with their transitive dependencies and setup companions.
 
     Returns services in topological (dependency) order via manifest resolution.
-    Companions the project disabled (``excluded``) stay out.
+    Companions the project disabled (``excluded``) stay out, and so do companions
+    gated by an ``enabled_by`` key that ``project_config`` does not set.
     """
     if not services:
         return []
@@ -765,6 +776,7 @@ def expand_service_dependencies(
         services,
         available_services=[*discovery.discover().values(), *(additional_services or [])],
         excluded=frozenset(excluded),
+        project_config=project_config,
     )
 
 
@@ -1158,7 +1170,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         disabled_names=disabled_names,
     )
     services_to_install = expand_service_dependencies(
-        discovery, services_to_install, excluded=disabled_names
+        discovery, services_to_install, excluded=disabled_names, project_config=config
     )
     services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
 

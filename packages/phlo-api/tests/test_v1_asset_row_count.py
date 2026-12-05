@@ -228,7 +228,7 @@ def test_delayed_snapshot_lookup_times_out(monkeypatch: MonkeyPatch):
 
 
 def test_snapshot_identity_preserves_the_current_iceberg_id(monkeypatch: MonkeyPatch):
-    from phlo_iceberg import catalog
+    from phlo_iceberg import resource as catalog
 
     snapshot_id = 9007199254740993
     table = SimpleNamespace(

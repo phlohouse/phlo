@@ -29,7 +29,9 @@ client = authenticated_client("admin")
 
 
 @pytest.fixture(autouse=True)
-def _workflow_project_write_auth(monkeypatch: pytest.MonkeyPatch):
+def _workflow_project_write_auth(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    # Operations also list maintenance runs from telemetry; keep other tests' events out.
+    monkeypatch.setenv("PHLO_TELEMETRY_PATH", str(tmp_path / "telemetry" / "events.jsonl"))
     monkeypatch.setenv(
         "PHLO_API_TOKENS",
         '{"project-token":{"subject":"operator","scopes":["project:write"]}}',
