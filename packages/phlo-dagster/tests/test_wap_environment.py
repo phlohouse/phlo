@@ -20,6 +20,9 @@ from phlo_dagster import adapter, wap_context, wap_launch, wap_sensors
 class Catalog:
     base_url = "http://nessie:19120"
 
+    def wap_backend_identity(self):
+        return {"endpoint": self.base_url}
+
     def __init__(self):
         self.refs = {"main": "production-0", "qa": "qa-0"}
         self.merges = []
@@ -461,6 +464,11 @@ def test_configured_main_still_works_with_new_binding(environment):
 
 
 def test_process_writer_backend_mismatch_cannot_create_a_branch(environment, monkeypatch):
+    from phlo_nessie.resource import NessieResource
+
+    monkeypatch.setattr(
+        Catalog, "wap_writer_identity", NessieResource.wap_writer_identity, raising=False
+    )
     catalog_resolution = wap_context.resolve_capability("catalog")
     writer = SimpleNamespace(wap_backend_identity=lambda: {"uri": "http://foreign/iceberg/main"})
     monkeypatch.setattr(

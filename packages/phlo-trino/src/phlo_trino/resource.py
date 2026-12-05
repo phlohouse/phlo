@@ -300,6 +300,12 @@ class TrinoResource:
             "catalog": self.catalog or config.trino_catalog,
         }
 
+    def wap_catalog_route(self, catalog: str) -> str:
+        """Return the endpoint this engine uses to reach the named catalog kind."""
+        if catalog != "nessie":
+            raise ValueError(f"Trino cannot route WAP through a {catalog!r} catalog")
+        return self._dynamic_catalog_properties("main")["iceberg.nessie-catalog.uri"]
+
     def _resolved_ref(self) -> str | None:
         """Resolve the effective ref for catalog routing, falling back to the default."""
         return resolve_runtime_ref(
