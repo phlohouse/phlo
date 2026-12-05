@@ -1,5 +1,8 @@
 name: rustfs
 description: S3-compatible object storage for data lake (RustFS)
+upgrade:
+  retain_storage: true
+  image_change: blocked
 category: core
 default: false
 

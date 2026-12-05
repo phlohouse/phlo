@@ -57,6 +57,7 @@ from phlo.capabilities import (
     WorkflowWizardContribution,
     WorkflowWizardField,
 )
+from phlo.capabilities.support import IngestionSupport
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
 from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
 
@@ -229,6 +230,13 @@ class DLTIngestionProvider(IngestionProviderPlugin):
             version="0.1.0",
             description="DLT-based ingestion provider with pipeline orchestration",
         )
+
+    @property
+    def ingestion_support(self) -> IngestionSupport:
+        """DLT runs in-process, so Phlo applies row policies while it extracts."""
+        from phlo_dlt.registry import DLT_INGESTION_SUPPORT
+
+        return DLT_INGESTION_SUPPORT
 
     def get_decorator(self) -> Callable:
         """Return the ``@phlo_ingestion`` decorator."""

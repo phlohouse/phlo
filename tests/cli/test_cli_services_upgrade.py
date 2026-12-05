@@ -682,3 +682,44 @@ def test_postgres_major_versions_come_from_the_image_tag() -> None:
     assert image_major("registry.example:5000/postgres") is None
     assert image_major("postgres:latest") is None
     assert image_major(None) is None
+
+
+def test_any_service_declaring_retained_storage_keeps_its_state() -> None:
+    """Upgrade rules come from each service's declaration, not from names known here."""
+    from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
+
+    old = {"services": {"vault": {"image": "vault:1", "volumes": ["vault-data:/data"]}}}
+    candidate = {"services": {"vault": {"image": "vault:2", "volumes": ["/tmp:/data"]}}}
+    policies = {"vault": ServiceUpgradePolicy(retain_storage=True, label="Vault")}
+
+    (blocker,) = upgrade_module._retain_storage(old, candidate, policies=policies)
+
+    assert blocker.startswith("vault: Vault image change needs a provider-owned backup")
+    assert candidate["services"]["vault"]["volumes"] == ["vault-data:/data"]
+    # Undeclared services keep the volumes rendered from the template.
+    fresh = {"services": {"vault": {"image": "vault:2", "volumes": ["/tmp:/data"]}}}
+    assert upgrade_module._retain_storage(old, fresh, policies={}) == ()
+    assert fresh["services"]["vault"]["volumes"] == ["/tmp:/data"]
+
+
+def test_rustfs_keeps_its_objects_like_minio() -> None:
+    old = {"services": {"rustfs": {"image": "rustfs/rustfs:1", "volumes": ["rustfs-data:/d"]}}}
+    candidate = {"services": {"rustfs": {"image": "rustfs/rustfs:1", "volumes": ["x:/d"]}}}
+    assert upgrade_module._retain_storage(old, candidate) == ()
+    assert candidate["services"]["rustfs"]["volumes"] == ["rustfs-data:/d"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"image_change": "sometimes"},
+        {"retain_storage": "yes"},
+        {"unknown": True},
+        ["retain_storage"],
+    ],
+)
+def test_upgrade_policies_are_validated(value) -> None:
+    from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
+
+    with pytest.raises(ValueError, match="svc: upgrade"):
+        ServiceUpgradePolicy.parse("svc", value)
