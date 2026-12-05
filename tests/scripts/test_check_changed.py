@@ -62,6 +62,7 @@ def test_git_paths_include_committed_staged_unstaged_and_untracked(tmp_path: Pat
             [
                 "check_markdown_links",
                 "check_adr_index",
+                "release_changes_transformer",
                 "docs-build",
             ],
             "docs",
