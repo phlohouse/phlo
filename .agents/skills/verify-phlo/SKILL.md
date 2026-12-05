@@ -1,48 +1,45 @@
 ---
 name: verify-phlo
 description: >-
-  Drive a real Phlo lakehouse (CLI first, Observatory web UI and HTTP API
-  second) the way a user does. Use when proving behaviour against a running
-  stack, not mocked unit tests: launch a disposable csv-batch project from
-  this checkout, doctor it, exercise a mapped feature, capture evidence, and
-  tear down only what this run started.
+  Prove this Phlo framework checkout by scaffolding an example lakehouse
+  (csv-batch), building and starting it with services init --dev, and
+  exercising user CLI paths end to end. Use when a change in this monorepo
+  needs a running generated project rather than mocked unit tests.
 ---
 
-# Verify Phlo
+# Verify this Phlo checkout
 
-Phlo is a plug-and-play Python lakehouse. Users author decorated workflows,
-generate a Docker Compose stack with `phlo services`, and operate it through
-the `phlo` CLI. Observatory (web) and the Phlo API sit behind that stack.
-This skill proves behaviour on a **running** instance created from **this
-checkout**, not on PyPI wheels and not through pytest fakes.
+This repository is the **Phlo framework** (CLI, plugins, generated Compose,
+Observatory). It is not a lakehouse. The skill's job is to take **this
+checkout's code**, scaffold or reuse an **example project**, and run that
+project end to end so a framework change is proved on a generated stack
+rather than on mocks or previously published images.
+
+The default example is the `csv-batch` init template (same seed as
+quickstart). Mission Control (`scripts/observatory_demo.py`) is a heavier
+source-build path that needs a native transform binary; do not use it
+unless the change is that example.
 
 Interview summary (re-check if the repo moved):
 
-- **Surface (primary):** `phlo` CLI in a generated project (`phlo init`,
-  `phlo services`, `phlo materialize`, `phlo catalog`, `phlo trino`,
-  `phlo doctor`).
-- **Other surfaces:** Observatory at `/` (Overview, Assets, Pipelines, …);
-  Phlo API (`/health`, `/api/v1/…`); Dagster UI on the Dagster port.
-- **Run:** documented path is `phlo init <dir> --template csv-batch`,
-  `uv sync`, `phlo services init`, `phlo services start`, `phlo doctor`.
-  From this monorepo, skip the generated project's `uv sync` (it would pull
-  PyPI) and run the CLI from the repo virtualenv. Default launch uses the
-  service images declared by this checkout. `PHLO_VERIFY_DEV=1` adds
-  `phlo services init --dev --phlo-source <repo>` so containers bind-mount
-  local packages; that needs PyPI from inside Docker.
-- **Drive:** existing harnesses are the CLI, `phlo doctor --json`,
-  `phlo services status --json`, curl-able `/health` and `/healthz`, and
-  `agent-browser` (used by Observatory acceptance scripts). There is no
-  Playwright suite. Prefer CLI for core lakehouse proofs.
-- **Observe:** CLI stdout/stderr/exit codes, JSON doctor/status, HTTP JSON
-  bodies, catalog listings, Trino CSV, Observatory screenshots/ARIA via
-  `agent-browser`, Compose logs. Do not copy `.phlo/secrets/.env`.
-- **Isolate:** Compose project name is the `name` in `phlo.yaml` (directory
-  name after `phlo init`). Default host ports collide
-  (`POSTGRES_PORT` 10000, MinIO 10001/10002, Nessie 10003, Trino 10005,
-  Dagster 10006, Observatory 3001, API 4000). Two instances **can** run
-  side by side only when names and host ports differ. Never drive a stack
-  this run did not start.
+- **Surface (primary):** `phlo` CLI against a generated project (`init`,
+  `services`, `materialize`, `catalog`, `trino`, `doctor`).
+- **Other surfaces:** Observatory web UI; Phlo API; Dagster UI.
+- **Run (framework developer path):** the bundled-stack harness, Dagster
+  README, and Mission Control README all use
+  `phlo services init --dev --phlo-source <repo>` then
+  `phlo services start --build`. `--dev` bind-mounts this checkout at
+  `/opt/phlo-dev`, drops published service image pins so Compose **builds
+  the generated Dockerfiles**, and sets `PHLO_DEV_MODE`. That is how the
+  running containers execute **current** framework code. Do not launch
+  against tagged `ghcr.io/phlohouse/*` images from an older release.
+- **Drive:** CLI, `phlo doctor --json`, curl `/health` and `/healthz`,
+  `agent-browser` for Observatory. Prefer CLI for core proofs.
+- **Observe:** CLI argv/stdout/stderr/exit, catalog JSON, Trino CSV,
+  HTTP JSON, Observatory screenshots. Never copy `.phlo/secrets/.env`.
+- **Isolate:** Compose project name is the directory from `phlo init`.
+  Default host ports collide. Two instances need distinct names and
+  ports. Never drive a stack this run did not start.
 
 Read [features/README.md](features/README.md) before picking a journey.
 
@@ -56,67 +53,64 @@ Helper (preferred):
 
 What it does, from an empty data dir:
 
-1. Requires Docker Compose v2 (`docker info` and `docker compose version`)
-   and `uv` on `PATH`.
+1. Requires Docker Compose v2 and `uv` on `PATH`. On Linux the helper
+   also keeps Compose east-west traffic working
+   (`net.bridge.bridge-nf-call-iptables=0`), MASQUERADEs user-bridge
+   ranges in iptables-legacy when nft/legacy are split, and prefers IPv4
+   inside Dagster/API (`gai.conf`). That is host Docker networking, not
+   a framework skip.
 2. Runs `uv sync --locked` at the repository root so
-   `.venv/bin/python -m phlo.cli.main` is this checkout.
+   `.venv/bin/python -m phlo.cli.main` is **this checkout**.
 3. Creates `/tmp/phlo-verify-<run-id>/` and
    `phlo init <that-dir> --template csv-batch`. Seed data is
    `data/events.csv` (`id,name,value` / `1,alpha,10` / `2,beta,20`) plus
-   `workflows/ingestion/csv/events.py` (`dlt_events` asset). The helper
-   then moves `pyproject.toml` aside and writes
-   `.phlo/overrides/compose.yaml` so Dagster containers prepend this
-   checkout's `phlo` and `phlo-dagster` sources on PYTHONPATH (verification
-   scaffolding: the host CLI may call modules the tagged image does not
-   ship; `--dev` is the supported alternative when containers can reach
-   PyPI).
-4. In the new project: `phlo services init` (or `PHLO_VERIFY_DEV=1` for
-   `--dev --phlo-source <repo>`). Development onboarding enables
-   Observatory + Phlo API and signs in as loopback `dev_user` (admin).
-   Secrets are generated into `.phlo/secrets/.env` (gitignored; no default
-   passwords).
+   `workflows/ingestion/csv/events.py` (`dlt_events`). Then `uv lock` in
+   that project (host network) so `services init` can stage lock metadata
+   and image builds set `PHLO_UV_LOCKED`. The generated `pyproject.toml`
+   stays in place.
+4. In the new project:
+   `phlo services init --dev --phlo-source <repo-root>`.
+   That enables Observatory + Phlo API and loopback `dev_user` (admin),
+   mounts this checkout, and stages lock metadata for image builds.
 5. Writes unique host ports into `.phlo/overrides/.env`.
-6. Runs `phlo services start` and waits until start prints
-   `Phlo infrastructure started.` **and** these readiness signals (usable,
-   not merely a listening port):
+6. Runs `phlo services start --build` and waits until start prints
+   `Phlo infrastructure started.` **and** these readiness signals:
    - Dagster HTTP `200` at `http://127.0.0.1:$DAGSTER_PORT/`
    - Observatory `GET /healthz` JSON `{"status":"ok"}`
-   - `phlo doctor --json` with `summary.fail == 0`
+   - `phlo doctor --json` with `summary.fail == 0` (see Doctor for the
+     optional preview-service exception)
+   - Dagster containers have `PHLO_DEV_MODE=true` and mount `/opt/phlo-dev`
 
-Manual equivalent (same invariants):
+Manual equivalent:
 
 ```bash
 uv sync --locked
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-manual"
 PROJECT="/tmp/phlo-verify-${RUN_ID}"
-uv run --locked python -m phlo.cli.main init "$PROJECT" --template csv-batch
-cd "$PROJECT"
-# Use the repo interpreter, not `uv sync` in the generated project.
 REPO=<absolute-path-to-this-checkout>
-"$REPO/.venv/bin/python" -m phlo.cli.main services init
+"$REPO/.venv/bin/python" -m phlo.cli.main init "$PROJECT" --template csv-batch
+cd "$PROJECT"
+uv lock
+"$REPO/.venv/bin/python" -m phlo.cli.main services init --dev --phlo-source "$REPO"
 # then remap ports in .phlo/overrides/.env, then:
-"$REPO/.venv/bin/python" -m phlo.cli.main services start
+"$REPO/.venv/bin/python" -m phlo.cli.main services start --build
 "$REPO/.venv/bin/python" -m phlo.cli.main doctor --json
 ```
 
-Ready means `phlo doctor` reports zero failures **and** Dagster answers
-HTTP 200. A container `healthy` flag during Postgres init is not enough
-(the Postgres healthcheck is TCP `pg_isready`; doctor still waits on the
-generated long-running services).
+Ready means doctor reports zero unexpected failures, Dagster answers
+HTTP 200, and the stack is a **dev build of this checkout**, not a
+released image tag. A container `healthy` flag during Postgres init is
+not enough.
 
 State: `.agents/skills/verify-phlo/.run/current.json` (gitignored).
 Evidence: `.agents/skills/verify-phlo/evidence/<run-id>/` (gitignored).
 
-Teardown is [Cleanup](#cleanup). If launch fails part-way, run cleanup for
-that run-id so ports and containers are not stranded.
+Teardown is [Cleanup](#cleanup). If launch fails part-way, run cleanup
+for that run-id so ports and containers are not stranded.
 
-Host Node.js 24 is required only for Observatory **frontend unit** work in
-this repo (`make setup-js`). The running Observatory is the container
-image; host Node version does not gate CLI proofs.
-
-If Compose services cannot reach each other, Docker bridge forwarding is
-broken (common when `net.bridge.bridge-nf-call-iptables=1` fights nft).
-Fix the host firewall/bridge; do not disable Compose networking.
+Host Node.js 24 is required only for Observatory **frontend unit** work
+(`make setup-js`). The running Observatory is the container image built
+for this project.
 
 ## Doctor
 
@@ -127,16 +121,19 @@ Fix the host firewall/bridge; do not disable Compose networking.
 Read-only. Exit 0 only when every check is ok. It records
 `evidence/<run-id>/doctor.json` and checks:
 
-- Repo `.venv/bin/python` exists (this checkout, not an unrelated install).
+- Repo `.venv/bin/python` exists (this checkout).
 - `phlo doctor --json` from the recorded project dir: `summary.fail == 0`,
   except `live.services` naming only `pgweb`, `superset`, or `trino-preview`
   (generated into Compose but not started by csv-batch `services start`).
 - `phlo services status --json` lists `postgres`, `minio`, `nessie`,
   `trino`, `dagster`.
 - `docker ps` containers carry
-  `com.docker.compose.project=<recorded compose project>` — the ports are
-  ours, not a neighbour's stack on the default 10000-range.
+  `com.docker.compose.project=<recorded compose project>`.
 - Dagster HTTP 200, Observatory `/healthz` `ok`, API `/health` `healthy`.
+- Checkout runtime: Dagster-family containers have `PHLO_DEV_MODE=true`
+  and a bind mount at `/opt/phlo-dev`. Fail if they are running a
+  published `ghcr.io/phlohouse/phlo-dagster:<release>` tag without that
+  mount.
 
 Run doctor first whenever anything looks off. If it fails, do not drive.
 
@@ -220,6 +217,9 @@ Proof standards:
 - `--dry-run` on `phlo materialize` must print a planned command / JSON
   `status: planned` and leave `phlo catalog tables` unchanged. Confirm by
   listing the catalog, not by trusting the flag name.
+- A framework proof of ingestion is a **real** materialisation: `raw.events`
+  present (or Trino rows). Dry-run alone does not prove the checkout's
+  write path.
 
 ## Cleanup
 

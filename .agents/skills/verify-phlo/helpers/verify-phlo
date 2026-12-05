@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -219,50 +220,96 @@ def _ensure_docker() -> None:
     )
     if compose.returncode != 0:
         _die("Docker Compose v2 is required (`docker compose version` must succeed).")
+    _ensure_linux_bridge_forwarding()
+    _ensure_user_bridge_masquerade()
 
 
-def _prepare_generated_pyproject(project_dir: Path, evidence: Path) -> None:
-    """Keep Dagster from `uv pip install -e .` against PyPI inside Compose.
+def _ensure_linux_bridge_forwarding() -> None:
+    """Keep Compose service-to-service traffic flowing on nested Linux Docker."""
+    if sys.platform != "linux":
+        return
+    settings = {
+        "net.ipv4.ip_forward": "1",
+        "net.bridge.bridge-nf-call-iptables": "0",
+        "net.ipv6.conf.all.disable_ipv6": "1",
+        "net.ipv6.conf.default.disable_ipv6": "1",
+    }
+    for key, wanted in settings.items():
+        proc_path = Path("/proc/sys") / Path(*key.split("."))
+        if not proc_path.exists():
+            continue
+        current = proc_path.read_text(encoding="utf-8").strip()
+        if current == wanted:
+            continue
+        result = subprocess.run(
+            ["sudo", "sysctl", "-w", f"{key}={wanted}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if result.returncode != 0:
+            _die(
+                f"Could not set {key}={wanted} (currently {current}). "
+                "Compose peers will not reach each other.\n"
+                + (result.stderr or result.stdout or "")[-1000:]
+            )
 
-    The image already has Phlo. PYTHONPATH includes `/app`, so `workflows`
-    imports without an editable install. Moving `pyproject.toml` aside is
-    verification scaffolding; cleanup deletes the project directory.
+
+def _ensure_user_bridge_masquerade() -> None:
+    """NAT Compose bridge ranges on hosts that keep iptables-legacy tables.
+
+    Docker may write nft masquerade rules while forwarded packets still hit
+    the legacy nat table, so user-defined Compose networks cannot reach
+    indexes such as PyPI. Cover the private Docker range once on Linux.
     """
-    pyproject = project_dir / "pyproject.toml"
-    original = pyproject.read_text(encoding="utf-8")
-    _write_text(evidence / "pyproject.toml.original", original)
-    pyproject.rename(project_dir / "pyproject.toml.verify-host")
+    if sys.platform != "linux":
+        return
+    subnet = "172.16.0.0/12"
+    for binary in ("iptables-legacy", "iptables"):
+        if not shutil.which(binary):
+            continue
+        check = subprocess.run(
+            ["sudo", binary, "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-j", "MASQUERADE"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if check.returncode == 0:
+            continue
+        add = subprocess.run(
+            ["sudo", binary, "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-j", "MASQUERADE"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if add.returncode != 0:
+            _die(
+                f"{binary} could not add MASQUERADE for {subnet}. "
+                "Generated stacks will not reach PyPI from Compose.\n"
+                + (add.stderr or add.stdout or "")[-1000:]
+            )
 
 
-def _write_checkout_pythonpath_override(project_dir: Path) -> None:
-    """Mount this checkout's Python packages into Dagster without `uv pip`.
-
-    The host CLI from the repo calls `python -m phlo_dagster.tagged_materialize`
-    inside the image. Tagged images may not include that module yet.
-    PYTHONPATH plus a bind mount is verification scaffolding, not `--dev`.
-    """
-    pythonpath = ":".join(
-        [
-            "/opt/phlo-checkout/phlo-dagster",
-            "/opt/dagster",
-            "/app",
-        ]
-    )
-    dagster_src = REPO_ROOT / "packages" / "phlo-dagster" / "src"
-    service_block = "\n".join(
+def _write_ipv4_gai_override(project_dir: Path) -> None:
+    """Prefer IPv4 in Dagster/API containers (AAAA to PyPI is often black-holed)."""
+    gai_path = project_dir / ".phlo" / "overrides" / "gai.conf"
+    gai_path.parent.mkdir(parents=True, exist_ok=True)
+    gai_path.write_text("precedence ::ffff:0:0/96  100\n", encoding="utf-8")
+    services = "\n".join(
         f"""  {name}:
     volumes:
-      - {dagster_src}:/opt/phlo-checkout/phlo-dagster:ro
-    environment:
-      PYTHONPATH: {pythonpath}
+      - ./overrides/gai.conf:/etc/gai.conf:ro
 """
-        for name in ("dagster", "dagster-code", "dagster-daemon")
+        for name in ("dagster", "dagster-code", "dagster-daemon", "phlo-api")
     )
-    path = project_dir / ".phlo" / "overrides" / "compose.yaml"
-    path.write_text(
-        "# Verification scaffolding: checkout PYTHONPATH for Dagster.\nservices:\n"
-        + service_block
-        + "\n"
+    compose_path = project_dir / ".phlo" / "overrides" / "compose.yaml"
+    compose_path.write_text(
+        "# Verification host networking: prefer IPv4 for index fetches.\n"
+        "services:\n"
+        + services
     )
 
 
@@ -309,23 +356,35 @@ def cmd_launch(args: argparse.Namespace) -> None:
         timeout=120,
     )
     _write_text(evidence / "init.stdout.txt", init.stdout)
-    _prepare_generated_pyproject(project_dir, evidence)
 
-    # Default: published service images plus this checkout's CLI. `--dev`
-    # bind-mounts the repo into containers and then `uv pip` talks to PyPI
-    # from inside the image; that path is optional (PHLO_VERIFY_DEV=1) because
-    # it needs container egress that many isolated Docker hosts do not have.
-    init_args = [*_phlo_cmd(), "services", "init"]
-    if os.environ.get("PHLO_VERIFY_DEV") == "1":
-        init_args.extend(["--dev", "--phlo-source", str(REPO_ROOT)])
+    # Host-side lock so generated image builds are lock-aware (PHLO_UV_LOCKED).
+    # Runtime containers then reuse that venv (`uv pip --no-deps`) instead of
+    # resolving PyPI from inside Compose. `uv lock` uses the host network.
+    lock = _capture_cmd(
+        [uv, "lock"],
+        cwd=project_dir,
+        log_path=launch_log,
+        timeout=600,
+    )
+    _write_text(evidence / "uv-lock.exit", str(lock.returncode))
+    lockfile = project_dir / "uv.lock"
+    if not lockfile.is_file():
+        _die(f"uv lock did not write {lockfile}")
+
     services_init = _capture_cmd(
-        init_args,
+        [
+            *_phlo_cmd(),
+            "services",
+            "init",
+            "--dev",
+            "--phlo-source",
+            str(REPO_ROOT),
+        ],
         cwd=project_dir,
         log_path=launch_log,
         timeout=300,
     )
     _write_text(evidence / "services-init.stdout.txt", services_init.stdout)
-    _write_checkout_pythonpath_override(project_dir)
 
     ports = {key: _pick_port(default) for key, default in PORT_KEYS}
     overrides = project_dir / ".phlo" / "overrides" / ".env"
@@ -336,12 +395,13 @@ def cmd_launch(args: argparse.Namespace) -> None:
     state["ports"] = ports
     _save_state(state)
     _write_text(evidence / "ports.json", json.dumps(ports, indent=2) + "\n")
+    _write_ipv4_gai_override(project_dir)
 
     start = _capture_cmd(
-        [*_phlo_cmd(), "services", "start"],
+        [*_phlo_cmd(), "services", "start", "--build"],
         cwd=project_dir,
         log_path=launch_log,
-        timeout=1800,
+        timeout=3600,
         check=False,
     )
     _write_text(evidence / "services-start.stdout.txt", start.stdout)
@@ -476,7 +536,7 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
         isinstance(summary, dict)
         and extra_fails == []
         and live_ok
-        and (summary.get("fail", 1) == 0 or live_fail)
+        and (summary.get("fail", 1) == 0 or bool(live_fail))
     )
     report["checks"]["phlo_doctor"] = {
         "ok": doctor_ok,
@@ -552,6 +612,10 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
             "body": body,
         }
 
+    report["checks"]["checkout_dev_runtime"] = _checkout_dev_runtime_check(
+        str(state.get("compose_project") or "")
+    )
+
     failed = [name for name, check in report["checks"].items() if not check.get("ok")]
     report["ok"] = not failed
     report["failed"] = failed
@@ -560,6 +624,77 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
         _write_text(evidence / "doctor.stdout.txt", doctor.stdout or "")
     print(json.dumps({"ok": report["ok"], "failed": failed, "run_id": state["run_id"]}, indent=2))
     return 0 if report["ok"] else 1
+
+
+def _checkout_dev_runtime_check(compose_project: str) -> dict[str, Any]:
+    """Fail if Dagster is a published release tag without this checkout mounted."""
+    if not compose_project:
+        return {"ok": False, "error": "compose project name missing from run state"}
+    listing = subprocess.run(
+        [
+            "docker",
+            "ps",
+            "--filter",
+            f"label=com.docker.compose.project={compose_project}",
+            "--format",
+            "{{.ID}}\t{{.Names}}\t{{.Image}}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if listing.returncode != 0:
+        return {"ok": False, "error": listing.stderr or listing.stdout, "exit": listing.returncode}
+    dagster_rows = [
+        line.split("\t")
+        for line in listing.stdout.splitlines()
+        if line.strip() and "dagster" in line.lower()
+    ]
+    if not dagster_rows:
+        return {"ok": False, "error": "no dagster containers in this compose project"}
+    details: list[dict[str, Any]] = []
+    ok = True
+    for row in dagster_rows:
+        container_id, name, image = (row + ["", "", ""])[:3]
+        inspect = subprocess.run(
+            ["docker", "inspect", container_id],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        payload: Any = {}
+        try:
+            inspected = json.loads(inspect.stdout or "[]")
+            payload = inspected[0] if inspected else {}
+        except json.JSONDecodeError:
+            payload = {}
+        env_list = payload.get("Config", {}).get("Env") or []
+        env_map = dict(item.split("=", 1) for item in env_list if "=" in item)
+        mounts = payload.get("Mounts") or []
+        has_dev_env = env_map.get("PHLO_DEV_MODE") == "true"
+        has_source_mount = any(
+            isinstance(mount, dict) and mount.get("Destination") == "/opt/phlo-dev"
+            for mount in mounts
+        )
+        released_tag = bool(
+            re.fullmatch(r"ghcr\.io/phlohouse/phlo-dagster:\d+\.\d+\.\d+", image.strip())
+        )
+        container_ok = has_dev_env and has_source_mount and not released_tag
+        if not container_ok:
+            ok = False
+        details.append(
+            {
+                "name": name,
+                "image": image,
+                "phlo_dev_mode": has_dev_env,
+                "opt_phlo_dev_mount": has_source_mount,
+                "published_release_tag": released_tag,
+                "ok": container_ok,
+            }
+        )
+    return {"ok": ok, "containers": details}
 
 
 def cmd_cli(args: argparse.Namespace) -> int:
@@ -639,7 +774,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    launch = sub.add_parser("launch", help="Create a disposable csv-batch lakehouse and start it")
+    launch = sub.add_parser(
+        "launch",
+        help="Scaffold csv-batch from this checkout and start it with --dev --build",
+    )
     launch.add_argument("--run-id")
     launch.add_argument("--project-dir")
     launch.set_defaults(func=lambda ns: cmd_launch(ns) or 0)
@@ -651,7 +789,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli = sub.add_parser("cli", help="Run a phlo CLI command in the launched project")
     cli.add_argument("--run-id")
     cli.add_argument("--log-name")
-    cli.add_argument("--timeout", type=int, default=900)
+    cli.add_argument("--timeout", type=int, default=1800)
     cli.add_argument("phlo_args", nargs=argparse.REMAINDER)
     cli.set_defaults(func=cmd_cli)
 

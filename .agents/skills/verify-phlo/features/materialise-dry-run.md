@@ -1,8 +1,10 @@
 # Materialise dry-run
 
-`--dry-run` on `phlo materialize` must show the planned Dagster command
-(or JSON `status: planned`) and must **not** publish `raw.events`. Proof
-is a catalog listing that is identical before and after the dry-run.
+`--dry-run` on this checkout's `phlo materialize` must show the planned
+Dagster command (or JSON `status: planned`) and must **not** publish
+`raw.events`. Proof is a catalog listing that is identical before and
+after the dry-run. This does **not** prove the write path; use
+materialise-csv-partition for that.
 
 ## Sub-features
 

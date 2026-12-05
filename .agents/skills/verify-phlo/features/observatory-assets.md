@@ -1,9 +1,9 @@
 # Observatory assets
 
-The user opens Observatory in a browser, signed in as loopback `dev_user`,
-and finds the ingestion asset / table on the Assets page. Proof is the
-Assets heading and a row that names `dlt_events` or `raw.events` after a
-real materialisation — not an empty fixture page.
+The user opens this checkout's Observatory in a browser, signed in as
+loopback `dev_user`, and finds the ingestion asset / table on the Assets
+page. Proof is the Assets heading and a row that names `dlt_events` or
+`raw.events` after a real materialisation — not an empty fixture page.
 
 ## Sub-features
 
@@ -53,9 +53,9 @@ Use a dedicated session name, for example `phlo-verify-<run-id>`.
 ## Gotchas
 
 - Observatory and Phlo API are profile `api` services. Launch's
-  `services init --dev` enables them and loopback `dev_user`. If `/healthz`
-  never becomes `ok`, report that; do not skip to Dagster UI and call
-  Observatory verified.
+  `services init --dev --phlo-source` enables them and loopback
+  `dev_user`. If `/healthz` never becomes `ok`, report that; do not skip
+  to Dagster UI and call Observatory verified.
 - `agent-browser` is what this repo's acceptance scripts use. If it is
   not installed, install the version CI pins (`agent-browser@0.38.1`) or
   record the Observatory feature as blocked.

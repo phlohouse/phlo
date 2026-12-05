@@ -1,9 +1,11 @@
 # Materialise a CSV partition
 
-A user asks Phlo to run the csv-batch ingestion asset for one completed day.
-The run reads `data/events.csv`, validates rows, and publishes Iceberg table
+Prove this checkout's materialise path on the scaffolded csv-batch example:
+run the ingestion asset for one completed day. The run reads
+`data/events.csv`, validates rows, and publishes Iceberg table
 `raw.events` on the Nessie `main` ref. Success is a CLI materialisation
-message **and** the table visible through the catalog.
+message **and** the table visible through the catalog (a dry-run is not
+this feature).
 
 ## Sub-features
 
@@ -48,19 +50,16 @@ Preconditions:
 - Today's date is not a valid daily partition (the day is still open). The
   template's next-step date is `2025-01-15`; do not replace it.
 - Asset key is `dlt_events`, not `csv_events` (the Python function name).
-- First start pulls images and can take several minutes; doctor must pass
-  before this recipe.
-- Launch moves `pyproject.toml` aside so the Dagster code server does not
-  `uv pip install` from PyPI. That is scaffolding, not a user step. A
-  normal `phlo init` project keeps the file and needs index access from
-  the container on first boot.
-- The host CLI from a **newer checkout** can call
-  `python -m phlo_dagster.tagged_materialize` which tagged Dagster images
-  may not ship. `PHLO_VERIFY_DEV=1` bind-mounts the repo but then `uv pip`
-  needs PyPI from inside Compose. Do not mix checkout `phlo-dagster` with
-  an older image `phlo` on PYTHONPATH; plugin discovery then reports
-  iceberg as missing or imports fail. Report that failure; do not fake a
-  table write.
+- First start **builds** generated service images (`--build`) and can take
+  several minutes; doctor must pass, including `checkout_dev_runtime`,
+  before this recipe. Do not fall back to an older published Dagster tag.
+- Keep the generated `pyproject.toml`. Lock-aware image builds and the
+  Dagster entrypoint install the mounted project from it.
+- The host CLI calls `python -m phlo_dagster.tagged_materialize` inside
+  the Dagster container. That module must come from **this checkout** via
+  `--dev` (`/opt/phlo-dev` + `PHLO_DEV_MODE`). If import or Iceberg
+  discovery fails, fix launch; do not fake a table write and do not
+  declare the write path unverified.
 - If `data/events.csv` is missing or `value` is negative after a tutorial
   edit, validation fails and `raw.events` must stay absent or unchanged.
   Report that failure; do not bypass validation.

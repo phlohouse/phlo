@@ -1,6 +1,7 @@
 # Query with Trino
 
-The user reads published rows through the query engine. For csv-batch,
+The user reads rows this checkout published, through the generated
+query engine. For csv-batch,
 `SELECT event_id, name, value FROM raw.events` on catalog `iceberg`
 returns the two seeded events with partition suffix `2025-01-15`.
 

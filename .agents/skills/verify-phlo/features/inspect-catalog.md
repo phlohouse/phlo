@@ -1,9 +1,9 @@
 # Inspect the catalog
 
-After a successful ingestion, the user lists Iceberg tables on a Nessie
-ref, describes `raw.events`, and reads snapshot history. Proof is the
-JSON/table output showing the table, schema fields, and at least one
-snapshot.
+After this checkout has materialised the csv-batch example, the user
+lists Iceberg tables on a Nessie ref, describes `raw.events`, and reads
+snapshot history. Proof is the JSON/table output showing the table,
+schema fields, and at least one snapshot.
 
 ## Sub-features
 
