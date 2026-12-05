@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2pqd-1pxncfzd.js"
+5:"/phlo/_next/static/chunks/2cu-fxev7s0p8.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/2tfk2iy47t3e0.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0087-plugins-depend-only-on-core-they-reach-each-other-through-capabilities","title":"ADR 0087: Plugins depend only on core; they reach each other through capabilities"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0087-plugins-depend-only-on-core-they-reach-each-other-through-capabilities","children":"ADR 0087: Plugins depend only on core; they reach each other through capabilities"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-05)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0082 (declared capabilities, not engine names) and ADR 0056 (core layering)."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["ADR 0082 removed engine and service names from shared code. Two links remained. Core ",["$","code",null,{"children":"phlo.telemetry"}]," carried dlt, dbt, Trino, Iceberg and write-audit-publish helpers, so core still named five tools. And plugins imported each other: ",["$","code",null,{"children":"phlo-core-plugins"}]," and ",["$","code",null,{"children":"phlo-openmetadata"}]," built and inspected Pandera checks, ",["$","code",null,{"children":"phlo-api"}]," opened PostgreSQL operation controls and Dagster operations, ",["$","code",null,{"children":"phlo-polaris"}]," took a ",["$","code",null,{"children":"PostgresResource"}]," lock, ",["$","code",null,{"children":"phlo-observe-plugin"}]," subclassed a Dagster base class, and ",["$","code",null,{"children":"phlo-dbt"}]," borrowed the Pandera schema base."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Telemetry helpers live in their plugin."}]," ",["$","code",null,{"children":"phlo.telemetry"}]," offers ",["$","code",null,{"children":"integration_helper()"}]," (a fail-open lookup of a ",["$","code",null,{"children":"phlo_observe"}]," integration) and ",["$","code",null,{"children":"null_scope()"}],". dlt, dbt, Trino, Iceberg and the Dagster WAP launcher each keep their own ",["$","code",null,{"children":"telemetry"}]," module."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A plugin may import only ",["$","code",null,{"children":"phlo.*"}],"."]}]," Another plugin's behaviour is reached through a capability family, resolved with ",["$","code",null,{"children":"phlo.application.discovery.require_capability()"}],", which discovers plugins once and fails closed with an install hint."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"New and filled-in families:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","code",null,{"children":"quality_backend"}]," (previously reserved): ",["$","code",null,{"children":"create_check(kind, **params)"}]," and ",["$","code",null,{"children":"describe_check(check)"}]," with a neutral ",["$","code",null,{"children":"QualityCheckDescription"}],". Pandera provides it; quality plugins, API audits and OpenMetadata sync use it."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"coordination_lock"}],": ",["$","code",null,{"children":"lock(key)"}],"; PostgreSQL provides advisory locks for Polaris releases."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"operation_control_store"}],": ",["$","code",null,{"children":"open(db_url, namespace)"}],"; PostgreSQL provides the shared operation controls the API uses. ",["$","code",null,{"children":"RATE_BUCKET_CAP"}]," and ",["$","code",null,{"children":"OperationExclusionConflict"}]," moved to ",["$","code",null,{"children":"phlo.operations.journal"}],"."]}],"\n","$L14","\n","$L15","\n"]}],"\n"]}],"\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0087-plugins-depend-only-on-core","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"_60iSU0c3xyZ7bkxGj15v"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","code",null,{"children":"orchestrator_launcher"}],": launch, retry, terminate, backfill and partitions; Dagster provides it for the API."]}]
+15:["$","li",null,{"children":[["$","code",null,{"children":"phlo.plugins.OrchestratorExtensionPlugin"}]," is the core base class for orchestrator extensions; ",["$","code",null,{"children":"DagsterExtensionPlugin"}]," extends it."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Enforced by import-linter."}]," Contracts \"Plugins never import each other\" and \"Core never imports a plugin package\" run in ",["$","code",null,{"children":"make check"}],". ",["$","code",null,{"children":"phlo-testing"}]," is the test harness and is exempt."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"Install-time links."}]," ",["$","code",null,{"children":"phlo-polaris"}]," and ",["$","code",null,{"children":"phlo-observe-plugin"}]," no longer hard-depend on ",["$","code",null,{"children":"phlo-postgres"}]," and ",["$","code",null,{"children":"phlo-dagster"}],"; those are the ",["$","code",null,{"children":"postgres"}]," and ",["$","code",null,{"children":"dagster"}]," extras. ",["$","code",null,{"children":"phlo-api"}]," keeps ",["$","code",null,{"children":"phlo-pandera"}]," and ",["$","code",null,{"children":"phlo-postgres"}]," as bundled default providers (the durable settings store needs PostgreSQL), but no longer imports either."]}]
+18:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Another quality backend, lock provider, control store or orchestrator works wherever these consumers run, by registering the capability."}],"\n",["$","li",null,{"children":"With no provider installed, the feature fails with a message naming the capability and what to install; there is no silent fallback."}],"\n",["$","li",null,{"children":"Defaults do not move: the default stack resolves the same providers as before."}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"
