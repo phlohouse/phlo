@@ -91,7 +91,7 @@ class NessieResource:
 
     def wap_backend_identity(self) -> dict[str, str]:
         """Expose the catalog route for WAP binding, without credentials."""
-        return {"endpoint": self.base_url}
+        return {"endpoint": canonical_endpoint(self.base_url)}
 
     def wap_writer_identity(self, endpoint: str, resolve: Callable[[str], Any]) -> dict[str, Any]:
         """Bind the process writers that must route to this same Nessie."""
