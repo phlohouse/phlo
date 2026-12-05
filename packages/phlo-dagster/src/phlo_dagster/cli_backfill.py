@@ -74,7 +74,7 @@ from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
-from phlo_dagster.wap_endpoint import resolve_wap_dagster_url
+from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
 from phlo_dagster.wap_launch import (
     WapLaunch,
     WapLaunchError,
@@ -247,7 +247,9 @@ def backfill(
 
     if wap_config.enabled:
         dagster_url = resolve_wap_dagster_url(wap_config)
-        access_token = get_process_settings().phlo_dagster_access_token
+        access_token = resolve_wap_access_token(
+            wap_config, dagster_url, get_process_settings().phlo_dagster_access_token
+        )
         if getattr(wap_config, "requires_access_token", False) and not access_token:
             raise click.ClickException(
                 "PHLO_DAGSTER_ACCESS_TOKEN is required for a non-local WAP Dagster endpoint."

@@ -12,6 +12,10 @@ build:
 depends_on:
   - phlo-api
 
+# With the sign-in gateway in the stack, Observatory is published through it
+# and only after sign-in.
+sign_in: [3000]
+
 compose:
   restart: unless-stopped
   labels:

@@ -202,6 +202,10 @@ def _authenticate_managed_service_account(request: Request) -> AuthResult | None
     authorization = request.headers.get("authorization", "")
     if not authorization.startswith("Bearer "):
         return None
+    if "." in authorization[7:]:
+        # Managed secrets are URL-safe base64 with no dots; a JWT from the
+        # identity provider never needs the identity store to authenticate.
+        return None
 
     from phlo.identity.authority import IdentityAuthority
     from phlo.plugins.observatory_settings import StorageUnavailableError

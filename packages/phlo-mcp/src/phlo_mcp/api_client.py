@@ -60,7 +60,11 @@ class PhloApiClient:
         """Return request headers, including the bearer token when an API token is configured."""
         if self._config.api_token:
             return {"Authorization": f"Bearer {self._config.api_token}"}
-        return {}
+        # A local project's sign-in gateway publishes the API only after
+        # sign-in; sign in as the project's local account.
+        from phlo.infrastructure.sign_in import gateway_auth_headers
+
+        return gateway_auth_headers(self.api_base_url)
 
     def get_platform_health(self) -> dict[str, Any]:
         """Fetch the overall platform health report from the observability API."""
