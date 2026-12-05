@@ -579,6 +579,35 @@ def test_compose_generator_dev_mode_builds_phlo_services_from_source(tmp_path) -
     assert compose["services"]["dagster"]["build"]["dockerfile"] == "dagster/Dockerfile"
 
 
+def test_compose_generator_dev_mode_builds_source_context_images(tmp_path) -> None:
+    """Dev stacks must not start a published Observatory image."""
+    service = ServiceDefinition(
+        name="observatory",
+        description="observatory",
+        category="orchestration",
+        default=False,
+        image="ghcr.io/phlohouse/phlo-observatory:0.19.0",
+        build={"context": "source", "dockerfile": "Dockerfile"},
+        source_path=tmp_path / "observatory-src",
+        compose={"restart": "unless-stopped"},
+    )
+    (tmp_path / "observatory-src").mkdir()
+
+    generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
+    compose = yaml.safe_load(
+        generator.generate_compose(
+            services=[service],
+            output_dir=tmp_path,
+            dev_mode=True,
+            phlo_src_path="../phlo/src/phlo",
+        )
+    )
+
+    observatory = compose["services"]["observatory"]
+    assert "image" not in observatory
+    assert observatory["build"]["dockerfile"] == "Dockerfile"
+
+
 @pytest.fixture(autouse=True)
 def _rootful_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep host-identity tests independent of the machine's container engine."""
