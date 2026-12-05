@@ -5,6 +5,9 @@ default: false
 
 image: airbyte/server:2.2.0@sha256:70e125498a1c110bc3e9444ccf9b373cc82517a3cfc68b8d4c54dbc553a4f4eb
 
+requires:
+  - object_store
+
 depends_on:
   - postgres
   - airbyte-temporal
@@ -37,9 +40,9 @@ compose:
     STORAGE_BUCKET_AUDIT_LOGGING: airbyte-bucket
     STORAGE_BUCKET_WORKLOAD_OUTPUT: airbyte-bucket
     STORAGE_BUCKET_ACTIVITY_PAYLOAD: airbyte-bucket
-    AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-minio}
+    AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-{{object_store.access_key}}}
     AWS_DEFAULT_REGION: ${ICEBERG_S3_REGION:-us-east-1}
-    MINIO_ENDPOINT: http://minio:9000
+    MINIO_ENDPOINT: "{{object_store.endpoint}}"
     S3_PATH_STYLE_ACCESS: "true"
     WORKSPACE_ID: ${AIRBYTE_WORKSPACE_ID:-}
   ports:
@@ -67,4 +70,4 @@ secret_env:
   user: "1000:1000"
   variables:
     DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}
+    AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-{{object_store.secret_key}}}
