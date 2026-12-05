@@ -7301,9 +7301,10 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "postgres_major_by_upgrade",
+          "name": "major_by_upgrade",
           "nargs": 1,
           "options": [
+            "--major-by-upgrade",
             "--postgres-major-by-upgrade"
           ],
           "required": false,

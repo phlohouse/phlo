@@ -214,7 +214,7 @@ def _candidate(
     root: Path,
     production: bool,
     observatory_dev: bool | None = False,
-    postgres_major_by_upgrade: bool = False,
+    major_by_upgrade: bool = False,
     auth: bool = False,
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
@@ -280,7 +280,7 @@ def _candidate(
     migrations = _retain_storage(
         old,
         rendered,
-        postgres_major_by_upgrade,
+        major_by_upgrade,
         {service.name: service.upgrade for service in services if service.upgrade is not None},
     )
     # Preserve unrelated services and top-level networks/volumes verbatim.
@@ -486,17 +486,15 @@ def _image_change_blocker(
 
 def _upgrade_policies() -> dict[str, ServiceUpgradePolicy]:
     """Every installed service's declared upgrade policy, by service name."""
-    return {
-        name: service.upgrade
-        for name, service in ServiceDiscovery().discover().items()
-        if service.upgrade is not None
-    }
+    from phlo.upgrade.engine import declared_upgrade_policies
+
+    return declared_upgrade_policies()
 
 
 def _retain_storage(
     old: dict,
     candidate: dict,
-    postgres_major_by_upgrade: bool = False,
+    major_by_upgrade: bool = False,
     policies: Mapping[str, ServiceUpgradePolicy] | None = None,
 ) -> tuple[str, ...]:
     """Keep stateful services' storage and report image changes they cannot take.
@@ -520,7 +518,7 @@ def _retain_storage(
                 policy,
                 current.get("image"),
                 desired.get("image"),
-                postgres_major_by_upgrade,
+                major_by_upgrade,
             )
             if instruction and instruction not in migrations:
                 migrations.append(instruction)
@@ -549,13 +547,13 @@ def build_plan(
     observatory_dev: bool | None = False,
     repair_empty_api_binds: bool = False,
     publish_all_interfaces: bool = False,
-    postgres_major_by_upgrade: bool = False,
+    major_by_upgrade: bool = False,
     auth: bool = False,
 ) -> tuple[GeneratedStackPlan, dict[str, tuple[bytes, int]]]:
     if auth:
         observatory_dev = True
     files, companions, order, migrations, images, additive = _candidate(
-        root, production, observatory_dev, postgres_major_by_upgrade, auth
+        root, production, observatory_dev, major_by_upgrade, auth
     )
     # Only the sign-in activation adds phlo.yaml to the generated files.
     activated = bool(observatory_dev) or (observatory_dev is None and "phlo.yaml" in files)
@@ -896,10 +894,12 @@ def _write_upgrade(
     help="Internal: review against phlo.yaml as `phlo migrate config` would rewrite it.",
 )
 @click.option(
+    "--major-by-upgrade",
     "--postgres-major-by-upgrade",
+    "major_by_upgrade",
     is_flag=True,
     hidden=True,
-    help="Internal: `phlo upgrade` moves PostgreSQL's data to a new major version itself.",
+    help="Internal: `phlo upgrade` moves services' data to a new major version itself.",
 )
 @require_mutation_authorization(
     "services.upgrade", when=lambda kwargs: kwargs.get("plan_path") is not None
@@ -917,7 +917,7 @@ def upgrade_cmd(
     publish_all_interfaces: bool,
     allow_insecure: bool,
     read_older_config_format: bool = False,
-    postgres_major_by_upgrade: bool = False,
+    major_by_upgrade: bool = False,
 ) -> None:
     """Reconcile installed templates, preserving secrets, volumes and personal overrides.
 
@@ -943,7 +943,7 @@ def upgrade_cmd(
                 observatory_dev,
                 repair_empty_api_binds,
                 publish_all_interfaces,
-                postgres_major_by_upgrade,
+                major_by_upgrade,
                 auth=auth,
             )
             if plan_path:

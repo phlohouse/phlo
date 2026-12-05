@@ -5,6 +5,16 @@ default: true
 
 image: trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534
 
+upgrade:
+  # phlo upgrade counts every Iceberg table before and after and refuses to
+  # call the upgrade done if any count changed.
+  row_check:
+    command: [trino, --output-format, CSV_UNQUOTED, --execute]
+    tables: >-
+      SELECT table_schema || '.' || table_name FROM iceberg.information_schema.tables
+      WHERE table_schema <> 'information_schema' ORDER BY 1
+    count: SELECT count(*) FROM iceberg.{table}
+
 requires:
   - object_store
 
