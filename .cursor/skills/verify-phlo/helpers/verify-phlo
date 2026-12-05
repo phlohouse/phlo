@@ -1,0 +1,680 @@
+#!/usr/bin/env python3
+"""Launch, doctor, drive, and tear down a disposable Phlo lakehouse for verification.
+
+Stdlib only. Phlo itself is invoked through the repository virtualenv after
+`uv sync --locked`. State lives under the skill `.run/` directory; proof
+artifacts live under `evidence/` and survive cleanup.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = SKILL_DIR.parents[2]
+RUN_DIR = SKILL_DIR / ".run"
+EVIDENCE_ROOT = SKILL_DIR / "evidence"
+CURRENT_RUN_PATH = RUN_DIR / "current.json"
+
+PORT_KEYS = (
+    ("POSTGRES_PORT", 10000),
+    ("MINIO_API_PORT", 10001),
+    ("MINIO_CONSOLE_PORT", 10002),
+    ("NESSIE_PORT", 10003),
+    ("TRINO_PORT", 10005),
+    ("DAGSTER_PORT", 10006),
+    ("OBSERVATORY_PORT", 3001),
+    ("PHLO_API_PORT", 4000),
+)
+
+CORE_STATUS_SERVICES = ("postgres", "minio", "nessie", "trino", "dagster")
+
+
+def _die(message: str, code: int = 1) -> None:
+    print(message, file=sys.stderr)
+    raise SystemExit(code)
+
+
+def _run_id() -> str:
+    return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8]
+
+
+def _load_state(run_id: str | None = None) -> dict[str, Any]:
+    if run_id:
+        path = RUN_DIR / f"{run_id}.json"
+    elif CURRENT_RUN_PATH.exists():
+        path = CURRENT_RUN_PATH
+    else:
+        _die("No verification run is recorded. Run launch first.")
+    if not path.exists():
+        _die(f"Run state not found: {path}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_state(state: dict[str, Any]) -> None:
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    run_path = RUN_DIR / f"{state['run_id']}.json"
+    payload = json.dumps(state, indent=2, sort_keys=True) + "\n"
+    run_path.write_text(payload, encoding="utf-8")
+    CURRENT_RUN_PATH.write_text(payload, encoding="utf-8")
+
+
+def _evidence_dir(state: dict[str, Any]) -> Path:
+    path = Path(state["evidence_dir"])
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _force_remove_directory(path: Path) -> None:
+    if not path.exists():
+        return
+    try:
+        shutil.rmtree(path)
+        return
+    except OSError:
+        pass
+    for argv in (["rm", "-rf", str(path)], ["sudo", "rm", "-rf", str(path)]):
+        result = subprocess.run(argv, capture_output=True, timeout=60, check=False)
+        if result.returncode == 0 and not path.exists():
+            return
+    _die(f"Could not remove project directory {path} (root-owned Docker files?)")
+
+
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _repo_python() -> Path:
+    candidate = REPO_ROOT / ".venv" / "bin" / "python"
+    if not candidate.exists():
+        _die(f"Repository virtualenv missing at {candidate}. Run launch, or `uv sync --locked`.")
+    return candidate
+
+
+def _phlo_cmd(state: dict[str, Any] | None = None) -> list[str]:
+    python = _repo_python()
+    return [str(python), "-m", "phlo.cli.main"]
+
+
+def _capture_cmd(
+    argv: list[str],
+    *,
+    cwd: Path,
+    log_path: Path,
+    timeout: int,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    merged = os.environ.copy()
+    if env:
+        merged.update(env)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(f"\n$ {' '.join(argv)}\n")
+        handle.flush()
+        result = subprocess.run(
+            argv,
+            cwd=cwd,
+            text=True,
+            capture_output=True,
+            timeout=timeout,
+            env=merged,
+            check=False,
+        )
+        handle.write(result.stdout or "")
+        if result.stderr:
+            handle.write(result.stderr)
+        handle.write(f"\n[exit {result.returncode}]\n")
+    if check and result.returncode != 0:
+        _die(
+            f"Command failed ({result.returncode}): {' '.join(argv)}\n"
+            f"{(result.stderr or result.stdout or '').strip()[-2000:]}"
+        )
+    return result
+
+
+def _pick_port(preferred: int) -> int:
+    for candidate in (preferred, *range(preferred + 100, preferred + 400)):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind(("127.0.0.1", candidate))
+            except OSError:
+                continue
+            return candidate
+    _die(f"Could not allocate a host port near {preferred}")
+    raise AssertionError
+
+
+def _http_json(url: str, timeout: int = 5) -> tuple[int, Any]:
+    request = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read(65536)
+            status = response.status
+    except urllib.error.HTTPError as error:
+        body = error.read(65536)
+        status = error.code
+    except OSError as exc:
+        return 0, {"error": str(exc)}
+    try:
+        parsed: Any = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        parsed = body[:500].decode("utf-8", errors="replace")
+    return status, parsed
+
+
+def _wait_http(
+    url: str, *, timeout: int, ok: Callable[[int, Any], bool]
+) -> tuple[int, Any]:
+    deadline = time.monotonic() + timeout
+    last: tuple[int, Any] = (0, {"error": "not tried"})
+    while time.monotonic() < deadline:
+        last = _http_json(url)
+        if ok(last[0], last[1]):
+            return last
+        time.sleep(2)
+    return last
+
+
+def _ensure_uv() -> str:
+    found = shutil.which("uv")
+    if found:
+        return found
+    _die("uv is not on PATH. Install it from https://docs.astral.sh/uv/")
+    raise AssertionError
+
+
+def _ensure_docker() -> None:
+    if not shutil.which("docker"):
+        _die("Docker CLI is not on PATH. The local stack requires Docker with Compose v2.")
+    probe = subprocess.run(
+        ["docker", "info"], capture_output=True, text=True, timeout=20, check=False
+    )
+    if probe.returncode != 0:
+        _die(
+            "Docker daemon is not reachable. Start Docker, then retry launch.\n"
+            + (probe.stderr or probe.stdout or "")[-1000:]
+        )
+    compose = subprocess.run(
+        ["docker", "compose", "version"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    if compose.returncode != 0:
+        _die("Docker Compose v2 is required (`docker compose version` must succeed).")
+
+
+def _prepare_generated_pyproject(project_dir: Path, evidence: Path) -> None:
+    """Keep Dagster from `uv pip install -e .` against PyPI inside Compose.
+
+    The image already has Phlo. PYTHONPATH includes `/app`, so `workflows`
+    imports without an editable install. Moving `pyproject.toml` aside is
+    verification scaffolding; cleanup deletes the project directory.
+    """
+    pyproject = project_dir / "pyproject.toml"
+    original = pyproject.read_text(encoding="utf-8")
+    _write_text(evidence / "pyproject.toml.original", original)
+    pyproject.rename(project_dir / "pyproject.toml.verify-host")
+
+
+def _write_checkout_pythonpath_override(project_dir: Path) -> None:
+    """Mount this checkout's Python packages into Dagster without `uv pip`.
+
+    The host CLI from the repo calls `python -m phlo_dagster.tagged_materialize`
+    inside the image. Tagged images may not include that module yet.
+    PYTHONPATH plus a bind mount is verification scaffolding, not `--dev`.
+    """
+    pythonpath = ":".join(
+        [
+            "/opt/phlo-checkout/phlo-dagster",
+            "/opt/dagster",
+            "/app",
+        ]
+    )
+    dagster_src = REPO_ROOT / "packages" / "phlo-dagster" / "src"
+    service_block = "\n".join(
+        f"""  {name}:
+    volumes:
+      - {dagster_src}:/opt/phlo-checkout/phlo-dagster:ro
+    environment:
+      PYTHONPATH: {pythonpath}
+"""
+        for name in ("dagster", "dagster-code", "dagster-daemon")
+    )
+    path = project_dir / ".phlo" / "overrides" / "compose.yaml"
+    path.write_text(
+        "# Verification scaffolding: checkout PYTHONPATH for Dagster.\nservices:\n"
+        + service_block
+        + "\n"
+    )
+
+
+def cmd_launch(args: argparse.Namespace) -> None:
+    _ensure_docker()
+    uv = _ensure_uv()
+    run_id = args.run_id or _run_id()
+    evidence = EVIDENCE_ROOT / run_id
+    evidence.mkdir(parents=True, exist_ok=True)
+    project_dir = Path(args.project_dir or f"/tmp/phlo-verify-{run_id}").resolve()
+    if project_dir.exists() and any(project_dir.iterdir()):
+        _die(f"Project directory is not empty: {project_dir}")
+    state = {
+        "run_id": run_id,
+        "repo_root": str(REPO_ROOT),
+        "project_dir": str(project_dir),
+        "evidence_dir": str(evidence),
+        "compose_project": project_dir.name.lower().replace("_", "-"),
+        "created_project": True,
+        "ports": {},
+        "pid": os.getpid(),
+    }
+    _save_state(state)
+    launch_log = evidence / "launch.log"
+
+    sync = _capture_cmd(
+        [uv, "sync", "--locked"],
+        cwd=REPO_ROOT,
+        log_path=launch_log,
+        timeout=900,
+    )
+    _write_text(evidence / "uv-sync.exit", str(sync.returncode))
+
+    init = _capture_cmd(
+        [
+            *_phlo_cmd(),
+            "init",
+            str(project_dir),
+            "--template",
+            "csv-batch",
+        ],
+        cwd=REPO_ROOT,
+        log_path=launch_log,
+        timeout=120,
+    )
+    _write_text(evidence / "init.stdout.txt", init.stdout)
+    _prepare_generated_pyproject(project_dir, evidence)
+
+    # Default: published service images plus this checkout's CLI. `--dev`
+    # bind-mounts the repo into containers and then `uv pip` talks to PyPI
+    # from inside the image; that path is optional (PHLO_VERIFY_DEV=1) because
+    # it needs container egress that many isolated Docker hosts do not have.
+    init_args = [*_phlo_cmd(), "services", "init"]
+    if os.environ.get("PHLO_VERIFY_DEV") == "1":
+        init_args.extend(["--dev", "--phlo-source", str(REPO_ROOT)])
+    services_init = _capture_cmd(
+        init_args,
+        cwd=project_dir,
+        log_path=launch_log,
+        timeout=300,
+    )
+    _write_text(evidence / "services-init.stdout.txt", services_init.stdout)
+    _write_checkout_pythonpath_override(project_dir)
+
+    ports = {key: _pick_port(default) for key, default in PORT_KEYS}
+    overrides = project_dir / ".phlo" / "overrides" / ".env"
+    overrides.parent.mkdir(parents=True, exist_ok=True)
+    existing = overrides.read_text(encoding="utf-8") if overrides.exists() else ""
+    extra = "".join(f"{key}={value}\n" for key, value in ports.items())
+    overrides.write_text(existing + extra, encoding="utf-8")
+    state["ports"] = ports
+    _save_state(state)
+    _write_text(evidence / "ports.json", json.dumps(ports, indent=2) + "\n")
+
+    start = _capture_cmd(
+        [*_phlo_cmd(), "services", "start"],
+        cwd=project_dir,
+        log_path=launch_log,
+        timeout=1800,
+        check=False,
+    )
+    _write_text(evidence / "services-start.stdout.txt", start.stdout)
+    _write_text(evidence / "services-start.stderr.txt", start.stderr or "")
+    started = "Phlo infrastructure started." in (start.stdout or "")
+    if start.returncode != 0 and not started:
+        # Preview/optional services can fail the wait while core ones are up.
+        pass
+    elif start.returncode != 0:
+        _write_text(
+            evidence / "services-start.note.txt",
+            "services start exited non-zero; continuing if readiness HTTP succeeds.\n",
+        )
+
+    dagster_url = f"http://127.0.0.1:{ports['DAGSTER_PORT']}/"
+    dagster_status, dagster_body = _wait_http(
+        dagster_url,
+        timeout=180,
+        ok=lambda status, _body: status == 200,
+    )
+    _write_text(
+        evidence / "dagster-ready.json",
+        json.dumps({"status": dagster_status, "body": dagster_body}, default=str) + "\n",
+    )
+    if dagster_status != 200:
+        _die(f"Dagster was not usable at {dagster_url} (HTTP {dagster_status})")
+
+    observatory_url = f"http://127.0.0.1:{ports['OBSERVATORY_PORT']}/healthz"
+    obs_status, obs_body = _wait_http(
+        observatory_url,
+        timeout=180,
+        ok=lambda status, body: status == 200
+        and isinstance(body, dict)
+        and body.get("status") == "ok",
+    )
+    _write_text(
+        evidence / "observatory-healthz.json",
+        json.dumps({"status": obs_status, "body": obs_body}, default=str) + "\n",
+    )
+    if not (obs_status == 200 and isinstance(obs_body, dict) and obs_body.get("status") == "ok"):
+        _die(
+            "Observatory /healthz did not report {\"status\": \"ok\"}. "
+            "The UI package may be disabled; treat Observatory features as blocked."
+        )
+
+    api_url = f"http://127.0.0.1:{ports['PHLO_API_PORT']}/health"
+    api_status, api_body = _wait_http(
+        api_url,
+        timeout=180,
+        ok=lambda status, body: status == 200
+        and isinstance(body, dict)
+        and body.get("status") == "healthy",
+    )
+    _write_text(
+        evidence / "api-health.json",
+        json.dumps({"status": api_status, "body": api_body}, default=str) + "\n",
+    )
+
+    doctor = cmd_doctor(argparse.Namespace(run_id=run_id), write_evidence=True)
+    if doctor != 0:
+        _die("Launch completed start, but doctor rejected the instance.")
+    print(f"Launched {project_dir}")
+    print(f"Evidence: {evidence}")
+    print(f"Dagster: {dagster_url}")
+    print(f"Observatory: http://127.0.0.1:{ports['OBSERVATORY_PORT']}/")
+
+
+def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
+    state = _load_state(args.run_id)
+    evidence = _evidence_dir(state)
+    project_dir = Path(state["project_dir"])
+    if not project_dir.is_dir():
+        print(f"Project directory missing: {project_dir}", file=sys.stderr)
+        return 1
+    if not shutil.which("docker"):
+        print("Docker CLI is not on PATH.", file=sys.stderr)
+        return 1
+
+    report: dict[str, Any] = {
+        "run_id": state["run_id"],
+        "project_dir": str(project_dir),
+        "compose_project": state.get("compose_project"),
+        "checks": {},
+    }
+
+    python = REPO_ROOT / ".venv" / "bin" / "python"
+    report["checks"]["repo_python"] = {
+        "ok": python.exists(),
+        "path": str(python),
+    }
+
+    doctor = subprocess.run(
+        [*_phlo_cmd(state), "doctor", "--json"],
+        cwd=project_dir,
+        text=True,
+        capture_output=True,
+        timeout=120,
+        check=False,
+    )
+    doctor_payload: Any
+    try:
+        doctor_payload = json.loads(doctor.stdout or "{}")
+    except json.JSONDecodeError:
+        doctor_payload = {"raw": doctor.stdout, "stderr": doctor.stderr}
+    report["phlo_doctor"] = doctor_payload
+    inner = doctor_payload
+    if isinstance(doctor_payload, dict) and isinstance(doctor_payload.get("data"), dict):
+        inner = doctor_payload["data"]
+    summary = inner.get("summary") if isinstance(inner, dict) else None
+    checks = inner.get("checks") if isinstance(inner, dict) else []
+    optional_down = {"pgweb", "superset", "trino-preview"}
+    live_fail = [
+        item
+        for item in checks
+        if isinstance(item, dict)
+        and item.get("id") == "live.services"
+        and item.get("status") == "fail"
+    ]
+    extra_fails = [
+        item
+        for item in checks
+        if isinstance(item, dict)
+        and item.get("status") == "fail"
+        and item.get("id") != "live.services"
+    ]
+    live_ok = True
+    if live_fail:
+        message = str(live_fail[0].get("message") or "")
+        named = {part.strip() for part in message.split(":", 1)[-1].split(",") if part.strip()}
+        live_ok = named <= optional_down
+    doctor_ok = (
+        isinstance(summary, dict)
+        and extra_fails == []
+        and live_ok
+        and (summary.get("fail", 1) == 0 or live_fail)
+    )
+    report["checks"]["phlo_doctor"] = {
+        "ok": doctor_ok,
+        "summary": summary,
+        "exit": doctor.returncode,
+        "optional_live_unhealthy_ignored": sorted(optional_down),
+    }
+
+    status = subprocess.run(
+        [*_phlo_cmd(state), "services", "status", "--json"],
+        cwd=project_dir,
+        text=True,
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+    try:
+        status_payload = json.loads(status.stdout or "{}")
+    except json.JSONDecodeError:
+        status_payload = {"raw": status.stdout, "stderr": status.stderr}
+    report["services_status"] = status_payload
+    rows = status_payload.get("data") if isinstance(status_payload, dict) else None
+    names: set[str] = set()
+    if isinstance(rows, list):
+        for row in rows:
+            if isinstance(row, dict):
+                names.add(str(row.get("Service") or row.get("service") or ""))
+    report["checks"]["core_services_listed"] = {
+        "ok": all(name in names for name in CORE_STATUS_SERVICES),
+        "names": sorted(names),
+    }
+
+    inspect = subprocess.run(
+        [
+            "docker",
+            "ps",
+            "--filter",
+            f"label=com.docker.compose.project={state['compose_project']}",
+            "--format",
+            "{{.ID}} {{.Label \"com.docker.compose.project\"}} {{.Names}}",
+        ],
+        text=True,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    owned_lines = [line for line in inspect.stdout.splitlines() if line.strip()]
+    report["checks"]["compose_project_owned"] = {
+        "ok": bool(owned_lines) and inspect.returncode == 0,
+        "containers": owned_lines,
+        "exit": inspect.returncode,
+    }
+
+    ports = state.get("ports") or {}
+    dagster_port = ports.get("DAGSTER_PORT")
+    if dagster_port:
+        status_code, body = _http_json(f"http://127.0.0.1:{dagster_port}/")
+        report["checks"]["dagster_http"] = {"ok": status_code == 200, "status": status_code}
+    observatory_port = ports.get("OBSERVATORY_PORT")
+    if observatory_port:
+        status_code, body = _http_json(f"http://127.0.0.1:{observatory_port}/healthz")
+        report["checks"]["observatory_healthz"] = {
+            "ok": status_code == 200 and isinstance(body, dict) and body.get("status") == "ok",
+            "status": status_code,
+            "body": body,
+        }
+    api_port = ports.get("PHLO_API_PORT")
+    if api_port:
+        status_code, body = _http_json(f"http://127.0.0.1:{api_port}/health")
+        report["checks"]["api_health"] = {
+            "ok": status_code == 200 and isinstance(body, dict) and body.get("status") == "healthy",
+            "status": status_code,
+            "body": body,
+        }
+
+    failed = [name for name, check in report["checks"].items() if not check.get("ok")]
+    report["ok"] = not failed
+    report["failed"] = failed
+    if write_evidence:
+        _write_text(evidence / "doctor.json", json.dumps(report, indent=2, default=str) + "\n")
+        _write_text(evidence / "doctor.stdout.txt", doctor.stdout or "")
+    print(json.dumps({"ok": report["ok"], "failed": failed, "run_id": state["run_id"]}, indent=2))
+    return 0 if report["ok"] else 1
+
+
+def cmd_cli(args: argparse.Namespace) -> int:
+    state = _load_state(args.run_id)
+    evidence = _evidence_dir(state)
+    argv = [*_phlo_cmd(state), *args.phlo_args]
+    stamp = time.strftime("%H%M%S")
+    name = args.log_name or ("cli-" + stamp)
+    result = _capture_cmd(
+        argv,
+        cwd=Path(state["project_dir"]),
+        log_path=evidence / f"{name}.log",
+        timeout=args.timeout,
+        check=False,
+    )
+    _write_text(evidence / f"{name}.stdout.txt", result.stdout or "")
+    _write_text(evidence / f"{name}.stderr.txt", result.stderr or "")
+    _write_text(evidence / f"{name}.exit", str(result.returncode))
+    if result.stdout:
+        sys.stdout.write(result.stdout)
+    if result.stderr:
+        sys.stderr.write(result.stderr)
+    return result.returncode
+
+
+def cmd_cleanup(args: argparse.Namespace) -> None:
+    state = _load_state(args.run_id)
+    evidence = Path(state["evidence_dir"])
+    project_dir = Path(state["project_dir"])
+    cleanup_log = evidence / "cleanup.log"
+    if project_dir.is_dir() and (project_dir / ".phlo" / "docker-compose.yml").exists():
+        _capture_cmd(
+            [*_phlo_cmd(state), "services", "stop", "--volumes"],
+            cwd=project_dir,
+            log_path=cleanup_log,
+            timeout=600,
+            check=False,
+        )
+    leftover = subprocess.run(
+        [
+            "docker",
+            "ps",
+            "-q",
+            "--filter",
+            f"label=com.docker.compose.project={state['compose_project']}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    leftover_ids = leftover.stdout.split()
+    if leftover_ids:
+        _die(
+            "Cleanup refused to kill leftover containers by image/process name. "
+            f"Compose project {state['compose_project']} still has: {leftover_ids}. "
+            "Inspect them; stop only this project's compose stack."
+        )
+    if state.get("created_project") and project_dir.is_dir():
+        _force_remove_directory(project_dir)
+    current = None
+    if CURRENT_RUN_PATH.exists():
+        current = json.loads(CURRENT_RUN_PATH.read_text(encoding="utf-8"))
+    run_state_path = RUN_DIR / f"{state['run_id']}.json"
+    if current and current.get("run_id") == state["run_id"]:
+        CURRENT_RUN_PATH.unlink(missing_ok=True)
+    run_state_path.unlink(missing_ok=True)
+    if not evidence.is_dir():
+        _die(f"Evidence directory missing after cleanup: {evidence}")
+    marker = evidence / "cleanup-survived.txt"
+    marker.write_text(f"cleanup completed for {state['run_id']}\n", encoding="utf-8")
+    print(f"Cleaned project {project_dir}")
+    print(f"Evidence kept at {evidence}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    launch = sub.add_parser("launch", help="Create a disposable csv-batch lakehouse and start it")
+    launch.add_argument("--run-id")
+    launch.add_argument("--project-dir")
+    launch.set_defaults(func=lambda ns: cmd_launch(ns) or 0)
+
+    doctor = sub.add_parser("doctor", help="Read-only check that the instance is worth driving")
+    doctor.add_argument("--run-id")
+    doctor.set_defaults(func=cmd_doctor)
+
+    cli = sub.add_parser("cli", help="Run a phlo CLI command in the launched project")
+    cli.add_argument("--run-id")
+    cli.add_argument("--log-name")
+    cli.add_argument("--timeout", type=int, default=900)
+    cli.add_argument("phlo_args", nargs=argparse.REMAINDER)
+    cli.set_defaults(func=cmd_cli)
+
+    cleanup = sub.add_parser("cleanup", help="Stop only this run's stack and keep evidence")
+    cleanup.add_argument("--run-id")
+    cleanup.set_defaults(func=lambda ns: cmd_cleanup(ns) or 0)
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.command == "cli":
+        remainder = list(args.phlo_args)
+        if remainder[:1] == ["--"]:
+            remainder = remainder[1:]
+        if not remainder:
+            parser.error("cli requires a phlo command, for example: cli -- doctor --json")
+        args.phlo_args = remainder
+    result = args.func(args)
+    return int(result or 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
