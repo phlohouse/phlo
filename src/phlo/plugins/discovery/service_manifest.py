@@ -9,7 +9,7 @@ Imported by phlo.plugins.discovery.services and the phlo CLI services commands
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -161,12 +161,15 @@ class ServiceManifestResolver:
         *,
         available_services: list[ServiceDefinition] | None = None,
         excluded: Collection[str] = (),
+        project_config: Mapping[str, Any] | None = None,
     ) -> list[ServiceDefinition]:
         """Expand requested definitions, preferring them over available definitions.
 
         Include dependencies and eligible setup companions in dependency order.
         Companions named in ``excluded`` (services the project disabled) are
-        left out.
+        left out. A companion with ``enabled_by`` joins only when that
+        ``phlo.yaml`` key is set in ``project_config``; without a config the
+        gate is not applied.
         """
         service_by_name = {
             service.name: service for service in [*(available_services or []), *services]
@@ -200,9 +203,22 @@ class ServiceManifestResolver:
             for service in service_by_name.values()
             if serves(service)
             and service.name not in excluded
+            and (project_config is None or _is_enabled(service, project_config))
             and all(name in selected for name in serves(service))
         ]
         for companion in bootstrap_companions:
             selected.setdefault(companion.name, companion)
 
         return resolve_service_dependencies(list(selected.values()))
+
+
+def _is_enabled(service: ServiceDefinition, project_config: Mapping[str, Any]) -> bool:
+    """True unless the service names an ``enabled_by`` key the project does not set."""
+    if service.enabled_by is None:
+        return True
+    value: Any = project_config
+    for part in service.enabled_by.split("."):
+        if not isinstance(value, Mapping) or part not in value:
+            return False
+        value = value[part]
+    return bool(value) or value == {}

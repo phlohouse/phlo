@@ -66,6 +66,40 @@ class TableSchemaObserver(Protocol):
         ...
 
 
+class StaleTableRevision(ValueError):
+    """The table changed since the caller confirmed its revision."""
+
+
+@runtime_checkable
+class TableRevisionStore(Protocol):
+    """Optional table-store capability for reading and rolling back tables per ref.
+
+    ``get_catalog(ref)`` returns a catalog whose ``load_table(identifier)`` gives
+    a snapshot table (``snapshots()``, ``current_snapshot()``, ``schemas()``,
+    ``metadata`` and ``metadata_location``), the shape Iceberg tables have.
+    """
+
+    def get_catalog(self, override_ref: str | None = None) -> Any:
+        """Return the table catalog for ``override_ref`` (or the store's ref)."""
+        ...
+
+    def rollback_table(
+        self,
+        *,
+        table_name: str,
+        snapshot_id: int,
+        ref: str,
+        expected_metadata_location: str | None = None,
+    ) -> dict[str, Any]:
+        """Roll ``table_name`` on ``ref`` back to ``snapshot_id``.
+
+        Raises :class:`StaleTableRevision` when the table no longer has
+        ``expected_metadata_location`` and ``PermissionError`` when ``ref``
+        refuses direct writes.
+        """
+        ...
+
+
 @runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.

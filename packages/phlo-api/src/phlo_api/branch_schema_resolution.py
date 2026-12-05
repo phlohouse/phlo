@@ -204,9 +204,9 @@ def _apply_schema(table: Any, desired: Mapping[str, dict[str, Any]]) -> None:
 
 
 def _load_tables(ref: str, keys: Iterable[str]) -> dict[str, Any]:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import table_catalog
 
-    catalog = get_catalog(ref=ref)
+    catalog = table_catalog(ref)
     return {key: catalog.load_table(tuple(_key_parts(key))) for key in keys}
 
 

@@ -808,6 +808,15 @@
     },
     {
       "default": false,
+      "depends_on": [],
+      "name": "trino-audit",
+      "package": "phlo-trino",
+      "ports": [],
+      "profile": null,
+      "source": "packages/phlo-trino/src/phlo_trino/audit-service.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [
         "trino"
       ],

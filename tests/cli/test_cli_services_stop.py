@@ -57,7 +57,7 @@ def test_services_stop_uses_podman_backend(monkeypatch, tmp_path) -> None:
     assert result.exit_code == 0, result.output
     assert calls
     assert calls[0][:2] == ["podman", "compose"]
-    assert calls[0][-1] == "down"
+    assert calls[0][-2:] == ["down", "--remove-orphans"]
 
 
 def test_services_stop_down_includes_optional_profiles(monkeypatch, tmp_path) -> None:
@@ -104,7 +104,7 @@ def test_services_stop_down_includes_optional_profiles(monkeypatch, tmp_path) ->
     assert calls[0].count("--profile") == 2
     assert "api" in calls[0]
     assert "observability" in calls[0]
-    assert calls[0][-1] == "down"
+    assert calls[0][-2:] == ["down", "--remove-orphans"]
 
 
 def test_services_stop_profile_with_volumes_uses_down(monkeypatch, tmp_path) -> None:
@@ -154,7 +154,7 @@ def test_services_stop_profile_with_volumes_uses_down(monkeypatch, tmp_path) -> 
 
     assert result.exit_code == 0, result.output
     assert calls
-    assert calls[0][-2:] == ["down", "-v"]
+    assert calls[0][-3:] == ["down", "--remove-orphans", "-v"]
     assert "--profile" in calls[0]
     assert "api" in calls[0]
 
