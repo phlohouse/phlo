@@ -25,6 +25,7 @@ from phlo.capabilities import (
     resolve_capability,
     routing_from_context,
 )
+from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, TRANSFORM
 from phlo.capabilities.interfaces import RefQueryCatalogManager
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
@@ -137,12 +138,13 @@ def _trino_catalog(
         routing = routing_from_context(runtime)
         ref = routing.ref
     catalog = settings.trino_catalog
-    if catalog is None:
-        resolution = _query_engine_resolution(runtime)
-        if resolution is not None and resolution.metadata.get("default_catalog"):
-            catalog = str(resolution.metadata["default_catalog"])
+    resolution = _query_engine_resolution(runtime)
+    # Only the Trino engine's catalog and branch catalogs apply to the Trino adapter.
+    if resolution is not None and str(resolution.name).lower() != "trino":
+        resolution = None
+    if catalog is None and resolution is not None and resolution.metadata.get("default_catalog"):
+        catalog = str(resolution.metadata["default_catalog"])
     if ref and ref != "main":
-        resolution = _query_engine_resolution(runtime)
         provider = resolution.provider if resolution is not None else None
         if isinstance(provider, RefQueryCatalogManager):
             catalog = provider.provision_ref_query_catalog(ref)
@@ -164,7 +166,15 @@ def adapter_args(
 
     adapter = (settings.adapter or "").strip().lower() or None
     resolution = _query_engine_resolution(runtime)
-    metadata = resolution.metadata if resolution is not None else {}
+    engine = getattr(resolution, "name", None) if resolution is not None else None
+    if adapter is None and engine is not None:
+        # The project's query engine picks the adapter by name; an engine the
+        # binary has no adapter for fails below rather than borrowing Trino's.
+        adapter = str(engine).lower()
+    # Engine metadata describes the selected engine; it is never another
+    # adapter's endpoint.
+    same_engine = engine is None or str(engine).lower() == adapter
+    metadata = resolution.metadata if resolution is not None and same_engine else {}
     endpoint = settings.trino_endpoint
     if endpoint is None and metadata.get("host"):
         endpoint = f"http://{metadata['host']}:{metadata.get('port', 8080)}"
@@ -181,11 +191,19 @@ def adapter_args(
             args.extend(["--duckdb-path", settings.duckdb_path])
         return args
     if adapter != "trino":
+        source = (
+            f"the project's query engine '{engine}'"
+            if settings.adapter is None and engine is not None
+            else f"adapter '{adapter}'"
+        )
         raise PhloCapabilitySetupError(
             capability="transform",
             required=True,
-            message=f"unsupported phlo-transform adapter '{adapter}'",
-            suggestions=["Set PHLO_TRANSFORM_ADAPTER to trino or duckdb"],
+            message=f"phlo-transform has no adapter for {source}",
+            suggestions=[
+                "Set PHLO_TRANSFORM_ADAPTER to trino or duckdb, or select a query engine "
+                "phlo-transform supports with capabilities.defaults.query_engine"
+            ],
         )
 
     args = ["--adapter", "trino", "--trino-endpoint", endpoint or DEFAULT_TRINO_ENDPOINT]
@@ -491,7 +509,7 @@ def build_workspace_asset_specs(
                 group=model.group,
                 description=f"Phlo Transform model {model.name}",
                 kinds={"transform", "sql", model.materialization},
-                tags={"tool": "phlo-transform", "provider": "transform"},
+                tags={"tool": "phlo-transform", "provider": "transform", ASSET_TYPE_TAG: TRANSFORM},
                 metadata={
                     "transform_engine": "phlo-transform",
                     "transform_model": model.name,

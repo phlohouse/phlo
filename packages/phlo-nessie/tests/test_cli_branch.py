@@ -19,7 +19,12 @@ def test_diff_skips_empty_render_when_api_falls_back(monkeypatch) -> None:
     monkeypatch.setattr(
         cli_branch,
         "get_nessie_settings",
-        lambda: SimpleNamespace(nessie_host="localhost", nessie_port=19120),
+        lambda: SimpleNamespace(
+            nessie_host="localhost",
+            nessie_port=19120,
+            nessie_scheme=lambda: "http",
+            nessie_verify=lambda: True,
+        ),
     )
     monkeypatch.setattr(cli_branch.requests, "get", MagicMock(side_effect=RuntimeError("boom")))
     monkeypatch.setattr(cli_branch.console, "print", print_spy)

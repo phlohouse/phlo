@@ -28,6 +28,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
 from phlo.config_schema import KERNEL_NETWORK_MODES
 from phlo.hooks.emitters import ServiceLifecycleEventContext
 from phlo.hooks.events import HookCorrelation
@@ -120,11 +121,16 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
     """Create default API writable binds before Docker can create them as root.
 
     Existing files, permissions and ownership are deliberately not changed.
-    The generated Linux API runs as the operator's UID/GID.
+    The generated Linux API runs as the operator's UID/GID, and so does the
+    opt-in Trino query audit sink, which writes ``.phlo/audit/trino``.
     """
-    if "phlo-api" not in service_names:
-        return
+    names = set(service_names)
     root = phlo_dir.parent
+    if "trino-audit" in names:
+        for relative in (".phlo/audit", ".phlo/audit/trino"):
+            _make_private_directory(root, relative, 0o700)
+    if "phlo-api" not in names:
+        return
     for relative, mode in (
         (".phlo/logs", 0o700),
         (".phlo/audit", 0o700),
@@ -143,10 +149,14 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
         # The generated preview Trino's certificate and passwords.
         (".phlo/query-preview", 0o700),
     ):
-        path = root / relative
-        if any(parent.is_symlink() for parent in (path, path.parent)):
-            raise click.ClickException(f"API writable bind must not follow a symlink: {relative}")
-        path.mkdir(mode=mode, parents=True, exist_ok=True)
+        _make_private_directory(root, relative, mode)
+
+
+def _make_private_directory(root: Path, relative: str, mode: int) -> None:
+    path = root / relative
+    if any(parent.is_symlink() for parent in (path, path.parent)):
+        raise click.ClickException(f"Writable bind must not follow a symlink: {relative}")
+    path.mkdir(mode=mode, parents=True, exist_ok=True)
 
 
 def stage_uv_lock_metadata(project_root: Path, phlo_dir: Path) -> bool:
@@ -316,9 +326,16 @@ def detect_phlo_source_path() -> str | None:
 
 
 def _get_env_overrides(config: dict) -> dict[str, object]:
-    """Return the service environment override mapping from loaded configuration."""
+    """Return the service environment override mapping from loaded configuration.
+
+    ``tls: {enabled: true}`` contributes ``PHLO_TLS_ENABLED`` so generation and
+    every client of the stack read one switch.
+    """
     env_overrides = config.get("env", {})
-    return env_overrides if isinstance(env_overrides, dict) else {}
+    env_overrides = env_overrides if isinstance(env_overrides, dict) else {}
+    if project_tls_enabled(config):
+        return {**env_overrides, TLS_ENABLED_ENV: "true"}
+    return env_overrides
 
 
 def _normalize_service_name_list(names: object) -> list[str]:
@@ -744,11 +761,13 @@ def expand_service_dependencies(
     *,
     additional_services: list[ServiceDefinition] | None = None,
     excluded: Iterable[str] = (),
+    project_config: Mapping[str, Any] | None = None,
 ) -> list[ServiceDefinition]:
     """Expand a list of services with their transitive dependencies and setup companions.
 
     Returns services in topological (dependency) order via manifest resolution.
-    Companions the project disabled (``excluded``) stay out.
+    Companions the project disabled (``excluded``) stay out, and so do companions
+    gated by an ``enabled_by`` key that ``project_config`` does not set.
     """
     if not services:
         return []
@@ -757,6 +776,7 @@ def expand_service_dependencies(
         services,
         available_services=[*discovery.discover().values(), *(additional_services or [])],
         excluded=frozenset(excluded),
+        project_config=project_config,
     )
 
 
@@ -788,6 +808,47 @@ def _get_service_overrides(project_config: dict) -> dict[str, dict]:
             )
         overrides[service_name] = {**legacy_value, **canonical_value}
     return overrides
+
+
+def apply_project_tls(
+    services: list[ServiceDefinition],
+    config: Mapping[str, object],
+    phlo_dir: Path,
+    *,
+    issue: bool = True,
+    force: bool = False,
+    allow_insecure: bool = False,
+) -> list[ServiceDefinition]:
+    """Apply the TLS overlay when ``phlo.yaml`` turns TLS on, issuing missing certificates.
+
+    With TLS off the services come back untouched, so the render is identical to a
+    project that never heard of TLS. ``force`` reissues every leaf (rotation); the CA
+    is kept unless missing.
+    """
+    from phlo.plugins.compose.tls import apply_tls, tls_services
+
+    if not project_tls_enabled(config):
+        return services
+    overlaid = apply_tls(services, True)
+    if issue:
+        from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+        try:
+            result = ensure_certificates(
+                phlo_dir / "certs",
+                tls_services(overlaid),
+                force=force,
+                allow_insecure=allow_insecure,
+            )
+        except (OSError, ValueError) as exc:
+            raise user_error(
+                "could not generate TLS certificates", details={"Error": str(exc)}
+            ) from exc
+        if result.ca_created:
+            click.echo("Created: .phlo/certs/ca.crt (trust it on this host to use the stack's TLS)")
+        if result.issued:
+            click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
+    return overlaid
 
 
 def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
@@ -1109,8 +1170,9 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         disabled_names=disabled_names,
     )
     services_to_install = expand_service_dependencies(
-        discovery, services_to_install, excluded=disabled_names
+        discovery, services_to_install, excluded=disabled_names, project_config=config
     )
+    services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
 
     # Get user service overrides from config
     user_overrides = _get_service_overrides(config)

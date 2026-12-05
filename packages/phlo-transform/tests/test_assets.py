@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from phlo.capabilities import AssetSpec, CheckResult, MaterializeResult
+from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.helpers.testing import FakeRuntimeContext
 from phlo_transform import assets as assets_module
@@ -35,6 +36,10 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].group == "analytics"
     assert specs[1].metadata["transform_model"] == "analytics.orders"
     assert specs[1].metadata["transform_engine"] == "phlo-transform"
+    # Declared role, read by shared code instead of the engine name. Native
+    # full refresh is unsupported, so it must not be declared.
+    assert is_transform(specs[1])
+    assert not supports_full_refresh(specs[1])
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
 
@@ -406,6 +411,7 @@ def test_adapter_args_provision_the_runtime_ref_catalog(
             """Match the query-engine ref catalog protocol."""
 
     resolution = SimpleNamespace(
+        name="trino",
         provider=CatalogManager(),
         metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
     )
@@ -427,7 +433,9 @@ def test_adapter_args_use_the_engine_catalog_without_a_ref(
     from types import SimpleNamespace
 
     resolution = SimpleNamespace(
-        provider=object(), metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"}
+        name="trino",
+        provider=object(),
+        metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
     )
     monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: resolution)
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
@@ -437,3 +445,42 @@ def test_adapter_args_use_the_engine_catalog_without_a_ref(
 
     assert args[args.index("--catalog") + 1] == "iceberg"
     assert "--environment" not in args
+
+
+def test_adapter_args_follow_the_project_query_engine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
+    trino = SimpleNamespace(name="trino", provider=object(), metadata={"host": "q", "port": 8081})
+    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: trino)
+    settings = TransformSettings(_project_root=tmp_path)
+
+    args = adapter_args(FakeRuntimeContext(), settings)
+
+    assert args[:4] == ["--adapter", "trino", "--trino-endpoint", "http://q:8081"]
+
+
+def test_adapter_args_never_point_trino_at_another_engine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
+    clickhouse = SimpleNamespace(
+        name="clickhouse", provider=object(), metadata={"host": "clickhouse", "port": 8123}
+    )
+    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: clickhouse)
+    settings = TransformSettings(_project_root=tmp_path)
+
+    with pytest.raises(PhloCapabilitySetupError, match="query engine 'clickhouse'"):
+        adapter_args(FakeRuntimeContext(), settings)
+
+    monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
+    clickhouse.metadata["default_catalog"] = "clickhouse_db"
+    args = adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
+    assert "http://clickhouse:8123" not in args
+    assert "clickhouse_db" not in args

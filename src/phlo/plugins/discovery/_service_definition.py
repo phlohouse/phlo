@@ -125,6 +125,9 @@ class ServiceDefinition:
     # a "-setup" job, but kept running as an ordinary service. Independent of
     # depends_on, so a companion can start alongside the services it serves.
     companion_of: list[str] = field(default_factory=list)
+    # Dotted phlo.yaml key (such as "trino.audit_log") that must be set for a
+    # companion to be pulled in; without it the companion stays out of the stack.
+    enabled_by: str | None = None
     file_validator: Callable[[str, str], None] | None = field(
         default=None, repr=False, compare=False
     )
@@ -143,6 +146,9 @@ class ServiceDefinition:
     # Variables an image reads only from its environment; see
     # phlo.plugins.compose.secret_env.
     secret_env: dict[str, Any] = field(default_factory=dict)
+    # Overlay applied only when the project turns on internal TLS
+    # (phlo.plugins.compose.tls); absent means the service has nothing to change.
+    tls: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -160,6 +166,11 @@ class ServiceDefinition:
             for name in self.companion_of
         ):
             raise ValueError(f"{self.name}: companion_of must be a list of service identities")
+        if self.enabled_by is not None and (
+            not isinstance(self.enabled_by, str)
+            or not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*", self.enabled_by)
+        ):
+            raise ValueError(f"{self.name}: enabled_by must be a dotted phlo.yaml key")
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
 
@@ -208,6 +219,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -217,6 +229,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            enabled_by=data.get("enabled_by"),
         )
 
     @classmethod
@@ -239,6 +252,7 @@ class ServiceDefinition:
             secrets=data.get("secrets", {}),
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
+            tls=data.get("tls", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -248,6 +262,7 @@ class ServiceDefinition:
             phlo_dev=data.get("phlo_dev", False),
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
+            enabled_by=data.get("enabled_by"),
         )
 
     @classmethod

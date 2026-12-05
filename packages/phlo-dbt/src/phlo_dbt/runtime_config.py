@@ -32,6 +32,7 @@ from phlo.capabilities import (
     resolve_runtime_ref,
     routing_from_context,
 )
+from phlo.config.tls import ca_file, tls_enabled
 from phlo.logging import get_logger
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
@@ -75,6 +76,8 @@ class DbtRuntimeConfig:
     http_scheme: str = "http"
     method: str = "none"
     password: str = ""
+    # CA bundle dbt-trino verifies an https Trino against (internal TLS).
+    cert: str = ""
 
     def to_profile_payload(self) -> dict[str, Any]:
         """Return the config in dbt `profiles.yml` shape.
@@ -107,6 +110,7 @@ class DbtRuntimeConfig:
             "schema": self.schema,
             "http_scheme": self.http_scheme,
             "threads": self.threads,
+            **({"cert": self.cert} if self.cert else {}),
         }
 
     def _clickhouse_output(self) -> dict[str, Any]:
@@ -203,20 +207,57 @@ def resolve_dbt_runtime_config(
             ):
                 catalog = query_engine.provider.provision_ref_query_catalog(ref)
 
+    engine_type, host, port = _query_engine_connection(runtime, settings)
+    # Internal TLS: the stack's Trino serves HTTPS, verified against the stack CA.
+    # An explicit DBT_QUERY_HTTP_SCHEME other than the default http wins.
+    http_scheme = settings.dbt_query_http_scheme
+    cert = ""
+    if tls_enabled() and engine_type == "trino" and http_scheme == "http":
+        http_scheme, cert = "https", ca_file() or ""
     return DbtRuntimeConfig(
         profile_name=resolve_dbt_profile_name(project_dir or settings.dbt_project_path),
         target_name=target_name,
-        engine_type=settings.dbt_query_engine_type,
+        engine_type=engine_type,
         password=settings.dbt_query_password,
         user=settings.dbt_query_user,
-        host=settings.dbt_query_host,
-        port=settings.dbt_query_port,
+        host=host,
+        port=port,
         catalog=catalog,
         schema=schema,
         threads=settings.dbt_query_threads,
-        http_scheme=settings.dbt_query_http_scheme,
+        http_scheme=http_scheme,
         method=settings.dbt_query_auth_method,
+        cert=cert,
     )
+
+
+def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> tuple[str, str, int]:
+    """The dbt adapter, host and port: explicit DBT_QUERY_* settings win, then the
+    project's query engine capability, then the Trino defaults."""
+    engine_type = settings.dbt_query_engine_type
+    host, port = settings.dbt_query_host, settings.dbt_query_port
+    # Settings objects that do not track defaults hold explicit values only.
+    explicit = getattr(settings, "model_fields_set", None)
+    if explicit is None:
+        return engine_type, host, port
+    try:
+        resolution = resolve_capability("query_engine", runtime=runtime)
+    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+        resolution = None
+    name = getattr(resolution, "name", None)
+    if not isinstance(name, str) or not name:
+        return engine_type, host, port
+    if "dbt_query_engine_type" in explicit:
+        if engine_type.lower() != name.lower():
+            # Another engine's endpoint is never this adapter's.
+            return engine_type, host, port
+        name = engine_type
+    metadata = getattr(resolution, "metadata", None) or {}
+    if "dbt_query_host" not in explicit and metadata.get("host"):
+        host = str(metadata["host"])
+    if "dbt_query_port" not in explicit and metadata.get("port"):
+        port = int(metadata["port"])
+    return name, host, port
 
 
 def resolve_dbt_profile_name(project_dir: Path) -> str:

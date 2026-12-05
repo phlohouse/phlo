@@ -44,7 +44,85 @@ is published beyond loopback. Core checks cover published ports, web UIs without
 sign-in, optional HTTP authorization, plaintext or loosely protected secrets,
 regulated mode, the local Observatory development sign-in, bundled default
 passwords and services that regulated mode does not support. Provider packages
-add checks for their own service (MinIO, Trino, Postgres and Nessie today).
+add checks for their own service (MinIO, Trino, Postgres and Nessie today). Trino's
+include `trino.query_guardrails` and `trino.query_audit_log`, the opt-in record of
+who ran which SQL (see [Trino query audit log](../reference/configuration.md#trino-query-audit-log)).
+
+## Encrypt traffic inside the stack
+
+Services in the generated stack talk to each other in plain text by default, which
+is a normal choice for a local stack on one machine. To encrypt that traffic, turn
+on internal TLS with one flag or one `phlo.yaml` key:
+
+```bash
+phlo services init --tls      # records `tls: {enabled: true}` in phlo.yaml
+```
+
+```yaml
+# phlo.yaml
+tls:
+  enabled: true
+```
+
+`--tls` writes the key for you, so `phlo services add`, `phlo upgrade` and a later
+`phlo services init` keep TLS on. To turn it off, set `enabled: false` and run
+`phlo services init --force` (Trino's bundled config files are rewritten only on a
+forced regeneration).
+
+What it does:
+
+- Generates a local CA and one certificate per service in `.phlo/certs/` (git-ignored;
+  private keys are mode `0600`). Each certificate names the Compose service,
+  `localhost` and `127.0.0.1`.
+- Mounts the certificates into containers from a named volume that a one-shot
+  `phlo-tls-setup` service fills from `.phlo/certs`, giving each key to the user its
+  service runs as. A service mounts only its own directory; the CA key never leaves
+  `.phlo/certs`, and nothing is baked into an image.
+- Serves **PostgreSQL** (`ssl=on`), **MinIO** (API and console), **Nessie** (API port;
+  its metrics port stays HTTP) and **Trino** (HTTPS on its usual port, plain HTTP off) over TLS.
+- Makes the stack's own clients use it: Dagster (and its code server and daemon),
+  Trino's catalogs to MinIO and Nessie, Nessie to PostgreSQL (`sslmode=verify-full`)
+  and MinIO, and the `phlo-api` container reaching Trino, Nessie and PostgreSQL.
+  Python clients in `phlo-trino`, `phlo-nessie`, `phlo-minio`, `phlo-iceberg`,
+  `phlo-postgres` and `phlo-dbt` switch to `https` and verify against the CA when
+  `PHLO_TLS_ENABLED` is set; libpq clients get `PGSSLMODE=verify-full`.
+
+What it does not do (leave these plaintext, say so, or configure them yourself):
+
+- PostgreSQL still **accepts** plain connections, so services that do not speak TLS yet
+  (pgweb, Superset, PostgREST, Hasura, the postgres exporter) keep working. The stack's
+  own clients connect with `verify-full`.
+- `phlo-api`'s own listener (port 4000) and Observatory stay plain HTTP.
+- Optional services that call Trino, MinIO or Nessie over `http://` (Superset, Grafana,
+  Prometheus scraping MinIO, Traefik routes to the TLS services, `trino-preview`,
+  OpenMetadata, Polaris, Hasura) are not switched. Remove them from a TLS stack or
+  point them at the HTTPS endpoint with the CA yourself.
+- Connect to Trino by host name (`localhost` or `trino`), not by IP address: a request
+  without a server name gets Trino's own self-signed internal certificate.
+
+### Trust the CA from the host
+
+```bash
+phlo services ports   # shows the CA path and ready-to-run examples when TLS is on
+
+curl --cacert .phlo/certs/ca.crt https://localhost:10005/v1/info
+psql "host=localhost port=10000 user=phlo dbname=phlo sslmode=verify-full sslrootcert=.phlo/certs/ca.crt"
+openssl s_client -connect localhost:10001 -servername localhost -CAfile .phlo/certs/ca.crt </dev/null
+```
+
+Import `.phlo/certs/ca.crt` into your operating system or browser trust store to open
+the MinIO console without a warning. `phlo` commands on the host verify against the same
+file automatically.
+
+### Rotate and expire
+
+Leaf certificates are valid for 825 days and the CA for 10 years.
+`phlo services init --tls --force` reissues every leaf certificate and keeps the CA, so
+a CA you imported stays trusted; recreate the stack's containers afterwards
+(`phlo services restart`). The CA is only regenerated when `.phlo/certs/ca.crt` or
+`ca.key` is missing, which also reissues every leaf. `phlo doctor --security` reports
+internal TLS off as `info` and any certificate expiring within 30 days as `warn`
+(`tls.internal`).
 
 ## 1. Keep secrets in local configuration
 
@@ -280,7 +358,7 @@ Preflight reports authorisation, authentication, secret-file, and protected-port
 
 ## Support boundary
 
-Phlo records request-time authentication and authorisation evidence for its governed surfaces, but it does not secure arbitrary direct ports or implement row-level policies inside Superset. Operators still own TLS termination, identity-provider availability, backend-native grants, credential rotation, log retention, and network controls.
+Phlo records request-time authentication and authorisation evidence for its governed surfaces, but it does not secure arbitrary direct ports or implement row-level policies inside Superset. Internal TLS between the stack's own services is opt-in (see above); operators still own TLS termination at the edge, identity-provider availability, backend-native grants, credential rotation, log retention, and network controls.
 
 ## Verify
 

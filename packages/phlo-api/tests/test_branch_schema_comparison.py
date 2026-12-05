@@ -9,8 +9,6 @@ from phlo_api.errors import ConflictError
 
 
 def test_provider_schema_read_is_bound_to_pinned_metadata(monkeypatch):
-    import phlo_iceberg.catalog
-
     field = SimpleNamespace(
         field_id=1,
         name="potency",
@@ -24,11 +22,11 @@ def test_provider_schema_read_is_bound_to_pinned_metadata(monkeypatch):
     )
     calls = []
 
-    def catalog(*, ref):
+    def catalog(ref):
         calls.append(ref)
         return SimpleNamespace(load_table=lambda key: table)
 
-    monkeypatch.setattr(phlo_iceberg.catalog, "get_catalog", catalog)
+    monkeypatch.setattr("phlo_api.table_revisions.table_catalog", catalog)
     fields = _read_fields(
         "prod-feature",
         "silver.qc_results",

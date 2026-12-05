@@ -32,6 +32,7 @@ from phlo.plugins.compose.secret_env import (
     secret_file_owner,
 )
 from phlo.plugins.compose.service_files import prepare_service_files
+from phlo.plugins.compose.tls import TLS_SETUP_SERVICE
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 logger = get_logger(__name__)
@@ -353,7 +354,10 @@ class ComposeGenerator:
         return named_volumes
 
     def _named_volume_from_mount(self, volume: Any) -> str | None:
-        """Return the named volume source for a short-syntax mount, if any."""
+        """Return the named volume source for a mount, if any."""
+        if isinstance(volume, dict):
+            source = volume.get("source")
+            return source if volume.get("type") == "volume" and isinstance(source, str) else None
         if not isinstance(volume, str) or ":" not in volume:
             return None
 
@@ -551,6 +555,12 @@ class ComposeGenerator:
             else:
                 config.pop("user", None)
 
+        if service.name == "trino-audit" and platform.system() == "Linux":
+            # The sink writes the audit files into a bind mount the operator reads
+            # with `phlo audit queries`, so they must belong to the operator.
+            uid, gid = self.host_identity or (os.getuid(), os.getgid())
+            config["user"] = f"{uid}:{gid}"
+
         if service.name == "phlo-api" and platform.system() == "Linux":
             # The API reads project secrets (.phlo/.env, .phlo/.env.local) from
             # the read-only project mount through pydantic settings. Those files
@@ -565,7 +575,9 @@ class ComposeGenerator:
             depends_config: dict[str, dict[str, str]] = {}
             for dep in service.depends_on:
                 dep_service = self.discovery.get_service(dep)
-                if dep_service:
+                if dep == TLS_SETUP_SERVICE:
+                    depends_config[dep] = {"condition": "service_completed_successfully"}
+                elif dep_service:
                     if dep.endswith("-setup") or dep_service.compose.get("restart") == "no":
                         depends_config[dep] = {"condition": "service_completed_successfully"}
                     elif dep_service.compose.get("healthcheck"):

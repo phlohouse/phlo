@@ -30,6 +30,7 @@ from phlo.cli.commands.services.utils import (
     apply_action_defaults,
     apply_notebook_defaults,
     apply_preview_defaults,
+    apply_project_tls,
     apply_uv_lock_env_override,
     detect_phlo_source_path,
     expand_service_dependencies,
@@ -52,6 +53,7 @@ from phlo.config.project_secrets import (
     secrets_form,
     write_project_secrets,
 )
+from phlo.config.tls import project_tls_enabled
 from phlo.config_schema import ProjectConfig
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.infrastructure.utils import compose_project_name
@@ -76,15 +78,19 @@ def _expand_selected_services(
     *,
     additional_services: list[ServiceDefinition] | None = None,
     excluded: Iterable[str] = (),
+    project_config: dict | None = None,
 ) -> list[ServiceDefinition]:
     """Expand selected services with declared dependencies and setup companions."""
     if not additional_services:
-        return expand_service_dependencies(discovery, services, excluded=excluded)
+        return expand_service_dependencies(
+            discovery, services, excluded=excluded, project_config=project_config
+        )
     return expand_service_dependencies(
         discovery,
         services,
         additional_services=additional_services,
         excluded=excluded,
+        project_config=project_config,
     )
 
 
@@ -260,6 +266,16 @@ def _check_observatory_dev_flags(
     help="Allow generated local secrets on platforms that cannot enforce 0600 permissions.",
 )
 @click.option(
+    "--tls",
+    "tls",
+    is_flag=True,
+    help=(
+        "Serve PostgreSQL, MinIO, Nessie and Trino over TLS with a generated local CA "
+        "(.phlo/certs) and record `tls: {enabled: true}` in phlo.yaml. With --force, "
+        "leaf certificates are reissued; the CA is kept."
+    ),
+)
+@click.option(
     "--encrypt-secrets",
     is_flag=True,
     help="Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, "
@@ -284,6 +300,7 @@ def init_cmd(
     publish_all_interfaces: bool,
     allow_default_credentials: bool,
     allow_insecure: bool,
+    tls: bool,
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
@@ -313,6 +330,8 @@ def init_cmd(
         phlo services init --production --no-dev
         phlo services init --production --no-dev --allow-default-credentials
         phlo services init --publish-all-interfaces  # Expose host ports to the LAN
+        phlo services init --tls  # TLS inside the stack (CA in .phlo/certs/ca.crt)
+        phlo services init --tls --force  # Reissue leaf certificates
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
@@ -383,6 +402,8 @@ def init_cmd(
         )
         sys.exit(1)
 
+    _record_tls(config_file, requested=tls)
+
     # Load existing phlo.yaml config for user overrides
     existing_config = _load_existing_project_config(config_file)
     signed_in = _apply_observatory_dev(
@@ -411,6 +432,13 @@ def init_cmd(
         discovery, all_services, existing_config, user_overrides, env_overrides, profiles
     )
     _record_profile_services(config_file, selection_plan, profiles)
+    services_to_install = apply_project_tls(
+        services_to_install,
+        existing_config,
+        phlo_dir,
+        force=force,
+        allow_insecure=allow_insecure,
+    )
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
@@ -426,6 +454,7 @@ def init_cmd(
         )
     except (ValueError, OSError) as exc:
         raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
+    _rewrite_tls_files(service_files, services_to_install, existing_config)
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
     compose_content = generate_compose_or_fail(
@@ -530,6 +559,11 @@ def init_cmd(
     click.echo("Next steps:")
     click.echo("  1. Run: phlo services start")
     click.echo("  2. Check the stack with: phlo doctor")
+    if project_tls_enabled(existing_config):
+        click.echo(
+            "  3. TLS is on: trust .phlo/certs/ca.crt on this host "
+            "(see `phlo services ports` for examples)"
+        )
 
 
 def _write_initial_secrets(
@@ -598,6 +632,36 @@ def _record_initial_generation(
         json.dumps(baseline, indent=2) + "\n",
         allow_insecure=allow_insecure,
     )
+
+
+def _rewrite_tls_files(plan, services: list[ServiceDefinition], config: dict) -> None:
+    """With TLS on, rewrite the bundled files it replaces (Trino's config) even when a
+    re-init otherwise preserves the existing ones."""
+    if project_tls_enabled(config):
+        plan.overridden.update(
+            spec["dest"] for service in services for spec in service.tls.get("files", [])
+        )
+
+
+def _record_tls(config_file: Path, *, requested: bool) -> None:
+    """Record ``tls: {enabled: true}`` in phlo.yaml so later regenerations keep TLS on."""
+    if not requested:
+        return
+    config = _load_existing_project_config(config_file)
+    block = config.get("tls")
+    if isinstance(block, dict) and block.get("enabled") is True:
+        return
+    if "tls" in config:
+        config["tls"] = {**(block if isinstance(block, dict) else {}), "enabled": True}
+        config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    else:
+        text = config_file.read_text(encoding="utf-8")
+        config_file.write_text(
+            f"{text.rstrip()}\n\n# TLS inside the stack (certificates in .phlo/certs)\n"
+            "tls:\n  enabled: true\n",
+            encoding="utf-8",
+        )
+    click.echo(f"Enabled in {PHLO_CONFIG_FILE}: tls")
 
 
 def _record_profile_services(
@@ -934,6 +998,7 @@ def _select_initial_services(
         list(deduped_services.values()),
         additional_services=inline_services,
         excluded=selection_plan.disabled_names,
+        project_config=existing_config,
     )
     if any(service.name == "phlo-observer" for service in services_to_install):
         # Also when the observer is enabled in phlo.yaml rather than by profile.

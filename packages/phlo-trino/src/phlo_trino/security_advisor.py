@@ -17,6 +17,7 @@ from phlo.security.advisor import (
 )
 
 from phlo_trino.guardrails import parse_guardrails
+from phlo_trino.query_audit import parse_audit_log
 
 _SOURCE = "trino"
 
@@ -48,12 +49,10 @@ class TrinoSecurityAdvisor:
                     source=_SOURCE,
                 )
             )
-        if (context.env.get("TRINO_HTTPS_ENABLED") or "").strip().lower() in {
-            "true",
-            "1",
-            "yes",
-            "on",
-        }:
+        on = {"true", "1", "yes", "on"}
+        if (context.env.get("TRINO_HTTPS_ENABLED") or "").strip().lower() in on or (
+            context.env.get("PHLO_TLS_ENABLED") or ""
+        ).strip().lower() in on:
             results.append(ok("trino.https", "Trino serves HTTPS.", source=_SOURCE))
         else:
             results.append(
@@ -61,11 +60,13 @@ class TrinoSecurityAdvisor:
                     "trino.https",
                     AdvisorState.INFO,
                     "Trino serves plain HTTP.",
-                    "Set TRINO_HTTPS_ENABLED: 'true' and TRINO_HTTPS_KEYSTORE_PATH under env: in phlo.yaml.",
+                    "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml), or set "
+                    "TRINO_HTTPS_ENABLED: 'true' and TRINO_HTTPS_KEYSTORE_PATH under env: in phlo.yaml.",
                     source=_SOURCE,
                 )
             )
         results.append(_guardrails_check(context))
+        results.append(_audit_log_check(context))
         return results
 
 
@@ -99,5 +100,32 @@ def _guardrails_check(context: AdvisorContext) -> AdvisorCheck:
         "and memory from scheduled pipelines.",
         "Add trino.guardrails (query_max_run_time, query_max_memory, resource_groups) to "
         "phlo.yaml, then run phlo services init.",
+        source=_SOURCE,
+    )
+
+
+def _audit_log_check(context: AdvisorContext) -> AdvisorCheck:
+    try:
+        configured = parse_audit_log(context.project)
+    except ValueError as exc:
+        return finding(
+            "trino.query_audit_log",
+            AdvisorState.WARN,
+            f"The Trino query audit log in phlo.yaml is invalid: {exc}",
+            "Fix the trino.audit_log block in phlo.yaml, then run phlo services init.",
+            source=_SOURCE,
+        )
+    if configured is not None:
+        return ok(
+            "trino.query_audit_log",
+            "Trino query audit log is on: read it with phlo audit queries.",
+            source=_SOURCE,
+        )
+    return finding(
+        "trino.query_audit_log",
+        AdvisorState.INFO,
+        "No query audit log: nothing records who ran which SQL against the lakehouse.",
+        "Add trino.audit_log (optionally retention_days) to phlo.yaml, then run "
+        "phlo services init.",
         source=_SOURCE,
     )
