@@ -763,3 +763,53 @@ def test_concurrent_builds_share_only_complete_parsing_state(tmp_path, monkeypat
     }
     assert cache.read_bytes() in (b"success" * 65536, b"failed" * 65536)
     assert sorted(path.name for path in cache.parent.iterdir()) == ["partial_parse.msgpack"]
+
+
+def test_model_meta_opts_into_retention_against_its_relation() -> None:
+    translator = DbtSpecTranslator()
+    props = {
+        "name": "events",
+        "schema": "marts",
+        "config": {"materialized": "table"},
+        "meta": {"phlo/retention": {"column": "event_ts", "keep": "400d"}},
+    }
+    assert translator.get_metadata(props)["phlo/retention"] == {
+        "column": "event_ts",
+        "keep": "400d",
+        "tables": ["marts.events"],
+    }
+    assert "phlo/retention" not in translator.get_metadata({**props, "meta": {}})
+
+
+def test_model_retention_needs_a_materialized_table_and_a_valid_policy() -> None:
+    from phlo.exceptions import PhloConfigError
+
+    translator = DbtSpecTranslator()
+    for materialized in ("ephemeral", "view", "materialized_view"):
+        with pytest.raises(PhloConfigError, match="not materialized as a table"):
+            translator.get_metadata(
+                {
+                    "name": "events",
+                    "schema": "marts",
+                    "config": {"materialized": materialized},
+                    "meta": {"phlo/retention": {"column": "ts", "keep": "1d"}},
+                }
+            )
+    for materialized in ("incremental", "snapshot"):
+        assert translator.get_metadata(
+            {
+                "name": "events",
+                "schema": "marts",
+                "config": {"materialized": materialized},
+                "meta": {"phlo/retention": {"column": "ts", "keep": "1d"}},
+            }
+        )["phlo/retention"]["tables"] == ["marts.events"]
+    with pytest.raises(PhloConfigError):
+        translator.get_metadata(
+            {
+                "name": "events",
+                "schema": "marts",
+                "config": {"materialized": "table"},
+                "meta": {"phlo/retention": {"column": "ts"}},
+            }
+        )

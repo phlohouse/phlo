@@ -448,6 +448,28 @@ def test_backup_remote_check_info_when_off_ok_when_on(tmp_path: Path) -> None:
     assert check.state is AdvisorState.OK
 
 
+def test_retention_check_info_when_off_ok_when_configured(tmp_path: Path) -> None:
+    _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})
+    check = _by_id(advisor.run_advisor(tmp_path))["data.retention"]
+    assert check.state is AdvisorState.INFO
+    assert "phlo retention run --dry-run" in (check.fix or "")
+
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={"retention": {"raw.events": {"column": "ts", "keep": "400d"}}},
+    )
+    assert _by_id(advisor.run_advisor(tmp_path))["data.retention"].state is AdvisorState.OK
+
+    workflows = tmp_path / "workflows"
+    workflows.mkdir()
+    (workflows / "events.py").write_text(
+        "@ingest(retention={'column': 'ts', 'keep': '1d'})\ndef f(): ...\n"
+    )
+    _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})
+    assert _by_id(advisor.run_advisor(tmp_path))["data.retention"].state is AdvisorState.OK
+
+
 def test_access_policies_check_info_when_off_ok_when_enforced(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

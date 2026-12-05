@@ -83,7 +83,8 @@
     "0080-internal-tls",
     "0081-opt-in-pii-pseudonymisation-at-ingest",
     "0082-declared-capabilities-not-engine-names",
-    "0083-upgrade-rules-live-in-the-plugins",
-    "0084-access-policies-column-masks-and-row-filters"
+    "0083-opt-in-data-retention",
+    "0084-access-policies-column-masks-and-row-filters",
+    "0085-upgrade-rules-live-in-the-plugins"
   ]
 }

@@ -1243,6 +1243,59 @@ class IcebergResource:
         )
         return result
 
+    def count_rows_older_than(
+        self,
+        *,
+        table_name: str,
+        column: str,
+        cutoff: datetime,
+        override_ref: str | None = None,
+    ) -> int:
+        """Count rows with ``column`` before ``cutoff`` (retention capability)."""
+        from phlo_iceberg import retention
+
+        return retention.count_rows_older_than(
+            table_name=table_name, column=column, cutoff=cutoff, ref=override_ref or self.ref
+        )
+
+    def delete_rows_older_than(
+        self,
+        *,
+        table_name: str,
+        column: str,
+        cutoff: datetime,
+        override_ref: str | None = None,
+    ) -> dict[str, int]:
+        """Delete rows with ``column`` before ``cutoff`` (retention capability)."""
+        from phlo_iceberg import retention
+
+        return retention.delete_rows_older_than(
+            table_name=table_name,
+            column=column,
+            cutoff=cutoff,
+            ref=override_ref or self.ref,
+            delete=self.delete_rows,
+        )
+
+    def expire_history(
+        self,
+        *,
+        table_name: str,
+        older_than_hours: int,
+        dry_run: bool = True,
+        override_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Expire snapshots older than the window (retention capability)."""
+        from phlo_iceberg import retention
+
+        return retention.expire_history(
+            self,
+            table_name=table_name,
+            older_than_hours=older_than_hours,
+            dry_run=dry_run,
+            ref=override_ref or self.ref,
+        )
+
     def compact(
         self,
         *,

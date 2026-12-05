@@ -1,4 +1,4 @@
-# ADR 0083: Upgrade rules for PostgreSQL major versions and Trino row counts live in their plugins
+# ADR 0085: Upgrade rules for PostgreSQL major versions and Trino row counts live in their plugins
 
 ## Status
 
