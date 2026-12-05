@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -61,6 +62,7 @@ from phlo.plugins.compose.artifacts import split_host_compose
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
 from phlo.plugins.compose.service_files import prepare_service_files
+from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 logger = get_logger(__name__)
@@ -274,7 +276,12 @@ def _candidate(
             deployment_profile="production" if production else "development",
         )
     )
-    migrations = _retain_storage(old, rendered, postgres_major_by_upgrade)
+    migrations = _retain_storage(
+        old,
+        rendered,
+        postgres_major_by_upgrade,
+        {service.name: service.upgrade for service in services if service.upgrade is not None},
+    )
     # Preserve unrelated services and top-level networks/volumes verbatim.
     rendered["services"] = {**old["services"], **rendered["services"]}
     for key, value in old.items():
@@ -421,12 +428,8 @@ def parse_env_text(text: str) -> dict[str, str]:
     return values
 
 
-# Nessie reads repositories written by any release from this one on with a
-# stopped (or rolling) upgrade; earlier ones changed the persisted key index.
-NESSIE_STOPPED_UPGRADE_FROM = (0, 61, 0)
-
-
-def _nessie_version(image: str | None) -> tuple[int, ...] | None:
+def _version(image: str | None) -> tuple[int, ...] | None:
+    """An image tag's (major, minor, patch), or None for a non-version tag."""
     tag = (image or "").split("@", 1)[0].rpartition(":")[2]
     if not re.fullmatch(r"\d+(\.\d+){1,2}", tag):
         return None
@@ -435,61 +438,87 @@ def _nessie_version(image: str | None) -> tuple[int, ...] | None:
 
 
 def _image_change_blocker(
-    name: str, before: str | None, after: str | None, postgres_major_by_upgrade: bool
+    name: str,
+    policy: ServiceUpgradePolicy,
+    before: str | None,
+    after: str | None,
+    major_by_upgrade: bool,
 ) -> str | None:
-    """Why ``name`` cannot simply switch images, or None when it can."""
-    if name.startswith("minio"):
-        return (
-            "phlo minio migrate-image (preview), then --apply after verified object backup; "
-            "validate existing object reads before replanning"
-        )
-    if name == "postgres":
+    """Why ``name`` cannot simply switch images under its declared policy, or None."""
+    label = policy.label or name
+    rule = policy.image_change
+    if rule == "same-major":
         old_major, new_major = image_major(before), image_major(after)
         if old_major is not None and old_major == new_major:
             return None  # Minor releases share the on-disk format.
-        if (
-            postgres_major_by_upgrade
-            and old_major is not None
-            and new_major is not None
-            and new_major > old_major
-        ):
-            return None
         if old_major is not None and new_major is not None and new_major > old_major:
+            if major_by_upgrade:
+                return None
             return (
-                f"postgres: PostgreSQL {old_major} -> {new_major} needs its data dumped and "
+                f"{name}: {label} {old_major} -> {new_major} needs its data dumped and "
                 "restored; run `phlo upgrade`, which does that from its backup"
             )
         return (
-            f"postgres: cannot tell that {before} -> {after} keeps PostgreSQL's data "
+            f"{name}: cannot tell that {before} -> {after} keeps {label}'s data "
             "readable; pin an image with a newer major version tag"
         )
-    if name == "nessie":
-        old_version, new_version = _nessie_version(before), _nessie_version(after)
+    if rule.startswith("in-place-from:"):
+        floor = _version("image:" + rule.partition(":")[2])
+        old_version, new_version = _version(before), _version(after)
         if (
-            old_version is not None
+            floor is not None
+            and old_version is not None
             and new_version is not None
-            and NESSIE_STOPPED_UPGRADE_FROM <= old_version <= new_version
+            and floor <= old_version <= new_version
         ):
             return None
         return (
-            f"nessie: {before} -> {after} is not an upgrade Nessie supports in place; "
-            "back up, follow Nessie's server upgrade notes and validate before replanning"
+            f"{name}: {before} -> {after} is not an upgrade {label} supports in place; "
+            f"back up, follow {label}'s server upgrade notes and validate before replanning"
         )
-    return f"{name}: provider-owned backup, supported migration and data validation required before replanning"
+    return policy.instructions or (
+        f"{name}: {label} image change needs a provider-owned backup, supported migration "
+        "and data validation before replanning"
+    )
+
+
+def _upgrade_policies() -> dict[str, ServiceUpgradePolicy]:
+    """Every installed service's declared upgrade policy, by service name."""
+    return {
+        name: service.upgrade
+        for name, service in ServiceDiscovery().discover().items()
+        if service.upgrade is not None
+    }
 
 
 def _retain_storage(
-    old: dict, candidate: dict, postgres_major_by_upgrade: bool = False
+    old: dict,
+    candidate: dict,
+    postgres_major_by_upgrade: bool = False,
+    policies: Mapping[str, ServiceUpgradePolicy] | None = None,
 ) -> tuple[str, ...]:
+    """Keep stateful services' storage and report image changes they cannot take.
+
+    Which services keep state, and how their images may change, comes from each
+    service's ``upgrade`` declaration rather than from names known here.
+    """
+    if policies is None:
+        policies = _upgrade_policies()
     migrations = []
-    for name in ("minio", "minio-setup", "postgres", "nessie"):
+    for name, policy in policies.items():
+        if not policy.retain_storage:
+            continue
         current = old["services"].get(name)
         desired = candidate["services"].get(name)
         if not current or not desired:
             continue
         if current.get("image") != desired.get("image"):
             instruction = _image_change_blocker(
-                name, current.get("image"), desired.get("image"), postgres_major_by_upgrade
+                name,
+                policy,
+                current.get("image"),
+                desired.get("image"),
+                postgres_major_by_upgrade,
             )
             if instruction and instruction not in migrations:
                 migrations.append(instruction)
