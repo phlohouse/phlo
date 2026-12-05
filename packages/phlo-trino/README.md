@@ -54,6 +54,14 @@ status) in `.phlo/audit/trino` through Trino's HTTP event listener and a small
 `trino-audit` service; read it with `phlo audit queries`. See
 [Trino query audit log](../../docs/reference/configuration.md#trino-query-audit-log).
 
+## Column masks and row filters
+
+Optional and off by default. Trino declares the `access_policy_enforcer`
+capability: the engine-agnostic top-level `access_policies` key in `phlo.yaml`
+is rendered as Trino's file-based access control and merged into the preview
+Trino. See
+[Column masks and row filters](../../docs/reference/configuration.md#column-masks-and-row-filters-access_policies).
+
 ## Auto-Configuration
 
 This package is **fully auto-configured**:

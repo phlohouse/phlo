@@ -29,6 +29,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from phlo.capabilities import (
+    AccessPolicyEnforcerSpec,
     BackendReadinessSpec,
     CapabilitySupport,
     ResourceSpec,
@@ -40,7 +41,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo_trino.guardrails import generate_preview_files, generate_service_files
+from phlo_trino import access_control, guardrails
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
     generate_sink_files,
@@ -65,12 +66,24 @@ TRINO_COMPATIBILITY_METADATA = {
 
 def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
     """Guardrail files with the opt-in query audit listener layered over them."""
-    return with_audit_main(project_config, generate_service_files(project_config))
+    return with_audit_main(
+        project_config,
+        {
+            **guardrails.generate_service_files(project_config),
+            **access_control.generate_service_files(project_config),
+        },
+    )
 
 
 def _preview_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
     """Preview guardrail files with the opt-in query audit listener layered over them."""
-    return with_audit_preview(project_config, generate_preview_files(project_config))
+    return with_audit_preview(
+        project_config,
+        {
+            **guardrails.generate_preview_files(project_config),
+            **access_control.generate_preview_files(project_config),
+        },
+    )
 
 
 TrinoServicePlugin = service_plugin_class(
@@ -114,6 +127,16 @@ class TrinoResourceProvider(ResourceProviderPlugin):
         from phlo_trino.security_advisor import TrinoSecurityAdvisor
 
         return [SecurityAdvisorSpec(name="trino", provider=TrinoSecurityAdvisor())]
+
+    def get_access_policy_enforcers(self) -> list[AccessPolicyEnforcerSpec]:
+        """Declare that Trino enforces access policies through file-based access control."""
+        return [
+            AccessPolicyEnforcerSpec(
+                name="trino",
+                provider=access_control.TrinoAccessPolicyEnforcer(),
+                metadata={"services": ["trino", "trino-preview"]},
+            )
+        ]
 
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the trino security readiness inspector (read-only)."""

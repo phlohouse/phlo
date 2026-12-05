@@ -1,0 +1,173 @@
+"""Trino enforcement of the engine-agnostic ``access_policies`` (column masks, row filters).
+
+Off unless ``phlo.yaml`` has the block; without it nothing is rendered and the
+generated Trino configuration is byte-for-byte the bundled one. With it, the
+block becomes Trino's built-in file-based access control: an
+``access-control.properties`` plus a rules file whose ``tables`` entries carry
+the per-column ``mask`` expressions and the row ``filter`` predicate.
+
+The same rules are handed to the read-only ``trino-preview`` server behind
+Observatory's Query page and notebook SQL cells, where they apply to every
+identity, so the Query page cannot read what a masked user may not.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from typing import Any
+
+import sqlglot
+from sqlglot.errors import SqlglotError
+
+from phlo.security.access_policy import (
+    KEY,
+    AccessPolicies,
+    TableAccessPolicy,
+    parse_access_policies,
+)
+
+ACCESS_CONTROL_PROPERTIES = "trino/access-control.properties"
+ACCESS_CONTROL_JSON = "trino/access-control.json"
+PREVIEW_TABLE_RULES = "trino-preview/table-rules.json"
+
+_PRIVILEGES = ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]
+
+
+def _check_sql(text: str, what: str) -> None:
+    try:
+        parsed = sqlglot.parse(text, read="trino")
+    except SqlglotError as exc:
+        first = str(exc).splitlines()[0]
+        raise ValueError(f"{what} {text!r} is not valid Trino SQL: {first}") from None
+    if len(parsed) != 1 or parsed[0] is None:
+        raise ValueError(f"{what} {text!r} must be a single SQL expression")
+
+
+def check_trino_sql(policies: AccessPolicies) -> None:
+    """Check each mask and filter parses as one Trino SQL expression."""
+    for index, entry in enumerate(policies.tables):
+        for column, expression in entry.column_masks.items():
+            try:
+                _check_sql(expression, f"the mask for {column}")
+            except ValueError as exc:
+                raise ValueError(f"{KEY}.{index}.column_masks.{column}: {exc}") from None
+        if entry.row_filter is not None:
+            try:
+                _check_sql(entry.row_filter, "row_filter")
+            except ValueError as exc:
+                raise ValueError(f"{KEY}.{index}.row_filter: {exc}") from None
+
+
+class TrinoAccessPolicyEnforcer:
+    """Declares Trino's enforcement of ``access_policies`` (file-based access control)."""
+
+    def validate(self, policies: AccessPolicies) -> None:
+        check_trino_sql(policies)
+
+
+def parse_trino_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
+    """The validated policies, ``None`` when ``phlo.yaml`` has none."""
+    policies = parse_access_policies(project_config)
+    if policies is not None:
+        check_trino_sql(policies)
+    return policies
+
+
+def _users_regex(entry: TableAccessPolicy, *, everyone: bool) -> str:
+    if everyone:
+        return ".*"
+    if entry.users is not None:
+        return "|".join(re.escape(user) for user in entry.users)
+    names = "|".join(re.escape(user) for user in entry.except_users or [])
+    return f"(?!(?:{names})$).+"
+
+
+def render_table_rules(access: AccessPolicies, *, everyone: bool = False) -> list[dict[str, Any]]:
+    """Trino ``tables`` rules that restrict the configured users, most specific first.
+
+    ``everyone`` applies each entry to every user (the preview server).
+    """
+    rules: list[dict[str, Any]] = []
+    for entry in access.tables:
+        match = {
+            "user": _users_regex(entry, everyone=everyone),
+            "catalog": re.escape(entry.catalog) if entry.catalog else ".*",
+            "schema": re.escape(entry.schema_name),
+        }
+        # Hidden metadata tables (``t$files``, ``t$partitions``) carry column
+        # statistics of the raw data, so restricted users get none of them.
+        rules.append({**match, "table": re.escape(entry.table_name) + r"\$.*", "privileges": []})
+        rule: dict[str, Any] = {
+            **match,
+            "table": re.escape(entry.table_name),
+            "privileges": ["SELECT"],
+        }
+        if entry.column_masks:
+            rule["columns"] = [
+                {"name": column, "mask": mask} for column, mask in entry.column_masks.items()
+            ]
+        if entry.row_filter is not None:
+            rule["filter"] = entry.row_filter
+        rules.append(rule)
+    return rules
+
+
+def render_access_control(access: AccessPolicies) -> dict[str, str]:
+    """The file-based access control files for the main Trino."""
+    document = {
+        "tables": [*render_table_rules(access), {"privileges": _PRIVILEGES}],
+    }
+    properties = (
+        "# Generated from phlo.yaml access_policies.\n"
+        "access-control.name=file\n"
+        "security.config-file=/etc/trino/access-control.json\n"
+    )
+    return {
+        ACCESS_CONTROL_PROPERTIES: properties,
+        ACCESS_CONTROL_JSON: json.dumps(document, indent=2) + "\n",
+    }
+
+
+def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
+    """Main Trino files from ``access_policies``; ``None`` removes a stale one.
+
+    Without the block only the stale files are removed, so a plain project keeps
+    the bundled files exactly.
+    """
+    access = parse_trino_policies(project_config)
+    if access is None:
+        return {ACCESS_CONTROL_PROPERTIES: None, ACCESS_CONTROL_JSON: None}
+    return dict(render_access_control(access))
+
+
+def preview_table_rules(project_config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Table rules for the preview server, where every identity is restricted."""
+    access = parse_trino_policies(project_config)
+    return [] if access is None else render_table_rules(access, everyone=True)
+
+
+def merge_table_rules(
+    rules: Mapping[str, Any], table_rules: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Return ``rules`` with ``table_rules`` ahead of any ``tables`` it already has.
+
+    Trino applies the first matching table rule, so ours go first. When the rules
+    had no ``tables`` section, an allow rule closes the list, as Trino otherwise
+    denies every table no rule matches.
+    """
+    if not table_rules:
+        return dict(rules)
+    existing = rules.get("tables")
+    tail = list(existing) if existing else [{"privileges": _PRIVILEGES}]
+    return {**rules, "tables": [*table_rules, *tail]}
+
+
+def generate_preview_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
+    """The table rules the preview server merges into its own access control."""
+    rules = preview_table_rules(project_config)
+    if not rules:
+        return {PREVIEW_TABLE_RULES: None}
+    closed = merge_table_rules({}, rules)["tables"]
+    return {PREVIEW_TABLE_RULES: json.dumps(closed, indent=2) + "\n"}
