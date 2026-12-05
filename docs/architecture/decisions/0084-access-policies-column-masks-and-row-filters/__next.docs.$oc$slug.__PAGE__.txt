@@ -1,0 +1,45 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2pqd-1pxncfzd.js"
+5:"/phlo/_next/static/chunks/2cu-fxev7s0p8.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/2tfk2iy47t3e0.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+21:"ViewportBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"MetadataBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0084-engine-agnostic-column-masks-and-row-filters-enforced-by-a-query-engine-capability","title":"ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0084-engine-agnostic-column-masks-and-row-filters-enforced-by-a-query-engine-capability","children":"ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-03). Builds on ADR 0076 (providers render service files from ",["$","code",null,{"children":"phlo.yaml"}],")."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Every query-engine user reads every column and row of every table, including\npersonal data. Phlo is a framework: hardening is opt-in, a plain ",["$","code",null,{"children":"phlo init"}],"\nlakehouse stays as it is, an explicit choice is warned about rather than\nrefused, and core must not name or import an engine; engines plug in through\ncapabilities. Trino's built-in file-based access control can mask columns\n(",["$","code",null,{"children":"mask"}],") and filter rows (",["$","code",null,{"children":"filter"}],") per user, but its rules file is easy to get\nwrong: Trino applies the first matching table rule only, denies any table no\nrule matches, and exposes raw column statistics through hidden metadata tables."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Engine-agnostic policy, one top-level key, off by default."}],"\n",["$","code",null,{"children":"access_policies"}]," in ",["$","code",null,{"children":"phlo.yaml"}]," lists tables with ",["$","code",null,{"children":"column_masks"}]," (column to\nSQL expression) and/or a ",["$","code",null,{"children":"row_filter"}]," (SQL predicate), scoped by ",["$","code",null,{"children":"users"}],"\n(restrict these) or ",["$","code",null,{"children":"except_users"}]," (restrict everyone else). Core\n(",["$","code",null,{"children":"phlo.security.access_policy"}],") validates the structure and names the key in\nerrors (",["$","code",null,{"children":"access_policies.0.table: ..."}],"); it knows no engine."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A new capability, ",["$","code",null,{"children":"access_policy_enforcer"}],"."]}]," An engine declares it with\n",["$","code",null,{"children":"get_access_policy_enforcers"}]," returning ",["$","code",null,{"children":"AccessPolicyEnforcerSpec"}],"; the\nprovider's ",["$","code",null,{"children":"validate(policies)"}]," checks what only the engine can (its SQL\ndialect). When the key is set, service-file planning looks the capability up\nand fails, with a message derived from that lookup, if nothing declares it.\n",["$","code",null,{"children":"phlo doctor --security"}]," reports ",["$","code",null,{"children":"data.access_policies"}],": ",["$","code",null,{"children":"info"}]," while unset,\n",["$","code",null,{"children":"warn"}]," when invalid or unenforceable."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo-trino"}]," implements it, for both servers."]}]," Using ADR 0076's\n",["$","code",null,{"children":"file_generator"}],", the main Trino gets ",["$","code",null,{"children":"trino/access-control.properties"}],"\n(","$L14",") and ","$L15",". Restricted\nusers get ","$L16"," only and no ","$L17"," metadata tables of the table; everyone\nelse keeps all privileges through a closing rule. Rules apply in every\ncatalog unless ","$L18"," is set, so branch catalogs are covered. Two entries\nthat could match one user on one table are rejected, since the second would\nnever apply."]}],"\n","$L19","\n","$L1a","\n"]}],"\n","$L1b","\n","$L1c"]}]}],["$L1d","$L1e"],"$L1f"]}],"p":"$@20","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0084-access-policies-column-masks-and-row-filters","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L22",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@26","v":null,"s":"$a"}},"u":"$@27","b":"Zd_Ab43Xs78xyE9G6XKZh"}
+28:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"access-control.name=file"}]
+15:["$","code",null,{"children":"trino/access-control.json"}]
+16:["$","code",null,{"children":"SELECT"}]
+17:["$","code",null,{"children":"$$"}]
+18:["$","code",null,{"children":"catalog"}]
+19:["$","li",null,{"children":[["$","strong",null,{"children":"The preview server gets the same masks."}]," The read-only ",["$","code",null,{"children":"trino-preview"}],"\nbehind Observatory's Query page and notebook SQL runs as service identities,\nnot as the person at the keyboard, so every identity there is restricted\nwhatever ",["$","code",null,{"children":"users"}]," says. Its entrypoint merges the generated table rules ahead\nof the rules phlo-api wrote; operator preview provisioning does the same."]}]
+1a:["$","li",null,{"children":[["$","strong",null,{"children":"Users only."}]," Phlo knows users. Groups need a group provider Phlo does not\nconfigure, so a group rule would silently never match and leave data\nreadable; Iceberg catalogs have no SQL roles."]}]
+1b:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Another engine adopts the feature by declaring the capability; no core change."}],"\n",["$","li",null,{"children":["Without authentication a user name is only a claim, so ",["$","code",null,{"children":"users"}]," is not a\nsecurity boundary until the engine authenticates; ",["$","code",null,{"children":"except_users"}]," fails closed\nfor names not listed. The reference says so."]}],"\n",["$","li",null,{"children":["A restricted user is read-only on that table. Pipelines write as\n",["$","code",null,{"children":"phlo-dagster"}]," and ",["$","code",null,{"children":"dagster"}],"; list them in ",["$","code",null,{"children":"except_users"}],"."]}],"\n",["$","li",null,{"children":"Policies do not cover access that bypasses the engine (object storage, Nessie)."}],"\n",["$","li",null,{"children":["Removing the key and running ",["$","code",null,{"children":"phlo services init"}]," deletes the generated files."]}],"\n"]}]
+1d:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1e:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1f:["$","$L28",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@29"}]}]
+27:true
+a:300
+29:null
+a:C
+8:"$undefined"
+26:"$undefined"
+20:"$undefined"
