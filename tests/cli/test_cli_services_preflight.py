@@ -139,3 +139,31 @@ def test_preflight_dev_environment_fails_env_check(
     payload = json.loads(result.output)["data"]
     env_check = next(c for c in payload["checks"] if c["id"] == "env.production")
     assert env_check["state"] == "failed"
+
+
+def test_prepare_observatory_start_omits_pgweb_and_superset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Observatory onboarding start is a service subset, not a csv-batch bug."""
+    from phlo.cli.commands.services.preflight import prepare_observatory_start
+
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.preflight.prepare_observatory_development",
+        lambda backend_name: ("sandbox", "http://127.0.0.1:3001", "http://127.0.0.1:4000"),
+    )
+    service, urls = prepare_observatory_start(
+        project={
+            "authentication": {"provider": "static", "static": {"dev_mode": True}},
+            "services": {"observatory": {"enabled": True}, "enabled": []},
+        },
+        opt_in=False,
+        native=False,
+        profile=(),
+        service=(),
+        detach=True,
+        backend_name=None,
+    )
+    assert urls is not None
+    assert "pgweb" not in service
+    assert "superset" not in service
+    assert service[:4] == ("observatory", "dagster", "dagster-daemon", "nessie")

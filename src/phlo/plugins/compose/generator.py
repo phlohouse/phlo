@@ -517,6 +517,11 @@ class ComposeGenerator:
                 config["environment"]["PHLO_DEV_MODE"] = "true"
             elif isinstance(config["environment"], list):
                 config["environment"].append("PHLO_DEV_MODE=true")
+        elif dev_mode and (service.build or {}).get("context") == "source":
+            # First-party images whose Dockerfile lives in the plugin package
+            # (Observatory) must build from this checkout, even when they are
+            # not Python `phlo_dev` mounts.
+            config.pop("image", None)
 
         # Remove empty volumes list
         if not config["volumes"]:

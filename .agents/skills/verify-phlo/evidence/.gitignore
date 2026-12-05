@@ -1,0 +1,3 @@
+# Live proof artifacts (may include host paths). Keep the directory.
+*
+!.gitignore
