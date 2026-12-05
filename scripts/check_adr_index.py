@@ -1,74 +1,115 @@
-"""Check that the ADR index lists every record with its recorded status."""
+"""Check the ADR records and render their index table for the docs site.
+
+The table is generated from the records, not committed: parallel pull requests
+that each add an ADR used to collide on the same last rows of a committed table
+and its sidebar list, which knocked them out of the merge queue. The committed
+index keeps only the prose; ``--write`` fills in the table when the docs are
+built.
+"""
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DECISIONS = ROOT / "docs/architecture/decisions"
 INDEX = DECISIONS / "index.md"
-ROW = re.compile(r"^\| \[(\d{4})\]\(([^)]+)\) \|.*\| ([^|]+) \|$", re.MULTILINE)
+RECORD = "[0-9][0-9][0-9][0-9]-*.md"
 STATUS = re.compile(r"\b(Accepted|Proposed|Rejected|Superseded|Deprecated)\b", re.IGNORECASE)
+TABLE_MARKER = "<!-- adr-table -->"
+
+
+def status_text(text: str) -> str | None:
+    inline = re.search(r"^- \*\*Status:\*\*\s*(.+)$", text, re.MULTILINE)
+    if inline:
+        return inline.group(1)
+    lines = text.splitlines()
+    try:
+        start = next(index for index, line in enumerate(lines) if line == "## Status") + 1
+    except StopIteration:
+        return None
+    status_lines = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        status_lines.append(line)
+    return " ".join(status_lines)
 
 
 def record_status(path: Path) -> str | None:
-    text = path.read_text()
-    inline = re.search(r"^- \*\*Status:\*\*\s*(.+)$", text, re.MULTILINE)
-    if inline:
-        match = STATUS.search(inline.group(1))
-    else:
-        lines = text.splitlines()
-        try:
-            start = next(index for index, line in enumerate(lines) if line == "## Status") + 1
-        except StopIteration:
-            return None
-        status_lines = []
-        for line in lines[start:]:
-            if line.startswith("## "):
-                break
-            status_lines.append(line)
-        match = STATUS.search(" ".join(status_lines))
+    text = status_text(path.read_text())
+    match = STATUS.search(text) if text else None
     return match.group(1).title() if match else None
 
 
-def main() -> int:
-    rows = {
-        number: (target, status.strip())
-        for number, target, status in ROW.findall(INDEX.read_text())
-    }
-    expected_files = {path.stem[:4]: path for path in DECISIONS.glob("[0-9][0-9][0-9][0-9]-*.md")}
-    failures: list[str] = []
-    for number in sorted(set(rows) | set(expected_files)):
-        if number not in rows:
-            failures.append(f"ADR {number} is missing from the index")
-            continue
-        if number not in expected_files:
-            failures.append(f"ADR {number} links to a missing record: {rows[number][0]}")
-            continue
-        target = rows[number][0]
-        linked_record = (INDEX.parent / unquote(urlsplit(target).path)).resolve()
-        expected_record = expected_files[number].resolve()
-        if linked_record != expected_record:
-            failures.append(
-                f"ADR {number} links to {target}, expected {expected_files[number].name}"
+def index_status(path: Path) -> str | None:
+    """The status as the index shows it, with historical and partial supersession noted."""
+    status = record_status(path)
+    text = status_text(path.read_text()) or ""
+    if status == "Accepted" and re.search(r"\bhistorical\b", text, re.IGNORECASE):
+        return "Accepted (historical)"
+    if status == "Accepted" and re.search(r"\bsuperseded\b", text, re.IGNORECASE):
+        return "Accepted, superseded in part"
+    return status
+
+
+def record_title(path: Path) -> str:
+    return next(
+        (line[2:].strip() for line in path.read_text().splitlines() if line.startswith("# ")),
+        path.stem,
+    )
+
+
+def records() -> list[Path]:
+    return sorted(DECISIONS.glob(RECORD))
+
+
+def failures() -> list[str]:
+    problems: list[str] = []
+    by_number: dict[str, list[str]] = {}
+    for path in records():
+        by_number.setdefault(path.stem[:4], []).append(path.name)
+        if record_status(path) is None:
+            problems.append(f"ADR {path.stem[:4]} has no recognised status")
+    for number, names in sorted(by_number.items()):
+        if len(names) > 1:
+            problems.append(
+                f"ADR number {number} is used by {', '.join(names)}; renumber the newer record"
             )
-            continue
-        actual = record_status(expected_files[number])
-        indexed = STATUS.search(rows[number][1])
-        if actual is None:
-            failures.append(f"ADR {number} has no recognised status")
-        elif indexed is None or indexed.group(1).title() != actual:
-            failures.append(
-                f"ADR {number} status mismatch: record={actual}, index={indexed.group(1).title() if indexed else rows[number][1]}"
-            )
-    if failures:
-        print("ADR index mismatches:", file=sys.stderr)
-        print("\n".join(failures), file=sys.stderr)
+    if TABLE_MARKER not in INDEX.read_text():
+        problems.append(f"{INDEX.name} has no {TABLE_MARKER} line for the generated table")
+    return problems
+
+
+def table() -> str:
+    rows = [
+        f"| [{path.stem[:4]}]({path.name}) | {record_title(path)} | {index_status(path)} |"
+        for path in records()
+    ]
+    return "\n".join(["| ADR | Title | Status |", "| --- | --- | --- |", *rows])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="replace the table marker in the index with the generated table (docs build only)",
+    )
+    args = parser.parse_args(argv)
+    problems = failures()
+    if problems:
+        print("ADR record problems:", file=sys.stderr)
+        print("\n".join(problems), file=sys.stderr)
         return 1
-    print("ADR index records and statuses match.")
+    if args.write:
+        INDEX.write_text(INDEX.read_text().replace(TABLE_MARKER, table()))
+        print(f"Wrote the ADR table for {len(records())} records to {INDEX}.")
+        return 0
+    print(f"ADR records have unique numbers and recognised statuses ({len(records())} records).")
     return 0
 
 

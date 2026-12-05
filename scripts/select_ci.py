@@ -18,9 +18,13 @@ PYTHON_VERSIONS = ("3.12",)
 
 
 def inert_doc(path: str) -> bool:
-    """Only known documentation formats can omit executable lanes."""
+    """Only known documentation formats can omit executable lanes.
+
+    Release notes under ``changes/`` are documentation too: a note-only change
+    runs the docs lane, whose checks include the note format.
+    """
     return Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and (
-        path.startswith("docs/") or "/" not in path
+        path.startswith(("docs/", "changes/")) or "/" not in path
     )
 
 
