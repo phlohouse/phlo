@@ -17,6 +17,8 @@ from psycopg2.extensions import cursor
 
 from phlo.metadata_schema.ledger import ensure_current
 from phlo.operations.journal import (
+    RATE_BUCKET_CAP,
+    OperationExclusionConflict,
     OperationJournalEntry,
     OperationJournalState,
     claims_conflict,
@@ -28,7 +30,7 @@ from phlo.operations.journal import (
 from phlo.plugins.observatory_settings import StorageUnavailableError
 from phlo_postgres.metadata_schema import OPERATION_CONTROLS
 
-RATE_BUCKET_CAP = 4096
+__all__ = ["RATE_BUCKET_CAP", "OperationExclusionConflict", "PostgresOperationControls"]
 
 
 class PostgresOperationControls:
@@ -363,7 +365,3 @@ class PostgresOperationControls:
         finally:
             if conn is not None:
                 conn.close()
-
-
-class OperationExclusionConflict(RuntimeError):
-    """Another instance holds the compound-action advisory lock."""

@@ -60,6 +60,7 @@ from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 import phlo.telemetry as phlo_observe
+from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.catalog import create_namespace, get_catalog
 from phlo_iceberg.schema_alignment import (
     SchemaPolicy,
@@ -117,7 +118,7 @@ def _iceberg_commit_scope(
     ``snapshot_id_before`` is captured by the caller; ``snapshot_id_after`` is
     filled in by ``_finish_iceberg_commit`` once the commit lands.
     """
-    with phlo_observe.iceberg_commit(
+    with iceberg_telemetry.iceberg_commit(
         table=table_name,
         branch=ref,
         operation=operation,

@@ -220,7 +220,7 @@ def test_resource_ref_metrics_and_evidence_follow_publication(
         assert kwargs["snapshot_id_before"] == str(snapshot_before)
         yield scope
 
-    monkeypatch.setattr("phlo_iceberg.tables.phlo_observe.iceberg_commit", observation)
+    monkeypatch.setattr("phlo_iceberg.tables.iceberg_telemetry.iceberg_commit", observation)
     snapshot_before = _snapshot(local_catalog)
     resource = IcebergResource(ref="unused")
     kwargs = dict(table_name=TABLE, data_path=str(batch), unique_key="id", override_ref="dev")

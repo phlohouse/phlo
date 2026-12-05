@@ -35,6 +35,8 @@ from typing import Any
 
 from phlo.plugins import PluginMetadata, QualityCheckPlugin
 
+from phlo_core.quality._backend import create_check
+
 
 class FreshnessCheckPlugin(QualityCheckPlugin[Any]):
     """Create freshness checks that validate whether data is within an acceptable
@@ -128,9 +130,8 @@ class FreshnessCheckPlugin(QualityCheckPlugin[Any]):
         if reference_time is not None and not isinstance(reference_time, datetime):
             raise TypeError("reference_time must be a datetime or None")
 
-        from phlo_pandera.checks import FreshnessCheck
-
-        return FreshnessCheck(
+        return create_check(
+            "freshness",
             timestamp_column=timestamp_column,
             max_age_hours=max_age_hours,
             reference_time=reference_time,

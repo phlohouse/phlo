@@ -26,6 +26,8 @@ from phlo.capabilities.registry import (
     iter_provider_capabilities,
     register_capability,
 )
+from phlo.capabilities.resolver import ResolutionResult, resolve_capability
+from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery.registry import get_global_registry
@@ -101,3 +103,26 @@ def _register_capabilities_for_plugin_type(registry: Any, plugin_type: str) -> i
                 exc_info=not missing_optional_config,
             )
     return provider_count
+
+
+def require_capability(
+    family: str,
+    name: str | None = None,
+    *,
+    needed_for: str,
+    install_hint: str,
+) -> ResolutionResult:
+    """Resolve a capability provider, discovering plugins once if none is registered.
+
+    Fails closed with guidance when no provider exists, so a feature that needs
+    a capability never silently falls back to a specific plugin.
+    """
+    resolved = resolve_capability(family, name)
+    if resolved is None:
+        discover_capabilities()
+        resolved = resolve_capability(family, name)
+    if resolved is None:
+        raise PhloConfigError(
+            message=f"{needed_for} needs a {family!r} capability provider; {install_hint}"
+        )
+    return resolved

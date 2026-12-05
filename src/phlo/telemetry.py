@@ -939,137 +939,20 @@ def emit_asset_check(context: Any, *, check_name: str, passed: bool, **kwargs: A
         return
 
 
-# -- DLT integration ------------------------------------------------------------
+# -- Plugin integrations -------------------------------------------------------
 
 
-def dlt_pipeline_scope(pipeline: Any) -> Any:
-    """Bind a dlt pipeline identity for contained events."""
+def null_scope() -> Any:
+    """Return the no-op operation scope used when telemetry is not live."""
+    return _null_scope()
+
+
+def integration_helper(module_name: str, attr: str) -> Any | None:
+    """Return a ``phlo_observe`` integration helper, or None when telemetry is not live.
+
+    Engine and tool plugins (dlt, dbt, Trino, ...) own their telemetry helpers;
+    core only offers the fail-open lookup so no plugin is named here.
+    """
     if _sdk_module() is None or not _ensure_configured():
-        return contextlib.nullcontext()
-    scope = _import_optional("phlo_observe.integrations.dlt", "dlt_pipeline_scope")
-    if scope is None:
-        return contextlib.nullcontext()
-    try:
-        return scope(pipeline)
-    except Exception:  # noqa: BLE001
-        return contextlib.nullcontext()
-
-
-def dlt_pipeline_run(pipeline: Any, **kwargs: Any) -> Any:
-    """Wrap nested DLT staging without creating a second observer run."""
-    pipeline_name = getattr(pipeline, "pipeline_name", None)
-    attributes = {
-        "pipeline_name": pipeline_name,
-        "destination": getattr(pipeline, "destination_name", None),
-        "dataset_name": getattr(pipeline, "dataset_name", None),
-        **(kwargs.get("attributes") or {}),
-    }
-    return observe(
-        "ingestion.stage",
-        category="pipeline",
-        attributes={key: value for key, value in attributes.items() if value is not None},
-        correlation={"pipeline": pipeline_name} if pipeline_name is not None else {},
-        producer="dlt",
-    )
-
-
-def dlt_load_info_attributes(load_info: Any) -> dict[str, Any]:
-    """Extract canonical attributes from a dlt ``LoadInfo``."""
-    if _sdk_module() is None or not _ensure_configured():
-        return {}
-    extract = _import_optional("phlo_observe.integrations.dlt", "load_info_attributes")
-    if extract is None:
-        return {}
-    try:
-        return extract(load_info)
-    except Exception:  # noqa: BLE001
-        return {}
-
-
-# -- dbt integration ------------------------------------------------------------
-
-
-def emit_dbt_run_results(path_or_dict: Any) -> int:
-    """Emit dbt results, keeping nested invocations in the ambient Phlo run."""
-    if _sdk_module() is None or not _ensure_configured():
-        return 0
-    emit_results = _import_optional("phlo_observe.integrations.dbt", "emit_run_results")
-    if emit_results is None:
-        return 0
-    try:
-        if ambient_run_id() is not None:
-            normalize = _import_optional("phlo_observe.integrations.dbt", "run_results_events")
-            if normalize is None:
-                return 0
-            payloads = normalize(path_or_dict)
-            for payload in payloads:
-                correlation = dict(payload.get("correlation") or {})
-                correlation.pop("run_id", None)
-                entities = dict(payload.get("entities") or {})
-                entities["run"] = run_entity_id()
-                emit(
-                    "transform.invocation"
-                    if payload["event"] == "dbt.invocation"
-                    else payload["event"],
-                    category=payload.get("category"),
-                    severity=payload.get("severity"),
-                    outcome=payload.get("outcome"),
-                    duration_ms=payload.get("duration_ms"),
-                    attributes=payload.get("attributes"),
-                    correlation=correlation,
-                    entities=entities,
-                    producer="dbt",
-                )
-            return len(payloads)
-        return emit_results(path_or_dict)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("phlo_observe_dbt_results_failed", error=str(exc))
-        return 0
-
-
-# -- WAP integration ------------------------------------------------------------
-
-
-def wap_branch_create(*, branch: str, base_branch: str | None = None, **kwargs: Any) -> Any:
-    """Emit ``wap.branch.create`` around branch creation."""
-    if _sdk_module() is None or not _ensure_configured():
-        return _null_scope()
-    helper = _import_optional("phlo_observe.integrations.wap", "wap_branch_create")
-    if helper is None:
-        return _null_scope()
-    try:
-        return helper(branch=branch, base_branch=base_branch, **kwargs)
-    except Exception:  # noqa: BLE001
-        return _null_scope()
-
-
-# -- Iceberg/Nessie integration -------------------------------------------------
-
-
-def iceberg_commit(*, table: str, **kwargs: Any) -> Any:
-    """Emit ``iceberg.commit`` around a table operation."""
-    if _sdk_module() is None or not _ensure_configured():
-        return _null_scope()
-    helper = _import_optional("phlo_observe.integrations.iceberg", "iceberg_commit")
-    if helper is None:
-        return _null_scope()
-    try:
-        return helper(table=table, **kwargs)
-    except Exception:  # noqa: BLE001
-        return _null_scope()
-
-
-# -- Trino integration ----------------------------------------------------------
-
-
-def trino_query(**kwargs: Any) -> Any:
-    """Wrap a Trino query; emits ``trino.query`` on exit."""
-    if _sdk_module() is None or not _ensure_configured():
-        return _null_scope()
-    helper = _import_optional("phlo_observe.integrations.trino", "trino_query")
-    if helper is None:
-        return _null_scope()
-    try:
-        return helper(**kwargs)
-    except Exception:  # noqa: BLE001
-        return _null_scope()
+        return None
+    return _import_optional(module_name, attr)

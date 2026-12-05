@@ -2314,19 +2314,18 @@ version = "0.2.2"
 source = { editable = "../../../packages/phlo-observe-plugin" }
 dependencies = [
     { name = "phlo" },
-    { name = "phlo-dagster" },
     { name = "phlo-observe" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "../../../" },
-    { name = "phlo-dagster", editable = "../../../packages/phlo-dagster" },
+    { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-observe", specifier = ">=0.2.3,<0.3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dagster", "dev"]
 
 [[package]]
 name = "phlo-observe-query"

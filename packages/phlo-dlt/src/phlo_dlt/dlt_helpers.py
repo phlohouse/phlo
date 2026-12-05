@@ -55,6 +55,7 @@ from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
+from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.registry import TableConfig
 from phlo_dlt.schema_change import contract_violation
 
@@ -541,8 +542,8 @@ def stage_to_parquet(
 
     # DLT staging is nested work in the enclosing Dagster run. Keep the load
     # identity as an invocation rather than creating a second observer run.
-    with phlo_observe.dlt_pipeline_scope(pipeline):
-        with phlo_observe.dlt_pipeline_run(pipeline) as dlt_run:
+    with dlt_telemetry.dlt_pipeline_scope(pipeline):
+        with dlt_telemetry.dlt_pipeline_run(pipeline) as dlt_run:
             phlo_observe.bind_run_entity(dlt_run)
             dlt_run.set_correlation(
                 invocation_id=f"{getattr(pipeline, 'pipeline_name', 'dlt')}-{ulid.ULID()}"
@@ -572,7 +573,7 @@ def stage_to_parquet(
                         break
             if load_id is not None:
                 dlt_run.set_correlation(invocation_id=str(load_id))
-            dlt_run.set(**phlo_observe.dlt_load_info_attributes(load_info))
+            dlt_run.set(**dlt_telemetry.dlt_load_info_attributes(load_info))
 
             # Load-outcome validation lives inside the scope so the stage event
             # records the failure it causes.

@@ -19,8 +19,7 @@ from typing import Any
 
 import phlo.telemetry as phlo_observe
 from phlo.logging import get_logger
-from phlo.plugins.base import PluginMetadata
-from phlo_dagster.dagster_ext import DagsterExtensionPlugin
+from phlo.plugins.base import OrchestratorExtensionPlugin, PluginMetadata
 
 logger = get_logger(__name__)
 
@@ -126,7 +125,7 @@ def _emit_pipeline_run(context: Any, dagster_status: Any) -> None:
         logger.debug("observe_run_status_emit_failed", exc_info=True)
 
 
-class ObserveDagsterExtension(DagsterExtensionPlugin):
+class ObserveDagsterExtension(OrchestratorExtensionPlugin):
     """Contribute run-status sensors that close observer runs terminally."""
 
     @property

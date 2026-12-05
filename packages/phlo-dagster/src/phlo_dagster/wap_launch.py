@@ -34,6 +34,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.wap_evidence import WapEvidence
 import phlo.telemetry as phlo_observe
+from phlo_dagster import telemetry as dagster_telemetry
 from phlo_dagster.operations import MaterializationNotSubmitted, launch_materialize
 from phlo_dagster.wap_context import (
     WAP_BINDING_TAG,
@@ -675,7 +676,9 @@ def prepare_wap_launch(*, logical_run_id: str, environment: str | None = None) -
         raise PhloConfigError(
             message="Configured WAP target ref is missing or unavailable; no fallback"
         )
-    with phlo_observe.wap_branch_create(branch=branch, base_branch=context.target_ref) as branch_op:
+    with dagster_telemetry.wap_branch_create(
+        branch=branch, base_branch=context.target_ref
+    ) as branch_op:
         if catalog.create_branch(branch, from_ref=context.target_ref) is None:
             raise PhloConfigError(
                 message=f"Could not create WAP branch {branch!r} from {context.target_ref!r}.",
