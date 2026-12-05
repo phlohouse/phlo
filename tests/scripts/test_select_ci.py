@@ -13,7 +13,7 @@ select = select_ci.select
 
 
 def test_docs_only_skips_package_groups() -> None:
-    selection = select({"docs/getting-started.md", "README.md"})
+    selection = select({"docs/getting-started.md", "README.md", "changes/opt-in-retention.md"})
     assert selection == {
         "groups": [],
         "python": False,

@@ -12,6 +12,7 @@ CHECK_CMD := scripts/run-parallel \
 	"example locks" "$(MAKE) check-example-locks" \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
 	"ADR index" "python3 scripts/check_adr_index.py" \
+	"release notes" "python3 scripts/release_changes_transformer.py --check" \
 	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
 	"py lint" "uv run --locked ruff check ." \
 	"py complexity" "uv run --locked ruff check --config pyproject.toml --select C901 ." \
@@ -175,8 +176,11 @@ docs-reference-generate:
 docs-reference-check:
 	uv run --locked python scripts/generate_reference_docs.py --check
 
+# The ADR table is rendered into the index for the site only, then restored.
 docs-generate:
-	uv run --locked pymdx generate src/phlo --docs docs --output $(PYMDX_DOCS_DIR)
+	python3 scripts/check_adr_index.py --write
+	uv run --locked pymdx generate src/phlo --docs docs --output $(PYMDX_DOCS_DIR); \
+		status=$$?; git checkout -- docs/architecture/decisions/index.md; exit $$status
 
 docs-dev: docs-generate
 	uv run --locked pymdx dev $(PYMDX_DOCS_DIR) --port $(PYMDX_DOCS_PORT)

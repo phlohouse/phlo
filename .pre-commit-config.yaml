@@ -72,6 +72,12 @@ repos:
         entry: python3 scripts/check_file_headers.py
         language: system
         types_or: [python, ts, tsx, javascript, sql, shell]
+      - id: release-notes
+        name: release notes are per-change files under changes/
+        entry: python3 scripts/release_changes_transformer.py --check
+        language: system
+        pass_filenames: false
+        files: ^(CHANGELOG\.md|changes/|scripts/release_changes_transformer\.py)
       - id: generated-reference-docs
         name: generated reference docs
         entry: uv run --locked python scripts/generate_reference_docs.py --check

@@ -111,6 +111,14 @@ Reference suites for each pattern: `tests/observability/test_run_reconciliation.
 `packages/phlo-dagster/tests/test_oidc_identity.py`,
 `packages/phlo-postgres/tests/test_postgres_cli.py`.
 
+## Release notes and ADRs
+
+Write a pull request's release note as a new file under [`changes/`](changes/README.md),
+not in `CHANGELOG.md`. Add an ADR as a new `docs/architecture/decisions/NNNN-*.md`
+record with the next free number; the ADR index table is generated from the
+records. Neither needs an edit to a shared file, so parallel pull requests do
+not conflict on them and drop out of the merge queue.
+
 ## Complexity
 
 Keep new Python and Observatory TypeScript functions at cyclomatic complexity
