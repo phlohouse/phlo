@@ -623,6 +623,7 @@ class TrinoResource:
         retention_hours: int,
         retain_last: int,
         operation_id: str | None = None,
+        allow_below_safe_floor: bool = False,
     ) -> dict[str, object]:
         """Submit guarded, non-atomic Iceberg snapshot expiry through Trino.
 
@@ -679,11 +680,10 @@ class TrinoResource:
             operation_id=operation_id,
         )
         # Trino's Iceberg connector refuses a threshold under its own minimum
-        # (7d by default). The caller has already decided the window (an
-        # explicit retention choice is warned about, not refused), so lower
-        # the connector minimum for this statement only.
+        # (7d by default). Only a window the user chose explicitly (passed
+        # with allow_below_safe_floor) lowers it, for this statement only.
         session_properties = None
-        if retention_hours < SAFE_MIN_RETENTION_HOURS:
+        if allow_below_safe_floor and retention_hours < SAFE_MIN_RETENTION_HOURS:
             session_properties = {
                 f"{self._resolved_catalog()}.expire_snapshots_min_retention": f"{retention_hours}h"
             }

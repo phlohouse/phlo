@@ -118,6 +118,7 @@ def test_snapshot_expiry_below_the_connector_minimum_lowers_it_for_that_statemen
         expected_revision=41,
         retention_hours=24,
         retain_last=1,
+        allow_below_safe_floor=True,
     )
 
     expected = {"iceberg.expire_snapshots_min_retention": "24h"}
@@ -183,3 +184,18 @@ def test_provider_exposes_explicit_maintenance_executor_capability() -> None:
     assert len(specs) == 1
     assert specs[0].name == "trino"
     assert specs[0].provider.for_ref("dev").ref == "dev"
+
+
+def test_snapshot_expiry_below_the_minimum_without_opt_in_keeps_the_connector_minimum() -> None:
+    resource, execute = _resource(ref="main")
+
+    result = resource.expire_snapshots_table(
+        table_name="raw.events",
+        ref="main",
+        expected_revision=41,
+        retention_hours=24,
+        retain_last=1,
+    )
+
+    assert result["session_properties"] == {}
+    assert execute.call_args_list[1].kwargs["session_properties"] is None

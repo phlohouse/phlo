@@ -815,3 +815,56 @@ def test_legacy_snapshot_helper_cannot_bypass_plan_first() -> None:
 
     with pytest.raises(ValueError, match="plan-first"):
         expire_snapshots("raw.events")
+
+
+def test_an_explicit_window_below_the_floor_tells_the_executor_it_was_allowed(
+    monkeypatch,
+) -> None:
+    resource = IcebergResource(ref="main")
+
+    def short(plan: dict[str, Any]) -> dict[str, Any]:
+        plan.update({"retention_hours": 24, "retention_threshold": "1d"})
+        plan["plan_token"] = _maintenance_plan_token(
+            {k: v for k, v in plan.items() if k != "plan_token"}
+        )
+        return plan
+
+    before = short(_plan(candidates=[39]))
+    after = short(_plan())
+    after.update({"before_snapshot_id": 42, "snapshot_count": 7})
+    plans = iter([before, dict(before), after])
+    monkeypatch.setattr(resource, "_retention_metadata", lambda **_: (next(plans), object()))
+    executor = _FakeSnapshotExpiryExecutor({"preflight": {"snapshot_id": 41}})
+    common: dict[str, Any] = {
+        "table_name": "raw.events",
+        "catalog": "iceberg",
+        "retention_hours": 24,
+        "retain_last": 5,
+        "allow_below_safe_floor": True,
+    }
+
+    planned = resource.expire_snapshots(dry_run=True, **common)
+    resource.expire_snapshots(
+        dry_run=False,
+        expected_snapshot_id=41,
+        confirmation_token=planned["plan_token"],
+        max_affected_objects=10,
+        max_affected_bytes=1000,
+        executor=executor,
+        **common,
+    )
+
+    assert executor.calls[0]["retention_hours"] == 24
+    assert executor.calls[0]["allow_below_safe_floor"] is True
+
+
+def test_an_explicit_window_never_lowers_a_stricter_caller_minimum() -> None:
+    result = IcebergResource().expire_snapshots(
+        table_name="raw.events",
+        retention_hours=24,
+        minimum_retention_hours=SAFE_MIN_RETENTION_HOURS * 2,
+        allow_below_safe_floor=True,
+        dry_run=True,
+    )
+
+    assert result["failure"]["code"] == "retention_floor_violation"

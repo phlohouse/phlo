@@ -832,12 +832,16 @@ class MaintenanceExecutor(Protocol):
         retention_hours: int,
         retain_last: int,
         operation_id: str | None = None,
+        allow_below_safe_floor: bool = False,
     ) -> Any:
         """Expire snapshots through the provider's selected reference.
 
         The executor must preflight the supplied revision before submitting its
         provider-specific statement. This is an optimistic, non-atomic guard;
         it does not bind an exact deletion set or serialize other references.
+        ``allow_below_safe_floor`` is passed only for a window under the safe
+        floor that the user chose explicitly; without it the executor keeps
+        its engine's own minimum.
         """
         ...
 
