@@ -865,7 +865,7 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 # gets the notebooks extra. The generated API runs one uvicorn process, which
 # kernels require. Values set in phlo.yaml `env:` still win.
 # The providers the API needs for the default stack; matches phlo-api's service.yaml.
-DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,trino"
+DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 
 _NOTEBOOK_SWITCHES = (
     "PHLO_NOTEBOOK_KERNELS",

@@ -4029,6 +4029,9 @@ iceberg = [
 lineage = [
     { name = "phlo-lineage" },
 ]
+nessie = [
+    { name = "phlo-nessie" },
+]
 notebook-host = [
     { name = "duckdb" },
     { name = "ipykernel" },
@@ -4063,6 +4066,7 @@ requires-dist = [
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "packages/phlo-dlt" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "packages/phlo-iceberg" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "packages/phlo-lineage" },
+    { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "packages/phlo-nessie" },
     { name = "phlo-pandera", editable = "packages/phlo-pandera" },
     { name = "phlo-postgres", editable = "packages/phlo-postgres" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "packages/phlo-transform" },
@@ -4076,7 +4080,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["dagster", "dev", "dlt", "iceberg", "lineage", "notebooks", "notebook-host", "transform", "trino"]
+provides-extras = ["dagster", "dev", "dlt", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"

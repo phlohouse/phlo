@@ -163,7 +163,7 @@ def prepare(config: golden.RunConfig, binary: Path, digest: str) -> tuple[str, s
     document["environments"]["sandbox"]["compose_project"] = config.project_name
     document["env"].update(
         {
-            "PHLO_API_EXTRAS": "dagster,iceberg,dlt,trino,transform",
+            "PHLO_API_EXTRAS": "dagster,iceberg,dlt,nessie,trino,transform",
             "PHLO_API_VERSION": versions["phlo-api"],
             "PHLO_DAGSTER_VERSION": versions["phlo-dagster"],
             "PHLO_DBT_VERSION": versions["phlo-dbt"],

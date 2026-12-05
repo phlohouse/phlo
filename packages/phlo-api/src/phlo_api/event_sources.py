@@ -8,6 +8,7 @@ contracts in :mod:`phlo.capabilities.events`.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import RefHealthSource, RunEventSource, get_capability_registry
@@ -22,7 +23,7 @@ class DeclaredSource:
 
     name: str
     service_id: str
-    provider: object
+    provider: Any
 
 
 def declared_sources() -> list[DeclaredSource]:

@@ -186,7 +186,7 @@ The base API image does not install every provider. To retain and load reviewed
 CSV files and use native SQL drafts, build with explicit provider extras:
 
 ```bash
-export PHLO_API_EXTRAS=dagster,iceberg,dlt,trino,transform
+export PHLO_API_EXTRAS=dagster,iceberg,dlt,nessie,trino,transform
 phlo services init
 phlo services start --build
 ```
