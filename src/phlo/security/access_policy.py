@@ -1,0 +1,183 @@
+"""Engine-agnostic data access policies: column masks and row filters.
+
+``phlo.yaml`` declares them under the top-level ``access_policies`` key, per
+table, scoped to users. Nothing here names a query engine. Whichever installed
+component declares the ``access_policy_enforcer`` capability turns the policies
+into its own configuration; when none is installed, a configured policy is an
+error derived from that capability lookup, never silently ignored.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+KEY = "access_policies"
+CAPABILITY = "access_policy_enforcer"
+
+_USER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]*")
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _identifier(value: str, what: str) -> str:
+    if not _IDENTIFIER.fullmatch(value):
+        raise ValueError(
+            f"{value!r} is not a plain {what}; use letters, digits and underscores, "
+            "starting with a letter or underscore"
+        )
+    return value
+
+
+class TableAccessPolicy(BaseModel):
+    """Masks and a row filter for one table, and who they apply to."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    table: str = Field(description="schema.table the policy protects.")
+    catalog: str | None = Field(
+        default=None,
+        description="Engine catalog; unset covers every catalog the table is reachable in.",
+    )
+    users: list[str] | None = Field(
+        default=None, min_length=1, description="Users the masks and filter apply to."
+    )
+    except_users: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        description="Everyone except these users gets the masks and filter.",
+    )
+    column_masks: dict[str, str] = Field(
+        default_factory=dict, description="Column name to the SQL expression shown instead."
+    )
+    row_filter: str | None = Field(
+        default=None, description="SQL predicate; restricted users only see matching rows."
+    )
+
+    @field_validator("table")
+    @classmethod
+    def _table(cls, value: str) -> str:
+        parts = value.split(".")
+        if len(parts) != 2:
+            raise ValueError(f"{value!r} must be schema.table (use catalog: for the catalog)")
+        for part in parts:
+            _identifier(part, "schema or table name")
+        return value
+
+    @field_validator("catalog")
+    @classmethod
+    def _catalog(cls, value: str | None) -> str | None:
+        return None if value is None else _identifier(value, "catalog name")
+
+    @field_validator("users", "except_users")
+    @classmethod
+    def _plain_users(cls, value: list[str] | None) -> list[str] | None:
+        for user in value or []:
+            if not isinstance(user, str) or not _USER.fullmatch(user):
+                raise ValueError(f"{user!r} is not a plain user name")
+        return value
+
+    @field_validator("column_masks")
+    @classmethod
+    def _masks(cls, value: dict[str, str]) -> dict[str, str]:
+        for column, expression in value.items():
+            _identifier(column, "column name")
+            if not expression.strip():
+                raise ValueError(f"the mask for {column} must not be empty")
+        return value
+
+    @field_validator("row_filter")
+    @classmethod
+    def _filter(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("row_filter must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def _complete(self) -> TableAccessPolicy:
+        if (self.users is None) == (self.except_users is None):
+            raise ValueError("set exactly one of users (restrict these) or except_users")
+        if not self.column_masks and self.row_filter is None:
+            raise ValueError("set column_masks and/or row_filter")
+        return self
+
+    @property
+    def schema_name(self) -> str:
+        return self.table.split(".")[0]
+
+    @property
+    def table_name(self) -> str:
+        return self.table.split(".")[1]
+
+
+class AccessPolicies(BaseModel):
+    """The validated ``access_policies`` list."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    tables: list[TableAccessPolicy] = Field(min_length=1)
+
+    def check_overlaps(self) -> None:
+        """Reject entries for one table that could match the same user.
+
+        Engines apply the first matching rule only, so a user matched by two
+        entries would silently skip the second one's mask.
+        """
+        for index, entry in enumerate(self.tables):
+            for earlier_index, earlier in enumerate(self.tables[:index]):
+                if entry.table != earlier.table:
+                    continue
+                if entry.catalog not in (None, earlier.catalog) and earlier.catalog is not None:
+                    continue
+                if entry.except_users is not None or earlier.except_users is not None:
+                    raise ValueError(
+                        f"{index}: {entry.table} is already covered by entry {earlier_index}; "
+                        "an except_users entry cannot share a table with another entry"
+                    )
+                shared = sorted(set(entry.users or []) & set(earlier.users or []))
+                if shared:
+                    raise ValueError(
+                        f"{index}: user {shared[0]!r} is already restricted on "
+                        f"{entry.table} by entry {earlier_index}; combine the entries"
+                    )
+
+
+def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
+    """Return the validated policies, ``None`` when ``phlo.yaml`` has none.
+
+    Raises ``ValueError`` naming the offending ``access_policies`` key.
+    """
+    raw = project_config.get(KEY)
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not raw:
+        raise ValueError(
+            f"{KEY}: must be a list of tables, for example "
+            "[{table: sales.customers, users: [analyst], column_masks: {email: \"'***'\"}}]"
+        )
+    try:
+        policies = AccessPolicies.model_validate({"tables": raw})
+        policies.check_overlaps()
+    except ValidationError as exc:
+        details = "; ".join(
+            f"{KEY}.{'.'.join(str(part) for part in error['loc'][1:])}: "
+            f"{error['msg'].removeprefix('Value error, ')}"
+            for error in exc.errors()
+        )
+        raise ValueError(details) from None
+    except ValueError as exc:
+        raise ValueError(f"{KEY}.{exc}") from None
+    return policies
+
+
+class AccessPolicyEnforcer(Protocol):
+    """Provider-owned enforcement of access policies by one engine.
+
+    ``validate`` checks what only the engine can (such as its SQL dialect) and
+    raises ``ValueError`` naming the ``access_policies`` key. The engine renders
+    the policies into its own configuration through its service-file hook.
+    """
+
+    def validate(self, policies: AccessPolicies) -> None: ...

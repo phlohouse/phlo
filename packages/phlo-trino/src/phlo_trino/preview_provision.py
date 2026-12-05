@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets, load_project_config
+from phlo_trino.access_control import merge_table_rules, preview_table_rules
 from phlo_trino.guardrails import render_preview_template
 
 
@@ -160,6 +161,8 @@ def _write_bundle(
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],
     }
+    # Masks and row filters from trino.access_control apply to every identity here.
+    access = merge_table_rules(access, preview_table_rules(load_project_config(root)))
     write("trino/preview/access-control.json", json.dumps(access, indent=2))
     # All authenticated users on this dedicated server share the bounded group.
     groups = json.loads((package / "preview/resource-groups.json").read_text(encoding="utf-8"))
