@@ -39,18 +39,15 @@ from pandera.pandas import DataFrameModel, Field
 
 from phlo.logging import get_logger
 
-try:
-    from phlo_pandera.schemas.base import PhloSchema
-except Exception:  # noqa: BLE001 - optional dependency
 
-    class PhloSchema(DataFrameModel):  # type: ignore[no-redef]
-        """Fallback schema base with PhloSchema defaults when phlo-pandera is unavailable."""
+class PhloSchema(DataFrameModel):
+    """Schema base with Phlo defaults: extra columns allowed and values coerced."""
 
-        class Config:
-            """Pandera configuration for fallback schema."""
+    class Config:
+        """Pandera configuration shared by generated dbt schemas."""
 
-            strict = False
-            coerce = True
+        strict = False
+        coerce = True
 
 
 logger = get_logger(__name__)

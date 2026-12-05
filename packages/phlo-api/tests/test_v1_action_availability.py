@@ -1,9 +1,9 @@
 """Operation availability reflects manifest policy and local gates, never grants mutations."""
 
 import json
-import sys
 
 import pytest
+from phlo.exceptions import PhloConfigError
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -72,6 +72,10 @@ def test_availability_distinguishes_read_query_and_write_policy(
     assert actions["v1_job_launch"]["allowed"] is False
     assert all(item["reason"] for item in actions.values() if not item["allowed"])
     assert "test-secret" not in response.text
+
+
+def _no_orchestrator_launcher(*_args, **_kwargs):
+    raise PhloConfigError("no orchestrator_launcher provider; install phlo-api[dagster]")
 
 
 def test_availability_rechecks_configuration_and_never_overrides_mutation_policy(
@@ -189,7 +193,10 @@ def test_native_and_csv_preflights_require_exact_preview_binding_and_candidate_r
         assert actions["v1_csv_upload_reclaim"]["allowed"] is True
         assert actions["v1_csv_candidate_reconcile"]["allowed"] is True
     with monkeypatch.context() as missing_dagster:
-        missing_dagster.setitem(sys.modules, "phlo_dagster", None)
+        missing_dagster.setattr(
+            "phlo_api.observatory_api.dagster.require_capability",
+            _no_orchestrator_launcher,
+        )
         actions = client.get(path).json()["actions"]
         assert actions["v1_csv_candidate_load"]["allowed"] is False
         assert "phlo-api[dagster]" in actions["v1_csv_candidate_load"]["reason"]

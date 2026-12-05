@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import phlo.telemetry as phlo_observe
+from phlo_trino import telemetry as trino_telemetry
 from phlo_trino.resource import _ObservedCursor
 
 
@@ -92,7 +93,7 @@ def test_execute_emits_trino_query_with_run_entity(monkeypatch) -> None:
         scope_kwargs.append(kwargs)
         return _RecordingScope(sink)
 
-    monkeypatch.setattr(phlo_observe, "trino_query", _trino_query)
+    monkeypatch.setattr(trino_telemetry, "trino_query", _trino_query)
     monkeypatch.setattr(phlo_observe, "bind_run_entity", bound.append)
 
     inner = MagicMock()
@@ -123,7 +124,7 @@ def test_execute_returns_proxy_so_chained_calls_stay_observed(monkeypatch) -> No
     """``execute()`` must return the proxy, not the inner cursor: DB-API
     callers chain ``.execute(...)``, and handing back the inner cursor would
     bypass the observe scope on every subsequent call."""
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope([]))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope([]))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -136,7 +137,7 @@ def test_execute_returns_proxy_so_chained_calls_stay_observed(monkeypatch) -> No
 
 def test_execute_failure_records_exception(monkeypatch) -> None:
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -150,7 +151,7 @@ def test_execute_failure_records_exception(monkeypatch) -> None:
 
 
 def test_passthrough_attributes_delegate(monkeypatch) -> None:
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope([]))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope([]))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -164,7 +165,7 @@ def test_cursor_iteration_delegates(monkeypatch) -> None:
     """The real Trino cursor is iterable but has no ``__next__`` — ``next``
     on it raises TypeError — so the proxy must reach rows through the
     fetch* API, and implicit dunder lookup never consults ``__getattr__``."""
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope([]))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope([]))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = _TrinoLikeCursor([(1,), (2,), (3,)])
@@ -180,7 +181,7 @@ def test_fetchall_ends_the_query_scope(monkeypatch) -> None:
     """The scope ends when the result set is consumed, not when execute
     returns — fetch-time errors and full duration belong to the event."""
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -198,7 +199,7 @@ def test_fetchall_ends_the_query_scope(monkeypatch) -> None:
 def test_fetch_error_fails_the_query_event(monkeypatch) -> None:
     """Errors raised while fetching escape ``execute`` but not the scope."""
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -214,7 +215,7 @@ def test_fetch_error_fails_the_query_event(monkeypatch) -> None:
 
 def test_iteration_exhaustion_ends_the_query_scope(monkeypatch) -> None:
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = _TrinoLikeCursor([(1,)])
@@ -227,7 +228,7 @@ def test_iteration_exhaustion_ends_the_query_scope(monkeypatch) -> None:
 
 def test_iteration_error_fails_the_query_event(monkeypatch) -> None:
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = _TrinoLikeCursor([(1,), RuntimeError("stream exploded")])
@@ -242,7 +243,7 @@ def test_iteration_error_fails_the_query_event(monkeypatch) -> None:
 def test_close_ends_an_unconsumed_query_scope(monkeypatch) -> None:
     """Abandoning a result set still emits the event when the cursor closes."""
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -258,7 +259,7 @@ def test_close_ends_an_unconsumed_query_scope(monkeypatch) -> None:
 def test_statement_without_result_set_closes_at_execute(monkeypatch) -> None:
     """DDL/DML with ``description is None`` has nothing to consume."""
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()
@@ -272,7 +273,7 @@ def test_statement_without_result_set_closes_at_execute(monkeypatch) -> None:
 def test_re_execute_closes_the_previous_query_scope(monkeypatch) -> None:
     """A new execute abandons the previous result set: its scope closes."""
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
     monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
 
     inner = MagicMock()

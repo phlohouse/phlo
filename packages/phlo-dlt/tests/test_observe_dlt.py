@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import phlo.telemetry as phlo_observe
+from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.dlt_helpers import DltStagingError
 
 
@@ -35,10 +35,10 @@ class _RecordingScope:
 
 def _patch_observe(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
     sink: list[tuple[str, Any]] = []
-    monkeypatch.setattr(phlo_observe, "dlt_pipeline_scope", lambda _p: _RecordingScope(sink))
-    monkeypatch.setattr(phlo_observe, "dlt_pipeline_run", lambda _p, **kw: _RecordingScope(sink))
+    monkeypatch.setattr(dlt_telemetry, "dlt_pipeline_scope", lambda _p: _RecordingScope(sink))
+    monkeypatch.setattr(dlt_telemetry, "dlt_pipeline_run", lambda _p, **kw: _RecordingScope(sink))
     monkeypatch.setattr(
-        phlo_observe,
+        dlt_telemetry,
         "dlt_load_info_attributes",
         lambda _info: {"load_id": "load-1"},
     )

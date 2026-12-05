@@ -4698,11 +4698,13 @@ version = "0.2.2"
 source = { editable = "packages/phlo-observe-plugin" }
 dependencies = [
     { name = "phlo" },
-    { name = "phlo-dagster" },
     { name = "phlo-observe" },
 ]
 
 [package.optional-dependencies]
+dagster = [
+    { name = "phlo-dagster" },
+]
 dev = [
     { name = "pytest" },
     { name = "ruff" },
@@ -4711,12 +4713,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "." },
-    { name = "phlo-dagster", editable = "packages/phlo-dagster" },
+    { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "packages/phlo-dagster" },
     { name = "phlo-observe", specifier = ">=0.2.3,<0.3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dagster", "dev"]
 
 [[package]]
 name = "phlo-observe-query"
@@ -4875,7 +4877,6 @@ version = "0.18.0"
 source = { editable = "packages/phlo-polaris" }
 dependencies = [
     { name = "phlo" },
-    { name = "phlo-postgres" },
     { name = "requests" },
 ]
 
@@ -4889,19 +4890,22 @@ dev = [
 iceberg = [
     { name = "phlo-iceberg" },
 ]
+postgres = [
+    { name = "phlo-postgres" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "." },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "packages/phlo-iceberg" },
-    { name = "phlo-postgres", editable = "packages/phlo-postgres" },
+    { name = "phlo-postgres", marker = "extra == 'postgres'", editable = "packages/phlo-postgres" },
     { name = "pyarrow", marker = "extra == 'dev'", specifier = ">=19.0.0" },
     { name = "pyiceberg", extras = ["sql-sqlite"], marker = "extra == 'dev'", specifier = ">=0.11.0,<0.12" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "iceberg"]
+provides-extras = ["dev", "iceberg", "postgres"]
 
 [[package]]
 name = "phlo-postgres"

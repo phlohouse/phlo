@@ -24,6 +24,7 @@ from phlo.capabilities.interfaces import (
     AuthenticationProvider,
     AuthorizationPolicyBackend,
     CatalogScanner,
+    CoordinationLockProvider,
     GovernanceBackend,
     LineageSink,
     MaintenanceExecutor,
@@ -32,6 +33,8 @@ from phlo.capabilities.interfaces import (
     NamespaceResolver,
     ObjectStore,
     ObservabilityBackend,
+    OperationControlStoreProvider,
+    OrchestratorLauncherProvider,
     OrchestratorOperationsProvider,
     PublishTarget,
     QualityBackend,
@@ -525,6 +528,36 @@ class OrchestratorOperationsSpec:
 
     name: str
     provider: OrchestratorOperationsProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class OrchestratorLauncherSpec:
+    """Orchestrator launcher capability (run, retry, cancel, backfill, partitions)."""
+
+    name: str
+    provider: OrchestratorLauncherProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class CoordinationLockSpec:
+    """Cross-process lock capability for short critical sections."""
+
+    name: str
+    provider: CoordinationLockProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class OperationControlStoreSpec:
+    """Shared operation-controls store capability (idempotency, rate limits, exclusion)."""
+
+    name: str
+    provider: OperationControlStoreProvider
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

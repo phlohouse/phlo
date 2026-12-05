@@ -41,7 +41,6 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-import phlo.telemetry as phlo_observe
 from phlo.logging import log_event
 from phlo.operations.transformation import BaseTransformer, TransformationResult
 from phlo.hooks.emitters import (
@@ -53,6 +52,7 @@ from phlo.hooks.emitters import (
     TransformEventEmitter,
 )
 from phlo.hooks.events import HookCorrelation
+from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.discovery import get_dbt_project_dir
 from phlo_dbt.lineage_import import collect_asset_lineage, load_dbt_manifest
 from phlo_dbt.translator import DbtSpecTranslator
@@ -525,7 +525,7 @@ class DbtTransformer(BaseTransformer):
                 # to this Dagster run through the ambient correlation bound by
                 # dagster_run_scope (job_id, partition_key, asset_key).
                 if self.build_run_results:
-                    phlo_observe.emit_dbt_run_results(self.build_run_results)
+                    dbt_telemetry.emit_dbt_run_results(self.build_run_results)
 
                 if result.returncode != 0:
                     raise RuntimeError(

@@ -304,8 +304,13 @@ def test_observability_overhead_enabled_vs_disabled(captured: Any) -> None:
                     correlation=HookCorrelation(run_id=run, asset_key="raw.users"),
                 )
             )
-            with phlo_observe.iceberg_commit(
-                table="raw.users", branch="pipeline-run-x", operation="append"
+            with phlo_observe.observe(
+                "iceberg.commit",
+                attributes={
+                    "table": "raw.users",
+                    "branch": "pipeline-run-x",
+                    "operation": "append",
+                },
             ):
                 pass
             phlo_observe.emit(

@@ -1,7 +1,6 @@
 """Candidate ingestion preserves actor, immutable review and real run/result identity."""
 
 import asyncio
-import sys
 import json
 import hashlib
 from collections import OrderedDict
@@ -10,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from phlo.exceptions import PhloConfigError
 import httpx
 from graphql import parse, validate
 from dagster_graphql.schema import create_schema
@@ -84,6 +84,10 @@ def candidate(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ingestion, "create_workflow_with_provider", author)
     return client, path, upload, tmp_path
+
+
+def _no_orchestrator_launcher(*_args, **_kwargs):
+    raise PhloConfigError("no orchestrator_launcher provider; install phlo-api[dagster]")
 
 
 def test_reload_timeout_is_unavailable_and_preserves_incomplete_registration(
@@ -892,7 +896,10 @@ def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candida
         == 409
     )
     with monkeypatch.context() as missing_dagster:
-        missing_dagster.setitem(sys.modules, "phlo_dagster", None)
+        missing_dagster.setattr(
+            "phlo_api.observatory_api.dagster.require_capability",
+            _no_orchestrator_launcher,
+        )
         unavailable = client.post(path + "/candidate/load?env=sandbox", json=payload)
         assert unavailable.status_code == 503, unavailable.text
         assert "phlo-api[dagster]" in unavailable.text

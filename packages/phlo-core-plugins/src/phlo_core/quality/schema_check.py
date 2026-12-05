@@ -32,6 +32,8 @@ from typing import Any
 
 from phlo.plugins import PluginMetadata, QualityCheckPlugin
 
+from phlo_core.quality._backend import create_check
+
 
 class SchemaCheckPlugin(QualityCheckPlugin[Any]):
     """Plugin for performing schema validation on data.
@@ -102,6 +104,4 @@ class SchemaCheckPlugin(QualityCheckPlugin[Any]):
         if schema is None or not isinstance(lazy, bool):
             raise TypeError("schema is required and lazy must be boolean")
 
-        from phlo_pandera.checks_extra import SchemaCheck
-
-        return SchemaCheck(schema=schema, lazy=lazy)
+        return create_check("schema", schema=schema, lazy=lazy)
