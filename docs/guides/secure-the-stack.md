@@ -44,7 +44,9 @@ is published beyond loopback. Core checks cover published ports, web UIs without
 sign-in, optional HTTP authorization, plaintext or loosely protected secrets,
 regulated mode, the local Observatory development sign-in, bundled default
 passwords and services that regulated mode does not support. Provider packages
-add checks for their own service (MinIO, Trino, Postgres and Nessie today).
+add checks for their own service (MinIO, Trino, Postgres and Nessie today). Trino's
+include `trino.query_guardrails` and `trino.query_audit_log`, the opt-in record of
+who ran which SQL (see [Trino query audit log](../reference/configuration.md#trino-query-audit-log)).
 
 ## Encrypt traffic inside the stack
 

@@ -95,6 +95,7 @@ SERVICE_PRIMARY_OVERRIDES = {
     },
     "phlo-trino": {
         "trino-preview": "src/phlo_trino/preview-service.yaml",
+        "trino-audit": "src/phlo_trino/audit-service.yaml",
     },
     "phlo-postgres": {
         "postgres-exporter": "src/phlo_postgres/exporter_service.yaml",

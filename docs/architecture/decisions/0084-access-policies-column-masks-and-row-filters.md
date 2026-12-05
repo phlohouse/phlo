@@ -1,4 +1,4 @@
-# ADR 0082: Engine-agnostic column masks and row filters, enforced by a query-engine capability
+# ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability
 
 ## Status
 

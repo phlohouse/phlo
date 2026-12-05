@@ -43,6 +43,11 @@ from phlo.capabilities.specs import (
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo_trino import access_control, guardrails
 from phlo_trino.governance import TrinoGovernanceBackend
+from phlo_trino.query_audit import (
+    generate_sink_files,
+    with_audit_main,
+    with_audit_preview,
+)
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
 
@@ -59,20 +64,26 @@ TRINO_COMPATIBILITY_METADATA = {
 }
 
 
-def generate_trino_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
-    """Files the opt-in ``trino.guardrails`` and ``trino.access_control`` blocks render."""
-    return {
-        **guardrails.generate_service_files(project_config),
-        **access_control.generate_service_files(project_config),
-    }
+def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
+    """Guardrail files with the opt-in query audit listener layered over them."""
+    return with_audit_main(
+        project_config,
+        {
+            **guardrails.generate_service_files(project_config),
+            **access_control.generate_service_files(project_config),
+        },
+    )
 
 
-def generate_trino_preview_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
-    """Preview files the opt-in guardrail limits and access policies render."""
-    return {
-        **guardrails.generate_preview_files(project_config),
-        **access_control.generate_preview_files(project_config),
-    }
+def _preview_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
+    """Preview guardrail files with the opt-in query audit listener layered over them."""
+    return with_audit_preview(
+        project_config,
+        {
+            **guardrails.generate_preview_files(project_config),
+            **access_control.generate_preview_files(project_config),
+        },
+    )
 
 
 TrinoServicePlugin = service_plugin_class(
@@ -82,7 +93,7 @@ TrinoServicePlugin = service_plugin_class(
     description="Distributed SQL query engine",
     author="Phlo Team",
     tags=["core", "query"],
-    file_generator=generate_trino_files,
+    file_generator=_trino_files,
 )
 
 
@@ -94,7 +105,19 @@ TrinoPreviewServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["core", "query"],
     service_definition_file="preview-service.yaml",
-    file_generator=generate_trino_preview_files,
+    file_generator=_preview_files,
+)
+
+
+TrinoAuditServicePlugin = service_plugin_class(
+    "TrinoAuditServicePlugin",
+    name="trino-audit",
+    version="0.1.0",
+    description="Opt-in query audit log sink for Trino",
+    author="Phlo Team",
+    tags=["core", "query", "audit"],
+    service_definition_file="audit-service.yaml",
+    file_generator=generate_sink_files,
 )
 
 

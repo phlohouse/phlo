@@ -27,6 +27,8 @@ phlo audit tail --limit 20
 
 The records are written to `.phlo/audit/operations.jsonl`. Add `--operation` to filter a query, or add `--json` when another tool consumes the result.
 
+These records cover Phlo's own operations. To see who ran which SQL on Trino, turn on the opt-in [Trino query audit log](../reference/configuration.md#trino-query-audit-log) and read it with `phlo audit queries --user <name> --since 7d`.
+
 ## 3. Export an evidence pack
 
 Set the HMAC key before exporting an archive.

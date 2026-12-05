@@ -16,6 +16,7 @@ from phlo.cli.commands.services.utils import (
     grant_dev_access,
 )
 from phlo.config_schema import ProjectConfig
+from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from tests.support import _service
 
@@ -249,3 +250,29 @@ def test_project_schema_accepts_and_rejects_modes() -> None:
         ProjectConfig.model_validate({"notebooks": {"kernel_network": "wide"}})
     with pytest.raises(ValidationError):
         ProjectConfig.model_validate({"notebooks": {"kernel_net": "open"}})
+
+
+def test_companion_gated_by_a_config_key_joins_only_when_the_key_is_set() -> None:
+    audit = _service("sink")
+    audit.companion_of = ["trino"]
+    audit.enabled_by = "trino.audit_log"
+    services = [TRINO, audit]
+
+    def names(config: dict | None) -> list[str]:
+        expanded = ServiceManifestResolver.expand_dependencies(
+            [TRINO], available_services=services, project_config=config
+        )
+        return [service.name for service in expanded]
+
+    assert names({}) == ["trino"]
+    assert names({"trino": {"audit_log": False}}) == ["trino"]
+    assert names({"trino": {"audit_log": None}}) == ["trino"]
+    assert names({"trino": {"audit_log": True}}) == ["trino", "sink"]
+    assert names({"trino": {"audit_log": {}}}) == ["trino", "sink"]
+    # No project config (an already generated stack) applies no gate.
+    assert names(None) == ["trino", "sink"]
+
+
+def test_enabled_by_must_be_a_dotted_key() -> None:
+    with pytest.raises(ValueError, match="enabled_by"):
+        ServiceDefinition(name="x", description="x", enabled_by="Not A Key")
