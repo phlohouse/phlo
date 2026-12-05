@@ -923,14 +923,12 @@ def expire_snapshots(
     if older_than_hours is not None:
         if older_than_hours <= 0:
             raise ValueError(f"older_than_hours must be positive, got {older_than_hours}")
-        if older_than_hours < SAFE_MIN_RETENTION_HOURS:
-            raise ValueError("Snapshot retention cannot be less than the 7-day safety floor")
+        _warn_below_safe_floor("expire_snapshots", table_name, older_than_hours)
     else:
         effective_days = older_than_days if older_than_days is not None else 7
         if effective_days <= 0:
             raise ValueError(f"older_than_days must be positive, got {effective_days}")
-        if effective_days * 24 < SAFE_MIN_RETENTION_HOURS:
-            raise ValueError("Snapshot retention cannot be less than the 7-day safety floor")
+        _warn_below_safe_floor("expire_snapshots", table_name, effective_days * 24)
     if retain_last < 1:
         raise ValueError(f"retain_last must be at least 1, got {retain_last}")
     if "." not in table_name:
@@ -943,10 +941,24 @@ def expire_snapshots(
     )
 
 
-def _orphan_retention(older_than_days: int | None, older_than_hours: int | None) -> timedelta:
-    """Return the orphan retention window, enforcing the 7-day safety floor.
+def _warn_below_safe_floor(operation: str, table_name: str, hours: int) -> None:
+    """Log a warning for an explicit window under the recommended 7-day floor."""
+    if hours < SAFE_MIN_RETENTION_HOURS:
+        logger.warning(
+            "iceberg_retention_below_safe_floor",
+            operation=operation,
+            table_name=table_name,
+            retention_hours=hours,
+            recommended_minimum_hours=SAFE_MIN_RETENTION_HOURS,
+        )
 
-    Raises: ValueError when both cutoffs are set or retention is non-positive or too short.
+
+def _orphan_retention(
+    older_than_days: int | None, older_than_hours: int | None, table_name: str = ""
+) -> timedelta:
+    """Return the orphan retention window, warning under the 7-day safe floor.
+
+    Raises: ValueError when both cutoffs are set or retention is non-positive.
     """
     if older_than_days is not None and older_than_hours is not None:
         raise ValueError("Specify older_than_days or older_than_hours, not both")
@@ -957,8 +969,7 @@ def _orphan_retention(older_than_days: int | None, older_than_hours: int | None)
         name, hours = "older_than_days", value * 24
     if value <= 0:
         raise ValueError(f"{name} must be positive, got {value}")
-    if hours < SAFE_MIN_RETENTION_HOURS:
-        raise ValueError("Orphan retention cannot be less than the 7-day safety floor")
+    _warn_below_safe_floor("remove_orphan_files", table_name, hours)
     return timedelta(hours=hours)
 
 
@@ -1014,7 +1025,7 @@ def remove_orphan_files(
     Raise ValueError when both cutoffs are set, retention is non-positive, or
     the table name is invalid.
     """
-    retention = _orphan_retention(older_than_days, older_than_hours)
+    retention = _orphan_retention(older_than_days, older_than_hours, table_name)
     if "." not in table_name:
         raise ValueError(f"table_name must be namespace.table format, got {table_name}")
     if not dry_run:

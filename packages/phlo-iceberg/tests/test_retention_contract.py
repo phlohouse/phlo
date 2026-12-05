@@ -555,13 +555,16 @@ def test_snapshot_execute_retains_plan_on_preflight_and_submission_failures(monk
     assert after_submit["planned"]["candidate_snapshots"]
 
 
-def test_retention_floor_cannot_be_weakened() -> None:
+def test_a_stricter_caller_minimum_cannot_be_weakened() -> None:
     result = IcebergResource().cleanup_orphan_files(
-        table_name="raw.events", retention_hours=1, dry_run=False
+        table_name="raw.events",
+        retention_hours=SAFE_MIN_RETENTION_HOURS,
+        minimum_retention_hours=SAFE_MIN_RETENTION_HOURS * 2,
+        dry_run=False,
     )
 
     assert result["failure"]["code"] == "retention_floor_violation"
-    assert result["planned"]["minimum_safe_retention_hours"] == SAFE_MIN_RETENTION_HOURS
+    assert result["planned"]["minimum_safe_retention_hours"] == SAFE_MIN_RETENTION_HOURS * 2
 
 
 def test_zero_candidates_is_a_noop_and_still_has_a_plan_token(monkeypatch) -> None:
@@ -840,7 +843,6 @@ def test_an_explicit_window_below_the_floor_tells_the_executor_it_was_allowed(
         "catalog": "iceberg",
         "retention_hours": 24,
         "retain_last": 5,
-        "allow_below_safe_floor": True,
     }
 
     planned = resource.expire_snapshots(dry_run=True, **common)
@@ -863,8 +865,19 @@ def test_an_explicit_window_never_lowers_a_stricter_caller_minimum() -> None:
         table_name="raw.events",
         retention_hours=24,
         minimum_retention_hours=SAFE_MIN_RETENTION_HOURS * 2,
-        allow_below_safe_floor=True,
         dry_run=True,
     )
 
     assert result["failure"]["code"] == "retention_floor_violation"
+
+
+def test_an_explicit_caller_minimum_under_the_floor_is_still_enforced() -> None:
+    result = IcebergResource().expire_snapshots(
+        table_name="raw.events",
+        retention_hours=12,
+        minimum_retention_hours=24,
+        dry_run=True,
+    )
+
+    assert result["failure"]["code"] == "retention_floor_violation"
+    assert result["planned"]["minimum_safe_retention_hours"] == 24
