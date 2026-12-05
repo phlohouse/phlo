@@ -157,4 +157,3 @@ Handlers can be synchronous, asynchronous, or objects implementing the matching 
 ## Read-only query paths
 
 Observatory notebooks run a person's SQL, so the engine that answers it must offer an isolated, read-only path. A query engine plugin returns a `ReadOnlyQuerySpec` from `get_read_only_queries`, named like its `query_engine`. The provider implements [`ReadOnlyQueryEngine`](../../src/phlo/capabilities/read_only_query.py): `scope(env, ref)` names what a statement may read, `validate(sql, scope)` rejects anything but one read-only query inside it, and `run(...)` executes it under a row, byte and time budget. `resolve_read_only_query()` returns the path of the selected query engine, and fails with the engines that have one when the selected engine does not. It never falls back to another engine.
-

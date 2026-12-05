@@ -446,3 +446,28 @@ def test_backup_remote_check_info_when_off_ok_when_on(tmp_path: Path) -> None:
     )
     check = _by_id(advisor.run_advisor(tmp_path))["backup.remote_hardening"]
     assert check.state is AdvisorState.OK
+
+
+def test_access_policies_check_info_when_off_ok_when_enforced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})
+    check = _by_id(advisor.run_advisor(tmp_path))["data.access_policies"]
+    assert check.state is AdvisorState.INFO
+    assert "access_policies" in (check.fix or "")
+
+    policy = {"table": "s.t", "users": ["a"], "row_filter": "x = 1"}
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={"access_policies": [policy]},
+    )
+    # The installed engine (phlo-trino in this workspace) declares the capability.
+    assert _by_id(advisor.run_advisor(tmp_path))["data.access_policies"].state is AdvisorState.OK
+
+    monkeypatch.setattr(
+        "phlo.capabilities.registry.CapabilityRegistry.list", lambda self, family: []
+    )
+    check = _by_id(advisor.run_advisor(tmp_path))["data.access_policies"]
+    assert check.state is AdvisorState.WARN
+    assert "access_policy_enforcer" in check.message

@@ -238,7 +238,7 @@ layers = [
     "phlo.capabilities.resolver : phlo.capabilities.authentication : phlo.capabilities.authorization : phlo.capabilities.authorization_opa : phlo.capabilities.maintenance : phlo.capabilities.telemetry : phlo.capabilities.external_refs : phlo.capabilities.table_store",
     "phlo.capabilities.registry",
     "phlo.capabilities.specs",
-    "phlo.capabilities.interfaces : phlo.capabilities.runtime : phlo.capabilities.support : phlo.capabilities.settings : phlo.capabilities.continuity : phlo.capabilities.history : phlo.capabilities.inventory : phlo.capabilities.workflow_wizard : phlo.capabilities.catalog : phlo.migrations.specs : phlo.run_evidence.contracts : phlo.security.adapters : phlo.security.advisor : phlo.security.readiness : phlo.dataset : phlo.hooks.events : phlo.contracts : phlo.run_evidence.reconciliation : phlo.run_evidence.models : phlo.run_evidence.redaction : phlo.run_evidence.stored",
+    "phlo.capabilities.interfaces : phlo.capabilities.runtime : phlo.capabilities.support : phlo.capabilities.settings : phlo.capabilities.continuity : phlo.capabilities.history : phlo.capabilities.inventory : phlo.capabilities.workflow_wizard : phlo.capabilities.catalog : phlo.migrations.specs : phlo.run_evidence.contracts : phlo.security.access_policy : phlo.security.adapters : phlo.security.advisor : phlo.security.readiness : phlo.dataset : phlo.hooks.events : phlo.contracts : phlo.run_evidence.reconciliation : phlo.run_evidence.models : phlo.run_evidence.redaction : phlo.run_evidence.stored",
     "phlo.config : phlo.config_schema : phlo.exceptions : phlo.logging_context : phlo._attempt : phlo._correlation",
 ]
 name = "Application capability and domain layering"
