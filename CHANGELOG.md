@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- probe A line
 - phlo-transform: the execution adapter follows the project's query engine by name. Before, any engine with a host (ClickHouse included) was driven with the Trino adapter at that host; an engine phlo-transform has no adapter for now fails with a message naming it
 - phlo-dbt: without `DBT_QUERY_ENGINE_TYPE`, generated dbt profiles target the project's query engine (adapter, host and port from its capability) instead of always Trino; explicit `DBT_QUERY_*` settings still win
 
