@@ -3,9 +3,9 @@
 Files are plain ``.ipynb`` documents under ``<project>/notebooks``. Kernels run
 Python on the API host, so they are off unless the operator sets
 ``PHLO_NOTEBOOK_KERNELS=1`` on a single-process API.
-Trino SQL never runs in a kernel: the API runs it through the validated
-read-only query path, then binds the rows into the kernel under the cell's
-result name.
+Lakehouse SQL never runs in a kernel: the API runs it through the selected
+query engine's validated read-only path, then binds the rows into the kernel
+under the cell's result name.
 
 Cells run in the background: starting a run returns at once and the page polls
 it, seeing output as it arrives. Each cell's last output is kept outside git so
@@ -19,15 +19,23 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
-from pathlib import Path
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.capabilities.resolver import resolve_read_only_query
+from phlo.rbac.models import CanonicalAction
 from pydantic import Field
 
-from phlo.rbac.models import CanonicalAction
 from phlo_api import notebook_files as files
 from phlo_api import notebook_git, notebook_promote
 from phlo_api import notebook_signing as signing
@@ -35,7 +43,6 @@ from phlo_api import notebook_state as state
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, _targets, is_allowed
-from phlo_api.api.v1_query_sql import InvalidWorkspaceQuery, validate_workspace_query
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
@@ -60,15 +67,9 @@ from phlo_api.notebook_kernels import (
     normalize_packages,
 )
 from phlo_api.notebook_runner import CellWork, run_cell, run_notebook
-from phlo_api.observatory_api.v1_preview import (
-    PreviewBudget,
-    PreviewLimitExceeded,
-    PreviewQueryRejected,
-    PreviewUnavailable,
-    execute_preview,
-    preview_catalog,
-)
+from phlo_api.observatory_api.v1_preview import PreviewBudget
 from phlo_api.settings import ApiDeploymentSettings, get_deployment_settings
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 notebooks"])
@@ -87,11 +88,25 @@ class NotebookSummary(WireModel):
     modified_at: datetime
 
 
+class QueryEngineInfo(WireModel):
+    """The engine SQL cells run on, or why none can."""
+
+    name: str | None
+    label: str | None
+    dialect: str | None
+    available: bool
+    reason: str | None = None
+    # The catalog browser is the Query page's, which reads the preview Trino.
+    # Notebooks only offer it when SQL cells run on that engine too.
+    catalog_browser: bool = False
+
+
 class NotebookList(WireModel):
     env: Environment
     root: str
     items: list[NotebookSummary]
     truncated: bool
+    query_engine: QueryEngineInfo
 
 
 class NotebookCell(WireModel):
@@ -99,7 +114,7 @@ class NotebookCell(WireModel):
     kind: Literal["markdown", "python", "sql"]
     source: str = Field(max_length=256 * 1024)
     name: str | None = ResultName
-    engine: Literal["trino", "duckdb"] | None = None
+    engine: Literal["lakehouse", "trino", "duckdb"] | None = None
 
 
 class NotebookScheduleView(WireModel):
@@ -191,7 +206,7 @@ class CellRun(WireModel):
 
 
 class RunStart(WireModel):
-    kind: Literal["python", "duckdb", "trino"]
+    kind: Literal["python", "duckdb", "sql", "trino"]
     source: str = Field(max_length=256 * 1024)
     name: str | None = ResultName
     cell_id: str | None = Field(default=None, min_length=1, max_length=64)
@@ -438,8 +453,24 @@ def _carry_schedule(
     )
 
 
+def _engine_info(env: str) -> QueryEngineInfo:
+    try:
+        name, engine, _ = _engine(env)
+    except ReadOnlyQueryUnavailable as exc:
+        return QueryEngineInfo(
+            name=None, label=None, dialect=None, available=False, reason=str(exc)
+        )
+    return QueryEngineInfo(
+        name=name,
+        label=engine.display_name,
+        dialect=engine.sql_dialect,
+        available=True,
+        catalog_browser=isinstance(engine, TrinoReadOnlyQuery),
+    )
+
+
 def _require_query(request: Request, env: Environment) -> None:
-    """Trino cells read lakehouse data: the same permission as the Query page."""
+    """SQL cells read lakehouse data: the same permission as the Query page."""
     if not is_allowed(request, env, CanonicalAction.DATASET_QUERY.value, "project"):
         raise ForbiddenError(
             "You can run Python here but not query the lakehouse.", code="notebook_query_denied"
@@ -548,30 +579,30 @@ def notebook_budget(deployment: ApiDeploymentSettings) -> PreviewBudget:
     )
 
 
-def trino_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
-    """Run notebook Trino SQL through the validated, ref-scoped read-only query path."""
+def _engine(env: str) -> tuple[str, ReadOnlyQueryEngine, str]:
+    """The selected query engine's read-only path and its scope for ``env``."""
+    targets = _targets()
+    if env not in targets:
+        raise ReadOnlyQueryUnavailable("Environment is not configured.")
+    name, engine = resolve_read_only_query()
+    return name, engine, engine.scope(env, targets[env].nessie_ref)
+
+
+def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
+    """Run notebook SQL through the selected engine's validated, ref-scoped read-only path."""
     budget = notebook_budget(deployment)
 
     async def run(env: str, sql: str, cancelled: Callable[[], bool]) -> dict[str, Any]:
-        targets = _targets()
-        if env not in targets:
-            raise PreviewUnavailable("Environment is not configured.")
-        catalog = preview_catalog(env, targets[env].nessie_ref)
-        statement = validate_workspace_query(sql, catalog)
-        return await execute_preview(
-            statement,
-            catalog=catalog,
-            disconnected=_never,
+        _, engine, scope = _engine(env)
+        return await engine.run(
+            engine.validate(sql, scope),
+            scope=scope,
             limit=budget.rows,
-            should_cancel=cancelled,
             budget=budget,
+            should_cancel=cancelled,
         )
 
     return run
-
-
-async def _never() -> bool:
-    return False
 
 
 # -- files ----------------------------------------------------------------------
@@ -586,6 +617,7 @@ async def v1_notebooks(request: Request, env: Environment) -> NotebookList:
         root=files.NOTEBOOK_DIR,
         items=[NotebookSummary(**vars(item)) for item in items],
         truncated=truncated,
+        query_engine=_engine_info(env),
     )
 
 
@@ -811,7 +843,7 @@ async def v1_notebook_run_start(request: Request, env: Environment, path: str) -
             env=env,
             actor=actor,
             trigger="manual",
-            trino=trino_rows(deployment),
+            query=sql_rows(deployment),
             timeout=float(deployment.notebook_cell_timeout),
             output_days=deployment.notebook_output_days,
             allow_packages=deployment.notebook_packages,
@@ -904,17 +936,17 @@ async def v1_notebook_git_commit(
 async def v1_notebook_promote(
     request: Request, env: Environment, path: str, payload: PromoteRequest
 ) -> PromoteView:
-    """Preview (or, with ``apply``, write) a dbt model made from a Trino SQL cell."""
-    target = _target(request, env, allowed_query=_PATH_QUERY)
+    """Preview (or, with ``apply``, write) a dbt model made from a lakehouse SQL cell."""
+    _target(request, env, allowed_query=_PATH_QUERY)
     document = _read(path)
     cell = next((item for item in document.cells if item.id == payload.cell_id), None)
     if cell is None or cell.kind != "sql" or cell.engine == "duckdb":
         raise UnprocessableInputError(
-            "Only a Trino SQL cell can become a model.", code="notebook_invalid"
+            "Only a lakehouse SQL cell can become a model.", code="notebook_invalid"
         )
     try:
-        catalog = preview_catalog(env, target.nessie_ref)
-    except PreviewUnavailable as exc:
+        _, engine, catalog = _engine(env)
+    except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(str(exc)) from exc
     try:
         planned = notebook_promote.plan(
@@ -924,6 +956,7 @@ async def v1_notebook_promote(
             sql=cell.source,
             model=payload.model,
             catalog=catalog,
+            dialect=engine.sql_dialect,
         )
         if payload.apply:
             notebook_promote.apply(project_root(), planned)
@@ -997,7 +1030,8 @@ def _work(payload: RunStart) -> CellWork:
         raise UnprocessableInputError("SQL cells need a result name.", code="notebook_invalid")
     if payload.kind != "python" and not payload.source.strip():
         raise UnprocessableInputError("Write some SQL first.", code="notebook_invalid")
-    return CellWork(payload.kind, payload.source, payload.name)
+    kind = "sql" if payload.kind == "trino" else payload.kind  # "trino" is the old name
+    return CellWork(kind, payload.source, payload.name)
 
 
 @router.post("/notebooks/kernels/{kernel_id}/runs", response_model=RunView, status_code=202)
@@ -1008,20 +1042,20 @@ async def v1_notebook_kernel_run(
     record = await _kernel(request, env, kernel_id)
     deployment = _deployment()
     work = _work(payload)
-    if work.kind == "trino":
+    if work.kind == "sql":
         _require_query(request, env)
-        target = _targets()[env]
         try:
-            validate_workspace_query(work.source, preview_catalog(env, target.nessie_ref))
-        except PreviewUnavailable as exc:
+            _, engine, scope = _engine(env)
+            engine.validate(work.source, scope)
+        except ReadOnlyQueryUnavailable as exc:
             raise BackendUnavailableError(
                 "The lakehouse query engine is not set up for this environment."
             ) from exc
-        except InvalidWorkspaceQuery as exc:
+        except ReadOnlyQueryInvalid as exc:
             raise UnprocessableInputError(str(exc), code="notebook_invalid_query") from exc
     project, actor = project_root(), _actor(request)
     path = payload.path or record.path
-    trino = trino_rows(deployment)
+    query = sql_rows(deployment)
 
     async def body(progress: Callable[[ExecutionResult], None]) -> ExecutionResult:
         try:
@@ -1030,18 +1064,18 @@ async def v1_notebook_kernel_run(
                 record,
                 work,
                 env=env,
-                trino=trino,
+                query=query,
                 timeout=float(deployment.notebook_cell_timeout),
                 progress=progress,
             )
-        except PreviewQueryRejected as exc:
+        except ReadOnlyQueryRejected as exc:
             return _error(str(exc), exc.error_name or "QueryRejected")
-        except PreviewLimitExceeded as exc:
+        except ReadOnlyQueryLimitExceeded as exc:
             return _error(
                 f"{exc} Narrow the query, or ask an operator to raise PHLO_NOTEBOOK_MAX_ROWS.",
                 "QueryLimit",
             )
-        except PreviewUnavailable as exc:
+        except ReadOnlyQueryUnavailable as exc:
             return _error(str(exc), "QueryUnavailable")
 
     async def keep(run: RunRecord) -> None:

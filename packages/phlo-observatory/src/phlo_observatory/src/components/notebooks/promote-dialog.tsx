@@ -1,4 +1,4 @@
-/** Turn a Trino SQL cell into a dbt model in the project, previewing the files first. */
+/** Turn a lakehouse SQL cell into a dbt model in the project, previewing the files first. */
 import * as React from 'react'
 import { Loader2Icon } from 'lucide-react'
 import type { PromotePlan } from '@/lib/data/api/notebook-publish'

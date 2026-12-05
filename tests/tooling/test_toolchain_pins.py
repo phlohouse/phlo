@@ -192,7 +192,13 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "when": "dependency_selected",
                 "range": ">={version},<{next_minor}",
             }
-            for dependency in ("phlo-nessie", "phlo-dlt", "phlo-transform", "phlo-trino")
+            for dependency in (
+                "phlo-nessie",
+                "phlo-dlt",
+                "phlo-transform",
+                "phlo-trino",
+                "phlo-clickhouse",
+            )
         ],
     ]
 

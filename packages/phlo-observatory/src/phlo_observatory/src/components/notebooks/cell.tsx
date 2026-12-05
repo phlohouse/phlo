@@ -10,6 +10,7 @@ import {
   Trash2Icon,
   WorkflowIcon,
 } from 'lucide-react'
+import { useEngineLabel } from './engine-label'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import type { QueryResult } from '@/lib/data/api/query'
 import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
@@ -213,7 +214,7 @@ export type CellActions = {
   move: (by: -1 | 1) => void
   remove: () => void
   select: () => void
-  /** Turn this Trino SQL cell into a dbt model */
+  /** Turn this lakehouse SQL cell into a dbt model */
   promote?: () => void
 }
 
@@ -246,8 +247,8 @@ function CellMenu({
 }: Pick<CellProps, 'cell' | 'index' | 'count' | 'actions' | 'editable'> & {
   onEdit?: () => void
 }) {
-  const trino = cell.kind === 'sql' && cell.engine !== 'duckdb'
-  if (!editable && !(trino && actions.promote)) return null
+  const lakehouse = cell.kind === 'sql' && cell.engine !== 'duckdb'
+  if (!editable && !(lakehouse && actions.promote)) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -257,7 +258,7 @@ function CellMenu({
         <EllipsisIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {trino && actions.promote ? (
+        {lakehouse && actions.promote ? (
           <DropdownMenuItem onClick={actions.promote}>
             <WorkflowIcon /> Promote to dbt model
           </DropdownMenuItem>
@@ -279,6 +280,7 @@ function EditItems({
 }: Pick<CellProps, 'cell' | 'index' | 'count' | 'actions'> & {
   onEdit?: () => void
 }) {
+  const engine = useEngineLabel()
   return (
     <>
       {onEdit ? (
@@ -290,11 +292,14 @@ function EditItems({
         <DropdownMenuItem
           onClick={() =>
             actions.change({
-              engine: cell.engine === 'duckdb' ? 'trino' : 'duckdb',
+              engine: cell.engine === 'duckdb' ? 'lakehouse' : 'duckdb',
             })
           }
         >
-          Run on {cell.engine === 'duckdb' ? 'Trino' : 'DuckDB'}
+          Run on{' '}
+          {cell.engine === 'duckdb'
+            ? (engine ?? 'the lakehouse engine')
+            : 'DuckDB'}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuItem disabled={index === 0} onClick={() => actions.move(-1)}>
@@ -545,6 +550,7 @@ function CellBadges({ stale, edited }: { stale: boolean; edited: boolean }) {
 function CodeCell(props: CellProps) {
   const { cell, index, state, staleFrom, selected, canRun, actions } = props
   const { editable = true, edited, complete, runBlocked } = props
+  const engine = useEngineLabel()
   const running = state?.status === 'running'
   const label = cell.name ?? `cell ${index + 1}`
   const reads =
@@ -552,7 +558,7 @@ function CodeCell(props: CellProps) {
   return (
     <section
       id={`cell-${cell.id}`}
-      aria-label={`${cellLabel(cell)} cell ${label}`}
+      aria-label={`${cellLabel(cell, engine)} cell ${label}`}
       onFocusCapture={actions.select}
       className={cn(
         'scroll-mt-4 overflow-hidden rounded-[10px] border bg-card',
@@ -577,7 +583,7 @@ function CodeCell(props: CellProps) {
           onChange={(name) => actions.change({ name })}
         />
         <Badge variant="outline" size="sm">
-          {cellLabel(cell)}
+          {cellLabel(cell, engine)}
         </Badge>
         <CellBadges stale={!!staleFrom} edited={!!edited && !running} />
         <span className="ml-auto" />
@@ -589,7 +595,7 @@ function CodeCell(props: CellProps) {
         onChange={(source) => actions.change({ source })}
         onRun={canRun ? actions.run : undefined}
         language={cell.kind === 'sql' ? 'sql' : 'python'}
-        label={`${cellLabel(cell)} for ${label}`}
+        label={`${cellLabel(cell, engine)} for ${label}`}
         complete={complete}
         readOnly={!editable}
       />

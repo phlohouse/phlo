@@ -49,6 +49,7 @@ from phlo.capabilities.interfaces import (
     WorkflowAuthoringProvider,
     WorkflowValidator,
 )
+from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.support import CapabilitySupport
 
@@ -229,6 +230,16 @@ class QueryEngineSpec:
 
     name: str
     provider: QueryEngine
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ReadOnlyQuerySpec:
+    """A query engine's read-only, environment-scoped SQL path (named like its engine)."""
+
+    name: str
+    provider: ReadOnlyQueryEngine
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

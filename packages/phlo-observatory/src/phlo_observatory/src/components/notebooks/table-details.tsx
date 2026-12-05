@@ -265,7 +265,7 @@ export function TableDetailsDialog({
                 {(data) => (
                   <pre className="m-0 px-4 py-3 font-mono text-[12px] leading-5 whitespace-pre-wrap text-text-2">
                     {data.ddl ??
-                      'Trino did not return a definition for this object.'}
+                      'The query engine did not return a definition for this object.'}
                   </pre>
                 )}
               </Pending>

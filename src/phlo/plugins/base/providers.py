@@ -29,6 +29,7 @@ from phlo.capabilities.specs import (
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
+    ReadOnlyQuerySpec,
     ResourceSpec,
     SchemaMigrationSpec,
     SecretBackendSpec,
@@ -96,6 +97,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_query_engines(self) -> Iterable[QueryEngineSpec]:
         """Return query engine capability specs exposed by this plugin."""
+        return []
+
+    def get_read_only_queries(self) -> Iterable[ReadOnlyQuerySpec]:
+        """Return read-only query paths, named like the query engine they serve."""
         return []
 
     def get_maintenance_executors(self) -> Iterable[MaintenanceExecutorSpec]:

@@ -48,6 +48,7 @@ from phlo.capabilities.specs import (
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
+    ReadOnlyQuerySpec,
     RegulatedSurfaceSpec,
     ResourceSpec,
     SchemaDiscoverySpec,
@@ -104,6 +105,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=QueryEngineSpec,
         key=lambda spec: spec.name,
         provider_method="get_query_engines",
+    ),
+    "read_only_query": CapabilityFamilyDefinition(
+        name="read_only_query",
+        spec_type=ReadOnlyQuerySpec,
+        key=lambda spec: spec.name,
+        provider_method="get_read_only_queries",
     ),
     "maintenance_executor": CapabilityFamilyDefinition(
         name="maintenance_executor",

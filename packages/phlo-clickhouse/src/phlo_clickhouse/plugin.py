@@ -24,7 +24,7 @@ from phlo.capabilities import (
     SlingConnectionSpec,
     TableStoreSpec,
 )
-from phlo.capabilities.specs import QueryEngineSpec
+from phlo.capabilities.specs import QueryEngineSpec, ReadOnlyQuerySpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo_clickhouse.publish_target import ClickHousePublishTarget
 from phlo_clickhouse.resource import CLICKHOUSE_QUERY_ENGINE_SUPPORT, ClickHouseResource
@@ -120,6 +120,12 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
                 support=CLICKHOUSE_QUERY_ENGINE_SUPPORT,
             )
         ]
+
+    def get_read_only_queries(self) -> list[ReadOnlyQuerySpec]:
+        """Return ClickHouse's read-only query path (for notebooks)."""
+        from phlo_clickhouse.read_only import ClickHouseReadOnlyQuery
+
+        return [ReadOnlyQuerySpec(name="clickhouse", provider=ClickHouseReadOnlyQuery())]
 
     def get_publish_targets(self) -> list[PublishTargetSpec]:
         """Return list of ClickHouse publish target specifications."""
