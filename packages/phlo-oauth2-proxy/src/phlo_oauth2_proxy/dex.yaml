@@ -1,0 +1,66 @@
+name: dex
+description: Local identity provider for signing in to the generated stack
+category: auth
+default: false
+
+image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+
+compose:
+  restart: unless-stopped
+  labels:
+    phlo.metrics.enabled: "false"
+  # The image's entrypoint renders a .tpl config with gomplate before Dex starts.
+  command: ["dex", "serve", "/etc/dex/config.yaml.tpl"]
+  environment:
+    PHLO_SIGN_IN_ISSUER: "${PHLO_SIGN_IN_ISSUER:?Run phlo services init to configure local sign-in}"
+    PHLO_SIGN_IN_EMAIL: "${PHLO_SIGN_IN_EMAIL:-admin@phlo.localhost}"
+    PHLO_SIGN_IN_CLIENT_ID: "${OAUTH2_PROXY_CLIENT_ID:-phlo}"
+    PHLO_SIGN_IN_EXPIRY: "${PHLO_SIGN_IN_EXPIRY:-1h}"
+    PHLO_SIGN_IN_SESSION_IDLE: "${PHLO_SIGN_IN_SESSION_IDLE:-168h}"
+    # Filled in by phlo services init from the sign-in gateway's ports.
+    PHLO_SIGN_IN_REDIRECT_URIS: ""
+  ports:
+    - "${DEX_PORT:-5556}:5556"
+  volumes:
+    - ./dex/config.yaml.tpl:/etc/dex/config.yaml.tpl:ro
+    # Signing keys and sessions survive restarts.
+    - dex-data:/var/dex
+  secrets:
+    - source: oauth2_proxy_client_secret
+      uid: "1001"
+      gid: "1001"
+      mode: 0400
+    - source: phlo_sign_in_password
+      uid: "1001"
+      gid: "1001"
+      mode: 0400
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5556/dex/.well-known/openid-configuration"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 10s
+
+env_vars:
+  DEX_PORT:
+    default: 5556
+    description: Host port of the local sign-in page; part of the issuer URL
+  PHLO_SIGN_IN_ISSUER:
+    default: http://localhost:5556/dex
+    description: Issuer URL of the local identity provider (set by phlo services init from DEX_PORT)
+  PHLO_SIGN_IN_EMAIL:
+    default: admin@phlo.localhost
+    description: Email address you sign in with
+  PHLO_SIGN_IN_PASSWORD:
+    description: Password for PHLO_SIGN_IN_EMAIL (generated in .phlo/secrets/.env)
+    secret: true
+
+files:
+  - source: dex-config.yaml.tpl
+    dest: dex/config.yaml.tpl
+
+secrets:
+  oauth2_proxy_client_secret:
+    environment: OAUTH2_PROXY_CLIENT_SECRET
+  phlo_sign_in_password:
+    environment: PHLO_SIGN_IN_PASSWORD

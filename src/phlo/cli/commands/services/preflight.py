@@ -31,6 +31,15 @@ from phlo.cli.output import json_envelope
 from phlo.config.process import get_process_settings
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
 from phlo.config.project_secrets import project_env_layers
+from phlo.infrastructure.sign_in import (
+    LOCAL_SIGN_IN_SERVICES,
+    NO_AUTH_AUTHENTICATION,
+    is_local_sign_in,
+    local_access_token,
+    local_subject,
+    project_env_values,
+    sign_in_details,
+)
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.rbac.config import RBACConfigLoader
@@ -173,9 +182,12 @@ def _observatory_dev_preflight(
         }
     )
     compose = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text())
+    published_by = (
+        ("gateway",) if "gateway" in compose.get("services", {}) else ("phlo-api", "observatory")
+    )
     ports = [
         port
-        for name in ("phlo-api", "observatory")
+        for name in published_by
         for port in compose.get("services", {}).get(name, {}).get("ports", [])
     ]
     checks.append(
@@ -196,15 +208,14 @@ def _observatory_dev_preflight(
             ),
         }
     )
-    auth = model.authentication.model_dump() if model.authentication else {}
-    static = auth.get("static") or {}
+    project = _project_document(phlo_dir.parent)
     checks.append(
         {
             "reason_code": "provider_missing",
-            "passed": auth.get("provider") == "static"
-            and static.get("enabled") is True
-            and static.get("dev_mode") is True,
-            "message": "Configure the static development authentication provider via services init --observatory-dev.",
+            "passed": (is_local_sign_in(project) and _uses_local_sign_in_gateway(compose))
+            or project.get("authentication") == NO_AUTH_AUTHENTICATION,
+            "message": "Set up the local Observatory with phlo services init --observatory-dev "
+            "(add --auth for sign-in).",
         }
     )
     loader = RBACConfigLoader(phlo_dir)
@@ -278,15 +289,22 @@ def prepare_observatory_start(
                     # Schedules, sensors and queued Observatory runs need the daemon.
                     "dagster-daemon",
                     "nessie",
+                    *(LOCAL_SIGN_IN_SERVICES if is_local_sign_in(project) else ()),
                     *project.get("services", {}).get("enabled", []),
                 )
             )
         )
     persisted = (
-        authentication.get("provider") == "static"
-        and (authentication.get("static") or {}).get("dev_mode") is True
-        and configured_observatory
-    )
+        is_local_sign_in(project)
+        or (
+            authentication.get("provider") == "static"
+            and (authentication.get("static") or {}).get("dev_mode") is True
+            # A --no-auth stack outside development is reached through its
+            # own ingress, not the loopback onboarding.
+            and _resolve_environment(Path.cwd() / ".phlo", False)
+            in {"dev", "development", "local", "test"}
+        )
+    ) and configured_observatory
     if not (opt_in or persisted):
         if (
             authentication.get("provider")
@@ -348,12 +366,14 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
     urls = []
     exposed: list[str] = []
     for service, port in (("phlo-api", 4000), ("observatory", 3000)):
-        bindings = services.get(service, {}).get("ports", [])
+        bindings = _published_bindings(services, service, port)
         if not bindings:
             raise click.ClickException(
                 "Local UI/API ports must be published. Review Compose override layers."
             )
-        selected = [binding for binding in bindings if binding.get("target") == port]
+        selected = [binding for binding in bindings if str(binding.get("target")) == str(port)]
+        if "gateway" in services:
+            selected = bindings
         if len(selected) != 1 or not str(selected[0].get("published", "")).isdigit():
             raise click.ClickException("Local UI/API ports must have one explicit published port.")
         host_ip = selected[0].get("host_ip")
@@ -371,6 +391,41 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
         click.echo(f"Warning: {message}", err=True)
     (phlo_dir / "observatory-ready.json").unlink(missing_ok=True)
     return urls[0], urls[1]
+
+
+def _project_document(project_root: Path) -> dict:
+    try:
+        document = yaml.safe_load((project_root / "phlo.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return document if isinstance(document, dict) else {}
+
+
+def _uses_local_sign_in_gateway(compose: dict) -> bool:
+    services = compose.get("services") or {}
+    return all(name in services for name in LOCAL_SIGN_IN_SERVICES)
+
+
+def _published_bindings(services: dict, service: str, port: int) -> list[dict]:
+    """Return the host bindings a browser uses for ``service``'s ``port``.
+
+    With the sign-in gateway in the stack it publishes the port instead of
+    the service: on the host port of its entrypoint for that service.
+    """
+    gateway = services.get("gateway")
+    if gateway is None:
+        return list(services.get(service, {}).get("ports", []))
+    prefix = f"--entrypoints.{service}-{port}.address=:"
+    listening = [
+        str(item)[len(prefix) :]
+        for item in gateway.get("command") or []
+        if str(item).startswith(prefix)
+    ]
+    return [
+        binding
+        for binding in gateway.get("ports", [])
+        if listening and str(binding.get("target")) == listening[0]
+    ]
 
 
 def report_observatory_start(
@@ -446,22 +501,36 @@ def wait_observatory_development(
         auth_config.get("provider") == "static"
         and (auth_config.get("static") or {}).get("dev_mode") is True
     )
+    local = is_local_sign_in(_project_document(phlo_dir.parent))
+    env_values = project_env_values(phlo_dir.parent)
     token = get_process_settings().phlo_authz_token
     headers = (
-        {"Authorization": f"Bearer {token.get_secret_value()}"} if not development and token else {}
+        {"Authorization": f"Bearer {token.get_secret_value()}"}
+        if not development and not local and token
+        else {}
     )
+    method = "development" if development else "local-sign-in" if local else "bearer"
     with httpx.Client(timeout=10, trust_env=False, headers=headers) as client:
         while monotonic() < deadline:
             try:
+                if local:
+                    # Sign in afresh each attempt: the identity provider may
+                    # still be starting, and a token expires.
+                    client.headers["Authorization"] = f"Bearer {local_access_token(env_values)}"
                 checks = _observe_local_dashboard(
-                    client, env, api_url, ui_url, development=development
+                    client,
+                    env,
+                    api_url,
+                    ui_url,
+                    development=development,
+                    subject=local_subject() if local else None,
                 )
                 if checks is not None:
                     report = {
                         "schema_version": 1,
                         "state": "ready",
                         "observed_at": datetime.now(UTC).isoformat(),
-                        "verification_method": "development" if development else "bearer",
+                        "verification_method": method,
                         "browser_login_verified": False,
                         "env": env,
                         "url": f"{ui_url}/?env={env}",
@@ -469,18 +538,25 @@ def wait_observatory_development(
                     }
                     write_sensitive_file(phlo_dir / "observatory-ready.json", json.dumps(report))
                     click.echo(f"Open Observatory: {report['url']}")
-                    click.echo(
-                        "Authenticated dashboard access is verified."
-                        if not development
-                        else "Signed in as the local dev user."
-                    )
+                    if local:
+                        details = sign_in_details(env_values)
+                        click.echo(
+                            f"Sign in as {details['email']}; the password is "
+                            "PHLO_SIGN_IN_PASSWORD in .phlo/secrets/.env."
+                        )
+                    else:
+                        click.echo(
+                            "Authenticated dashboard access is verified."
+                            if not development
+                            else "Signed in as the local dev user."
+                        )
                     click.echo("Grant other people access with phlo authz.")
                     if _has_generated_preview(phlo_dir):
                         click.echo(
                             "The Query page and notebook SQL cells read through the read-only trino-preview service."
                         )
                     return
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError):
                 pass
             sleep(2)
     raise click.ClickException(
@@ -499,7 +575,13 @@ def _has_generated_preview(phlo_dir: Path) -> bool:
 
 
 def _observe_local_dashboard(
-    client: httpx.Client, env: str, api_url: str, ui_url: str, *, development: bool
+    client: httpx.Client,
+    env: str,
+    api_url: str,
+    ui_url: str,
+    *,
+    development: bool,
+    subject: str | None = None,
 ) -> dict | None:
     """Read the real auth, discovery, dependency and overview contracts independently."""
     responses = [
@@ -521,6 +603,7 @@ def _observe_local_dashboard(
     if (
         not me.get("subject")
         or (development and me["subject"] != "dev_user")
+        or (subject is not None and me["subject"] != subject)
         or discovery.get("default_environment") != env
     ):
         raise click.ClickException(

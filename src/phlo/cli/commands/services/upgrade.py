@@ -25,6 +25,7 @@ from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     apply_preview_defaults,
     apply_project_tls,
+    apply_sign_in_defaults,
     dev_access_policies,
     ensure_compose_project,
     expand_service_dependencies,
@@ -39,6 +40,7 @@ from phlo.infrastructure.container_backend import (
     project_container_host_identity,
     select_project_container_backend,
 )
+from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
 from phlo.logging import get_logger
 from phlo.operations.api_runtime import (
     pending_directories,
@@ -68,12 +70,14 @@ logger = get_logger(__name__)
 
 
 def _development_activation(
-    root: Path, config: dict, production: bool, *, explicit: bool = False
+    root: Path, config: dict, production: bool, auth: bool = False, *, explicit: bool = False
 ) -> dict[str, tuple[bytes, int]]:
     """Render explicit local onboarding without writing or adopting existing auth.
 
-    ``explicit`` is the ``--observatory-dev`` flag: it proceeds with a warning
-    in a non-development environment, where the automatic path declines.
+    The local Observatory has no sign-in unless ``auth`` asks for the local
+    sign-in; a stack without sign-in moves to it only then. ``explicit`` is the
+    ``--observatory-dev`` flag: it proceeds with a warning in a non-development
+    environment, where the automatic path declines.
     """
     from phlo.config.env import load_project_env
     from phlo.security.mode import is_regulated
@@ -100,11 +104,12 @@ def _development_activation(
     # Only a previous reviewed activation can be repeated. Existing OIDC or
     # hand-written roles are never adopted or converted to development auth.
     if config.get("authentication"):
-        if config["authentication"] != {
-            "provider": "static",
-            "static": {"enabled": True, "dev_mode": True},
-        } or any(name not in owned or file_digest(root, name) != owned[name] for name in names):
+        if config["authentication"] not in (_DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION) or any(
+            name not in owned or file_digest(root, name) != owned[name] for name in names
+        ):
             raise ValueError("Existing or edited authentication requires manual review")
+        if auth and is_no_auth(config):
+            return _replace_development_identity(root, config)
         return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
     return {
         path.relative_to(root).as_posix(): (content.encode(), 0o600)
@@ -114,18 +119,53 @@ def _development_activation(
             root / ".phlo",
             root / "phlo.yaml",
             write=False,
+            no_auth=not auth,
             allow_non_development=explicit,
         ).items()
     }
 
 
 _DEV_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+_LOCAL_AUTHENTICATION = {"provider": "jwt"}
+
+
+def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[bytes, int]]:
+    """Move a generated no-login development identity to the local sign-in.
+
+    Asked for with ``--auth``. The generated roles move from ``dev_user`` to
+    the local account, and the generated policies stay as they are, so the
+    same rights remain.
+    """
+    import copy
+
+    from phlo.infrastructure.sign_in import local_subject
+
+    updated = copy.deepcopy(config)
+    updated["authentication"] = dict(_LOCAL_AUTHENTICATION)
+    services = updated.setdefault("services", {})
+    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
+    api_environment.pop("PHLO_AUTH_DEV_MODE", None)
+    api_environment["PHLO_AUTHENTICATION_PROVIDER"] = "jwt"
+    for name in LOCAL_SIGN_IN_SERVICES:
+        services.setdefault(name, {})["enabled"] = True
+    roles_path = checked_path(root, ".phlo/authorization/roles.yaml")
+    roles = yaml.safe_load(roles_path.read_text(encoding="utf-8")) or {}
+    users = (roles.get("subjects") or {}).get("users") or {}
+    if set(users) != {"dev_user"}:
+        raise ValueError("Edited development roles require manual review")
+    roles["subjects"]["users"] = {local_subject(): users["dev_user"]}
+    policies = ".phlo/authorization/policies.yaml"
+    return {
+        "phlo.yaml": (yaml.safe_dump(updated, sort_keys=False).encode(), 0o600),
+        ".phlo/authorization/roles.yaml": (yaml.safe_dump(roles).encode(), 0o600),
+        policies: (checked_path(root, policies).read_bytes(), 0o600),
+    }
 
 
 def _automatic_activation(
     root: Path, config: dict, old: dict, production: bool
 ) -> dict[str, tuple[bytes, int]]:
-    """Set up the local Observatory sign-in a development stack lacks, as init does.
+    """Set up the local Observatory a development stack lacks, as init does, without sign-in.
 
     Only a stack with the API and UI, and no sign-in other than this one, takes
     part; anything the activation refuses is left for an explicit review.
@@ -133,12 +173,31 @@ def _automatic_activation(
     services = old["services"]
     if "phlo-api" not in services or "observatory" not in services:
         return {}
-    if config.get("authentication") not in (None, {}, _DEV_AUTHENTICATION):
+    if config.get("authentication") not in (None, {}, _DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION):
         return {}
     try:
         return _development_activation(root, config, production)
     except (ValueError, click.ClickException):
         return {}
+
+
+def _activated_config(config: dict, activation: dict[str, tuple[bytes, int]]) -> dict:
+    """Return phlo.yaml as the reviewed activation leaves it, to generate that stack."""
+    if "phlo.yaml" not in activation:
+        return config
+    return yaml.safe_load(activation["phlo.yaml"][0]) or {}
+
+
+def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> list[str]:
+    """Return the services to regenerate: the existing ones, plus sign-in when activated."""
+    names = list(old["services"])
+    if activated:
+        names += [
+            name
+            for name in LOCAL_SIGN_IN_SERVICES
+            if (overrides.get(name) or {}).get("enabled") is True and name not in names
+        ]
+    return names
 
 
 def _project_file_env(root: Path, state: Path) -> dict[str, str]:
@@ -156,6 +215,7 @@ def _candidate(
     production: bool,
     observatory_dev: bool | None = False,
     major_by_upgrade: bool = False,
+    auth: bool = False,
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
     config = as_current_format(
@@ -168,7 +228,7 @@ def _candidate(
         activation = _automatic_activation(root, config, old, production)
     else:
         activation = (
-            _development_activation(root, config, production, explicit=True)
+            _development_activation(root, config, production, auth, explicit=True)
             if observatory_dev
             else {}
         )
@@ -178,9 +238,10 @@ def _candidate(
         )
     discovery = ServiceDiscovery()
     known = discovery.discover()
+    config = _activated_config(config, activation)
     overrides = _get_service_overrides(config)
     selected = []
-    for name in old["services"]:
+    for name in _candidate_service_names(old, overrides, activated="phlo.yaml" in activation):
         if name in known:
             selected.append(known[name])
         elif overrides.get(name, {}).get("type") == "inline":
@@ -195,7 +256,12 @@ def _candidate(
     configured_env = _get_env_overrides(config)
     derived_env = apply_preview_defaults(
         services,
-        apply_action_defaults(services, apply_notebook_defaults(services, configured_env, config)),
+        apply_action_defaults(
+            services,
+            apply_notebook_defaults(
+                services, apply_sign_in_defaults(services, configured_env), config
+            ),
+        ),
         config.get("environments"),
     )
     env = {**os.environ, **derived_env}
@@ -281,7 +347,7 @@ def _derived_values(
 
 
 def _bake_derived_defaults(rendered: dict, values: dict[str, str]) -> None:
-    """Make each ``${KEY:-}`` reference to a derived setting default to its value.
+    """Make each ``${KEY:-}`` or ``${KEY:?}`` reference to a derived setting default to its value.
 
     A value set later in an env file still wins; a value Compose cannot carry
     inside a default (one with ``}``) is written literally.
@@ -312,7 +378,8 @@ def _is_plain_reference(key: str, value: object) -> bool:
     return (
         any(
             value.startswith(prefix) and value.endswith("}") and "${" not in value[len(prefix) :]
-            for prefix in (f"${{{key}:-", f"${{{key}-")
+            # A required reference (``:?``) is satisfied by the derived value.
+            for prefix in (f"${{{key}:-", f"${{{key}-", f"${{{key}:?", f"${{{key}?")
         )
         or value == f"${{{key}}}"
     )
@@ -481,9 +548,12 @@ def build_plan(
     repair_empty_api_binds: bool = False,
     publish_all_interfaces: bool = False,
     major_by_upgrade: bool = False,
+    auth: bool = False,
 ) -> tuple[GeneratedStackPlan, dict[str, tuple[bytes, int]]]:
+    if auth:
+        observatory_dev = True
     files, companions, order, migrations, images, additive = _candidate(
-        root, production, observatory_dev, major_by_upgrade
+        root, production, observatory_dev, major_by_upgrade, auth
     )
     # Only the sign-in activation adds phlo.yaml to the generated files.
     activated = bool(observatory_dev) or (observatory_dev is None and "phlo.yaml" in files)
@@ -789,10 +859,15 @@ def _write_upgrade(
     "--observatory-dev/--no-observatory-dev",
     default=None,
     help=(
-        "Include the local-development sign-in in the reviewed plan. Development stacks "
-        "with the API and UI and no sign-in of their own get it by default; "
-        "--no-observatory-dev leaves it out."
+        "Include the local Observatory in the reviewed plan. Development stacks with the "
+        "API and UI and no authentication of their own get it by default, without "
+        "sign-in; --no-observatory-dev leaves it out."
     ),
+)
+@click.option(
+    "--auth",
+    is_flag=True,
+    help="Include the local sign-in (Dex, oauth2-proxy and the gateway) in the plan.",
 )
 @click.option(
     "--repair-empty-api-binds",
@@ -837,6 +912,7 @@ def upgrade_cmd(
     previous_generated: Path | None,
     production: bool,
     observatory_dev: bool | None,
+    auth: bool,
     repair_empty_api_binds: bool,
     publish_all_interfaces: bool,
     allow_insecure: bool,
@@ -857,15 +933,18 @@ def upgrade_cmd(
         try:
             if dry_run and plan_path:
                 raise ValueError("--dry-run and --apply are mutually exclusive")
+            if auth and observatory_dev is False:
+                raise ValueError("--auth needs the local Observatory; drop --no-observatory-dev")
             current, files = build_plan(
                 root,
                 previous_generated,
                 production,
-                # Without either flag, a development stack gets the sign-in as init gives it.
+                # Without either flag, a development stack gets Observatory as init gives it.
                 observatory_dev,
                 repair_empty_api_binds,
                 publish_all_interfaces,
                 major_by_upgrade,
+                auth=auth,
             )
             if plan_path:
                 reviewed = GeneratedStackPlan.model_validate_json(

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _ENVIRONMENT_EXCEPTIONS: set[tuple[str, str]] = set()
 # Names that look secret but hold a path, a flag or a public identifier.
 _NOT_SECRET = re.compile(
-    r"_FILE$|_FILES$|_FILE_PATH$|_ISSUER$|_KEY_ID$|PASS_ACCESS_TOKEN$|_ENABLED$"
+    r"_FILE$|_FILES$|_FILE_PATH$|_ISSUER$|_KEY_ID$|PASS_ACCESS_TOKEN$|SKIP_JWT_BEARER_TOKENS$|_ENABLED$"
 )
 _SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL|_PWD$|PRIVATE_KEY")
 

@@ -64,7 +64,10 @@
       {"name": "nessie", "image_reference": "ghcr.io/projectnessie/nessie:0.108.3@sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a"},
       {"name": "trino", "image_reference": "trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534"},
       {"name": "phlo-api", "image_reference": "ghcr.io/phlohouse/phlo-api:0.19.0"},
-      {"name": "observatory", "image_reference": "ghcr.io/phlohouse/phlo-observatory:0.19.0"}
+      {"name": "observatory", "image_reference": "ghcr.io/phlohouse/phlo-observatory:0.19.0"},
+      {"name": "oauth2-proxy", "image_reference": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561"},
+      {"name": "dex", "image_reference": "ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab"},
+      {"name": "gateway", "image_reference": "traefik:v3.7.9@sha256:652929a140a32d7cafafb13c6cdfab5376cfeff800f51397b87b524501ed02a8"}
     ],
     "schemas": {
       "configuration": {
@@ -90,6 +93,7 @@
         "package:phlo-iceberg",
         "package:phlo-minio",
         "package:phlo-nessie",
+        "package:phlo-oauth2-proxy",
         "package:phlo-observatory",
         "package:phlo-observe-plugin",
         "package:phlo-pandera",
@@ -107,6 +111,9 @@
         "service:trino",
         "service:phlo-api",
         "service:observatory",
+        "service:oauth2-proxy",
+        "service:dex",
+        "service:gateway",
         "capability:iceberg_tables",
         "capability:nessie_branch_write_audit_publish",
         "capability:dlt_ingestion",
@@ -127,14 +134,12 @@
         "package:phlo-alerting",
         "package:phlo-hasura",
         "package:phlo-lineage",
-        "package:phlo-oauth2-proxy",
         "package:phlo-otel",
         "package:phlo-postgrest",
         "package:phlo-sling",
         "package:phlo-traefik",
         "service:hasura",
         "service:postgrest",
-        "service:oauth2-proxy",
         "service:traefik",
         "service:traefik-docker"
       ],
@@ -394,10 +399,10 @@
     },
     {
       "name": "phlo-oauth2-proxy",
-      "scope": "optional",
+      "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "Signs people in before every web UI and the API. The generated development stack runs it with a local identity provider; deployments point it at their own. Focused package tests and the live local-sign-in check substantiate it; the shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-oauth2-proxy/pyproject.toml",
         "packages/phlo-oauth2-proxy/tests"
@@ -1210,12 +1215,40 @@
       "name": "oauth2-proxy",
       "package": "phlo-oauth2-proxy",
       "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml",
-      "scope": "optional",
+      "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current service definition and focused package tests substantiate the v1-target service capability; identity and production gates still apply.",
+      "reason": "Checks every request to a web UI or the API against the identity provider; the gateway and the Traefik ingress never serve a route without it.",
       "evidence": [
-        "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml"
+        "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml",
+        "packages/phlo-oauth2-proxy/tests",
+        "tests/plugins/test_sign_in_gateway.py"
+      ]
+    },
+    {
+      "name": "dex",
+      "package": "phlo-oauth2-proxy",
+      "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml",
+      "scope": "blessed_core",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "The local identity provider of the generated development stack, with one generated account on loopback. Deployments disable it and use their own identity provider.",
+      "evidence": [
+        "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml",
+        "tests/security/test_local_sign_in.py"
+      ]
+    },
+    {
+      "name": "gateway",
+      "package": "phlo-oauth2-proxy",
+      "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml",
+      "scope": "blessed_core",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Publishes the web UIs and the Phlo API only through oauth2-proxy, on loopback, from generated routes; it needs no access to Docker.",
+      "evidence": [
+        "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml",
+        "tests/plugins/test_sign_in_gateway.py"
       ]
     },
     {
@@ -1606,6 +1639,19 @@
         ]
       },
       {
+        "name": "package:phlo-oauth2-proxy",
+        "status": "blocked",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path"
+        ],
+        "blocked_by": [
+          "security",
+          "golden_path"
+        ]
+      },
+      {
         "name": "package:phlo-observatory",
         "status": "blocked",
         "applicable_gates": [
@@ -1878,6 +1924,45 @@
           "golden_path",
           "run_evidence",
           "maintenance"
+        ]
+      },
+      {
+        "name": "service:oauth2-proxy",
+        "status": "blocked",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path"
+        ],
+        "blocked_by": [
+          "security",
+          "golden_path"
+        ]
+      },
+      {
+        "name": "service:dex",
+        "status": "blocked",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path"
+        ],
+        "blocked_by": [
+          "security",
+          "golden_path"
+        ]
+      },
+      {
+        "name": "service:gateway",
+        "status": "blocked",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path"
+        ],
+        "blocked_by": [
+          "security",
+          "golden_path"
         ]
       },
       {
