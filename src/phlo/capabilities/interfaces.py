@@ -731,6 +731,34 @@ class QueryPreviewResult:
     has_more: bool
 
 
+@dataclass(frozen=True, slots=True)
+class QueryRows:
+    """Provider-neutral result of one SQL query: column names, the engine's
+    type names for them, and the rows as tuples in column order."""
+
+    columns: list[str]
+    column_types: list[str]
+    rows: list[tuple[Any, ...]]
+
+
+@runtime_checkable
+class TabularQueryEngine(Protocol):
+    """A query engine that shared code (quality checks, for example) can run
+    arbitrary SQL on without knowing which engine it is.
+
+    ``is_nan`` returns the engine's SQL predicate for a floating-point NaN,
+    which differs between dialects (``is_nan(x)``, ``isNaN(x)``, ``isnan(x)``).
+    """
+
+    def query(self, sql: str) -> QueryRows:
+        """Run one statement and return its columns, column types and rows."""
+        ...
+
+    def is_nan(self, expression: str) -> str:
+        """Return this dialect's predicate testing ``expression`` for NaN."""
+        ...
+
+
 @runtime_checkable
 class RefQueryCatalogManager(Protocol):
     """Provider-neutral lifecycle for query catalogs owned by one runtime ref.

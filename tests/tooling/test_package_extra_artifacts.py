@@ -39,8 +39,10 @@ def test_api_and_pandera_wheels_report_missing_extras(tmp_path: Path) -> None:
             "phlo-trino",
             "trino",
             "from types import SimpleNamespace\n"
-            "from phlo_pandera.decorator_helpers import _resolve_trino_resource\n"
-            "_resolve_trino_resource(SimpleNamespace(resources={}, get_resource=lambda name: None))",
+            "from phlo_pandera.query_engines import resolve_query_engine\n"
+            "resolve_query_engine(\n"
+            "    SimpleNamespace(resources={}, get_resource=lambda name: None), 'trino'\n"
+            ")",
         ),
     ):
         environment = tmp_path / package

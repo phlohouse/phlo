@@ -234,7 +234,7 @@ def replicate_users(context: object) -> dict[str, str]:
 | `full_table` | `bool` | `False` | Evaluate the full table. |
 | `description` | `Optional[str]` | `None` | Asset description. |
 | `query` | `Optional[str]` | `None` | Query override. |
-| `backend` | `str` | `"trino"` | Query backend. |
+| `backend` | `str \| None` | project default | Query engine to run checks on: any installed `query_engine` capability (Trino, ClickHouse, ...) or in-process `duckdb`. Omitted, it uses `capabilities.defaults.query_engine`, the only installed engine, or Trino. |
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |

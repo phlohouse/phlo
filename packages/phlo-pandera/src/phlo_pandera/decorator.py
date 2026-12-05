@@ -56,7 +56,7 @@ def phlo_pandera(
     full_table: bool = False,
     description: Optional[str] = None,
     query: Optional[str] = None,
-    backend: str = "trino",
+    backend: str | None = None,
     owner: str | None = None,
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
@@ -67,8 +67,10 @@ def phlo_pandera(
     registered; ``table`` scopes the queries and every other option tunes
     scoping (partition column, rolling window, full table), severity
     (``warn_threshold``, ``blocking``), or contract metadata (owner,
-    consumers, SLA). The query defaults to ``SELECT * FROM {table}`` on the
-    given backend ("trino" or "duckdb").
+    consumers, SLA). The query defaults to ``SELECT * FROM {table}``. It runs
+    on the query engine named by ``backend`` (any installed ``query_engine``
+    capability, or ``duckdb`` in process), or on the project's default query
+    engine when ``backend`` is omitted.
 
     An SLA with ``freshness_column`` adds an executable freshness check.
     Legacy SLAs without a column remain metadata-only.
@@ -167,7 +169,7 @@ def _register_quality_checks(
     asset_key_value: str,
     full_table: bool,
     description: str,
-    backend: str,
+    backend: str | None,
     partition_column: str,
     rolling_window_days: int | None,
     table: str,
@@ -429,7 +431,7 @@ def _register_schema_checks(
     sql_query: str,
     asset_key_value: str,
     full_table: bool,
-    backend: str,
+    backend: str | None,
     partition_column: str,
     rolling_window_days: int | None,
     table: str,
