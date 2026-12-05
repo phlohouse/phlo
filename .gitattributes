@@ -1,0 +1,3 @@
+# Append-only changelog sections and the ADR index merge without conflicts.
+CHANGELOG.md merge=union
+docs/architecture/decisions/index.md merge=union
