@@ -284,8 +284,9 @@ the first authorised administrator through the existing canonical subject
 assignments and policies under protected configuration management. Identity
 authority requires enabled shared PostgreSQL storage. Neither interface enables
 it, changes deployment authentication, nor grants onboarding query or admin access.
-Ordinary service starts use saved project configuration. An explicit local static
-development identity is not proof of an authenticated deployment or recent MFA.
+Ordinary service starts use saved project configuration. The bundled local
+sign-in (Dex, oauth2-proxy and the sign-in gateway) is for one developer on one
+machine; it is not proof of an authenticated deployment or recent MFA.
 Protected deployments also require their configured issuer, TLS, trusted ingress,
 and blocked direct-port access. Missing authentication never enables development
 access.

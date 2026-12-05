@@ -27,6 +27,7 @@ from pathlib import Path
 
 import release_candidate_bom as bom_module
 import release_golden_path as golden
+from golden_path_common import read_project_env
 
 # Loads a service's credentials (delivered as files, not container environment)
 # before running a command with `compose exec`; phlo is installed in the image.
@@ -55,9 +56,20 @@ ROWS = [
 ]
 
 
+# The gateway publishes the API only after sign-in; the golden path signs
+# requests to it in as the local account.
+_SIGN_IN = golden.SIGN_IN
+use_local_sign_in = golden.use_local_sign_in
+local_access_token = golden.local_access_token
+
+
 def request(url: str, *, payload: dict | None = None, expected: tuple[int, ...] = (200,)) -> dict:
     data = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    token = golden.sign_in_token(url)
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, data=data, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
             status, body = response.status, response.read()
@@ -153,7 +165,26 @@ path.write_text(yaml.safe_dump(document))
 print('{}')
 """,
     )
-    options = ("--profile", "api", "--no-dev") if legacy else ("--observatory-dev",)
+    if not legacy:
+        # The browser signs in on this port; the issuer URL names it, so it is
+        # chosen before init writes the sign-in settings.
+        with socket.socket() as connection:
+            connection.bind(("127.0.0.1", 0))
+            dex_port = connection.getsockname()[1]
+        installed(
+            config,
+            """
+import sys,yaml
+from pathlib import Path
+path=Path.cwd()/'phlo.yaml'; document=yaml.safe_load(path.read_text())
+document.setdefault('env',{})['DEX_PORT']=int(sys.argv[1])
+path.write_text(yaml.safe_dump(document))
+print('{}')
+""",
+            str(dex_port),
+        )
+    # The fresh journey covers the local sign-in; the upgraded one keeps no sign-in.
+    options = ("--profile", "api", "--no-dev") if legacy else ("--observatory-dev", "--auth")
     golden.run(
         golden.command(str(config.operator_bin), "services", "init", *options),
         cwd=config.project_dir,
@@ -788,6 +819,31 @@ def _browser(session: str, *args: str) -> dict:
     return envelope.get("data", {})
 
 
+def browser_sign_in(config: golden.RunConfig, session: str, base: str) -> None:
+    """Sign in on the local sign-in page the gateway sends the browser to."""
+    if "config" not in _SIGN_IN:
+        return
+    _browser(session, "wait", "input[name=login]")
+    values = read_project_env(config.project_dir / ".phlo")
+    script = (
+        "document.querySelector('input[name=login]').value="
+        + json.dumps(values.get("PHLO_SIGN_IN_EMAIL") or "admin@phlo.localhost")
+        + ";document.querySelector('input[name=password]').value="
+        + json.dumps(values["PHLO_SIGN_IN_PASSWORD"])
+        + ";document.querySelector('button[type=submit]').click(); void 0"
+    )
+    # Credentials travel on stdin, not printable CLI arguments or evidence.
+    subprocess.run(
+        ["agent-browser", "--session", session, "eval", "--stdin", "--json"],
+        input=script,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    _browser(session, "wait", "--fn", "location.origin===" + json.dumps(base))
+
+
 def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) -> dict:
     base = golden.service_url(config, "observatory", 3000)
     env = urllib.parse.quote(binding["env"], safe="")
@@ -797,6 +853,7 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
     try:
         _browser(session, "open", f"{base}/?env={env}")
         _browser(session, "set", "viewport", "1280", "800", "2")
+        browser_sign_in(config, session, base)
         for route, title in ROUTES.items():
             detail = (
                 "&" + urllib.parse.urlencode({"branch": binding["nessie_ref"]})
@@ -1408,6 +1465,7 @@ def start(config: golden.RunConfig, *, legacy: bool = False) -> None:
         cwd=config.project_dir,
         capture_output=True,
     )
+    use_local_sign_in(config)
     if legacy:
         # The previous CLI's --profile targets only that profile, not the
         # default data stack. Both invocations are required by its contract.

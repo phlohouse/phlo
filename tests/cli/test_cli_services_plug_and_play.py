@@ -94,7 +94,12 @@ def test_upgrade_carries_derived_settings_in_compose_not_env_files() -> None:
                     "WEB_CONCURRENCY": "${WEB_CONCURRENCY:-1}",
                     "PHLO_V1_QUERY_SINGLE_REPLICA": "fixed",
                 },
-            }
+            },
+            "dex": {
+                "environment": {
+                    "PHLO_SIGN_IN_ISSUER": "${PHLO_SIGN_IN_ISSUER:?Run phlo services init}",
+                },
+            },
         }
     }
     _bake_derived_defaults(
@@ -104,7 +109,12 @@ def test_upgrade_carries_derived_settings_in_compose_not_env_files() -> None:
             "PHLO_V1_PREVIEW_TRINO_URL": "https://trino-preview:8443",
             "PHLO_V1_PREVIEW_CATALOGS": '{"dev":{"catalog":"preview_dev"}}',
             "PHLO_V1_QUERY_SINGLE_REPLICA": "1",
+            "PHLO_SIGN_IN_ISSUER": "http://localhost:5556/dex",
         },
+    )
+    # A required setting the upgrade derives no longer stops Compose.
+    assert rendered["services"]["dex"]["environment"]["PHLO_SIGN_IN_ISSUER"] == (
+        "${PHLO_SIGN_IN_ISSUER:-http://localhost:5556/dex}"
     )
     api = rendered["services"]["phlo-api"]
     assert api["build"]["args"]["PHLO_API_EXTRAS"] == "${PHLO_API_EXTRAS:-dagster,dlt,trino}"
@@ -157,10 +167,17 @@ def test_port_check_ignores_hosts_without_ipv6(monkeypatch: pytest.MonkeyPatch) 
 def test_init_sets_up_local_observatory_only_in_development(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify the local sign-in is automatic for development stacks with the UI."""
+    """Verify the local Observatory is automatic for development stacks with the UI."""
     monkeypatch.chdir(tmp_path)
-    installed = {"phlo-api": API, "observatory": _service("observatory")}
+    installed = {
+        "phlo-api": API,
+        "observatory": _service("observatory"),
+        **{name: _service(name) for name in ("oauth2-proxy", "dex", "gateway")},
+    }
     assert init_module._wants_local_observatory({}, installed, False, False) is True
+    # The sign-in services are not needed: there is no sign-in unless asked.
+    without_sign_in = {"phlo-api": API, "observatory": _service("observatory")}
+    assert init_module._wants_local_observatory({}, without_sign_in, False, False) is True
     assert init_module._wants_local_observatory({}, installed, True, False) is False
     assert init_module._wants_local_observatory({}, installed, False, True) is False
     assert init_module._wants_local_observatory({}, {"phlo-api": API}, False, False) is False
@@ -186,7 +203,7 @@ def test_automatic_sign_in_reports_instead_of_failing(
     init_module._apply_observatory_dev(
         {}, "demo", tmp_path, tmp_path / "phlo.yaml", explicit=False, automatic=True
     )
-    assert "Local Observatory sign-in not configured" in capsys.readouterr().err
+    assert "Local Observatory not configured" in capsys.readouterr().err
     with pytest.raises(click.ClickException):
         init_module._apply_observatory_dev(
             {}, "demo", tmp_path, tmp_path / "phlo.yaml", explicit=True, automatic=False
@@ -204,18 +221,23 @@ def test_sign_in_setup_keeps_phlo_yaml_comments(tmp_path: Path) -> None:
     assert yaml.safe_load(text) == config
 
 
-@pytest.mark.parametrize("flag", [[], ["--no-observatory-dev"]])
-def test_init_sign_in_is_on_by_default_and_can_be_left_out(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: list[str]
+@pytest.mark.parametrize(
+    ("flag", "provider"),
+    [([], "static"), (["--auth"], "jwt"), (["--no-observatory-dev"], None)],
+)
+def test_init_sign_in_is_off_by_default_and_on_with_auth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: list[str], provider: str | None
 ) -> None:
-    """Verify a development API stack gets the local sign-in unless told not to."""
+    """Verify a development API stack has no sign-in unless --auth asks for it."""
     from click.testing import CliRunner
 
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(init_module.init_cmd, ["--no-dev", "--profile", "api", *flag])
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text(encoding="utf-8")) or {}
-    assert ("authentication" in config) is (not flag)
+    assert (config.get("authentication") or {}).get("provider") == provider
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    assert ("gateway" in compose["services"]) is (provider == "jwt")
 
 
 def test_openmetadata_password_meets_the_server_policy() -> None:

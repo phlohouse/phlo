@@ -30,6 +30,10 @@ files:
   - source: Dockerfile
     dest: minio/Dockerfile
 
+# With the sign-in gateway in the stack, the MinIO console is published through it
+# and only after sign-in.
+sign_in: [9001]
+
 compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["minio"]

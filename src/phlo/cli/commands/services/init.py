@@ -11,7 +11,7 @@ production mode rejects default or reused passwords unless
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 import click
@@ -32,6 +32,7 @@ from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     apply_preview_defaults,
     apply_project_tls,
+    apply_sign_in_defaults,
     apply_uv_lock_env_override,
     detect_phlo_source_path,
     expand_service_dependencies,
@@ -57,6 +58,13 @@ from phlo.config.project_secrets import (
 from phlo.config.tls import project_tls_enabled
 from phlo.config_schema import ProjectConfig
 from phlo.infrastructure.container_backend import project_container_host_identity
+from phlo.infrastructure.sign_in import (
+    LOCAL_SIGN_IN_EMAIL,
+    LOCAL_SIGN_IN_SERVICES,
+    NO_AUTH_AUTHENTICATION,
+    NO_AUTH_USER,
+    local_subject,
+)
 from phlo.infrastructure.utils import compose_project_name
 from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE, generation_baseline
@@ -197,21 +205,6 @@ def _production_env_overrides(
     return result
 
 
-def _check_observatory_dev_flags(
-    observatory_dev: bool | None, *, production: bool, publish_all_interfaces: bool
-) -> None:
-    if observatory_dev and production:
-        raise click.UsageError("--observatory-dev cannot be combined with --production.")
-    if observatory_dev and publish_all_interfaces:
-        message = (
-            "--observatory-dev with --publish-all-interfaces: anyone who can reach this "
-            "host on the network is signed in to Observatory as the local dev user "
-            "with admin privileges."
-        )
-        logger.warning("observatory_dev_published_on_all_interfaces")
-        click.echo(f"Warning: {message}", err=True)
-
-
 @click.command("init")
 @click.option("--force", is_flag=True, help="Overwrite existing configuration")
 @click.option("--name", "project_name", help="Project name (default: directory name)")
@@ -239,9 +232,25 @@ def _check_observatory_dev_flags(
     "--observatory-dev/--no-observatory-dev",
     default=None,
     help=(
-        "Set up the loopback-only Observatory sign-in for the local dev identity. "
+        "Set up the local Observatory (API, UI and a configured environment). "
         "Development stacks with the API and UI get it by default; "
         "--no-observatory-dev leaves authentication to you."
+    ),
+)
+@click.option(
+    "--auth",
+    is_flag=True,
+    help=(
+        "Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the "
+        "sign-in gateway in front of every web UI. Without it there is no sign-in."
+    ),
+)
+@click.option(
+    "--no-auth",
+    is_flag=True,
+    help=(
+        "No sign-in (the default): every request acts as dev_user with admin rights. "
+        "Pass it to set this up outside loopback development too."
     ),
 )
 @click.option(
@@ -297,6 +306,8 @@ def init_cmd(
     phlo_source: str | None,
     service_dev: bool,
     observatory_dev: bool | None,
+    auth: bool,
+    no_auth: bool,
     production: bool,
     publish_all_interfaces: bool,
     allow_default_credentials: bool,
@@ -331,14 +342,14 @@ def init_cmd(
         phlo services init --production --no-dev
         phlo services init --production --no-dev --allow-default-credentials
         phlo services init --publish-all-interfaces  # Expose host ports to the LAN
+        phlo services init --auth  # Require sign-in for every web UI
+        phlo services init --no-auth --publish-all-interfaces  # No sign-in, on the LAN
         phlo services init --tls  # TLS inside the stack (CA in .phlo/certs/ca.crt)
         phlo services init --tls --force  # Reissue leaf certificates
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
-    _check_observatory_dev_flags(
-        observatory_dev, production=production, publish_all_interfaces=publish_all_interfaces
-    )
+    _check_auth_flags(observatory_dev, auth, no_auth, production, publish_all_interfaces)
 
     marker = phlo_dir / ".gitignore"
     shared_layout = marker.is_file() and SHARED_LAYOUT_MARKER in marker.read_text(encoding="utf-8")
@@ -357,7 +368,7 @@ def init_cmd(
 
     dev, phlo_src_path = _resolve_dev_mode(
         dev,
-        no_dev or (bool(observatory_dev) and not dev),
+        no_dev or (bool(observatory_dev or auth) and not dev),
         service_dev,
         production,
         phlo_source,
@@ -412,8 +423,10 @@ def init_cmd(
         project_name,
         phlo_dir,
         config_file,
-        explicit=bool(observatory_dev),
+        explicit=bool(observatory_dev or auth or no_auth),
+        no_auth=not auth,
         automatic=observatory_dev is None
+        and not (auth or no_auth)
         and _wants_local_observatory(
             existing_config, all_services, production, publish_all_interfaces
         ),
@@ -447,6 +460,7 @@ def init_cmd(
         force=force,
         allow_insecure=allow_insecure,
     )
+    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
@@ -572,6 +586,30 @@ def init_cmd(
         click.echo(
             "  3. TLS is on: trust .phlo/certs/ca.crt on this host "
             "(see `phlo services ports` for examples)"
+        )
+
+
+def _check_auth_flags(
+    observatory_dev: bool | None,
+    auth: bool,
+    no_auth: bool,
+    production: bool,
+    publish_all_interfaces: bool,
+) -> None:
+    exposed = production or publish_all_interfaces
+    if auth and no_auth:
+        raise click.UsageError("Choose one of --auth and --no-auth.")
+    if (auth or no_auth) and observatory_dev is False:
+        raise click.UsageError("--no-observatory-dev leaves authentication to you.")
+    if auth and exposed:
+        raise click.UsageError(
+            "The local sign-in is for development on loopback ports. Configure your own "
+            "identity provider (see the Secure the stack guide), or pass --no-auth."
+        )
+    if observatory_dev and not no_auth and production:
+        raise click.UsageError(
+            "--observatory-dev with --production needs --no-auth, or your own identity "
+            "provider (see the Secure the stack guide)."
         )
 
 
@@ -747,26 +785,38 @@ def _apply_observatory_dev(
     *,
     explicit: bool,
     automatic: bool,
+    no_auth: bool = False,
 ) -> bool:
-    """Set up the local Observatory sign-in when asked, or by default in development.
+    """Set up the local Observatory when asked, or by default in development.
 
     Observatory is part of the default local stack: with the API and UI
-    installed and no sign-in configured, the loopback dev identity is set up
-    without a flag. Only the explicit flag turns a refusal into an error.
+    installed and no authentication configured, it is set up without a flag,
+    without sign-in. ``--auth`` adds sign-in. Only an explicit flag turns a
+    refusal into an error.
     """
-    if explicit:
+    if not (explicit or automatic):
+        return False
+    try:
         _configure_observatory_dev(
-            config, project_name, phlo_dir, config_file, allow_non_development=True
+            config,
+            project_name,
+            phlo_dir,
+            config_file,
+            no_auth=no_auth,
+            allow_non_development=explicit,
         )
-        return True
-    if automatic:
-        try:
-            _configure_observatory_dev(config, project_name, phlo_dir, config_file)
-        except click.ClickException as exc:
-            click.echo(f"Local Observatory sign-in not configured: {exc.message}", err=True)
-            return False
-        return True
-    return False
+    except click.ClickException as exc:
+        if explicit:
+            raise
+        click.echo(f"Local Observatory not configured: {exc.message}", err=True)
+        return False
+    if no_auth:
+        click.echo(
+            f"No sign-in: anyone who can reach the web UI and API ports acts as "
+            f"{NO_AUTH_USER} with admin rights. Use --auth to require sign-in.",
+            err=True,
+        )
+    return True
 
 
 def _render_project_config(config_file: Path, original: dict, config: dict) -> str:
@@ -783,7 +833,7 @@ def _render_project_config(config_file: Path, original: dict, config: dict) -> s
     if not text.strip() or any(key in original for key in changed):
         return yaml.safe_dump(config, sort_keys=False)
     added = yaml.safe_dump({key: config[key] for key in changed}, sort_keys=False)
-    return f"{text.rstrip()}\n\n# Local Observatory sign-in (development only)\n{added}"
+    return f"{text.rstrip()}\n\n# Local sign-in (development only)\n{added}"
 
 
 def _wants_local_observatory(
@@ -795,7 +845,7 @@ def _wants_local_observatory(
     """Return whether init should set up the local Observatory without a flag.
 
     Only a development, loopback-only stack with the API and UI installed and
-    no authentication of its own qualifies. Anything else keeps its settings.
+    no authentication of its own qualifies; it gets no sign-in unless asked. Anything else keeps its settings.
     """
     from phlo.config.env import load_project_env
     from phlo.security.mode import is_regulated
@@ -841,39 +891,34 @@ def _check_observatory_environment(environment: str, allow_non_development: bool
     return development
 
 
-def _configure_observatory_dev(
-    config: dict,
-    project_name: str,
-    phlo_dir: Path,
-    config_file: Path,
-    *,
-    write: bool = True,
-    allow_non_development: bool = False,
-) -> dict[Path, str]:
-    """Add the local development identity through the existing project config.
-
-    The identity is for local development. A non-development ``PHLO_ENVIRONMENT``
-    is refused unless the caller passes ``allow_non_development`` (the explicit
-    ``--observatory-dev`` flag), which proceeds with a warning and leaves the
-    configured environment untouched. Regulated mode still refuses.
-    """
-    import copy
-
-    from phlo.config.env import load_project_env
-
-    original = copy.deepcopy(config)
-
-    env = config.setdefault("env", {})
-    effective = load_project_env(config_file.parent)
-    environment = effective.get("PHLO_ENVIRONMENT", "development")
-    development = _check_observatory_environment(environment, allow_non_development)
+def _require_no_other_provider(effective: Mapping[str, str], *, allowed: str) -> None:
     if any(
-        effective.get(name) not in {None, "", "static"}
+        effective.get(name) not in {None, "", allowed}
         for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
     ):
         raise click.ClickException(
             "Remove the conflicting authentication provider before local onboarding."
         )
+
+
+def _require_local_sign_in(config: dict, effective: Mapping[str, str]) -> None:
+    """Refuse local sign-in when its services are missing or another provider is set."""
+    missing = sorted(set(LOCAL_SIGN_IN_SERVICES) - set(ServiceDiscovery().discover()))
+    if missing:
+        raise click.ClickException(
+            f"Local sign-in needs the {', '.join(missing)} service(s) from phlo-oauth2-proxy; "
+            "install phlo[defaults] or phlo-oauth2-proxy, or use --no-auth."
+        )
+    _require_no_other_provider(effective, allowed="jwt")
+    if config.get("services", {}).get("dex", {}).get("enabled") is False:
+        raise click.ClickException(
+            "The local identity provider (dex) is disabled in phlo.yaml; configure your own "
+            "identity provider instead."
+        )
+
+
+def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
+    """Refuse onboarding over environment mappings or security set up by hand."""
     if effective.get("PHLO_V1_ENVIRONMENTS"):
         raise click.ClickException(
             "Move runtime environment mappings into phlo.yaml before development onboarding."
@@ -890,13 +935,56 @@ def _configure_observatory_dev(
         )
     if config.get("api") or config.get("services", {}).get("phlo-api", {}).get("authorization"):
         raise click.ClickException("Existing API authorization will not be overwritten.")
+
+
+def _configure_observatory_dev(
+    config: dict,
+    project_name: str,
+    phlo_dir: Path,
+    config_file: Path,
+    *,
+    write: bool = True,
+    no_auth: bool = False,
+    allow_non_development: bool = False,
+) -> dict[Path, str]:
+    """Add the local development identity through the existing project config.
+
+    Without ``no_auth`` people sign in on the bundled identity provider. With
+    ``no_auth`` there is no sign-in: the API treats every request as the local
+    ``dev_user``, and the sign-in services stay switched off. A non-development
+    ``PHLO_ENVIRONMENT`` warns and is left as configured; for sign-in it needs
+    ``allow_non_development`` (an explicit flag) and regulated mode refuses it.
+    """
+    import copy
+
+    from phlo.config.env import load_project_env
+
+    original = copy.deepcopy(config)
+    env = config.setdefault("env", {})
+    effective = load_project_env(config_file.parent)
+    environment = effective.get("PHLO_ENVIRONMENT", "development")
+    if no_auth:
+        # Running without sign-in is the operator's choice in any environment.
+        development = environment.lower() in {"dev", "development", "local", "test"}
+        if not development:
+            warn_observatory_dev_outside_development(environment)
+    else:
+        development = _check_observatory_environment(environment, allow_non_development)
+    if no_auth:
+        _require_no_other_provider(effective, allowed="static")
+    else:
+        _require_local_sign_in(config, effective)
+    _require_untouched_security(config, effective)
     authorization = phlo_dir / "authorization"
     if any((authorization / name).exists() for name in ("roles.yaml", "policies.yaml")):
         raise click.ClickException("Existing authorization files will not be overwritten.")
-    config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+    config["authentication"] = (
+        copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
+    )
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
     env.update({"PHLO_AUTHORIZATION_MODE": "required"})
-    if development:
+    # Without sign-in, and outside development, the stack keeps its own environment.
+    if development and not no_auth:
         env["PHLO_ENVIRONMENT"] = "development"
     config.setdefault(
         "environments",
@@ -910,16 +998,20 @@ def _configure_observatory_dev(
     )
     config.setdefault("default_environment", next(iter(config["environments"])))
     services = config.setdefault("services", {})
-    for name in ("phlo-api", "observatory"):
+    for name in ("phlo-api", "observatory", *(() if no_auth else LOCAL_SIGN_IN_SERVICES)):
         services.setdefault(name, {})["enabled"] = True
-    api_environment = {
-        "PHLO_AUTH_DEV_MODE": "true",
-        "PHLO_AUTHENTICATION_PROVIDER": "static",
-        "PHLO_AUTHORIZATION_MODE": "required",
-    }
-    if development:
-        api_environment["PHLO_ENVIRONMENT"] = "development"
-    services["phlo-api"].setdefault("environment", {}).update(api_environment)
+    api_environment = services["phlo-api"].setdefault("environment", {})
+    if not no_auth:
+        # A stack moving from --no-auth to sign-in must not keep the no-login user.
+        api_environment.pop("PHLO_AUTH_DEV_MODE", None)
+    api_environment.update(
+        {
+            **({"PHLO_ENVIRONMENT": "development"} if development and not no_auth else {}),
+            "PHLO_AUTHENTICATION_PROVIDER": "static" if no_auth else "jwt",
+            "PHLO_AUTHORIZATION_MODE": "required",
+            **({"PHLO_AUTH_DEV_MODE": "true"} if no_auth else {}),
+        }
+    )
     try:
         ProjectConfig.model_validate(config)
     except ValidationError as exc:
@@ -951,7 +1043,10 @@ def _configure_observatory_dev(
     files = {
         config_file: _render_project_config(config_file, original, config),
         authorization / "roles.yaml": yaml.safe_dump(
-            {"roles": {"admin": {}}, "subjects": {"users": {"dev_user": ["admin"]}}}
+            {
+                "roles": {"admin": {}},
+                "subjects": {"users": {NO_AUTH_USER if no_auth else local_subject(): ["admin"]}},
+            }
         ),
         authorization / "policies.yaml": yaml.safe_dump({"policies": policies}),
     }
@@ -962,7 +1057,11 @@ def _configure_observatory_dev(
         from phlo.config.project import clear_config_cache
 
         clear_config_cache()
-        click.echo("Configured the local Observatory sign-in (dev_user, loopback only).")
+        if no_auth:
+            click.echo(f"Configured access without sign-in as {NO_AUTH_USER}.")
+        else:
+            email = effective.get("PHLO_SIGN_IN_EMAIL") or LOCAL_SIGN_IN_EMAIL
+            click.echo(f"Configured local sign-in for {email} (loopback only).")
     return files
 
 

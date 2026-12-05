@@ -81,15 +81,25 @@ class OIDCIdentityValidator:
 
     def _valid_configuration(self, allow_insecure_loopback_http: bool) -> bool:
         issuer = urlparse(self.issuer)
-        if not self.issuer or not self.audience or issuer.scheme != "https" or not issuer.netloc:
+        # The bundled local identity provider signs people in on this machine
+        # only: its issuer is a loopback http URL, and its keys are fetched
+        # over the private Compose network by service name.
+        local_issuer = (
+            allow_insecure_loopback_http
+            and issuer.scheme == "http"
+            and self._is_loopback_host(issuer.hostname)
+        )
+        if not self.issuer or not self.audience or not issuer.netloc:
+            return False
+        if issuer.scheme != "https" and not local_issuer:
             return False
         parsed = urlparse(self.jwks_url)
         if parsed.scheme == "https" and parsed.netloc:
             return True
-        return (
-            allow_insecure_loopback_http
-            and parsed.scheme == "http"
-            and self._is_loopback_host(parsed.hostname)
+        if not allow_insecure_loopback_http or parsed.scheme != "http":
+            return False
+        return self._is_loopback_host(parsed.hostname) or (
+            local_issuer and bool(parsed.hostname) and "." not in str(parsed.hostname)
         )
 
     @staticmethod

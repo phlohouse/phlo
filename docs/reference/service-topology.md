@@ -20,6 +20,8 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `dagster` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/service.yaml) | `dagster-code`, `nessie`, `postgres`, `trino` | `object_store` | none | 10006 → 3000/tcp (DAGSTER_PORT) | none | true |
 | `dagster-code` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml) | `nessie`, `postgres`, `trino` | `object_store` | none | none | none | true |
 | `dagster-daemon` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml) | `dagster` | `object_store` | none | none | none | true |
+| `dex` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml) | none | none | none | 5556 → 5556/tcp (DEX_PORT) | none | false |
+| `gateway` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml) | `oauth2-proxy` | none | none | none | none | false |
 | `grafana` | [phlo-grafana](../../packages/phlo-grafana/src/phlo_grafana/service.yaml) | `loki`, `postgres`, `prometheus` | none | none | 3003 → 3000/tcp (GRAFANA_PORT) | observability | false |
 | `hasura` | [phlo-hasura](../../packages/phlo-hasura/src/phlo_hasura/service.yaml) | `postgres` | none | none | 8082 → 8080/tcp (HASURA_PORT) | api | false |
 | `kafka` | [phlo-kafka](../../packages/phlo-kafka/src/phlo_kafka/service.yaml) | none | none | none | 10021 → 9094/tcp (KAFKA_PORT) | none | false |
@@ -29,7 +31,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `minio-setup` | [phlo-minio](../../packages/phlo-minio/src/phlo_minio/minio-setup.yaml) | `minio` | none | none | none | none | true |
 | `minio-volume-setup` | [phlo-minio](../../packages/phlo-minio/src/phlo_minio/minio-volume-setup.yaml) | none | none | none | none | none | false |
 | `nessie` | [phlo-nessie](../../packages/phlo-nessie/src/phlo_nessie/service.yaml) | `postgres` | `object_store` | none | 10003 → 19120/tcp (NESSIE_PORT) | none | true |
-| `oauth2-proxy` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml) | none | none | none | none | proxy | false |
+| `oauth2-proxy` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml) | none | none | none | none | none | false |
 | `observatory` | [phlo-observatory](../../packages/phlo-observatory/src/phlo_observatory/service.yaml) | `phlo-api` | none | none | 3001 → 3000/tcp (OBSERVATORY_PORT) | api | false |
 | `openmetadata` | [phlo-openmetadata](../../packages/phlo-openmetadata/src/phlo_openmetadata/service.yaml) | `openmetadata-elasticsearch`, `openmetadata-mysql`, `openmetadata-setup` | none | none | 8585 → 8585/tcp (OPENMETADATA_PORT) | openmetadata | false |
 | `openmetadata-admin-setup` | [phlo-openmetadata](../../packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-admin-setup.yaml) | `openmetadata` | none | none | none | openmetadata | false |
@@ -55,7 +57,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `rustfs-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml) | `rustfs` | none | none | none | none | false |
 | `rustfs-volume-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml) | none | none | none | none | none | false |
 | `superset` | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) | `postgres`, `trino` | none | none | 10007 → 8088/tcp (SUPERSET_PORT) | none | true |
-| `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
+| `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `oauth2-proxy`, `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
 | `traefik-docker` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) | none | none | none | none | proxy | false |
 | `trino` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) | `nessie` | `object_store` | none | 10005 → 8080/tcp (TRINO_PORT) | none | true |
 | `trino-audit` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/audit-service.yaml) | none | none | none | none | none | false |

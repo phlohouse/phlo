@@ -140,14 +140,24 @@ def test_history_expiry_plans_without_executing(catalog) -> None:
     assert result["snapshots_expired"] == 0
 
 
-def test_history_expiry_below_the_safe_floor_is_blocked(catalog) -> None:
+def test_history_expiry_below_the_safe_floor_is_planned_not_blocked(catalog) -> None:
+    # A retention window is an explicit user choice: below the safe floor it is
+    # warned about and planned, not refused.
     table = _table(catalog, TimestamptzType())
     _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
     result = IcebergResource().expire_history(
-        table_name="raw.events", older_than_hours=24, dry_run=False
+        table_name="raw.events", older_than_hours=24, dry_run=True
     )
-    assert result["status"] == "blocked"
-    assert result["snapshots_expired"] == 0
+    assert result["status"] in {"noop", "planned"}
+
+
+def test_generic_expiry_below_the_safe_floor_is_still_refused(catalog) -> None:
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    result = IcebergResource().expire_snapshots(
+        table_name="raw.events", retention_hours=24, retain_last=1, dry_run=True
+    )
+    assert result["failure"]["code"] == "retention_floor_violation"
 
 
 class _StubResource:

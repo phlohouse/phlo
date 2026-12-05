@@ -19,3 +19,23 @@ Oauth2ProxyServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["auth", "proxy", "oidc"],
 )
+
+DexServicePlugin = service_plugin_class(
+    "DexServicePlugin",
+    name="dex",
+    version="0.1.0",
+    description="Local identity provider for signing in to the generated stack",
+    author="Phlo Team",
+    tags=["auth", "oidc", "identity-provider"],
+    service_definition_file="dex.yaml",
+)
+
+GatewayServicePlugin = service_plugin_class(
+    "GatewayServicePlugin",
+    name="gateway",
+    version="0.1.0",
+    description="Sign-in gateway in front of the stack's web UIs and the Phlo API",
+    author="Phlo Team",
+    tags=["auth", "proxy"],
+    service_definition_file="gateway.yaml",
+)

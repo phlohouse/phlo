@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- phlo, phlo-iceberg, phlo-trino: a `retention` `snapshots` window shorter than 7 days is honoured with a warning instead of refused, since it is the user's explicit choice; Trino lowers the Iceberg connector's `expire_snapshots_min_retention` for that expiry only. Other maintenance calls still refuse below the floor
 - phlo-transform: the execution adapter follows the project's query engine by name. Before, any engine with a host (ClickHouse included) was driven with the Trino adapter at that host; an engine phlo-transform has no adapter for now fails with a message naming it
 - phlo-dbt: without `DBT_QUERY_ENGINE_TYPE`, generated dbt profiles target the project's query engine (adapter, host and port from its capability) instead of always Trino; explicit `DBT_QUERY_*` settings still win
 
