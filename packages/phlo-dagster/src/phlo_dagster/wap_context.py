@@ -10,67 +10,34 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass
 from typing import Any
-from urllib.parse import urlsplit
 
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.capabilities.runtime import capability_overrides_from_tags
 from phlo.config.project import get_default_environment, get_environment_targets
 from phlo.config_schema import EnvironmentTarget
 from phlo.infrastructure import load_wap_config
+from phlo.wap_identity import canonical_endpoint
 
 WAP_BINDING_TAG = "phlo/wap_binding"
 
 
-def _endpoint_identity(url: str) -> str:
-    """Canonicalise an endpoint without retaining URL credentials or tokens."""
-    parsed = urlsplit(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("WAP requires an HTTP(S) backend endpoint")
-    # Query-based routing cannot be distinguished safely from token parameters.
-    if parsed.query or parsed.fragment:
-        raise ValueError("WAP backend endpoints cannot contain a query or fragment")
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    return f"{parsed.scheme.lower()}://{parsed.hostname.lower()}:{port}{parsed.path.rstrip('/')}"
-
-
 def _backend_identity(resolution: ResolutionResult) -> str:
+    """Hash the facts the catalog provider declares about its backend."""
     provider = resolution.provider
+    declare = getattr(provider, "wap_backend_identity", None)
+    if not callable(declare):
+        raise ValueError("WAP cannot prove this catalog's backend identity")
     identity: dict[str, Any] = {
         "provider": resolution.name,
         "class": f"{type(provider).__module__}.{type(provider).__qualname__}",
     }
-    if resolution.name == "nessie":
-        identity["endpoint"] = _endpoint_identity(provider.base_url)
-        identity["writers"] = _nessie_writer_identity(identity["endpoint"])
-    elif resolution.name == "polaris":
-        identity.update(provider.wap_backend_identity())
-        identity["endpoint"] = _endpoint_identity(identity["endpoint"])
-    else:
-        raise ValueError("WAP cannot prove this catalog's backend identity")
+    identity.update(declare())
+    identity["endpoint"] = canonical_endpoint(identity["endpoint"])
+    bind_writers = getattr(provider, "wap_writer_identity", None)
+    if callable(bind_writers):
+        # Bind process writers too; selecting a ref cannot rebuild them.
+        identity["writers"] = bind_writers(identity["endpoint"], resolve_capability)
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-
-
-def _nessie_writer_identity(endpoint: str) -> dict[str, Any]:
-    """Bind supported process writers too; selecting a ref cannot rebuild them."""
-    identity: dict[str, Any] = {}
-    store = resolve_capability("table_store")
-    if store is not None:
-        if store.name != "iceberg":
-            raise ValueError("WAP Nessie requires the process Iceberg table-store provider")
-        config = store.provider.wap_backend_identity()
-        if _endpoint_identity(str(config["uri"])) != f"{endpoint}/iceberg/main":
-            raise ValueError("WAP Iceberg writer and catalog have different backend endpoints")
-        identity["table_store"] = {key: config[key] for key in ("type", "warehouse", "s3.region")}
-        identity["table_store"]["s3.endpoint"] = _endpoint_identity(str(config["s3.endpoint"]))
-    engine = resolve_capability("query_engine")
-    if engine is not None:
-        if engine.name != "trino":
-            raise ValueError("WAP Nessie cannot prove this query engine's backend routing")
-        properties = engine.provider._dynamic_catalog_properties("main")
-        if _endpoint_identity(properties["iceberg.nessie-catalog.uri"]) != f"{endpoint}/api/v2":
-            raise ValueError("WAP query engine and catalog have different backend endpoints")
-        identity["query_engine"] = engine.provider.wap_backend_identity()
-    return identity
 
 
 @dataclass(frozen=True)
