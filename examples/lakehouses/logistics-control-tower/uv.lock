@@ -2612,6 +2612,7 @@ requires-dist = [
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "../../../packages/phlo-lineage" },
+    { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-pandera", editable = "../../../packages/phlo-pandera" },
     { name = "phlo-postgres", editable = "../../../packages/phlo-postgres" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
@@ -2625,7 +2626,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "dagster", "dev", "dlt", "iceberg", "lineage", "notebooks", "notebook-host", "transform", "trino"]
+provides-extras = ["clickhouse", "dagster", "dev", "dlt", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"
@@ -2656,6 +2657,7 @@ dependencies = [
     { name = "dagster" },
     { name = "dagster-graphql" },
     { name = "dagster-webserver" },
+    { name = "httpx" },
     { name = "phlo" },
     { name = "psycopg2-binary" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -2669,6 +2671,7 @@ requires-dist = [
     { name = "dagster", specifier = ">=1.13,<1.14" },
     { name = "dagster-graphql", specifier = ">=1.13,<1.14" },
     { name = "dagster-webserver", specifier = ">=1.13,<1.14" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "phlo", editable = "../../../" },
     { name = "phlo-alerting", marker = "extra == 'alerting'", editable = "../../../packages/phlo-alerting" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
@@ -2829,6 +2832,7 @@ name = "phlo-nessie"
 version = "0.18.0"
 source = { editable = "../../../packages/phlo-nessie" }
 dependencies = [
+    { name = "httpx" },
     { name = "marshmallow" },
     { name = "phlo" },
     { name = "pynessie" },
@@ -2837,6 +2841,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "marshmallow", specifier = ">=3.18,<4" },
     { name = "phlo", editable = "../../../" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg-cli'", editable = "../../../packages/phlo-iceberg" },

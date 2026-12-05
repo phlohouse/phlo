@@ -24,6 +24,7 @@ Phlo is plug and play: any engine or service that can support a feature should g
 - `object_store` is the first service role: MinIO and RustFS provide it, and Trino, Nessie, Polaris, Dagster and Airbyte require it. `phlo services remove minio` plus `phlo services add --service rustfs` moves the lake to RustFS.
 - `phlo services init --force` now keeps the project's `services.enabled` / `services.disabled` lists; before, a re-init brought removed defaults back.
 - Further roles (catalog, query engine, metadata database) and capability-based quality, table-store and transform-adapter access follow the same pattern in later changes.
+- **Event sources**: `/v1/events` and the service snapshots read `event_source` capabilities (`phlo.capabilities.events`): a run source lists runs and code locations, a ref source reports whether the catalog ref exists. Dagster and Nessie declare them; a stack with a different orchestrator or no catalog feeds events from whatever is installed and never waits on a source nobody declared. The default stack observes the same sources as before.
 - Python fallbacks used outside containers (for example a default `http://minio:9000`) remain until host-side role resolution lands.
 
 ## Alternatives considered

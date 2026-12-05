@@ -614,6 +614,21 @@ class RegulatedSurfaceSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class EventSourceSpec:
+    """An observable part of an environment that feeds ``/v1/events``.
+
+    ``provider`` implements :class:`~phlo.capabilities.events.RunEventSource`,
+    :class:`~phlo.capabilities.events.RefHealthSource`, or both.
+    ``metadata["service_id"]`` names the service the source reports on.
+    """
+
+    name: str
+    provider: Any
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
 class SettingsStoreSpec:
     """Settings store capability for durable Observatory settings storage."""
 

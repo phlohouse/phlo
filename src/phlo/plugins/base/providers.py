@@ -18,6 +18,7 @@ from phlo.capabilities.specs import (
     CatalogScannerSpec,
     CatalogSpec,
     DataMigrationSourceSpec,
+    EventSourceSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
@@ -80,6 +81,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_table_stores(self) -> Iterable[TableStoreSpec]:
         """Return table store capability specs exposed by this plugin."""
+        return []
+
+    def get_event_sources(self) -> Iterable[EventSourceSpec]:
+        """Return event source specs (what ``/v1/events`` observes) exposed by this plugin."""
         return []
 
     def get_catalogs(self) -> Iterable[CatalogSpec]:

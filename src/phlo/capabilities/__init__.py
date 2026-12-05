@@ -80,6 +80,13 @@ inventory, registry, resolver, runtime, specs, and workflow-wizard modules.
 from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.continuity import canonical_json_bytes, sha256_bytes, sha256_file
+from phlo.capabilities.events import (
+    EventSourceInvalid,
+    EventSourceUnavailable,
+    RefHealthSource,
+    RefProbe,
+    RunEventSource,
+)
 from phlo.capabilities.interfaces import (
     AlertSink,
     ArrowSchemaTableStore,
@@ -186,6 +193,7 @@ from phlo.capabilities.specs import (
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
     DatasetStateStoreSpec,
+    EventSourceSpec,
     EvidenceProfileContributionSpec,
     FieldSpec,
     GovernanceBackendSpec,
@@ -377,6 +385,12 @@ __all__ = [
     "SchemaMigrationPlan",
     "SchemaMigrationSpec",
     "SchemaMigrator",
+    "EventSourceInvalid",
+    "EventSourceSpec",
+    "EventSourceUnavailable",
+    "RefHealthSource",
+    "RefProbe",
+    "RunEventSource",
     "SettingsStoreSpec",
     "DatasetEvidenceSourceSpec",
     "DatasetStateStoreSpec",

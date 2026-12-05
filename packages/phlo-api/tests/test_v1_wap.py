@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from phlo_dagster import event_source as dagster_events
 from phlo_api.api import v1_branch_workflows, v1_jobs, v1_wap
 from phlo_api.errors import BackendUnavailableError
 from test_v1_branch_workflows import branch_api as branch_api
@@ -416,7 +417,9 @@ def test_overview_counts_verified_v2_wap_target_and_excludes_uncorrelated_runs(
     async def graphql(*args, **kwargs):
         return {"data": {"runsOrError": {"__typename": "Runs", "results": rows + [{"tags": []}]}}}
 
-    monkeypatch.setattr(v1, "graphql_request", graphql)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: graphql(None, query, variables)
+    )
     assert asyncio.run(v1._runs("prod_loc", "release_test")) == {rows[0]["runId"]: "SUCCESS"}
     assert asyncio.run(v1._runs("prod_loc", "release_other")) == {}
 
@@ -430,7 +433,9 @@ def test_overview_scan_limit_is_retained_after_foreign_runs_are_excluded(wap_api
     async def graphql(*args, **kwargs):
         return {"data": {"runsOrError": {"__typename": "Runs", "results": [{"tags": []}] * 100}}}
 
-    monkeypatch.setattr(v1, "graphql_request", graphql)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: graphql(None, query, variables)
+    )
     runs = asyncio.run(v1._runs("prod_loc", "release_test"))
     assert runs == {}
     assert runs.scan_limited is True

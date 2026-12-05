@@ -118,6 +118,7 @@ Phlo plugins are Python classes discovered through entry points. Base classes ar
 | `get_resources` | `() -> Iterable[ResourceSpec]` | Return resource specs. |
 | `get_table_stores` | `() -> Iterable[TableStoreSpec]` | Return table stores. |
 | `get_catalogs` | `() -> Iterable[CatalogSpec]` | Return catalogs. |
+| `get_event_sources` | `() -> Iterable[EventSourceSpec]` | Return what `/v1/events` can observe: a run source (`locations()`, `list_runs(limit)`) or a ref health source (`probe_ref(ref)`). `metadata["service_id"]` names the service it reports on. |
 | `get_query_engines` | `() -> Iterable[QueryEngineSpec]` | Return query engines. |
 | `get_read_only_queries` | `() -> Iterable[ReadOnlyQuerySpec]` | Return read-only query paths, named like the query engine they serve. |
 
