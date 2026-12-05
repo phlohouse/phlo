@@ -466,3 +466,36 @@ def test_real_iceberg_expiry_plan_applies_with_nondefault_parameters(
         "max_affected_bytes",
     ):
         assert result["planned"][key] == plan["planned"][key]
+
+
+def test_a_short_retention_window_is_planned_with_a_warning(provider, monkeypatch) -> None:
+    monkeypatch.setattr(
+        provider,
+        "expire_snapshots",
+        lambda **kwargs: {
+            "accepted": True,
+            "status": "planned",
+            "operation": "expire_snapshots",
+            "plan_token": "plan-tok-2",
+            "planned": {"retention_hours": kwargs.get("retention_hours")},
+        },
+    )
+
+    result = CliRunner().invoke(
+        maintenance_group,
+        [
+            "plan",
+            "--operation",
+            "snapshot_expiry",
+            "--table",
+            "raw.events",
+            "--retention-hours",
+            "24",
+            "--format",
+            "table",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Warning: retention of 24h is shorter than the recommended 168h" in result.stderr
+    assert "Confirmation token: plan-tok-2" in result.output

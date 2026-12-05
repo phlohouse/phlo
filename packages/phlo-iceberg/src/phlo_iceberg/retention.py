@@ -103,9 +103,6 @@ def expire_history(
         "catalog": catalog,
         "retention_hours": older_than_hours,
         "retain_last": 1,
-        # The window is the user's explicit retention choice; below the safe
-        # floor it is warned about, not refused.
-        "allow_below_safe_floor": True,
         **limits,
     }
     plan = resource.expire_snapshots(dry_run=True, **common)
