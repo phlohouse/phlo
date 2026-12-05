@@ -969,7 +969,7 @@ def _orphan_retention(
         name, hours = "older_than_days", value * 24
     if value <= 0:
         raise ValueError(f"{name} must be positive, got {value}")
-    _warn_below_safe_floor("delete_orphan_files", table_name, hours)
+    _warn_below_safe_floor("remove_orphan_files", table_name, hours)
     return timedelta(hours=hours)
 
 

@@ -589,11 +589,12 @@ def _retention_minimum(
     """Return the shortest window a maintenance request may use.
 
     The 7-day safe floor is a recommendation: a shorter window is the caller's
-    explicit choice, so it is logged as a warning and honoured. A stricter
-    ``minimum_retention_hours`` the caller set is still enforced.
+    explicit choice, so it is logged as a warning and honoured. A
+    ``minimum_retention_hours`` the caller set (any value other than the
+    default safe floor) is still enforced.
     """
-    if minimum_retention_hours > SAFE_MIN_RETENTION_HOURS:
-        return minimum_retention_hours
+    if minimum_retention_hours != SAFE_MIN_RETENTION_HOURS:
+        return max(1, minimum_retention_hours)
     if 0 < retention_hours < SAFE_MIN_RETENTION_HOURS:
         logger.warning(
             "iceberg_retention_below_safe_floor",

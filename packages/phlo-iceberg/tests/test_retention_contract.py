@@ -869,3 +869,15 @@ def test_an_explicit_window_never_lowers_a_stricter_caller_minimum() -> None:
     )
 
     assert result["failure"]["code"] == "retention_floor_violation"
+
+
+def test_an_explicit_caller_minimum_under_the_floor_is_still_enforced() -> None:
+    result = IcebergResource().expire_snapshots(
+        table_name="raw.events",
+        retention_hours=12,
+        minimum_retention_hours=24,
+        dry_run=True,
+    )
+
+    assert result["failure"]["code"] == "retention_floor_violation"
+    assert result["planned"]["minimum_safe_retention_hours"] == 24

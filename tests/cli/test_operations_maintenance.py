@@ -499,3 +499,23 @@ def test_a_short_retention_window_is_planned_with_a_warning(provider, monkeypatc
     assert result.exit_code == 0, result.output
     assert "Warning: retention of 24h is shorter than the recommended 168h" in result.stderr
     assert "Confirmation token: plan-tok-2" in result.output
+
+
+def test_compaction_never_warns_about_retention(provider) -> None:
+    result = CliRunner().invoke(
+        maintenance_group,
+        [
+            "plan",
+            "--operation",
+            "compact",
+            "--table",
+            "lake.orders",
+            "--retention-hours",
+            "24",
+            "--format",
+            "table",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Warning" not in result.stderr

@@ -180,7 +180,11 @@ def maintenance_plan(
     else:
         from phlo.capabilities.maintenance import SAFE_MIN_RETENTION_HOURS
 
-        if retention_hours is not None and retention_hours < SAFE_MIN_RETENTION_HOURS:
+        if (
+            operation == "snapshot_expiry"
+            and retention_hours is not None
+            and retention_hours < SAFE_MIN_RETENTION_HOURS
+        ):
             click.echo(
                 f"Warning: retention of {retention_hours}h is shorter than the recommended "
                 f"{SAFE_MIN_RETENTION_HOURS}h; history and time travel are lost sooner.",
