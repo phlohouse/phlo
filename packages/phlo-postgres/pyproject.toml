@@ -28,6 +28,9 @@ postgres = "phlo_postgres.plugin:PostgresResourceProvider"
 [project.entry-points."phlo.metadata_schema"]
 phlo-postgres = "phlo_postgres.metadata_schema:COMPONENTS"
 
+[project.entry-points."phlo.upgrade_reloads"]
+postgres = "phlo_postgres.upgrade_reload:DATA_RELOADS"
+
 [project.entry-points."phlo.plugins.services"]
 postgres = "phlo_postgres.plugin:PostgresServicePlugin"
 postgres-exporter = "phlo_postgres.plugin:PostgresExporterServicePlugin"

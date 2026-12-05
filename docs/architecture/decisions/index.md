@@ -90,4 +90,5 @@ follow once a decision is accepted.
 | [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |
 | [0083](0083-opt-in-data-retention.md) | ADR 0083: Opt-in data retention enforced through a declared table-store capability | Accepted |
 | [0084](0084-access-policies-column-masks-and-row-filters.md) | ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability | Accepted |
-| [0085](0085-read-only-query-per-engine.md) | ADR 0085: Notebook SQL runs on the selected query engine's read-only path | Accepted |
+| [0085](0085-upgrade-rules-live-in-the-plugins.md) | ADR 0085: Upgrade rules for PostgreSQL major versions and Trino row counts live in their plugins | Accepted |
+| [0086](0086-read-only-query-per-engine.md) | ADR 0086: Notebook SQL runs on the selected query engine's read-only path | Accepted |

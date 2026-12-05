@@ -103,6 +103,40 @@ _IMAGE_CHANGE = re.compile(r"blocked|same-major|in-place-from:\d+(\.\d+){1,2}")
 
 
 @dataclass(frozen=True, slots=True)
+class RowCheck:
+    """How ``phlo upgrade`` counts a service's tables before and after an upgrade.
+
+    ``command`` runs in the service's container with the SQL appended.
+    ``tables`` prints one ``schema.table`` per line and ``count`` prints one
+    number for a table, ``{table}`` standing for its quoted ``"schema"."table"``.
+    """
+
+    command: tuple[str, ...]
+    tables: str
+    count: str
+
+    @classmethod
+    def parse(cls, owner: str, value: Any) -> RowCheck:
+        if not isinstance(value, dict) or set(value) != {"command", "tables", "count"}:
+            raise ValueError(f"{owner}: upgrade.row_check takes command, tables and count")
+        command = value["command"]
+        if (
+            not isinstance(command, list)
+            or not command
+            or not all(isinstance(part, str) for part in command)
+        ):
+            raise ValueError(f"{owner}: upgrade.row_check.command must be a list of text")
+        if not all(isinstance(value[key], str) and value[key] for key in ("tables", "count")):
+            raise ValueError(f"{owner}: upgrade.row_check.tables and count must be SQL text")
+        if "{table}" not in value["count"]:
+            raise ValueError(f"{owner}: upgrade.row_check.count must contain {{table}}")
+        return cls(tuple(command), value["tables"], value["count"])
+
+
+_MAJOR_CHANGES = ("reload-from-backup",)
+
+
+@dataclass(frozen=True, slots=True)
 class ServiceUpgradePolicy:
     """How ``phlo services upgrade`` treats a service that keeps state.
 
@@ -112,13 +146,19 @@ class ServiceUpgradePolicy:
     tag; a major change needs the data dumped and restored) or
     ``in-place-from:X.Y.Z`` (any version from X.Y.Z upward, never downward).
     ``label`` names the software in messages; ``instructions`` replaces the
-    generic message for a blocked change.
+    generic message for a blocked change. ``major_change: reload-from-backup``
+    says ``phlo upgrade`` moves the service across a major version by reloading
+    its data from the upgrade's backup, through the provider's
+    ``phlo.upgrade_reloads`` entry point. ``row_check`` says how to count the
+    service's tables so the upgrade can verify no rows changed.
     """
 
     retain_storage: bool = False
     image_change: str = "blocked"
     label: str | None = None
     instructions: str | None = None
+    major_change: str | None = None
+    row_check: RowCheck | None = None
 
     @classmethod
     def parse(cls, owner: str, value: Any) -> ServiceUpgradePolicy | None:
@@ -130,11 +170,19 @@ class ServiceUpgradePolicy:
             "image_change",
             "label",
             "instructions",
+            "major_change",
+            "row_check",
         }:
             raise ValueError(
-                f"{owner}: upgrade takes retain_storage, image_change, label and instructions"
+                f"{owner}: upgrade takes retain_storage, image_change, label, instructions, "
+                "major_change and row_check"
             )
+        value = dict(value)
+        if value.get("row_check") is not None:
+            value["row_check"] = RowCheck.parse(owner, value["row_check"])
         policy = cls(**value)
+        if policy.major_change is not None and policy.major_change not in _MAJOR_CHANGES:
+            raise ValueError(f"{owner}: upgrade.major_change must be reload-from-backup")
         if not isinstance(policy.retain_storage, bool):
             raise ValueError(f"{owner}: upgrade.retain_storage must be true or false")
         if not isinstance(policy.image_change, str) or not _IMAGE_CHANGE.fullmatch(

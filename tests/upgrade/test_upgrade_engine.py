@@ -13,6 +13,7 @@ import pytest
 from phlo.config.migrations import plan_config_migration
 from phlo.config.project import load_project_model
 from phlo.operations.generated_stack import GeneratedStackPlan, digest
+from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.upgrade import engine
 from phlo.upgrade.engine import (
     CommandResult,
@@ -27,6 +28,7 @@ from phlo.upgrade.engine import (
 )
 from phlo.upgrade.migrations import (
     DataAdoption,
+    DataReload,
     UpgradeMigration,
     discover_adoptions,
     discover_migrations,
@@ -228,6 +230,7 @@ class FakeBackups:
         self.fail_create = False
         self.fail_restore = False
         self.fresh_restores: list[bool] = []
+        self.restore_options: list[dict] = []
         self.replaced: list[str] = []
         self.fail_replace = False
 
@@ -240,14 +243,15 @@ class FakeBackups:
         self.created.append(reason)
         return "20261202T000000Z-abcdef"
 
-    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None:
+    def restore(self, root: Path, backup_id: str, *, options=None) -> None:
+        fresh_postgres = bool((options or {}).get("fresh_postgres"))
         if self.fail_restore:
             raise RuntimeError("restore exploded")
         load_project_model(root)
         self.restored.append(backup_id)
         self.fresh_restores.append(fresh_postgres)
 
-    def replace_postgres(self, root: Path, backup_id: str) -> dict:
+    def reload(self, root: Path, backup_id: str, reload) -> dict:
         self.replaced.append(backup_id)
         if self.fail_replace:
             raise RuntimeError("pg_restore failed")
@@ -300,6 +304,23 @@ def migrations() -> tuple[UpgradeMigration, ...]:
     )
 
 
+POLICIES = {
+    "postgres": ServiceUpgradePolicy(
+        retain_storage=True,
+        image_change="same-major",
+        label="PostgreSQL",
+        major_change="reload-from-backup",
+    )
+}
+RELOADS = {
+    "postgres": DataReload(
+        service="postgres",
+        reload=lambda root, backup_id, progress: {},
+        restore_options={"fresh_postgres": True},
+    )
+}
+
+
 def _ctx(project, world, stack, backups, migrations, **overrides) -> UpgradeContext:
     installed = overrides.pop("installed", NEW)
     return UpgradeContext(
@@ -309,6 +330,8 @@ def _ctx(project, world, stack, backups, migrations, **overrides) -> UpgradeCont
         backups=backups,
         migrations=migrations,
         adoptions=overrides.pop("adoptions", ADOPTIONS),
+        policies=overrides.pop("policies", POLICIES),
+        reloads=overrides.pop("reloads", RELOADS),
         prefix=overrides.pop("prefix", "/opt/uv-tools/phlo"),
         installed=installed.get,
         uv="uv",
@@ -1022,10 +1045,10 @@ def test_a_postgres_major_upgrade_is_planned_for_apply_to_do(ctx, world) -> None
 
     plan = plan_upgrade(ctx)
 
-    assert plan.postgres == {"from": 18, "to": 19}
+    assert plan.major_changes == {"postgres": {"from": 18, "to": 19}}
     assert plan.blockers == []
     reviews = [call for call in world.calls if world._key(call) == "services upgrade --dry-run"]
-    assert all("--postgres-major-by-upgrade" in call for call in reviews)
+    assert all("--major-by-upgrade" in call for call in reviews)
 
 
 def test_apply_moves_postgres_data_after_files_and_before_migrations(
@@ -1037,12 +1060,12 @@ def test_apply_moves_postgres_data_after_files_and_before_migrations(
     journal = apply_upgrade(ctx, plan.token)
 
     steps = [step["step"] for step in journal.steps]
-    assert steps.index("files") < steps.index("postgres") < steps.index("migrate")
+    assert steps.index("files") < steps.index("reload-postgres") < steps.index("migrate")
     assert backups.replaced == [journal.backup_id]
-    assert journal.postgres_replaced
-    assert journal.postgres["to_version"] == "19.0"
+    assert journal.reloading == ["postgres"]
+    assert journal.reloads["postgres"]["to_version"] == "19.0"
     applies = [call for call in world.calls if world._key(call) == "services upgrade --apply"]
-    assert all("--postgres-major-by-upgrade" in call for call in applies)
+    assert all("--major-by-upgrade" in call for call in applies)
 
 
 def test_a_failed_postgres_move_rolls_back_onto_a_fresh_data_volume(
@@ -1066,6 +1089,61 @@ def test_a_rollback_without_a_postgres_move_keeps_the_data_volume(ctx, world, ba
     with pytest.raises(UpgradeError, match="rolled back"):
         apply_upgrade(ctx, plan.token)
 
-    assert plan.postgres == {}
+    assert plan.major_changes == {}
     assert backups.replaced == []
     assert backups.fresh_restores == [False]
+
+
+def test_table_counts_follow_the_row_check_a_service_declares(monkeypatch, project) -> None:
+    from phlo.plugins.discovery._service_definition import RowCheck
+
+    check = RowCheck(("sqlcli", "-e"), "LIST", "COUNT {table}")
+    monkeypatch.setattr(
+        engine,
+        "declared_upgrade_policies",
+        lambda: {
+            "warehouse": ServiceUpgradePolicy(row_check=check),
+            "postgres": POLICIES["postgres"],
+        },
+    )
+    asked: list[tuple[str, tuple[str, ...]]] = []
+
+    def run(argv, **kwargs):
+        asked.append(tuple(argv))
+        return CommandResult(0, "main.events\n" if argv[-1] == "LIST" else "7\n", "")
+
+    stack = engine.ComposeStack(project, run)
+    monkeypatch.setattr(stack, "running_services", lambda: ("warehouse", "postgres"))
+    monkeypatch.setattr(stack, "exec", lambda service, argv: run([service, *argv]))
+
+    assert stack.table_counts() == {"main.events": 7}
+    assert ("warehouse", "sqlcli", "-e", 'COUNT "main"."events"') in asked
+
+
+def test_a_stack_without_a_row_check_has_nothing_to_count(monkeypatch, project) -> None:
+    monkeypatch.setattr(engine, "declared_upgrade_policies", lambda: dict(POLICIES))
+    stack = engine.ComposeStack(project, lambda argv, **kw: CommandResult(0, "", ""))
+    monkeypatch.setattr(stack, "running_services", lambda: ("postgres",))
+
+    assert stack.table_counts() is None
+
+
+def test_a_journal_written_before_declared_reloads_still_loads(project) -> None:
+    directory = project / ".phlo" / "upgrades" / "abc123"
+    directory.mkdir(parents=True)
+    (directory / "journal.json").write_text(
+        json.dumps(
+            {
+                "token": "abc123",
+                "state": "applied",
+                "postgres_replaced": True,
+                "postgres": {"to_version": "19.0"},
+            }
+        )
+    )
+
+    journal = load_journal(project, "abc123")
+
+    assert journal is not None
+    assert journal.reloading == ["postgres"]
+    assert journal.reloads == {"postgres": {"to_version": "19.0"}}
