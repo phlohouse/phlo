@@ -87,3 +87,4 @@ follow once a decision is accepted.
 | [0079](0079-trino-query-audit-log.md) | ADR 0079: Opt-in Trino query audit log through the HTTP event listener | Accepted |
 | [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |
 | [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |
+| [0083](0083-upgrade-rules-live-in-the-plugins.md) | ADR 0083: Upgrade rules for PostgreSQL major versions and Trino row counts live in their plugins | Accepted |
