@@ -96,10 +96,14 @@ def test_initialize_runs_real_cli_and_persists_onboarding_and_upgrade_contract(
     project = yaml.safe_load((config.project_dir / "phlo.yaml").read_text())
     assert project["name"] == config.project_name
     assert any((config.project_dir / "workflows").rglob("*.py"))
-    assert project["authentication"]["provider"] == "static"
-    assert project["authentication"]["static"]["enabled"] is True
-    assert project["authentication"]["static"]["dev_mode"] is True
-    assert project["services"]["observatory"]["enabled"] is True
+    assert project["authentication"] == {"provider": "jwt"}
+    for name in ("observatory", "oauth2-proxy", "dex", "gateway"):
+        assert project["services"][name]["enabled"] is True
+    # The issuer names the sign-in port, so it is chosen before init.
+    dex_port = project["env"]["DEX_PORT"]
+    assert isinstance(dex_port, int) and dex_port > 0
+    overrides = (config.project_dir / ".phlo/overrides/.env").read_text()
+    assert f"PHLO_SIGN_IN_ISSUER=http://localhost:{dex_port}/dex" in overrides
     assert project["api"]["authorization"]["mode"] == "required"
     assert project["api"]["authorization"]["backend"] == "default"
     assert project["default_environment"] in project["environments"]
@@ -793,3 +797,40 @@ def test_upgrade_scope_stops_after_the_upgrade_only_checks(
         with pytest.raises(Stop):
             go()
         assert calls.index("provision") < calls.index("browser_journey")
+
+
+def test_requests_sign_in_only_through_the_gateway(config, observatory, monkeypatch):
+    """The local token goes to gateway-published URLs and nowhere else."""
+    seen = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b"{}"
+
+    def urlopen(request, timeout):
+        seen[request.full_url] = request.get_header("Authorization")
+        return Response()
+
+    monkeypatch.setattr(observatory.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(observatory.golden, "local_access_token", lambda: "local-token")
+    monkeypatch.setitem(observatory._SIGN_IN, "origins", {"http://127.0.0.1:4100"})
+    observatory.request("http://127.0.0.1:4100/api/v1/me")
+    observatory.request("http://127.0.0.1:19120/api/v2/trees")
+    # Dagster's GraphQL behind the gateway takes the local token in place of
+    # the service token, which the gateway does not accept.
+    observatory.golden.graphql("http://127.0.0.1:4100/graphql", "{x}", {}, "service-token")
+    observatory.golden.graphql("http://127.0.0.1:19120/graphql", "{x}", {}, "service-token")
+    assert seen == {
+        "http://127.0.0.1:4100/api/v1/me": "Bearer local-token",
+        "http://127.0.0.1:19120/api/v2/trees": None,
+        "http://127.0.0.1:4100/graphql": "Bearer local-token",
+        "http://127.0.0.1:19120/graphql": "Bearer service-token",
+    }

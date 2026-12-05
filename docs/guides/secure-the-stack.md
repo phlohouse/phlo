@@ -208,6 +208,66 @@ You can instead set `authorization` under `services.phlo-api`. The service-speci
 The `default` authorisation backend evaluates the canonical project role
 assignments and policies. Authentication providers are separate from this backend.
 
+## Sign-in for the web UIs
+
+Sign-in is your choice. By default a generated stack has none: every request
+acts as the local `dev_user`. `phlo services init --auth` puts Observatory,
+the API and every other web UI behind sign-in. A service declares the container ports of its web UI under `sign_in`
+in its service definition. When the stack includes the `gateway` service,
+`phlo services init` removes those ports from the service and publishes them
+through the gateway instead, on the same host ports and on loopback only. Each
+request passes oauth2-proxy first: a browser without a session is sent to the
+identity provider's sign-in page, a script may send the provider's access token
+as `Authorization: Bearer <token>`, and anything else gets `401`. The optional
+Traefik ingress applies the same sign-in middlewares to every route it builds,
+and it does not start without oauth2-proxy.
+
+Behind the gateway by default: Observatory (`3001`), the API (`4000`), Dagster
+(`10006`) and the MinIO console (`10002`), plus pgweb, Grafana, Prometheus,
+Loki and Alloy when you add them. Services with their own login (Superset,
+OpenMetadata, Hasura, PostgREST, ClickStack) and the data ports that programs
+use (PostgreSQL, the S3 API, Trino, Nessie) are not behind the gateway; they
+keep their own generated credentials and stay on loopback.
+
+In development, the stack includes Dex, a small identity provider with one
+generated account, and the API trusts its tokens; see
+[Set up Observatory locally](set-up-observatory-locally.md).
+
+### Use your own identity provider
+
+Register a client with your identity provider, with these redirect URIs for
+the ports people sign in on (both host names, if people use both):
+
+```text
+http://localhost:3001/oauth2/callback
+http://localhost:4000/oauth2/callback
+http://localhost:10006/oauth2/callback
+http://localhost:10002/oauth2/callback
+```
+
+Set up sign-in with `phlo services init --auth` first. Then turn the local
+identity provider off and point oauth2-proxy and the API
+at yours in `phlo.yaml`:
+
+```yaml
+services:
+  dex:
+    enabled: false
+env:
+  OAUTH2_PROXY_OIDC_ISSUER_URL: https://identity.example.com/realms/phlo
+  OAUTH2_PROXY_CLIENT_ID: phlo
+  PHLO_AUTH_JWT_ISSUER: https://identity.example.com/realms/phlo
+  PHLO_AUTH_JWT_AUDIENCE: phlo
+  PHLO_AUTH_JWT_JWKS_URL: https://identity.example.com/realms/phlo/protocol/openid-connect/certs
+```
+
+Put the client secret in `.phlo/secrets/.env` as `OAUTH2_PROXY_CLIENT_SECRET`,
+replacing the generated one, and run `phlo services init` and
+`phlo services start`. Map your users' `sub` claims, or their groups, to roles
+with `phlo authz`. Use an `https` issuer. `PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP` exists for the
+local identity provider; the API warns when it is set in production or
+regulated mode.
+
 ## 3. Choose an authentication provider
 
 Set provider-specific values with `phlo secrets set NAME` (or in `.phlo/overrides/.env` for values that are not secret) and keep the mode declaration in project configuration:

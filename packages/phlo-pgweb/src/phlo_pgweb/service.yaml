@@ -8,6 +8,10 @@ image: sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d832
 depends_on:
   - postgres
 
+# With the sign-in gateway in the stack, pgweb is published through it
+# and only after sign-in.
+sign_in: [8081]
+
 compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/usr/bin/pgweb", "--bind=0.0.0.0", "--listen=8081"]

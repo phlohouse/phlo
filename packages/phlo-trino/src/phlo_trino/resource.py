@@ -44,6 +44,7 @@ from phlo.capabilities import (
     MaintenancePreconditionError,
     QueryPreviewResult,
     QueryRows,
+    SAFE_MIN_RETENTION_HOURS,
     RuntimeContext,
     resolve_runtime_ref,
 )
@@ -427,12 +428,18 @@ class TrinoResource:
         finally:
             bootstrap.close()
 
-    def get_connection(self, schema: str | None = None):
+    def get_connection(
+        self, schema: str | None = None, session_properties: dict[str, str] | None = None
+    ):
         """Open a DB-API connection to Trino, provisioning any owned WAP catalog first.
 
-        `schema` optionally scopes the connection.
+        `schema` optionally scopes the connection; `session_properties` are set
+        on it (for example a catalog's ``expire_snapshots_min_retention``).
         """
         self._provision_resolved_catalog()
+        extra: dict[str, Any] = {}
+        if session_properties:
+            extra["session_properties"] = dict(session_properties)
         connection = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
@@ -440,6 +447,7 @@ class TrinoResource:
             catalog=self._resolved_catalog(),
             schema=schema,
             **get_trino_settings().trino_connect_args(),
+            **extra,
         )
         return _GovernedConnection(
             connection, ref=self._resolved_ref(), catalog=self._resolved_catalog(), schema=schema
@@ -457,14 +465,18 @@ class TrinoResource:
         )
 
     @contextmanager
-    def cursor(self, schema: str | None = None):
+    def cursor(self, schema: str | None = None, session_properties: dict[str, str] | None = None):
         """Yield an active Trino cursor, closing cursor and connection on exit.
 
         The proxy's ``close`` finishes any open query observation before the
         inner cursor closes, so an abandoned result set still emits its
         ``trino.query`` event.
         """
-        conn = self.get_connection(schema=schema)
+        conn = (
+            self.get_connection(schema=schema, session_properties=session_properties)
+            if session_properties
+            else self.get_connection(schema=schema)
+        )
         try:
             cursor = conn.cursor()
             if not isinstance(cursor, _ObservedCursor):
@@ -482,10 +494,16 @@ class TrinoResource:
         finally:
             conn.close()
 
-    def execute(self, sql: str, params: Iterable[object] | None = None, schema: str | None = None):
+    def execute(
+        self,
+        sql: str,
+        params: Iterable[object] | None = None,
+        schema: str | None = None,
+        session_properties: dict[str, str] | None = None,
+    ):
         """Execute SQL with optional positional params; return rows, or [] without a result set."""
         params = list(params or [])
-        with self.cursor(schema=schema) as cursor:
+        with self.cursor(schema=schema, session_properties=session_properties) as cursor:
             cursor.execute(sql, params)
             if cursor.description is None:
                 return []
@@ -606,6 +624,7 @@ class TrinoResource:
         retention_hours: int,
         retain_last: int,
         operation_id: str | None = None,
+        allow_below_safe_floor: bool = False,
     ) -> dict[str, object]:
         """Submit guarded, non-atomic Iceberg snapshot expiry through Trino.
 
@@ -661,8 +680,16 @@ class TrinoResource:
             retain_last=retain_last,
             operation_id=operation_id,
         )
+        # Trino's Iceberg connector refuses a threshold under its own minimum
+        # (7d by default). Only a window the user chose explicitly (passed
+        # with allow_below_safe_floor) lowers it, for this statement only.
+        session_properties = None
+        if allow_below_safe_floor and retention_hours < SAFE_MIN_RETENTION_HOURS:
+            session_properties = {
+                f"{self._resolved_catalog()}.expire_snapshots_min_retention": f"{retention_hours}h"
+            }
         try:
-            rows = self.execute(sql)
+            rows = self.execute(sql, session_properties=session_properties)
         except Exception as exc:  # noqa: BLE001 - DDL submission outcome is ambiguous
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.SUBMISSION, exc) from exc
         return {
@@ -670,6 +697,7 @@ class TrinoResource:
             "ref": effective_ref,
             "catalog": self._resolved_catalog(),
             "sql": sql,
+            "session_properties": session_properties or {},
             "preflight": {"snapshot_id": current_snapshot_id},
             "retain_last": {
                 "requested": retain_last,

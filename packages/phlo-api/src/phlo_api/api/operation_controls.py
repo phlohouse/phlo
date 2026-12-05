@@ -237,6 +237,10 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
     principal = get_request_principal(request)
     if principal is not None:
         scopes = _principal_scopes(principal.claims, principal.attributes, principal.groups)
+        if required_scope not in scopes and "admin" not in scopes:
+            # Roles granted in the project's authorization (``phlo authz``)
+            # count too: an identity provider need not issue groups.
+            scopes |= _assigned_roles(request)
         if required_scope in scopes or "admin" in scopes:
             return {"subject": principal.subject, "scopes": sorted(scopes)}
         raise HTTPException(
@@ -862,6 +866,19 @@ def idempotency_key_target(idempotency_key: str, operation: str) -> str | None:
         return str(row[0]) if row is not None else None
     finally:
         conn.close()
+
+
+def _assigned_roles(request: Request) -> set[str]:
+    """Return the caller's roles from the project's role assignments, or none."""
+    from phlo_api.api.authorization import resolve_request_principal
+
+    try:
+        principal = resolve_request_principal(request, require_auth=True)
+    # reason: an unresolved role store grants nothing, whatever the failure.
+    except Exception:  # noqa: BLE001
+        logger.warning("scope_role_resolution_failed", exc_info=True)
+        return set()
+    return set(principal.roles) if principal is not None else set()
 
 
 def _principal_scopes(claims: dict[str, Any], attributes: dict[str, Any], groups: Any) -> set[str]:

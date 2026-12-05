@@ -132,6 +132,7 @@ defaults = [
     "phlo-postgres>=0.1.0",
     "phlo-minio>=0.16.1",
     "phlo-nessie>=0.3.2",
+    "phlo-oauth2-proxy>=0.18.0",
     "phlo-observatory>=0.1.0",
     "phlo-observe-plugin>=0.1.0",
     "phlo-trino>=0.1.0",

@@ -26,7 +26,7 @@ def events(partition_date: str):
 
 - `column` is the date or timestamp column rows are aged by.
 - `keep` is how old a row may get before it is deleted. Use an integer and a unit: `s`, `m`, `h`, `d` or `w`.
-- `snapshots` is optional. It also expires table history older than that window, so the deleted rows are not still readable by time travel and their data files leave object storage. It must be at least `7d`.
+- `snapshots` is optional. It also expires table history older than that window, so the deleted rows are not still readable by time travel and their data files leave object storage. `7d` or more is recommended: a shorter window is honoured, with a warning, and deleted rows become unrecoverable sooner.
 
 The same argument works on `phlo.ingest.sling` and the Airbyte connection decorator (for Airbyte it applies to every table in `tables`, which all need that column).
 

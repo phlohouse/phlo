@@ -20,6 +20,10 @@ build:
 depends_on:
     - postgres
 
+# With the sign-in gateway in the stack, the Phlo API is published through it
+# and only after sign-in.
+sign_in: [4000]
+
 compose:
     restart: unless-stopped
     labels:
@@ -54,6 +58,8 @@ compose:
         PHLO_AUTH_JWT_JWKS_URL: ${PHLO_AUTH_JWT_JWKS_URL:-}
         PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
         PHLO_AUTH_JWT_CA_FILE: ${PHLO_AUTH_JWT_CA_FILE:-}
+        # Only the bundled local identity provider is reached over http.
+        PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP: ${PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP:-}
         PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-30}
         PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
         PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}
@@ -226,8 +232,9 @@ env_vars:
         description: Explicit authentication provider selection; use jwt with issuer, audience, and JWKS for human OIDC tokens
     PHLO_AUTH_JWT_SECRET:
         default: ""
-        description: Legacy HS256 signing secret for non-production JWT authentication
+        description: Legacy HS256 signing secret for non-production JWT authentication; not generated
         secret: true
+        generate: false
     PHLO_AUTH_JWT_ISSUER:
         default: ""
         description: Exact OIDC issuer accepted for human JWTs
@@ -378,6 +385,8 @@ dev:
         PHLO_AUTH_JWT_JWKS_URL: ${PHLO_AUTH_JWT_JWKS_URL:-}
         PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
         PHLO_AUTH_JWT_CA_FILE: ${PHLO_AUTH_JWT_CA_FILE:-}
+        # Only the bundled local identity provider is reached over http.
+        PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP: ${PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP:-}
         PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-30}
         PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
         PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}

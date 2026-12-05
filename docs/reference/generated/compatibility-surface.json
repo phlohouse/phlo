@@ -6107,6 +6107,36 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_auth",
+          "nargs": 1,
+          "options": [
+            "--no-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "production",
           "nargs": 1,
           "options": [
@@ -7196,6 +7226,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "repair_empty_api_binds",
           "nargs": 1,
           "options": [
@@ -7949,7 +7994,7 @@
   "counts": {
     "cli_commands": 157,
     "entry_point_groups": 14,
-    "entry_points": 50,
+    "entry_points": 53,
     "hook_event_types": 11,
     "http_routes": 205,
     "python_api_names": 59
@@ -8013,6 +8058,9 @@
       "phlo-minio: minio = phlo_minio.plugin:MinioServicePlugin",
       "phlo-minio: minio-setup = phlo_minio.plugin:MinioSetupServicePlugin",
       "phlo-nessie: nessie = phlo_nessie.plugin:NessieServicePlugin",
+      "phlo-oauth2-proxy: dex = phlo_oauth2_proxy.plugin:DexServicePlugin",
+      "phlo-oauth2-proxy: gateway = phlo_oauth2_proxy.plugin:GatewayServicePlugin",
+      "phlo-oauth2-proxy: oauth2-proxy = phlo_oauth2_proxy.plugin:Oauth2ProxyServicePlugin",
       "phlo-observatory: observatory = phlo_observatory.plugin:ObservatoryServicePlugin",
       "phlo-observe-plugin: phlo-observer = phlo_observe_plugin.plugin:PhloObserverServicePlugin",
       "phlo-observe-plugin: phlo-observer-db-setup = phlo_observe_plugin.plugin:PhloObserverDbSetupPlugin",
@@ -8267,6 +8315,7 @@
     "phlo-iceberg",
     "phlo-minio",
     "phlo-nessie",
+    "phlo-oauth2-proxy",
     "phlo-observatory",
     "phlo-observe-plugin",
     "phlo-pandera",

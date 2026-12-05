@@ -8,6 +8,10 @@ image: grafana/loki:3.7.4@sha256:87f0a067673756a3cede1bcbf0c74875f7df9b09fddb53e
 
 depends_on:
   - loki-setup
+# With the sign-in gateway in the stack, the Loki API is published through it
+# and only after sign-in.
+sign_in: [3100]
+
 compose:
   restart: unless-stopped
   user: "10001:10001"

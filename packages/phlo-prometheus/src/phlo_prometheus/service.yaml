@@ -13,6 +13,10 @@ networks:
   default: {}
   prometheus-docker:
     internal: true
+# With the sign-in gateway in the stack, the Prometheus UI is published through it
+# and only after sign-in.
+sign_in: [9090]
+
 compose:
   restart: unless-stopped
   user: "65534:65534"

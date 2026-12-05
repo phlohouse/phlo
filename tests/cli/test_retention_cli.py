@@ -105,3 +105,18 @@ def test_without_local_it_tries_the_orchestrator_service_first(fakes: SimpleName
     assert result.exit_code == 0, result.output
     assert fakes.service_calls == [(True, False)]
     assert "nothing is deleted" in result.output
+
+
+def test_a_snapshots_window_under_the_recommended_floor_runs_with_a_warning(
+    fakes: SimpleNamespace,
+) -> None:
+    short = RetentionPolicy("ts", timedelta(days=30), snapshots=timedelta(days=1))
+    fakes.policies = [TablePolicy("raw.events", short, "phlo.yaml")]
+
+    result = CliRunner().invoke(retention_group, ["run", "--local", "--json"])
+
+    assert result.exit_code == 0, result.output
+    envelope = json.loads(result.output)
+    assert envelope["status"] == "success"
+    assert envelope["warnings"] and "raw.events: retention snapshots 1d" in envelope["warnings"][0]
+    assert fakes.runs == [False]
