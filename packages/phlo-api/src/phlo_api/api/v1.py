@@ -107,16 +107,21 @@ def _source_data(payload: Any, field: str, typename: str) -> dict[str, Any]:
     return value
 
 
+async def _source_locations(provider: Any) -> set[str]:
+    """The code locations one run source serves."""
+    try:
+        return await provider.locations()
+    except EventSourceUnavailable as exc:
+        raise BackendUnavailableError(str(exc)) from exc
+    except EventSourceInvalid as exc:
+        raise BadGatewayError(str(exc)) from exc
+
+
 async def _locations() -> set[str]:
     """Union of the code locations every installed run source serves."""
     found: set[str] = set()
     for source in run_sources():
-        try:
-            found |= await source.provider.locations()
-        except EventSourceUnavailable as exc:
-            raise BackendUnavailableError(str(exc)) from exc
-        except EventSourceInvalid as exc:
-            raise BadGatewayError(str(exc)) from exc
+        found |= await _source_locations(source.provider)
     return found
 
 
@@ -258,29 +263,38 @@ async def _bound_service_health_snapshots(
 async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
     """Observe the environment through every installed event source."""
     snapshots: dict[str, ServiceSnapshot] = {}
-    sources = run_sources()
-    if sources:
+    for source in run_sources():
         started = monotonic()
         try:
-            locations = await _locations()
+            locations = await _source_locations(source.provider)
             status = "healthy" if target.dagster_location in locations else "unhealthy"
             reason = None
         except (BackendUnavailableError, BadGatewayError):
             status, reason = "unavailable", "scoped_probe_failed"
-        for source in sources:
-            snapshots[source.service_id] = ServiceSnapshot(
-                id=source.service_id,
-                status=status,
-                observed_at=datetime.now(timezone.utc),
-                response_time_seconds=monotonic() - started,
-                reason=reason,
-            )
+        snapshots[source.service_id] = ServiceSnapshot(
+            id=source.service_id,
+            status=status,
+            observed_at=datetime.now(timezone.utc),
+            response_time_seconds=monotonic() - started,
+            reason=reason,
+        )
     for source in ref_sources():
         if snapshots.get(source.service_id) is not None and (
             snapshots[source.service_id].status != "healthy"
         ):
             continue  # One source's failure is not masked by its other contract.
-        probe = await source.provider.probe_ref(target.nessie_ref)
+        started = monotonic()
+        try:
+            probe = await source.provider.probe_ref(target.nessie_ref)
+        except (EventSourceUnavailable, EventSourceInvalid):
+            snapshots[source.service_id] = ServiceSnapshot(
+                id=source.service_id,
+                status="unavailable",
+                observed_at=datetime.now(timezone.utc),
+                response_time_seconds=monotonic() - started,
+                reason="scoped_probe_failed",
+            )
+            continue
         snapshots[source.service_id] = ServiceSnapshot(
             id=source.service_id,
             status=probe.status,

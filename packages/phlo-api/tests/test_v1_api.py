@@ -385,7 +385,9 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
 
 def test_missing_staging_location_does_not_fall_back_to_prod(client):
     http, _, _, monkeypatch, _ = client
-    monkeypatch.setattr(v1, "_locations", lambda: asyncio.sleep(0, result={"production_jobs"}))
+    monkeypatch.setattr(
+        v1, "_source_locations", lambda provider: asyncio.sleep(0, result={"production_jobs"})
+    )
     response = http.get("/api/v1/environments")
     assert response.json()["items"] == [
         {"env": "prod", "status": "available"},
@@ -3611,3 +3613,29 @@ def test_declared_source_that_is_down_blocks_the_feed(client):
     _only_sources(monkeypatch, DeclaredSource("other", "other-orchestrator", Down()))
     assert http.get("/api/v1/environments").json()["items"][0]["status"] == "unavailable"
     assert http.get("/api/v1/events?env=prod").status_code == 503
+
+
+def test_each_run_source_is_judged_by_its_own_locations(client):
+    http, _, _, monkeypatch, _ = client
+    from phlo_api.event_sources import DeclaredSource
+
+    class Elsewhere(_OtherOrchestrator):
+        async def locations(self):
+            return {"somewhere_else"}
+
+    class Broken:
+        async def probe_ref(self, ref):
+            raise EventSourceUnavailable("offline")
+
+    _only_sources(
+        monkeypatch,
+        DeclaredSource("a", "orch-a", _OtherOrchestrator()),
+        DeclaredSource("b", "orch-b", Elsewhere()),
+        DeclaredSource("c", "catalog-c", Broken()),
+    )
+    statuses = {
+        item["id"]: item["status"] for item in http.get("/api/v1/services?env=prod").json()["items"]
+    }
+    assert statuses["orch-a"] == "healthy"
+    assert statuses["orch-b"] == "unhealthy"
+    assert statuses["catalog-c"] == "unavailable"
