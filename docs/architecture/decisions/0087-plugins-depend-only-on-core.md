@@ -1,4 +1,4 @@
-# ADR 0085: Plugins depend only on core; they reach each other through capabilities
+# ADR 0087: Plugins depend only on core; they reach each other through capabilities
 
 ## Status
 

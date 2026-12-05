@@ -85,6 +85,7 @@
     "0082-declared-capabilities-not-engine-names",
     "0083-opt-in-data-retention",
     "0084-access-policies-column-masks-and-row-filters",
-    "0085-plugins-depend-only-on-core"
+    "0085-upgrade-rules-live-in-the-plugins",
+    "0087-plugins-depend-only-on-core"
   ]
 }
