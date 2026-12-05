@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from phlo.capabilities import AssetCheckSpec, AssetSpec
+from phlo.capabilities import AssetCheckSpec, AssetSpec, IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
@@ -63,6 +63,13 @@ class AirbyteIngestionProvider(IngestionProviderPlugin):
             version="0.1.0",
             description="Airbyte connector-managed ingestion provider",
         )
+
+    @property
+    def ingestion_support(self) -> IngestionSupport:
+        """Airbyte's destination connector writes rows without passing through Phlo."""
+        from phlo_airbyte.assets import AIRBYTE_INGESTION_SUPPORT
+
+        return AIRBYTE_INGESTION_SUPPORT
 
     def get_decorator(self) -> Callable[..., Any]:
         """Return the Airbyte connection decorator function."""

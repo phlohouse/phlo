@@ -81,7 +81,8 @@
     "0078-backup-s3-destination",
     "0079-trino-query-audit-log",
     "0080-internal-tls",
-    "0081-opt-in-sign-in-for-web-uis",
-    "0082-declared-capabilities-not-engine-names"
+    "0081-opt-in-pii-pseudonymisation-at-ingest",
+    "0082-declared-capabilities-not-engine-names",
+    "0083-opt-in-sign-in-for-web-uis"
   ]
 }
