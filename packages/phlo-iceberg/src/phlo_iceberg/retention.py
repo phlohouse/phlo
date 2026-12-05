@@ -108,9 +108,13 @@ def expire_history(
     plan = resource.expire_snapshots(dry_run=True, **common)
     planned = plan.get("planned") or {}
     candidates = len(planned.get("candidate_snapshots") or [])
-    if plan.get("status") == "blocked":
+    if plan.get("status") in ("blocked", "failed"):
         failure = plan.get("failure") or {}
-        return {"status": "blocked", "snapshots_expired": 0, "detail": failure.get("message")}
+        return {
+            "status": str(plan.get("status")),
+            "snapshots_expired": 0,
+            "detail": failure.get("message"),
+        }
     if dry_run or not candidates:
         return {
             "status": "noop" if not candidates else "planned",

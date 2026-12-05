@@ -785,15 +785,25 @@ def test_model_retention_needs_a_materialized_table_and_a_valid_policy() -> None
     from phlo.exceptions import PhloConfigError
 
     translator = DbtSpecTranslator()
-    with pytest.raises(PhloConfigError, match="not materialized as a table"):
-        translator.get_metadata(
+    for materialized in ("ephemeral", "view", "materialized_view"):
+        with pytest.raises(PhloConfigError, match="not materialized as a table"):
+            translator.get_metadata(
+                {
+                    "name": "events",
+                    "schema": "marts",
+                    "config": {"materialized": materialized},
+                    "meta": {"phlo/retention": {"column": "ts", "keep": "1d"}},
+                }
+            )
+    for materialized in ("incremental", "snapshot"):
+        assert translator.get_metadata(
             {
                 "name": "events",
                 "schema": "marts",
-                "config": {"materialized": "ephemeral"},
+                "config": {"materialized": materialized},
                 "meta": {"phlo/retention": {"column": "ts", "keep": "1d"}},
             }
-        )
+        )["phlo/retention"]["tables"] == ["marts.events"]
     with pytest.raises(PhloConfigError):
         translator.get_metadata(
             {

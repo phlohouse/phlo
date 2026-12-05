@@ -163,3 +163,19 @@ def test_several_declaring_stores_need_a_configured_default() -> None:
     _register("b", FakeStore({}), supports_row_delete=True)
     with pytest.raises(PhloConfigError, match="configured default"):
         resolve_enforcer()
+
+
+def test_a_failed_expiry_plan_marks_the_table_as_an_error() -> None:
+    class FailingExpiry(FakeStore):
+        def expire_history(self, **_: Any):
+            return {"status": "failed", "snapshots_expired": 0, "detail": "catalog unreachable"}
+
+    _register(
+        "fmt", FailingExpiry(_rows()), supports_row_delete=True, supports_snapshot_expiry=True
+    )
+    report = run_retention([_policy(snapshots=timedelta(days=30))], dry_run=True, now=NOW)
+    [outcome] = report.outcomes
+    assert outcome.status == "error"
+    assert outcome.snapshot_status == "failed"
+    assert outcome.detail == "catalog unreachable"
+    assert report.failed

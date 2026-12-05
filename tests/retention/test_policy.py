@@ -75,4 +75,4 @@ def test_policy_with_snapshots() -> None:
 )
 def test_invalid_policies_fail_at_declaration(value: object, message: str) -> None:
     with pytest.raises(PhloConfigError, match=message):
-        normalize_retention(value)  # type: ignore[arg-type]
+        normalize_retention(value)  # type: ignore[arg-type] # reason: deliberately malformed policy

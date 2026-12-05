@@ -153,12 +153,15 @@ def test_history_expiry_below_the_safe_floor_is_blocked(catalog) -> None:
 class _StubResource:
     """Records the plan and execute calls ``expire_history`` makes."""
 
-    def __init__(self, *, candidates: int) -> None:
+    def __init__(self, *, candidates: int, plan_status: str = "planned") -> None:
         self.candidates = candidates
+        self.plan_status = plan_status
         self.calls: list[dict] = []
 
     def expire_snapshots(self, **kwargs):
         self.calls.append(kwargs)
+        if kwargs["dry_run"] and self.plan_status != "planned":
+            return {"status": self.plan_status, "failure": {"message": "catalog unreachable"}}
         if kwargs["dry_run"]:
             return {
                 "status": "planned",
@@ -227,3 +230,18 @@ def test_no_executor_capability_blocks_execution(catalog) -> None:
     )
     assert result["status"] == "blocked"
     assert "maintenance_executor" in result["detail"]
+
+
+def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
+    from phlo_iceberg import retention
+
+    resource = _StubResource(candidates=0, plan_status="failed")
+    result = retention.expire_history(
+        resource, table_name="raw.events", older_than_hours=720, dry_run=True, ref="main"
+    )
+    assert result == {
+        "status": "failed",
+        "snapshots_expired": 0,
+        "detail": "catalog unreachable",
+    }
+    assert len(resource.calls) == 1

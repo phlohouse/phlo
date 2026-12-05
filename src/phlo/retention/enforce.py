@@ -163,8 +163,10 @@ def _expire(
     )
     outcome.snapshot_status = str(result.get("status"))
     outcome.snapshots_expired = int(result.get("snapshots_expired") or 0)
-    if result.get("status") == "blocked":
-        outcome.detail = str(result.get("detail") or "snapshot expiry was blocked")
+    if result.get("status") in ("blocked", "failed"):
+        outcome.detail = str(result.get("detail") or f"snapshot expiry {result.get('status')}")
+    if result.get("status") == "failed":
+        outcome.status = ERROR
 
 
 def run_retention(
@@ -221,7 +223,7 @@ def run_retention(
         except LookupError as exc:
             outcome.status = SKIPPED
             outcome.detail = str(exc) or "table does not exist yet"
-        except Exception as exc:  # noqa: BLE001 - one bad table must not block the others
+        except Exception as exc:  # noqa: BLE001  # reason: one bad table must not block the others
             outcome.status = ERROR
             outcome.detail = f"{type(exc).__name__}: {exc}"
             logger.warning("retention_table_failed", table=item.table, exc_info=True)

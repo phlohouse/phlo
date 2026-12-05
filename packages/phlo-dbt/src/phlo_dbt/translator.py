@@ -168,13 +168,22 @@ def get_compiled_sql_from_resource_props(
     return truncated_sql, was_truncated, original_bytes, source
 
 
-def _retention_metadata(name: str, meta: Any, relation: str | None) -> dict[str, Any]:
+# Materializations that leave rows in a table; a view or ephemeral model has none to delete.
+_TABLE_LIKE_MATERIALIZATIONS = frozenset({"table", "incremental", "snapshot"})
+
+
+def _retention_metadata(
+    name: str, meta: Any, relation: str | None, materialized: str = "table"
+) -> dict[str, Any]:
     """Return the retention entry for a model that opts in with ``meta['phlo/retention']``."""
     if not isinstance(meta, Mapping) or meta.get(RETENTION_METADATA_KEY) is None:
         return {}
-    if relation is None:
+    if relation is None or materialized not in _TABLE_LIKE_MATERIALIZATIONS:
         raise PhloConfigError(
-            message=f"dbt model {name} sets {RETENTION_METADATA_KEY} but is not materialized as a table"
+            message=(
+                f"dbt model {name} sets {RETENTION_METADATA_KEY} but is not materialized as a "
+                f"table (materialized={materialized or 'unset'}; use table, incremental or snapshot)"
+            )
         )
     return retention_metadata(normalize_retention(meta[RETENTION_METADATA_KEY]), [relation])
 
@@ -362,7 +371,9 @@ class DbtSpecTranslator:
         if schema and alias and materialized != "ephemeral":
             metadata["phlo/relation"] = f"{schema}.{alias}"
         metadata["format"] = "dbt"
-        metadata.update(_retention_metadata(name, meta, metadata.get("phlo/relation")))
+        metadata.update(
+            _retention_metadata(name, meta, metadata.get("phlo/relation"), materialized)
+        )
 
         columns = dbt_resource_props.get("columns", {})
         if isinstance(columns, dict) and columns:
