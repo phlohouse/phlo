@@ -51,6 +51,9 @@ def generate_local_secret(var_name: str | None = None) -> str:
         # OpenMetadata requires 8-56 characters with upper and lower case
         # letters, a digit and a special character.
         return f"Phlo1!{secrets.token_urlsafe(24)}"
+    if var_name and var_name.upper() == "PHLO_PII_HASH_KEY":
+        # HMAC key for opt-in PII hashing at ingest: 256 bits, hex.
+        return secrets.token_hex(32)
     if var_name and var_name.upper() == "POLARIS_ROOT_CREDENTIALS":
         return f"root:{secrets.token_urlsafe(32)}"
     if var_name and var_name.upper() in {

@@ -44,10 +44,17 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from phlo.capabilities.support import IngestionSupport
+
 from phlo_dlt.settings import get_settings
+
+# DLT runs inside the Phlo process, so Phlo attaches row transforms and schema
+# contracts before anything is staged.
+DLT_INGESTION_SUPPORT = IngestionSupport(policy_application="in_flight")
 
 
 @dataclass(frozen=True)
@@ -87,6 +94,7 @@ class TableConfig:
     partition_spec: list[tuple[str, str]] | None = None
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict"
     on_schema_change: Literal["evolve", "freeze", "discard_columns", "discard_rows"] | None = None
+    pii: Mapping[str, str] | None = None
     namespace: str | None = None
     asset_key: str | None = None
 

@@ -15,7 +15,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from phlo.capabilities.support import IngestionSupport
+
 from phlo_sling.settings import get_settings
+
+# Sling can write parquet to a private staging directory; Phlo reads that as Arrow,
+# applies row policies, commits to the table store and removes the staged files.
+SLING_INGESTION_SUPPORT = IngestionSupport(policy_application="staged")
 
 
 @dataclass(frozen=True)
@@ -51,6 +57,14 @@ class ReplicationConfig:
     where: str | None = None
     source_options: dict[str, Any] = field(default_factory=dict)
     target_options: dict[str, Any] = field(default_factory=dict)
+    pii: dict[str, str] | None = None
+    on_schema_change: str | None = None
+    schema_policy: Literal["strict", "additive", "drop_extra"] = "strict"
+
+    @property
+    def staged(self) -> bool:
+        """Whether row policies make Phlo stage the rows before the table commit."""
+        return self.pii is not None or self.on_schema_change is not None
 
     @property
     def full_table_name(self) -> str:
@@ -111,6 +125,8 @@ class SlingReplication:
     where: str | None = None
     source_options: dict[str, Any] = field(default_factory=dict)
     target_options: dict[str, Any] = field(default_factory=dict)
+    pii: dict[str, str] | None = None
+    on_schema_change: str | None = None
     description: str | None = None
     owner: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
