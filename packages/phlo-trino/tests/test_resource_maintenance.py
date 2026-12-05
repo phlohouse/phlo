@@ -109,6 +109,36 @@ def test_snapshot_expiry_checks_snapshot_and_submits_threshold_on_selected_ref()
     )
 
 
+def test_snapshot_expiry_below_the_connector_minimum_lowers_it_for_that_statement() -> None:
+    resource, execute = _resource(ref="main")
+
+    result = resource.expire_snapshots_table(
+        table_name="raw.events",
+        ref="main",
+        expected_revision=41,
+        retention_hours=24,
+        retain_last=1,
+    )
+
+    expected = {"iceberg.expire_snapshots_min_retention": "24h"}
+    assert result["session_properties"] == expected
+    assert execute.call_args_list[1].kwargs["session_properties"] == expected
+
+
+def test_snapshot_expiry_at_the_floor_sets_no_session_properties() -> None:
+    resource, execute = _resource(ref="main")
+
+    resource.expire_snapshots_table(
+        table_name="raw.events",
+        ref="main",
+        expected_revision=41,
+        retention_hours=168,
+        retain_last=1,
+    )
+
+    assert execute.call_args_list[1].kwargs["session_properties"] is None
+
+
 def test_snapshot_expiry_preflight_failure_never_submits() -> None:
     resource, execute = _resource(ref="main")
     execute.side_effect = RuntimeError("connection refused")

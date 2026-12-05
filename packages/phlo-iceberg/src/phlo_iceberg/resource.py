@@ -2158,13 +2158,27 @@ class IcebergResource:
         max_affected_bytes: int | None = None,
         operation_id: str | None = None,
         executor: MaintenanceExecutor | None = None,
+        allow_below_safe_floor: bool = False,
     ) -> dict[str, object]:
-        """Plan or execute guarded provider-neutral snapshot expiry."""
+        """Plan or execute guarded provider-neutral snapshot expiry.
+
+        ``allow_below_safe_floor`` is for a window the user chose explicitly
+        (a ``retention`` policy): it is honoured with a warning instead of
+        being refused at the safe floor.
+        """
         branch = override_ref or self.ref
         if not dry_run:
             _require_direct_write(branch)
         _validate_compaction_table_name(table_name)
         effective_minimum = max(minimum_retention_hours, SAFE_MIN_RETENTION_HOURS)
+        if allow_below_safe_floor and retention_hours < effective_minimum:
+            logger.warning(
+                "iceberg_snapshot_expiry_below_safe_floor",
+                table_name=table_name,
+                retention_hours=retention_hours,
+                minimum_safe_retention_hours=effective_minimum,
+            )
+            effective_minimum = 1
         if retention_hours < effective_minimum or retain_last < 1:
             plan: dict[str, object] = {
                 "operation": "expire_snapshots",
