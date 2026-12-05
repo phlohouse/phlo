@@ -101,6 +101,34 @@ class TableRevisionStore(Protocol):
 
 
 @runtime_checkable
+class ArrowSchemaTableStore(Protocol):
+    """Optional capability to derive the store's table schema from a ``pyarrow.Schema``.
+
+    Lets an engine that stages Arrow data create the destination table without a
+    hand-written schema.
+    """
+
+    def schema_from_arrow(self, arrow_schema: Any) -> Any:
+        """Return the provider's schema object for ``arrow_schema``."""
+        ...
+
+
+@runtime_checkable
+class ColumnBoundTableStore(Protocol):
+    """Optional capability to read the largest committed value of a column.
+
+    Lets an engine that stages data resume an incremental load from what the
+    destination already holds, instead of from engine-private state.
+    """
+
+    def max_column_value(
+        self, *, table_name: str, column: str, override_ref: str | None = None
+    ) -> Any:
+        """Return the maximum of ``column``, or ``None`` when the table or column is empty or absent."""
+        ...
+
+
+@runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
 

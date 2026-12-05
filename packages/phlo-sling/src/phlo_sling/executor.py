@@ -12,6 +12,7 @@ Classes:
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict
 
 from phlo.exceptions import PhloConfigError
@@ -122,6 +123,8 @@ class SlingIngester(BaseIngester):
             # src_conn/tgt_conn names; auto-discovered values never overwrite
             # variables that are already set.
             apply_sling_connection_env()
+            if config.staged:
+                return self._run_staged(partition_key, emitter, start_time)
             sling_kwargs = self._build_sling_kwargs(partition_key)
             sling_config = Sling(**sling_kwargs)
 
@@ -185,7 +188,84 @@ class SlingIngester(BaseIngester):
             )
             raise
 
-    def _build_sling_kwargs(self, partition_key: str | None) -> dict[str, Any]:
+    def _run_staged(
+        self, partition_key: str | None, emitter: Any, start_time: float
+    ) -> IngestionResult:
+        """Stage Sling's output privately, apply the shared policies, then commit."""
+        from sling import Sling
+
+        from phlo.ingest_policies import IngestPolicies
+
+        from phlo_sling.staged import (
+            commit_staged,
+            incremental_filter,
+            private_staging_dir,
+            resolve_key_if_needed,
+            resolve_table_store,
+        )
+
+        config = self.replication_config
+        policies = IngestPolicies(
+            pii=config.pii,
+            on_schema_change=config.on_schema_change,
+            schema_policy=config.schema_policy,
+        )
+        key = resolve_key_if_needed(policies)  # fail closed before the source is read
+        table_store = resolve_table_store(self.context)
+        branch = (getattr(self.context, "tags", None) or {}).get("phlo/ref", "main")
+
+        with private_staging_dir() as staging:
+
+            def log(event: str, **fields: Any) -> None:
+                log_event(self.logger, "info", event, **fields)
+
+            bookmark = incremental_filter(
+                config=config, policies=policies, table_store=table_store, branch=branch, log=log
+            )
+            sling_kwargs = self._build_sling_kwargs(
+                partition_key, staging=staging, extra_where=bookmark
+            )
+            sling_start = time.time()
+            Sling(**sling_kwargs).run()
+            sling_elapsed = time.time() - sling_start
+            metrics = commit_staged(
+                staging=staging,
+                config=config,
+                policies=policies,
+                table_store=table_store,
+                branch=branch,
+                key=key,
+                log=log,
+            )
+
+        total_elapsed = time.time() - start_time
+        emitter.emit_end(
+            status="success",
+            metrics={
+                "rows_inserted": metrics["rows_inserted"],
+                "sling_elapsed_seconds": sling_elapsed,
+                "total_elapsed_seconds": total_elapsed,
+            },
+        )
+        return IngestionResult(
+            status="success",
+            rows_inserted=metrics["rows_inserted"],
+            rows_deleted=metrics["rows_deleted"],
+            metadata={
+                "sling_elapsed_seconds": sling_elapsed,
+                "total_elapsed_seconds": total_elapsed,
+                "stream_name": config.stream_name,
+                "mode": config.mode,
+                "staged": True,
+            },
+        )
+
+    def _build_sling_kwargs(
+        self,
+        partition_key: str | None,
+        staging: Path | None = None,
+        extra_where: str | None = None,
+    ) -> dict[str, Any]:
         """Build keyword arguments for the Sling constructor.
 
         Merges static ReplicationConfig values with runtime overrides and injects a
@@ -218,6 +298,17 @@ class SlingIngester(BaseIngester):
             kwargs["tgt_options"] = config.target_options
 
         kwargs.update(self.overrides)
+        if extra_where:
+            existing = kwargs.get("where")
+            kwargs["where"] = f"({existing}) AND {extra_where}" if existing else extra_where
+        if staging is not None:
+            from phlo_sling.staged import staging_overrides
+
+            # Sling writes only to the private staging directory, never to a
+            # queryable target, whatever target the config or overrides name.
+            for target_key in ("tgt_conn", "tgt_object", "tgt_options"):
+                kwargs.pop(target_key, None)
+            kwargs.update(staging_overrides(staging))
 
         target_object = kwargs.get("tgt_object")
         if not target_object and kwargs.get("tgt_conn"):

@@ -26,7 +26,10 @@ from phlo.capabilities import (
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
 from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
 
+from phlo.capabilities.support import IngestionSupport
+
 from phlo_sling.decorator import clear_sling_assets, get_sling_assets
+from phlo_sling.registry import SLING_INGESTION_SUPPORT
 
 
 def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
@@ -173,6 +176,11 @@ class SlingIngestionProvider(IngestionProviderPlugin):
             version="0.1.0",
             description="Sling-based replication provider with database replication",
         )
+
+    @property
+    def ingestion_support(self) -> IngestionSupport:
+        """Sling stages parquet that Phlo reads, transforms and commits."""
+        return SLING_INGESTION_SUPPORT
 
     def get_decorator(self) -> Callable:
         """Return the @phlo_sling_replication decorator.
