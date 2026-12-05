@@ -14,5 +14,5 @@ def iceberg_commit(*, table: str, **kwargs: Any) -> Any:
         return phlo_observe.null_scope()
     try:
         return helper(table=table, **kwargs)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
         return phlo_observe.null_scope()

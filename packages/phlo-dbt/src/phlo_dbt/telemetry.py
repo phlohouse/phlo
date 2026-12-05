@@ -47,6 +47,6 @@ def emit_dbt_run_results(path_or_dict: Any) -> int:
                 )
             return len(payloads)
         return emit_results(path_or_dict)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  # reason: telemetry must never break callers
         logger.debug("phlo_observe_dbt_results_failed", error=str(exc))
         return 0

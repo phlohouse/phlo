@@ -14,5 +14,5 @@ def wap_branch_create(*, branch: str, base_branch: str | None = None, **kwargs: 
         return phlo_observe.null_scope()
     try:
         return helper(branch=branch, base_branch=base_branch, **kwargs)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
         return phlo_observe.null_scope()

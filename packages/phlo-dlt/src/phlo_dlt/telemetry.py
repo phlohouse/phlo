@@ -21,7 +21,7 @@ def dlt_pipeline_scope(pipeline: Any) -> Any:
         return contextlib.nullcontext()
     try:
         return scope(pipeline)
-    except Exception:  # noqa: BLE001 - telemetry never breaks a pipeline
+    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
         return contextlib.nullcontext()
 
 
@@ -50,5 +50,5 @@ def dlt_load_info_attributes(load_info: Any) -> dict[str, Any]:
         return {}
     try:
         return extract(load_info)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
         return {}

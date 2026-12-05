@@ -40,7 +40,7 @@ def describe_check(check: Any) -> QualityCheckDescription | None:
     if not registry.list("quality_backend"):
         try:
             discover_capabilities()
-        except Exception:  # noqa: BLE001 - discovery trouble must not stop quality sync
+        except Exception:  # noqa: BLE001  # reason: discovery trouble must not stop quality sync
             logger.debug("openmetadata_quality_backend_discovery_failed", exc_info=True)
     for spec in registry.list("quality_backend"):
         described = spec.provider.describe_check(check)
