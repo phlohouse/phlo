@@ -5,6 +5,10 @@
 - phlo-dbt: without `DBT_QUERY_ENGINE_TYPE`, generated dbt profiles target the project's query engine (adapter, host and port from its capability) instead of always Trino; explicit `DBT_QUERY_*` settings still win
 
 ### Changed
+- phlo: service manifests declare roles (`provides` / `requires`, ADR 0082). MinIO and RustFS provide `object_store`; Trino, Nessie, Polaris, Dagster and Airbyte require it and read its endpoint and credentials instead of naming MinIO. `phlo services remove minio` and `phlo services add --service rustfs` now move the lake to RustFS. The default stack is unchanged apart from `depends_on` order, and Trino catalogs read `s3.endpoint=${ENV:S3_ENDPOINT}`
+
+### Fixed
+- phlo: `phlo services init --force` keeps the project's `services.enabled` / `services.disabled` lists instead of bringing removed default services back
 - phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
 
 ### Added

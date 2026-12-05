@@ -84,9 +84,10 @@ def _collect_required_service_placeholders(definition: Mapping[str, Any]) -> set
 def test_core_service_dependencies_are_declared() -> None:
     """Verify core service dependency declarations match expected topology."""
     expected = {
-        "dagster": {"dagster-code", "postgres", "minio", "nessie", "trino"},
-        "nessie": {"postgres", "minio"},
-        "trino": {"nessie", "minio"},
+        # The object store comes from the declared `object_store` role.
+        "dagster": {"dagster-code", "postgres", "nessie", "trino"},
+        "nessie": {"postgres"},
+        "trino": {"nessie"},
         "postgres": {"postgres-volume-setup"},
         "minio": {"minio-volume-setup"},
     }
@@ -97,6 +98,8 @@ def test_core_service_dependencies_are_declared() -> None:
             assert set(depends_on) == expected[name]
         else:
             assert expected[name] == set()
+    for name in ("dagster", "nessie", "trino"):
+        assert CORE_SERVICES[name].definition.get("requires") == ["object_store"]
 
 
 def test_core_service_hooks_configured_for_auto_setup() -> None:
