@@ -20,6 +20,10 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-airbyte/src/phlo_airbyte/service.yaml"
     },
     {
@@ -31,6 +35,10 @@
       "package": "phlo-airbyte",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-airbyte/src/phlo_airbyte/airbyte-bootloader-setup.yaml"
     },
     {
@@ -48,6 +56,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-airbyte/src/phlo_airbyte/airbyte-manifest-setup.yaml"
     },
     {
@@ -67,6 +77,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-airbyte/src/phlo_airbyte/airbyte-temporal-setup.yaml"
     },
     {
@@ -87,6 +99,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-alloy/src/phlo_alloy/service.yaml"
     },
     {
@@ -96,6 +110,8 @@
       "package": "phlo-alloy",
       "ports": [],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-alloy/src/phlo_alloy/alloy-docker-daemon.yaml"
     },
     {
@@ -127,6 +143,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml"
     },
     {
@@ -138,6 +156,8 @@
       "package": "phlo-clickhouse",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml"
     },
     {
@@ -169,13 +189,14 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-clickstack/src/phlo_clickstack/service.yaml"
     },
     {
       "default": true,
       "depends_on": [
         "dagster-code",
-        "minio",
         "nessie",
         "postgres",
         "trino"
@@ -192,12 +213,15 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-dagster/src/phlo_dagster/service.yaml"
     },
     {
       "default": true,
       "depends_on": [
-        "minio",
         "nessie",
         "postgres",
         "trino"
@@ -206,6 +230,10 @@
       "package": "phlo-dagster",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml"
     },
     {
@@ -217,6 +245,10 @@
       "package": "phlo-dagster",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml"
     },
     {
@@ -234,6 +266,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml"
     },
     {
@@ -245,6 +279,8 @@
       "package": "phlo-oauth2-proxy",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml"
     },
     {
@@ -266,6 +302,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-grafana/src/phlo_grafana/service.yaml"
     },
     {
@@ -285,6 +323,8 @@
         }
       ],
       "profile": "api",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-hasura/src/phlo_hasura/service.yaml"
     },
     {
@@ -302,6 +342,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-kafka/src/phlo_kafka/service.yaml"
     },
     {
@@ -321,6 +363,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-loki/src/phlo_loki/service.yaml"
     },
     {
@@ -330,6 +374,8 @@
       "package": "phlo-loki",
       "ports": [],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-loki/src/phlo_loki/loki-setup.yaml"
     },
     {
@@ -356,6 +402,10 @@
         }
       ],
       "profile": null,
+      "provides": [
+        "object_store"
+      ],
+      "requires": [],
       "source": "packages/phlo-minio/src/phlo_minio/service.yaml"
     },
     {
@@ -367,6 +417,8 @@
       "package": "phlo-minio",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-minio/src/phlo_minio/minio-setup.yaml"
     },
     {
@@ -376,12 +428,13 @@
       "package": "phlo-minio",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-minio/src/phlo_minio/minio-volume-setup.yaml"
     },
     {
       "default": true,
       "depends_on": [
-        "minio",
         "postgres"
       ],
       "name": "nessie",
@@ -396,6 +449,10 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-nessie/src/phlo_nessie/service.yaml"
     },
     {
@@ -405,6 +462,8 @@
       "package": "phlo-oauth2-proxy",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml"
     },
     {
@@ -424,6 +483,8 @@
         }
       ],
       "profile": "api",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-observatory/src/phlo_observatory/service.yaml"
     },
     {
@@ -445,6 +506,8 @@
         }
       ],
       "profile": "openmetadata",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-openmetadata/src/phlo_openmetadata/service.yaml"
     },
     {
@@ -456,6 +519,8 @@
       "package": "phlo-openmetadata",
       "ports": [],
       "profile": "openmetadata",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-admin-setup.yaml"
     },
     {
@@ -465,6 +530,8 @@
       "package": "phlo-openmetadata",
       "ports": [],
       "profile": "openmetadata",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-elasticsearch-setup.yaml"
     },
     {
@@ -474,6 +541,8 @@
       "package": "phlo-openmetadata",
       "ports": [],
       "profile": "openmetadata",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-mysql-setup.yaml"
     },
     {
@@ -486,6 +555,8 @@
       "package": "phlo-openmetadata",
       "ports": [],
       "profile": "openmetadata",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-setup.yaml"
     },
     {
@@ -505,6 +576,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-pgweb/src/phlo_pgweb/service.yaml"
     },
     {
@@ -524,6 +597,8 @@
         }
       ],
       "profile": "api",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-api/src/phlo_api/service.yaml"
     },
     {
@@ -543,6 +618,8 @@
         }
       ],
       "profile": "notebooks",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-api/src/phlo_api/notebook-kernels.yaml"
     },
     {
@@ -552,6 +629,8 @@
       "package": "phlo-api",
       "ports": [],
       "profile": "notebooks",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-api/src/phlo_api/notebook-kernels-token-setup.yaml"
     },
     {
@@ -572,6 +651,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-observe-plugin/src/phlo_observe_plugin/service.yaml"
     },
     {
@@ -583,12 +664,13 @@
       "package": "phlo-observe-plugin",
       "ports": [],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-observe-plugin/src/phlo_observe_plugin/db-setup.yaml"
     },
     {
       "default": false,
       "depends_on": [
-        "minio",
         "polaris-bootstrap"
       ],
       "name": "polaris",
@@ -603,6 +685,10 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-polaris/src/phlo_polaris/service.yaml"
     },
     {
@@ -614,6 +700,8 @@
       "package": "phlo-polaris",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-polaris/src/phlo_polaris/polaris-bootstrap-daemon.yaml"
     },
     {
@@ -633,6 +721,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-postgres/src/phlo_postgres/service.yaml"
     },
     {
@@ -652,6 +742,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-postgres/src/phlo_postgres/exporter_service.yaml"
     },
     {
@@ -661,6 +753,8 @@
       "package": "phlo-postgres",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-postgres/src/phlo_postgres/volume_setup.yaml"
     },
     {
@@ -680,6 +774,8 @@
         }
       ],
       "profile": "api",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-postgrest/src/phlo_postgrest/service.yaml"
     },
     {
@@ -700,6 +796,8 @@
         }
       ],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-prometheus/src/phlo_prometheus/service.yaml"
     },
     {
@@ -709,6 +807,8 @@
       "package": "phlo-prometheus",
       "ports": [],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-prometheus/src/phlo_prometheus/prometheus-docker-daemon.yaml"
     },
     {
@@ -718,6 +818,8 @@
       "package": "phlo-prometheus",
       "ports": [],
       "profile": "observability",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-prometheus/src/phlo_prometheus/prometheus-setup.yaml"
     },
     {
@@ -744,6 +846,10 @@
         }
       ],
       "profile": null,
+      "provides": [
+        "object_store"
+      ],
+      "requires": [],
       "source": "packages/phlo-rustfs/src/phlo_rustfs/service.yaml"
     },
     {
@@ -755,6 +861,8 @@
       "package": "phlo-rustfs",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml"
     },
     {
@@ -764,6 +872,8 @@
       "package": "phlo-rustfs",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml"
     },
     {
@@ -784,6 +894,8 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-superset/src/phlo_superset/service.yaml"
     },
     {
@@ -804,6 +916,8 @@
         }
       ],
       "profile": "proxy",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-traefik/src/phlo_traefik/service.yaml"
     },
     {
@@ -813,12 +927,13 @@
       "package": "phlo-traefik",
       "ports": [],
       "profile": "proxy",
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml"
     },
     {
       "default": true,
       "depends_on": [
-        "minio",
         "nessie"
       ],
       "name": "trino",
@@ -833,6 +948,10 @@
         }
       ],
       "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-trino/src/phlo_trino/service.yaml"
     },
     {
@@ -842,6 +961,8 @@
       "package": "phlo-trino",
       "ports": [],
       "profile": null,
+      "provides": [],
+      "requires": [],
       "source": "packages/phlo-trino/src/phlo_trino/audit-service.yaml"
     },
     {
@@ -853,6 +974,10 @@
       "package": "phlo-trino",
       "ports": [],
       "profile": "api",
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
       "source": "packages/phlo-trino/src/phlo_trino/preview-service.yaml"
     }
   ]

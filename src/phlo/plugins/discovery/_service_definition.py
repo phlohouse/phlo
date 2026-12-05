@@ -149,6 +149,12 @@ class ServiceDefinition:
     # Container ports of web UIs and APIs that the sign-in gateway publishes
     # instead of the service itself; see phlo.plugins.compose.gateway.
     sign_in: list[int] = field(default_factory=list)
+    # Roles this service fills, each with the values consumers read through
+    # ``{{role.key}}`` placeholders (see phlo.plugins.discovery.service_roles).
+    provides: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Roles this service needs. Selection binds each to the enabled provider,
+    # adds it to depends_on and fills the service's placeholders from it.
+    requires: list[str] = field(default_factory=list)
     # Overlay applied only when the project turns on internal TLS
     # (phlo.plugins.compose.tls); absent means the service has nothing to change.
     tls: dict[str, Any] = field(default_factory=dict)
@@ -181,6 +187,19 @@ class ServiceDefinition:
             for port in self.sign_in
         ):
             raise ValueError(f"{self.name}: sign_in must be a list of container ports")
+        if not isinstance(self.requires, list) or any(
+            not isinstance(role, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
+            for role in self.requires
+        ):
+            raise ValueError(f"{self.name}: requires must be a list of role names")
+        if not isinstance(self.provides, dict) or any(
+            not isinstance(role, str)
+            or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
+            or not isinstance(values, dict)
+            or any(not isinstance(key, str) or not isinstance(v, str) for key, v in values.items())
+            for role, values in self.provides.items()
+        ):
+            raise ValueError(f"{self.name}: provides must map role names to string values")
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
@@ -238,6 +257,8 @@ class ServiceDefinition:
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
             sign_in=data.get("sign_in", []),
+            provides=data.get("provides") or {},
+            requires=data.get("requires") or [],
             enabled_by=data.get("enabled_by"),
         )
 
@@ -272,6 +293,8 @@ class ServiceDefinition:
             core=data.get("core", False),
             companion_of=data.get("companion_of", []),
             sign_in=data.get("sign_in", []),
+            provides=data.get("provides") or {},
+            requires=data.get("requires") or [],
             enabled_by=data.get("enabled_by"),
         )
 

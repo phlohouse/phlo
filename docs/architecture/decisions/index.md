@@ -87,3 +87,4 @@ follow once a decision is accepted.
 | [0079](0079-trino-query-audit-log.md) | ADR 0079: Opt-in Trino query audit log through the HTTP event listener | Accepted |
 | [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |
 | [0081](0081-opt-in-sign-in-for-web-uis.md) | ADR 0081: Opt-in sign-in for every web UI, with a local identity provider for development | Accepted |
+| [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |

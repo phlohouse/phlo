@@ -45,17 +45,23 @@ def test_phlo_dagster_plugin_metadata():
 
 
 def test_dagster_services_propagate_iceberg_s3_credentials():
-    """Dagster containers must pass generated MinIO credentials to Iceberg I/O."""
+    """Dagster containers must pass the bound object store's credentials to Iceberg I/O."""
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
+    from phlo.plugins.discovery.service_roles import RoleBinder
     from phlo_dagster.plugin import DagsterDaemonServicePlugin, DagsterServicePlugin
+    from phlo_minio.plugin import MinioServicePlugin
 
+    minio = ServiceDefinition.from_dict(MinioServicePlugin().service_definition, None)
     plugins = [DagsterServicePlugin(), DagsterDaemonServicePlugin()]
 
     for plugin in plugins:
-        service_def = plugin.service_definition
-        environment = service_def["compose"]["environment"]
+        authored = ServiceDefinition.from_dict(plugin.service_definition, None)
+        assert authored.requires == ["object_store"]
+        service = RoleBinder([authored, minio], [authored, minio]).bind(authored)
+        environment = service.compose["environment"]
         # The secret key reaches the process from its secret_env file, not
         # from the container configuration.
-        secret_variables = service_def["secret_env"]["variables"]
+        secret_variables = service.secret_env["variables"]
 
         assert (
             environment["ICEBERG_S3_ACCESS_KEY"]
@@ -68,6 +74,7 @@ def test_dagster_services_propagate_iceberg_s3_credentials():
         )
         assert environment["ICEBERG_S3_ENDPOINT"] == "http://minio:9000"
         assert environment["ICEBERG_S3_REGION"] == "us-east-1"
+        assert "minio" in service.depends_on
 
 
 def test_phlo_dagster_version():

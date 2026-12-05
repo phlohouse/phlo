@@ -6,6 +6,16 @@ default: true
 depends_on:
   - minio-volume-setup
 
+# The object-store role: services that require it read these values through
+# {{object_store.*}} placeholders and never name MinIO.
+provides:
+  object_store:
+    endpoint: http://minio:9000
+    # Used instead of endpoint when the project turns on internal TLS.
+    tls_endpoint: https://minio:9000
+    access_key: ${MINIO_ROOT_USER:-minio}
+    secret_key: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
+
 image: ghcr.io/phlohouse/phlo-minio:0.17.5
 build:
   context: ./minio
