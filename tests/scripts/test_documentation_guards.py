@@ -20,90 +20,72 @@ check_adr_index = load_script("check_adr_index")
 check_markdown_links = load_script("check_markdown_links")
 
 
-def write_adr(directory: Path, number: str, status: str | None = "Accepted") -> None:
-    record = directory / f"{number}-test.md"
+def write_adr(directory: Path, number: str, status: str | None = "Accepted", slug="test") -> None:
+    record = directory / f"{number}-{slug}.md"
     status_section = f"## Status\n\n**{status}**\n" if status else "## Context\n"
-    record.write_text(f"# ADR {number}\n\n{status_section}")
+    record.write_text(f"# ADR {number}: Test {slug}\n\n{status_section}")
 
 
-def run_adr_check(
-    tmp_path: Path, monkeypatch, index: str, *, records: tuple[str, ...] = ("0001", "0002")
-) -> int:
-    decisions = tmp_path / "decisions"
-    decisions.mkdir()
-    for number in records:
-        write_adr(decisions, number)
-    index_path = decisions / "index.md"
-    index_path.write_text(index)
-    monkeypatch.setattr(check_adr_index, "DECISIONS", decisions)
-    monkeypatch.setattr(check_adr_index, "INDEX", index_path)
-    return check_adr_index.main()
+@pytest.fixture
+def decisions(tmp_path: Path, monkeypatch) -> Path:
+    directory = tmp_path / "decisions"
+    directory.mkdir()
+    index = directory / "index.md"
+    index.write_text(f"# ADRs\n\n{check_adr_index.TABLE_MARKER}\n")
+    monkeypatch.setattr(check_adr_index, "DECISIONS", directory)
+    monkeypatch.setattr(check_adr_index, "INDEX", index)
+    return directory
 
 
-def adr_row(number: str, target: str, status: str = "Accepted") -> str:
-    return f"| [{number}]({target}) | {number}. Test ADR | {status} |\n"
+def test_adr_check_accepts_unique_records_with_statuses(decisions, capsys) -> None:
+    write_adr(decisions, "0001")
+    write_adr(decisions, "0002", "Superseded")
+    assert check_adr_index.main([]) == 0
+    assert "unique numbers and recognised statuses (2 records)" in capsys.readouterr().out
+    # The check never rewrites the committed index.
+    assert "| ADR |" not in (decisions / "index.md").read_text()
 
 
-def test_adr_index_accepts_matching_records_and_statuses(tmp_path, monkeypatch, capsys) -> None:
-    code = run_adr_check(
-        tmp_path,
-        monkeypatch,
-        adr_row("0001", "0001-test.md") + adr_row("0002", "0002-test.md"),
+def test_adr_write_renders_the_table_from_the_records(decisions) -> None:
+    write_adr(decisions, "0002", "Accepted. Historical (2026-11-20): a UI feature")
+    write_adr(decisions, "0001", "Accepted. Sections 3 are superseded by ADR 0002")
+    write_adr(decisions, "0003", "Superseded")
+    assert check_adr_index.main(["--write"]) == 0
+    assert (decisions / "index.md").read_text() == (
+        "# ADRs\n\n"
+        "| ADR | Title | Status |\n"
+        "| --- | --- | --- |\n"
+        "| [0001](0001-test.md) | ADR 0001: Test test | Accepted, superseded in part |\n"
+        "| [0002](0002-test.md) | ADR 0002: Test test | Accepted (historical) |\n"
+        "| [0003](0003-test.md) | ADR 0003: Test test | Superseded |\n"
     )
-    assert code == 0
-    assert "records and statuses match" in capsys.readouterr().out
 
 
-def test_adr_index_rejects_link_to_another_existing_record(tmp_path, monkeypatch, capsys) -> None:
-    code = run_adr_check(
-        tmp_path,
-        monkeypatch,
-        adr_row("0001", "0002-test.md") + adr_row("0002", "0002-test.md"),
+def test_adr_check_rejects_a_number_two_pull_requests_both_took(decisions, capsys) -> None:
+    write_adr(decisions, "0086", slug="opt-in-sign-in")
+    write_adr(decisions, "0086", slug="read-only-query-per-engine")
+    assert check_adr_index.main([]) == 1
+    assert (
+        "ADR number 0086 is used by 0086-opt-in-sign-in.md, 0086-read-only-query-per-engine.md"
+        in capsys.readouterr().err
     )
-    assert code == 1
-    assert "ADR 0001 links to 0002-test.md, expected 0001-test.md" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    ("index", "records", "missing_status", "expected_error"),
-    [
-        (
-            adr_row("0001", "0001-test.md"),
-            ("0001", "0002"),
-            False,
-            "ADR 0002 is missing from the index",
-        ),
-        (
-            adr_row("0001", "0001-test.md") + adr_row("0003", "0003-missing.md"),
-            ("0001",),
-            False,
-            "ADR 0003 links to a missing record: 0003-missing.md",
-        ),
-        (
-            adr_row("0001", "0001-test.md", "Proposed") + adr_row("0002", "0002-test.md"),
-            ("0001", "0002"),
-            False,
-            "ADR 0001 status mismatch: record=Accepted, index=Proposed",
-        ),
-        (
-            adr_row("0001", "0001-test.md") + adr_row("0002", "0002-test.md"),
-            ("0001", "0002"),
-            True,
-            "ADR 0002 has no recognised status",
-        ),
-    ],
-)
-def test_adr_index_rejects_missing_or_mismatched_records_and_statuses(
-    tmp_path, monkeypatch, capsys, index, records, missing_status, expected_error
-) -> None:
-    run_adr_check(tmp_path, monkeypatch, index, records=records)
-    decisions = check_adr_index.DECISIONS
-    if missing_status:
-        write_adr(decisions, "0002", status=None)
+def test_adr_check_rejects_a_record_without_status(decisions, capsys) -> None:
+    write_adr(decisions, "0001", status=None)
+    assert check_adr_index.main([]) == 1
+    assert "ADR 0001 has no recognised status" in capsys.readouterr().err
 
-    code = check_adr_index.main()
-    assert code == 1
-    assert expected_error in capsys.readouterr().err
+
+def test_adr_check_requires_the_table_marker(decisions, capsys) -> None:
+    write_adr(decisions, "0001")
+    (decisions / "index.md").write_text("# ADRs\n")
+    assert check_adr_index.main([]) == 1
+    assert "no <!-- adr-table --> line" in capsys.readouterr().err
+
+
+def test_committed_adr_records_pass() -> None:
+    assert check_adr_index.main([]) == 0
 
 
 def test_markdown_links_accepts_relative_fragment_and_ignores_fences_and_external_urls(

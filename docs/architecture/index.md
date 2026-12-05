@@ -4,7 +4,7 @@ Phlo architecture records are organized as decision records and a regulated surf
 
 ## Decision records
 
-The [decision record index](decisions/meta.json) lists the accepted architecture decisions. Each record preserves the context, decision, and consequences for one bounded design question.
+The [decision record index](decisions/index.md) lists the accepted architecture decisions. Each record preserves the context, decision, and consequences for one bounded design question.
 
 ## Regulated surface inventory
 

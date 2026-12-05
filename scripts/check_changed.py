@@ -68,6 +68,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/check_adr_index.py"])
+        checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
         checks.append(["make", "docs-build"])
     return checks
 
