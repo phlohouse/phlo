@@ -14,6 +14,7 @@ import type { CellState, NotebookCell } from '@/lib/notebook'
 import type { CellWork } from '@/components/notebooks/use-kernel'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
+import { QueryEngineLabel } from '@/components/notebooks/engine-label'
 import {
   deleteNotebook,
   duplicateNotebook,
@@ -316,6 +317,22 @@ function EmptyPage({
   )
 }
 
+/** The Query page's catalog browser, when SQL cells run on the engine it reads. */
+function CatalogPanel({
+  engine,
+  ...browser
+}: {
+  engine: Workspace['list']['query_engine']
+} & React.ComponentProps<typeof CatalogBrowser>) {
+  if (engine.catalog_browser) return <CatalogBrowser {...browser} />
+  return (
+    <p className="p-3 text-[13px] text-text-2">
+      The catalog browser does not read {engine.label ?? 'this query engine'}{' '}
+      yet. SQL cells still run on it: write the query by hand.
+    </p>
+  )
+}
+
 /** Each cell's kept output from an earlier session, as the starting state. */
 function savedStates(
   outputs: ReadonlyArray<SavedOutput>,
@@ -471,7 +488,7 @@ function workFor(cell: NotebookCell): CellWork | string {
   if (!cell.source.trim()) return 'Write some SQL first.'
   return {
     cellId: cell.id,
-    kind: cell.engine === 'duckdb' ? 'duckdb' : 'trino',
+    kind: cell.engine === 'duckdb' ? 'duckdb' : 'sql',
     source: cell.source,
     name: cell.name,
   }
@@ -490,7 +507,9 @@ function useCellRuns({
   kernel,
   cellsRef,
   initial,
+  engineLabel,
 }: {
+  engineLabel: string | null
   env: string
   kernel: ReturnType<typeof useKernel>
   cellsRef: React.RefObject<Array<NotebookCell>>
@@ -550,7 +569,7 @@ function useCellRuns({
         {
           key: mySeq,
           cell: id,
-          label: cell.name ?? cellLabel(cell),
+          label: cell.name ?? cellLabel(cell, engineLabel),
           status: next.status,
           ms: next.run?.duration_ms,
           at,
@@ -646,6 +665,7 @@ function NotebookWorkspace({
   const [selected, setSelected] = React.useState<string | null>(
     cells.find((cell) => cell.kind !== 'markdown')?.id ?? null,
   )
+  const engineLabel = workspace.list.query_engine.label
   const existing = existingKernel(workspace, path)
   const resetRef = React.useRef<() => void>(() => undefined)
   const kernel = useKernel({
@@ -661,6 +681,7 @@ function NotebookWorkspace({
     kernel,
     cellsRef,
     initial: notebook.draft.states,
+    engineLabel,
   })
   resetRef.current = runs.reset
   const notebookRuns = useNotebookRuns(env, path)
@@ -764,7 +785,7 @@ function NotebookWorkspace({
       kind: 'sql',
       source: `SELECT *\nFROM ${name}\nLIMIT 100`,
       name: freeName(cellsRef.current, stem.slice(0, 56) || 'table'),
-      engine: 'trino',
+      engine: 'lakehouse',
     }
     cellsRef.current = [...cellsRef.current, cell]
     setCells(cellsRef.current)
@@ -827,7 +848,8 @@ function NotebookWorkspace({
         />
       }
       catalog={
-        <CatalogBrowser
+        <CatalogPanel
+          engine={workspace.list.query_engine}
           env={env}
           environments={environments}
           onQuery={queryTable}
@@ -837,147 +859,149 @@ function NotebookWorkspace({
   )
 
   return (
-    <>
-      <NotebookHeader
-        path={path}
-        nessieRef={document.nessie_ref}
-        dirty={dirty}
-        access={access}
-        sidebar={sidebar}
-        phase={kernel.phase}
-        kernelId={kernel.kernel?.id ?? null}
-        env={env}
-        saving={notebook.saveState === 'saving'}
-        canRunAll={canRun && !runs.runningAll && kernel.phase !== 'busy'}
-        hasSchedule={schedule !== null}
-        packageCount={notebook.packages.length}
-        onNew={onNew}
-        onKernel={(action) => void kernelAction(action)}
-        onStart={() => {
-          void kernel.start().then((started) => {
-            if ('id' in started) void runs.refreshVariables()
-          })
-        }}
-        onSave={() => void notebook.save()}
-        onRunAll={() => void runs.runAll(setSelected)}
-        onDialog={setDialog}
-        onFile={onFile}
-      />
-      <NotebookTabs
-        env={env}
-        active={path}
-        known={workspace.list.items.map((item) => item.path)}
-      />
-      <NotebookSubheader
-        path={path}
-        access={access}
-        saveState={notebook.saveState}
-        saveError={notebook.saveError}
-        dirty={dirty}
-        onReload={() => {
-          dropDraft(env, path)
-          void router.invalidate()
-        }}
-      />
-      <KernelNotice
-        message={kernel.message}
-        disabled={kernel.phase === 'disabled'}
-      />
-      <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label="Notebook files"
-          className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-line p-2.5 lg:block"
-        >
-          {sidebar}
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <section
-            aria-label={`Notebook ${fileName(path)}`}
-            className="min-h-0 flex-1 overflow-y-auto"
+    <QueryEngineLabel.Provider value={engineLabel}>
+      <>
+        <NotebookHeader
+          path={path}
+          nessieRef={document.nessie_ref}
+          dirty={dirty}
+          access={access}
+          sidebar={sidebar}
+          phase={kernel.phase}
+          kernelId={kernel.kernel?.id ?? null}
+          env={env}
+          saving={notebook.saveState === 'saving'}
+          canRunAll={canRun && !runs.runningAll && kernel.phase !== 'busy'}
+          hasSchedule={schedule !== null}
+          packageCount={notebook.packages.length}
+          onNew={onNew}
+          onKernel={(action) => void kernelAction(action)}
+          onStart={() => {
+            void kernel.start().then((started) => {
+              if ('id' in started) void runs.refreshVariables()
+            })
+          }}
+          onSave={() => void notebook.save()}
+          onRunAll={() => void runs.runAll(setSelected)}
+          onDialog={setDialog}
+          onFile={onFile}
+        />
+        <NotebookTabs
+          env={env}
+          active={path}
+          known={workspace.list.items.map((item) => item.path)}
+        />
+        <NotebookSubheader
+          path={path}
+          access={access}
+          saveState={notebook.saveState}
+          saveError={notebook.saveError}
+          dirty={dirty}
+          onReload={() => {
+            dropDraft(env, path)
+            void router.invalidate()
+          }}
+        />
+        <KernelNotice
+          message={kernel.message}
+          disabled={kernel.phase === 'disabled'}
+        />
+        <div className="flex min-h-0 flex-1">
+          <aside
+            aria-label="Notebook files"
+            className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-line p-2.5 lg:block"
           >
-            <div className="mx-auto flex max-w-[880px] flex-col gap-3 px-3 py-5 sm:px-6">
-              {cells.map((cell, index) => (
-                <NotebookCellView
-                  key={cell.id}
-                  cell={cell}
-                  index={index}
-                  count={cells.length}
-                  state={runs.states[cell.id]}
-                  staleFrom={cells.find(
-                    (item) => item.id === stale.get(cell.id),
-                  )}
-                  selected={selected === cell.id}
-                  canRun={canRun}
-                  runBlocked={runBlocked}
-                  editable={access.edit}
-                  edited={edited.has(cell.id)}
-                  complete={
-                    cell.kind === 'sql' ? completions.sql : completions.python
-                  }
-                  actions={{
-                    change: (patch) => patchCell(cell.id, patch),
-                    run: () => void runs.runCell(cell.id),
-                    move: (by) => moveCell(cell.id, by),
-                    remove: () =>
-                      setCells((current) =>
-                        current.filter((item) => item.id !== cell.id),
-                      ),
-                    select: () => setSelected(cell.id),
-                    promote: access.publish
-                      ? () => setPromoting(cell)
-                      : undefined,
-                  }}
-                />
-              ))}
-              {access.edit ? <AddCells onAdd={addCell} /> : null}
-            </div>
-          </section>
-          <KernelTools
-            env={env}
-            variables={runs.variables}
-            producedBy={producedBy}
-            history={runs.history}
+            {sidebar}
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <section
+              aria-label={`Notebook ${fileName(path)}`}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              <div className="mx-auto flex max-w-[880px] flex-col gap-3 px-3 py-5 sm:px-6">
+                {cells.map((cell, index) => (
+                  <NotebookCellView
+                    key={cell.id}
+                    cell={cell}
+                    index={index}
+                    count={cells.length}
+                    state={runs.states[cell.id]}
+                    staleFrom={cells.find(
+                      (item) => item.id === stale.get(cell.id),
+                    )}
+                    selected={selected === cell.id}
+                    canRun={canRun}
+                    runBlocked={runBlocked}
+                    editable={access.edit}
+                    edited={edited.has(cell.id)}
+                    complete={
+                      cell.kind === 'sql' ? completions.sql : completions.python
+                    }
+                    actions={{
+                      change: (patch) => patchCell(cell.id, patch),
+                      run: () => void runs.runCell(cell.id),
+                      move: (by) => moveCell(cell.id, by),
+                      remove: () =>
+                        setCells((current) =>
+                          current.filter((item) => item.id !== cell.id),
+                        ),
+                      select: () => setSelected(cell.id),
+                      promote: access.publish
+                        ? () => setPromoting(cell)
+                        : undefined,
+                    }}
+                  />
+                ))}
+                {access.edit ? <AddCells onAdd={addCell} /> : null}
+              </div>
+            </section>
+            <KernelTools
+              env={env}
+              variables={runs.variables}
+              producedBy={producedBy}
+              history={runs.history}
+              reads={reads}
+              runs={{
+                runs: notebookRuns.runs,
+                cells,
+                schedule,
+                canRun: access.run && !notebookRuns.running,
+                dirty,
+                onRun: () => void runInBackground(),
+              }}
+            />
+          </div>
+          <NotebookOutline
+            cells={cells}
+            states={runs.states}
+            stale={stale}
+            selected={selected}
+            onSelect={setSelected}
+            nessieRef={document.nessie_ref}
             reads={reads}
-            runs={{
-              runs: notebookRuns.runs,
-              cells,
-              schedule,
-              canRun: access.run && !notebookRuns.running,
-              dirty,
-              onRun: () => void runInBackground(),
-            }}
+            packages={notebook.packages}
+            schedule={schedule}
           />
         </div>
-        <NotebookOutline
-          cells={cells}
-          states={runs.states}
-          stale={stale}
-          selected={selected}
-          onSelect={setSelected}
-          nessieRef={document.nessie_ref}
-          reads={reads}
+        <NotebookDialogs
+          env={env}
+          path={path}
+          dialog={dialog}
+          setDialog={setDialog}
+          kernel={kernel.kernel}
           packages={notebook.packages}
+          editable={access.edit}
+          onSavePackages={(next) => notebook.save(next)}
+          environments={environments}
           schedule={schedule}
+          schedulerOn={notebookRuns.runs?.schedules_enabled ?? false}
+          onSaveSchedule={saveSchedule}
+          dirty={dirty}
+          promoting={promoting}
+          onPromoted={() => setPromoting(null)}
         />
-      </div>
-      <NotebookDialogs
-        env={env}
-        path={path}
-        dialog={dialog}
-        setDialog={setDialog}
-        kernel={kernel.kernel}
-        packages={notebook.packages}
-        editable={access.edit}
-        onSavePackages={(next) => notebook.save(next)}
-        environments={environments}
-        schedule={schedule}
-        schedulerOn={notebookRuns.runs?.schedules_enabled ?? false}
-        onSaveSchedule={saveSchedule}
-        dirty={dirty}
-        promoting={promoting}
-        onPromoted={() => setPromoting(null)}
-      />
-    </>
+      </>
+    </QueryEngineLabel.Provider>
   )
 }
 

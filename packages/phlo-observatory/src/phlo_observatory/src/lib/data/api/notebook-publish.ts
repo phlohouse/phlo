@@ -146,7 +146,7 @@ export const commitNotebookFiles = createServerFn({ method: 'POST' })
     ),
   )
 
-/** Previews, or with `apply` writes, a dbt model made from a Trino SQL cell. */
+/** Previews, or with `apply` writes, a dbt model made from a lakehouse SQL cell. */
 export const promoteNotebookCell = createServerFn({ method: 'POST' })
   .inputValidator(
     pathInput.extend({

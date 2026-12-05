@@ -33,6 +33,7 @@ from phlo_api.notebook_kernels import (
     normalize_packages,
 )
 from phlo_api.notebook_runner import NotebookScheduler
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
 SCHEDULE_KEY = "schedule-key-" + "k" * 40
 
@@ -438,6 +439,17 @@ def kernel_host(kernel_dir):
     thread.join(10)
 
 
+class _FakeEngine(TrinoReadOnlyQuery):
+    """The Trino read-only path with its scope fixed, so no preview coordinator is needed."""
+
+    def scope(self, env, ref):
+        return "lake"
+
+
+def _fake_engine(name=None):
+    return "trino", _FakeEngine()
+
+
 @pytest.fixture
 def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
     monkeypatch.setenv("PHLO_NOTEBOOK_KERNELS", "1")
@@ -450,17 +462,17 @@ def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
         kernel_dir, gateway_url=kernel_host.url, gateway_token=kernel_host.token
     )
     monkeypatch.setattr(v1_notebooks, "REGISTRY", registry)
-    monkeypatch.setattr(v1_notebooks, "preview_catalog", lambda env, ref: "lake")
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
     queries: list[str] = []
 
-    def fake_trino(_deployment):
+    def fake_rows(_deployment):
         async def run(env, sql, cancelled):
             queries.append(sql)
             return ROWS
 
         return run
 
-    monkeypatch.setattr(v1_notebooks, "trino_rows", fake_trino)
+    monkeypatch.setattr(v1_notebooks, "sql_rows", fake_rows)
     client, root = notebook_api
     yield client, root, registry, queries
     for record in registry.records():
@@ -507,7 +519,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
         client,
         kernel,
         {
-            "kind": "trino",
+            "kind": "sql",
             "source": "SELECT modality, starts FROM lake.gold.trials",
             "name": "trials",
             "cell_id": "q1",
@@ -519,7 +531,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
 
     invalid = client.post(
         f"{base}/runs?env=prod",
-        json={"kind": "trino", "source": "DELETE FROM lake.gold.trials", "name": "x"},
+        json={"kind": "sql", "source": "DELETE FROM lake.gold.trials", "name": "x"},
     )
     assert invalid.status_code == 422
 
@@ -575,7 +587,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     denied.add("dataset.query")
     forbidden = client.post(
         f"{base}/runs?env=prod",
-        json={"kind": "trino", "source": "SELECT 1", "name": "one"},
+        json={"kind": "sql", "source": "SELECT 1", "name": "one"},
     )
     assert forbidden.status_code == 403
     denied.clear()
@@ -731,13 +743,13 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
         json={"cron": "*/15 * * * *", "expected_digest": document["digest"]},
     )
 
-    async def trino(env, sql, cancelled):
+    async def query(env, sql, cancelled):
         return ROWS
 
     scheduler = NotebookScheduler(
         registry,
         project=lambda: root,
-        trino=trino,
+        query=query,
         timeout=60,
         output_days=14,
         allow_packages=False,
@@ -892,7 +904,7 @@ def test_git_commit_is_off_unless_the_operator_allows_it(notebook_api):
 
 def test_promote_turns_a_sql_cell_into_a_dbt_model_with_lineage(notebook_api, monkeypatch, denied):
     client, root = notebook_api
-    monkeypatch.setattr(v1_notebooks, "preview_catalog", lambda env, ref: "lake")
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
     dbt = root / "workflows/transforms/dbt"
     (dbt / "models/sources").mkdir(parents=True)
     (dbt / "dbt_project.yml").write_text("name: demo\n")
@@ -934,5 +946,58 @@ def test_promote_turns_a_sql_cell_into_a_dbt_model_with_lineage(notebook_api, mo
 def test_promote_refuses_projects_without_dbt(tmp_path):
     with pytest.raises(notebook_promote.PromoteInvalid):
         notebook_promote.plan(
-            tmp_path, notebook="a.ipynb", cell_name=None, sql="SELECT 1", model="m", catalog="lake"
+            tmp_path,
+            notebook="a.ipynb",
+            cell_name=None,
+            sql="SELECT 1",
+            model="m",
+            catalog="lake",
+            dialect="trino",
         )
+
+
+class _Other:
+    """Any engine that is not Trino: the catalog browser does not read it."""
+
+    sql_dialect = "clickhouse"
+    display_name = "ClickHouse"
+
+    def scope(self, env, ref):
+        return "db"
+
+
+def test_the_list_names_the_selected_engine(notebook_api, monkeypatch):
+    client, _ = notebook_api
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
+    engine = client.get("/api/v1/notebooks?env=prod").json()["query_engine"]
+    assert engine == {
+        "name": "trino",
+        "label": "Trino",
+        "dialect": "trino",
+        "available": True,
+        "reason": None,
+        "catalog_browser": True,
+    }
+
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", lambda: ("clickhouse", _Other()))
+    engine = client.get("/api/v1/notebooks?env=prod").json()["query_engine"]
+    assert (engine["name"], engine["label"], engine["dialect"]) == (
+        "clickhouse",
+        "ClickHouse",
+        "clickhouse",
+    )
+    assert engine["available"] and not engine["catalog_browser"]
+
+
+def test_an_engine_without_a_read_only_path_is_reported_not_replaced(notebook_api, monkeypatch):
+    from phlo.capabilities import ReadOnlyQueryUnavailable
+
+    client, _ = notebook_api
+
+    def refuse():
+        raise ReadOnlyQueryUnavailable("The query engine 'duckdb' has no read-only query path.")
+
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", refuse)
+    engine = client.get("/api/v1/notebooks?env=prod").json()["query_engine"]
+    assert engine["available"] is False
+    assert "'duckdb' has no read-only query path" in engine["reason"]

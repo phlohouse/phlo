@@ -25,7 +25,10 @@ NOTEBOOK_DIR = "notebooks"
 MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024
 MAX_NOTEBOOKS = 500
 CellKind = Literal["markdown", "python", "sql"]
-SqlEngine = Literal["trino", "duckdb"]
+# "lakehouse" runs on whichever query engine is selected. "trino" is what files saved
+# before engines were selectable say; it is read as it is (a schedule's signature
+# covers it) and means the same thing.
+SqlEngine = Literal["lakehouse", "trino", "duckdb"]
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 _WRITE_LOCK = threading.Lock()
@@ -169,7 +172,11 @@ def _cell_from_json(value: object, index: int) -> NotebookCell:
     if cell_type != "code":
         raise NotebookInvalid(f"Cell {index + 1} has an unknown type.")
     if phlo.get("kind") == "sql":
-        engine = phlo.get("engine") if phlo.get("engine") in ("trino", "duckdb") else "trino"
+        engine = (
+            phlo.get("engine")
+            if phlo.get("engine") in ("lakehouse", "trino", "duckdb")
+            else "trino"
+        )
         return NotebookCell(id=cell_id, kind="sql", source=source, name=name, engine=engine)
     return NotebookCell(id=cell_id, kind="python", source=source, name=name)
 
@@ -289,7 +296,7 @@ def _cell_to_json(cell: NotebookCell) -> dict[str, Any]:
         }
     phlo: dict[str, Any] = {}
     if cell.kind == "sql":
-        phlo = {"kind": "sql", "engine": cell.engine or "trino"}
+        phlo = {"kind": "sql", "engine": cell.engine or "lakehouse"}
     if cell.name:
         phlo["name"] = cell.name
     return {

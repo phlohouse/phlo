@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from phlo.capabilities.read_only_query import ReadOnlyQueryEngine, ReadOnlyQueryUnavailable
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.capabilities.support import CapabilitySupport
@@ -192,3 +193,28 @@ def missing_required_capabilities(
             missing_capabilities=missing,
         )
     return missing
+
+
+def resolve_read_only_query(name: str | None = None) -> tuple[str, ReadOnlyQueryEngine]:
+    """Return the read-only path of the selected query engine (or of ``name``).
+
+    Raises ``ReadOnlyQueryUnavailable`` naming the engine and what is installed
+    when the selected engine offers no read-only path.
+    """
+    engine = name
+    if engine is None:
+        selected = resolve_capability("query_engine")
+        if selected is None:
+            raise ReadOnlyQueryUnavailable(
+                "No query engine is selected. Install one, or set "
+                "capabilities.defaults.query_engine in phlo.yaml."
+            )
+        engine = selected.name
+    resolved = resolve_capability("read_only_query", engine)
+    if resolved is None:
+        installed = ", ".join(sorted(list_capabilities("read_only_query"))) or "none"
+        raise ReadOnlyQueryUnavailable(
+            f"The query engine {engine!r} has no read-only query path "
+            f"(engines that do: {installed})."
+        )
+    return engine, resolved.provider

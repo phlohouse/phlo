@@ -16,7 +16,8 @@ const cellSchema = z.object({
   kind: z.enum(['markdown', 'python', 'sql']),
   source: z.string().max(256 * 1024),
   name: resultName.nullable(),
-  engine: z.enum(['trino', 'duckdb']).nullable(),
+  // 'trino' is what files saved before engines were selectable say; it means the same as 'lakehouse'.
+  engine: z.enum(['lakehouse', 'trino', 'duckdb']).nullable(),
 })
 const scheduleSchema = z.object({
   cron: z.string(),
@@ -47,6 +48,14 @@ const listSchema = z.object({
     z.object({ path: z.string(), size: z.number(), modified_at: z.string() }),
   ),
   truncated: z.boolean(),
+  query_engine: z.object({
+    name: z.string().nullable(),
+    label: z.string().nullable(),
+    dialect: z.string().nullable(),
+    available: z.boolean(),
+    reason: z.string().nullable().optional(),
+    catalog_browser: z.boolean().default(false),
+  }),
 })
 const kernelSchema = z.object({
   id: z.string(),
@@ -417,7 +426,7 @@ export const startKernel = createServerFn({ method: 'POST' })
 export const startCellRun = createServerFn({ method: 'POST' })
   .inputValidator(
     kernelInput.extend({
-      kind: z.enum(['python', 'duckdb', 'trino']),
+      kind: z.enum(['python', 'duckdb', 'sql']),
       source: z.string().max(256 * 1024),
       name: resultName.nullable(),
       cell_id: z.string().min(1).max(64),

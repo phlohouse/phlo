@@ -1,4 +1,4 @@
-"""Turn a notebook's Trino SQL cell into a dbt model in the project.
+"""Turn a notebook's lakehouse SQL cell into a dbt model in the project.
 
 The model lands in ``workflows/transforms/dbt/models/notebooks/<name>.sql`` with
 a small ``.yml`` describing where it came from. Tables the SQL reads become
@@ -67,10 +67,10 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
     return found
 
 
-def render_model(project: Path, sql: str, catalog: str) -> str:
+def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     """Rewrite table references for dbt and return the model body."""
     try:
-        statement = parse_one(sql, read="trino")
+        statement = parse_one(sql, read=dialect)
     except ParseError as exc:
         raise PromoteInvalid("The cell's SQL could not be parsed.") from exc
     if not isinstance(statement, exp.Query):
@@ -100,14 +100,21 @@ def render_model(project: Path, sql: str, catalog: str) -> str:
         if alias is not None:
             replacement.set("alias", alias)
         table.replace(replacement)
-    body = statement.sql(dialect="trino", pretty=True)
+    body = statement.sql(dialect=dialect, pretty=True)
     for token, jinja in replacements.items():
         body = body.replace(token, jinja)
     return body
 
 
 def plan(
-    project: Path, *, notebook: str, cell_name: str | None, sql: str, model: str, catalog: str
+    project: Path,
+    *,
+    notebook: str,
+    cell_name: str | None,
+    sql: str,
+    model: str,
+    catalog: str,
+    dialect: str,
 ) -> list[PromotedFile]:
     if not _MODEL.fullmatch(model):
         raise PromoteInvalid("Model names use lowercase letters, digits and '_'.")
@@ -116,7 +123,7 @@ def plan(
     if model in _models(project) and not (project / PROMOTED_DIR / f"{model}.sql").exists():
         raise PromoteConflict(f"The project already has a dbt model called {model}.")
     origin = f"notebooks/{notebook}" + (f", cell {cell_name}" if cell_name else "")
-    body = render_model(project, sql, catalog)
+    body = render_model(project, sql, catalog, dialect)
     content = f"-- Promoted from {origin}.\n{{{{ config(materialized='table') }}}}\n\n{body}\n"
     description = yaml.safe_dump(
         {

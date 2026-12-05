@@ -43,7 +43,7 @@ These behaviours are implemented in the [loader](../../src/phlo/plugins/discover
 
 ## Capability specifications and resolution
 
-`ResourceProviderPlugin` can return these capability specification families: table stores, catalogues, catalogue scanners, query engines, maintenance executors and read models, object stores, quality backends, metadata catalogues, lineage sinks, governance and authorisation backends, authentication providers, publish targets, alert sinks, API backends, secret backends, schema migrators, data-migration sources, and observability backends. The complete method list is the contract in [`providers.py`](../../src/phlo/plugins/base/providers.py). Other specification families, including backup contributors, settings stores, workflow authoring, evidence and readiness contributions, also use the central [`CapabilityRegistry`](../../src/phlo/capabilities/registry.py).
+`ResourceProviderPlugin` can return these capability specification families: table stores, catalogues, catalogue scanners, query engines, read-only query paths, maintenance executors and read models, object stores, quality backends, metadata catalogues, lineage sinks, governance and authorisation backends, authentication providers, publish targets, alert sinks, API backends, secret backends, schema migrators, data-migration sources, and observability backends. The complete method list is the contract in [`providers.py`](../../src/phlo/plugins/base/providers.py). Other specification families, including backup contributors, settings stores, workflow authoring, evidence and readiness contributions, also use the central [`CapabilityRegistry`](../../src/phlo/capabilities/registry.py).
 
 Capability keys are `(capability_type, spec.name)`. Registration replaces an existing key. Listing is deterministic. A named lookup must match exactly. An unnamed lookup resolves in this order:
 
@@ -153,3 +153,7 @@ widget = "acme_widget.plugin:WidgetHooks"
 ```
 
 Handlers can be synchronous, asynchronous, or objects implementing the matching handler protocol. Lower priority values run first. A registration can filter by event type, asset key, and tags. `IGNORE`, `LOG`, and `RAISE` determine dispatch-time failure handling; they do not change discovery failures.
+
+## Read-only query paths
+
+Observatory notebooks run a person's SQL, so the engine that answers it must offer an isolated, read-only path. A query engine plugin returns a `ReadOnlyQuerySpec` from `get_read_only_queries`, named like its `query_engine`. The provider implements [`ReadOnlyQueryEngine`](../../src/phlo/capabilities/read_only_query.py): `scope(env, ref)` names what a statement may read, `validate(sql, scope)` rejects anything but one read-only query inside it, and `run(...)` executes it under a row, byte and time budget. `resolve_read_only_query()` returns the path of the selected query engine, and fails with the engines that have one when the selected engine does not. It never falls back to another engine.

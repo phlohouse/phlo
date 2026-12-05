@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 
 
-class InvalidWorkspaceQuery(ValueError):
+class InvalidWorkspaceQuery(ReadOnlyQueryInvalid):
     """The submitted SQL is not one read-only query for the selected catalog."""
 
 

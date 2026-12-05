@@ -1,7 +1,7 @@
 # Use notebooks in Observatory
 
-Observatory notebooks mix SQL cells, which run on Trino through the Phlo API,
-with Python cells, which run in Jupyter kernels. Kernels run in a separate
+Observatory notebooks mix SQL cells, which run on the project's query engine
+(Trino by default) through the Phlo API, with Python cells, which run in Jupyter kernels. Kernels run in a separate
 `phlo-notebook-kernels` service, never inside the API. Notebooks are files in
 `notebooks/`, so they are reviewed and versioned with the rest of the project.
 
@@ -39,11 +39,18 @@ Adding notebooks:
 To keep a part off, set it to `0` in the `env:` block of `phlo.yaml`, for
 example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
 
-Trino SQL cells read through the same read-only `trino-preview` service as the
-Query page, which phlo adds with the API, so they work without setup in every
-environment in `phlo.yaml`. See
-[Query page](set-up-observatory-locally.md#query-page).
-Python and DuckDB cells need only the kernel host.
+SQL cells run on whichever query engine is selected (`capabilities.defaults.query_engine`
+in `phlo.yaml`, or the only one installed), through that engine's read-only path.
+With Trino that is the read-only `trino-preview` service the Query page uses, which
+phlo adds with the API, so cells work without setup in every environment in
+`phlo.yaml`. See [Query page](set-up-observatory-locally.md#query-page).
+With ClickHouse, cells run with the server's `readonly` mode inside the ClickHouse
+database, and only for the project's default environment, because ClickHouse has
+no refs. An engine with no read-only path is refused, and the notebook says so;
+see [Add a read-only query path](../reference/capabilities-and-plugins.md#read-only-query-paths).
+Python and DuckDB cells need only the kernel host. Notebooks saved before engines
+were selectable say `trino` in their SQL cells; they run on the selected engine
+unchanged.
 
 With your own authorization setup, the person using notebooks needs
 `object.read` and `object.write` on the environment to open and save them,
@@ -71,7 +78,7 @@ user can read. The kernel host applies these rules before it accepts requests:
 - The API forwards only `execute`, `complete`, `inspect` and `kernel_info`
   requests to a kernel and signs them with that kernel's key.
 
-SQL cells never run in a kernel. The API runs them on Trino as the signed-in
+SQL cells never run in a kernel. The API runs them on the query engine as the signed-in
 user, and their results reach the kernel as data frames. A kernel has no
 credentials of its own.
 
