@@ -81,6 +81,17 @@ class RetentionPolicy:
         return out
 
 
+def snapshot_floor_warning(snapshots: timedelta | None) -> str | None:
+    """Return the warning for a ``snapshots`` window under the recommended floor, else None."""
+    if snapshots is None or snapshots >= MIN_SNAPSHOT_WINDOW:
+        return None
+    return (
+        f"retention snapshots {format_duration(snapshots)} is shorter than the recommended "
+        f"{format_duration(MIN_SNAPSHOT_WINDOW)}: table history, and with it time travel and "
+        "recovery of deleted rows, is expired sooner"
+    )
+
+
 def normalize_retention(
     value: Mapping[str, Any] | RetentionPolicy | None,
 ) -> RetentionPolicy | None:
@@ -116,16 +127,13 @@ def normalize_retention(
     snapshots = None
     if value.get("snapshots") is not None:
         snapshots = parse_duration(value["snapshots"], field="snapshots")
-        if snapshots < MIN_SNAPSHOT_WINDOW:
+        warning = snapshot_floor_warning(snapshots)
+        if warning:
             logger.warning(
                 "retention_snapshots_below_recommended_floor",
                 snapshots=format_duration(snapshots),
                 recommended=format_duration(MIN_SNAPSHOT_WINDOW),
-                message=(
-                    f"retention snapshots {format_duration(snapshots)} is shorter than the "
-                    f"recommended {format_duration(MIN_SNAPSHOT_WINDOW)}: table history, and "
-                    "with it time travel and recovery of deleted rows, is expired sooner"
-                ),
+                message=warning,
             )
     return RetentionPolicy(column=column, keep=keep, snapshots=snapshots)
 
