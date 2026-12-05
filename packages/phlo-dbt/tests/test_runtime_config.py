@@ -229,6 +229,8 @@ def test_resolve_dbt_runtime_config_resolves_unreachable_trino_host(tmp_path, mo
         raise socket.gaierror()
 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", raise_unresolvable)
+    # dbt's own Trino defaults, not an installed engine's cached endpoint.
+    monkeypatch.setattr(runtime_config, "resolve_capability", lambda *_args, **_kwargs: None)
 
     config = resolve_dbt_runtime_config()
 
