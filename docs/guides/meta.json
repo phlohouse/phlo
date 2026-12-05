@@ -26,6 +26,7 @@
     "example-lakehouses",
     "maintain-and-recover",
     "maintain-a-table",
+    "retain-data",
     "back-up-and-restore",
     "manage-catalog-branches-and-migrations",
     "recover-a-dagster-run",

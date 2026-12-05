@@ -30,6 +30,9 @@ name = "Phlo Team"
 [project.entry-points."phlo.plugins.cli"]
 dagster = "phlo_dagster.cli_plugin:DagsterCliPlugin"
 
+[project.entry-points."phlo.plugins.dagster"]
+retention = "phlo_dagster.retention:RetentionDagsterExtension"
+
 [project.entry-points."phlo.plugins.observatory"]
 dagster = "phlo_dagster.observatory_plugin:DagsterObservatoryExtension"
 

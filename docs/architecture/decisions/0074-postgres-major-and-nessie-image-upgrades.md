@@ -42,8 +42,8 @@ running, so they work across major versions.
 2. **Only `phlo upgrade` moves PostgreSQL across major versions.** On its own,
    `phlo services upgrade` refuses a major change, because only `phlo upgrade`
    takes the backup it restores from. `phlo upgrade` passes an internal flag
-   (`--postgres-major-by-upgrade`) to both review and apply. The plan records
-   `postgres: {from, to}` and prints what apply will do.
+   (`--major-by-upgrade`) to both review and apply. The plan records
+   `major_changes: {postgres: {from, to}}` and prints what apply will do.
 3. **Reload from the upgrade's own backup.** After the generated files carry
    the new image and with the stack stopped, apply does the following:
    - copies the old data volume to a new, unlabelled volume

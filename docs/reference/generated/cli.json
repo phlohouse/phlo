@@ -1,5 +1,5 @@
 {
-  "command_count": 215,
+  "command_count": 217,
   "commands": [
     {
       "capabilities": {
@@ -7159,6 +7159,112 @@
         "dry_run": false,
         "json": false
       },
+      "command": "phlo retention",
+      "description": "Enforce opt-in data retention: delete rows older than a configured window.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo retention run",
+      "description": "Delete rows past their retention window (or preview with --dry-run).",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Report what would be deleted; change nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the orchestrator container.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
       "command": "phlo schema",
       "description": "Manage Pandera schemas and schema validation.",
       "kind": "group",
@@ -10080,13 +10186,14 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Internal: `phlo upgrade` moves PostgreSQL's data to a new major version itself.",
+          "help": "Internal: `phlo upgrade` moves services' data to a new major version itself.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "postgres_major_by_upgrade",
+          "name": "major_by_upgrade",
           "nargs": 1,
           "options": [
+            "--major-by-upgrade",
             "--postgres-major-by-upgrade"
           ],
           "required": false,

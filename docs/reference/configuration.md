@@ -29,6 +29,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `infrastructure` | `InfrastructureConfig` | `InfrastructureConfig()` | Generated container and network configuration. |
 | `notebooks` | `NotebooksConfig` | `NotebooksConfig()` | Notebook settings. |
 | `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
+| `retention` | `dict[str, RetentionRuleConfig]` | `{}` | Per-table data retention, keyed by table name, for tables Phlo did not create. Absent means nothing is deleted. See [Delete data past its retention window](../guides/retain-data.md). |
 | `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 
 ### NotebooksConfig
@@ -42,6 +43,14 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `remote` | `BackupRemoteConfig \| None` | `None` | Optional S3-compatible destination. Off by default. See [Back up and restore](../guides/back-up-and-restore.md#send-sets-to-an-s3-bucket). |
+
+### RetentionRuleConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `column` | `str` | required | Date or timestamp column rows are aged by. |
+| `keep` | `str` | required | Rows older than this are deleted, for example `400d`. |
+| `snapshots` | `str \| None` | `None` | Also expire table history older than this; at least `7d`. |
 
 ### BackupRemoteConfig
 

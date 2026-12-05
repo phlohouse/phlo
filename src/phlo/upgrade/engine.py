@@ -40,14 +40,17 @@ from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
+from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.upgrade.migrations import (
     DataAdoption,
+    DataReload,
     UpgradeMigration,
     discover_adoptions,
     discover_migrations,
+    discover_reloads,
 )
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
 LOCK_NAME = ".lock"
 INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
@@ -137,7 +140,9 @@ class Stack(Protocol):
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult: ...
 
-    def table_counts(self) -> dict[str, int] | None: ...
+    def table_counts(self) -> dict[str, int] | None:
+        """Row counts of the tables services declare they can count, or None."""
+        ...
 
     def adopt(self, adoption: DataAdoption) -> bool: ...
 
@@ -145,9 +150,11 @@ class Stack(Protocol):
 class Backups(Protocol):
     def create(self, root: Path, reason: str) -> str: ...
 
-    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None: ...
+    def restore(
+        self, root: Path, backup_id: str, *, options: Mapping[str, Any] | None = None
+    ) -> None: ...
 
-    def replace_postgres(self, root: Path, backup_id: str) -> dict[str, Any]: ...
+    def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict[str, Any]: ...
 
 
 @dataclass
@@ -160,6 +167,8 @@ class UpgradeContext:
     backups: Backups | None = None
     migrations: tuple[UpgradeMigration, ...] | None = None
     adoptions: tuple[DataAdoption, ...] | None = None
+    reloads: Mapping[str, DataReload] | None = None
+    policies: Mapping[str, ServiceUpgradePolicy] | None = None
     report: Callable[[str], None] = lambda message: None
     python: str = sys.executable
     prefix: str = sys.prefix
@@ -186,6 +195,27 @@ class UpgradeContext:
         if self.adoptions is None:
             self.adoptions = discover_adoptions()
         return self.adoptions
+
+    def get_reloads(self) -> Mapping[str, DataReload]:
+        if self.reloads is None:
+            self.reloads = discover_reloads()
+        return self.reloads
+
+    def get_policies(self) -> Mapping[str, ServiceUpgradePolicy]:
+        if self.policies is None:
+            self.policies = declared_upgrade_policies()
+        return self.policies
+
+
+def declared_upgrade_policies() -> dict[str, ServiceUpgradePolicy]:
+    """Every installed service's declared upgrade policy, by service name."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    return {
+        name: service.upgrade
+        for name, service in ServiceDiscovery().discover().items()
+        if service.upgrade is not None
+    }
 
 
 def _installed_version(name: str) -> str | None:
@@ -215,9 +245,10 @@ class UpgradePlan:
     blockers: list[str]
     # The phlo.yaml rewrite apply makes (phlo.config.migrations), or {} for none.
     config: dict[str, Any] = field(default_factory=dict)
-    # PostgreSQL major versions {"from": 18, "to": 19} when apply reloads its
-    # data from the backup into a new data directory, or {} for none.
-    postgres: dict[str, int] = field(default_factory=dict)
+    # Services whose image changes major version and whose data apply reloads
+    # from the backup into a new data directory, by name:
+    # {"postgres": {"from": 18, "to": 19}}. {} for none.
+    major_changes: dict[str, dict[str, int]] = field(default_factory=dict)
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -244,10 +275,11 @@ class UpgradeJournal:
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
     migrations: list[dict[str, Any]] = field(default_factory=list)
-    # Set before PostgreSQL's data directory is replaced, so rollback knows to
-    # let the previous major version initialise an empty one again.
-    postgres_replaced: bool = False
-    postgres: dict[str, Any] = field(default_factory=dict)
+    # Services named before their data is reloaded, so rollback knows to let the
+    # previous major version initialise an empty data directory again, and the
+    # evidence each reload returned.
+    reloading: list[str] = field(default_factory=list)
+    reloads: dict[str, dict[str, Any]] = field(default_factory=dict)
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -416,7 +448,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             "services",
             "upgrade",
             "--dry-run",
-            "--postgres-major-by-upgrade",
+            "--major-by-upgrade",
             *preview,
             "--output",
             str(stack_path),
@@ -462,7 +494,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             ],
             blockers=blockers,
             config=config,
-            postgres=_postgres_major_change(stack["images"]),
+            major_changes=_major_changes(ctx, stack["images"]),
         )
         plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)
@@ -501,19 +533,28 @@ def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[
     }, []
 
 
-def _postgres_major_change(images: Mapping[str, Sequence[str | None]]) -> dict[str, int]:
-    """The PostgreSQL major-version change apply makes, or {} when it keeps the major.
+def _major_changes(
+    ctx: UpgradeContext, images: Mapping[str, Sequence[str | None]]
+) -> dict[str, dict[str, int]]:
+    """The major-version changes apply makes by reloading data from the backup.
 
-    ``phlo services upgrade`` blocks any image change it cannot classify, so a
-    plan without blockers only reaches here with two known majors.
+    A service takes part when its ``upgrade`` declaration says
+    ``major_change: reload-from-backup``. ``phlo services upgrade`` blocks any
+    image change it cannot classify, so a plan without blockers only reaches
+    here with two known majors.
     """
     from phlo.backup.postgres import image_major
 
-    before, after = (list(images.get("postgres") or ()) + [None, None])[:2]
-    old_major, new_major = image_major(before), image_major(after)
-    if old_major is None or new_major is None or old_major == new_major:
-        return {}
-    return {"from": old_major, "to": new_major}
+    changes: dict[str, dict[str, int]] = {}
+    for name, policy in sorted(ctx.get_policies().items()):
+        if policy.major_change != "reload-from-backup":
+            continue
+        before, after = (list(images.get(name) or ()) + [None, None])[:2]
+        old_major, new_major = image_major(before), image_major(after)
+        if old_major is None or new_major is None or old_major == new_major:
+            continue
+        changes[name] = {"from": old_major, "to": new_major}
+    return changes
 
 
 def _stack_token(path: Path) -> str:
@@ -580,7 +621,15 @@ def load_journal(root: Path, token: str) -> UpgradeJournal | None:
     path = _upgrade_dir(root.resolve(), token) / "journal.json"
     if not path.is_file():
         return None
-    return UpgradeJournal(**json.loads(path.read_text(encoding="utf-8")))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    # Journals written before data reloads were declared by services.
+    replaced = data.pop("postgres_replaced", False)
+    evidence = data.pop("postgres", None)
+    if replaced:
+        data.setdefault("reloading", ["postgres"])
+    if evidence:
+        data.setdefault("reloads", {"postgres": evidence})
+    return UpgradeJournal(**data)
 
 
 # --------------------------------------------------------------------------- apply
@@ -823,7 +872,7 @@ def _forward(run: _Run, candidate: Path) -> None:
             "services",
             "upgrade",
             "--dry-run",
-            "--postgres-major-by-upgrade",
+            "--major-by-upgrade",
             "--output",
             str(stack_path),
         ),
@@ -850,21 +899,28 @@ def _forward(run: _Run, candidate: Path) -> None:
                 str(stack_path),
                 "--confirm",
                 _stack_token(stack_path),
-                "--postgres-major-by-upgrade",
+                "--major-by-upgrade",
             ),
             "updating generated service files",
         )
 
-    if plan.postgres:
+    for service, change in plan.major_changes.items():
         assert ctx.backups is not None and journal.backup_id is not None
+        reload = ctx.get_reloads().get(service)
+        if reload is None:
+            raise UpgradeError(
+                f"{service} moves from major version {change['from']} to {change['to']} but no "
+                "installed package registers how to reload its data (phlo.upgrade_reloads)"
+            )
+        label = ctx.get_policies()[service].label or service
         run.step(
-            "postgres",
-            f"Moving PostgreSQL {plan.postgres['from']} data to PostgreSQL "
-            f"{plan.postgres['to']} from backup {journal.backup_id}",
+            f"reload-{service}",
+            f"Moving {label} {change['from']} data to {label} {change['to']} "
+            f"from backup {journal.backup_id}",
         )
-        journal.postgres_replaced = True
+        journal.reloading.append(service)
         run.save()
-        journal.postgres = ctx.backups.replace_postgres(root, journal.backup_id)
+        journal.reloads[service] = ctx.backups.reload(root, journal.backup_id, reload)
         run.save()
 
     # Migrations run before anything that writes starts: a service of the new
@@ -1167,7 +1223,10 @@ def _rollback(run: _Run) -> None:
     _checked(ctx, _uv(ctx, "sync", "--frozen"), "reinstalling the previous packages", timeout=1800)
     if journal.backup_id:
         run.step("rollback-data", f"Restoring backup {journal.backup_id}")
-        ctx.backups.restore(ctx.root, journal.backup_id, fresh_postgres=journal.postgres_replaced)
+        options: dict[str, Any] = {}
+        for service in journal.reloading:
+            options.update(ctx.get_reloads()[service].restore_options)
+        ctx.backups.restore(ctx.root, journal.backup_id, options=options)
     if journal.running_services:
         run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
         _start(ctx, journal.profiles)
@@ -1438,25 +1497,29 @@ class ComposeStack:
         return True
 
     def table_counts(self) -> dict[str, int] | None:
-        """Row counts of every Iceberg table, read through Trino; None without Trino."""
-        if "trino" not in self.running_services():
+        """Row counts of the tables running services can count; None when none can."""
+        running = set(self.running_services())
+        checks = [
+            (name, policy.row_check)
+            for name, policy in sorted(declared_upgrade_policies().items())
+            if policy.row_check is not None and name in running
+        ]
+        if not checks:
             return None
-        listed = self._trino(
-            "SELECT table_schema || '.' || table_name FROM iceberg.information_schema.tables "
-            "WHERE table_schema <> 'information_schema' ORDER BY 1"
-        )
         counts: dict[str, int] = {}
-        for table in listed:
-            schema, name = table.split(".", 1)
-            quoted = ".".join('"' + part.replace('"', '""') + '"' for part in (schema, name))
-            rows = self._trino(f"SELECT count(*) FROM iceberg.{quoted}")
-            counts[table] = int(rows[0])
+        for service, check in checks:
+            for table in self._query(service, check.command, check.tables):
+                schema, name = table.split(".", 1)
+                quoted = ".".join('"' + part.replace('"', '""') + '"' for part in (schema, name))
+                rows = self._query(service, check.command, check.count.replace("{table}", quoted))
+                key = f"{service}:{table}" if len(checks) > 1 else table
+                counts[key] = int(rows[0])
         return counts
 
-    def _trino(self, sql: str) -> list[str]:
-        result = self.exec("trino", ["trino", "--output-format", "CSV_UNQUOTED", "--execute", sql])
+    def _query(self, service: str, command: Sequence[str], sql: str) -> list[str]:
+        result = self.exec(service, [*command, sql])
         if result.returncode != 0:
-            raise UpgradeError(f"Trino query failed:\n{result.tail()}")
+            raise UpgradeError(f"{service} query failed:\n{result.tail()}")
         return [line for line in result.stdout.splitlines() if line.strip()]
 
 
@@ -1470,18 +1533,20 @@ class PhloBackups:
         module = self._module()
         return module.create_backup(root, reason=reason, progress=self.progress).backup_id
 
-    def restore(self, root: Path, backup_id: str, *, fresh_postgres: bool = False) -> None:
+    def restore(
+        self, root: Path, backup_id: str, *, options: Mapping[str, Any] | None = None
+    ) -> None:
         self._module().restore_backup(
             root,
             backup_id,
             confirm=backup_id,
             restart=False,
             progress=self.progress,
-            fresh_postgres=fresh_postgres,
+            **(options or {}),
         )
 
-    def replace_postgres(self, root: Path, backup_id: str) -> dict[str, Any]:
-        return self._module().replace_postgres_data(root, backup_id, progress=self.progress)
+    def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict[str, Any]:
+        return reload.reload(root, backup_id, self.progress)
 
     @staticmethod
     def _module():

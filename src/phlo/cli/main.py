@@ -90,6 +90,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.backup:restore_cmd",
         "Restore a backup into this project's stack, replacing its current data.",
     ),
+    "retention": (
+        "phlo.cli.commands.retention:retention_group",
+        "Enforce opt-in data retention: delete rows older than a configured window.",
+    ),
     "secrets": (
         "phlo.cli.commands.secrets:secrets_group",
         "Read and change the project's secrets, encrypted with SOPS and age.",
