@@ -32,10 +32,12 @@ Interview summary (re-check if the repo moved):
   `/opt/phlo-dev` for Python `phlo_dev` services (Dagster, Phlo API),
   drops published **first-party** image pins (including Observatory,
   whose plugin `build.context` is `source`), and sets `PHLO_DEV_MODE`.
-  Compose then **builds those Dockerfiles from this checkout**. Do not
-  launch against tagged `ghcr.io/phlohouse/phlo-{dagster,api,observatory}`
-  images from an older release. Third-party plugin images stay upstream
-  (see [Plugin images](#plugin-images)).
+  The portable `.phlo/docker-compose.yml` still records the release tag;
+  `.phlo/overrides/compose.host.yaml` blanks `image` so `start --build`
+  builds the plugin Dockerfile from this checkout. Do not launch against
+  a running `ghcr.io/phlohouse/phlo-{dagster,api,observatory}:<release>`
+  container. Third-party plugin images stay upstream (see
+  [Plugin images](#plugin-images)).
 - **Drive:** CLI, `phlo doctor --json`, curl `/health` and `/healthz`,
   `agent-browser` for Observatory. Prefer CLI for core proofs.
 - **Observe:** CLI argv/stdout/stderr/exit, catalog JSON, Trino CSV,

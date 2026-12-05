@@ -308,37 +308,50 @@ def _write_ipv4_gai_override(project_dir: Path) -> None:
 
 
 def _record_observatory_compose(project_dir: Path, evidence: Path) -> None:
-    """Fail launch if --dev left a published Observatory image pin."""
-    compose_file = project_dir / ".phlo" / "docker-compose.yml"
-    text = compose_file.read_text(encoding="utf-8") if compose_file.is_file() else ""
-    in_observatory = False
-    image_line: str | None = None
-    has_build = False
-    for line in text.splitlines():
-        if line.startswith("  observatory:"):
-            in_observatory = True
-            continue
-        if in_observatory and line.startswith("  ") and not line.startswith("    "):
-            break
-        if not in_observatory:
-            continue
-        stripped = line.strip()
-        if stripped.startswith("image:"):
-            image_line = stripped
-        if stripped.startswith("build:"):
-            has_build = True
+    """Fail launch if the host overlay still starts a published Observatory tag.
+
+    Shared ``docker-compose.yml`` keeps the portable image pin. ``--dev`` must
+    blank ``image`` in ``overrides/compose.host.yaml`` so ``--build`` uses the
+    plugin Dockerfile from this checkout.
+    """
+    shared = project_dir / ".phlo" / "docker-compose.yml"
+    host = project_dir / ".phlo" / "overrides" / "compose.host.yaml"
+    shared_text = shared.read_text(encoding="utf-8") if shared.is_file() else ""
+    host_text = host.read_text(encoding="utf-8") if host.is_file() else ""
+
+    def _service_block(text: str, name: str) -> str:
+        lines = text.splitlines()
+        captured: list[str] = []
+        in_service = False
+        for line in lines:
+            if line.startswith(f"  {name}:"):
+                in_service = True
+                captured.append(line)
+                continue
+            if in_service and line.startswith("  ") and not line.startswith("    "):
+                break
+            if in_service:
+                captured.append(line)
+        return "\n".join(captured)
+
+    shared_block = _service_block(shared_text, "observatory")
+    host_block = _service_block(host_text, "observatory")
+    host_image = next(
+        (line.strip() for line in host_block.splitlines() if line.strip().startswith("image:")),
+        None,
+    )
+    shared_has_build = "build:" in shared_block
+    host_clears_image = host_image in {"image: ''", 'image: ""', "image:"}
     record = {
-        "image_line": image_line,
-        "has_build": has_build,
-        "published_observatory_tag": bool(
-            image_line and re.search(r"phlo-observatory:\d+\.\d+\.\d+", image_line)
-        ),
+        "shared_has_build": shared_has_build,
+        "host_image_line": host_image,
+        "host_clears_published_image": host_clears_image,
     }
     _write_text(evidence / "observatory-compose.json", json.dumps(record, indent=2) + "\n")
-    if record["published_observatory_tag"] or not has_build:
+    if not shared_has_build or not host_clears_image:
         _die(
-            "Generated Compose still pins a published Observatory image or has no build. "
-            "Dev mode must build packages/phlo-observatory from this checkout."
+            "Dev Compose overlay did not blank the Observatory image pin. "
+            "services init --dev must build packages/phlo-observatory from this checkout."
         )
 
 
