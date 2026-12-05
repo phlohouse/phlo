@@ -1,5 +1,5 @@
 {
-  "component_count": 104,
+  "component_count": 105,
   "components": [
     {
       "applicable_gates": [
@@ -1302,6 +1302,15 @@
       "readiness": "blocked",
       "target_profile": "blessed_core",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:trino-audit",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [],

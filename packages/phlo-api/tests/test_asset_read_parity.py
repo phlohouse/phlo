@@ -22,7 +22,7 @@ from phlo.plugins import observatory_settings
 from phlo_api.api import authentication, operation_controls, v1_assets
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
 from phlo_api.errors import BadGatewayError
-from phlo_iceberg import catalog as iceberg_catalog, tables
+from phlo_iceberg import resource as iceberg_catalog, tables
 from test_v1_api import _asset_inventory_response, client as client
 
 

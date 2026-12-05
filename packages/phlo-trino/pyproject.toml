@@ -34,6 +34,7 @@ trino = "phlo_trino.plugin:TrinoResourceProvider"
 [project.entry-points."phlo.plugins.services"]
 trino = "phlo_trino.plugin:TrinoServicePlugin"
 trino-preview = "phlo_trino.plugin:TrinoPreviewServicePlugin"
+trino-audit = "phlo_trino.plugin:TrinoAuditServicePlugin"
 
 [project.license]
 text = "MIT"
@@ -61,6 +62,8 @@ include-package-data = true
 phlo_trino = [
     "service.yaml",
     "preview-service.yaml",
+    "audit-service.yaml",
+    "audit/*",
     "entrypoint.sh",
     "jvm.config",
     "config.properties",

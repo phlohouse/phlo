@@ -95,6 +95,7 @@ SERVICE_PRIMARY_OVERRIDES = {
     },
     "phlo-trino": {
         "trino-preview": "src/phlo_trino/preview-service.yaml",
+        "trino-audit": "src/phlo_trino/audit-service.yaml",
     },
     "phlo-oauth2-proxy": {
         "dex": "src/phlo_oauth2_proxy/dex.yaml",

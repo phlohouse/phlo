@@ -7,6 +7,7 @@ from typing import Any
 
 from phlo_api.branch_schema_resolution import NessieRequest, _content, _fields, _key_parts
 from phlo_api.errors import BackendUnavailableError, ConflictError
+from phlo_api.table_revisions import load_table
 
 
 def _read_fields(ref: str, key: str, content: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -17,9 +18,7 @@ def _read_fields(ref: str, key: str, content: dict[str, Any]) -> dict[str, dict[
         raise ConflictError("Pinned table metadata location is unavailable.")
     parts = tuple(_key_parts(key))
     try:
-        from phlo_iceberg.catalog import get_catalog
-
-        table = get_catalog(ref=ref).load_table(parts)
+        table = load_table(parts, ref)
     except Exception as exc:
         raise BackendUnavailableError("The scoped branch table schema is unavailable.") from exc
     if table.metadata_location != location:

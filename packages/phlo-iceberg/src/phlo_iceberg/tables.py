@@ -55,6 +55,7 @@ from pyiceberg.schema import Schema
 from pyiceberg.table import Table
 
 from phlo.capabilities import SAFE_MIN_RETENTION_HOURS, resolve_capability
+from phlo.capabilities import StaleTableRevision as CoreStaleTableRevision
 from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
@@ -811,7 +812,7 @@ def list_table_snapshots(
     return results
 
 
-class StaleTableRevision(ValueError):
+class StaleTableRevision(CoreStaleTableRevision):
     """The table changed since the caller confirmed its revision."""
 
 

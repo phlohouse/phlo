@@ -1096,9 +1096,9 @@ def _table_name(value: str) -> str:
 
 
 def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    table = get_catalog(ref=ref).load_table(table_name)
+    table = load_table(table_name, ref)
     snapshots = sorted(table.snapshots(), key=lambda snapshot: snapshot.timestamp_ms, reverse=True)
     items = [
         {
@@ -1129,9 +1129,9 @@ def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
 
 
 def _iceberg_current_snapshot_id(table_name: str, ref: str) -> str | None:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    snapshot = get_catalog(ref=ref).load_table(table_name).current_snapshot()
+    snapshot = load_table(table_name, ref).current_snapshot()
     snapshot_id = snapshot.snapshot_id if snapshot is not None else None
     return str(snapshot_id) if snapshot_id is not None else None
 
@@ -1148,9 +1148,9 @@ def _nonnegative_integer(value: Any) -> int | None:
 
 def _iceberg_asset_metadata(table_name: str, ref: str) -> dict[str, Any]:
     """Read current table evidence from the selected ref without scanning data files."""
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    table = get_catalog(ref=ref).load_table(table_name)
+    table = load_table(table_name, ref)
     snapshot = table.current_snapshot()
     snapshot_summary = getattr(snapshot, "summary", None)
     summary = snapshot_summary.additional_properties if snapshot_summary is not None else {}
@@ -1248,9 +1248,9 @@ def _asset_write_counts(node: dict[str, Any], ref: str) -> list[AssetWriteCount]
 
 
 def _iceberg_schema(table_name: str, ref: str) -> tuple[int, list[dict[str, Any]]]:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    table = get_catalog(ref=ref).load_table(table_name)
+    table = load_table(table_name, ref)
     metadata = table.metadata
     return metadata.current_schema_id, [
         {
@@ -1513,12 +1513,8 @@ async def v1_table_rollback(
         replay_or_execute_async,
         require_scope,
     )
-    from phlo_iceberg.tables import (
-        StaleTableRevision,
-        _require_direct_write,
-        rollback_table_to_snapshot,
-    )
-    from pyiceberg.exceptions import CommitFailedException
+    from phlo.capabilities import StaleTableRevision
+    from phlo_api.table_revisions import table_revision_store
 
     target = _target(request, env)
     name = _table_name(table_name)
@@ -1538,21 +1534,22 @@ async def v1_table_rollback(
     action_target = f"{auth['subject']}:{env}:{name}@{target.nessie_ref}:rollback:{digest}"
 
     async def execute() -> dict[str, Any]:
+        store = table_revision_store()
         try:
-            await asyncio.to_thread(_require_direct_write, target.nessie_ref)
             result = await asyncio.to_thread(
-                rollback_table_to_snapshot,
-                name,
-                int(payload.snapshot_id),
-                target.nessie_ref,
-                expected_metadata_location=payload.expected_metadata_location,
+                lambda: store.rollback_table(
+                    table_name=name,
+                    snapshot_id=int(payload.snapshot_id),
+                    ref=target.nessie_ref,
+                    expected_metadata_location=payload.expected_metadata_location,
+                )
             )
         except PermissionError as exc:
             raise HTTPException(
                 status_code=403,
                 detail="Direct writes to main are protected; use a branch and signed merge.",
             ) from exc
-        except (StaleTableRevision, CommitFailedException) as exc:
+        except StaleTableRevision as exc:
             raise HTTPException(
                 status_code=409, detail="Table revision changed; refresh history."
             ) from exc

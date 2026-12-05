@@ -1,5 +1,5 @@
 {
-  "command_count": 214,
+  "command_count": 215,
   "commands": [
     {
       "capabilities": {
@@ -215,6 +215,103 @@
       "kind": "group",
       "package": "phlo",
       "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo audit queries",
+      "description": "Show the Trino query audit log: who ran which SQL, when, how long, and the outcome.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Only queries run by this Trino user.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "user",
+          "nargs": 1,
+          "options": [
+            "--user"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "ISO-8601 timestamp or relative duration like 15m, 1h, or 7d.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "since",
+          "nargs": 1,
+          "options": [
+            "--since"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": 50,
+          "envvar": null,
+          "help": "Most recent queries to show.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "ok",
+            "error"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Only successful (ok) or failed (error) queries.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "status",
+          "nargs": 1,
+          "options": [
+            "--status"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
