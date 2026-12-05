@@ -45,6 +45,7 @@ def gateway_ports(compose: dict[str, Any], services: list[ServiceDefinition]) ->
     """
     published = []
     listening: set[int] = set()
+    hosts: dict[str, str] = {}
     for service in services:
         config = compose["services"].get(service.name) or {}
         for port in config.get("ports") or []:
@@ -55,6 +56,15 @@ def gateway_ports(compose: dict[str, Any], services: list[ServiceDefinition]) ->
                 parsed = ServicePort.parse(f"{match['host']}:{match['target']}")
             except ValueError:
                 continue
+            # The gateway publishes every UI itself, so two UIs declared on the
+            # same host port can never both be reached.
+            host = f"{match['ip'] or ''}:{match['host']}"
+            if host in hosts:
+                raise ValueError(
+                    f"{service.name} and {hosts[host]} both publish host port "
+                    f"{match['host']}; give one of them its own port"
+                )
+            hosts[host] = service.name
             listen = parsed.host_port or int(match["target"])
             while listen in listening:
                 listen += 1

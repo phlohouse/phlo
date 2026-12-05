@@ -138,6 +138,14 @@ def test_gateway_listen_ports_never_collide() -> None:
     assert "127.0.0.1:${GRAFANA_PORT:-3001}:3002" in compose["services"]["gateway"]["ports"]
 
 
+def test_gateway_refuses_two_uis_on_the_same_host_port() -> None:
+    """Verify UIs that can never get different host ports are refused, not half-published."""
+    compose = _stack()
+    compose["services"]["grafana"] = {"ports": ["${OBSERVATORY_PORT:-3001}:3000"]}
+    with pytest.raises(ValueError, match="grafana and observatory both publish host port"):
+        apply_sign_in_gateway(compose, [*SERVICES, _ui("grafana", 3000)])
+
+
 def test_gateway_fails_closed_without_sign_in_or_anything_to_publish() -> None:
     """Verify the gateway is never generated without oauth2-proxy or with no UI."""
     compose = _stack()
