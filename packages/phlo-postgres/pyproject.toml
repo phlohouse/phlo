@@ -7,17 +7,20 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "psycopg2-binary>=2.9.11",
 ]
 description = "Postgres service plugin for Phlo"
 name = "phlo-postgres"
 requires-python = ">=3.12"
-version = "0.18.0"
+version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
+
+[project.entry-points."phlo.metadata_schema"]
+phlo-postgres = "phlo_postgres.metadata_schema:COMPONENTS"
 
 [project.entry-points."phlo.plugins.cli"]
 postgres = "phlo_postgres.cli_plugin:PostgresCliPlugin"
@@ -25,16 +28,13 @@ postgres = "phlo_postgres.cli_plugin:PostgresCliPlugin"
 [project.entry-points."phlo.plugins.resources"]
 postgres = "phlo_postgres.plugin:PostgresResourceProvider"
 
-[project.entry-points."phlo.metadata_schema"]
-phlo-postgres = "phlo_postgres.metadata_schema:COMPONENTS"
-
-[project.entry-points."phlo.upgrade_reloads"]
-postgres = "phlo_postgres.upgrade_reload:DATA_RELOADS"
-
 [project.entry-points."phlo.plugins.services"]
 postgres = "phlo_postgres.plugin:PostgresServicePlugin"
 postgres-exporter = "phlo_postgres.plugin:PostgresExporterServicePlugin"
 postgres-volume-setup = "phlo_postgres.plugin:PostgresVolumeSetupServicePlugin"
+
+[project.entry-points."phlo.upgrade_reloads"]
+postgres = "phlo_postgres.upgrade_reload:DATA_RELOADS"
 
 [project.license]
 text = "MIT"
