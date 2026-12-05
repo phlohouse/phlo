@@ -23,6 +23,7 @@ from phlo.plugins.compose.env import (
 from phlo.plugins.compose.env import (
     generate_env_local as _generate_env_local,
 )
+from phlo.plugins.compose.gateway import apply_sign_in_gateway
 from phlo.plugins.compose.secret_env import (
     PROJECT_SECRETS_NAME,
     PROJECT_SECRETS_PATH,
@@ -245,6 +246,10 @@ class ComposeGenerator:
                             "is signed in as the local dev user."
                         ),
                     )
+
+        apply_sign_in_gateway(
+            compose, sorted_services, publish_all_interfaces=publish_all_interfaces
+        )
 
         if deployment_profile == "production":
             self._validate_workload_identity_references(env_values or {})

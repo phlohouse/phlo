@@ -2113,9 +2113,9 @@ def test_start_production_preflight_runs_only_when_production(
 @pytest.mark.parametrize(
     "capability_state,auth_status,provider",
     [
-        ("ready", 200, "static"),
-        ("configured", 200, "static"),
-        ("ready", 403, "static"),
+        ("ready", 200, "local"),
+        ("configured", 200, "local"),
+        ("ready", 403, "local"),
         ("ready", 200, "jwt"),
     ],
 )
@@ -2127,10 +2127,11 @@ def test_saved_local_configuration_starts_without_repeated_flag(
 
     from phlo.cli.commands.services import preflight, start
     from phlo.cli.commands.services.init import init_cmd
+    from phlo.infrastructure.sign_in import local_subject
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PHLO_AUTHZ_TOKEN", raising=False)
-    generated = CliRunner().invoke(init_cmd, ["--observatory-dev"])
+    generated = CliRunner().invoke(init_cmd, ["--observatory-dev", "--auth"])
     assert generated.exit_code == 0, generated.output
     for name in ("audit", "state", "observatory"):
         (tmp_path / ".phlo" / name).rmdir()
@@ -2138,12 +2139,10 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     retained.write_text("existing operator data")
     retained_stat = retained.stat()
     if provider == "jwt":
+        # A real identity provider instead of the local one.
         project_path = tmp_path / "phlo.yaml"
         project = yaml.safe_load(project_path.read_text())
-        project["authentication"] = {"provider": "jwt"}
-        project["services"]["phlo-api"]["environment"].update(
-            PHLO_AUTHENTICATION_PROVIDER="jwt", PHLO_AUTH_DEV_MODE="false"
-        )
+        project["services"]["dex"]["enabled"] = False
         project_path.write_text(yaml.safe_dump(project))
     paths = [
         tmp_path / "phlo.yaml",
@@ -2152,10 +2151,13 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     ]
     before = {path: path.read_bytes() for path in paths}
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
-    for name, target, published in (("phlo-api", 4000, "4000"), ("observatory", 3000, "3001")):
-        compose["services"][name]["ports"] = [
-            {"host_ip": "127.0.0.1", "target": target, "published": published}
-        ]
+    # docker compose config reports ports as mappings; the gateway publishes the UIs.
+    compose["services"]["gateway"]["ports"] = [
+        {"host_ip": "127.0.0.1", "target": listen, "published": str(listen)}
+        for listen in (4000, 3001)
+    ]
+    monkeypatch.setattr(preflight, "local_access_token", lambda *_a, **_kw: "local-token")
+    seen_authorization = set()
 
     def command(cmd, **kwargs):
         output = json.dumps(compose) if "config" in cmd else json.dumps({"state": "current"})
@@ -2172,8 +2174,9 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     monkeypatch.setattr(preflight, "monotonic", lambda: next(clock))
 
     def respond(request):
+        seen_authorization.add(request.headers.get("authorization"))
         bodies = {
-            "/api/v1/me": {"subject": "dev_user"},
+            "/api/v1/me": {"subject": local_subject()},
             "/api/v1/environments": {"default_environment": "sandbox"},
             "/api/v1/readiness": {
                 "env": "sandbox",
@@ -2199,6 +2202,8 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     report.write_text(json.dumps({"state": "ready", "env": "stale"}))
     result = CliRunner().invoke(start.start_cmd, [])
     success = provider == "jwt" or (capability_state == "ready" and auth_status == 200)
+    if provider == "local":
+        assert seen_authorization == {"Bearer local-token"}
     assert (result.exit_code == 0) is success, result.output
     assert all((tmp_path / ".phlo" / name).is_dir() for name in ("audit", "state", "observatory"))
     assert retained.read_text() == "existing operator data"
@@ -2218,6 +2223,34 @@ def test_saved_local_configuration_starts_without_repeated_flag(
         assert receipt["observed_at"]
         assert receipt["browser_login_verified"] is False
     assert {path: path.read_bytes() for path in paths} == before
+
+
+def test_settings_an_upgrade_bakes_into_compose_count_as_set(tmp_path, monkeypatch) -> None:
+    """Verify start accepts required settings an upgrade wrote as Compose defaults."""
+    from phlo.cli.commands.services import start as start_module
+
+    monkeypatch.chdir(tmp_path)
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services:\n"
+        "  oauth2-proxy:\n"
+        "    environment:\n"
+        "      OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:-phlo}\n"
+        "      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OAUTH2_PROXY_OIDC_ISSUER_URL:-}\n",
+        encoding="utf-8",
+    )
+    service = _service("oauth2-proxy")
+    service.env_vars = {"OAUTH2_PROXY_CLIENT_ID": {}, "OAUTH2_PROXY_OIDC_ISSUER_URL": {}}
+    for name in service.env_vars:
+        monkeypatch.delenv(name, raising=False)
+
+    missing = start_module.missing_required_env_vars(
+        phlo_dir=phlo_dir, project_root=tmp_path, services=[service]
+    )
+
+    assert missing == {"oauth2-proxy": ["OAUTH2_PROXY_OIDC_ISSUER_URL"]}
 
 
 def _unready_plan(tmp_path):

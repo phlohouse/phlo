@@ -8868,7 +8868,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Set up the loopback-only Observatory sign-in for the local dev identity. Development stacks with the API and UI get it by default; --no-observatory-dev leaves authentication to you.",
+          "help": "Set up the local Observatory (API, UI and a configured environment). Development stacks with the API and UI get it by default; --no-observatory-dev leaves authentication to you.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -8881,6 +8881,38 @@
           "secondary_options": [
             "--no-observatory-dev"
           ],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the sign-in gateway in front of every web UI. Without it there is no sign-in.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "No sign-in (the default): every request acts as dev_user with admin rights. Pass it to set this up outside loopback development too.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_auth",
+          "nargs": 1,
+          "options": [
+            "--no-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "boolean"
         },
         {
@@ -10104,7 +10136,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Include the local-development sign-in in the reviewed plan. Development stacks with the API and UI and no sign-in of their own get it by default; --no-observatory-dev leaves it out.",
+          "help": "Include the local Observatory in the reviewed plan. Development stacks with the API and UI and no authentication of their own get it by default, without sign-in; --no-observatory-dev leaves it out.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -10117,6 +10149,22 @@
           "secondary_options": [
             "--no-observatory-dev"
           ],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Include the local sign-in (Dex, oauth2-proxy and the gateway) in the plan.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "auth",
+          "nargs": 1,
+          "options": [
+            "--auth"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "boolean"
         },
         {
