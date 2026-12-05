@@ -51,7 +51,7 @@ Read [features/README.md](features/README.md) before picking a journey.
 Helper (preferred):
 
 ```bash
-.cursor/skills/verify-phlo/helpers/verify-phlo launch
+.agents/skills/verify-phlo/helpers/verify-phlo launch
 ```
 
 What it does, from an empty data dir:
@@ -104,8 +104,8 @@ HTTP 200. A container `healthy` flag during Postgres init is not enough
 (the Postgres healthcheck is TCP `pg_isready`; doctor still waits on the
 generated long-running services).
 
-State: `.cursor/skills/verify-phlo/.run/current.json` (gitignored).
-Evidence: `.cursor/skills/verify-phlo/evidence/<run-id>/` (gitignored).
+State: `.agents/skills/verify-phlo/.run/current.json` (gitignored).
+Evidence: `.agents/skills/verify-phlo/evidence/<run-id>/` (gitignored).
 
 Teardown is [Cleanup](#cleanup). If launch fails part-way, run cleanup for
 that run-id so ports and containers are not stranded.
@@ -121,7 +121,7 @@ Fix the host firewall/bridge; do not disable Compose networking.
 ## Doctor
 
 ```bash
-.cursor/skills/verify-phlo/helpers/verify-phlo doctor
+.agents/skills/verify-phlo/helpers/verify-phlo doctor
 ```
 
 Read-only. Exit 0 only when every check is ok. It records
@@ -146,15 +146,15 @@ Always `doctor` first. Drive through the helper so cwd, interpreter, and
 logs stay bound to the run:
 
 ```bash
-.cursor/skills/verify-phlo/helpers/verify-phlo cli -- <phlo-args>
+.agents/skills/verify-phlo/helpers/verify-phlo cli -- <phlo-args>
 # examples
-.cursor/skills/verify-phlo/helpers/verify-phlo cli --log-name materialize -- \
+.agents/skills/verify-phlo/helpers/verify-phlo cli --log-name materialize -- \
   materialize dlt_events --partition 2025-01-15
-.cursor/skills/verify-phlo/helpers/verify-phlo cli --log-name catalog -- \
+.agents/skills/verify-phlo/helpers/verify-phlo cli --log-name catalog -- \
   catalog tables --format json --ref main
-.cursor/skills/verify-phlo/helpers/verify-phlo cli --log-name trino -- \
+.agents/skills/verify-phlo/helpers/verify-phlo cli --log-name trino -- \
   trino query --catalog iceberg "SELECT event_id, name, value FROM raw.events"
-.cursor/skills/verify-phlo/helpers/verify-phlo cli --log-name dry-run -- \
+.agents/skills/verify-phlo/helpers/verify-phlo cli --log-name dry-run -- \
   materialize dlt_events --partition 2025-01-15 --dry-run --json
 ```
 
@@ -192,7 +192,7 @@ Feature recipes: [features/](features/).
 
 ## Evidence
 
-Write under `.cursor/skills/verify-phlo/evidence/<run-id>/` (created by
+Write under `.agents/skills/verify-phlo/evidence/<run-id>/` (created by
 launch). Keep secrets out: never copy `.phlo/secrets/.env` or
 `phlo secrets export` into evidence.
 
@@ -224,7 +224,7 @@ Proof standards:
 ## Cleanup
 
 ```bash
-.cursor/skills/verify-phlo/helpers/verify-phlo cleanup
+.agents/skills/verify-phlo/helpers/verify-phlo cleanup
 ```
 
 Stops **this run's** Compose project with `phlo services stop --volumes`
@@ -243,10 +243,10 @@ All of these are executable. Run them from any cwd; they locate the repo
 through their own path.
 
 ```bash
-.cursor/skills/verify-phlo/helpers/verify-phlo launch
-.cursor/skills/verify-phlo/helpers/verify-phlo doctor
-.cursor/skills/verify-phlo/helpers/verify-phlo cli -- materialize dlt_events --partition 2025-01-15
-.cursor/skills/verify-phlo/helpers/verify-phlo cleanup
+.agents/skills/verify-phlo/helpers/verify-phlo launch
+.agents/skills/verify-phlo/helpers/verify-phlo doctor
+.agents/skills/verify-phlo/helpers/verify-phlo cli -- materialize dlt_events --partition 2025-01-15
+.agents/skills/verify-phlo/helpers/verify-phlo cleanup
 ```
 
 Optional: `--run-id <id>` if several runs exist; default is

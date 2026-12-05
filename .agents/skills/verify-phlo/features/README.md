@@ -6,7 +6,7 @@ file, before driving the app.
 
 ## Baseline preconditions
 
-- Launch with `.cursor/skills/verify-phlo/helpers/verify-phlo launch` so the
+- Launch with `.agents/skills/verify-phlo/helpers/verify-phlo launch` so the
   instance is a disposable `csv-batch` project driven by **this
   checkout's CLI** (service images as declared here; `PHLO_VERIFY_DEV=1`
   for in-container bind mounts).

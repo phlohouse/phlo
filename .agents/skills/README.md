@@ -6,6 +6,7 @@ Run commands from the repository root unless the skill names another directory.
 
 | Skill | Use it for |
 | --- | --- |
+| [verify-phlo](verify-phlo/SKILL.md) | Drive a disposable running lakehouse (CLI, then Observatory/API) and capture proof |
 | [phlo-testing-observatory](phlo-testing-observatory/SKILL.md) | Browser behaviour, visual evidence, and real-lakehouse acceptance |
 | [phlo-assessing-plugin-impact](phlo-assessing-plugin-impact/SKILL.md) | Core and provider contract changes, deprecations, and removals |
 | [phlo-accepting-packages](phlo-accepting-packages/SKILL.md) | Installed-wheel, generated-project, and staged-candidate acceptance |
