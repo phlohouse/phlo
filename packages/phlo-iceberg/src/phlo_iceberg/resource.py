@@ -755,10 +755,9 @@ class IcebergResource:
             return None
         if column not in {field.name for field in table.schema().fields}:
             return None
-        import pyarrow.compute as pc
-
         values = table.scan(selected_fields=(column,)).to_arrow().column(column)
-        return pc.max(values).as_py() if len(values) else None
+        present = [value for value in values.to_pylist() if value is not None]
+        return max(present) if present else None
 
     def schema_from_arrow(self, arrow_schema: Any) -> Schema:
         """Derive an Iceberg schema from a ``pyarrow.Schema``, with fresh field ids.

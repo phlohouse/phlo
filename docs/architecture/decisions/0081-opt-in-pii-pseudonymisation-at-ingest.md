@@ -29,6 +29,6 @@ Personal data in a source usually has no business in the lakehouse in the clear,
 - Pseudonymised data is still personal data under most privacy regimes; this reduces exposure and is not anonymisation.
 - Hashing is exact-match: normalisation (case, whitespace) is the source function's job.
 - Only top-level columns are covered; nested structures need flattening or dropping in the source.
-- A staged Sling load is a different load shape from Sling's own incremental state: it re-reads what `where`/`select` and the function's overrides select and merges it by key. Sling's `update_key` bookmark is not used.
+- A staged Sling load runs Sling as a full refresh into private files, so Sling's own bookmark (kept in its target) does not exist. For `mode="incremental"` Phlo resumes from the destination instead: it reads the largest committed `update_key` through the optional `ColumnBoundTableStore` capability and adds it to the source `where` (inclusive when merging on a key, exclusive when appending). The first load reads everything. The bookmark is skipped, with a logged event, when the table store cannot report it or when `pii` rewrites the `update_key` column.
 - A new ingestion engine gets both policies by declaring `staged` or `in_flight` and applying the shared helpers, with no change to the decorators of other engines.
 - Existing rows already in a table are not rewritten when `pii` is turned on later.
