@@ -127,7 +127,9 @@ def test_resolve_dbt_runtime_config_uses_ref_aware_catalog() -> None:
     ],
     ids=["wap-branch", "blank-branch"],
 )
-def test_resolve_dbt_runtime_config_catalog(tags, expected) -> None:
+def test_resolve_dbt_runtime_config_catalog(tags, expected, monkeypatch) -> None:
+    # Name the catalog without provisioning it on an installed query engine.
+    monkeypatch.setattr(runtime_config, "resolve_capability", lambda *_args, **_kwargs: None)
     runtime = SimpleNamespace(
         run_id="run-1",
         partition_key=None,
@@ -227,6 +229,8 @@ def test_resolve_dbt_runtime_config_resolves_unreachable_trino_host(tmp_path, mo
         raise socket.gaierror()
 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", raise_unresolvable)
+    # dbt's own Trino defaults, not an installed engine's cached endpoint.
+    monkeypatch.setattr(runtime_config, "resolve_capability", lambda *_args, **_kwargs: None)
 
     config = resolve_dbt_runtime_config()
 

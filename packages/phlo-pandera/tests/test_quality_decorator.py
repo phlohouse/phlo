@@ -10,7 +10,6 @@ Tests cover:
 """
 
 import logging
-from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -803,10 +802,10 @@ def test_native_freshness_returns_only_bounded_aggregate_rows(timestamp_type, st
             def description(self):
                 return connection.description
 
-            def fetchdf(self):
-                frame = connection.fetchdf()
-                frames.append(frame)
-                return frame
+            def fetchall(self):
+                rows = connection.fetchall()
+                frames.append(rows)
+                return rows
 
         @phlo_pandera(
             table="readings",
@@ -1097,7 +1096,7 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
 
     import httpx
     from testcontainers.core.container import DockerContainer
-    from trino.dbapi import connect
+    from phlo_trino.resource import TrinoResource
 
     with DockerContainer("trinodb/trino:483").with_exposed_ports(8080) as container:
         port = int(container.get_exposed_port(8080))
@@ -1112,7 +1111,6 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
             time.sleep(1)
         else:
             pytest.fail("Disposable Trino did not become ready")
-        connection = connect(host=host, port=port, user="quality-test")
         try:
 
             @phlo_pandera(
@@ -1134,7 +1132,7 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
                 run_id="aggregate-trino-run",
                 partition_key=None,
                 logger=MagicMock(),
-                resources={"trino": SimpleNamespace(cursor=lambda: closing(connection.cursor()))},
+                resources={"trino": TrinoResource(host=host, port=port, user="quality-test")},
             )
             result = next(
                 spec for spec in get_quality_checks() if spec.name == "trino_aggregate_quality"
@@ -1161,4 +1159,4 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
                 assert result.passed
                 assert result.metadata["range_check_out_of_range"] == 0
         finally:
-            connection.close()
+            clear_quality_checks()
