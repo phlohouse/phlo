@@ -58,4 +58,5 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
 | `traefik-docker` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) | none | none | none | none | proxy | false |
 | `trino` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) | `nessie` | `object_store` | none | 10005 → 8080/tcp (TRINO_PORT) | none | true |
+| `trino-audit` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/audit-service.yaml) | none | none | none | none | none | false |
 | `trino-preview` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/preview-service.yaml) | `trino` | `object_store` | none | none | api | false |

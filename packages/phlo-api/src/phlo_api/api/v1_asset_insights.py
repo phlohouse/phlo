@@ -482,9 +482,9 @@ async def v1_asset_neighbors(
 
 
 def _load_table(table_name: str, ref: str) -> Any:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    return get_catalog(ref=ref).load_table(table_name)
+    return load_table(table_name, ref)
 
 
 def _schema_versions(

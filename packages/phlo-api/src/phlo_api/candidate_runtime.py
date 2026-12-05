@@ -14,6 +14,7 @@ from phlo.config_schema import EnvironmentId
 
 from phlo_api.api.operation_controls import project_root
 from phlo_api.errors import BackendUnavailableError, ConflictError
+from phlo_api.table_revisions import table_revision_store
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -74,9 +75,9 @@ def _provider():
 def preflight_candidate() -> None:
     """Check local provider/configuration prerequisites without reserving or writing a candidate."""
     try:
-        import_module("phlo_iceberg.catalog")
+        table_revision_store()
         _provider().catalog_properties(project_root())
-    except (ImportError, OSError, ValueError) as exc:
+    except (ImportError, OSError, ValueError, BackendUnavailableError) as exc:
         raise BackendUnavailableError("Candidate provider configuration is unavailable.") from exc
 
 
@@ -336,9 +337,9 @@ def release_handoff(
 
 
 def _table_observation(ref: str, relation: str, content: dict[str, Any]) -> dict[str, Any]:
-    from phlo_iceberg.catalog import get_catalog
+    from phlo_api.table_revisions import load_table
 
-    table = get_catalog(ref=ref).load_table(tuple(relation.split(".")))
+    table = load_table(tuple(relation.split(".")), ref)
     snapshot = table.current_snapshot()
     if (
         table.metadata_location != content.get("metadataLocation")

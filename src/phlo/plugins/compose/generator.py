@@ -562,6 +562,12 @@ class ComposeGenerator:
             else:
                 config.pop("user", None)
 
+        if service.name == "trino-audit" and platform.system() == "Linux":
+            # The sink writes the audit files into a bind mount the operator reads
+            # with `phlo audit queries`, so they must belong to the operator.
+            uid, gid = self.host_identity or (os.getuid(), os.getgid())
+            config["user"] = f"{uid}:{gid}"
+
         if service.name == "phlo-api" and platform.system() == "Linux":
             # The API reads project secrets (.phlo/.env, .phlo/.env.local) from
             # the read-only project mount through pydantic settings. Those files

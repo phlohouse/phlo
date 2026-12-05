@@ -923,6 +923,17 @@
     },
     {
       "default": false,
+      "depends_on": [],
+      "name": "trino-audit",
+      "package": "phlo-trino",
+      "ports": [],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-trino/src/phlo_trino/audit-service.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [
         "trino"
       ],
