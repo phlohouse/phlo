@@ -7,10 +7,13 @@ matching feature file, before driving the stack.
 ## Baseline preconditions
 
 - Launch with `.agents/skills/verify-phlo/helpers/verify-phlo launch` so the
-  instance is a disposable `csv-batch` project whose Compose images are
-  **built from this checkout** (`phlo services init --dev --phlo-source`
-  and `phlo services start --build`). Do not attach to a stack running
-  older published `ghcr.io/phlohouse/*` tags.
+  instance is a disposable `csv-batch` project whose **first-party**
+  Compose images (Dagster, Phlo API, Observatory) are built from this
+  checkout (`phlo services init --dev --phlo-source` and
+  `phlo services start --build`). Do not attach to a stack running older
+  published `phlo-dagster` / `phlo-api` / `phlo-observatory` tags.
+  Upstream plugin images (MinIO, Postgres, Nessie, Trino, pgweb,
+  Superset) are third-party; see the skill Plugin images table.
 - Host ports come from the run's `ports.json`, not the documented defaults.
 - Seed CSV is `data/events.csv` with rows `(1, alpha, 10)` and
   `(2, beta, 20)`. The only generated ingestion asset is `dlt_events`.

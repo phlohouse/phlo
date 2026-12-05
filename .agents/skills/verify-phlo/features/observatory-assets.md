@@ -52,10 +52,17 @@ Use a dedicated session name, for example `phlo-verify-<run-id>`.
 
 ## Gotchas
 
+- Proof must be against the Observatory **built from this checkout**
+  (`packages/phlo-observatory`, Compose `build.context: source`). A
+  running `ghcr.io/phlohouse/phlo-observatory:<release>` tag is not this
+  feature. `verify-phlo doctor` `checkout_dev_runtime` must pass.
 - Observatory and Phlo API are profile `api` services. Launch's
   `services init --dev --phlo-source` enables them and loopback
   `dev_user`. If `/healthz` never becomes `ok`, report that; do not skip
   to Dagster UI and call Observatory verified.
+- pgweb and Superset are not started by Observatory onboarding. That
+  does not block this feature; see the skill Gotchas for those
+  third-party UIs.
 - `agent-browser` is what this repo's acceptance scripts use. If it is
   not installed, install the version CI pins (`agent-browser@0.38.1`) or
   record the Observatory feature as blocked.

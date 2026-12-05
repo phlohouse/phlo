@@ -179,9 +179,7 @@ def _http_json(url: str, timeout: int = 5) -> tuple[int, Any]:
     return status, parsed
 
 
-def _wait_http(
-    url: str, *, timeout: int, ok: Callable[[int, Any], bool]
-) -> tuple[int, Any]:
+def _wait_http(url: str, *, timeout: int, ok: Callable[[int, Any], bool]) -> tuple[int, Any]:
     deadline = time.monotonic() + timeout
     last: tuple[int, Any] = (0, {"error": "not tried"})
     while time.monotonic() < deadline:
@@ -220,12 +218,10 @@ def _ensure_docker() -> None:
     )
     if compose.returncode != 0:
         _die("Docker Compose v2 is required (`docker compose version` must succeed).")
-    _ensure_linux_bridge_forwarding()
-    _ensure_user_bridge_masquerade()
 
 
 def _ensure_linux_bridge_forwarding() -> None:
-    """Keep Compose service-to-service traffic flowing on nested Linux Docker."""
+    """Nested-Docker / cloud-VM only. See the skill Troubleshooting section."""
     if sys.platform != "linux":
         return
     settings = {
@@ -307,14 +303,50 @@ def _write_ipv4_gai_override(project_dir: Path) -> None:
     )
     compose_path = project_dir / ".phlo" / "overrides" / "compose.yaml"
     compose_path.write_text(
-        "# Verification host networking: prefer IPv4 for index fetches.\n"
-        "services:\n"
-        + services
+        "# Verification host networking: prefer IPv4 for index fetches.\nservices:\n" + services
     )
+
+
+def _record_observatory_compose(project_dir: Path, evidence: Path) -> None:
+    """Fail launch if --dev left a published Observatory image pin."""
+    compose_file = project_dir / ".phlo" / "docker-compose.yml"
+    text = compose_file.read_text(encoding="utf-8") if compose_file.is_file() else ""
+    in_observatory = False
+    image_line: str | None = None
+    has_build = False
+    for line in text.splitlines():
+        if line.startswith("  observatory:"):
+            in_observatory = True
+            continue
+        if in_observatory and line.startswith("  ") and not line.startswith("    "):
+            break
+        if not in_observatory:
+            continue
+        stripped = line.strip()
+        if stripped.startswith("image:"):
+            image_line = stripped
+        if stripped.startswith("build:"):
+            has_build = True
+    record = {
+        "image_line": image_line,
+        "has_build": has_build,
+        "published_observatory_tag": bool(
+            image_line and re.search(r"phlo-observatory:\d+\.\d+\.\d+", image_line)
+        ),
+    }
+    _write_text(evidence / "observatory-compose.json", json.dumps(record, indent=2) + "\n")
+    if record["published_observatory_tag"] or not has_build:
+        _die(
+            "Generated Compose still pins a published Observatory image or has no build. "
+            "Dev mode must build packages/phlo-observatory from this checkout."
+        )
 
 
 def cmd_launch(args: argparse.Namespace) -> None:
     _ensure_docker()
+    if args.nested_docker:
+        _ensure_linux_bridge_forwarding()
+        _ensure_user_bridge_masquerade()
     uv = _ensure_uv()
     run_id = args.run_id or _run_id()
     evidence = EVIDENCE_ROOT / run_id
@@ -329,6 +361,7 @@ def cmd_launch(args: argparse.Namespace) -> None:
         "evidence_dir": str(evidence),
         "compose_project": project_dir.name.lower().replace("_", "-"),
         "created_project": True,
+        "nested_docker": bool(args.nested_docker),
         "ports": {},
         "pid": os.getpid(),
     }
@@ -385,6 +418,7 @@ def cmd_launch(args: argparse.Namespace) -> None:
         timeout=300,
     )
     _write_text(evidence / "services-init.stdout.txt", services_init.stdout)
+    _record_observatory_compose(project_dir, evidence)
 
     ports = {key: _pick_port(default) for key, default in PORT_KEYS}
     overrides = project_dir / ".phlo" / "overrides" / ".env"
@@ -395,7 +429,8 @@ def cmd_launch(args: argparse.Namespace) -> None:
     state["ports"] = ports
     _save_state(state)
     _write_text(evidence / "ports.json", json.dumps(ports, indent=2) + "\n")
-    _write_ipv4_gai_override(project_dir)
+    if args.nested_docker:
+        _write_ipv4_gai_override(project_dir)
 
     start = _capture_cmd(
         [*_phlo_cmd(), "services", "start", "--build"],
@@ -433,9 +468,9 @@ def cmd_launch(args: argparse.Namespace) -> None:
     obs_status, obs_body = _wait_http(
         observatory_url,
         timeout=180,
-        ok=lambda status, body: status == 200
-        and isinstance(body, dict)
-        and body.get("status") == "ok",
+        ok=lambda status, body: (
+            status == 200 and isinstance(body, dict) and body.get("status") == "ok"
+        ),
     )
     _write_text(
         evidence / "observatory-healthz.json",
@@ -443,7 +478,7 @@ def cmd_launch(args: argparse.Namespace) -> None:
     )
     if not (obs_status == 200 and isinstance(obs_body, dict) and obs_body.get("status") == "ok"):
         _die(
-            "Observatory /healthz did not report {\"status\": \"ok\"}. "
+            'Observatory /healthz did not report {"status": "ok"}. '
             "The UI package may be disabled; treat Observatory features as blocked."
         )
 
@@ -451,9 +486,9 @@ def cmd_launch(args: argparse.Namespace) -> None:
     api_status, api_body = _wait_http(
         api_url,
         timeout=180,
-        ok=lambda status, body: status == 200
-        and isinstance(body, dict)
-        and body.get("status") == "healthy",
+        ok=lambda status, body: (
+            status == 200 and isinstance(body, dict) and body.get("status") == "healthy"
+        ),
     )
     _write_text(
         evidence / "api-health.json",
@@ -512,7 +547,9 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
         inner = doctor_payload["data"]
     summary = inner.get("summary") if isinstance(inner, dict) else None
     checks = inner.get("checks") if isinstance(inner, dict) else []
-    optional_down = {"pgweb", "superset", "trino-preview"}
+    # Observatory onboarding start (this skill's path) does not start
+    # pgweb/superset; they remain in Compose because they are default: true.
+    observatory_onboarding_down = {"pgweb", "superset"}
     live_fail = [
         item
         for item in checks
@@ -531,7 +568,7 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
     if live_fail:
         message = str(live_fail[0].get("message") or "")
         named = {part.strip() for part in message.split(":", 1)[-1].split(",") if part.strip()}
-        live_ok = named <= optional_down
+        live_ok = named <= observatory_onboarding_down
     doctor_ok = (
         isinstance(summary, dict)
         and extra_fails == []
@@ -542,7 +579,7 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
         "ok": doctor_ok,
         "summary": summary,
         "exit": doctor.returncode,
-        "optional_live_unhealthy_ignored": sorted(optional_down),
+        "observatory_onboarding_not_started": sorted(observatory_onboarding_down),
     }
 
     status = subprocess.run(
@@ -576,7 +613,7 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
             "--filter",
             f"label=com.docker.compose.project={state['compose_project']}",
             "--format",
-            "{{.ID}} {{.Label \"com.docker.compose.project\"}} {{.Names}}",
+            '{{.ID}} {{.Label "com.docker.compose.project"}} {{.Names}}',
         ],
         text=True,
         capture_output=True,
@@ -626,8 +663,13 @@ def cmd_doctor(args: argparse.Namespace, write_evidence: bool = True) -> int:
     return 0 if report["ok"] else 1
 
 
+_PUBLISHED_FIRST_PARTY_IMAGE = re.compile(
+    r"ghcr\.io/phlohouse/(phlo-dagster|phlo-api|phlo-observatory):\d+\.\d+\.\d+"
+)
+
+
 def _checkout_dev_runtime_check(compose_project: str) -> dict[str, Any]:
-    """Fail if Dagster is a published release tag without this checkout mounted."""
+    """Fail if first-party services run a published release tag of this repo."""
     if not compose_project:
         return {"ok": False, "error": "compose project name missing from run state"}
     listing = subprocess.run(
@@ -646,16 +688,19 @@ def _checkout_dev_runtime_check(compose_project: str) -> dict[str, Any]:
     )
     if listing.returncode != 0:
         return {"ok": False, "error": listing.stderr or listing.stdout, "exit": listing.returncode}
-    dagster_rows = [
-        line.split("\t")
-        for line in listing.stdout.splitlines()
-        if line.strip() and "dagster" in line.lower()
+    rows = [line.split("\t") for line in listing.stdout.splitlines() if line.strip()]
+    first_party = [
+        row
+        for row in rows
+        if any(token in row[1].lower() for token in ("dagster", "phlo-api", "observatory"))
+        and "trino-preview" not in row[1].lower()
     ]
-    if not dagster_rows:
-        return {"ok": False, "error": "no dagster containers in this compose project"}
+    if not first_party:
+        return {"ok": False, "error": "no dagster/phlo-api/observatory containers"}
     details: list[dict[str, Any]] = []
     ok = True
-    for row in dagster_rows:
+    saw = {"dagster": False, "phlo-api": False, "observatory": False}
+    for row in first_party:
         container_id, name, image = (row + ["", "", ""])[:3]
         inspect = subprocess.run(
             ["docker", "inspect", container_id],
@@ -678,10 +723,17 @@ def _checkout_dev_runtime_check(compose_project: str) -> dict[str, Any]:
             isinstance(mount, dict) and mount.get("Destination") == "/opt/phlo-dev"
             for mount in mounts
         )
-        released_tag = bool(
-            re.fullmatch(r"ghcr\.io/phlohouse/phlo-dagster:\d+\.\d+\.\d+", image.strip())
+        released_tag = bool(_PUBLISHED_FIRST_PARTY_IMAGE.fullmatch(image.strip()))
+        is_python_dev = "observatory" not in name.lower()
+        container_ok = not released_tag and (
+            (has_dev_env and has_source_mount) if is_python_dev else True
         )
-        container_ok = has_dev_env and has_source_mount and not released_tag
+        if "dagster" in name.lower():
+            saw["dagster"] = True
+        if "phlo-api" in name.lower():
+            saw["phlo-api"] = True
+        if "observatory" in name.lower() and "observer" not in name.lower():
+            saw["observatory"] = True
         if not container_ok:
             ok = False
         details.append(
@@ -694,6 +746,10 @@ def _checkout_dev_runtime_check(compose_project: str) -> dict[str, Any]:
                 "ok": container_ok,
             }
         )
+    missing = [name for name, present in saw.items() if not present]
+    if missing:
+        ok = False
+        details.append({"ok": False, "missing_first_party": missing})
     return {"ok": ok, "containers": details}
 
 
@@ -780,6 +836,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     launch.add_argument("--run-id")
     launch.add_argument("--project-dir")
+    launch.add_argument(
+        "--nested-docker",
+        action="store_true",
+        help=(
+            "Nested-Docker / cloud-VM host networking only. Do not use on "
+            "Docker Desktop or OrbStack. See the skill Troubleshooting section."
+        ),
+    )
     launch.set_defaults(func=lambda ns: cmd_launch(ns) or 0)
 
     doctor = sub.add_parser("doctor", help="Read-only check that the instance is worth driving")

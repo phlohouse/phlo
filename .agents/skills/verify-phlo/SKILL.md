@@ -29,10 +29,13 @@ Interview summary (re-check if the repo moved):
   README, and Mission Control README all use
   `phlo services init --dev --phlo-source <repo>` then
   `phlo services start --build`. `--dev` bind-mounts this checkout at
-  `/opt/phlo-dev`, drops published service image pins so Compose **builds
-  the generated Dockerfiles**, and sets `PHLO_DEV_MODE`. That is how the
-  running containers execute **current** framework code. Do not launch
-  against tagged `ghcr.io/phlohouse/*` images from an older release.
+  `/opt/phlo-dev` for Python `phlo_dev` services (Dagster, Phlo API),
+  drops published **first-party** image pins (including Observatory,
+  whose plugin `build.context` is `source`), and sets `PHLO_DEV_MODE`.
+  Compose then **builds those Dockerfiles from this checkout**. Do not
+  launch against tagged `ghcr.io/phlohouse/phlo-{dagster,api,observatory}`
+  images from an older release. Third-party plugin images stay upstream
+  (see [Plugin images](#plugin-images)).
 - **Drive:** CLI, `phlo doctor --json`, curl `/health` and `/healthz`,
   `agent-browser` for Observatory. Prefer CLI for core proofs.
 - **Observe:** CLI argv/stdout/stderr/exit, catalog JSON, Trino CSV,
@@ -51,14 +54,14 @@ Helper (preferred):
 .agents/skills/verify-phlo/helpers/verify-phlo launch
 ```
 
+On a laptop with Docker Desktop or OrbStack, that command is enough.
+Do **not** pass `--nested-docker` there. Nested-Docker and some cloud
+VMs need extra host NAT; see [Troubleshooting: nested Docker](#troubleshooting-nested-docker-and-cloud-vms).
+
 What it does, from an empty data dir:
 
-1. Requires Docker Compose v2 and `uv` on `PATH`. On Linux the helper
-   also keeps Compose east-west traffic working
-   (`net.bridge.bridge-nf-call-iptables=0`), MASQUERADEs user-bridge
-   ranges in iptables-legacy when nft/legacy are split, and prefers IPv4
-   inside Dagster/API (`gai.conf`). That is host Docker networking, not
-   a framework skip.
+1. Requires Docker Compose v2 and `uv` on `PATH`. It does not change
+   host sysctl, iptables, or container `gai.conf`.
 2. Runs `uv sync --locked` at the repository root so
    `.venv/bin/python -m phlo.cli.main` is **this checkout**.
 3. Creates `/tmp/phlo-verify-<run-id>/` and
@@ -77,9 +80,13 @@ What it does, from an empty data dir:
    `Phlo infrastructure started.` **and** these readiness signals:
    - Dagster HTTP `200` at `http://127.0.0.1:$DAGSTER_PORT/`
    - Observatory `GET /healthz` JSON `{"status":"ok"}`
-   - `phlo doctor --json` with `summary.fail == 0` (see Doctor for the
-     optional preview-service exception)
-   - Dagster containers have `PHLO_DEV_MODE=true` and mount `/opt/phlo-dev`
+   - `phlo doctor --json` with `summary.fail == 0` except
+     `live.services` naming only `pgweb` and `superset` (see
+     [Gotchas: pgweb and Superset](#gotchas-pgweb-and-superset))
+   - Dagster and Phlo API have `PHLO_DEV_MODE=true` and mount
+     `/opt/phlo-dev`; Observatory is **not** a published
+     `ghcr.io/phlohouse/phlo-observatory:<release>` tag (Compose built
+     `packages/phlo-observatory`)
 
 Manual equivalent:
 
@@ -98,9 +105,13 @@ uv lock
 ```
 
 Ready means doctor reports zero unexpected failures, Dagster answers
-HTTP 200, and the stack is a **dev build of this checkout**, not a
-released image tag. A container `healthy` flag during Postgres init is
-not enough.
+HTTP 200, Observatory `/healthz` is `ok`, and first-party containers
+are **dev builds of this checkout**, not released `phlo-*` tags. A
+container `healthy` flag during Postgres init is not enough.
+
+Host Node.js 24 is required only for Observatory **frontend unit** work
+(`make setup-js`). The running Observatory is the image Compose built
+from `packages/phlo-observatory` for this project.
 
 State: `.agents/skills/verify-phlo/.run/current.json` (gitignored).
 Evidence: `.agents/skills/verify-phlo/evidence/<run-id>/` (gitignored).
@@ -108,9 +119,50 @@ Evidence: `.agents/skills/verify-phlo/evidence/<run-id>/` (gitignored).
 Teardown is [Cleanup](#cleanup). If launch fails part-way, run cleanup
 for that run-id so ports and containers are not stranded.
 
-Host Node.js 24 is required only for Observatory **frontend unit** work
-(`make setup-js`). The running Observatory is the container image built
-for this project.
+## Plugin images
+
+`--dev --build` is for **this repo's first-party runtimes**. Plugin
+packages that only wrap an upstream image are not rebuilt from checkout
+source; treating them as unpublished Phlo images is a false gap.
+
+| Compose service | Plugin package | What runs |
+| --- | --- | --- |
+| `dagster`, `dagster-code`, `dagster-daemon` | `packages/phlo-dagster` | First-party. `--dev` drops the published `phlo-dagster` tag, builds the generated Dockerfile, mounts this checkout at `/opt/phlo-dev`. |
+| `phlo-api` | `packages/phlo-api` | First-party. Same `phlo_dev` mount and generated Dockerfile. |
+| `observatory` | `packages/phlo-observatory` | First-party UI. `build.context: source` points at the plugin tree. `--dev` drops `ghcr.io/phlohouse/phlo-observatory:<release>` so Compose builds that Dockerfile. |
+| `minio` | `packages/phlo-minio` | **Third-party (upstream MinIO).** The plugin Dockerfile vendors a pinned MinIO/mc release from `github.com/minio/minio`; it is not Phlo application code. Dev stacks may use the published `phlo-minio` wrapper image. Do not treat that tag as a checkout-source gap. |
+| `postgres` | `packages/phlo-postgres` | Third-party `postgres` image. |
+| `nessie` | `packages/phlo-nessie` | Third-party `ghcr.io/projectnessie/nessie`. |
+| `trino` | `packages/phlo-trino` | Third-party `trinodb/trino`. |
+| `pgweb` | `packages/phlo-pgweb` | Third-party `sosedoff/pgweb`. |
+| `superset` | `packages/phlo-superset` | Third-party `apache/superset`. |
+
+## Gotchas: pgweb and Superset
+
+csv-batch **does** generate `pgweb` and `superset` (`default: true` in
+those plugins). They are not missing from the template.
+
+This skill's Launch path runs `services init --dev`, which enables
+Observatory. `phlo services start` then uses Observatory onboarding:
+`prepare_observatory_start` narrows Compose `up` to `observatory`,
+`dagster`, `dagster-daemon`, `nessie`, plus `services.enabled`, and
+their `depends_on` (postgres, minio, trino, phlo-api). **pgweb and
+Superset are omitted on purpose** on that path. `phlo doctor`
+`live.services` may still name them because they remain in
+`docker-compose.yml`. That is expected, not a csv-batch start failure.
+
+They do start on the ordinary path: any generated project **without**
+`services.observatory.enabled`, then `phlo services start` (no service
+filter). csv-batch is that template if you skip Observatory onboarding
+(`services init` without enabling Observatory). On this skill's stack
+you can also start them explicitly:
+
+```bash
+.agents/skills/verify-phlo/helpers/verify-phlo cli --log-name pgweb-start -- \
+  services start --service pgweb --service superset
+```
+
+Do not treat “not in the onboarding start list” as “cannot start”.
 
 ## Doctor
 
@@ -123,17 +175,18 @@ Read-only. Exit 0 only when every check is ok. It records
 
 - Repo `.venv/bin/python` exists (this checkout).
 - `phlo doctor --json` from the recorded project dir: `summary.fail == 0`,
-  except `live.services` naming only `pgweb`, `superset`, or `trino-preview`
-  (generated into Compose but not started by csv-batch `services start`).
+  except `live.services` naming only `pgweb` and/or `superset` (see
+  [Gotchas: pgweb and Superset](#gotchas-pgweb-and-superset)).
 - `phlo services status --json` lists `postgres`, `minio`, `nessie`,
   `trino`, `dagster`.
 - `docker ps` containers carry
   `com.docker.compose.project=<recorded compose project>`.
 - Dagster HTTP 200, Observatory `/healthz` `ok`, API `/health` `healthy`.
-- Checkout runtime: Dagster-family containers have `PHLO_DEV_MODE=true`
-  and a bind mount at `/opt/phlo-dev`. Fail if they are running a
-  published `ghcr.io/phlohouse/phlo-dagster:<release>` tag without that
-  mount.
+- Checkout runtime: Dagster and Phlo API have `PHLO_DEV_MODE=true` and
+  `/opt/phlo-dev`. Observatory, Dagster, and Phlo API must not be a
+  published `ghcr.io/phlohouse/phlo-{observatory,dagster,api}:<release>`
+  tag. MinIO may still be `ghcr.io/phlohouse/phlo-minio:<release>`
+  (upstream MinIO; not a gap).
 
 Run doctor first whenever anything looks off. If it fails, do not drive.
 
@@ -250,6 +303,39 @@ through their own path.
 ```
 
 Optional: `--run-id <id>` if several runs exist; default is
-`.run/current.json`.
+`.run/current.json`. Nested-Docker hosts only:
+`launch --nested-docker` (see Troubleshooting).
 
 Maintenance of this map: `/maintain-verification-skill`.
+
+## Troubleshooting: nested Docker and cloud VMs
+
+**Not a Launch step.** Skip this section on Docker Desktop and OrbStack.
+
+Use it only when Compose peers cannot reach each other or cannot fetch
+indexes (PyPI), **and** the host is nested Docker or a cloud VM where
+the Docker iptables backend is split (nft vs legacy) or IPv6 AAAA
+lookups hang.
+
+Symptoms that mean this path:
+
+- Containers on the user-defined Compose bridge cannot talk to each
+  other (`Connection refused` / no route between service names).
+- Dagster or Phlo API image **build** or `uv` inside the container hangs
+  or times out on PyPI, while the same host `uv` works.
+- `docker info` shows a custom bridge; `/proc/sys/net/bridge/bridge-nf-call-iptables`
+  is `1`; or `iptables-legacy -t nat -S POSTROUTING` has no MASQUERADE
+  for `172.16.0.0/12` while nft does.
+
+Then, and only then:
+
+```bash
+.agents/skills/verify-phlo/helpers/verify-phlo launch --nested-docker
+```
+
+That flag may set `net.ipv4.ip_forward=1`,
+`net.bridge.bridge-nf-call-iptables=0`, disable host IPv6, add
+`iptables-legacy`/`iptables` MASQUERADE for `172.16.0.0/12`, and mount
+an IPv4-first `gai.conf` into Dagster/API. It is a **host networking**
+workaround, not a Phlo product default. Do not copy those sysctls into
+the skill's happy path or into `services init`.
