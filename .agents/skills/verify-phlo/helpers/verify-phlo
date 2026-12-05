@@ -198,6 +198,11 @@ def _ensure_uv() -> str:
     raise AssertionError
 
 
+_PYPI_PROBE_URL = "https://pypi.org/simple/pip/"
+_PROBE_IMAGE = "alpine:3.24.1"
+_DOCKER_USER_SUBNET = "172.16.0.0/12"
+
+
 def _ensure_docker() -> None:
     if not shutil.which("docker"):
         _die("Docker CLI is not on PATH. The local stack requires Docker with Compose v2.")
@@ -252,16 +257,229 @@ def _ensure_linux_bridge_forwarding() -> None:
             )
 
 
+def _iptables_postrouting(binary: str) -> list[str]:
+    listing = subprocess.run(
+        ["sudo", binary, "-t", "nat", "-S", "POSTROUTING"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    if listing.returncode != 0:
+        return []
+    return [line.strip() for line in listing.stdout.splitlines() if line.strip()]
+
+
+def _masquerade_sources(lines: list[str]) -> list[str]:
+    sources: list[str] = []
+    for line in lines:
+        if "MASQUERADE" not in line:
+            continue
+        match = re.search(r"-s\s+(\d+\.\d+\.\d+\.\d+/\d+)", line)
+        if match:
+            sources.append(match.group(1))
+    return sources
+
+
+def _iptables_masquerade_status(subnet: str | None = None) -> dict[str, Any]:
+    """Report POSTROUTING MASQUERADE sources in nft vs iptables-legacy."""
+    status: dict[str, Any] = {"present": False, "binaries": {}, "split_nat": False}
+    if sys.platform != "linux":
+        return status
+    target = subnet or _DOCKER_USER_SUBNET
+    for binary in ("iptables-legacy", "iptables"):
+        if not shutil.which(binary):
+            continue
+        lines = _iptables_postrouting(binary)
+        sources = _masquerade_sources(lines)
+        covers = target in sources or _DOCKER_USER_SUBNET in sources
+        status["binaries"][binary] = {
+            "sources": sources,
+            "covers_target": covers,
+        }
+        if covers:
+            status["present"] = True
+    legacy = (status["binaries"].get("iptables-legacy") or {}).get("covers_target")
+    nft = (status["binaries"].get("iptables") or {}).get("covers_target")
+    legacy_has_docker = bool((status["binaries"].get("iptables-legacy") or {}).get("sources"))
+    status["split_nat"] = bool(nft and not legacy and legacy_has_docker)
+    return status
+
+
+def _probe_user_bridge_pypi() -> dict[str, Any]:
+    """Fetch PyPI from a container on a fresh user-defined bridge.
+
+    Compose stacks use user-defined networks, not the default docker0 bridge.
+    A failure here is the symptom that NAT/gai workarounds must run.
+    """
+    network = f"phlo-verify-probe-{uuid.uuid4().hex[:8]}"
+    result: dict[str, Any] = {
+        "url": _PYPI_PROBE_URL,
+        "image": _PROBE_IMAGE,
+        "network": network,
+        "ok": False,
+    }
+    create = subprocess.run(
+        ["docker", "network", "create", "--driver", "bridge", network],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    result["network_create_exit"] = create.returncode
+    if create.returncode != 0:
+        result["error"] = (create.stderr or create.stdout or "").strip()[-500:]
+        return result
+    inspect = subprocess.run(
+        [
+            "docker",
+            "network",
+            "inspect",
+            "-f",
+            "{{(index .IPAM.Config 0).Subnet}}",
+            network,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    subnet = (inspect.stdout or "").strip() or None
+    result["subnet"] = subnet
+    result["masquerade"] = _iptables_masquerade_status(subnet)
+    try:
+        probe = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network",
+                network,
+                _PROBE_IMAGE,
+                "wget",
+                "-q",
+                "-T",
+                "8",
+                "-O",
+                "/dev/null",
+                _PYPI_PROBE_URL,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            check=False,
+        )
+        result["exit"] = probe.returncode
+        result["stderr"] = (probe.stderr or "").strip()[-500:]
+        result["ok"] = probe.returncode == 0
+    except subprocess.TimeoutExpired as exc:
+        result["error"] = f"timed out after {exc.timeout}s"
+    finally:
+        subprocess.run(
+            ["docker", "network", "rm", network],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    return result
+
+
+def _docker_engine_is_containerized() -> dict[str, Any]:
+    """Read Docker's own OS string; do not use the machine hostname."""
+    info = subprocess.run(
+        ["docker", "info", "--format", "{{.OperatingSystem}}"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    operating_system = (info.stdout or "").strip()
+    return {
+        "ok": info.returncode == 0,
+        "operating_system": operating_system,
+        "containerized": "containerized" in operating_system.lower(),
+    }
+
+
+def _detect_nested_docker_need() -> dict[str, Any]:
+    """Decide from live probes, never from hostnames or cloud metadata."""
+    decision: dict[str, Any] = {
+        "platform": sys.platform,
+        "apply": False,
+        "reasons": [],
+    }
+    if sys.platform != "linux":
+        decision["reasons"].append(
+            f"platform {sys.platform}: Docker Desktop/OrbStack owns NAT; skip host workaround"
+        )
+        return decision
+    engine = _docker_engine_is_containerized()
+    probe = _probe_user_bridge_pypi()
+    masquerade = probe.get("masquerade") or _iptables_masquerade_status()
+    decision["docker_engine"] = engine
+    decision["pypi_probe"] = probe
+    decision["masquerade"] = masquerade
+    if not probe.get("ok"):
+        detail = probe.get("error") or probe.get("stderr") or f"exit {probe.get('exit')}"
+        decision["apply"] = True
+        decision["reasons"].append(
+            f"user-bridge container could not reach {_PYPI_PROBE_URL} ({detail})"
+        )
+    if masquerade.get("split_nat"):
+        decision["apply"] = True
+        subnet = probe.get("subnet") or _DOCKER_USER_SUBNET
+        decision["reasons"].append(
+            f"user-bridge subnet {subnet} is MASQUERADE'd in nft iptables but not "
+            "iptables-legacy (forwarded packets hit the empty legacy nat table)"
+        )
+    if not decision["apply"]:
+        if probe.get("ok"):
+            decision["reasons"].append(
+                "user-bridge container reached PyPI; host NAT/gai.conf not required"
+            )
+        if not masquerade.get("split_nat"):
+            decision["reasons"].append("iptables NAT tables are not split for the probe subnet")
+    return decision
+
+
+def _resolve_nested_docker(args: argparse.Namespace) -> dict[str, Any]:
+    if getattr(args, "no_nested_docker", False):
+        decision = {
+            "apply": False,
+            "source": "flag",
+            "reasons": ["--no-nested-docker: skip host networking workaround"],
+        }
+    elif getattr(args, "nested_docker", False):
+        decision = {
+            "apply": True,
+            "source": "flag",
+            "reasons": ["--nested-docker: force host networking workaround"],
+        }
+    else:
+        decision = _detect_nested_docker_need()
+        decision["source"] = "probe"
+    decision["apply"] = bool(decision.get("apply"))
+    return decision
+
+
+def _log_nested_docker_decision(decision: dict[str, Any]) -> None:
+    action = "applying" if decision.get("apply") else "skipping"
+    reasons = "; ".join(str(item) for item in decision.get("reasons") or ["(none)"])
+    print(f"nested-docker: {action} host NAT/gai.conf (source={decision.get('source')}; {reasons})")
+
+
 def _ensure_user_bridge_masquerade() -> None:
     """NAT Compose bridge ranges on hosts that keep iptables-legacy tables.
 
     Docker may write nft masquerade rules while forwarded packets still hit
     the legacy nat table, so user-defined Compose networks cannot reach
     indexes such as PyPI. Cover the private Docker range once on Linux.
+    Idempotent: skip a binary whose MASQUERADE rule already exists.
     """
     if sys.platform != "linux":
         return
-    subnet = "172.16.0.0/12"
+    subnet = _DOCKER_USER_SUBNET
     for binary in ("iptables-legacy", "iptables"):
         if not shutil.which(binary):
             continue
@@ -357,13 +575,16 @@ def _record_observatory_compose(project_dir: Path, evidence: Path) -> None:
 
 def cmd_launch(args: argparse.Namespace) -> None:
     _ensure_docker()
-    if args.nested_docker:
-        _ensure_linux_bridge_forwarding()
-        _ensure_user_bridge_masquerade()
     uv = _ensure_uv()
     run_id = args.run_id or _run_id()
     evidence = EVIDENCE_ROOT / run_id
     evidence.mkdir(parents=True, exist_ok=True)
+    nested = _resolve_nested_docker(args)
+    _log_nested_docker_decision(nested)
+    _write_text(evidence / "nested-docker.json", json.dumps(nested, indent=2, default=str) + "\n")
+    if nested["apply"]:
+        _ensure_linux_bridge_forwarding()
+        _ensure_user_bridge_masquerade()
     project_dir = Path(args.project_dir or f"/tmp/phlo-verify-{run_id}").resolve()
     if project_dir.exists() and any(project_dir.iterdir()):
         _die(f"Project directory is not empty: {project_dir}")
@@ -374,7 +595,8 @@ def cmd_launch(args: argparse.Namespace) -> None:
         "evidence_dir": str(evidence),
         "compose_project": project_dir.name.lower().replace("_", "-"),
         "created_project": True,
-        "nested_docker": bool(args.nested_docker),
+        "nested_docker": nested["apply"],
+        "nested_docker_source": nested.get("source"),
         "ports": {},
         "pid": os.getpid(),
     }
@@ -442,7 +664,7 @@ def cmd_launch(args: argparse.Namespace) -> None:
     state["ports"] = ports
     _save_state(state)
     _write_text(evidence / "ports.json", json.dumps(ports, indent=2) + "\n")
-    if args.nested_docker:
+    if nested["apply"]:
         _write_ipv4_gai_override(project_dir)
 
     start = _capture_cmd(
@@ -849,13 +1071,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     launch.add_argument("--run-id")
     launch.add_argument("--project-dir")
-    launch.add_argument(
+    nested = launch.add_mutually_exclusive_group()
+    nested.add_argument(
         "--nested-docker",
         action="store_true",
         help=(
-            "Nested-Docker / cloud-VM host networking only. Do not use on "
-            "Docker Desktop or OrbStack. See the skill Troubleshooting section."
+            "Force the nested-Docker host NAT/gai.conf workaround. Default is "
+            "to probe a user-bridge container's reachability of PyPI."
         ),
+    )
+    nested.add_argument(
+        "--no-nested-docker",
+        action="store_true",
+        help="Skip the host NAT/gai.conf workaround even if the probe would apply it.",
     )
     launch.set_defaults(func=lambda ns: cmd_launch(ns) or 0)
 

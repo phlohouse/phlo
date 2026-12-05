@@ -56,14 +56,18 @@ Helper (preferred):
 .agents/skills/verify-phlo/helpers/verify-phlo launch
 ```
 
-On a laptop with Docker Desktop or OrbStack, that command is enough.
-Do **not** pass `--nested-docker` there. Nested-Docker and some cloud
-VMs need extra host NAT; see [Troubleshooting: nested Docker](#troubleshooting-nested-docker-and-cloud-vms).
+On a laptop with Docker Desktop or OrbStack, that command is enough:
+Launch probes a disposable user-bridge container against PyPI and leaves
+host sysctl/iptables/`gai.conf` unchanged when the probe succeeds.
+`--nested-docker` forces the workaround; `--no-nested-docker` skips it.
+See [Troubleshooting: nested Docker](#troubleshooting-nested-docker-and-cloud-vms).
 
 What it does, from an empty data dir:
 
-1. Requires Docker Compose v2 and `uv` on `PATH`. It does not change
-   host sysctl, iptables, or container `gai.conf`.
+1. Requires Docker Compose v2 and `uv` on `PATH`. Applies host NAT /
+   IPv4 `gai.conf` only when the user-bridge PyPI probe fails (or when
+   `--nested-docker` is set). The probe is recorded in
+   `evidence/<run-id>/nested-docker.json`.
 2. Runs `uv sync --locked` at the repository root so
    `.venv/bin/python -m phlo.cli.main` is **this checkout**.
 3. Creates `/tmp/phlo-verify-<run-id>/` and
@@ -305,39 +309,35 @@ through their own path.
 ```
 
 Optional: `--run-id <id>` if several runs exist; default is
-`.run/current.json`. Nested-Docker hosts only:
-`launch --nested-docker` (see Troubleshooting).
+`.run/current.json`. Launch auto-detects nested-Docker NAT; override
+with `--nested-docker` or `--no-nested-docker` (see Troubleshooting).
 
 Maintenance of this map: `/maintain-verification-skill`.
 
 ## Troubleshooting: nested Docker and cloud VMs
 
-**Not a Launch step.** Skip this section on Docker Desktop and OrbStack.
+Launch **auto-detects** this. Default `verify-phlo launch` (no flags):
 
-Use it only when Compose peers cannot reach each other or cannot fetch
-indexes (PyPI), **and** the host is nested Docker or a cloud VM where
-the Docker iptables backend is split (nft vs legacy) or IPv6 AAAA
-lookups hang.
+1. Creates a temporary user-defined Docker bridge, reads its subnet, and
+   `wget`s `https://pypi.org/simple/pip/` from `alpine:3.24.1` on that
+   network (8s timeout).
+2. Lists `iptables` and `iptables-legacy` `POSTROUTING` MASQUERADE
+   sources. Nested Docker is detected when the probe subnet is
+   masqueraded in nft **but not** in iptables-legacy, while legacy still
+   has other Docker NAT rules (forwarded packets hit the empty legacy
+   table).
 
-Symptoms that mean this path:
+It does **not** look at hostnames, cloud metadata, or “are we in CI?”.
 
-- Containers on the user-defined Compose bridge cannot talk to each
-  other (`Connection refused` / no route between service names).
-- Dagster or Phlo API image **build** or `uv` inside the container hangs
-  or times out on PyPI, while the same host `uv` works.
-- `docker info` shows a custom bridge; `/proc/sys/net/bridge/bridge-nf-call-iptables`
-  is `1`; or `iptables-legacy -t nat -S POSTROUTING` has no MASQUERADE
-  for `172.16.0.0/12` while nft does.
+- Docker Desktop / OrbStack (not Linux) or a unified iptables host
+  where the probe succeeds: **no-op**. No sysctl, no extra NAT, no
+  `gai.conf`.
+- Probe fails or NAT tables are split: apply the workaround
+  (idempotent: existing MASQUERADE and matching sysctl values are left
+  alone), mount IPv4-first `gai.conf` into Dagster/API, and log
+  `nested-docker: applying host NAT/gai.conf (source=probe; …)`.
+- `--nested-docker` forces apply; `--no-nested-docker` forces skip.
+  Evidence: `nested-docker.json`.
 
-Then, and only then:
-
-```bash
-.agents/skills/verify-phlo/helpers/verify-phlo launch --nested-docker
-```
-
-That flag may set `net.ipv4.ip_forward=1`,
-`net.bridge.bridge-nf-call-iptables=0`, disable host IPv6, add
-`iptables-legacy`/`iptables` MASQUERADE for `172.16.0.0/12`, and mount
-an IPv4-first `gai.conf` into Dagster/API. It is a **host networking**
-workaround, not a Phlo product default. Do not copy those sysctls into
-the skill's happy path or into `services init`.
+Do not copy those sysctls into `services init`. They are a host
+networking workaround, not a Phlo product default.
