@@ -29,7 +29,7 @@ import pandas as pd
 import pyarrow as pa
 
 from phlo.capabilities import CapabilitySupport
-from phlo.capabilities.interfaces import QueryPreviewResult, TableStore
+from phlo.capabilities.interfaces import QueryPreviewResult, QueryRows, TableStore
 from phlo.logging import get_logger
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
@@ -111,6 +111,25 @@ class ClickHouseResource(TableStore):
             return [list(row) for row in result.result_rows]
         finally:
             client.close()
+
+    def query(self, sql: str) -> QueryRows:
+        """Run one statement and return its columns, ClickHouse type names and rows."""
+        client = self.get_client()
+        try:
+            result = client.query(sql)
+            return QueryRows(
+                columns=list(result.column_names),
+                column_types=[
+                    getattr(dtype, "name", None) or str(dtype) for dtype in result.column_types
+                ],
+                rows=[tuple(row) for row in result.result_rows],
+            )
+        finally:
+            client.close()
+
+    def is_nan(self, expression: str) -> str:
+        """ClickHouse's NaN predicate."""
+        return f"isNaN({expression})"
 
     def preview(
         self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None
