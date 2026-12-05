@@ -708,6 +708,27 @@ class IcebergResource:
             return None
         return schema_to_pyarrow(table.schema())
 
+    def max_column_value(
+        self, *, table_name: str, column: str, override_ref: str | None = None
+    ) -> Any:
+        """Return the largest value of ``column`` on the ref, or ``None``.
+
+        ``None`` means the table or the column does not exist yet, or holds no
+        values. Other catalog errors propagate.
+        """
+        from pyiceberg.exceptions import NoSuchTableError
+
+        try:
+            table = self.get_catalog(override_ref=override_ref).load_table(table_name)
+        except NoSuchTableError:
+            return None
+        if column not in {field.name for field in table.schema().fields}:
+            return None
+        import pyarrow.compute as pc
+
+        values = table.scan(selected_fields=(column,)).to_arrow().column(column)
+        return pc.max(values).as_py() if len(values) else None
+
     def schema_from_arrow(self, arrow_schema: Any) -> Schema:
         """Derive an Iceberg schema from a ``pyarrow.Schema``, with fresh field ids.
 

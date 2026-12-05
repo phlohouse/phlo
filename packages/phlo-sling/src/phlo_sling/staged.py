@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from datetime import date, datetime
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
-from phlo.capabilities.interfaces import ArrowSchemaTableStore, TableSchemaObserver
+from phlo.capabilities.interfaces import (
+    ArrowSchemaTableStore,
+    ColumnBoundTableStore,
+    TableSchemaObserver,
+)
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import (
@@ -45,6 +50,62 @@ def staging_overrides(staging: Path) -> dict[str, Any]:
         "tgt_options": {"format": "parquet"},
         "mode": "full-refresh",
     }
+
+
+def _sql_literal(value: Any) -> str:
+    """Render a bookmark value as a SQL literal for Sling's source filter."""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, int | float):
+        return repr(value)
+    if isinstance(value, datetime | date):
+        value = value.isoformat(sep=" ") if isinstance(value, datetime) else value.isoformat()
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def incremental_filter(
+    *,
+    config: ReplicationConfig,
+    policies: IngestPolicies,
+    table_store: Any,
+    branch: str,
+    log: Callable[..., Any],
+) -> str | None:
+    """A source filter that resumes an incremental load from the committed bookmark.
+
+    Staged mode runs Sling as a full refresh into private files, so Sling's own
+    bookmark (read from its target) does not exist. The bookmark is the largest
+    ``update_key`` already committed to the destination table. It is inclusive
+    when rows merge on a key, so a row sharing the boundary value is not lost,
+    and exclusive when rows append, so it is not duplicated. Returns ``None``
+    for the first load, for non-incremental modes, or when the bookmark cannot
+    be trusted: a store that cannot report it, or an ``update_key`` that the
+    ``pii`` policy rewrites.
+    """
+    if config.mode != "incremental" or not config.update_key:
+        return None
+    if config.update_key in (policies.pii or {}):
+        log(
+            "sling_staged_bookmark_skipped",
+            reason="update_key is rewritten by pii, so it cannot be used as a bookmark",
+            update_key=config.update_key,
+        )
+        return None
+    if not isinstance(table_store, ColumnBoundTableStore):
+        log(
+            "sling_staged_bookmark_skipped",
+            reason="the table store cannot report a column maximum",
+            update_key=config.update_key,
+        )
+        return None
+    bookmark = table_store.max_column_value(
+        table_name=config.full_table_name, column=config.update_key, override_ref=branch
+    )
+    if bookmark is None:
+        return None
+    operator = ">=" if len(config.primary_key) == 1 else ">"
+    log("sling_staged_bookmark", update_key=config.update_key, bookmark=str(bookmark))
+    return f"{config.update_key} {operator} {_sql_literal(bookmark)}"
 
 
 def resolve_table_store(runtime: Any) -> Any:
@@ -103,6 +164,7 @@ def commit_staged(
     table = pa.concat_tables(
         [pq.read_table(path) for path in staged_files], promote_options="default"
     )
+    log("sling_staged_read", table_name=table_name, files=len(staged_files), rows=table.num_rows)
     known = (
         table_store.observe_table_schema(table_name=table_name, override_ref=branch)
         if isinstance(table_store, TableSchemaObserver)

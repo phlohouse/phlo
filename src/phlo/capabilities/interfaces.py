@@ -80,6 +80,21 @@ class ArrowSchemaTableStore(Protocol):
 
 
 @runtime_checkable
+class ColumnBoundTableStore(Protocol):
+    """Optional capability to read the largest committed value of a column.
+
+    Lets an engine that stages data resume an incremental load from what the
+    destination already holds, instead of from engine-private state.
+    """
+
+    def max_column_value(
+        self, *, table_name: str, column: str, override_ref: str | None = None
+    ) -> Any:
+        """Return the maximum of ``column``, or ``None`` when the table or column is empty or absent."""
+        ...
+
+
+@runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
 

@@ -343,3 +343,161 @@ def test_template_and_lazy_exports():
     assert templates()[0].metadata.name == "sling-replication"
     assert isinstance(templates()[0], SlingReplicationTemplate)
     assert phlo_sling.get_sling_assets() == get_sling_assets()
+
+
+def test_incremental_resumes_from_the_committed_bookmark(lakehouse):
+    FakeSling.rows = ROWS
+    spec = _register(pii={"email": "hash"})
+    _run(spec)
+    assert "where" not in FakeSling.last_kwargs  # first load has no bookmark
+
+    FakeSling.rows = [{"customer_id": 3, "email": "c@x.io", "phone": "1", "city": "Hull"}]
+    _run(spec)
+    # Merge on a key is inclusive so a row sharing the boundary value is not lost.
+    assert FakeSling.last_kwargs["where"] == "customer_id >= 2"
+    assert FakeSling.last_kwargs["mode"] == "full-refresh"
+    assert lakehouse.load_table("raw.customers").scan().to_arrow().num_rows == 3
+
+
+def test_failed_commit_still_removes_the_staging_directory(lakehouse):
+    FakeSling.rows = [{"customer_id": 1, "city": "London"}]
+    spec = _register(on_schema_change="freeze")
+    _run(spec)
+    FakeSling.rows = [{"customer_id": 2, "city": "Leeds", "email": "x@y.z"}]
+    with pytest.raises(SchemaChangeError):
+        _run(spec)
+    staged = Path(FakeSling.last_kwargs["tgt_object"].removeprefix("file://")).parent
+    assert not staged.exists()
+
+
+def _config(**fields):
+    from phlo_sling.registry import ReplicationConfig
+
+    base = dict(
+        stream_name="public.t",
+        table_name="t",
+        source_conn="S",
+        mode="incremental",
+        update_key="updated_at",
+        primary_key=[],
+    )
+    return ReplicationConfig(**{**base, **fields})
+
+
+class BoundStore:
+    def __init__(self, value):
+        self.value = value
+
+    def max_column_value(self, *, table_name, column, override_ref=None):
+        return self.value
+
+
+@pytest.mark.parametrize(
+    ("value", "primary_key", "expected"),
+    [
+        (7, ["id"], "updated_at >= 7"),
+        (7, [], "updated_at > 7"),
+        (1.5, [], "updated_at > 1.5"),
+        (True, [], "updated_at > TRUE"),
+        ("o'brien", [], "updated_at > 'o''brien'"),
+        (
+            __import__("datetime").datetime(2026, 12, 1, 3, 4, 5),
+            [],
+            "updated_at > '2026-12-01 03:04:05'",
+        ),
+        (__import__("datetime").date(2026, 12, 1), [], "updated_at > '2026-12-01'"),
+        (None, [], None),
+    ],
+)
+def test_incremental_filter_literals(value, primary_key, expected):
+    from phlo_sling.staged import incremental_filter
+
+    got = incremental_filter(
+        config=_config(primary_key=primary_key),
+        policies=_policies(on_schema_change="freeze"),
+        table_store=BoundStore(value),
+        branch="main",
+        log=lambda *a, **k: None,
+    )
+    assert got == expected
+
+
+def test_incremental_filter_is_skipped_when_it_cannot_be_trusted():
+    from phlo_sling.staged import incremental_filter
+
+    events = []
+
+    def log(event, **_fields):
+        events.append(event)
+
+    plain = _policies(on_schema_change="freeze")
+    # Not incremental, no update key, rewritten key, or a store that cannot report it.
+    assert (
+        incremental_filter(
+            config=_config(mode="full-refresh"),
+            policies=plain,
+            table_store=BoundStore(1),
+            branch="main",
+            log=log,
+        )
+        is None
+    )
+    assert (
+        incremental_filter(
+            config=_config(update_key=None),
+            policies=plain,
+            table_store=BoundStore(1),
+            branch="main",
+            log=log,
+        )
+        is None
+    )
+    assert (
+        incremental_filter(
+            config=_config(),
+            policies=_policies(pii={"updated_at": "hash"}),
+            table_store=BoundStore(1),
+            branch="main",
+            log=log,
+        )
+        is None
+    )
+    assert (
+        incremental_filter(
+            config=_config(),
+            policies=plain,
+            table_store=object(),
+            branch="main",
+            log=log,
+        )
+        is None
+    )
+    assert events.count("sling_staged_bookmark_skipped") == 2
+
+
+def test_bookmark_is_and_ed_onto_a_configured_where(tmp_path):
+    from phlo_sling.executor import SlingIngester
+
+    ingester = SlingIngester(
+        context=SimpleNamespace(job_name="j"),
+        logger=SimpleNamespace(),
+        replication_config=_config(where="active"),
+        source_func=lambda _context: None,
+    )
+    kwargs = ingester._build_sling_kwargs(None, staging=tmp_path, extra_where="updated_at > 7")
+    assert kwargs["where"] == "(active) AND updated_at > 7"
+    kwargs = ingester._build_sling_kwargs(None, staging=tmp_path)
+    assert kwargs["where"] == "active"
+
+
+def test_iceberg_reports_the_column_maximum(lakehouse):
+    store = IcebergResource()
+
+    def ask(table, column):
+        return store.max_column_value(table_name=table, column=column, override_ref="main")
+
+    assert ask("raw.customers", "customer_id") is None  # no table yet
+    FakeSling.rows = ROWS
+    _run(_register(on_schema_change="evolve"))
+    assert ask("raw.customers", "customer_id") == 2
+    assert ask("raw.customers", "no_such_column") is None

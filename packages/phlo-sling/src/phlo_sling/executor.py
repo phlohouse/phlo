@@ -198,6 +198,7 @@ class SlingIngester(BaseIngester):
 
         from phlo_sling.staged import (
             commit_staged,
+            incremental_filter,
             private_staging_dir,
             resolve_key_if_needed,
             resolve_table_store,
@@ -214,7 +215,16 @@ class SlingIngester(BaseIngester):
         branch = (getattr(self.context, "tags", None) or {}).get("phlo/ref", "main")
 
         with private_staging_dir() as staging:
-            sling_kwargs = self._build_sling_kwargs(partition_key, staging=staging)
+
+            def log(event: str, **fields: Any) -> None:
+                log_event(self.logger, "info", event, **fields)
+
+            bookmark = incremental_filter(
+                config=config, policies=policies, table_store=table_store, branch=branch, log=log
+            )
+            sling_kwargs = self._build_sling_kwargs(
+                partition_key, staging=staging, extra_where=bookmark
+            )
             sling_start = time.time()
             Sling(**sling_kwargs).run()
             sling_elapsed = time.time() - sling_start
@@ -225,7 +235,7 @@ class SlingIngester(BaseIngester):
                 table_store=table_store,
                 branch=branch,
                 key=key,
-                log=lambda event, **fields: log_event(self.logger, "info", event, **fields),
+                log=log,
             )
 
         total_elapsed = time.time() - start_time
@@ -251,7 +261,10 @@ class SlingIngester(BaseIngester):
         )
 
     def _build_sling_kwargs(
-        self, partition_key: str | None, staging: Path | None = None
+        self,
+        partition_key: str | None,
+        staging: Path | None = None,
+        extra_where: str | None = None,
     ) -> dict[str, Any]:
         """Build keyword arguments for the Sling constructor.
 
@@ -285,6 +298,9 @@ class SlingIngester(BaseIngester):
             kwargs["tgt_options"] = config.target_options
 
         kwargs.update(self.overrides)
+        if extra_where:
+            existing = kwargs.get("where")
+            kwargs["where"] = f"({existing}) AND {extra_where}" if existing else extra_where
         if staging is not None:
             from phlo_sling.staged import staging_overrides
 
