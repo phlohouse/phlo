@@ -109,6 +109,26 @@ secret_env:
 The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must
 not read these variables from its environment.
 
+### Keep state across upgrades
+
+A service that stores data declares how `phlo services upgrade` treats it.
+Without a declaration, an upgrade renders the service from the new template.
+
+```yaml
+upgrade:
+  # Keep the running volumes, command, entrypoint and user.
+  retain_storage: true
+  # When the image may change in place: blocked (default), same-major, or
+  # in-place-from:<version> (that version or newer, never downward).
+  image_change: in-place-from:2.4.0
+  label: MyDB                      # names the software in messages
+  instructions: >-                 # optional, replaces the message for a blocked change
+    back up with `mydb dump`, then follow MyDB's upgrade guide before replanning
+```
+
+An image change the policy does not allow blocks the upgrade plan with that
+message. Bundled PostgreSQL, Nessie, MinIO and RustFS use the same keys.
+
 ## 4. Install and inspect discovery
 
 ```bash
