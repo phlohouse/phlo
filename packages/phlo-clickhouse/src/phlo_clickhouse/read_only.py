@@ -8,6 +8,8 @@ holds a single environment's data: the project's default environment.
 from __future__ import annotations
 
 import asyncio
+import time
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -95,21 +97,48 @@ class ClickHouseReadOnlyQuery:
     ) -> dict[str, Any]:
         if not 1 <= limit <= budget.rows:
             raise ValueError("Query limit is outside the supported range.")
+        query_id = f"phlo-notebook-{uuid.uuid4().hex}"
+        task = asyncio.create_task(
+            asyncio.to_thread(self._run, sql, scope, limit, budget, query_id)
+        )
+        deadline = time.monotonic() + budget.seconds
         try:
-            return await asyncio.wait_for(
-                asyncio.to_thread(self._run, sql, scope, limit, budget), timeout=budget.seconds
-            )
-        except TimeoutError as exc:
-            raise ReadOnlyQueryLimitExceeded(
-                "The query exceeded its execution time budget."
-            ) from exc
+            while not task.done():
+                if should_cancel is not None and should_cancel():
+                    await asyncio.to_thread(self._kill, scope, query_id)
+                    raise ReadOnlyQueryUnavailable("The query was cancelled.")
+                if time.monotonic() >= deadline:
+                    await asyncio.to_thread(self._kill, scope, query_id)
+                    raise ReadOnlyQueryLimitExceeded(
+                        "The query exceeded its execution time budget."
+                    )
+                await asyncio.wait({task}, timeout=0.25)
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
 
-    def _run(self, sql: str, scope: str, limit: int, budget: ReadOnlyQueryBudget) -> dict[str, Any]:
+    def _kill(self, scope: str, query_id: str) -> None:
+        """Stop a running statement on the server; best effort, the budget still bounds it."""
         client = ClickHouseResource(database=scope).get_client()
         try:
+            client.command("KILL QUERY WHERE query_id = {id:String}", parameters={"id": query_id})
+        except Exception:  # noqa: BLE001 - the server's own time limit still applies
+            pass
+        finally:
+            client.close()
+
+    def _run(
+        self, sql: str, scope: str, limit: int, budget: ReadOnlyQueryBudget, query_id: str
+    ) -> dict[str, Any]:
+        client = ClickHouseResource(database=scope).get_client()
+        try:
+            # One extra row tells has_more; the server stops there instead of the
+            # byte budget turning a large result into an error.
             result = client.query(
-                sql,
+                f"SELECT * FROM ({sql}) LIMIT {limit + 1}",
                 settings={
+                    "query_id": query_id,
                     "readonly": 1,
                     "max_execution_time": max(1, int(budget.seconds)),
                     "max_result_bytes": budget.response_bytes,
