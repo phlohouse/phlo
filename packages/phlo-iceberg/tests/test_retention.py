@@ -151,11 +151,28 @@ def test_history_expiry_below_the_safe_floor_is_planned_not_blocked(catalog) -> 
     assert result["status"] in {"noop", "planned"}
 
 
-def test_generic_expiry_below_the_safe_floor_is_still_refused(catalog) -> None:
+def test_generic_expiry_below_the_safe_floor_is_planned_with_a_warning(catalog, caplog) -> None:
     table = _table(catalog, TimestamptzType())
     _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
     result = IcebergResource().expire_snapshots(
         table_name="raw.events", retention_hours=24, retain_last=1, dry_run=True
+    )
+    assert result["status"] in {"noop", "planned"}
+    assert "iceberg_retention_below_safe_floor" in caplog.text
+
+
+def test_generic_orphan_cleanup_below_the_safe_floor_is_not_refused(catalog) -> None:
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    result = IcebergResource().cleanup_orphan_files(
+        table_name="raw.events", retention_hours=24, dry_run=True
+    )
+    assert (result.get("failure") or {}).get("code") != "retention_floor_violation"
+
+
+def test_a_non_positive_window_is_still_refused(catalog) -> None:
+    result = IcebergResource().expire_snapshots(
+        table_name="raw.events", retention_hours=0, retain_last=1, dry_run=True
     )
     assert result["failure"]["code"] == "retention_floor_violation"
 

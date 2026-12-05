@@ -175,9 +175,7 @@ def test_refuses_destructive_deletion_without_touching_the_store(store) -> None:
     [
         ({"older_than_days": 7, "older_than_hours": 168}, "not both"),
         ({"older_than_days": 0}, "older_than_days must be positive, got 0"),
-        ({"older_than_days": 6}, "7-day safety floor"),
         ({"older_than_hours": 0}, "older_than_hours must be positive, got 0"),
-        ({"older_than_hours": 167}, "7-day safety floor"),
         ({"table_name": "events"}, "namespace.table format, got events"),
     ],
 )
@@ -188,3 +186,8 @@ def test_rejects_invalid_arguments_before_loading_the_table(store, kwargs, messa
         tables.remove_orphan_files(table_name, **kwargs)
 
     assert store.refs == []
+
+
+def test_a_window_under_the_safe_floor_is_warned_about_not_refused(caplog) -> None:
+    assert tables._orphan_retention(None, 24, "raw.events").total_seconds() == 24 * 3600
+    assert "iceberg_retention_below_safe_floor" in caplog.text

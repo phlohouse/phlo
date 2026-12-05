@@ -661,7 +661,7 @@ def test_maintenance_expiry_replays_real_plan_parameters(client, maintenance_bac
         assert maintenance_backend.sql == []
 
 
-@pytest.mark.parametrize("hours", [0, 1])
+@pytest.mark.parametrize("hours", [0, -1])
 def test_maintenance_real_provider_rejects_stale_revision_and_unsafe_retention(
     client, maintenance_backend, hours
 ):
@@ -680,6 +680,12 @@ def test_maintenance_real_provider_rejects_stale_revision_and_unsafe_retention(
     assert applied.json()["status"] == "blocked"
     assert applied.json()["planned"]["retention_hours"] == hours
     assert maintenance_backend.sql == []
+
+
+def test_maintenance_plan_under_the_safe_floor_is_not_refused(client, maintenance_backend):
+    short = _maintenance_plan(client, "snapshot_expiry", retention_hours=1)
+    failure = short["plan"].get("failure") or {}
+    assert failure.get("code") != "retention_floor_violation"
 
 
 # --- canonical verification -------------------------------------------------

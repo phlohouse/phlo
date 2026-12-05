@@ -178,6 +178,18 @@ def maintenance_plan(
         if plan.get("failure"):
             click.echo(f"  {plan['failure']}")
     else:
+        from phlo.capabilities.maintenance import SAFE_MIN_RETENTION_HOURS
+
+        if (
+            operation == "snapshot_expiry"
+            and retention_hours is not None
+            and retention_hours < SAFE_MIN_RETENTION_HOURS
+        ):
+            click.echo(
+                f"Warning: retention of {retention_hours}h is shorter than the recommended "
+                f"{SAFE_MIN_RETENTION_HOURS}h; history and time travel are lost sooner.",
+                err=True,
+            )
         click.echo(f"Maintenance plan: {operation} on {table} (ref {ref})")
         click.echo(f"Confirmation token: {plan.get('plan_token', '(unavailable)')}")
         click.echo("No changes applied. Save the plan with --format json before applying it.")

@@ -583,6 +583,29 @@ def _retention_state_evidence(plan: dict[str, Any]) -> dict[str, object]:
     }
 
 
+def _retention_minimum(
+    *, operation: str, table_name: str, retention_hours: int, minimum_retention_hours: int
+) -> int:
+    """Return the shortest window a maintenance request may use.
+
+    The 7-day safe floor is a recommendation: a shorter window is the caller's
+    explicit choice, so it is logged as a warning and honoured. A
+    ``minimum_retention_hours`` the caller set (any value other than the
+    default safe floor) is still enforced.
+    """
+    if minimum_retention_hours != SAFE_MIN_RETENTION_HOURS:
+        return max(1, minimum_retention_hours)
+    if 0 < retention_hours < SAFE_MIN_RETENTION_HOURS:
+        logger.warning(
+            "iceberg_retention_below_safe_floor",
+            operation=operation,
+            table_name=table_name,
+            retention_hours=retention_hours,
+            recommended_minimum_hours=SAFE_MIN_RETENTION_HOURS,
+        )
+    return 1
+
+
 @dataclass
 class IcebergResource:
     """Resource wrapper for Iceberg REST catalog operations.
@@ -2166,33 +2189,22 @@ class IcebergResource:
         max_affected_bytes: int | None = None,
         operation_id: str | None = None,
         executor: MaintenanceExecutor | None = None,
-        allow_below_safe_floor: bool = False,
     ) -> dict[str, object]:
         """Plan or execute guarded provider-neutral snapshot expiry.
 
-        ``allow_below_safe_floor`` is for a window the user chose explicitly
-        (a ``retention`` policy): it is honoured with a warning instead of
-        being refused at the safe floor.
+        A ``retention_hours`` window under the safe floor is the caller's
+        explicit choice: it is honoured with a warning, not refused.
         """
         branch = override_ref or self.ref
         if not dry_run:
             _require_direct_write(branch)
         _validate_compaction_table_name(table_name)
-        effective_minimum = max(minimum_retention_hours, SAFE_MIN_RETENTION_HOURS)
-        # An explicit retention window lowers only the safe floor, never a
-        # stricter minimum the caller asked for.
-        if (
-            allow_below_safe_floor
-            and minimum_retention_hours <= SAFE_MIN_RETENTION_HOURS
-            and retention_hours < SAFE_MIN_RETENTION_HOURS
-        ):
-            logger.warning(
-                "iceberg_snapshot_expiry_below_safe_floor",
-                table_name=table_name,
-                retention_hours=retention_hours,
-                minimum_safe_retention_hours=SAFE_MIN_RETENTION_HOURS,
-            )
-            effective_minimum = 1
+        effective_minimum = _retention_minimum(
+            operation="expire_snapshots",
+            table_name=table_name,
+            retention_hours=retention_hours,
+            minimum_retention_hours=minimum_retention_hours,
+        )
         if retention_hours < effective_minimum or retain_last < 1:
             plan: dict[str, object] = {
                 "operation": "expire_snapshots",
@@ -2212,7 +2224,7 @@ class IcebergResource:
                 dry_run=dry_run,
                 plan=plan,
                 code="retention_floor_violation",
-                message="Retention cannot be weakened below the safe production floor.",
+                message="Retention must be at least one hour and no shorter than the caller's minimum.",
                 operation_id=operation_id,
             )
         try:
@@ -2286,12 +2298,21 @@ class IcebergResource:
         max_affected_bytes: int | None = None,
         operation_id: str | None = None,
     ) -> dict[str, object]:
-        """Plan or execute guarded provider-neutral orphan-file cleanup."""
+        """Plan or execute guarded provider-neutral orphan-file cleanup.
+
+        A ``retention_hours`` window under the safe floor is the caller's
+        explicit choice: it is honoured with a warning, not refused.
+        """
         branch = override_ref or self.ref
         if not dry_run:
             _require_direct_write(branch)
         _validate_compaction_table_name(table_name)
-        effective_minimum = max(minimum_retention_hours, SAFE_MIN_RETENTION_HOURS)
+        effective_minimum = _retention_minimum(
+            operation="cleanup_orphan_files",
+            table_name=table_name,
+            retention_hours=retention_hours,
+            minimum_retention_hours=minimum_retention_hours,
+        )
         if retention_hours < effective_minimum:
             plan: dict[str, object] = {
                 "operation": "cleanup_orphan_files",
@@ -2310,7 +2331,7 @@ class IcebergResource:
                 dry_run=dry_run,
                 plan=plan,
                 code="retention_floor_violation",
-                message="Retention cannot be weakened below the safe production floor.",
+                message="Retention must be at least one hour and no shorter than the caller's minimum.",
                 operation_id=operation_id,
             )
         try:

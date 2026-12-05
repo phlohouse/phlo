@@ -77,7 +77,7 @@ Rows older than the window are gone and newer rows are kept.
 
 ## What "gone" means
 
-Deleting rows writes a new Iceberg snapshot. The previous snapshot still references the old data files, so the rows remain readable with time travel (and sit in object storage) until that snapshot is expired. With `snapshots` set, each run also expires snapshots older than that window, so a deleted row disappears for good once the snapshot that held it is `snapshots` old. Without `snapshots`, rows are deleted from the current table only. Expiry follows the same safeguards as [table maintenance](maintain-a-table.md): a plan is made first, the 7 day floor applies, and a blocked expiry is reported in the run output rather than forced.
+Deleting rows writes a new Iceberg snapshot. The previous snapshot still references the old data files, so the rows remain readable with time travel (and sit in object storage) until that snapshot is expired. With `snapshots` set, each run also expires snapshots older than that window, so a deleted row disappears for good once the snapshot that held it is `snapshots` old. Without `snapshots`, rows are deleted from the current table only. Expiry follows the same safeguards as [table maintenance](maintain-a-table.md): a plan is made first, a window under the recommended 7 days is logged as a warning, and a blocked expiry is reported in the run output rather than forced.
 
 ## If retention fails
 
