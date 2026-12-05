@@ -1126,3 +1126,24 @@ def test_a_stack_without_a_row_check_has_nothing_to_count(monkeypatch, project) 
     monkeypatch.setattr(stack, "running_services", lambda: ("postgres",))
 
     assert stack.table_counts() is None
+
+
+def test_a_journal_written_before_declared_reloads_still_loads(project) -> None:
+    directory = project / ".phlo" / "upgrades" / "abc123"
+    directory.mkdir(parents=True)
+    (directory / "journal.json").write_text(
+        json.dumps(
+            {
+                "token": "abc123",
+                "state": "applied",
+                "postgres_replaced": True,
+                "postgres": {"to_version": "19.0"},
+            }
+        )
+    )
+
+    journal = load_journal(project, "abc123")
+
+    assert journal is not None
+    assert journal.reloading == ["postgres"]
+    assert journal.reloads == {"postgres": {"to_version": "19.0"}}

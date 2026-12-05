@@ -621,7 +621,15 @@ def load_journal(root: Path, token: str) -> UpgradeJournal | None:
     path = _upgrade_dir(root.resolve(), token) / "journal.json"
     if not path.is_file():
         return None
-    return UpgradeJournal(**json.loads(path.read_text(encoding="utf-8")))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    # Journals written before data reloads were declared by services.
+    replaced = data.pop("postgres_replaced", False)
+    evidence = data.pop("postgres", None)
+    if replaced:
+        data.setdefault("reloading", ["postgres"])
+    if evidence:
+        data.setdefault("reloads", {"postgres": evidence})
+    return UpgradeJournal(**data)
 
 
 # --------------------------------------------------------------------------- apply
