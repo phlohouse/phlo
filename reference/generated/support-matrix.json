@@ -1,5 +1,5 @@
 {
-  "component_count": 103,
+  "component_count": 105,
   "components": [
     {
       "applicable_gates": [
@@ -464,12 +464,19 @@
       "target_status": "supported"
     },
     {
-      "applicable_gates": [],
-      "blockers": [],
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [
+        "security",
+        "golden_path"
+      ],
       "component": "package:phlo-oauth2-proxy",
       "current_maturity": "alpha",
-      "readiness": "not gated",
-      "target_profile": "optional",
+      "readiness": "blocked",
+      "target_profile": "blessed_core",
       "target_status": "supported"
     },
     {
@@ -825,6 +832,38 @@
       "target_status": "supported"
     },
     {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [
+        "security",
+        "golden_path"
+      ],
+      "component": "service:dex",
+      "current_maturity": "alpha",
+      "readiness": "blocked",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [
+        "security",
+        "golden_path"
+      ],
+      "component": "service:gateway",
+      "current_maturity": "alpha",
+      "readiness": "blocked",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
       "applicable_gates": [],
       "blockers": [],
       "component": "service:grafana",
@@ -944,12 +983,19 @@
       "target_status": "supported"
     },
     {
-      "applicable_gates": [],
-      "blockers": [],
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [
+        "security",
+        "golden_path"
+      ],
       "component": "service:oauth2-proxy",
       "current_maturity": "alpha",
-      "readiness": "not gated",
-      "target_profile": "optional",
+      "readiness": "blocked",
+      "target_profile": "blessed_core",
       "target_status": "supported"
     },
     {
