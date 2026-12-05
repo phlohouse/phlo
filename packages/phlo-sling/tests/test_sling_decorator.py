@@ -175,3 +175,74 @@ def test_decorator_uses_configured_default_mode(monkeypatch) -> None:
     config = my_replication._phlo_replication_config  # type: ignore[attr-defined]
     assert config.mode == "full-refresh"  # type: ignore[attr-defined]
     clear_sling_assets()
+
+
+def test_retention_is_recorded_against_the_landed_table():
+    clear_sling_assets()
+
+    @phlo_sling_replication(
+        stream_name="public.events",
+        table_name="events",
+        source_conn="PHLO_POSTGRES",
+        group="ingest",
+        mode="full-refresh",
+        retention={"column": "event_ts", "keep": "90d"},
+    )
+    def replicate(context):
+        return None
+
+    [asset] = get_sling_assets()
+    entry = asset.metadata["phlo/retention"]
+    assert (entry["column"], entry["keep"]) == ("event_ts", "90d")
+    assert entry["tables"] == [f"{entry['tables'][0].split('.')[0]}.events"]
+
+
+def test_no_retention_records_nothing_and_a_bad_policy_fails():
+    clear_sling_assets()
+
+    @phlo_sling_replication(
+        stream_name="public.events",
+        table_name="events",
+        source_conn="PHLO_POSTGRES",
+        group="ingest",
+        mode="full-refresh",
+    )
+    def replicate(context):
+        return None
+
+    assert "phlo/retention" not in get_sling_assets()[0].metadata
+    with pytest.raises(PhloConfigError):
+        phlo_sling_replication(
+            stream_name="public.events",
+            table_name="events",
+            source_conn="PHLO_POSTGRES",
+            group="ingest",
+            mode="full-refresh",
+            retention={"column": "ts"},
+        )
+
+
+def test_discovered_replications_carry_their_retention():
+    clear_sling_assets()
+
+    @phlo_sling_assets(group="ingest")
+    def discover():
+        return [
+            SlingReplication(
+                stream_name="public.events",
+                table_name="events",
+                source_conn="PHLO_POSTGRES",
+                mode="full-refresh",
+                retention={"column": "event_ts", "keep": "30d"},
+            ),
+            SlingReplication(
+                stream_name="public.users",
+                table_name="users",
+                source_conn="PHLO_POSTGRES",
+                mode="full-refresh",
+            ),
+        ]
+
+    events, users = get_sling_assets()
+    assert events.metadata["phlo/retention"]["keep"] == "30d"
+    assert "phlo/retention" not in users.metadata

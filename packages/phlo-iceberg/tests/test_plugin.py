@@ -36,6 +36,8 @@ def test_iceberg_provider_registers_table_store_capability() -> None:
         supports_snapshots=True,
         supports_schema_evolution=True,
         supports_time_travel=True,
+        supports_row_delete=True,
+        supports_snapshot_expiry=True,
     )
 
 

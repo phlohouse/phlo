@@ -25,6 +25,15 @@ class OrchestratorAdapterPlugin(Plugin, ABC):
         """
         return None
 
+    def load_user_workflows(self) -> None:
+        """Import the project's workflow modules so their decorators register specs.
+
+        Lets CLI commands outside the orchestrator process (``phlo retention``)
+        see the assets a project declares. Adapters that can do this override
+        it; the default registers nothing.
+        """
+        return
+
     @abstractmethod
     def build_definitions(
         self,
