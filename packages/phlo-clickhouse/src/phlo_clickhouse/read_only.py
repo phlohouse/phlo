@@ -123,7 +123,8 @@ class ClickHouseReadOnlyQuery:
         client = ClickHouseResource(database=scope).get_client()
         try:
             client.command("KILL QUERY WHERE query_id = {id:String}", parameters={"id": query_id})
-        except Exception:  # noqa: BLE001 - the server's own time limit still applies
+        # reason: best effort; the server's own time limit still bounds the query
+        except Exception:  # noqa: BLE001
             pass
         finally:
             client.close()
