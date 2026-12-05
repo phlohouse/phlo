@@ -47,6 +47,7 @@ def test_missing_authentication_warns_when_ports_are_exposed() -> None:
 def test_configured_authentication_and_https_are_ok() -> None:
     checks = _states({"TRINO_AUTH_TYPE": "OAUTH2", "TRINO_HTTPS_ENABLED": "true"})
     checks.pop("trino.query_guardrails")
+    checks.pop("trino.query_audit_log")
 
     assert {c.state for c in checks.values()} == {AdvisorState.OK}
 
@@ -88,6 +89,30 @@ def test_invalid_query_guardrails_warn() -> None:
 
     assert check.state is AdvisorState.WARN
     assert "query_max_run_time" in check.message
+
+
+def _audit(project):
+    context = AdvisorContext(**{**_context({"trino"}).__dict__, "project": project})
+    return {c.id: c for c in TrinoSecurityAdvisor().advise(context)}["trino.query_audit_log"]
+
+
+def test_missing_query_audit_log_is_info_pointing_at_the_key() -> None:
+    check = _audit({})
+
+    assert check.state is AdvisorState.INFO
+    assert "trino.audit_log" in (check.fix or "")
+
+
+def test_configured_query_audit_log_is_ok() -> None:
+    assert _audit({"trino": {"audit_log": True}}).state is AdvisorState.OK
+    assert _audit({"trino": {"audit_log": {"retention_days": 30}}}).state is AdvisorState.OK
+
+
+def test_invalid_query_audit_log_warns() -> None:
+    check = _audit({"trino": {"audit_log": {"retention_days": 0}}})
+
+    assert check.state is AdvisorState.WARN
+    assert "retention_days" in check.message
 
 
 def test_preview_only_guardrails_do_not_count_for_the_main_trino() -> None:

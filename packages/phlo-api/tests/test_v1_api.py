@@ -1510,7 +1510,7 @@ def test_asset_overview_reads_declared_and_ref_scoped_table_evidence(
 def test_catalog_row_count_requires_proven_absence_of_deletes(monkeypatch, deletes, expected_rows):
     from types import SimpleNamespace
 
-    from phlo_iceberg import catalog
+    from phlo_iceberg import resource as catalog
 
     table = SimpleNamespace(
         current_snapshot=lambda: SimpleNamespace(
@@ -1533,7 +1533,7 @@ def test_catalog_freshness_uses_selected_ref_and_lossless_snapshot_identity(monk
     from datetime import UTC, datetime
     from types import SimpleNamespace
 
-    from phlo_iceberg import catalog
+    from phlo_iceberg import resource as catalog
 
     calls = []
     tables = {

@@ -34,6 +34,7 @@ FAMILY_DEFAULT_CAPABILITIES: dict[str, str] = {
     "catalog": "nessie",
     "catalog_scanner": "nessie",
     "query_engine": "trino",
+    "table_store": "iceberg",
 }
 
 

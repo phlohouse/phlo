@@ -1,0 +1,39 @@
+# Receives Trino's query-completed events and keeps them as JSON lines under
+# .phlo/audit/trino. Opt-in: phlo adds it beside trino only when phlo.yaml has a
+# trino.audit_log block (see phlo_trino.audit). Nothing else uses it.
+name: trino-audit
+description: Query audit log sink for Trino and the read-only preview Trino
+category: core
+default: false
+companion_of:
+  - trino
+enabled_by: trino.audit_log
+
+image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+
+compose:
+  restart: unless-stopped
+  command: ["python", "-u", "/etc/trino-audit/sink.py"]
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 128m
+  environment:
+    PYTHONDONTWRITEBYTECODE: "1"
+  volumes:
+    - ./trino-audit:/etc/trino-audit:ro
+    - ./audit/trino:/data
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 5s
+
+files:
+  - source: audit/sink.py
+    dest: trino-audit/sink.py
+  - source: audit/settings.json
+    dest: trino-audit/settings.json
