@@ -119,6 +119,7 @@ Phlo plugins are Python classes discovered through entry points. Base classes ar
 | `get_table_stores` | `() -> Iterable[TableStoreSpec]` | Return table stores. |
 | `get_catalogs` | `() -> Iterable[CatalogSpec]` | Return catalogs. |
 | `get_query_engines` | `() -> Iterable[QueryEngineSpec]` | Return query engines. |
+| `get_read_only_queries` | `() -> Iterable[ReadOnlyQuerySpec]` | Return read-only query paths, named like the query engine they serve. |
 
 The class also defines provider accessors for maintenance executors, object stores, quality backends, metadata catalogs, lineage sinks, governance backends, authentication providers, publish targets, alert sinks, API backends, secret backends, schema migrators, data migration sources, observability backends, and security advisor checks. Their names are `get_maintenance_executors`, `get_object_stores`, `get_quality_backends`, `get_maintenance_read_models`, `get_metadata_catalogs`, `get_lineage_sinks`, `get_governance_backends`, `get_authorization_policy_backends`, `get_authentication_providers`, `get_publish_targets`, `get_alert_sinks`, `get_api_backends`, `get_secret_backends`, `get_schema_migrators`, `get_data_migration_sources`, `get_observability_backends`, and `get_security_advisor_checks`.
 

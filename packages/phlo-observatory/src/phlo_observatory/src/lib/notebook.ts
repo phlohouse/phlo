@@ -42,7 +42,7 @@ export function newCell(
       kind,
       source: 'SELECT 1',
       name: freeName(cells, 'query'),
-      engine: 'trino',
+      engine: 'lakehouse',
     }
   if (kind === 'python')
     return { id: newCellId(), kind, source: '', name: null, engine: null }
@@ -63,15 +63,18 @@ export function starterCells(): Array<NotebookCell> {
       kind: 'sql',
       source: 'SELECT 1 AS answer',
       name: 'query_1',
-      engine: 'trino',
+      engine: 'lakehouse',
     },
   ]
 }
 
-export function cellLabel(cell: NotebookCell) {
+/** `engine` is the lakehouse query engine's display name, when one is installed. */
+export function cellLabel(cell: NotebookCell, engine?: string | null) {
   if (cell.kind === 'python') return 'Python'
   if (cell.kind === 'sql')
-    return cell.engine === 'duckdb' ? 'SQL · DuckDB' : 'SQL · Trino'
+    return cell.engine === 'duckdb'
+      ? 'SQL · DuckDB'
+      : `SQL · ${engine ?? 'lakehouse'}`
   return 'Text'
 }
 
@@ -110,7 +113,7 @@ export function staleCells(
   return stale
 }
 
-/** Lakehouse tables a Trino cell reads, from its FROM and JOIN clauses. */
+/** Lakehouse tables a lakehouse SQL cell reads, from its FROM and JOIN clauses. */
 export function sqlReads(source: string): Array<string> {
   const text = source
     .replace(/--[^\n]*/g, ' ')

@@ -195,7 +195,7 @@ Keep this selection in your generated project's environment configuration for
 later rebuilds. Setting `PHLO_API_EXTRAS` on an already-built container does not
 install providers. Development source mounts also use this explicit selection.
 The `dagster` extra is required in the API to launch reviewed CSV loads, not
-only in the Dagster worker. Add `lineage` only when the API needs that provider.
+only in the Dagster worker. Add `lineage` only when the API needs that provider. Add `clickhouse` when ClickHouse is your query engine, so notebook SQL cells have its read-only path.
 
 Install `phlo-dlt` in the Dagster code-location and run images too. The unlocked
 Dagster image installs it through `phlo[defaults]`. For a lock-aware project,

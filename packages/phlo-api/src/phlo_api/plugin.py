@@ -8,8 +8,11 @@ Registers the phlo-api service through the phlo.plugins service plugin factory.
 
 from __future__ import annotations
 
-from phlo.plugins import service_plugin_class
+from collections.abc import Iterable
 
+from phlo.capabilities.specs import ReadOnlyQuerySpec, ResourceSpec
+from phlo.plugins import PluginMetadata, service_plugin_class
+from phlo.plugins.base.providers import ResourceProviderPlugin
 
 PhloApiServicePlugin = service_plugin_class(
     "PhloApiServicePlugin",
@@ -30,3 +33,23 @@ PhloNotebookKernelsServicePlugin = service_plugin_class(
     tags=["api", "notebooks"],
     service_definition_file="notebook-kernels.yaml",
 )
+
+
+class PhloApiReadOnlyQueryProvider(ResourceProviderPlugin):
+    """Offers the API's preview-coordinator read-only path for the Trino query engine."""
+
+    @property
+    def metadata(self) -> PluginMetadata:
+        return PluginMetadata(
+            name="phlo-api",
+            version="0.1.0",
+            description="Read-only query paths served by the Phlo API",
+        )
+
+    def get_resources(self) -> Iterable[ResourceSpec]:
+        return []
+
+    def get_read_only_queries(self) -> list[ReadOnlyQuerySpec]:
+        from phlo_api.trino_read_only import TrinoReadOnlyQuery
+
+        return [ReadOnlyQuerySpec(name="trino", provider=TrinoReadOnlyQuery())]

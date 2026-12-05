@@ -2614,6 +2614,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'notebook-host'", specifier = ">=3.9" },
     { name = "pandas", marker = "extra == 'notebook-host'", specifier = ">=2.2" },
     { name = "phlo", editable = "../../../" },
+    { name = "phlo-clickhouse", marker = "extra == 'clickhouse'", editable = "../../../packages/phlo-clickhouse" },
     { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
@@ -2631,7 +2632,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["dagster", "dev", "dlt", "iceberg", "lineage", "notebooks", "notebook-host", "transform", "trino"]
+provides-extras = ["clickhouse", "dagster", "dev", "dlt", "iceberg", "lineage", "notebooks", "notebook-host", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"

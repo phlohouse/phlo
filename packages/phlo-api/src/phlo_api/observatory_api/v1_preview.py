@@ -7,17 +7,22 @@ import base64
 import json
 import re
 import ssl
-from dataclasses import dataclass
-from pathlib import Path
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
 import httpx
-
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets
+
 from phlo_api.settings import get_deployment_settings, get_process_settings
 
 _MAX_ROWS = 100
@@ -26,37 +31,21 @@ _MAX_TRINO_PAGE_BYTES = 8_388_608
 _ADMISSION = asyncio.Semaphore(2)
 
 
-@dataclass(frozen=True)
-class PreviewBudget:
-    """Row, size and time limits for one read-only query.
-
-    The default is the interactive preview budget. Notebook cells use a larger,
-    operator-set budget because their rows feed analysis rather than a screen.
-    """
-
-    rows: int = _MAX_ROWS
-    response_bytes: int = _MAX_RESPONSE_BYTES
-    page_bytes: int = _MAX_TRINO_PAGE_BYTES
-    seconds: float = 22
-    admission_wait: float = 0.25
-
+# The limits are the shared read-only query budget; the default is the interactive preview.
+PreviewBudget = ReadOnlyQueryBudget
 
 PREVIEW_BUDGET = PreviewBudget()
 
 
-class PreviewUnavailable(RuntimeError):
+class PreviewUnavailable(ReadOnlyQueryUnavailable):
     """Preview is not configured or Trino did not provide bounded evidence."""
 
 
-class PreviewQueryRejected(PreviewUnavailable):
+class PreviewQueryRejected(ReadOnlyQueryRejected, PreviewUnavailable):
     """Trino rejected SQL; the message excludes raw SQL and engine details."""
 
-    def __init__(self, message: str, *, error_name: str | None = None) -> None:
-        super().__init__(message)
-        self.error_name = error_name
 
-
-class PreviewLimitExceeded(RuntimeError):
+class PreviewLimitExceeded(ReadOnlyQueryLimitExceeded):
     """The preview exceeded its response or execution budget."""
 
 
@@ -400,7 +389,7 @@ def _preview_auth_headers(catalog: str) -> dict[str, str]:
         raise PreviewUnavailable("Preview catalog has no environment-scoped server identity.")
     env, user = identity
     password = _preview_password(env)
-    credentials = f"{user}:{password}".encode("utf-8")
+    credentials = f"{user}:{password}".encode()
     return {
         "X-Trino-User": user,
         "Authorization": f"Basic {base64.b64encode(credentials).decode('ascii')}",

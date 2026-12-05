@@ -1,6 +1,7 @@
 /** Covers notebook cell naming, staleness, outline and the tables Trino cells read. */
 import { describe, expect, it } from 'vitest'
 import {
+  cellLabel,
   describeCron,
   freeName,
   mentions,
@@ -37,9 +38,18 @@ describe('notebook cells', () => {
     expect(added).toMatchObject({
       kind: 'sql',
       name: 'query_2',
-      engine: 'trino',
+      engine: 'lakehouse',
     })
     expect(newCell(cells, 'python').name).toBeNull()
+  })
+
+  it('labels SQL cells with the query engine they run on', () => {
+    const sql = cell('a', 'sql', 'SELECT 1', 'query_1')
+    expect(cellLabel(sql, 'ClickHouse')).toBe('SQL · ClickHouse')
+    expect(cellLabel(sql)).toBe('SQL · lakehouse')
+    expect(cellLabel({ ...sql, engine: 'duckdb' }, 'ClickHouse')).toBe(
+      'SQL · DuckDB',
+    )
   })
 
   it('matches names as whole identifiers only', () => {

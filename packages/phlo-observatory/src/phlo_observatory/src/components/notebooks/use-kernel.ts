@@ -14,7 +14,7 @@ export type KernelPhase =
 
 export type CellWork = {
   cellId: string
-  kind: 'python' | 'duckdb' | 'trino'
+  kind: 'python' | 'duckdb' | 'sql'
   source: string
   name: string | null
 }

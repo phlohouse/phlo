@@ -366,6 +366,12 @@ dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
+[[workspace.dependencies.rules]]
+dependency = "phlo-clickhouse"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
 [prerelease]
 enabled = true
 

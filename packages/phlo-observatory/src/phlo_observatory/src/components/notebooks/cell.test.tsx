@@ -22,7 +22,7 @@ const trials: NotebookCell = {
   kind: 'sql',
   source: 'SELECT * FROM gold.trials',
   name: 'trials',
-  engine: 'trino',
+  engine: 'lakehouse',
 }
 const share: NotebookCell = {
   id: 'd',

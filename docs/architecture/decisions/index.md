@@ -88,3 +88,4 @@ follow once a decision is accepted.
 | [0080](0080-internal-tls.md) | ADR 0080: Opt-in TLS inside the generated stack | Accepted |
 | [0081](0081-opt-in-pii-pseudonymisation-at-ingest.md) | ADR 0081: Opt-in PII pseudonymisation at ingest | Accepted |
 | [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |
+| [0083](0083-read-only-query-per-engine.md) | ADR 0083: Notebook SQL runs on the selected query engine's read-only path | Accepted |

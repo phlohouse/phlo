@@ -28,6 +28,9 @@ version = "0.19.0"
 email = "team@phlo.dev"
 name = "Phlo Team"
 
+[project.entry-points."phlo.plugins.resources"]
+phlo-api = "phlo_api.plugin:PhloApiReadOnlyQueryProvider"
+
 [project.entry-points."phlo.plugins.services"]
 phlo-api = "phlo_api.plugin:PhloApiServicePlugin"
 phlo-notebook-kernels = "phlo_api.plugin:PhloNotebookKernelsServicePlugin"
@@ -42,6 +45,7 @@ phlo-api = "phlo_api.upgrade_migrations:UPGRADE_MIGRATIONS"
 text = "MIT"
 
 [project.optional-dependencies]
+clickhouse = ["phlo-clickhouse>=0.16.2,<0.17"]
 dagster = ["phlo-dagster>=0.3.2"]
 dev = [
     "pytest>=7.0",

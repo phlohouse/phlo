@@ -139,6 +139,14 @@ from phlo.capabilities.maintenance import (
     load_maintenance_status,
     render_maintenance_prometheus,
 )
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
 from phlo.capabilities.registry import (
     CapabilityRegistry,
     clear_all_capabilities,
@@ -152,6 +160,7 @@ from phlo.capabilities.resolver import (
     list_capabilities,
     missing_required_capabilities,
     resolve_capability,
+    resolve_read_only_query,
 )
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -192,6 +201,7 @@ from phlo.capabilities.specs import (
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
+    ReadOnlyQuerySpec,
     RegulatedSurfaceSpec,
     ResourceSpec,
     RunGroupResult,
@@ -326,6 +336,13 @@ __all__ = [
     "RefQueryCatalogManager",
     "QualityBackendSpec",
     "QueryEngineSpec",
+    "ReadOnlyQueryBudget",
+    "ReadOnlyQueryEngine",
+    "ReadOnlyQueryInvalid",
+    "ReadOnlyQueryLimitExceeded",
+    "ReadOnlyQueryRejected",
+    "ReadOnlyQuerySpec",
+    "ReadOnlyQueryUnavailable",
     "SlingConnectionSpec",
     "RegulatedSurfaceSpec",
     "RequestContext",
@@ -385,6 +402,7 @@ __all__ = [
     "render_maintenance_prometheus",
     "resolve_runtime_ref",
     "resolve_capability",
+    "resolve_read_only_query",
     "routing_from_context",
     "TelemetryRecorder",
     "validate_proposal_request",

@@ -1,0 +1,135 @@
+"""ClickHouse's read-only query path for Observatory notebooks.
+
+Statements run with the server's ``readonly=1`` and its row, byte and time
+limits, inside the one database ClickHouse serves. ClickHouse has no refs, so it
+holds a single environment's data: the project's default environment.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.config.project import get_default_environment
+from sqlglot import exp, parse
+from sqlglot.errors import ParseError
+
+from phlo_clickhouse.resource import ClickHouseResource
+from phlo_clickhouse.settings import get_settings
+
+_MAX_SQL_BYTES = 64 * 1024
+
+
+def _neutral_type(name: str) -> str:
+    """ClickHouse type name as the SQL name notebooks understand (date, timestamp, decimal)."""
+    lowered = name.strip().lower()
+    for wrapper in ("nullable(", "lowcardinality("):
+        if lowered.startswith(wrapper) and lowered.endswith(")"):
+            return _neutral_type(lowered[len(wrapper) : -1])
+    if lowered.startswith("date32") or lowered == "date":
+        return "date"
+    if lowered.startswith("datetime"):
+        return "timestamp"
+    return lowered
+
+
+class ClickHouseReadOnlyQuery:
+    """Validated, read-only, budgeted SQL on the ClickHouse serving database."""
+
+    sql_dialect = "clickhouse"
+    display_name = "ClickHouse"
+
+    def scope(self, env: str, ref: str) -> str:
+        default = get_default_environment()
+        if env != default:
+            raise ReadOnlyQueryUnavailable(
+                f"ClickHouse serves one environment, {default!r}; {env!r} has no ClickHouse data."
+            )
+        return get_settings().clickhouse_db
+
+    def validate(self, sql: str, scope: str) -> str:
+        if not sql.strip() or len(sql.encode("utf-8")) > _MAX_SQL_BYTES:
+            raise ReadOnlyQueryInvalid("Query must be non-empty and at most 64 KiB.")
+        try:
+            statements = [s for s in parse(sql, read="clickhouse") if s is not None]
+        except ParseError as exc:
+            raise ReadOnlyQueryInvalid("SQL could not be parsed.") from exc
+        if len(statements) != 1 or not isinstance(statements[0], exp.Query):
+            raise ReadOnlyQueryInvalid("Only one read-only SQL query is allowed.")
+        statement = statements[0]
+        if any(
+            isinstance(node, (exp.DDL, exp.DML, exp.Command, exp.Into)) for node in statement.walk()
+        ):
+            raise ReadOnlyQueryInvalid(
+                "SQL mutations are not allowed, including inside query expressions."
+            )
+        for table in statement.find_all(exp.Table):
+            alias = table.args.get("alias")
+            # A call such as file('x') can parse as a table with a column-alias list.
+            if not isinstance(table.this, exp.Identifier) or (alias and alias.args.get("columns")):
+                raise ReadOnlyQueryInvalid("Table functions are not allowed.")
+            database = table.db
+            if database and database != scope:
+                raise ReadOnlyQueryInvalid(
+                    f"Query references database {database!r}, outside this environment. "
+                    f"Leave the database out, or use {scope!r}."
+                )
+        return statement.sql(dialect="clickhouse")
+
+    async def run(
+        self,
+        sql: str,
+        *,
+        scope: str,
+        limit: int,
+        budget: ReadOnlyQueryBudget,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> dict[str, Any]:
+        if not 1 <= limit <= budget.rows:
+            raise ValueError("Query limit is outside the supported range.")
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(self._run, sql, scope, limit, budget), timeout=budget.seconds
+            )
+        except TimeoutError as exc:
+            raise ReadOnlyQueryLimitExceeded(
+                "The query exceeded its execution time budget."
+            ) from exc
+
+    def _run(self, sql: str, scope: str, limit: int, budget: ReadOnlyQueryBudget) -> dict[str, Any]:
+        client = ClickHouseResource(database=scope).get_client()
+        try:
+            result = client.query(
+                sql,
+                settings={
+                    "readonly": 1,
+                    "max_execution_time": max(1, int(budget.seconds)),
+                    "max_result_bytes": budget.response_bytes,
+                    "result_overflow_mode": "throw",
+                },
+            )
+        except ReadOnlyQueryRejected:
+            raise
+        except Exception as exc:  # the driver raises its own error types
+            raise ReadOnlyQueryRejected(
+                "ClickHouse rejected the query.", error_name=type(exc).__name__
+            ) from exc
+        finally:
+            client.close()
+        names = list(result.column_names)
+        return {
+            "columns": [
+                {"name": name, "type": _neutral_type(getattr(dtype, "name", None) or str(dtype))}
+                for name, dtype in zip(names, result.column_types, strict=True)
+            ],
+            "rows": [dict(zip(names, row, strict=True)) for row in result.result_rows[:limit]],
+            "has_more": len(result.result_rows) > limit,
+        }

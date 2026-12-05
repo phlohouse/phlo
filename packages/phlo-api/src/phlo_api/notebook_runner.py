@@ -1,7 +1,7 @@
 """Run notebook cells, whole notebooks headlessly, and notebooks on their cron schedules.
 
 ``run_cell`` is shared by Observatory's interactive runs and headless runs, so
-a scheduled run does exactly what pressing Run all does: Trino SQL goes through
+a scheduled run does exactly what pressing Run all does: SQL on the lakehouse goes through
 the validated read-only query path and is bound into the kernel, DuckDB SQL and
 Python run inside the kernel.
 
@@ -38,7 +38,7 @@ from phlo_api.notebook_kernels import (
 logger = logging.getLogger(__name__)
 
 # (env, sql, cancelled) -> {"columns": [...], "rows": [...], "has_more": bool}
-TrinoRows = Callable[[str, str, Callable[[], bool]], Awaitable[dict[str, Any]]]
+SqlRows = Callable[[str, str, Callable[[], bool]], Awaitable[dict[str, Any]]]
 
 _CATCH_UP = timedelta(hours=1)
 SCHEDULE_ACTOR = "notebook-schedule:"
@@ -46,7 +46,7 @@ SCHEDULE_ACTOR = "notebook-schedule:"
 
 @dataclass(frozen=True)
 class CellWork:
-    kind: str  # "python" | "duckdb" | "trino"
+    kind: str  # "python" | "duckdb" | "sql" (the selected query engine)
     source: str
     name: str | None
 
@@ -55,7 +55,7 @@ def cell_work(cell: files.NotebookCell) -> CellWork | None:
     if cell.kind == "markdown" or not cell.source.strip():
         return None
     if cell.kind == "sql":
-        return CellWork("duckdb" if cell.engine == "duckdb" else "trino", cell.source, cell.name)
+        return CellWork("duckdb" if cell.engine == "duckdb" else "sql", cell.source, cell.name)
     return CellWork("python", cell.source, cell.name)
 
 
@@ -65,7 +65,7 @@ async def run_cell(
     work: CellWork,
     *,
     env: str,
-    trino: TrinoRows,
+    query: SqlRows,
     timeout: float,
     progress: Callable[[ExecutionResult], None] | None = None,
 ) -> ExecutionResult:
@@ -83,7 +83,7 @@ async def run_cell(
     started = time.monotonic()
     try:
         rows = await asyncio.wait_for(
-            trino(env, work.source, lambda: registry.cancelled(record)), timeout
+            query(env, work.source, lambda: registry.cancelled(record)), timeout
         )
     except TimeoutError:
         return ExecutionResult("timeout", None, int((time.monotonic() - started) * 1000), [])
@@ -113,7 +113,7 @@ async def run_notebook(
     env: str,
     actor: str,
     trigger: str,
-    trino: TrinoRows,
+    query: SqlRows,
     timeout: float,
     output_days: int,
     allow_packages: bool,
@@ -144,7 +144,7 @@ async def run_notebook(
             allow_packages=allow_packages,
         )
         record = await _wait_ready(registry, record)
-        await _run_cells(registry, record, document, run, env=env, trino=trino, timeout=timeout)
+        await _run_cells(registry, record, document, run, env=env, query=query, timeout=timeout)
         run["status"] = "failed" if any(c["status"] != "ok" for c in run["cells"]) else "ok"
         _keep_outputs(project, path, run, actor, output_days)
     except Exception as exc:  # reason: every failure ends the run with a reason
@@ -179,7 +179,7 @@ async def _run_cells(
     run: dict[str, Any],
     *,
     env: str,
-    trino: TrinoRows,
+    query: SqlRows,
     timeout: float,
 ) -> None:
     with registry.busy(record):
@@ -189,7 +189,7 @@ async def _run_cells(
                 continue
             try:
                 result = await run_cell(
-                    registry, record, work, env=env, trino=trino, timeout=timeout
+                    registry, record, work, env=env, query=query, timeout=timeout
                 )
             except Exception as exc:  # reason: a failing cell is recorded, not raised
                 result = _failed(str(exc), type(exc).__name__)
@@ -253,7 +253,7 @@ class NotebookScheduler:
         registry: KernelRegistry,
         *,
         project: Callable[[], Path],
-        trino: TrinoRows,
+        query: SqlRows,
         timeout: float,
         output_days: int,
         allow_packages: bool,
@@ -263,7 +263,7 @@ class NotebookScheduler:
     ) -> None:
         self._registry = registry
         self._project = project
-        self._trino = trino
+        self._query = query
         self._timeout = timeout
         self._output_days = output_days
         self._allow_packages = allow_packages
@@ -346,7 +346,7 @@ class NotebookScheduler:
                 env=schedule.env,
                 actor=schedule.owner,
                 trigger="schedule",
-                trino=self._trino,
+                query=self._query,
                 timeout=self._timeout,
                 output_days=self._output_days,
                 allow_packages=self._allow_packages,

@@ -101,13 +101,13 @@ def _notebook_scheduler() -> Any:
         return None
     from phlo_api.api.operation_controls import project_root
     from phlo_api.api.v1 import _targets
-    from phlo_api.api.v1_notebooks import _registry, trino_rows
+    from phlo_api.api.v1_notebooks import _registry, sql_rows
     from phlo_api.notebook_runner import NotebookScheduler
 
     scheduler = NotebookScheduler(
         _registry(deployment),
         project=project_root,
-        trino=trino_rows(deployment),
+        query=sql_rows(deployment),
         timeout=float(deployment.notebook_cell_timeout),
         output_days=deployment.notebook_output_days,
         allow_packages=deployment.notebook_packages,
