@@ -32,6 +32,7 @@ from phlo.contracts import Consumer, SLA, normalize_consumers, serialize_consume
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
+from phlo.retention import RetentionPolicy, normalize_retention, retention_metadata
 
 from phlo_sling.registry import SLING_INGESTION_SUPPORT, ReplicationConfig, SlingReplication
 from phlo_sling.settings import get_settings
@@ -236,6 +237,7 @@ def _register_sling_asset(
     freshness_hours: tuple[int, int] | None,
     extra_metadata: dict[str, Any] | None = None,
     extra_tags: dict[str, str] | None = None,
+    retention: RetentionPolicy | None = None,
 ) -> AssetSpec:
     """Create an AssetSpec from the replication config and register it.
 
@@ -277,6 +279,7 @@ def _register_sling_asset(
             "owner": owner,
             "consumers": serialize_consumers(normalized_consumers),
             "sla": serialize_sla(sla),
+            **retention_metadata(retention, [repl_config.full_table_name]),
         },
         partitions=PartitionSpec(kind="daily"),
         resources=set(),
@@ -318,6 +321,7 @@ def phlo_sling_replication(
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
     on_schema_change: str | None = None,
+    retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, str] | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
@@ -329,6 +333,11 @@ def phlo_sling_replication(
     load: Sling runs ``full-refresh`` into staging (honouring ``select``, ``where``
     and the function's overrides) and Phlo commits by merging on ``primary_key``
     (appending without one, replacing the table for ``mode="full-refresh"``).
+
+    ``retention`` is the opt-in data retention policy, for example
+    ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``. Rows older than
+    ``keep`` are deleted from the landed table by the scheduled retention job or
+    ``phlo retention run``; omitted, nothing is ever deleted.
 
     The decorated function receives a ``RuntimeContext`` and may return a
     dict of Sling overrides such as a dynamically resolved ``src_stream`` or
@@ -350,6 +359,7 @@ def phlo_sling_replication(
                 return {"where": f"updated_at >= '{context.partition_key}'"}
 
     """
+    retention_policy = normalize_retention(retention)
     repl_config = _build_replication_config(
         stream_name=stream_name,
         table_name=table_name,
@@ -380,6 +390,7 @@ def phlo_sling_replication(
             repl_config=repl_config,
             source_func=func,
             override_resolver=resolve_overrides,
+            retention=retention_policy,
             description=func.__doc__,
             owner=owner,
             consumers=consumers,
@@ -477,6 +488,7 @@ def phlo_sling_assets(
                 freshness_hours=freshness_hours,
                 extra_metadata=replication.metadata,
                 extra_tags=replication.tags,
+                retention=normalize_retention(replication.retention),
             )
 
         return func

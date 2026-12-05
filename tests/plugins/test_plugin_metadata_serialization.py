@@ -37,4 +37,6 @@ def test_plugin_metadata_to_dict_includes_support() -> None:
         "supports_alerts": False,
         "supports_permissions": False,
         "supports_attributes": False,
+        "supports_row_delete": False,
+        "supports_snapshot_expiry": False,
     }

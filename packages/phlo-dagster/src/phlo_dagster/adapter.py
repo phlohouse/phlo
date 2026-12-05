@@ -325,6 +325,20 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         """Return the service container used for orchestrator-scoped CLI execution."""
         return "dagster"
 
+    def load_user_workflows(self) -> None:
+        """Import the project's workflow modules so their decorators register specs."""
+        from importlib import import_module
+        from pathlib import Path
+
+        from phlo_dagster.settings import get_settings
+
+        # Resolved by name: framework.discovery imports this adapter through
+        # framework.assembly, so a static import would close an import cycle.
+        discovery = import_module("phlo_dagster.framework.discovery")
+        discovery.discover_user_workflows(
+            Path(get_settings().workflows_path), clear_registries=True
+        )
+
     @property
     def metadata(self) -> PluginMetadata:
         """Return plugin metadata used by capability discovery."""
