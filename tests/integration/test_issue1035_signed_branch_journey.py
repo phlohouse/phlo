@@ -138,7 +138,7 @@ def real_branch_services(monkeypatch, tmp_path):
             yield SimpleNamespace(url=url, root=tmp_path, store=PostgresSettingsStore())
             reset_catalog_cache()
             iceberg_settings.cache_clear()
-            operation_controls._postgres_controls.cache_clear()
+            operation_controls._shared_controls.cache_clear()
 
 
 @pytest.fixture
