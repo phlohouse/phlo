@@ -101,11 +101,22 @@ def run_local(dry_run: bool, output_json: bool) -> int:
         message = "No retention is configured, so nothing is deleted."
         click.echo(json_envelope(data={"tables": [], "rows": 0}) if output_json else message)
         return 0
+    from phlo.retention.policy import snapshot_floor_warning
+
+    warnings = [
+        f"{item.table}: {warning}"
+        for item in policies
+        if (warning := snapshot_floor_warning(item.policy.snapshots))
+    ]
     report = run_retention(policies, dry_run=dry_run).to_dict()
     failed = any(table["status"] == "error" for table in report["tables"])
     if output_json:
-        click.echo(json_envelope(data=report, status="error" if failed else "success"))
+        click.echo(
+            json_envelope(data=report, warnings=warnings, status="error" if failed else "success")
+        )
     else:
+        for warning in warnings:
+            click.echo(f"Warning: {warning}", err=True)
         click.echo(_render(report))
     return 1 if failed else 0
 

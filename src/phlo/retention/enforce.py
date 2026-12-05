@@ -217,7 +217,8 @@ def run_retention(
                     enforcer,
                     outcome,
                     item.table,
-                    int(item.policy.snapshots.total_seconds() // 3600),
+                    # Whole hours, rounded up so expiry never removes more than asked.
+                    max(1, -(-int(item.policy.snapshots.total_seconds()) // 3600)),
                     dry_run,
                 )
         except LookupError as exc:
