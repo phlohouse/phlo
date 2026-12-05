@@ -24,10 +24,10 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         state.loaded += 1
 
     monkeypatch.setattr(
-        "phlo.orchestrators.get_active_orchestrator",
+        "phlo.orchestrators.selection.get_active_orchestrator",
         lambda: SimpleNamespace(load_user_workflows=load),
     )
-    monkeypatch.setattr("phlo.retention.collect_policies", lambda: state.policies)
+    monkeypatch.setattr("phlo.retention.collect.collect_policies", lambda: state.policies)
 
     def run(policies: list[TablePolicy], *, dry_run: bool) -> RetentionReport:
         state.runs.append(dry_run)
@@ -46,7 +46,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
             ],
         )
 
-    monkeypatch.setattr("phlo.retention.run_retention", run)
+    monkeypatch.setattr("phlo.retention.enforce.run_retention", run)
     monkeypatch.setattr(
         cli_retention, "_run_in_service", lambda *a: state.service_calls.append(a) or None
     )
@@ -89,7 +89,7 @@ def test_failed_table_exits_nonzero(
 ) -> None:
     fakes.policies = [_policy()]
     monkeypatch.setattr(
-        "phlo.retention.run_retention",
+        "phlo.retention.enforce.run_retention",
         lambda policies, *, dry_run: RetentionReport(
             dry_run=dry_run,
             outcomes=[TableOutcome("raw.events", "ts", "x", "error", detail="boom")],

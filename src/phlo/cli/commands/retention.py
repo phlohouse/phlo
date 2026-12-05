@@ -58,7 +58,7 @@ def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd
     from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.orchestrators import get_active_orchestrator
+    from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.plugins.compose.secret_env import with_secret_env
 
     try:
@@ -90,8 +90,9 @@ def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
 def run_local(dry_run: bool, output_json: bool) -> int:
     """Run retention in this process and print the report; return the exit status."""
     from phlo.application.discovery import discover_capabilities
-    from phlo.orchestrators import get_active_orchestrator
-    from phlo.retention import collect_policies, run_retention
+    from phlo.orchestrators.selection import get_active_orchestrator
+    from phlo.retention.collect import collect_policies
+    from phlo.retention.enforce import run_retention
 
     discover_capabilities()
     get_active_orchestrator().load_user_workflows()
