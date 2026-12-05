@@ -14,9 +14,11 @@ skipped, because that stack holds no data for them.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from importlib.metadata import entry_points
+from pathlib import Path
+from typing import Any
 
 ENTRY_POINT_GROUP = "phlo.upgrade_migrations"
 
@@ -107,3 +109,49 @@ def discover_adoptions(
                 raise ValueError(f"duplicate data adoption id: {adoption.id}")
             adoptions[adoption.id] = adoption
     return tuple(adoptions[key] for key in sorted(adoptions))
+
+
+RELOAD_ENTRY_POINT_GROUP = "phlo.upgrade_reloads"
+
+
+@dataclass(frozen=True, slots=True)
+class DataReload:
+    """How a provider moves its service's data across a major version.
+
+    A service whose manifest says ``upgrade.major_change: reload-from-backup``
+    cannot read the old data directory with the new image. ``reload`` is called
+    with the project root, the id of the upgrade's backup and a progress
+    callback, while the stack is stopped. It starts the service on an empty
+    data directory, loads the backup into it, stops it again and returns
+    evidence for the journal. ``restore_options`` are passed to the backup
+    restore when a rollback must put the service's data back onto a fresh
+    directory of the previous version.
+    """
+
+    service: str
+    reload: Callable[[Path, str, Callable[[str], None]], dict[str, Any]]
+    restore_options: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.service or not callable(self.reload):
+            raise ValueError("a data reload needs a service and a reload function")
+
+
+def discover_reloads(
+    loaded: Iterable[object] | None = None,
+) -> dict[str, DataReload]:
+    """Return the registered data reloads by service, refusing malformed or duplicate ones."""
+    if loaded is None:
+        loaded = [entry.load() for entry in entry_points(group=RELOAD_ENTRY_POINT_GROUP)]
+    reloads: dict[str, DataReload] = {}
+    for item in loaded:
+        for reload in item if isinstance(item, (list, tuple)) else (item,):
+            if not isinstance(reload, DataReload):
+                raise TypeError(
+                    f"{RELOAD_ENTRY_POINT_GROUP} entry points must provide DataReload objects, "
+                    f"got {type(reload).__name__}"
+                )
+            if reload.service in reloads:
+                raise ValueError(f"duplicate data reload for service: {reload.service}")
+            reloads[reload.service] = reload
+    return reloads

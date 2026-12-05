@@ -114,10 +114,10 @@ def _print_plan(plan: Any) -> None:
         click.echo("Images:")
         for name, (before, after) in images.items():
             click.echo(f"  {name}: {before} -> {after}")
-    if plan.postgres:
+    for service, change in plan.major_changes.items():
         click.echo(
-            f"PostgreSQL {plan.postgres['from']} -> {plan.postgres['to']}: apply reloads every "
-            "database from its backup into a new data directory and keeps the old one as a "
+            f"{service} {change['from']} -> {change['to']}: apply reloads its data from the "
+            "backup into a new data directory and keeps the old one as a "
             "volume named <volume>-before-<backup id>"
         )
     if plan.config:

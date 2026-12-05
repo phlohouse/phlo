@@ -10186,13 +10186,14 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Internal: `phlo upgrade` moves PostgreSQL's data to a new major version itself.",
+          "help": "Internal: `phlo upgrade` moves services' data to a new major version itself.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "postgres_major_by_upgrade",
+          "name": "major_by_upgrade",
           "nargs": 1,
           "options": [
+            "--major-by-upgrade",
             "--postgres-major-by-upgrade"
           ],
           "required": false,

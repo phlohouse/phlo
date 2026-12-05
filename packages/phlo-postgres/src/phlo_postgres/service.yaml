@@ -4,6 +4,7 @@ upgrade:
   retain_storage: true
   image_change: same-major
   label: PostgreSQL
+  major_change: reload-from-backup
 category: core
 default: true
 
