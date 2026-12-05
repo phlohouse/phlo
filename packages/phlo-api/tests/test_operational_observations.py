@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from phlo.plugins import observatory_settings as storage
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
+from phlo_nessie import event_source as nessie_events
 from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api import settings, observatory_services
@@ -609,12 +610,12 @@ def test_runtime_observations_are_bound_and_failed_replicas_stay_visible(monkeyp
         "discover",
         lambda self: {"unused": object(), "disabled": SimpleNamespace(disabled=True)},
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
-    async def locations():
+    async def locations(provider=None):
         return {"prod-location"}
 
-    monkeypatch.setattr(v1, "_locations", locations)
+    monkeypatch.setattr(v1, "_source_locations", locations)
     bound = EnvironmentTarget(
         dagster_location="prod-location", nessie_ref="main", compose_project="prod-stack"
     )
@@ -657,12 +658,12 @@ def test_environment_health_urls_probe_only_bound_enabled_services(monkeypatch):
             "disabled": SimpleNamespace(disabled=True),
         },
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
-    async def locations():
+    async def locations(provider=None):
         return {"prod-location"}
 
-    monkeypatch.setattr(v1, "_locations", locations)
+    monkeypatch.setattr(v1, "_source_locations", locations)
     target = EnvironmentTarget(
         dagster_location="prod-location",
         nessie_ref="main",
@@ -739,9 +740,9 @@ def test_probe_deadline_marks_unobserved_services_unavailable(monkeypatch):
         "discover",
         lambda self: {"fast": object(), "slow": object()},
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
-    async def locations():
+    async def locations(provider=None):
         return {"prod-location"}
 
     async def probe(name, url):
@@ -756,7 +757,7 @@ def test_probe_deadline_marks_unobserved_services_unavailable(monkeypatch):
             reason="health_probe_ok",
         )
 
-    monkeypatch.setattr(v1, "_locations", locations)
+    monkeypatch.setattr(v1, "_source_locations", locations)
     monkeypatch.setattr(v1, "_service_health_probe", probe)
     result = {
         item.id: item

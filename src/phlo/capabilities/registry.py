@@ -31,6 +31,7 @@ from phlo.capabilities.specs import (
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
     DatasetStateStoreSpec,
+    EventSourceSpec,
     EvidenceProfileContributionSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
@@ -266,6 +267,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         name="ui_contribution",
         spec_type=UiContributionSpec,
         key=lambda spec: spec.name,
+    ),
+    "event_source": CapabilityFamilyDefinition(
+        name="event_source",
+        spec_type=EventSourceSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_event_sources",
     ),
     "settings_store": CapabilityFamilyDefinition(
         name="settings_store",
