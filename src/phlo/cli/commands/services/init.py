@@ -18,6 +18,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from phlo.application.access_policies import check_access_policies
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.planner import ServiceSelectionPlan, build_service_selection_plan
 from phlo.cli.commands.services.utils import (
@@ -470,6 +471,7 @@ def init_cmd(
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
+        check_access_policies(existing_config)
         service_files = prepare_service_files(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )
