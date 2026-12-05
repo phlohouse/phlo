@@ -11,6 +11,10 @@ depends_on:
   - loki
   - postgres
 
+# With the sign-in gateway in the stack, Grafana is published through it
+# and only after sign-in.
+sign_in: [3000]
+
 compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/run.sh"]

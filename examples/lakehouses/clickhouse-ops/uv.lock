@@ -2632,6 +2632,7 @@ defaults = [
     { name = "phlo-iceberg" },
     { name = "phlo-minio" },
     { name = "phlo-nessie" },
+    { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
     { name = "phlo-observe-plugin" },
     { name = "phlo-pandera" },
@@ -2666,6 +2667,7 @@ requires-dist = [
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-nessie", marker = "extra == 'core-services'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'defaults'", editable = "../../../packages/phlo-nessie" },
+    { name = "phlo-oauth2-proxy", marker = "extra == 'defaults'", editable = "../../../packages/phlo-oauth2-proxy" },
     { name = "phlo-observatory", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-observe-plugin", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'observe'", editable = "../../../packages/phlo-observe-plugin" },
@@ -3051,6 +3053,22 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
 provides-extras = ["dev", "iceberg-cli", "observatory", "trino"]
+
+[[package]]
+name = "phlo-oauth2-proxy"
+version = "0.18.0"
+source = { editable = "../../../packages/phlo-oauth2-proxy" }
+dependencies = [
+    { name = "phlo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "../../../" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-observatory"

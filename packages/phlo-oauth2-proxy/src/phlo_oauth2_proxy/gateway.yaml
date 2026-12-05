@@ -1,0 +1,32 @@
+name: gateway
+description: Sign-in gateway that publishes the stack's web UIs and the Phlo API
+category: auth
+default: false
+
+image: traefik:v3.7.9@sha256:652929a140a32d7cafafb13c6cdfab5376cfeff800f51397b87b524501ed02a8
+
+depends_on:
+  - oauth2-proxy
+
+# phlo services init adds one entrypoint and one published port for each web
+# UI port that a service declares under `sign_in`, and removes that port from
+# the service itself. Every route then passes oauth2-proxy first. The routes
+# come from a generated file, so the gateway needs no access to Docker.
+compose:
+  restart: unless-stopped
+  user: "65532:65532"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  labels:
+    phlo.metrics.enabled: "false"
+  command:
+    - "--providers.file.filename=/etc/phlo-gateway/routes.yaml"
+    - "--ping=true"
+    - "--log.level=WARN"
+    - "--accesslog=false"
+  healthcheck:
+    test: ["CMD", "traefik", "healthcheck", "--ping"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 5s

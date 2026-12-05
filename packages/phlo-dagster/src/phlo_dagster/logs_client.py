@@ -15,6 +15,7 @@ import requests as http_requests
 
 from phlo.config.env import load_project_env
 from phlo.config.network import resolve_host
+from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
 from phlo_dagster.settings import get_settings
@@ -60,7 +61,12 @@ def _get_logs(filters: dict) -> list[dict]:
         )
 
         try:
-            response = http_requests.post(dagster_url, json={"query": query}, timeout=5)
+            response = http_requests.post(
+                dagster_url,
+                json={"query": query},
+                headers=gateway_auth_headers(dagster_url),
+                timeout=5,
+            )
             response.raise_for_status()
             result = response.json()
 

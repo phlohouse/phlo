@@ -91,3 +91,4 @@ follow once a decision is accepted.
 | [0083](0083-opt-in-data-retention.md) | ADR 0083: Opt-in data retention enforced through a declared table-store capability | Accepted |
 | [0084](0084-access-policies-column-masks-and-row-filters.md) | ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability | Accepted |
 | [0085](0085-upgrade-rules-live-in-the-plugins.md) | ADR 0085: Upgrade rules for PostgreSQL major versions and Trino row counts live in their plugins | Accepted |
+| [0086](0086-opt-in-sign-in-for-web-uis.md) | ADR 0086: Opt-in sign-in for every web UI, with a local identity provider for development | Accepted |

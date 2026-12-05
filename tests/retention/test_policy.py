@@ -69,10 +69,17 @@ def test_policy_with_snapshots() -> None:
         ({"column": "ts"}, "keep"),
         ({"column": "ts; drop", "keep": "30d"}, "column"),
         ({"column": "ts", "keep": "30d", "extra": 1}, "unknown"),
-        ({"column": "ts", "keep": "30d", "snapshots": "1d"}, "at least"),
         ("event_ts", "mapping"),
     ],
 )
 def test_invalid_policies_fail_at_declaration(value: object, message: str) -> None:
     with pytest.raises(PhloConfigError, match=message):
         normalize_retention(value)  # type: ignore[arg-type] # reason: deliberately malformed policy
+
+
+def test_snapshots_below_the_recommended_floor_is_kept_with_a_warning(caplog) -> None:
+    # An explicit choice is the user's to make: warn, never refuse.
+    policy = normalize_retention({"column": "ts", "keep": "30d", "snapshots": "1d"})
+    assert policy is not None
+    assert policy.snapshots == timedelta(days=1)
+    assert "retention_snapshots_below_recommended_floor" in caplog.text

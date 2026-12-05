@@ -214,6 +214,8 @@ import json,sys,yaml
 from pathlib import Path
 root=Path.cwd(); issuer,viewer,env,ca,private_ref=sys.argv[1:]
 path=root/'phlo.yaml'; document=yaml.safe_load(path.read_text())
+# This journey signs in through its own identity provider, not the local one.
+document['services'].setdefault('dex',{})['enabled']=False
 document['authentication']={'provider':'jwt','jwt':{'enabled':True,'issuer':issuer,
     'audience':'phlo-acceptance','jwks_url':issuer+'/protocol/openid-connect/certs','ca_file':'/acceptance-ca/ca.pem'}}
 workspace=yaml.safe_load((root/'.phlo/dagster/workspace.yaml').read_text())
@@ -350,7 +352,8 @@ def run(config: golden.RunConfig, binding: dict, artifacts: Path, proxy_image: s
             golden.service_url(config, "dagster", 3000, "/graphql"),
             "{repositoriesOrError {... on RepositoryConnection {nodes {location {name}}}}}",
             {},
-            "",
+            # The sign-in gateway publishes Dagster; the local account passes it.
+            observatory.local_access_token() or "",
         )
         if private_ref not in {
             item["location"]["name"]
