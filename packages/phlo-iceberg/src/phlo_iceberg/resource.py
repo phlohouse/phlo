@@ -1990,14 +1990,22 @@ class IcebergResource:
     ) -> dict[str, object]:
         """Submit threshold expiry and report its deliberately non-atomic evidence."""
         before = _retention_state_evidence(plan)
+        retention_hours = int(plan["retention_hours"])
+        # The plan already passed the floor check, so a window under the safe
+        # floor here was allowed explicitly. Only then is the flag passed, so
+        # executors written before it existed keep working.
+        below_floor = (
+            {"allow_below_safe_floor": True} if retention_hours < SAFE_MIN_RETENTION_HOURS else {}
+        )
         try:
             provider_result = executor.for_ref(ref).expire_snapshots_table(
                 table_name=table_name,
                 ref=ref,
                 expected_revision=expected_snapshot_id,
-                retention_hours=int(plan["retention_hours"]),
+                retention_hours=retention_hours,
                 retain_last=int(plan["retain_last"]),
                 operation_id=operation_id,
+                **below_floor,
             )
         except MaintenancePreconditionError as exc:
             return self._retention_blocked(
@@ -2158,13 +2166,33 @@ class IcebergResource:
         max_affected_bytes: int | None = None,
         operation_id: str | None = None,
         executor: MaintenanceExecutor | None = None,
+        allow_below_safe_floor: bool = False,
     ) -> dict[str, object]:
-        """Plan or execute guarded provider-neutral snapshot expiry."""
+        """Plan or execute guarded provider-neutral snapshot expiry.
+
+        ``allow_below_safe_floor`` is for a window the user chose explicitly
+        (a ``retention`` policy): it is honoured with a warning instead of
+        being refused at the safe floor.
+        """
         branch = override_ref or self.ref
         if not dry_run:
             _require_direct_write(branch)
         _validate_compaction_table_name(table_name)
         effective_minimum = max(minimum_retention_hours, SAFE_MIN_RETENTION_HOURS)
+        # An explicit retention window lowers only the safe floor, never a
+        # stricter minimum the caller asked for.
+        if (
+            allow_below_safe_floor
+            and minimum_retention_hours <= SAFE_MIN_RETENTION_HOURS
+            and retention_hours < SAFE_MIN_RETENTION_HOURS
+        ):
+            logger.warning(
+                "iceberg_snapshot_expiry_below_safe_floor",
+                table_name=table_name,
+                retention_hours=retention_hours,
+                minimum_safe_retention_hours=SAFE_MIN_RETENTION_HOURS,
+            )
+            effective_minimum = 1
         if retention_hours < effective_minimum or retain_last < 1:
             plan: dict[str, object] = {
                 "operation": "expire_snapshots",

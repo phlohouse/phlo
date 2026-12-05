@@ -15,11 +15,15 @@ from datetime import timedelta
 from typing import Any
 
 from phlo.exceptions import PhloConfigError
+from phlo.logging_context import get_logger
+
+logger = get_logger(__name__)
 
 RETENTION_METADATA_KEY = "phlo/retention"
 POLICY_KEYS = frozenset({"column", "keep", "snapshots"})
-# Destructive history expiry never goes below this window; the table-store
-# provider refuses a shorter one (see phlo.capabilities.maintenance).
+# The recommended floor for destructive history expiry (see
+# phlo.capabilities.maintenance). A shorter window the user asks for explicitly
+# is honoured with a warning, not refused.
 MIN_SNAPSHOT_WINDOW = timedelta(hours=168)
 
 _DURATION = re.compile(r"^(\d+)\s*([smhdw])$")
@@ -77,13 +81,25 @@ class RetentionPolicy:
         return out
 
 
+def snapshot_floor_warning(snapshots: timedelta | None) -> str | None:
+    """Return the warning for a ``snapshots`` window under the recommended floor, else None."""
+    if snapshots is None or snapshots >= MIN_SNAPSHOT_WINDOW:
+        return None
+    return (
+        f"retention snapshots {format_duration(snapshots)} is shorter than the recommended "
+        f"{format_duration(MIN_SNAPSHOT_WINDOW)}: table history, and with it time travel and "
+        "recovery of deleted rows, is expired sooner"
+    )
+
+
 def normalize_retention(
     value: Mapping[str, Any] | RetentionPolicy | None,
 ) -> RetentionPolicy | None:
     """Validate a ``retention`` argument; ``None`` (the default) means no retention.
 
     Raises: PhloConfigError for an unknown key, a missing ``column`` or ``keep``,
-    a malformed duration, or a ``snapshots`` window under the safe floor.
+    or a malformed duration. A ``snapshots`` window under the recommended floor
+    is the user's choice: it is kept and logged as a warning.
     """
     if value is None:
         return None
@@ -111,12 +127,13 @@ def normalize_retention(
     snapshots = None
     if value.get("snapshots") is not None:
         snapshots = parse_duration(value["snapshots"], field="snapshots")
-        if snapshots < MIN_SNAPSHOT_WINDOW:
-            raise PhloConfigError(
-                message=(
-                    f"retention snapshots must be at least {format_duration(MIN_SNAPSHOT_WINDOW)} "
-                    f"(the safe floor for destructive history expiry), got {value['snapshots']!r}"
-                )
+        warning = snapshot_floor_warning(snapshots)
+        if warning:
+            logger.warning(
+                "retention_snapshots_below_recommended_floor",
+                snapshots=format_duration(snapshots),
+                recommended=format_duration(MIN_SNAPSHOT_WINDOW),
+                message=warning,
             )
     return RetentionPolicy(column=column, keep=keep, snapshots=snapshots)
 
