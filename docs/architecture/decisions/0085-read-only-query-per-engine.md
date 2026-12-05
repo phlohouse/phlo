@@ -1,4 +1,4 @@
-# ADR 0083: Notebook SQL runs on the selected query engine's read-only path
+# ADR 0085: Notebook SQL runs on the selected query engine's read-only path
 
 ## Status
 
