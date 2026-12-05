@@ -15,8 +15,7 @@ Functions:
     _is_transient_trino_error: Check if an exception indicates transient error.
 
 Example:
-    >>> from phlo_trino import telemetry as trino_telemetry
-from phlo_trino.resource import TrinoResource
+    >>> from phlo_trino.resource import TrinoResource
     >>> trino = TrinoResource()
     >>> results = trino.execute("SELECT * FROM iceberg.my_schema.my_table")
     >>> trino.wait_ready(timeout=30.0)
