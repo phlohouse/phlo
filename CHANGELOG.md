@@ -6,6 +6,10 @@
 
 ### Changed
 - phlo: `phlo services upgrade` reads each service's `upgrade` declaration (`retain_storage`, `image_change`, `label`, `instructions`) instead of hard-coding MinIO, PostgreSQL and Nessie rules. Those services declare the same rules as before; RustFS now keeps its objects across upgrades like MinIO, and any third-party service can declare its own
+- phlo: service manifests declare roles (`provides` / `requires`, ADR 0082). MinIO and RustFS provide `object_store`; Trino, Nessie, Polaris, Dagster and Airbyte require it and read its endpoint and credentials instead of naming MinIO. `phlo services remove minio` and `phlo services add --service rustfs` now move the lake to RustFS. The default stack is unchanged apart from `depends_on` order, and Trino catalogs read `s3.endpoint=${ENV:S3_ENDPOINT}`
+
+### Fixed
+- phlo: `phlo services init --force` keeps the project's `services.enabled` / `services.disabled` lists instead of bringing removed default services back
 - phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
 
 ### Added

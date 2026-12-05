@@ -21,6 +21,7 @@ from phlo.plugins.discovery._service_definition import ServiceDefinition, servic
 from phlo.plugins.discovery._service_dependency_resolution import resolve_service_dependencies
 from phlo.plugins.discovery._service_loading import resolve_plugin_source_path
 from phlo.plugins.discovery.registry import get_global_registry
+from phlo.plugins.discovery.service_roles import RoleBinder
 
 
 def _is_service_yaml(filename: str) -> bool:
@@ -161,13 +162,17 @@ class ServiceManifestResolver:
         *,
         available_services: list[ServiceDefinition] | None = None,
         excluded: Collection[str] = (),
+        bind_roles: bool = True,
         project_config: Mapping[str, Any] | None = None,
     ) -> list[ServiceDefinition]:
         """Expand requested definitions, preferring them over available definitions.
 
         Include dependencies and eligible setup companions in dependency order.
         Companions named in ``excluded`` (services the project disabled) are
-        left out. A companion with ``enabled_by`` joins only when that
+        left out. With ``bind_roles`` each required role is bound to its
+        provider (see :mod:`phlo.plugins.discovery.service_roles`); pass False
+        for definitions whose dependencies were already bound when rendered.
+        A companion with ``enabled_by`` joins only when that
         ``phlo.yaml`` key is set in ``project_config``; without a config the
         gate is not applied.
         """
@@ -176,11 +181,19 @@ class ServiceManifestResolver:
         }
 
         selected: dict[str, ServiceDefinition] = {}
+        roles = RoleBinder(
+            [service_by_name[service.name] for service in services],
+            service_by_name.values(),
+            excluded=excluded,
+        )
 
         def include(service: ServiceDefinition) -> None:
-            """Recursively include a service and everything it depends on."""
+            """Recursively include a service, the providers of the roles it
+            requires, and everything it depends on."""
             if service.name in selected:
                 return
+            if bind_roles:
+                service = roles.bind(service)
             selected[service.name] = service
             for dependency_name in service.depends_on:
                 dependency = service_by_name.get(dependency_name)
@@ -207,7 +220,8 @@ class ServiceManifestResolver:
             and all(name in selected for name in serves(service))
         ]
         for companion in bootstrap_companions:
-            selected.setdefault(companion.name, companion)
+            if companion.name not in selected:
+                selected[companion.name] = roles.bind(companion) if bind_roles else companion
 
         return resolve_service_dependencies(list(selected.values()))
 

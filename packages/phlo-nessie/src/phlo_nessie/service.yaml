@@ -11,9 +11,11 @@ default: true
 
 image: ghcr.io/projectnessie/nessie:0.108.3@sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a
 
+requires:
+  - object_store
+
 depends_on:
   - postgres
-  - minio
 
 compose:
   restart: unless-stopped
@@ -32,11 +34,11 @@ compose:
     QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:-phlo}
     nessie.catalog.default-warehouse: warehouse
     nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-s3://lake/warehouse}
-    nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-http://minio:9000/}
+    nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
     nessie.catalog.service.s3.default-options.path-style-access: "true"
     nessie.catalog.service.s3.default-options.region: us-east-1
     nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
-    nessie.catalog.secrets.access-key.name: ${MINIO_ROOT_USER:-minio}
+    nessie.catalog.secrets.access-key.name: "{{object_store.access_key}}"
     # OIDC Authentication (Quarkus)
     QUARKUS_OIDC_ENABLED: ${NESSIE_OIDC_ENABLED:-false}
     QUARKUS_OIDC_AUTH_SERVER_URL: ${NESSIE_OIDC_SERVER_URL:-}
@@ -69,7 +71,7 @@ secret_env:
   user: "10000:10001"
   variables:
     QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-    nessie.catalog.secrets.access-key.secret: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
+    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key}}"
     QUARKUS_OIDC_CREDENTIALS_SECRET: ${NESSIE_OIDC_CLIENT_SECRET:-}
 
 env_vars:
@@ -80,7 +82,7 @@ env_vars:
     default: public
     description: PostgreSQL schema containing the Nessie tables; use the existing schema when upgrading
   ICEBERG_S3_ENDPOINT:
-    default: http://minio:9000/
+    default: "{{object_store.endpoint}}/"
     description: S3 endpoint advertised by the Nessie Iceberg REST catalog
   ICEBERG_WAREHOUSE_PATH:
     default: s3://lake/warehouse
@@ -135,10 +137,10 @@ tls:
       QUARKUS_HTTP_SSL_CERTIFICATE_FILES: /etc/phlo/tls/server.crt
       QUARKUS_HTTP_SSL_CERTIFICATE_KEY_FILES: /etc/phlo/tls/server.key
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=${NESSIE_JDBC_SCHEMA:-public}&sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca.crt
-      nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-https://minio:9000/}
+      nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.tls_endpoint}}/}
       JAVA_OPTS_APPEND: -Djavax.net.ssl.trustStore=/etc/phlo/tls/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit
     healthcheck:
       test: ["CMD", "curl", "-f", "--cacert", "/etc/phlo/tls/ca.crt", "https://localhost:19120/api/v1/config"]
   env_vars:
     ICEBERG_S3_ENDPOINT:
-      default: https://minio:9000/
+      default: "{{object_store.tls_endpoint}}/"

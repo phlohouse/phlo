@@ -2085,3 +2085,48 @@ def test_services_init_guard_ignores_macos_folder_metadata(tmp_path) -> None:
     (tmp_path / ".phlo" / "logs").mkdir(parents=True)
 
     _require_project_folder(tmp_path / "phlo.yaml")
+
+
+def test_services_init_force_keeps_the_projects_enabled_and_disabled_services(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """Regression: re-init dropped `services.enabled/disabled`, so a removed
+    default (MinIO swapped for RustFS) came back."""
+    minio = _service("minio", default=True)
+    rustfs = _service("rustfs")
+    fake_discovery = FakeDiscovery(
+        {minio.name: minio, rustfs.name: rustfs}, default_names=(minio.name,)
+    )
+
+    class FakeComposer:
+        def __init__(self, _discovery, host_identity=None):
+            pass
+
+        def generate_compose(self, services, output_dir, **_kwargs):
+            return yaml.safe_dump({"services": {s.name: {} for s in services}})
+
+        def generate_env(self, _services, env_overrides=None):
+            return ""
+
+        def generate_env_local(self, _services, env_overrides=None, existing_values=None):
+            return ""
+
+        def generate_gitignore(self, _services):
+            return ""
+
+        def copy_service_files(self, _services, _output_dir):
+            return []
+
+    (tmp_path / "phlo.yaml").write_text(
+        "name: swap\nservices:\n  enabled: [rustfs]\n  disabled: [minio]\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    from phlo.cli.commands.services import init as init_module
+
+    monkeypatch.setattr(init_module, "ServiceDiscovery", lambda: fake_discovery)
+    monkeypatch.setattr(init_module, "ComposeGenerator", FakeComposer)
+
+    result = CliRunner().invoke(init_module.init_cmd, ["--force", "--no-dev"])
+    assert result.exit_code == 0, result.output
+    compose = yaml.safe_load((tmp_path / ".phlo" / "docker-compose.yml").read_text())
+    assert set(compose["services"]) == {"rustfs"}
