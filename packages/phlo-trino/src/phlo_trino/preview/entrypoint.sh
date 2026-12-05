@@ -44,6 +44,23 @@ sed -e '/^http-server.https.keystore.key=/d' \
 sed -e 's/"phlo_api_preview_(prod|staging)"/"phlo_api_preview_.*"/' \
     "$templates/resource-groups.json" >"$config/preview/resource-groups.json"
 cp "$source_dir/access-control.json" "$config/preview/access-control.json"
+# Column masks and row filters from phlo.yaml access_policies, when set, are added
+# as the rules' "tables" so no Query page identity can read what they hide. The
+# image has no JSON tool, so append to phlo-api's pretty-printed object.
+if [ -f "$templates/table-rules.json" ]; then
+    rules="$config/preview/access-control.json"
+    if grep -q '"tables"' "$rules"; then
+        echo "trino-preview: the preview rules already have table rules; cannot add access_policies." >&2
+        exit 1
+    fi
+    {
+        head -n -1 "$rules"
+        printf '  ,"tables": '
+        cat "$templates/table-rules.json"
+        printf '}\n'
+    } >"$rules.new"
+    mv "$rules.new" "$rules"
+fi
 cp "$source_dir/password.db" "$config/secrets/preview-password.db"
 cp "$source_dir/server.pem" "$config/secrets/server.pem"
 cp "$source_dir/ca.pem" "$config/secrets/ca.pem"

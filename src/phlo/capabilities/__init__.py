@@ -162,6 +162,7 @@ from phlo.capabilities.runtime import (
     routing_from_context,
 )
 from phlo.capabilities.specs import (
+    AccessPolicyEnforcerSpec,
     AlertSinkSpec,
     ApiBackendSpec,
     AssetCheckSpec,
@@ -266,6 +267,7 @@ __all__ = [
     "AuthenticationProviderSpec",
     "BackendReadinessSpec",
     "SecurityAdvisorSpec",
+    "AccessPolicyEnforcerSpec",
     "EvidenceProfileContributionSpec",
     "CheckSeverity",
     "is_blocking_severity",

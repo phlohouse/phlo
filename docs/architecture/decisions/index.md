@@ -89,3 +89,4 @@ follow once a decision is accepted.
 | [0081](0081-opt-in-pii-pseudonymisation-at-ingest.md) | ADR 0081: Opt-in PII pseudonymisation at ingest | Accepted |
 | [0082](0082-declared-capabilities-not-engine-names.md) | ADR 0082: Components declare capabilities; shared code never checks engine or service names | Accepted |
 | [0083](0083-opt-in-data-retention.md) | ADR 0083: Opt-in data retention enforced through a declared table-store capability | Accepted |
+| [0084](0084-access-policies-column-masks-and-row-filters.md) | ADR 0084: Engine-agnostic column masks and row filters, enforced by a query-engine capability | Accepted |
