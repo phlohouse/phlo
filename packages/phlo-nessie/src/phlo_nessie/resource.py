@@ -22,8 +22,10 @@ Classes:
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import requests
 from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -31,6 +33,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from phlo.capabilities.interfaces import IndependentReviewRequired
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
+from phlo.wap_identity import canonical_endpoint
 from phlo_nessie.settings import get_settings
 
 logger = get_logger(__name__)
@@ -85,6 +88,36 @@ class NessieResource:
             base_url=self.base_url,
             explicit_base_url=base_url is not None,
         )
+
+    def wap_backend_identity(self) -> dict[str, str]:
+        """Expose the catalog route for WAP binding, without credentials."""
+        return {"endpoint": self.base_url}
+
+    def wap_writer_identity(self, endpoint: str, resolve: Callable[[str], Any]) -> dict[str, Any]:
+        """Bind the process writers that must route to this same Nessie."""
+        identity: dict[str, Any] = {}
+        store = resolve("table_store")
+        if store is not None:
+            declare = getattr(store.provider, "wap_backend_identity", None)
+            if not callable(declare):
+                raise ValueError("WAP Nessie cannot prove this table store's backend routing")
+            config = declare()
+            if canonical_endpoint(str(config["uri"])) != f"{endpoint}/iceberg/main":
+                raise ValueError("WAP Iceberg writer and catalog have different backend endpoints")
+            identity["table_store"] = {
+                key: config[key] for key in ("type", "warehouse", "s3.region")
+            }
+            identity["table_store"]["s3.endpoint"] = canonical_endpoint(str(config["s3.endpoint"]))
+        engine = resolve("query_engine")
+        if engine is not None:
+            route = getattr(engine.provider, "wap_catalog_route", None)
+            declare = getattr(engine.provider, "wap_backend_identity", None)
+            if not callable(route) or not callable(declare):
+                raise ValueError("WAP Nessie cannot prove this query engine's backend routing")
+            if canonical_endpoint(route("nessie")) != f"{endpoint}/api/v2":
+                raise ValueError("WAP query engine and catalog have different backend endpoints")
+            identity["query_engine"] = declare()
+        return identity
 
     def _url(self, path: str) -> str:
         """Build a fully qualified Nessie API URL."""
