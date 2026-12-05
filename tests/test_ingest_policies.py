@@ -1,0 +1,94 @@
+"""Shared ingestion policies decide from an engine's declared support."""
+
+import pyarrow as pa
+import pytest
+
+from phlo.capabilities import IngestionSupport
+from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies import (
+    REDACTED,
+    SchemaChangeError,
+    apply_arrow_policies,
+    apply_arrow_schema_change,
+    resolve_ingest_policies,
+)
+from phlo.plugins.base import IngestionProviderPlugin
+
+KEY = b"k" * 32
+
+
+def test_default_declaration_is_none():
+    assert IngestionSupport().policy_application == "none"
+    assert not IngestionSupport().can_apply_policies
+    assert IngestionSupport("staged").can_apply_policies
+    assert IngestionSupport("in_flight").can_apply_policies
+    assert IngestionProviderPlugin.ingestion_support.fget(object()) == IngestionSupport()
+
+
+def test_no_policy_is_accepted_whatever_the_declaration():
+    result = resolve_ingest_policies(provider="x", support=IngestionSupport("none"))
+    assert not result.active and result.schema_policy == "strict"
+
+
+@pytest.mark.parametrize("declared", ["in_flight", "staged"])
+def test_policies_accepted_when_declared(declared):
+    result = resolve_ingest_policies(
+        provider="x",
+        support=IngestionSupport(declared),
+        pii={"email": "hash"},
+        on_schema_change="freeze",
+    )
+    assert result.active and result.schema_policy == "strict"
+
+
+def test_refusal_is_built_from_the_declaration():
+    with pytest.raises(PhloConfigError) as raised:
+        resolve_ingest_policies(
+            provider="someengine",
+            support=IngestionSupport("none"),
+            pii={"email": "hash"},
+            on_schema_change="freeze",
+        )
+    text = str(raised.value)
+    assert "someengine declares ingestion policy application 'none'" in text
+    assert "pii and on_schema_change" in text
+
+
+def test_arrow_schema_change_modes():
+    known = pa.schema([("id", pa.int64()), ("city", pa.string())])
+    table = pa.table({"id": [1, 2], "city": ["a", "b"], "email": ["x", None]})
+    assert apply_arrow_schema_change(table, None, mode="freeze", table_name="t") is table
+    assert apply_arrow_schema_change(table, known, mode="evolve", table_name="t") is table
+    with pytest.raises(SchemaChangeError, match="email"):
+        apply_arrow_schema_change(table, known, mode="freeze", table_name="t")
+    assert apply_arrow_schema_change(
+        table, known, mode="discard_columns", table_name="t"
+    ).column_names == ["id", "city"]
+    rows = apply_arrow_schema_change(table, known, mode="discard_rows", table_name="t")
+    assert rows.to_pydict() == {"id": [2], "city": ["b"]}
+    retyped = pa.table({"id": ["1"], "city": ["a"]})
+    with pytest.raises(SchemaChangeError, match="changed type"):
+        apply_arrow_schema_change(retyped, known, mode="freeze", table_name="t")
+
+
+def test_pii_runs_before_the_schema_comparison():
+    policies = resolve_ingest_policies(
+        provider="x",
+        support=IngestionSupport("staged"),
+        pii={"phone": "drop", "city": "redact"},
+        on_schema_change="freeze",
+    )
+    known = pa.schema([("id", pa.int64()), ("city", pa.string())])
+    table = pa.table({"id": [1], "city": ["a"], "phone": ["1"]})
+    result = apply_arrow_policies(table, policies, known_schema=known, table_name="t", key=KEY)
+    assert result.to_pydict() == {"id": [1], "city": [REDACTED]}
+    with pytest.raises(PhloConfigError, match="PHLO_PII_HASH_KEY"):
+        apply_arrow_policies(
+            table,
+            resolve_ingest_policies(
+                provider="x", support=IngestionSupport("staged"), pii={"city": "hash"}
+            ),
+            known_schema=None,
+            table_name="t",
+            key=None,
+        )

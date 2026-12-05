@@ -102,6 +102,7 @@ from phlo_dlt.evidence import (
     staged_object_inventory,
     table_state,
 )
+from phlo_dlt.pii import apply_pii_policy, resolve_pii_key
 from phlo_dlt.schema_change import (
     apply_schema_change_policy,
     contract_violation,
@@ -714,6 +715,8 @@ class DltIngester(BaseIngester):
             emit_lifecycle_safely(emitter, "emit_start")
 
         try:
+            pii_policy = self.table_config.pii
+            pii_key = resolve_pii_key() if pii_policy else None
             dlt_source = self._create_source(partition_key, routing)
             source_identity = normalize_source_identity(
                 dlt_source, parameters.get("source_identity")
@@ -724,6 +727,12 @@ class DltIngester(BaseIngester):
                     emitter, attempt, event_context, source_identity, project_error
                 )
 
+            dlt_source = apply_pii_policy(
+                dlt_source,
+                policy=pii_policy,
+                key=pii_key,
+                name=self.table_config.table_name,
+            )
             mode = self.table_config.on_schema_change
             dlt_source = apply_schema_change_policy(
                 dlt_source,

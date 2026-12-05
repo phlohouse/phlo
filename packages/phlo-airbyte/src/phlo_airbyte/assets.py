@@ -10,17 +10,23 @@ store; Phlo never stores them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 
-from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
+from phlo.capabilities import AssetSpec, IngestionSupport, MaterializeResult, PartitionSpec, RunSpec
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
 
 from phlo_airbyte.client import AirbyteClient
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_airbyte_assets(), which tests and plugin reloads use to reset state.
+# Phlo triggers and observes an Airbyte sync but never mutates the connection, and
+# the destination connector writes straight to its target, so Phlo sees no rows
+# before they are queryable.
+AIRBYTE_INGESTION_SUPPORT = IngestionSupport(policy_application="none")
+
 _AIRBYTE_ASSETS: list[AssetSpec] = []
 
 
@@ -105,24 +111,24 @@ def phlo_airbyte_connection(
     cron: str | None = None,
     client_factory: Callable[[], AirbyteClient] | None = None,
     on_schema_change: str | None = None,
+    pii: Mapping[str, str] | None = None,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
 
-    ``on_schema_change`` exists only to reject the DLT ingestion policy loudly:
-    Airbyte owns schema handling in the connection. Raises: PhloConfigError when set.
+    ``pii`` and ``on_schema_change`` are shared ingestion policies. Airbyte declares
+    that Phlo never sees its rows (see ``AIRBYTE_INGESTION_SUPPORT``), so the shared
+    resolver refuses them from that declaration. Raises: PhloConfigError when set.
 
     ``connection_id`` must reference a connection that already exists in the
     Airbyte workspace; Phlo triggers and observes the sync but never mutates
     Airbyte configuration.
     """
-    if on_schema_change is not None:
-        raise PhloConfigError(
-            message=f"phlo-airbyte cannot enforce on_schema_change={on_schema_change!r}",
-            suggestions=[
-                "Remove on_schema_change; configure schema changes on the Airbyte connection",
-                "Use @phlo.ingest.dlt, which supports on_schema_change",
-            ],
-        )
+    resolve_ingest_policies(
+        provider="airbyte",
+        support=AIRBYTE_INGESTION_SUPPORT,
+        pii=pii,
+        on_schema_change=on_schema_change,
+    )
     _validate_connection_config(connection_id, tables)
     asset_name = name or connection_id[:8]
     asset_key = f"{group}.{asset_name}"
