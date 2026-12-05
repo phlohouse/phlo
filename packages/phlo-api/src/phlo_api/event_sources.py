@@ -1,0 +1,58 @@
+"""Read the environment event sources that installed plugins declare.
+
+The API never names an orchestrator or a catalog. It resolves every registered
+``event_source`` capability and uses the ones that implement the run or ref
+contracts in :mod:`phlo.capabilities.events`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from phlo.application.discovery import discover_capabilities
+from phlo.capabilities import RefHealthSource, RunEventSource, get_capability_registry
+
+
+_discovered = False
+
+
+@dataclass(frozen=True, slots=True)
+class DeclaredSource:
+    """One installed event source and the service id it reports on."""
+
+    name: str
+    service_id: str
+    provider: Any
+
+
+def declared_sources() -> list[DeclaredSource]:
+    """Return every installed event source, discovering plugins on first use."""
+    global _discovered
+    registry = get_capability_registry()
+    if not _discovered and not registry.list("event_source"):
+        discover_capabilities()
+        _discovered = True
+    return [
+        DeclaredSource(
+            name=spec.name,
+            service_id=str(spec.metadata.get("service_id") or spec.name),
+            provider=spec.provider,
+        )
+        for spec in registry.list("event_source")
+    ]
+
+
+def run_sources() -> list[DeclaredSource]:
+    """Sources that list runs."""
+    return [item for item in declared_sources() if isinstance(item.provider, RunEventSource)]
+
+
+def ref_sources() -> list[DeclaredSource]:
+    """Sources that report catalog ref health."""
+    return [item for item in declared_sources() if isinstance(item.provider, RefHealthSource)]
+
+
+def source_service_ids() -> set[str]:
+    """Service ids whose health gates the environment and the event feed."""
+    return {item.service_id for item in declared_sources()}

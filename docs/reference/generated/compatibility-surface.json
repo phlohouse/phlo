@@ -7994,7 +7994,7 @@
   "counts": {
     "cli_commands": 157,
     "entry_point_groups": 14,
-    "entry_points": 53,
+    "entry_points": 54,
     "hook_event_types": 11,
     "http_routes": 205,
     "python_api_names": 59
@@ -8043,6 +8043,7 @@
       "phlo-pandera: pandera = phlo_pandera.plugin:PanderaQualityProvider"
     ],
     "phlo.plugins.resources": [
+      "phlo-dagster: dagster-events = phlo_dagster.event_source:DagsterEventSourceProvider",
       "phlo-iceberg: iceberg = phlo_iceberg.plugin:IcebergResourceProvider",
       "phlo-minio: minio = phlo_minio.plugin:MinioResourceProvider",
       "phlo-nessie: nessie = phlo_nessie.resource_provider:NessieResourceProvider",

@@ -50,6 +50,7 @@ dev = [
 dlt = ["phlo-dlt>=0.18.0,<0.19"]
 iceberg = ["phlo-iceberg>=0.18.0,<0.19"]
 lineage = ["phlo-lineage>=0.1.0"]
+nessie = ["phlo-nessie>=0.18.0,<0.19"]
 # The API side of notebooks only: kernels run on the notebook kernel host image.
 notebooks = [
     "croniter>=2.0",

@@ -14,6 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
+from phlo.capabilities import EventSourceUnavailable
+from phlo_dagster import event_source as dagster_events
+from phlo_nessie import event_source as nessie_events
 from phlo_api.api import v1
 from phlo_api.api import v1_assets
 from phlo_api.api.v1_audit_proposals import AssetAuditProposalRequest, generate_check_file
@@ -68,7 +71,9 @@ def client(monkeypatch):
             }
         ),
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: "http://nessie:19120/api/v2")
+    monkeypatch.setattr(
+        nessie_events, "project_env_value", lambda name: "http://nessie:19120/api/v2"
+    )
     monkeypatch.setattr(
         v1.ServiceDiscovery, "discover", lambda self: {"trino": object(), "dagster": object()}
     )
@@ -143,7 +148,9 @@ def client(monkeypatch):
             }
         }
 
-    monkeypatch.setattr(v1, "graphql_request", graphql)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: graphql(None, query, variables)
+    )
     urls = []
 
     class HTTP:
@@ -161,7 +168,7 @@ def client(monkeypatch):
     async def backend():
         yield HTTP()
 
-    monkeypatch.setattr(v1, "backend_client", backend)
+    monkeypatch.setattr(nessie_events, "_http_client", backend)
     with TestClient(app) as test_client:
         yield test_client, calls, urls, monkeypatch, backend_provider
 
@@ -348,10 +355,12 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
     http, _, _, monkeypatch, _ = client
 
     async def down(*args, **kwargs):
-        raise httpx.ConnectError("offline")
+        raise EventSourceUnavailable("Dagster is unavailable.")
 
-    monkeypatch.setattr(v1, "graphql_request", down)
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: down(None, query, variables)
+    )
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
     response = http.get("/api/v1/environments")
     assert response.json() == {
         "default_environment": "prod",
@@ -376,7 +385,9 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
 
 def test_missing_staging_location_does_not_fall_back_to_prod(client):
     http, _, _, monkeypatch, _ = client
-    monkeypatch.setattr(v1, "_locations", lambda: asyncio.sleep(0, result={"production_jobs"}))
+    monkeypatch.setattr(
+        v1, "_source_locations", lambda provider: asyncio.sleep(0, result={"production_jobs"})
+    )
     response = http.get("/api/v1/environments")
     assert response.json()["items"] == [
         {"env": "prod", "status": "available"},
@@ -465,7 +476,11 @@ def test_run_location_validation_never_returns_an_empty_success(client):
             }
         }
 
-    monkeypatch.setattr(v1, "graphql_request", missing_origin)
+    monkeypatch.setattr(
+        dagster_events,
+        "_query",
+        lambda query, variables=None: missing_origin(None, query, variables),
+    )
     assert http.get("/api/v1/events?env=prod").status_code == 502
 
 
@@ -496,7 +511,9 @@ def test_recent_runs_require_ref_even_with_matching_location(client, monkeypatch
         assert "RunsFilter!" in query
         return {"data": {"runsOrError": {"__typename": "Runs", "results": rows}}}
 
-    monkeypatch.setattr(v1, "graphql_request", graphql)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: graphql(None, query, variables)
+    )
     assert asyncio.run(v1._runs("production_jobs", "main")) == {"main-ref": "STARTED"}
     rows[1]["tags"] = []
     monkeypatch.setattr(v1_assets, "_assets", lambda *args, **kwargs: asyncio.sleep(0, result=[]))
@@ -546,7 +563,9 @@ def test_overview_inventory_excludes_uncorrelated_legacy_history_before_validati
             }
         }
 
-    monkeypatch.setattr(v1, "graphql_request", graphql)
+    monkeypatch.setattr(
+        dagster_events, "_query", lambda query, variables=None: graphql(None, query, variables)
+    )
     assert asyncio.run(v1._runs("production_jobs", "main")) == {"selected": "STARTED"}
 
     async def empty_assets(*args, **kwargs):
@@ -594,7 +613,7 @@ def test_nessie_wrong_ref_is_not_healthy(client):
 
         yield HTTP()
 
-    monkeypatch.setattr(v1, "backend_client", wrong_ref)
+    monkeypatch.setattr(nessie_events, "_http_client", wrong_ref)
     response = http.get("/api/v1/services?env=staging")
     assert {item["id"]: item["status"] for item in response.json()["items"]}[
         "nessie"
@@ -3534,3 +3553,89 @@ def test_audit_proposal_is_audited_idempotent_and_reviewable_without_git_integra
     assert storage_failure.status_code == 503
     assert storage_failure.json()["error"]["message"] == "Audit proposal storage is unavailable."
     assert "storage backend details" not in storage_failure.text
+
+
+class _OtherOrchestrator:
+    """A run source that is neither Dagster nor backed by a catalog."""
+
+    async def locations(self):
+        return {"production_jobs"}
+
+    async def list_runs(self, limit):
+        return [
+            {
+                "runId": "o-run",
+                "status": "SUCCESS",
+                "tags": [{"key": "phlo/ref", "value": "main"}],
+                "repositoryOrigin": {"repositoryLocationName": "production_jobs"},
+            }
+        ]
+
+
+def _only_sources(monkeypatch, *declared):
+    from phlo_api import event_sources
+
+    monkeypatch.setattr(event_sources, "declared_sources", lambda: list(declared))
+
+
+def test_feed_follows_declared_sources_not_dagster_or_nessie(client):
+    """An orchestrator other than Dagster, and no catalog, still feeds the events."""
+    http, _, _, monkeypatch, _ = client
+    from phlo_api.event_sources import DeclaredSource
+
+    _only_sources(monkeypatch, DeclaredSource("other", "other-orchestrator", _OtherOrchestrator()))
+    services = http.get("/api/v1/services?env=prod").json()["items"]
+    statuses = {item["id"]: item["status"] for item in services}
+    assert statuses["other-orchestrator"] == "healthy"
+    # Service definitions are listed, but nothing probes Dagster or Nessie.
+    assert statuses.get("dagster", "unknown") == statuses.get("nessie", "unknown") == "unknown"
+    assert http.get("/api/v1/environments").json()["items"][0]["status"] == "available"
+    assert asyncio.run(v1._runs("production_jobs", "main")) == {"o-run": "SUCCESS"}
+
+
+def test_stack_without_event_sources_has_no_run_events_and_does_not_wait(client):
+    http, _, _, monkeypatch, _ = client
+    _only_sources(monkeypatch)
+    services = http.get("/api/v1/services?env=prod").json()["items"]
+    assert {item["id"]: item["status"] for item in services}.get("dagster", "unknown") == "unknown"
+    assert http.get("/api/v1/environments").json()["items"][0]["status"] == "available"
+    assert asyncio.run(v1._runs("production_jobs", "main")) == {}
+
+
+def test_declared_source_that_is_down_blocks_the_feed(client):
+    http, _, _, monkeypatch, _ = client
+    from phlo_api.event_sources import DeclaredSource
+
+    class Down(_OtherOrchestrator):
+        async def locations(self):
+            raise EventSourceUnavailable("offline")
+
+    _only_sources(monkeypatch, DeclaredSource("other", "other-orchestrator", Down()))
+    assert http.get("/api/v1/environments").json()["items"][0]["status"] == "unavailable"
+    assert http.get("/api/v1/events?env=prod").status_code == 503
+
+
+def test_each_run_source_is_judged_by_its_own_locations(client):
+    http, _, _, monkeypatch, _ = client
+    from phlo_api.event_sources import DeclaredSource
+
+    class Elsewhere(_OtherOrchestrator):
+        async def locations(self):
+            return {"somewhere_else"}
+
+    class Broken:
+        async def probe_ref(self, ref):
+            raise EventSourceUnavailable("offline")
+
+    _only_sources(
+        monkeypatch,
+        DeclaredSource("a", "orch-a", _OtherOrchestrator()),
+        DeclaredSource("b", "orch-b", Elsewhere()),
+        DeclaredSource("c", "catalog-c", Broken()),
+    )
+    statuses = {
+        item["id"]: item["status"] for item in http.get("/api/v1/services?env=prod").json()["items"]
+    }
+    assert statuses["orch-a"] == "healthy"
+    assert statuses["orch-b"] == "unhealthy"
+    assert statuses["catalog-c"] == "unavailable"
