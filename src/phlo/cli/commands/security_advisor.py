@@ -269,6 +269,23 @@ def _check_backup_remote(ctx: AdvisorContext) -> AdvisorCheck:
     return ok(check_id, f"Backups upload to backup.remote with {' and '.join(protections)}.")
 
 
+def _check_retention(ctx: AdvisorContext) -> AdvisorCheck:
+    from phlo.retention.static import retention_declared
+
+    check_id = "data.retention"
+    if retention_declared(ctx.project_root, ctx.project):
+        return ok(check_id, "Data retention is configured for at least one table.")
+    return finding(
+        check_id,
+        AdvisorState.INFO,
+        "No data retention is configured; every table keeps all of its rows and history "
+        "indefinitely.",
+        "Add `retention={'column': 'event_ts', 'keep': '400d'}` to an ingestion decorator, "
+        "or a `retention:` block (table: {column, keep}) to phlo.yaml; `phlo retention run "
+        "--dry-run` previews it.",
+    )
+
+
 def _check_access_policies(ctx: AdvisorContext) -> AdvisorCheck:
     from phlo.application.access_policies import check_access_policies
     from phlo.security.access_policy import CAPABILITY, KEY
@@ -425,6 +442,7 @@ CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
     _check_regulated_blocked_services,
     _check_internal_tls,
     _check_backup_remote,
+    _check_retention,
     _check_access_policies,
 )
 
