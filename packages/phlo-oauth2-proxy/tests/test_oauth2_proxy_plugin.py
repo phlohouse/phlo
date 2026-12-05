@@ -1,6 +1,7 @@
 """Tests for the oauth2-proxy service plugin.
 
-Pins the auth-category, proxy-profile service definition with a
+Pins the auth-category service definition (no profile, so the sign-in
+gateway and Traefik ingress can depend on it) with a
 digest-pinned upstream image and an oauth2 callback-only Traefik route; the
 distroless image must not claim an in-container health check.
 """
@@ -20,7 +21,10 @@ def test_oauth2_proxy_service_definition():
     assert defn["name"] == "oauth2-proxy"
     assert defn["category"] == "auth"
     assert defn["default"] is False
-    assert defn["profile"] == "proxy"
+    assert "profile" not in defn
+    environment = defn["compose"]["environment"]
+    # Scripts and the CLI send the identity provider's access token.
+    assert environment["OAUTH2_PROXY_SKIP_JWT_BEARER_TOKENS"] == "true"
 
 
 def test_oauth2_proxy_plugin_metadata():

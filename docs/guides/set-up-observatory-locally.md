@@ -1,13 +1,13 @@
 # Set up Observatory locally
 
-Create a loopback-only Observatory stack with one configured environment and
-the canonical development identity. Install the Phlo API, Observatory, and the
-service plugins for the generated stack in your project environment first.
+Create a loopback-only Observatory stack with one configured environment.
+Install the Phlo API, Observatory, and the service plugins for the generated
+stack in your project environment first (all of them are in `phlo[defaults]`).
 Run these commands from the project root, not from `.phlo`.
 
-This profile authenticates every request as `dev_user`. Use it only on a trusted
-development machine. Do not expose it through a reverse proxy, a tunnel, or a
-shared network. It is not a production login mechanism.
+Sign-in is your choice. By default there is none: every request acts as the
+local `dev_user`, with the rights listed in step 1. To put every web UI and the
+API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 
 ## Generate the development configuration
 
@@ -19,17 +19,18 @@ shared network. It is not a production login mechanism.
 
    In development, with `phlo-api` and `observatory` installed (both are in
    `phlo[defaults]`) and no authentication configured in `phlo.yaml`, this sets
-   up the local sign-in by itself. `phlo services init --observatory-dev` does
-   the same explicitly, including on a project whose stack was generated
-   without the API and UI, and `--no-observatory-dev` leaves authentication to
-   you. `phlo services upgrade` gives an older development stack the same
-   sign-in in its reviewed plan. The command enables `phlo-api` and `observatory`, binds host ports to loopback,
+   up the local Observatory by itself, without sign-in.
+   `phlo services init --observatory-dev` does the same explicitly, including
+   on a project whose stack was generated without the API and UI, and
+   `--no-observatory-dev` leaves authentication to you. `phlo services upgrade`
+   gives an older development stack the same setup in its reviewed plan. The command enables `phlo-api` and `observatory`, binds host ports to loopback,
    and writes the normal Compose and environment files without development source
    mounts. Use `--dev` separately only when developing Phlo itself. It also writes:
 
-   - `phlo.yaml` with static development authentication, required default
-     authorisation, and a single `sandbox` target if no environments exist.
-   - `.phlo/authorization/roles.yaml` with the `dev_user` role assignment.
+   - `phlo.yaml` with the `static` development provider (`dev_mode: true`),
+     required default authorisation, and a single `sandbox` target if no
+     environments exist.
+   - `.phlo/authorization/roles.yaml` assigning the `admin` role to `dev_user`.
    - `.phlo/authorization/policies.yaml` with discovery and environment-scoped
      reads, plus what a developer does on their own lakehouse: materialize and
      backfill assets, launch, cancel and retry runs, create and merge branches,
@@ -38,9 +39,12 @@ shared network. It is not a production login mechanism.
 
    Existing authentication, API authorisation, and policy files are not
    overwritten. Review an existing security configuration manually instead.
-   `--production` is incompatible with this profile. In a non-development `PHLO_ENVIRONMENT` the automatic sign-in is skipped, but an explicit `--observatory-dev` sets it up anyway with a warning and leaves `PHLO_ENVIRONMENT` as configured. `--publish-all-interfaces` is
-   allowed but warns: anyone who can reach the host on the network is signed in as
-   the local dev user.
+   With `--production`, pass `--no-auth` to set this up anyway. In a
+   non-development `PHLO_ENVIRONMENT` the automatic setup is skipped, but an
+   explicit `--observatory-dev` sets it up anyway with a warning and leaves
+   `PHLO_ENVIRONMENT` as configured. `--publish-all-interfaces` is allowed.
+   Either way init warns that anyone who can reach the ports is signed in as
+   `dev_user` with admin rights.
 
 2. Start the configured stack:
 
@@ -60,7 +64,9 @@ shared network. It is not a production login mechanism.
    Only after these checks pass does the command print `Open Observatory: ...`
    and write `.phlo/observatory-ready.json`. Receipt schema version `1` includes
    `state: ready`, an ISO UTC `observed_at`, `env`, `url`, `capabilities`,
-   `verification_method: development`, and `browser_login_verified: false`.
+   `verification_method` (`development`, or `local-sign-in` with `--auth`), and
+   `browser_login_verified: false`. With `--auth` the checks sign in as the
+   local account, as a browser would.
    The receipt records an observation, not a continuing health guarantee. Each
    startup invalidates the old receipt before preflight. The dashboard gate waits
    up to 180 seconds, with a 10-second timeout per HTTP request.
@@ -82,14 +88,12 @@ shared network. It is not a production login mechanism.
    `data.live_dependencies_verified: false`. It checks configuration only.
 
 4. Open the local Observatory address printed after the readiness gate.
-   The bundled default publishes port `3001` on loopback. The browser does not
-   need a fabricated token. The API's configured static provider resolves the
-   development identity, and the normal authorisation backend evaluates policy.
+   The bundled default publishes port `3001` on loopback, and the API `4000`.
 
    A backend outage must remain visible. Do not add a dummy environment to hide
    an unavailable target. Additional roles and mutation grants require an
-   explicit `phlo authz` setup. The generated identity has the environment-scoped
-   reads and actions listed in step 1.
+   explicit `phlo authz` setup. `dev_user` has the environment-scoped reads and
+   actions listed in step 1.
 
 ## Query page
 
@@ -165,7 +169,7 @@ nonempty provider selections in `PHLO_AUTHENTICATION_PROVIDER`, legacy
 Conflicts fail startup. Provider-specific process settings override the
 corresponding YAML provider fields. A shared API verifies identity before
 environment-scoped authorisation. Changing `?env=` never changes the verifier,
-enables development identity, or forwards credentials to another deployment.
+signs anyone in, or forwards credentials to another deployment.
 
 For cross-environment promotion, configure distinct source and target IDs:
 
@@ -338,3 +342,51 @@ The step replaces provider-owned environment constraints transactionally,
 validates existing rows, and preserves keys and identity strings. A lock timeout
 or invalid row aborts the transaction. Restore the backup if recovery requires
 reverting schema and data. Reverting code alone does not undo the migration.
+
+## Require sign-in
+
+```bash
+phlo services init --auth
+phlo services start
+```
+
+`--auth` puts every web UI and the API behind sign-in. A small identity
+provider, Dex, runs in the stack with one generated account, and a sign-in
+gateway publishes Observatory, the API, Dagster and the other web UIs on their
+usual loopback ports only after you sign in. The API verifies the same signed
+tokens it would get from your own identity provider. `phlo.yaml` gets `jwt`
+authentication and the `oauth2-proxy`, `dex` and `gateway` services, and the
+`admin` role goes to the generated account instead of `dev_user`. Use the local
+account on a trusted development machine only; for a shared deployment,
+configure your own identity provider as described in
+[Secure the stack](secure-the-stack.md).
+
+The browser goes to the local sign-in page first. Sign in as
+`admin@phlo.localhost` with the password in `PHLO_SIGN_IN_PASSWORD` in
+`.phlo/secrets/.env`:
+
+```bash
+grep PHLO_SIGN_IN_PASSWORD .phlo/secrets/.env
+```
+
+One sign-in covers every UI the gateway publishes on this machine: the API
+on `4000`, Dagster on `10006`, the MinIO console on `10002`, and pgweb,
+Grafana or Prometheus when you add them. The session lasts while you use it
+at least once a week (`PHLO_SIGN_IN_SESSION_IDLE`, default `168h`).
+
+Scripts send the identity provider's access token as
+`Authorization: Bearer <token>`. Without one, the gateway answers `401`; a
+browser is sent to the sign-in page instead. The `phlo` CLI signs in as the
+local account by itself when it talks to these ports, for example in
+`phlo status` and `phlo logs`.
+
+Set `PHLO_SIGN_IN_EMAIL` in the `env:` block of `phlo.yaml` to sign in with
+another address, and run `phlo services init --auth` again. Databases, the S3
+API, Trino and Nessie are for programs, not browsers: they stay on loopback
+with their own generated credentials and are not behind the gateway.
+
+To add sign-in to a stack set up without it, add `--auth` to both the plan and
+the apply of `phlo services upgrade`, or remove the `authentication` and `api`
+sections from `phlo.yaml`, delete `.phlo/authorization/`, and run
+`phlo services init --force --auth`. `phlo services upgrade` never adds or
+removes sign-in by itself.

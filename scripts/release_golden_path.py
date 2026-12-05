@@ -12,6 +12,7 @@ given; any failure triggers runtime diagnostics before cleanup.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import hmac
 import json
@@ -26,12 +27,14 @@ import tempfile
 import time
 import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import sleep as _sleep
+from typing import Any
 
 # The candidate-mode modules live beside this script; running as a script puts
 # this directory on sys.path already, but importlib-based test loads do not.
@@ -629,8 +632,30 @@ def verify_minio_storage(config: RunConfig) -> None:
     print("MinIO readiness and owned S3 write check passed")
 
 
+def gateway_listen_port(config: RunConfig, service: str, container_port: int) -> int | None:
+    """Return the sign-in gateway's port for ``service``'s web UI, if it publishes it.
+
+    With the gateway in the stack, a web UI's port is published by the gateway
+    instead of the service, on the entrypoint ``<service>-<port>``.
+    """
+    if not config.compose_file.exists():
+        return None
+    services = compose_config_json(config).get("services")
+    gateway = services.get("gateway") if isinstance(services, dict) else None
+    if not isinstance(gateway, dict):
+        return None
+    prefix = f"--entrypoints.{service}-{container_port}.address=:"
+    for item in gateway.get("command") or []:
+        if str(item).startswith(prefix):
+            return int(str(item)[len(prefix) :])
+    return None
+
+
 def service_url(config: RunConfig, service: str, container_port: int, path: str = "") -> str:
     """Resolve an owned Compose service's dynamically published host URL."""
+    listen = gateway_listen_port(config, service, container_port)
+    if listen is not None:
+        service, container_port = "gateway", listen
     result = run(
         compose_command(config, "port", service, str(container_port)),
         cwd=config.project_dir,
@@ -646,8 +671,91 @@ def service_url(config: RunConfig, service: str, container_port: int, path: str 
     return f"http://127.0.0.1:{port}{path}"
 
 
+#: The project whose local sign-in authenticates requests to its gateway, once its
+#: stack has one. The gateway publishes the API only after sign-in.
+SIGN_IN: dict[str, object] = {}
+
+
+def use_local_sign_in(config: RunConfig) -> None:
+    """Sign requests to the gateway in as the local account, if the stack has one."""
+    SIGN_IN.clear()
+    services = compose_config_json(config).get("services") or {}
+    gateway = services.get("gateway") if "dex" in services else None
+    if not isinstance(gateway, dict):
+        return
+    prefix = "--entrypoints."
+    listening = [
+        int(str(item).rsplit(":", 1)[1])
+        for item in gateway.get("command") or []
+        if str(item).startswith(prefix) and ".address=:" in str(item)
+    ]
+    SIGN_IN["config"] = config
+    SIGN_IN["origins"] = {
+        service_url(config, "gateway", listen).rstrip("/") for listen in listening
+    }
+
+
+def local_access_token() -> str | None:
+    """Return a fresh access token for the local account, or None without sign-in.
+
+    The password grant needs the generated password and client secret, read
+    from the project's private secrets file; neither is ever printed.
+    """
+    # The script also runs as __main__, whose RunConfig is a different class
+    # from the imported module's, so the stored config is not type-checked.
+    config: Any = SIGN_IN.get("config")
+    if config is None:
+        return None
+    cached = SIGN_IN.get("token")
+    if isinstance(cached, tuple) and cached[1] > time.monotonic():
+        return cached[0]
+    values: dict[str, str] = {}
+    for layer in project_env_paths(config.project_dir / ".phlo"):
+        if layer.is_file():
+            values.update(parse_env_values(layer))
+    issuer = service_url(config, "dex", 5556, "/dex")
+    body = urllib.parse.urlencode(
+        {
+            "grant_type": "password",
+            "username": values.get("PHLO_SIGN_IN_EMAIL") or "admin@phlo.localhost",
+            "password": values["PHLO_SIGN_IN_PASSWORD"],
+            "scope": "openid email profile",
+        }
+    ).encode()
+    client = (
+        f"{values.get('OAUTH2_PROXY_CLIENT_ID') or 'phlo'}:{values['OAUTH2_PROXY_CLIENT_SECRET']}"
+    )
+    req = urllib.request.Request(
+        issuer + "/token",
+        data=body,
+        headers={
+            "Authorization": "Basic " + base64.b64encode(client.encode()).decode(),
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response:
+            token = json.loads(response.read())["access_token"]
+    except (urllib.error.URLError, KeyError, ValueError) as exc:
+        raise CandidateError("Local sign-in did not issue an access token") from exc
+    # Tokens live an hour; sign in again well before that.
+    SIGN_IN["token"] = (token, time.monotonic() + 600)
+    return token
+
+
+def sign_in_token(url: str) -> str | None:
+    """Return the local account's access token for a URL the gateway publishes."""
+    origin = "/".join(url.split("/", 3)[:3])
+    return local_access_token() if origin in SIGN_IN.get("origins", ()) else None
+
+
 def graphql(url: str, query: str, variables: dict[str, object], token: str) -> dict[str, object]:
-    """Call the local Dagster GraphQL endpoint and reject GraphQL errors."""
+    """Call the local Dagster GraphQL endpoint and reject GraphQL errors.
+
+    Through the sign-in gateway the call carries the local account's token:
+    the gateway accepts only identity provider tokens.
+    """
+    token = sign_in_token(url) or token
     request = urllib.request.Request(
         url,
         data=json.dumps({"query": query, "variables": variables}).encode(),

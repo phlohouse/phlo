@@ -28,6 +28,11 @@ jobs:
         run: |
           python3 scripts/check_markdown_links.py
           python3 scripts/check_adr_index.py
+          python3 scripts/release_changes_transformer.py --check
+      # The ADR table is generated from the records, not committed (ADRs added
+      # in parallel would otherwise conflict on the same rows).
+      - name: Render the ADR index table
+        run: python3 scripts/check_adr_index.py --write
       - name: Cache bun
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
