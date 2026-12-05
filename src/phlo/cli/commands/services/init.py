@@ -420,8 +420,15 @@ def init_cmd(
     )
     user_overrides = _get_service_overrides(existing_config)
     # Service selection and inline-service discovery use the same effective
-    # overrides as Compose generation.
-    existing_config["services"] = user_overrides
+    # overrides as Compose generation, plus the project's enabled/disabled
+    # lists (`phlo services add`/`remove`), so a re-init keeps the selection.
+    legacy_services = existing_config.get("services")
+    selection_lists = (
+        {key: legacy_services[key] for key in ("enabled", "disabled") if key in legacy_services}
+        if isinstance(legacy_services, dict)
+        else {}
+    )
+    existing_config["services"] = {**user_overrides, **selection_lists}
     env_overrides = _get_env_overrides(existing_config)
     existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
     if production:

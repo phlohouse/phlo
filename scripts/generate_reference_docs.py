@@ -666,13 +666,19 @@ def topology_docs(root: Path) -> tuple[dict[str, object], str]:
                 "profile": definition.profile,
                 "default": definition.default,
                 "depends_on": sorted(definition.depends_on),
+                "requires": sorted(definition.requires),
+                "provides": sorted(definition.provides),
                 "ports": [asdict(port) for port in definition.ports],
             }
         )
+    provided = {role for definition in definitions.values() for role in definition.provides}
     for definition in definitions.values():
         missing = set(definition.depends_on) - definitions.keys()
         if missing:
             raise ValueError(f"{definition.name}: unknown service dependencies: {sorted(missing)}")
+        unprovided = set(definition.requires) - provided
+        if unprovided:
+            raise ValueError(f"{definition.name}: no service provides {sorted(unprovided)}")
     resolve_service_dependencies(list(definitions.values()))
     services.sort(key=lambda item: item["name"])
     data: dict[str, object] = {"schema_version": 1, "services": services}
@@ -683,8 +689,10 @@ def topology_docs(root: Path) -> tuple[dict[str, object], str]:
         "",
         "`ServiceDefinition` is the typed authority. These are declared startup dependencies and published port defaults, not runtime calls or deployment overrides. See [ownership and validation](../architecture/service-topology.md#typed-authority-and-projections).",
         "",
-        "| Service | Package manifest | Dependencies | Host default → container/protocol (override) | Profile | Default |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "Roles are bound at selection time: a service that requires a role starts after, and reads its connection values from, the one enabled service that provides it (see [service roles](../architecture/service-topology.md#service-roles)).",
+        "",
+        "| Service | Package manifest | Dependencies | Requires roles | Provides roles | Host default → container/protocol (override) | Profile | Default |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for service in services:
         ports = (
@@ -695,8 +703,10 @@ def topology_docs(root: Path) -> tuple[dict[str, object], str]:
             or "none"
         )
         dependencies = ", ".join(f"`{name}`" for name in service["depends_on"]) or "none"
+        requires = ", ".join(f"`{name}`" for name in service["requires"]) or "none"
+        provides = ", ".join(f"`{name}`" for name in service["provides"]) or "none"
         lines.append(
-            f"| `{service['name']}` | [{service['package']}](../../{service['source']}) | {dependencies} | {ports} | {service['profile'] or 'none'} | {str(service['default']).lower()} |"
+            f"| `{service['name']}` | [{service['package']}](../../{service['source']}) | {dependencies} | {requires} | {provides} | {ports} | {service['profile'] or 'none'} | {str(service['default']).lower()} |"
         )
     return data, "\n".join(lines) + "\n"
 

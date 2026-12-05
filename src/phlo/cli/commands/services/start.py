@@ -560,9 +560,11 @@ def _expand_requested_services(
             "`phlo services init --force` to regenerate it."
         )
 
+    # Rendered dependencies already name the providers bound to each role.
     return ServiceManifestResolver.expand_dependencies(
         [all_services[name] for name in service_names],
         available_services=list(all_services.values()),
+        bind_roles=False,
     )
 
 

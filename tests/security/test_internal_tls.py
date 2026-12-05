@@ -353,3 +353,16 @@ def test_generated_material_is_kept_out_of_image_build_contexts(tmp_path) -> Non
     for name in ("ca.key", "ca.crt", "postgres", "trino", "minio"):
         assert f"certs/{name}" in lines
     assert lines.count("# phlo tls: begin generated") == 1
+
+
+def test_tls_endpoints_come_from_the_object_store_role(tmp_path) -> None:
+    """Consumers read the TLS endpoint from whichever service provides object storage."""
+    from phlo.plugins.discovery.service_roles import ServiceRoleError
+
+    discovery, services = _services("postgres", "rustfs", "nessie", "trino")
+    # A provider without a TLS endpoint renders normally with TLS off...
+    compose = _render(services, tmp_path, discovery)["services"]
+    assert compose["trino"]["environment"]["S3_ENDPOINT"] == "http://rustfs:9000"
+    # ...and fails closed, naming what is missing, with TLS on.
+    with pytest.raises(ServiceRoleError, match="rustfs does not declare 'tls_endpoint'"):
+        _render(apply_tls(services, True), tmp_path, discovery)
