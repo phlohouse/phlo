@@ -579,6 +579,28 @@ class BackupConfig(BaseModel):
     remote: BackupRemoteConfig | None = None
 
 
+class RetentionRuleConfig(BaseModel):
+    """One table's retention policy in ``phlo.yaml``; the same keys as the decorator argument."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    column: str
+    keep: str
+    snapshots: str | None = None
+
+    @model_validator(mode="after")
+    def validate_policy(self) -> RetentionRuleConfig:
+        """Reject a malformed policy when phlo.yaml loads, not on the first scheduled run."""
+        from phlo.exceptions import PhloConfigError
+        from phlo.retention.policy import normalize_retention
+
+        try:
+            normalize_retention(self.model_dump(exclude_none=True))
+        except PhloConfigError as exc:
+            raise ValueError(str(exc).splitlines()[0].split("): ", 1)[-1]) from exc
+        return self
+
+
 class TlsConfig(BaseModel):
     """Opt-in TLS for traffic inside the generated stack (off by default)."""
 
@@ -616,6 +638,9 @@ class ProjectConfig(BaseModel):
     wap: WapConfig = Field(default_factory=WapConfig)
     notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
+    # Table name -> retention policy, for tables Phlo did not create. Absent
+    # means no table-level retention is configured here.
+    retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)
 
     tls: TlsConfig = Field(default_factory=TlsConfig)
     regulated: bool | None = Field(default=None, strict=True)
