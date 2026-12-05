@@ -27,6 +27,7 @@ from phlo.capabilities import (
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
+    EventSourceSpec,
     GovernanceBackendSpec,
     ResourceSpec,
 )
@@ -57,6 +58,18 @@ class NessieResourceProvider(ResourceProviderPlugin):
             required_records=(RequiredEvidenceRecord(family="catalog_change", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="nessie.catalog", provider=contribution)]
+
+    def get_event_sources(self) -> list[EventSourceSpec]:
+        """Declare Nessie as the ``nessie`` event source (catalog ref health)."""
+        from phlo_nessie.event_source import NessieRefHealthSource
+
+        return [
+            EventSourceSpec(
+                name="nessie",
+                provider=NessieRefHealthSource(),
+                metadata={"service_id": "nessie"},
+            )
+        ]
 
     def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
         """Expose the nessie security advisor checks (read-only)."""

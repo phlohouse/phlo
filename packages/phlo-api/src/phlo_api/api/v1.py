@@ -15,8 +15,13 @@ from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from phlo.capabilities import AuthPrincipal, Principal, ResourceRef
-from phlo.config.env import project_env_value
+from phlo.capabilities import (
+    AuthPrincipal,
+    EventSourceInvalid,
+    EventSourceUnavailable,
+    Principal,
+    ResourceRef,
+)
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.security import enforce, is_regulated
@@ -27,6 +32,7 @@ from phlo_api.api.authorization import (
     get_authorization_backend,
     resolve_request_principal,
 )
+from phlo_api.event_sources import ref_sources, run_sources, source_service_ids
 from phlo_api.errors import (
     BadGatewayError,
     BackendUnavailableError,
@@ -34,7 +40,6 @@ from phlo_api.errors import (
     UnprocessableInputError,
     error_envelope,
 )
-from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.observatory_api.http_client import backend_client
 from phlo_api.observatory_api.observatory_services import (
     load_docker_containers,
@@ -53,20 +58,7 @@ from phlo_api.v1_contract import (
 
 router = APIRouter(tags=["v1"])
 
-_LOCATION_QUERY = """query Locations {
-  repositoriesOrError {
-    __typename
-    ... on RepositoryConnection { nodes { location { name } } }
-  }
-}"""
-_RUN_QUERY = """query RecentRuns($filter: RunsFilter!) {
-  runsOrError(limit: 100, filter: $filter) {
-    __typename
-    ... on Runs {
-      results { runId status tags { key value } repositoryOrigin { repositoryLocationName } }
-    }
-  }
-}"""
+_RUN_LIMIT = 100
 _RUN_STATUSES = frozenset(
     {
         "NOT_STARTED",
@@ -116,20 +108,16 @@ def _source_data(payload: Any, field: str, typename: str) -> dict[str, Any]:
 
 
 async def _locations() -> set[str]:
-    try:
-        payload = await graphql_request(resolve_dagster_url(), _LOCATION_QUERY)
-    except (httpx.HTTPError, OSError, RuntimeError) as exc:
-        raise BackendUnavailableError("Dagster is unavailable.") from exc
-    value = _source_data(payload, "repositoriesOrError", "RepositoryConnection")
-    nodes = value.get("nodes")
-    if not isinstance(nodes, list) or any(
-        not isinstance(node, dict)
-        or not isinstance(node.get("location"), dict)
-        or not isinstance(node["location"].get("name"), str)
-        for node in nodes
-    ):
-        raise BadGatewayError("Dagster returned an invalid location list.")
-    return {node["location"]["name"] for node in nodes}
+    """Union of the code locations every installed run source serves."""
+    found: set[str] = set()
+    for source in run_sources():
+        try:
+            found |= await source.provider.locations()
+        except EventSourceUnavailable as exc:
+            raise BackendUnavailableError(str(exc)) from exc
+        except EventSourceInvalid as exc:
+            raise BadGatewayError(str(exc)) from exc
+    return found
 
 
 def _run_on_ref(
@@ -148,7 +136,7 @@ def _run_on_ref(
         else []
     )
     if len(matches) != 1 and required:
-        raise BackendUnavailableError("Dagster run has no verified ref identity.")
+        raise BackendUnavailableError("Run has no verified ref identity.")
     if len(matches) != 1 or not isinstance(tags, list):
         return False
     staging = [tag["value"] for tag in tags if tag["key"] == "phlo/wap_branch"]
@@ -168,34 +156,35 @@ class _RunStatusInventory(dict[str, str]):
 
 
 async def _runs(location: str, ref: str) -> dict[str, str]:
-    try:
-        payload = await graphql_request(
-            resolve_dagster_url(),
-            _RUN_QUERY,
-            {"filter": {}},
-        )
-    except (httpx.HTTPError, OSError, RuntimeError) as exc:
-        raise BackendUnavailableError("Dagster is unavailable.") from exc
-    value = _source_data(payload, "runsOrError", "Runs")
-    rows = value.get("results")
-    if not isinstance(rows, list) or len(rows) > 100:
-        raise BadGatewayError("Dagster returned an invalid run list.")
+    rows: list[dict[str, Any]] = []
+    scan_limited = False
+    for source in run_sources():
+        try:
+            fetched = await source.provider.list_runs(_RUN_LIMIT)
+        except EventSourceUnavailable as exc:
+            raise BackendUnavailableError(str(exc)) from exc
+        except EventSourceInvalid as exc:
+            raise BadGatewayError(str(exc)) from exc
+        if not isinstance(fetched, list) or len(fetched) > _RUN_LIMIT:
+            raise BadGatewayError("Run source returned an invalid run list.")
+        scan_limited = scan_limited or len(fetched) == _RUN_LIMIT
+        rows.extend(fetched)
     runs = _RunStatusInventory()
-    runs.scan_limited = len(rows) == 100
+    runs.scan_limited = scan_limited
     for row in rows:
         if not isinstance(row, dict):
-            raise BadGatewayError("Dagster returned an invalid run.")
+            raise BadGatewayError("Run source returned an invalid run.")
         if not _run_on_ref(row, ref, wap_promoted_only=False):
             continue
         if not isinstance(row.get("repositoryOrigin"), dict):
-            raise BadGatewayError("Dagster run has no location identity.")
+            raise BadGatewayError("Run has no location identity.")
         origin = row["repositoryOrigin"].get("repositoryLocationName")
         if (
             not isinstance(origin, str)
             or not isinstance(row.get("runId"), str)
             or row.get("status") not in _RUN_STATUSES
         ):
-            raise BadGatewayError("Dagster returned an invalid run.")
+            raise BadGatewayError("Run source returned an invalid run.")
         if origin == location and _run_on_ref(row, ref, required=True, wap_promoted_only=False):
             runs[row["runId"]] = row["status"]
     return runs
@@ -266,6 +255,42 @@ async def _bound_service_health_snapshots(
             await asyncio.gather(*unfinished, return_exceptions=True)
 
 
+async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
+    """Observe the environment through every installed event source."""
+    snapshots: dict[str, ServiceSnapshot] = {}
+    sources = run_sources()
+    if sources:
+        started = monotonic()
+        try:
+            locations = await _locations()
+            status = "healthy" if target.dagster_location in locations else "unhealthy"
+            reason = None
+        except (BackendUnavailableError, BadGatewayError):
+            status, reason = "unavailable", "scoped_probe_failed"
+        for source in sources:
+            snapshots[source.service_id] = ServiceSnapshot(
+                id=source.service_id,
+                status=status,
+                observed_at=datetime.now(timezone.utc),
+                response_time_seconds=monotonic() - started,
+                reason=reason,
+            )
+    for source in ref_sources():
+        if snapshots.get(source.service_id) is not None and (
+            snapshots[source.service_id].status != "healthy"
+        ):
+            continue  # One source's failure is not masked by its other contract.
+        probe = await source.provider.probe_ref(target.nessie_ref)
+        snapshots[source.service_id] = ServiceSnapshot(
+            id=source.service_id,
+            status=probe.status,
+            observed_at=datetime.now(timezone.utc) if probe.observed else None,
+            response_time_seconds=probe.response_time_seconds,
+            reason=probe.reason,
+        )
+    return snapshots
+
+
 async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]:
     try:
         definitions = ServiceDiscovery().discover()
@@ -317,69 +342,9 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
             )
     runtime_failures = {name: item for name, item in items.items() if item.status == "unhealthy"}
     items.update(await _bound_service_health_snapshots(target, definitions))
-    started = monotonic()
-    try:
-        locations = await _locations()
-        dagster = ServiceSnapshot(
-            id="dagster",
-            status="healthy" if target.dagster_location in locations else "unhealthy",
-            observed_at=datetime.now(timezone.utc),
-            response_time_seconds=monotonic() - started,
-        )
-    except (BackendUnavailableError, BadGatewayError):
-        dagster = ServiceSnapshot(
-            id="dagster",
-            status="unavailable",
-            observed_at=datetime.now(timezone.utc),
-            response_time_seconds=monotonic() - started,
-            reason="scoped_probe_failed",
-        )
-    if items.get("dagster") is None or items["dagster"].status != "unhealthy":
-        items["dagster"] = dagster
-
-    url = project_env_value("NESSIE_URL")
-    if not url:
-        items["nessie"] = ServiceSnapshot(
-            id="nessie",
-            status="unknown",
-            observed_at=None,
-            response_time_seconds=None,
-            reason="probe_not_configured",
-        )
-    else:
-        base = url.rstrip("/")
-        started = monotonic()
-        try:
-            async with backend_client() as client:
-                response = await client.get(f"{base}/trees/{target.nessie_ref}", timeout=5.0)
-            if response.status_code == 404:
-                status = "unhealthy"
-            else:
-                response.raise_for_status()
-                payload = response.json()
-                ref = payload.get("reference") if isinstance(payload, dict) else None
-                status = (
-                    "healthy"
-                    if isinstance(ref, dict)
-                    and ref.get("name") == target.nessie_ref
-                    and ref.get("type") in {"BRANCH", "TAG"}
-                    else "unavailable"
-                )
-            items["nessie"] = ServiceSnapshot(
-                id="nessie",
-                status=status,
-                observed_at=datetime.now(timezone.utc),
-                response_time_seconds=monotonic() - started,
-                reason="scoped_ref_probe",
-            )
-        except (httpx.HTTPError, ValueError):
-            items["nessie"] = ServiceSnapshot(
-                id="nessie",
-                status="unavailable",
-                observed_at=datetime.now(timezone.utc),
-                response_time_seconds=monotonic() - started,
-                reason="scoped_probe_failed",
-            )
+    for service_id, snapshot in (await _event_source_snapshots(target)).items():
+        if items.get(service_id) is None or items[service_id].status != "unhealthy":
+            items[service_id] = snapshot
     items.update(runtime_failures)
     if len(items) > 500:
         raise BackendUnavailableError("Service inventory exceeds the v1 page limit.")
@@ -481,12 +446,13 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
     for env in targets:
         if "service.read" not in permissions[env]:
             continue
-        sources = {item.id: item.status for item in await _service_snapshots(targets[env])}
+        statuses = {item.id: item.status for item in await _service_snapshots(targets[env])}
+        required = source_service_ids()
         items.append(
             {
                 "env": env,
                 "status": "available"
-                if sources["dagster"] == sources["nessie"] == "healthy"
+                if all(statuses.get(service_id) == "healthy" for service_id in required)
                 else "unavailable",
             }
         )
@@ -536,9 +502,11 @@ async def v1_events(request: Request, env: Annotated[Environment, Query()]) -> S
     target = _target(request, env)
     # Preflight both sources before returning streaming headers.
     services = await _service_snapshots(target)
-    if any(item.id in {"dagster", "nessie"} and item.status != "healthy" for item in services):
+    required = source_service_ids()
+    if any(item.id in required and item.status != "healthy" for item in services):
         raise BackendUnavailableError("Environment sources are unavailable.")
-    runs = await _runs(target.dagster_location, target.nessie_ref)
+    watches_runs = bool(run_sources())
+    runs = await _runs(target.dagster_location, target.nessie_ref) if watches_runs else {}
     connection = uuid4().hex
 
     async def stream():
@@ -566,17 +534,16 @@ async def v1_events(request: Request, env: Annotated[Environment, Query()]) -> S
                         {"env": env, **item.model_dump(mode="json")},
                         f"{connection}:{sequence}",
                     )
-            if any(
-                item.id in {"dagster", "nessie"} and item.status != "healthy"
-                for item in current_services
-            ):
+            if any(item.id in required and item.status != "healthy" for item in current_services):
                 yield _frame(
                     "error",
                     error_envelope(BackendUnavailableError("Environment sources are unavailable.")),
                 )
                 return
             try:
-                current_runs = await _runs(target.dagster_location, target.nessie_ref)
+                current_runs = (
+                    await _runs(target.dagster_location, target.nessie_ref) if watches_runs else {}
+                )
             except (BackendUnavailableError, BadGatewayError) as exc:
                 yield _frame("error", error_envelope(exc))
                 return

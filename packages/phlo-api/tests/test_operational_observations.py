@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from phlo.plugins import observatory_settings as storage
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
+from phlo_nessie import event_source as nessie_events
 from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api import settings, observatory_services
@@ -609,7 +610,7 @@ def test_runtime_observations_are_bound_and_failed_replicas_stay_visible(monkeyp
         "discover",
         lambda self: {"unused": object(), "disabled": SimpleNamespace(disabled=True)},
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
     async def locations():
         return {"prod-location"}
@@ -657,7 +658,7 @@ def test_environment_health_urls_probe_only_bound_enabled_services(monkeypatch):
             "disabled": SimpleNamespace(disabled=True),
         },
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
     async def locations():
         return {"prod-location"}
@@ -739,7 +740,7 @@ def test_probe_deadline_marks_unobserved_services_unavailable(monkeypatch):
         "discover",
         lambda self: {"fast": object(), "slow": object()},
     )
-    monkeypatch.setattr(v1, "project_env_value", lambda name: None)
+    monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
     async def locations():
         return {"prod-location"}

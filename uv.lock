@@ -4175,6 +4175,7 @@ dependencies = [
     { name = "dagster" },
     { name = "dagster-graphql" },
     { name = "dagster-webserver" },
+    { name = "httpx" },
     { name = "phlo" },
     { name = "psycopg2-binary" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -4206,6 +4207,7 @@ requires-dist = [
     { name = "dagster", specifier = ">=1.13,<1.14" },
     { name = "dagster-graphql", specifier = ">=1.13,<1.14" },
     { name = "dagster-webserver", specifier = ">=1.13,<1.14" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "phlo", editable = "." },
     { name = "phlo-alerting", marker = "extra == 'alerting'", editable = "packages/phlo-alerting" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "packages/phlo-iceberg" },
@@ -4555,6 +4557,7 @@ name = "phlo-nessie"
 version = "0.18.0"
 source = { editable = "packages/phlo-nessie" }
 dependencies = [
+    { name = "httpx" },
     { name = "marshmallow" },
     { name = "phlo" },
     { name = "pynessie" },
@@ -4578,6 +4581,7 @@ trino = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "marshmallow", specifier = ">=3.18,<4" },
     { name = "phlo", editable = "." },
     { name = "phlo-iceberg", marker = "extra == 'iceberg-cli'", editable = "packages/phlo-iceberg" },

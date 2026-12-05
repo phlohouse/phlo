@@ -8,6 +8,7 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.19.0,<0.20",
+    "httpx>=0.28.1",
     "dagster>=1.13,<1.14",
     "dagster-graphql>=1.13,<1.14",
     "dagster-webserver>=1.13,<1.14",
@@ -34,6 +35,9 @@ dagster = "phlo_dagster.observatory_plugin:DagsterObservatoryExtension"
 
 [project.entry-points."phlo.plugins.orchestrators"]
 dagster = "phlo_dagster.adapter:DagsterOrchestratorAdapter"
+
+[project.entry-points."phlo.plugins.resources"]
+dagster-events = "phlo_dagster.event_source:DagsterEventSourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 dagster = "phlo_dagster.plugin:DagsterServicePlugin"
