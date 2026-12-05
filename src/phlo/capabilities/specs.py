@@ -61,6 +61,7 @@ if TYPE_CHECKING:
         EvidenceProfileContribution,
         EvidenceProfileContributionProvider,
     )
+    from phlo.security.access_policy import AccessPolicyEnforcer
     from phlo.security.adapters import RegulatedSurfaceAdapter
     from phlo.security.advisor import SecurityAdvisorProvider
     from phlo.security.readiness import BackendReadinessProvider
@@ -292,6 +293,20 @@ class BackendReadinessSpec:
 
     name: str
     provider: BackendReadinessProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class AccessPolicyEnforcerSpec:
+    """An engine's declaration that it enforces ``access_policies`` (column masks, row filters).
+
+    The provider validates the policies in its own dialect; the engine's service
+    plugin renders them into its configuration. Core never names the engine.
+    """
+
+    name: str
+    provider: AccessPolicyEnforcer
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

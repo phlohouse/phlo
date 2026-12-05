@@ -19,6 +19,7 @@ from uuid import uuid4
 
 import click
 
+from phlo.application.access_policies import check_access_policies
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
@@ -1194,6 +1195,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
+        check_access_policies(config)
         service_files = prepare_service_files(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )

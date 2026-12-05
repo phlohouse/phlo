@@ -18,6 +18,7 @@ from typing import Any
 
 from phlo.capabilities.catalog import CapabilityFamily, CapabilityFamilyDefinition
 from phlo.capabilities.specs import (
+    AccessPolicyEnforcerSpec,
     AlertSinkSpec,
     ApiBackendSpec,
     AssetCheckSpec,
@@ -126,6 +127,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=BackendReadinessSpec,
         key=lambda spec: spec.name,
         provider_method="get_backend_readiness",
+    ),
+    "access_policy_enforcer": CapabilityFamilyDefinition(
+        name="access_policy_enforcer",
+        spec_type=AccessPolicyEnforcerSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_access_policy_enforcers",
     ),
     "security_advisor": CapabilityFamilyDefinition(
         name="security_advisor",
