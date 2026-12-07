@@ -59,7 +59,11 @@ def commits(base: str, head: str) -> list[tuple[str, str, str, str]]:
         text=True,
     ).stdout
     entries = [entry.strip("\n") for entry in log.split(SEPARATOR) if entry.strip()]
-    return [tuple(entry.split(FIELD, 3)) for entry in entries]  # type: ignore[misc]
+    rows = []
+    for entry in entries:
+        sha, author, committer, message = entry.split(FIELD, 3)
+        rows.append((sha, author, committer, message))
+    return rows
 
 
 def main(argv: list[str]) -> int:
