@@ -3680,7 +3680,7 @@
         "json": false
       },
       "command": "phlo duckdb query",
-      "description": "Run SQL with DuckDB on the lake (tables are lake.<namespace>.<table>).",
+      "description": "Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).",
       "kind": "command",
       "package": "phlo-duckdb",
       "parameters": [

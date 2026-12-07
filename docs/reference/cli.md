@@ -808,7 +808,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo duckdb query`
 
-Run SQL with DuckDB on the lake (tables are lake.<namespace>.<table>).
+Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 

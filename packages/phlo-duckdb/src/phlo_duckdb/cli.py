@@ -66,7 +66,7 @@ def duckdb_group() -> None:
     show_default=True,
 )
 def duckdb_query(query: str | None, query_file: Path | None, output_format: str) -> None:
-    """Run SQL with DuckDB on the lake (tables are lake.<namespace>.<table>).
+    """Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
 
     Example:
         $ phlo duckdb query "SELECT count(*) FROM raw.events"

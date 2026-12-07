@@ -480,7 +480,7 @@ Source: `packages/phlo-ducklake/src/phlo_ducklake/settings.py`
 
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |
-| `ducklake_catalog` | `["DUCKLAKE_CATALOG"]` | `<class 'str'>` | false | `""` | DuckLake catalogue as <backend>:<location> (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time. |
+| `ducklake_catalog` | `["DUCKLAKE_CATALOG"]` | `<class 'str'>` | false | `""` | DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time. |
 | `ducklake_catalog_name` | `["DUCKLAKE_CATALOG_NAME"]` | `<class 'str'>` | false | `lake` | Catalog name the lake's tables are queried under (lake.raw.events). |
 | `ducklake_data_path` | `["DUCKLAKE_DATA_PATH"]` | `<class 'str'>` | false | `""` | Directory holding the Parquet table data. Empty means .phlo/ducklake/data. |
 | `ducklake_default_namespace` | `["DUCKLAKE_DEFAULT_NAMESPACE"]` | `<class 'str'>` | false | `raw` | Namespace (schema) for table names given without one |

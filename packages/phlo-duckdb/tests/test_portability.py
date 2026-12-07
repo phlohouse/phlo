@@ -1,3 +1,5 @@
+"""Portability check for dbt models moving from DuckDB to Trino."""
+
 from __future__ import annotations
 
 from pathlib import Path

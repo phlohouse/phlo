@@ -33,7 +33,7 @@ class DuckLakeSettings(BaseConfig):
     ducklake_catalog: str = Field(
         default="",
         description=(
-            "DuckLake catalogue as <backend>:<location> (sqlite, postgres, mysql or duckdb). "
+            "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). "
             "Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. "
             "A duckdb catalogue file allows only one process at a time."
         ),
@@ -82,7 +82,7 @@ class DuckLakeSettings(BaseConfig):
         backend = backend.strip().lower()
         if not sep or backend not in CATALOG_BACKENDS or not location.strip():
             raise PhloConfigError(
-                message=f"DUCKLAKE_CATALOG={raw!r} is not <backend>:<location>",
+                message=f"DUCKLAKE_CATALOG={raw!r} is not BACKEND:LOCATION",
                 suggestions=[
                     "Use sqlite:/path/catalog.sqlite (the default backend)",
                     "Or postgres:host=... dbname=... user=... for a shared catalogue",

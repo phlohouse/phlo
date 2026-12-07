@@ -1,3 +1,5 @@
+"""DuckDB query engine: attaches table stores, runs SQL, and writes dbt profiles."""
+
 from __future__ import annotations
 
 from typing import Any

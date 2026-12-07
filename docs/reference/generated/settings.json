@@ -2969,7 +2969,7 @@
           "alias": "ducklake_catalog",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "DuckLake catalogue as <backend>:<location> (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time.",
+          "description": "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time.",
           "environment_names": [
             "DUCKLAKE_CATALOG"
           ],

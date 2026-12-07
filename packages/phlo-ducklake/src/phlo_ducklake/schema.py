@@ -265,7 +265,7 @@ def align(table: pa.Table, target: pa.Schema, *, table_name: str) -> pa.Table:
 def validate_declared_schema(
     target: pa.Schema, desired: pa.Schema, *, table_name: str, schema_policy: SchemaPolicy
 ) -> None:
-    """Check a re-declared table schema against the existing table without changing it."""
+    """Check a redeclared table schema against the existing table without changing it."""
     validate_schema_policy(schema_policy)
     for field in desired:
         if field.name not in target.names:
