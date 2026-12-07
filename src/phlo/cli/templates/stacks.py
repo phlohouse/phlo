@@ -3,7 +3,7 @@
 A stack is orthogonal to the template: the template writes workflows, the
 stack decides which ``phlo`` extra the project depends on and which capability
 providers its phlo.yaml selects. ``lakehouse`` is the default Iceberg, Nessie,
-MinIO and Trino stack; ``local`` keeps tables as Parquet on local disk
+MinIO and Trino stack; ``ducklake`` keeps tables as Parquet on local disk
 (DuckLake) and queries them in-process (DuckDB), so the only services are
 Dagster and its PostgreSQL.
 """
@@ -41,10 +41,10 @@ STACKS: dict[str, ProjectStack] = {
         description="Iceberg tables on MinIO, Nessie catalogue, Trino queries",
         extra="defaults",
     ),
-    "local": ProjectStack(
-        name="local",
+    "ducklake": ProjectStack(
+        name="ducklake",
         description="DuckLake tables on local disk, DuckDB queries; no storage services",
-        extra="local",
+        extra="ducklake",
         capabilities={"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"},
     ),
 }

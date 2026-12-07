@@ -8,7 +8,7 @@ DuckLake table store and catalogue for Phlo: tables as Parquet on local disk, wi
 uv add phlo-ducklake
 ```
 
-Select it in `phlo.yaml` (or create the project with `phlo init --stack local`):
+Select it in `phlo.yaml` (or create the project with `phlo init --stack ducklake`):
 
 ```yaml
 capabilities:

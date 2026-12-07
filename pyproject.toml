@@ -141,7 +141,7 @@ defaults = [
 ]
 # The local stack: tables as Parquet on disk (DuckLake), queries in-process
 # (DuckDB), so only Dagster and its PostgreSQL run as services.
-local = [
+ducklake = [
     "phlo-core-plugins>=0.1.0",
     "phlo-api>=0.1.0",
     "phlo-ducklake>=0.1.0",

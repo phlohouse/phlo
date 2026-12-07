@@ -327,11 +327,11 @@ def _has_existing_content(project_dir: Path) -> bool:
 )
 @click.option(
     "--stack",
-    type=click.Choice(["lakehouse", "local"]),
+    type=click.Choice(["lakehouse", "ducklake"]),
     default="lakehouse",
     show_default=True,
     help=(
-        "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or local "
+        "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake "
         "(DuckLake tables on disk, DuckDB queries, no storage services)."
     ),
 )
@@ -357,7 +357,7 @@ def init(
         phlo init my-data-project          # Create new project directory
         phlo init . --force                # Initialize in current directory
         phlo init weather-pipeline --template csv-batch
-        phlo init notes --stack local      # Tables on local disk, no storage services
+        phlo init notes --stack ducklake   # Tables on local disk, no storage services
     """
     if list_templates:
         items = [

@@ -4274,11 +4274,11 @@
         {
           "choices": [
             "lakehouse",
-            "local"
+            "ducklake"
           ],
           "default": "lakehouse",
           "envvar": null,
-          "help": "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or local (DuckLake tables on disk, DuckDB queries, no storage services).",
+          "help": "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

@@ -14,16 +14,16 @@ from phlo.cli.main import cli
 
 
 @pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
-def test_local_stack_selects_ducklake_and_duckdb(tmp_path: Path, template: str) -> None:
+def test_ducklake_stack_selects_ducklake_and_duckdb(tmp_path: Path, template: str) -> None:
     project = tmp_path / "proj"
     result = CliRunner().invoke(
-        cli, ["init", str(project), "--template", template, "--stack", "local"]
+        cli, ["init", str(project), "--template", template, "--stack", "ducklake"]
     )
     assert result.exit_code == 0, result.output
     dependencies = tomllib.loads((project / "pyproject.toml").read_text())["project"][
         "dependencies"
     ]
-    assert "phlo[local]" in dependencies
+    assert "phlo[ducklake]" in dependencies
     assert "phlo[defaults]" not in dependencies
     config = yaml.safe_load((project / "phlo.yaml").read_text())
     assert config["capabilities"]["defaults"] == {

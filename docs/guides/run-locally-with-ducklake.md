@@ -7,12 +7,12 @@ Use it for one machine or a small team. Move to the lakehouse stack (Iceberg, Ne
 ## 1. Create the project
 
 ```bash
-phlo init my-project --stack local --template csv-batch
+phlo init my-project --stack ducklake --template csv-batch
 cd my-project
 uv sync
 ```
 
-`--stack local` makes the project depend on `phlo[local]` and writes:
+`--stack ducklake` makes the project depend on `phlo[ducklake]` and writes:
 
 ```yaml
 capabilities:
@@ -22,7 +22,7 @@ capabilities:
     query_engine: duckdb
 ```
 
-An existing project switches by installing `phlo-ducklake` and `phlo-duckdb[dbt]` and setting the same defaults.
+An existing project switches with `uv add "phlo[ducklake]"` and the same capability defaults. With only DuckLake and DuckDB installed, no defaults are needed: a single installed provider is selected on its own.
 
 ## 2. Start the services
 

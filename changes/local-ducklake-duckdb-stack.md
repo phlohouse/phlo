@@ -1,7 +1,7 @@
 ### Added
 - phlo-ducklake: DuckLake table store and catalogue (Parquet on local disk, SQLite catalogue by default), with snapshots, schema policies, retention, compaction and Observatory table history
 - phlo-duckdb: DuckDB query engine on the selected table store, read-only notebook SQL, dbt-duckdb profiles and `phlo duckdb query|tables|portability`
-- phlo: `phlo init --stack local` and the `phlo[local]` extra for a project with no storage services; service manifests can declare optional roles with `uses:`
+- phlo: `phlo init --stack ducklake` and the `phlo[ducklake]` extra for a project with no storage services; service manifests can declare optional roles with `uses:`
 
 ### Changed
 - phlo: capability discovery registers resource providers before asset providers

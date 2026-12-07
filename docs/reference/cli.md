@@ -977,7 +977,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `project_name` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `template` | option | `--template` | `text` | false | `minimal` | none |
-| `stack` | option | `--stack` | `choice` | false | `lakehouse` | choices: lakehouse, local |
+| `stack` | option | `--stack` | `choice` | false | `lakehouse` | choices: lakehouse, ducklake |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `list_templates` | option | `--list-templates` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
