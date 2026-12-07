@@ -285,9 +285,11 @@ def test_dockerfile_digest_updates_allow_python_and_require_review() -> None:
     )
     # A blanket disable stops registry lookup before digest rules can apply.
     assert python_disable["matchUpdateTypes"] == ["major", "minor", "patch"]
+    # Digest updates (Python included) ride in the one reviewed weekly PR.
     digest_rule = next(
-        rule for rule in config["packageRules"] if rule.get("matchManagers") == ["dockerfile"]
+        rule for rule in config["packageRules"] if "digest" in rule.get("matchUpdateTypes", [])
     )
-    assert digest_rule["matchUpdateTypes"] == ["digest", "pinDigest"]
+    assert {"digest", "pinDigest"} <= set(digest_rule["matchUpdateTypes"])
     assert digest_rule["automerge"] is False
-    assert digest_rule["groupName"] == "{{depName}} Dockerfile digests"
+    assert digest_rule["groupName"] == "weekly dependency updates"
+    assert all(rule.get("automerge") is not True for rule in config["packageRules"])
