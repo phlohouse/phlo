@@ -65,6 +65,20 @@ def test_runtime_resource_wins_and_borrows_the_registered_dialect(registered_eng
     assert engine.query("SELECT 1 AS one").rows == [(1,)]
 
 
+@pytest.fixture
+def no_registered_engines():
+    registry = get_capability_registry()
+    saved = registry.list("query_engine")
+    # Without a plugin, even when an earlier test discovered phlo-duckdb.
+    registry.clear("query_engine")
+    try:
+        yield
+    finally:
+        for spec in saved:
+            registry.register("query_engine", spec)
+
+
+@pytest.mark.usefixtures("no_registered_engines")
 def test_local_duckdb_runs_without_a_plugin() -> None:
     _, engine = resolve_query_engine(_runtime(), "duckdb")
 
