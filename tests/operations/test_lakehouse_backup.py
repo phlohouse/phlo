@@ -748,3 +748,15 @@ def test_backup_engine_imports_without_posix_only_modules(monkeypatch):
     monkeypatch.delitem(sys.modules, "phlo.backup.engine", raising=False)
     module = importlib.import_module("phlo.backup.engine")
     assert callable(module._project_lock)
+
+
+def test_project_lock_failure_other_than_contention_is_not_reported_as_busy(tmp_path, monkeypatch):
+    """Only a held lock means another run; any other lock error surfaces unchanged."""
+    from phlo.backup import engine
+
+    def broken(_fd):
+        raise PermissionError(13, "lock not permitted")
+
+    monkeypatch.setattr(engine, "_lock", broken)
+    with pytest.raises(PermissionError), engine._project_lock(_project(tmp_path)):
+        pass

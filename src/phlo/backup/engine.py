@@ -17,6 +17,7 @@ backup's, then reconciles row counts and digests against the manifest.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -111,7 +112,7 @@ def _project_lock(project_dir: Path) -> Iterator[None]:
     with lock_path.open("a+") as handle:
         try:
             _lock(handle.fileno())
-        except OSError as exc:
+        except _LockBusy as exc:
             raise BackupError(
                 "another backup or restore is running for this project; wait for it to finish"
             ) from exc
@@ -119,6 +120,10 @@ def _project_lock(project_dir: Path) -> Iterator[None]:
             yield
         finally:
             _unlock(handle.fileno())
+
+
+class _LockBusy(Exception):
+    """Another process holds the project lock; other lock failures propagate as-is."""
 
 
 # fcntl is POSIX-only; Windows takes the same exclusive, non-blocking lock through
@@ -129,7 +134,13 @@ if os.name == "nt":
         import msvcrt
 
         os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError as exc:
+            # LK_NBLCK reports a held lock as EACCES (or EDEADLK after its retries).
+            if exc.errno in (errno.EACCES, errno.EDEADLK):
+                raise _LockBusy from exc
+            raise
 
     def _unlock(fd: int) -> None:
         import msvcrt
@@ -142,7 +153,10 @@ else:
     def _lock(fd: int) -> None:
         import fcntl
 
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise _LockBusy from exc
 
     def _unlock(fd: int) -> None:
         import fcntl
