@@ -22,7 +22,7 @@ capabilities:
     query_engine: duckdb
 ```
 
-An existing project switches with `uv add "phlo[ducklake]"` and the same capability defaults. With only DuckLake and DuckDB installed, no defaults are needed: a single installed provider is selected on its own.
+An existing project switches with `uv add "phlo[ducklake]"` and the same capability defaults in `phlo.yaml`.
 
 ## 2. Start the services
 
