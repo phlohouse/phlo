@@ -34,6 +34,15 @@ from phlo_dagster.cli_backfill import (
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 
+@pytest.fixture(autouse=True)
+def _isolated_checkpoint(monkeypatch, tmp_path):
+    """Each test owns its checkpoint lock: the default is relative to a cwd that
+    parallel workers share, so one test's lock made another report a second owner."""
+    import phlo_dagster.cli_backfill as module
+
+    monkeypatch.setattr(module, "BACKFILL_STATE_FILE", tmp_path / ".phlo/backfill_state.json")
+
+
 async def _ready(*_args, **_kwargs) -> None:
     """Stub the Dagster HTTP readiness wait: the backfill behaviour is under test."""
 
