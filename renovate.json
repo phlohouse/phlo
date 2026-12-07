@@ -1,13 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "schedule": ["before 3am every day"],
-  "prHourlyLimit": 2,
-  "prConcurrentLimit": 4,
+  "schedule": ["before 6am on monday"],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 3,
   "labels": ["dependencies"],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 3am on monday"]
+    "schedule": ["before 6am on monday"]
   },
   "dockerfile": {
     "pinDigests": true
@@ -50,28 +50,24 @@
       "enabled": false
     },
     {
-      "description": "Group GitHub Actions updates.",
-      "matchManagers": ["github-actions"],
-      "groupName": "github-actions"
+      "description": "One weekly PR for every minor, patch, digest and lock file update, so a backlog never arrives as dozens of PRs.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest",
+        "lockFileMaintenance"
+      ],
+      "groupName": "weekly dependency updates",
+      "groupSlug": "weekly",
+      "automerge": false
     },
     {
-      "description": "Group Python dependency updates outside release refresh lanes.",
-      "matchManagers": ["pep621", "poetry", "pip_requirements", "pip_setup"],
-      "excludePackageNames": [
-        "ruff",
-        "pytest",
-        "psycopg2-binary",
-        "dbt-core",
-        "pyarrow",
-        "opentelemetry-api",
-        "opentelemetry-sdk",
-        "opentelemetry-exporter-otlp-proto-grpc",
-        "dagster",
-        "dagster-webserver",
-        "rich",
-        "clickhouse-connect"
-      ],
-      "groupName": "python-deps"
+      "description": "Major upgrades wait on the Dependency Dashboard until a maintainer ticks them.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
     },
     {
       "description": "Release refresh lane: patch-only low-risk Python dependency updates.",
@@ -101,49 +97,10 @@
       "labels": ["dependencies", "release-refresh", "risk-managed"]
     },
     {
-      "description": "Group Observatory (JS/TS) dependencies.",
-      "matchManagers": ["npm"],
-      "matchFileNames": ["packages/phlo-observatory/src/phlo_observatory/package.json"],
-      "groupName": "observatory-js"
-    },
-    {
-      "description": "Automerge patch/minor dev-only updates.",
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
-    },
-    {
-      "description": "Keep major updates manual.",
-      "matchUpdateTypes": ["major"],
-      "automerge": false
-    },
-    {
       "matchPackageNames": ["python"],
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["major", "minor", "patch"],
       "enabled": false
-    },
-    {
-      "description": "Review Dockerfile digest updates per base image, including Python.",
-      "matchManagers": ["dockerfile"],
-      "matchUpdateTypes": ["digest", "pinDigest"],
-      "automerge": false,
-      "groupName": "{{depName}} Dockerfile digests"
-    },
-    {
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "matchFileNames": ["pyproject.toml", "uv.lock"],
-      "groupName": "root workspace lockfile"
-    },
-    {
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "matchFileNames": ["examples/**"],
-      "groupName": "example lockfiles"
-    },
-    {
-      "matchUpdateTypes": ["lockFileMaintenance"],
-      "matchManagers": ["npm"],
-      "groupName": "npm app lockfiles"
     }
   ]
 }
