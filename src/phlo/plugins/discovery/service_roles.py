@@ -28,8 +28,15 @@ declare (for example ``tls_endpoint`` on a provider without TLS support) stays
 a placeholder. It only fails when the project turns internal TLS on: the overlay
 then moves it into the compose block, where rendering requires every value.
 
-Selecting two providers of one role is ambiguous and fails; so does a role
-with no provider, or a placeholder for a role the service does not require.
+A role listed under ``uses`` instead of ``requires`` is optional: it binds the
+same way when a provider is enabled or installed, and when none is, every
+setting whose value reads one of its placeholders is dropped. Dagster uses an
+object store this way, so a stack whose tables live on local disk (DuckLake)
+runs without MinIO.
+
+Selecting two providers of one role is ambiguous and fails; so does a required
+role with no provider, or a placeholder for a role the service neither requires
+nor uses.
 """
 
 from __future__ import annotations
@@ -93,15 +100,27 @@ class RoleBinder:
         self._bound[role] = selected[0]
         return selected[0]
 
+    def has_provider(self, role: str) -> bool:
+        """True when ``role`` would bind: a provider is enabled, or a default one installed."""
+        return (
+            role in self._bound
+            or any(role in service.provides for service in self._requested)
+            or any(role in service.provides and service.default for service in self._available)
+        )
+
     def bind(self, service: ServiceDefinition) -> ServiceDefinition:
         """Return ``service`` with its roles' providers and placeholder values filled in."""
-        if not service.requires:
+        unbound = [role for role in service.uses if not self.has_provider(role)]
+        if unbound:
+            service = _drop_role_settings(service, set(unbound))
+        roles = [*service.requires, *(role for role in service.uses if role not in unbound)]
+        if not roles:
             _reject_placeholders(service, set())
             return service
         values: dict[str, dict[str, str]] = {}
         providers: dict[str, str] = {}
         depends_on = list(service.depends_on)
-        for role in service.requires:
+        for role in roles:
             # A definition bound at selection already names its provider.
             provider = next(
                 (
@@ -162,6 +181,41 @@ def _transform_strings(value: Any, transform: Callable[[str], str]) -> Any:
     if isinstance(value, list):
         return [_transform_strings(item, transform) for item in value]
     return value
+
+
+def _drop_role_settings(service: ServiceDefinition, roles: set[str]) -> ServiceDefinition:
+    """Return ``service`` without the settings that read a placeholder of ``roles``."""
+
+    def reads_role(value: Any) -> bool:
+        if isinstance(value, str):
+            return any(match.group(1) in roles for match in _PLACEHOLDER.finditer(value))
+        if isinstance(value, dict):
+            return any(reads_role(item) for item in value.values())
+        if isinstance(value, list):
+            return any(reads_role(item) for item in value)
+        return False
+
+    def prune(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: prune(item)
+                for key, item in value.items()
+                if isinstance(item, (dict, list)) or not reads_role(item)
+            }
+        if isinstance(value, list):
+            return [prune(item) for item in value if not reads_role(item)]
+        return value
+
+    return replace(
+        service,
+        compose=prune(service.compose),
+        configs=prune(service.configs),
+        secrets=prune(service.secrets),
+        secret_env=prune(service.secret_env),
+        # An env var whose default reads the role goes entirely, not just its default.
+        env_vars={key: item for key, item in service.env_vars.items() if not reads_role(item)},
+        tls=prune(service.tls),
+    )
 
 
 def _reject_placeholders(service: ServiceDefinition, allowed: set[str]) -> None:

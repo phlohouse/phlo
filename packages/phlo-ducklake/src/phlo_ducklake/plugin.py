@@ -1,0 +1,67 @@
+"""Register DuckLake as Phlo's ``table_store``, ``catalog`` and ``catalog_scanner``.
+
+Loaded through the ``phlo.plugins.resources`` entry point. Select it in phlo.yaml::
+
+    capabilities:
+      defaults:
+        table_store: ducklake
+        catalog: ducklake
+"""
+
+from __future__ import annotations
+
+from typing import Any, cast
+
+from phlo.capabilities import (
+    CapabilitySupport,
+    CatalogScannerSpec,
+    CatalogSpec,
+    ResourceSpec,
+    TableStoreSpec,
+)
+from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
+from phlo_ducklake.catalog import DuckLakeCatalog
+from phlo_ducklake.resource import DuckLakeResource
+
+DUCKLAKE_SUPPORT = CapabilitySupport(
+    supports_snapshots=True,
+    supports_schema_evolution=True,
+    supports_time_travel=True,
+    supports_row_delete=True,
+    supports_snapshot_expiry=True,
+)
+
+
+class DuckLakeResourceProvider(ResourceProviderPlugin):
+    """Expose the project's DuckLake through Phlo's capability families."""
+
+    @property
+    def metadata(self) -> PluginMetadata:
+        return PluginMetadata(
+            name="ducklake",
+            version="0.1.0",
+            description="DuckLake table store and catalogue: Parquet on local disk",
+            support=DUCKLAKE_SUPPORT,
+        )
+
+    def get_resources(self) -> list[ResourceSpec]:
+        return [ResourceSpec(name="ducklake", resource=DuckLakeResource())]
+
+    def get_table_stores(self) -> list[TableStoreSpec]:
+        return [
+            TableStoreSpec(name="ducklake", provider=DuckLakeResource(), support=DUCKLAKE_SUPPORT)
+        ]
+
+    def get_catalogs(self) -> list[CatalogSpec]:
+        return [
+            CatalogSpec(
+                name="ducklake",
+                # Snapshots but no branches: it implements neither branch protocol, so
+                # refs and promotion stay off (see the support flags).
+                provider=cast(Any, DuckLakeCatalog()),
+                support=CapabilitySupport(supports_snapshots=True, supports_time_travel=True),
+            )
+        ]
+
+    def get_catalog_scanners(self) -> list[CatalogScannerSpec]:
+        return [CatalogScannerSpec(name="ducklake", provider=DuckLakeCatalog())]

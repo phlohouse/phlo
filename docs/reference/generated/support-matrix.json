@@ -1,5 +1,5 @@
 {
-  "component_count": 105,
+  "component_count": 107,
   "components": [
     {
       "applicable_gates": [
@@ -350,6 +350,24 @@
       "readiness": "blocked",
       "target_profile": "blessed_core",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-duckdb",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-ducklake",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [],

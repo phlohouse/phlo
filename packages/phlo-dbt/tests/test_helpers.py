@@ -6,6 +6,10 @@ extraction, partition variable building, and manifest preparation.
 
 from __future__ import annotations
 
+import time
+
+import os
+
 from datetime import date
 
 import pytest
@@ -111,6 +115,9 @@ def test_ensure_compiled_prepares_discovered_project_profile(
     (project / "target").mkdir(parents=True)
     (project / "dbt_project.yml").write_text("name: sales\nprofile: sales_profile\n")
     (project / "target" / "manifest.json").write_text('{"nodes": {}}')
+    # Newer than the profile written below, so the manifest stays current.
+    future = time.time() + 3600
+    os.utime(project / "target" / "manifest.json", (future, future))
     monkeypatch.setenv("DBT_PROJECT_DIR", str(project))
     profiles = tmp_path / "separate_profiles" if explicit_profiles else project
 

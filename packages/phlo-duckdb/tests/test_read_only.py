@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+from phlo.capabilities.interfaces import EngineAttachment
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo_duckdb.read_only import DuckDBReadOnlyQuery
+
+QUERY = DuckDBReadOnlyQuery()
+
+
+def _budget(**overrides: int) -> ReadOnlyQueryBudget:
+    values = {"rows": 100, "seconds": 10, "response_bytes": 1_000_000}
+    values.update(overrides)
+    return ReadOnlyQueryBudget(**values)
+
+
+def test_scope_is_the_default_environment_on_main(attachment: EngineAttachment) -> None:
+    assert QUERY.scope("dev", "main") == "lake"
+    with pytest.raises(ReadOnlyQueryUnavailable, match="one environment"):
+        QUERY.scope("prod", "main")
+    with pytest.raises(ReadOnlyQueryUnavailable, match="no refs"):
+        QUERY.scope("dev", "feature")
+
+
+@pytest.mark.parametrize(
+    ("sql", "message"),
+    [
+        ("", "non-empty"),
+        ("SELECT 1; SELECT 2", "one read-only"),
+        ("DELETE FROM raw.events", "one read-only"),
+        ("CREATE TABLE x AS SELECT 1", "one read-only"),
+        ("SELECT * FROM read_csv('/etc/passwd')", "Table functions"),
+        ("SELECT * FROM '/etc/passwd.csv'", "files"),
+        ("SELECT * FROM other.raw.events", "outside this environment"),
+    ],
+)
+def test_validate_refuses(sql: str, message: str) -> None:
+    with pytest.raises(ReadOnlyQueryInvalid, match=message):
+        QUERY.validate(sql, "lake")
+
+
+def test_validate_allows_ctes_and_the_scope_catalog() -> None:
+    sql = QUERY.validate(
+        "WITH t AS (SELECT * FROM lake.raw.events) SELECT id FROM t JOIN raw.events USING (id)",
+        "lake",
+    )
+    assert sql.startswith("WITH t AS")
+
+
+def test_run_returns_bounded_rows(attachment: EngineAttachment) -> None:
+    result = asyncio.run(
+        QUERY.run(
+            "SELECT id, name FROM raw.events ORDER BY id", scope="lake", limit=2, budget=_budget()
+        )
+    )
+    assert result["columns"] == [
+        {"name": "id", "type": "integer"},
+        {"name": "name", "type": "varchar"},
+    ]
+    assert result["rows"] == [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}]
+    assert result["has_more"] is True
+
+
+def test_run_has_no_file_access(attachment: EngineAttachment, tmp_path) -> None:
+    secret = tmp_path / "secret.csv"
+    secret.write_text("a\n1\n")
+    # The validator refuses this; the connection refuses it again on its own.
+    with pytest.raises(ReadOnlyQueryRejected):
+        asyncio.run(
+            QUERY.run(
+                f"SELECT * FROM read_csv('{secret}')", scope="lake", limit=5, budget=_budget()
+            )
+        )
+
+
+def test_run_enforces_the_response_budget(attachment: EngineAttachment) -> None:
+    with pytest.raises(ReadOnlyQueryLimitExceeded):
+        asyncio.run(
+            QUERY.run(
+                "SELECT * FROM raw.events", scope="lake", limit=3, budget=_budget(response_bytes=10)
+            )
+        )
+
+
+def test_run_can_be_cancelled(attachment: EngineAttachment) -> None:
+    slow = "SELECT count(*) FROM range(1000000000) a, range(1000) b"
+    with pytest.raises(ReadOnlyQueryUnavailable, match="cancelled"):
+        asyncio.run(
+            QUERY.run(slow, scope="lake", limit=1, budget=_budget(), should_cancel=lambda: True)
+        )

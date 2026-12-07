@@ -129,6 +129,36 @@ class ColumnBoundTableStore(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class EngineAttachment:
+    """How an embedded query engine opens a table store's tables in its own process.
+
+    ``path`` is what the engine attaches (for DuckDB, an ``ATTACH`` target such as
+    ``ducklake:sqlite:/lake/catalog.sqlite``), ``alias`` the catalog name the tables
+    then live under, ``options`` the attach options, and ``extensions`` the engine
+    extensions to load first.
+    """
+
+    alias: str
+    path: str
+    options: Mapping[str, Any] = field(default_factory=dict)
+    extensions: tuple[str, ...] = ()
+
+
+@runtime_checkable
+class EngineAttachableTableStore(Protocol):
+    """Optional capability: the store's tables can be attached by an embedded engine.
+
+    An engine that runs in the caller's process (rather than as a service) asks
+    the selected table store how to attach it. A store that cannot serve the
+    named engine returns ``None``; the engine then refuses instead of guessing.
+    """
+
+    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
+        """Return the attachment for ``engine`` (for example ``"duckdb"``), or ``None``."""
+        ...
+
+
 @runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.

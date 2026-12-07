@@ -12,6 +12,8 @@ dev = [
     "phlo-core-plugins>=0.1.0",
     "phlo-dagster>=0.3.2",
     "phlo-delta>=0.1.0",
+    "phlo-duckdb[dbt]>=0.1.0",
+    "phlo-ducklake>=0.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "sqlfluff>=4.2.0",
@@ -137,6 +139,22 @@ defaults = [
     "phlo-observe-plugin>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
+# The local stack: tables as Parquet on disk (DuckLake), queries in-process
+# (DuckDB), so only Dagster and its PostgreSQL run as services.
+local = [
+    "phlo-core-plugins>=0.1.0",
+    "phlo-api>=0.1.0",
+    "phlo-ducklake>=0.1.0",
+    "phlo-duckdb[dbt]>=0.1.0",
+    "phlo-dlt>=0.3.2",
+    "phlo-dbt>=0.1.0",
+    "phlo-pandera>=0.3.2",
+    "phlo-dagster>=0.3.2",
+    "phlo-postgres>=0.1.0",
+    "phlo-oauth2-proxy>=0.18.0",
+    "phlo-observatory>=0.1.0",
+    "phlo-observe-plugin>=0.1.0",
+]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
 runtime = [
@@ -184,6 +202,8 @@ root_packages = [
     "phlo_dagster",
     "phlo_dbt",
     "phlo_delta",
+    "phlo_duckdb",
+    "phlo_ducklake",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -296,6 +316,8 @@ modules = [
     "phlo_dagster",
     "phlo_dbt",
     "phlo_delta",
+    "phlo_duckdb",
+    "phlo_ducklake",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -338,6 +360,8 @@ forbidden_modules = [
     "phlo_dagster",
     "phlo_dbt",
     "phlo_delta",
+    "phlo_duckdb",
+    "phlo_ducklake",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -464,6 +488,8 @@ extra-paths = [
     "packages/phlo-dagster/src",
     "packages/phlo-dbt/src",
     "packages/phlo-delta/src",
+    "packages/phlo-duckdb/src",
+    "packages/phlo-ducklake/src",
     "packages/phlo-dlt/src",
     "packages/phlo-sling/src",
     "packages/phlo-grafana/src",
@@ -546,6 +572,12 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-delta]
+workspace = true
+
+[tool.uv.sources.phlo-duckdb]
+workspace = true
+
+[tool.uv.sources.phlo-ducklake]
 workspace = true
 
 [tool.uv.sources.phlo-dlt]

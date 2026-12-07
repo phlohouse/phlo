@@ -17,9 +17,9 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `clickhouse` | [phlo-clickhouse](../../packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml) | none | none | none | 8123 → 8123/tcp (CLICKHOUSE_HTTP_PORT); 19000 → 9000/tcp (CLICKHOUSE_NATIVE_PORT); 9363 → 9363/tcp (CLICKHOUSE_METRICS_PORT) | none | false |
 | `clickhouse-setup` | [phlo-clickhouse](../../packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml) | `clickhouse` | none | none | none | none | false |
 | `clickstack` | [phlo-clickstack](../../packages/phlo-clickstack/src/phlo_clickstack/service.yaml) | none | none | none | 18080 → 8080/tcp (CLICKSTACK_PORT); 18123 → 8123/tcp (CLICKSTACK_HTTP_PORT); 19002 → 9000/tcp (CLICKSTACK_NATIVE_PORT) | observability | false |
-| `dagster` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/service.yaml) | `dagster-code`, `nessie`, `postgres`, `trino` | `object_store` | none | 10006 → 3000/tcp (DAGSTER_PORT) | none | true |
-| `dagster-code` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml) | `nessie`, `postgres`, `trino` | `object_store` | none | none | none | true |
-| `dagster-daemon` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml) | `dagster` | `object_store` | none | none | none | true |
+| `dagster` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/service.yaml) | `dagster-code`, `nessie`, `postgres`, `trino` | none | none | 10006 → 3000/tcp (DAGSTER_PORT) | none | true |
+| `dagster-code` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml) | `nessie`, `postgres`, `trino` | none | none | none | none | true |
+| `dagster-daemon` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml) | `dagster` | none | none | none | none | true |
 | `dex` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml) | none | none | none | 5556 → 5556/tcp (DEX_PORT) | none | false |
 | `gateway` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml) | `oauth2-proxy` | none | none | none | none | false |
 | `grafana` | [phlo-grafana](../../packages/phlo-grafana/src/phlo_grafana/service.yaml) | `loki`, `postgres`, `prometheus` | none | none | 3003 → 3000/tcp (GRAFANA_PORT) | observability | false |

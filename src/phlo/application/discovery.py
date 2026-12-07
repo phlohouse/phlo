@@ -48,8 +48,10 @@ def discover_capabilities() -> None:
         canonical_rbac = None
     register_default_authorization_providers(rbac=canonical_rbac)
     register_default_observability_providers()
-    discover_plugins(plugin_type="asset_provider", auto_register=True)
+    # Resource providers first: asset providers (dbt) read the selected query
+    # engine and table store while they build their specs.
     discover_plugins(plugin_type="resource_provider", auto_register=True)
+    discover_plugins(plugin_type="asset_provider", auto_register=True)
     discover_plugins(plugin_type="quality_provider", auto_register=True)
     discover_plugins(plugin_type="ingestion_provider", auto_register=True)
     discover_plugins(plugin_type="orchestrator", auto_register=True)
@@ -59,8 +61,8 @@ def discover_capabilities() -> None:
     provider_counts = {
         plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type)
         for plugin_type in (
-            "asset_provider",
             "resource_provider",
+            "asset_provider",
             "quality_provider",
             "ingestion_provider",
             "orchestrator",

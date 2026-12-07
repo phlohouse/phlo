@@ -2957,6 +2957,25 @@
           "type": "text"
         },
         {
+          "choices": [
+            "lakehouse",
+            "local"
+          ],
+          "default": "lakehouse",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "stack",
+          "nargs": 1,
+          "options": [
+            "--stack"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

@@ -265,6 +265,21 @@ def _observatory_dev_preflight(
         raise click.exceptions.Exit(1)
 
 
+# Schedules, sensors and queued Observatory runs need the daemon; the catalog
+# service is only started where the project renders one (a local DuckLake
+# stack keeps its catalogue in a file).
+ONBOARDING_SERVICES = ("observatory", "dagster", "dagster-daemon", "nessie")
+
+
+def _onboarding_services() -> tuple[str, ...]:
+    """Onboarding targets that the generated Compose actually contains."""
+    compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
+    if not compose_file.exists():
+        return ONBOARDING_SERVICES
+    rendered = set(load_compose_service_names(compose_file))
+    return tuple(name for name in ONBOARDING_SERVICES if name in rendered)
+
+
 def prepare_observatory_start(
     *,
     project: dict,
@@ -284,11 +299,7 @@ def prepare_observatory_start(
         service = tuple(
             dict.fromkeys(
                 (
-                    "observatory",
-                    "dagster",
-                    # Schedules, sensors and queued Observatory runs need the daemon.
-                    "dagster-daemon",
-                    "nessie",
+                    *_onboarding_services(),
                     *(LOCAL_SIGN_IN_SERVICES if is_local_sign_in(project) else ()),
                     *project.get("services", {}).get("enabled", []),
                 )
@@ -318,12 +329,7 @@ def prepare_observatory_start(
         raise click.UsageError(
             "Local Observatory onboarding uses detached containers; omit --native, --profile, --service and --no-detach."
         )
-    return service or (
-        "observatory",
-        "dagster",
-        "dagster-daemon",
-        "nessie",
-    ), prepare_observatory_development(backend_name)
+    return service or _onboarding_services(), prepare_observatory_development(backend_name)
 
 
 def prepare_observatory_development(backend_name: str | None) -> tuple[str, str, str]:

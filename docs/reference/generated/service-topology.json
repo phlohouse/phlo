@@ -214,9 +214,7 @@
       ],
       "profile": null,
       "provides": [],
-      "requires": [
-        "object_store"
-      ],
+      "requires": [],
       "source": "packages/phlo-dagster/src/phlo_dagster/service.yaml"
     },
     {
@@ -231,9 +229,7 @@
       "ports": [],
       "profile": null,
       "provides": [],
-      "requires": [
-        "object_store"
-      ],
+      "requires": [],
       "source": "packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml"
     },
     {
@@ -246,9 +242,7 @@
       "ports": [],
       "profile": null,
       "provides": [],
-      "requires": [
-        "object_store"
-      ],
+      "requires": [],
       "source": "packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml"
     },
     {

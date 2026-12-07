@@ -1,0 +1,222 @@
+"""DuckDB as Phlo's ``query_engine``: queries run in-process on the selected table store.
+
+DuckDB holds no data of its own here. Each connection asks the selected
+``table_store`` how to attach its tables (``EngineAttachableTableStore``) and
+makes that catalog the default, so ``raw.events`` and ``lake.raw.events`` both
+resolve. A store that cannot be attached is refused with a message naming it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from typing import Any
+
+import duckdb
+
+from phlo.capabilities.interfaces import (
+    EngineAttachableTableStore,
+    EngineAttachment,
+    QueryPreviewResult,
+    QueryRows,
+)
+from phlo.exceptions import PhloConfigError
+from phlo_duckdb.settings import get_settings
+
+ENGINE_NAME = "duckdb"
+
+
+def quote_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def quote_identifier(value: str) -> str:
+    return '"' + value.replace('"', '""') + '"'
+
+
+def _options_sql(options: Mapping[str, Any]) -> str:
+    parts: list[str] = []
+    for key, value in options.items():
+        if value is True:
+            parts.append(key.upper())
+        elif value is False or value is None:
+            continue
+        elif isinstance(value, (int, float)):
+            parts.append(f"{key.upper()} {value}")
+        else:
+            parts.append(f"{key.upper()} {quote_literal(str(value))}")
+    return f" ({', '.join(parts)})" if parts else ""
+
+
+def attach_sql(attachment: EngineAttachment) -> str:
+    """Return the ``ATTACH`` statement for ``attachment``."""
+    return (
+        f"ATTACH {quote_literal(attachment.path)} AS {quote_identifier(attachment.alias)}"
+        + _options_sql(attachment.options)
+    )
+
+
+def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAttachment:
+    """Return how DuckDB attaches the selected table store, or raise PhloConfigError."""
+    from phlo.capabilities import resolve_capability
+
+    resolution = resolve_capability("table_store", runtime=runtime)
+    if resolution is None:
+        # A CLI process has not discovered plugins yet; do it once.
+        from phlo.application.discovery import discover_capabilities
+
+        discover_capabilities()
+        resolution = resolve_capability("table_store", runtime=runtime)
+    if resolution is None:
+        raise PhloConfigError(
+            message="DuckDB has no table store to query: none is installed or selected",
+            suggestions=["Install phlo-ducklake and set capabilities.defaults.table_store"],
+        )
+    provider = resolution.provider
+    attachment = (
+        provider.engine_attachment(ENGINE_NAME, read_only=read_only)
+        if isinstance(provider, EngineAttachableTableStore)
+        else None
+    )
+    if attachment is None:
+        raise PhloConfigError(
+            message=f"The {resolution.name!r} table store cannot be attached to DuckDB",
+            suggestions=[
+                "Use a table store DuckDB can attach, such as ducklake",
+                "Or select a query engine that serves this table store (for example trino)",
+            ],
+        )
+    return attachment
+
+
+def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> None:
+    for name in names:
+        try:
+            conn.load_extension(name)
+        except duckdb.Error:
+            conn.install_extension(name)
+            conn.load_extension(name)
+
+
+def open_connection(
+    attachment: EngineAttachment, *, extension_directory: str | None = None
+) -> duckdb.DuckDBPyConnection:
+    """Return an in-memory connection with ``attachment`` attached and selected."""
+    settings = get_settings()
+    config: dict[str, Any] = {
+        "extension_directory": extension_directory or settings.extension_directory(),
+        "TimeZone": "UTC",
+    }
+    if settings.duckdb_threads > 0:
+        config["threads"] = settings.duckdb_threads
+    if settings.duckdb_memory_limit.strip():
+        config["memory_limit"] = settings.duckdb_memory_limit.strip()
+    conn = duckdb.connect(config=config)
+    try:
+        load_extensions(conn, attachment.extensions)
+        conn.execute(attach_sql(attachment))
+        conn.execute(f"USE {quote_identifier(attachment.alias)}")
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+class DuckDBEngine:
+    """Run SQL with DuckDB against the selected table store."""
+
+    def __init__(self, *, read_only: bool = False) -> None:
+        self.read_only = read_only
+
+    @property
+    def catalog(self) -> str:
+        """Return the catalog name the table store is attached under."""
+        return table_store_attachment(read_only=True).alias
+
+    @contextmanager
+    def connect(self, *, read_only: bool | None = None) -> Iterator[duckdb.DuckDBPyConnection]:
+        attachment = table_store_attachment(
+            read_only=self.read_only if read_only is None else read_only
+        )
+        conn = open_connection(attachment)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def execute(
+        self, sql: str, params: Any = None, schema: str | None = None
+    ) -> list[tuple[Any, ...]]:
+        """Run ``sql`` and return its rows (an empty list for statements without rows)."""
+        with self.connect() as conn:
+            if schema:
+                conn.execute(f"USE {quote_identifier(self.catalog)}.{quote_identifier(schema)}")
+            cursor = conn.execute(sql, params or [])
+            return cursor.fetchall() if cursor.description else []
+
+    def query(self, sql: str) -> QueryRows:
+        """Run one statement and return its columns, DuckDB type names and rows."""
+        with self.connect(read_only=True) as conn:
+            cursor = conn.execute(sql)
+            description = cursor.description or []
+            rows = cursor.fetchall()
+        return QueryRows(
+            columns=[column[0] for column in description],
+            column_types=[str(column[1]) for column in description],
+            rows=[tuple(row) for row in rows],
+        )
+
+    def is_nan(self, expression: str) -> str:
+        return f"isnan({expression})"
+
+    def preview(
+        self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None
+    ) -> QueryPreviewResult:
+        """Return one bounded page of ``relation``."""
+        page = max(1, min(limit, 500))
+        parts = [part for part in relation.split(".") if part]
+        if schema and len(parts) == 1:
+            parts = [schema, *parts]
+        target = ".".join(quote_identifier(part.strip('"')) for part in parts)
+        with self.connect(read_only=True) as conn:
+            cursor = conn.execute(
+                f"SELECT * FROM {target} LIMIT {page + 1} OFFSET {max(0, int(offset))}"
+            )
+            description = cursor.description or []
+            rows = cursor.fetchall()
+        columns = [column[0] for column in description]
+        return QueryPreviewResult(
+            columns=columns,
+            column_types=[str(column[1]) for column in description],
+            rows=[dict(zip(columns, row, strict=True)) for row in rows[:page]],
+            has_more=len(rows) > page,
+        )
+
+    def dbt_profile_output(self, *, schema: str, threads: int | None = None) -> dict[str, Any]:
+        """Return a dbt-duckdb output that attaches the table store and builds into it."""
+        attachment = table_store_attachment(read_only=False)
+        settings = get_settings()
+        options = {
+            key: value
+            for key, value in attachment.options.items()
+            if value is not None and value is not False
+        }
+        return {
+            "type": "duckdb",
+            "path": ":memory:",
+            "database": attachment.alias,
+            "schema": schema,
+            "threads": threads or settings.duckdb_dbt_threads,
+            "extensions": list(attachment.extensions),
+            "settings": {
+                "extension_directory": settings.extension_directory(),
+                "TimeZone": "UTC",
+            },
+            "attach": [
+                {
+                    "path": attachment.path,
+                    "alias": attachment.alias,
+                    **({"options": options} if options else {}),
+                }
+            ],
+        }
