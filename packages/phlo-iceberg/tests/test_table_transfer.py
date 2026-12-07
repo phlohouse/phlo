@@ -59,6 +59,8 @@ def test_export_then_import_into_a_new_table(catalog, tmp_path: Path) -> None:
     assert export.partition_spec == (("kind", "identity"),)
     assert export.schema.field("id").nullable is False
 
+    # A stray file beside the export is not imported.
+    (tmp_path / "out" / "stray.parquet").write_bytes(export.files[0].read_bytes())
     copy = dataclasses.replace(export, table_name="raw.copy")
     assert store.import_table(export=copy) == {"rows_inserted": 7, "rows_deleted": 0}
     table = catalog.load_table("raw.copy")

@@ -51,6 +51,8 @@ Iceberg table operations as a Dagster-ready resource.
 import hashlib
 import json
 import re
+import os
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -832,14 +834,16 @@ class IcebergResource:
             )
         if not export.files or (export.rows == 0 and not (replace and existing)):
             return {"rows_inserted": 0, "rows_deleted": 0}
-        # Every export file sits in one directory, read as one dataset.
-        directory = export.files[0].parent
-        if replace and existing:
-            result = self.overwrite_parquet(
-                table_name=export.table_name, data_path=directory, override_ref=ref
-            )
-        else:
-            result = self.append_parquet(export.table_name, directory, override_ref=ref)
+        # Read exactly the export's files as one dataset, whatever else shares their folder.
+        with tempfile.TemporaryDirectory(prefix="phlo-import-") as staging:
+            for index, path in enumerate(export.files):
+                os.symlink(path.resolve(), Path(staging) / f"part-{index:05d}.parquet")
+            if replace and existing:
+                result = self.overwrite_parquet(
+                    table_name=export.table_name, data_path=staging, override_ref=ref
+                )
+            else:
+                result = self.append_parquet(export.table_name, staging, override_ref=ref)
         return {
             "rows_inserted": result["rows_inserted"],
             "rows_deleted": existing if replace else 0,
