@@ -187,10 +187,37 @@ jobs:
           path: ${{ runner.temp }}/dependency-delta.json
           if-no-files-found: error
 
+  identity:
+    name: pr / commit identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Squash and queue commits carry every branch commit author as a
+      # co-author, so check each commit, not only the PR title and body.
+      - name: Reject tool identities and attribution in commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+            echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
+            exit 0
+          fi
+          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
+
   required:
     name: pr / required
     if: always()
-    needs: [changes, ci, integration, containers, security, docs]
+    needs: [changes, ci, integration, containers, security, docs, identity]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -206,11 +233,12 @@ jobs:
           PYTHON_SELECTED: ${{ needs.changes.outputs.python }}
           CONTAINERS: ${{ needs.containers.result }}
           SECURITY: ${{ needs.security.result }}
+          IDENTITY: ${{ needs.identity.result }}
           DOCS: ${{ needs.docs.result }}
           DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
         run: |
           set -euo pipefail
-          for result in "$CHANGES" "$CI" "$CONTAINERS" "$SECURITY"; do
+          for result in "$CHANGES" "$CI" "$CONTAINERS" "$SECURITY" "$IDENTITY"; do
             if [ "$result" != success ]; then
               echo "::error::Required PR lane did not succeed: $result"
               exit 1

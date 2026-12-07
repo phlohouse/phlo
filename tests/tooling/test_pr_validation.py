@@ -55,6 +55,7 @@ def test_one_pr_orchestrator_and_no_candidate_duplication() -> None:
         "containers",
         "security",
         "docs",
+        "identity",
     ]
     for name in (
         "ci.yml",
