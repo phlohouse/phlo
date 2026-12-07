@@ -303,7 +303,9 @@ class TestValidation:
         monkeypatch.delenv("PHLO_REGULATED", raising=False)
         monkeypatch.delenv("PHLO_REGULATED_MODE", raising=False)
 
-        with pytest.raises(ProjectConfigError, match="'regulated_mode' was removed in 0.19.0"):
+        with pytest.raises(
+            ProjectConfigError, match="rename the removed regulated_mode key to regulated"
+        ):
             run_regulated_validation()
 
 

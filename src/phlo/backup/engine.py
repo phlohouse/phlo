@@ -17,7 +17,6 @@ backup's, then reconciles row counts and digests against the manifest.
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
@@ -111,15 +110,44 @@ def _project_lock(project_dir: Path) -> Iterator[None]:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+") as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
+            _lock(handle.fileno())
+        except OSError as exc:
             raise BackupError(
                 "another backup or restore is running for this project; wait for it to finish"
             ) from exc
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            _unlock(handle.fileno())
+
+
+# fcntl is POSIX-only; Windows takes the same exclusive, non-blocking lock through
+# msvcrt. Importing either at module level would break `phlo` on the other OS.
+if os.name == "nt":
+
+    def _lock(fd: int) -> None:
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock(fd: int) -> None:
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+
+    def _lock(fd: int) -> None:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(fd: int) -> None:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def _restrict(path: Path) -> None:

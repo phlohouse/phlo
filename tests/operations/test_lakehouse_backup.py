@@ -737,3 +737,14 @@ def test_a_fresh_postgres_restore_empties_the_data_volume_first(tmp_path, fake_p
     assert stack.calls.index(("up", ("postgres",))) > stack.calls.index(
         ("run", ("docker", "volume", "rm", "demo_postgres-data"))
     )
+
+
+def test_backup_engine_imports_without_posix_only_modules(monkeypatch):
+    """`phlo services` imports the backup engine, so it must load on Windows (no fcntl)."""
+    import importlib
+    import sys
+
+    monkeypatch.setitem(sys.modules, "fcntl", None)
+    monkeypatch.delitem(sys.modules, "phlo.backup.engine", raising=False)
+    module = importlib.import_module("phlo.backup.engine")
+    assert callable(module._project_lock)
