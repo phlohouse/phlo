@@ -59,7 +59,7 @@ class TableMigrationReport:
 def resolve_transfer_store(name: str) -> TableTransferStore:
     """Return the installed table store called ``name`` if it can copy tables."""
     from phlo.application.discovery import discover_capabilities
-    from phlo.capabilities import list_capabilities, resolve_capability
+    from phlo.capabilities.resolver import list_capabilities, resolve_capability
 
     if not list_capabilities("table_store"):
         discover_capabilities()
@@ -80,7 +80,7 @@ def resolve_transfer_store(name: str) -> TableTransferStore:
 def selected_table_store_name() -> str:
     """Return the project's selected table store name."""
     from phlo.application.discovery import discover_capabilities
-    from phlo.capabilities import list_capabilities, resolve_capability
+    from phlo.capabilities.resolver import list_capabilities, resolve_capability
 
     if not list_capabilities("table_store"):
         discover_capabilities()
