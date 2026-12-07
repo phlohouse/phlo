@@ -334,14 +334,41 @@ def test_staging_renders_all_services_with_generated_credentials(
     assert all(target["image"].endswith(f"-development:{sha}") for target in targets)
     assert values["has_targets"] == "true"
     credentials = parse_project_env_file(tmp_path / "generated-service-project/.phlo/secrets/.env")
-    services = json.loads((tmp_path / "generated-compose.json").read_text())["services"]
+    compose = json.loads((tmp_path / "generated-compose.json").read_text())
     for service, name in (
         ("postgres", "POSTGRES_PASSWORD"),
         ("minio", "MINIO_ROOT_PASSWORD"),
         ("superset", "SUPERSET_ADMIN_PASSWORD"),
     ):
-        if not credentials[name] or services[service]["environment"][name] != credentials[name]:
+        if not credentials[name] or not _receives_credential(
+            compose, service, name, credentials[name]
+        ):
             raise AssertionError(f"{service} must use its generated private credential")
+
+
+def _receives_credential(compose: dict, service: str, name: str, value: str) -> bool:
+    """A credential reaches a service as a file, never as a plain environment value.
+
+    It arrives either as a Compose secret that `phlo secrets exec` fills from the
+    generated value (`<NAME>_FILE`), or inside the rendered secret_env config.
+    """
+    definition = compose["services"][service]
+    environment = definition.get("environment") or {}
+    if name in environment:
+        return False
+    secrets = compose.get("secrets") or {}
+    mounted = {item["source"]: item["target"] for item in definition.get("secrets") or []}
+    if any(
+        secrets.get(source, {}).get("environment") == name
+        and environment.get(f"{name}_FILE") == target
+        for source, target in mounted.items()
+    ):
+        return True
+    configs = compose.get("configs") or {}
+    return any(
+        f"{name}={value}" in (configs.get(item["source"], {}).get("content") or "").splitlines()
+        for item in definition.get("configs") or []
+    )
 
 
 def test_publication_workflow_publishes_attested_images_after_digest_scans() -> None:
