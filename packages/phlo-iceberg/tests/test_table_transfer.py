@@ -1,0 +1,89 @@
+"""Iceberg tables export to Parquet and import into a new table for `phlo migrate tables`."""
+
+from __future__ import annotations
+
+import dataclasses
+from pathlib import Path
+
+import pyarrow as pa
+import pytest
+from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.schema import Schema
+from pyiceberg.types import LongType, NestedField, StringType
+
+from phlo.capabilities import TableTransferStore
+from phlo.exceptions import PhloConfigError
+from phlo_iceberg.resource import IcebergResource
+
+SCHEMA = Schema(
+    NestedField(1, "id", LongType(), required=True),
+    NestedField(2, "kind", StringType()),
+)
+
+
+@pytest.fixture
+def catalog(tmp_path, monkeypatch):
+    warehouse = tmp_path / "warehouse"
+    warehouse.mkdir()
+    catalog = SqlCatalog(
+        "transfer", uri=f"sqlite:///{tmp_path / 'catalog.db'}", warehouse=warehouse.as_uri()
+    )
+    catalog.create_namespace("raw")
+    from pyiceberg.partitioning import PartitionField, PartitionSpec
+    from pyiceberg.transforms import IdentityTransform
+
+    spec = PartitionSpec(PartitionField(2, 1000, IdentityTransform(), "kind"))
+    table = catalog.create_table("raw.items", SCHEMA, partition_spec=spec)
+    table.append(
+        pa.Table.from_pylist(
+            [{"id": i, "kind": "a" if i % 2 else None} for i in range(7)],
+            schema=SCHEMA.as_arrow(),
+        )
+    )
+    catalog.create_table("raw.empty", SCHEMA)
+    for module in ("tables", "resource", "catalog"):
+        monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
+    yield catalog
+    catalog.engine.dispose()
+
+
+def test_export_then_import_into_a_new_table(catalog, tmp_path: Path) -> None:
+    store = IcebergResource(ref="main")
+    assert isinstance(store, TableTransferStore)
+    assert store.list_table_names() == ["raw.empty", "raw.items"]
+    assert store.count_rows(table_name="raw.items") == 7
+    assert store.count_rows(table_name="raw.empty") == 0
+
+    export = store.export_table(table_name="raw.items", directory=tmp_path / "out")
+    assert export.rows == 7 and len(export.files) == 1
+    assert export.partition_spec == (("kind", "identity"),)
+    assert export.schema.field("id").nullable is False
+
+    copy = dataclasses.replace(export, table_name="raw.copy")
+    assert store.import_table(export=copy) == {"rows_inserted": 7, "rows_deleted": 0}
+    table = catalog.load_table("raw.copy")
+    assert table.schema().find_field("id").required
+    assert [str(field.transform) for field in table.spec().fields] == ["identity"]
+
+    with pytest.raises(PhloConfigError, match="already has 7 rows"):
+        store.import_table(export=copy)
+    assert store.import_table(export=copy, replace=True) == {"rows_inserted": 7, "rows_deleted": 7}
+    assert store.count_rows(table_name="raw.copy") == 7
+
+
+def test_empty_table_exports_one_empty_file(catalog, tmp_path: Path) -> None:
+    store = IcebergResource(ref="main")
+    export = store.export_table(table_name="raw.empty", directory=tmp_path / "out")
+    assert export.rows == 0 and len(export.files) == 1
+
+    copy = dataclasses.replace(export, table_name="raw.empty_copy")
+    assert store.import_table(export=copy) == {"rows_inserted": 0, "rows_deleted": 0}
+    assert store.count_rows(table_name="raw.empty_copy") == 0
+
+    # Replacing a table that has rows with an empty export empties it.
+    onto_items = dataclasses.replace(export, table_name="raw.items")
+    assert store.import_table(export=onto_items, replace=True) == {
+        "rows_inserted": 0,
+        "rows_deleted": 7,
+    }
+    assert store.count_rows(table_name="raw.items") == 0

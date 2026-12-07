@@ -68,10 +68,48 @@ Back these up together. For a lake shared by several machines, set `DUCKLAKE_CAT
 
 ## Move to the lakehouse stack later
 
-Ingestion assets write through the table store, so they move by changing the capability defaults and re-materialising. Check your dbt models first:
+`phlo migrate tables` copies every table from DuckLake into the new table store, so nothing has to be read from your sources again. Current rows, column types, NOT NULL columns and partitioning move; snapshot history stays in DuckLake, which is never changed.
 
-```bash
-phlo duckdb portability workflows/transforms/dbt/models
-```
+1. Check that your dbt models also run on Trino:
 
-It reports statements that would not run unchanged on Trino, such as `::` casts, `SELECT * EXCLUDE`, `GROUP BY ALL` and DuckDB-only functions, with the Trino form where there is one. Then install the lakehouse providers, set `table_store: iceberg`, `catalog: nessie`, `query_engine: trino`, run `phlo services init --force`, and re-materialise.
+   ```bash
+   phlo duckdb portability workflows/transforms/dbt/models
+   ```
+
+   It reports statements that would not run unchanged on Trino, such as `::` casts, `SELECT * EXCLUDE`, `GROUP BY ALL` and DuckDB-only functions, with the Trino form where there is one. It also flags incremental models with a `unique_key` but no `incremental_strategy`: dbt-duckdb replaces matching rows there while dbt-trino appends them, so set `incremental_strategy='merge'`, which both run.
+
+2. Install the lakehouse providers next to DuckLake, so the old lake can still be read:
+
+   ```bash
+   uv add "phlo[defaults,ducklake]"
+   ```
+
+3. In `phlo.yaml`, select the lakehouse stack:
+
+   ```yaml
+   capabilities:
+     defaults:
+       table_store: iceberg
+       catalog: nessie
+       query_engine: trino
+   ```
+
+4. Regenerate and start the services:
+
+   ```bash
+   phlo services init --force
+   phlo services start
+   ```
+
+5. Copy the tables. Run it in the Dagster code container, which reaches MinIO and Nessie by their service names and sees the project's `.phlo/ducklake` folder:
+
+   ```bash
+   phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
+   phlo services exec dagster-code -- phlo migrate tables --from ducklake
+   ```
+
+   Each table is exported, imported in one commit and its row count checked on both sides. A table that already has rows in Iceberg is refused unless you pass `--replace`; `--table raw.events` copies one table. A failed table is reported, the rest still run, and the command exits non-zero.
+
+6. Materialise as usual. Ingestion merges into the copied tables, and dbt models carry on from the copied state.
+
+Once you are happy with the new stack, remove `phlo[ducklake]` and the `.phlo/ducklake` folder.

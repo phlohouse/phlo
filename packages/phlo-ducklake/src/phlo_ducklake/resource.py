@@ -461,6 +461,11 @@ class DuckLakeResource:
                 pq.write_table(pa.Table.from_batches([batch]).cast(schema), path)
                 files.append(path)
             conn.execute("COMMIT")
+        if not files:
+            # An empty table still exports one file, so replacing with it empties the target.
+            path = directory / "part-00000.parquet"
+            pq.write_table(schema.empty_table(), path)
+            files.append(path)
         return TableExport(
             table_name=str(name),
             schema=schema,

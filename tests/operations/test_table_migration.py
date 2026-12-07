@@ -264,3 +264,19 @@ def test_iceberg_replace_overwrites_existing_rows(
 
     replaced = migrate_tables(ducklake, iceberg, source_name="d", target_name="i", replace=True)
     assert replaced.ok and replaced.tables[0].target_rows == 25
+
+
+def test_an_empty_ducklake_table_empties_iceberg_on_replace(
+    ducklake: Any, iceberg: Any, tmp_path: Path
+) -> None:
+    path = _events(tmp_path)
+    ducklake.ensure_table(table_name="raw.events", schema=pq.read_schema(path))
+    ducklake.append_parquet(table_name="raw.events", data_path=str(path))
+    assert migrate_tables(ducklake, iceberg, source_name="d", target_name="i").ok
+
+    with ducklake.connect() as conn:
+        conn.execute(f"DELETE FROM {ducklake.catalog_name}.raw.events")
+    emptied = migrate_tables(ducklake, iceberg, source_name="d", target_name="i", replace=True)
+
+    assert emptied.ok, emptied.to_dict()
+    assert emptied.tables[0].target_rows == 0

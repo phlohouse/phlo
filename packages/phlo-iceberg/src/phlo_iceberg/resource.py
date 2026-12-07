@@ -790,9 +790,12 @@ class IcebergResource:
                     files.append(_write_export_part(directory, len(files), pending, schema, pq))
                     rows += pending_rows
                     pending, pending_rows = [], 0
-            if pending_rows or not files:
+            if pending_rows:
                 files.append(_write_export_part(directory, len(files), pending, schema, pq))
                 rows += pending_rows
+        if not files:
+            # An empty table still exports one file, so replacing with it empties the target.
+            files.append(_write_export_part(directory, 0, [], schema, pq))
         partition_spec = tuple(
             (table.schema().find_column_name(field.source_id) or "", str(field.transform))
             for field in table.spec().fields
@@ -827,7 +830,7 @@ class IcebergResource:
                 message=f"Table {export.table_name} already has {existing} rows",
                 suggestions=["Pass --replace to replace them"],
             )
-        if not export.files or (export.rows == 0 and not existing):
+        if not export.files or (export.rows == 0 and not (replace and existing)):
             return {"rows_inserted": 0, "rows_deleted": 0}
         # Every export file sits in one directory, read as one dataset.
         directory = export.files[0].parent
