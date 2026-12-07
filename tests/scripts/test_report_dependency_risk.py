@@ -545,3 +545,12 @@ def test_scoped_package_and_new_consumers_are_preserved(context):
     assert 62 not in store.comments
     assert len(store.comments[63]) == 2
     assert "- `c/package-lock.json`" in store.comments[63][-1]["body"]
+
+
+def test_version_only_change_rewrites_the_issue(context):
+    run, _, _, _, _, store, _ = context
+    risk.publish(_report([("uv.lock", "PyPI", "filelock", "4.2.4", ["GHSA-a"])]), run)
+    risk.publish(_report([("uv.lock", "PyPI", "filelock", "4.2.5", ["GHSA-a"])]), run)
+    [issue] = store.issues
+    assert "Version 4.2.5: GHSA-a" in issue["body"]
+    assert "4.2.4" not in issue["body"]

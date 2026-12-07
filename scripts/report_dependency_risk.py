@@ -61,14 +61,14 @@ def _body(versions: dict[str, tuple[set[str], set[str]]], run_url: str) -> str:
     return "\n".join(lines)
 
 
-def _facts(body: str) -> tuple[set[str], set[str]]:
-    """The advisories and consumer locks a request names, ignoring run links."""
-    advisories = {
-        advisory.strip()
-        for line in re.findall(r"^Version \S+: (.+)$", body, re.M)
+def _facts(body: str) -> tuple[set[tuple[str, str]], set[str]]:
+    """The (version, advisory) pairs and consumer locks a request names, ignoring run links."""
+    findings = {
+        (version, advisory.strip())
+        for version, line in re.findall(r"^Version (\S+): (.+)$", body, re.M)
         for advisory in line.split(",")
     }
-    return advisories, _consumer_paths(body)
+    return findings, _consumer_paths(body)
 
 
 def _gh(*args: str) -> str:
@@ -197,7 +197,7 @@ def _matching_pull(title: str, body: str, pulls: list[dict]) -> dict | None:
     ecosystem, package = finding.groups()
     # Include ecosystem-qualified names, but do not match another scoped package.
     package_pattern = rf"(?<![\w@./-])(?:{re.escape(ecosystem)}/)?{re.escape(package)}(?![\w./-])"
-    advisories = sorted(_facts(body)[0])
+    advisories = sorted({advisory for _version, advisory in _facts(body)[0]})
     for pull in pulls:
         text = f"{pull.get('title', '')}\n{pull.get('body') or ''}"
         if not re.search(package_pattern, text):
