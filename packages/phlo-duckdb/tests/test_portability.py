@@ -41,7 +41,7 @@ def test_statements_are_numbered(tmp_path: Path) -> None:
 
 def test_dbt_models_are_checked_as_written() -> None:
     model = """
-{{ config(materialized='incremental', unique_key='id') }}
+{{ config(materialized='incremental', unique_key='id', incremental_strategy='merge') }}
 {# a comment #}
 select id::bigint as id, {{ var('label') }} as label
 from {{ ref('stg_events') }}
@@ -53,3 +53,18 @@ where id > (select max(id) from {{ this }})
     assert [issue.reason for issue in issues] == ["uses :: casts; Trino needs CAST(x AS type)"]
     portable = model.replace("id::bigint", "cast(id as bigint)")
     assert check_sql(portable) == []
+
+
+@pytest.mark.parametrize(
+    ("config", "flagged"),
+    [
+        ("materialized='incremental', unique_key='name'", True),
+        ("materialized='incremental', unique_key='name', incremental_strategy='merge'", False),
+        ("materialized='incremental'", False),
+        ("materialized='table', unique_key='name'", False),
+    ],
+)
+def test_incremental_unique_key_needs_a_strategy_on_trino(config: str, flagged: bool) -> None:
+    sql = f"{{{{ config({config}) }}}}\nselect name from {{{{ ref('stg') }}}}"
+    reasons = [issue.reason for issue in check_sql(sql)]
+    assert any("incremental_strategy='merge'" in reason for reason in reasons) is flagged

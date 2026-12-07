@@ -50,7 +50,9 @@ Iceberg table operations as a Dagster-ready resource.
 
 import hashlib
 import json
+import os
 import re
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -76,9 +78,11 @@ from phlo.capabilities import (
 from phlo.capabilities.history import HistoryPolicy, HistoryWriteError
 from phlo.capabilities.interfaces import (
     MaintenanceExecutor,
+    TableExport,
     TableStateObservation,
     TableStoreSupport,
 )
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file
@@ -606,6 +610,19 @@ def _retention_minimum(
     return 1
 
 
+EXPORT_BATCH_ROWS = 1_000_000
+
+
+def _write_export_part(
+    directory: Path, index: int, batches: list[Any], schema: Any, pq: Any
+) -> Path:
+    import pyarrow as pa
+
+    path = directory / f"part-{index:05d}.parquet"
+    pq.write_table(pa.Table.from_batches(batches, schema=schema), path)
+    return path
+
+
 @dataclass
 class IcebergResource:
     """Resource wrapper for Iceberg REST catalog operations.
@@ -730,6 +747,107 @@ class IcebergResource:
     def list_namespaces(self, *, ref: str) -> list[str]:
         """List namespaces through the provider's catalog."""
         return [namespace[0] for namespace in self.get_catalog(override_ref=ref).list_namespaces()]
+
+    # -- Copying between stores (TableTransferStore) -----------------------
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table on the ref as ``namespace.table``."""
+        ref = override_ref or self.ref
+        return sorted(
+            table
+            for namespace in self.list_namespaces(ref=ref)
+            for table in self.list_tables(namespace=namespace, ref=ref)
+        )
+
+    def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
+        """Return the table's exact row count on the ref (deletes applied)."""
+        table = self.get_catalog(override_ref=override_ref).load_table(table_name)
+        if table.current_snapshot() is None:
+            return 0
+        return int(table.scan().count())
+
+    def export_table(
+        self, *, table_name: str, directory: Path, override_ref: str | None = None
+    ) -> TableExport:
+        """Write the table's current snapshot as Parquet files, one per scanned batch group."""
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        from pyiceberg.io.pyarrow import schema_to_pyarrow
+
+        directory.mkdir(parents=True, exist_ok=True)
+        table = self.get_catalog(override_ref=override_ref).load_table(table_name)
+        schema = schema_to_pyarrow(table.schema(), include_field_ids=False)
+        files: list[Path] = []
+        rows = 0
+        snapshot = table.current_snapshot()
+        if snapshot is not None:
+            # Pin the snapshot so the files describe one table state.
+            reader = table.scan(snapshot_id=snapshot.snapshot_id).to_arrow_batch_reader()
+            pending: list[pa.RecordBatch] = []
+            pending_rows = 0
+            for batch in reader:
+                pending.append(batch)
+                pending_rows += batch.num_rows
+                if pending_rows >= EXPORT_BATCH_ROWS:
+                    files.append(_write_export_part(directory, len(files), pending, schema, pq))
+                    rows += pending_rows
+                    pending, pending_rows = [], 0
+            if pending_rows:
+                files.append(_write_export_part(directory, len(files), pending, schema, pq))
+                rows += pending_rows
+        if not files:
+            # An empty table still exports one file, so replacing with it empties the target.
+            files.append(_write_export_part(directory, 0, [], schema, pq))
+        partition_spec = tuple(
+            (table.schema().find_column_name(field.source_id) or "", str(field.transform))
+            for field in table.spec().fields
+        )
+        return TableExport(
+            table_name=table_name,
+            schema=schema,
+            files=tuple(files),
+            rows=rows,
+            partition_spec=partition_spec,
+        )
+
+    def import_table(
+        self,
+        *,
+        export: TableExport,
+        replace: bool = False,
+        override_ref: str | None = None,
+    ) -> dict[str, int]:
+        """Create the table from the export's schema and load its files in one snapshot."""
+        ref = override_ref or self.ref
+        self.ensure_table(
+            export.table_name,
+            schema=export.schema,
+            partition_spec=list(export.partition_spec) or None,
+            override_ref=ref,
+            schema_policy="additive" if replace else "strict",
+        )
+        existing = self.count_rows(table_name=export.table_name, override_ref=ref)
+        if existing and not replace:
+            raise PhloConfigError(
+                message=f"Table {export.table_name} already has {existing} rows",
+                suggestions=["Pass --replace to replace them"],
+            )
+        if not export.files or (export.rows == 0 and not (replace and existing)):
+            return {"rows_inserted": 0, "rows_deleted": 0}
+        # Read exactly the export's files as one dataset, whatever else shares their folder.
+        with tempfile.TemporaryDirectory(prefix="phlo-import-") as staging:
+            for index, path in enumerate(export.files):
+                os.symlink(path.resolve(), Path(staging) / f"part-{index:05d}.parquet")
+            if replace and existing:
+                result = self.overwrite_parquet(
+                    table_name=export.table_name, data_path=staging, override_ref=ref
+                )
+            else:
+                result = self.append_parquet(export.table_name, staging, override_ref=ref)
+        return {
+            "rows_inserted": result["rows_inserted"],
+            "rows_deleted": existing if replace else 0,
+        }
 
     def get_table_stats(self, *, table_name: str, ref: str) -> dict[str, Any]:
         """Return normalized table statistics through the provider boundary."""

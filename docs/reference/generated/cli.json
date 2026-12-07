@@ -1,5 +1,5 @@
 {
-  "command_count": 221,
+  "command_count": 222,
   "commands": [
     {
       "capabilities": {
@@ -5778,6 +5778,131 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo migrate tables",
+      "description": "Copy tables from one table store to another, checking row counts.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Table store to copy from, for example ducklake.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "source_name",
+          "nargs": 1,
+          "options": [
+            "--from"
+          ],
+          "required": true,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Table store to copy into. Defaults to the project's selected table store.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "target_name",
+          "nargs": 1,
+          "options": [
+            "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Copy only this table (namespace.table); repeatable.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "tables",
+          "nargs": 1,
+          "options": [
+            "--table"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Replace target tables that already have rows.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "replace",
+          "nargs": 1,
+          "options": [
+            "--replace"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "List the tables and row counts; copy nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Ref or branch to write on, where the target has refs.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "target_ref",
+          "nargs": 1,
+          "options": [
+            "--target-ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable results.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
