@@ -98,8 +98,10 @@ def test_core_service_dependencies_are_declared() -> None:
             assert set(depends_on) == expected[name]
         else:
             assert expected[name] == set()
-    for name in ("dagster", "nessie", "trino"):
+    for name in ("nessie", "trino"):
         assert CORE_SERVICES[name].definition.get("requires") == ["object_store"]
+    # Dagster runs without an object store on the local DuckLake stack.
+    assert CORE_SERVICES["dagster"].definition.get("uses") == ["object_store"]
 
 
 def test_core_service_hooks_configured_for_auto_setup() -> None:

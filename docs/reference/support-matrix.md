@@ -187,6 +187,20 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
 - Blockers: `security`, `golden_path`, `run_evidence`.
 
+### `phlo-duckdb`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `phlo-ducklake`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-grafana`
 
 - Target profile: `optional`; target status: `preview`.

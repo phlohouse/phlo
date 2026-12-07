@@ -324,6 +324,24 @@
       "tags": ["table-store", "delta", "lakehouse"],
       "verified": true
     },
+    "ducklake": {
+      "type": "resource",
+      "package": "phlo-ducklake",
+      "description": "DuckLake table store and catalogue: Parquet on local disk, no services",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-ducklake",
+      "tags": ["table-store", "catalog", "ducklake", "local"],
+      "verified": true
+    },
+    "duckdb": {
+      "type": "resource",
+      "package": "phlo-duckdb",
+      "description": "DuckDB in-process query engine over the selected table store",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-duckdb",
+      "tags": ["query-engine", "duckdb", "local"],
+      "verified": true
+    },
     "openmetadata": {
       "type": "hooks",
       "package": "phlo-openmetadata",

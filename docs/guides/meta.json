@@ -9,6 +9,7 @@
     "transform-with-phlo-transform",
     "evolve-a-schema",
     "choose-your-stack",
+    "run-locally-with-ducklake",
     "expose-data",
     "use-notebooks",
     "export-files",

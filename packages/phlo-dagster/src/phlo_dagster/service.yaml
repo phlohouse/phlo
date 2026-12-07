@@ -20,7 +20,7 @@ build:
     PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
     PHLO_UV_LOCKED: ${PHLO_UV_LOCKED:-}
 
-requires:
+uses:
   - object_store
 
 depends_on:

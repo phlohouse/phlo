@@ -1681,6 +1681,48 @@ async def v1_materialization_estimate(
     )
 
 
+async def _engine_preview(
+    env: str, ref: str, relation: str, where: str, limit: int
+) -> tuple[str, dict[str, Any]] | None:
+    """Preview through the selected engine's read-only path, or ``None`` for Trino.
+
+    Trino previews run on the dedicated read-only preview Trino; an in-process
+    engine (DuckDB) or another engine with a read-only path reads the table itself,
+    with that path's validation, file and catalog limits.
+    """
+    from phlo.capabilities.read_only_query import (
+        ReadOnlyQueryBudget,
+        ReadOnlyQueryInvalid,
+        ReadOnlyQueryLimitExceeded,
+        ReadOnlyQueryUnavailable,
+    )
+    from phlo.capabilities.resolver import resolve_read_only_query
+
+    from phlo_api.trino_read_only import TrinoReadOnlyQuery
+
+    try:
+        _, engine = resolve_read_only_query()
+    except ReadOnlyQueryUnavailable:
+        return None
+    if isinstance(engine, TrinoReadOnlyQuery):
+        return None
+    target = ".".join('"' + part.replace('"', '""') + '"' for part in relation.split("."))
+    sql = f"SELECT * FROM {target}{where}"
+    try:
+        scope = engine.scope(env, ref)
+        result = await engine.run(
+            engine.validate(sql, scope),
+            scope=scope,
+            limit=limit,
+            budget=ReadOnlyQueryBudget(rows=limit, seconds=15),
+        )
+    except ReadOnlyQueryInvalid as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+        raise BackendUnavailableError(str(exc)) from exc
+    return sql, result
+
+
 @router.get("/assets/{asset_id:path}/preview", response_model=AssetPreview)
 async def v1_asset_preview(
     request: Request,
@@ -1727,23 +1769,30 @@ async def v1_asset_preview(
             ) from exc
         except Exception as exc:
             raise BackendUnavailableError("Ref-scoped filter schema is unavailable.") from exc
-    try:
-        catalog = preview_catalog(env, target.nessie_ref)
-        relation = quote_table(catalog, matches[0].relation.replace(".", "/"))
-        sql = f"SELECT * FROM {relation}{where} LIMIT {limit + 1}"
-        result = await execute_preview(
-            sql,
-            catalog=catalog,
-            disconnected=request.is_disconnected,
-            limit=limit,
-        )
+    engine_preview = await _engine_preview(
+        env, target.nessie_ref, matches[0].relation, where, limit
+    )
+    if engine_preview is not None:
+        sql, result = engine_preview
         columns = [PreviewColumn.model_validate(item) for item in result["columns"]]
-    except PreviewLimitExceeded as exc:
-        raise BackendUnavailableError(str(exc)) from exc
-    except PreviewUnavailable as exc:
-        raise BackendUnavailableError(str(exc)) from exc
-    except (TypeError, ValueError, KeyError) as exc:
-        raise BadGatewayError("Trino returned invalid preview data.") from exc
+    else:
+        try:
+            catalog = preview_catalog(env, target.nessie_ref)
+            relation = quote_table(catalog, matches[0].relation.replace(".", "/"))
+            sql = f"SELECT * FROM {relation}{where} LIMIT {limit + 1}"
+            result = await execute_preview(
+                sql,
+                catalog=catalog,
+                disconnected=request.is_disconnected,
+                limit=limit,
+            )
+            columns = [PreviewColumn.model_validate(item) for item in result["columns"]]
+        except PreviewLimitExceeded as exc:
+            raise BackendUnavailableError(str(exc)) from exc
+        except PreviewUnavailable as exc:
+            raise BackendUnavailableError(str(exc)) from exc
+        except (TypeError, ValueError, KeyError) as exc:
+            raise BadGatewayError("Trino returned invalid preview data.") from exc
     try:
         preview = AssetPreview(
             env=env,

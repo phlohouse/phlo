@@ -61,6 +61,9 @@ _HELP = {
     "phlo_clickhouse.cli_plugin:ClickHouseCliPlugin": {
         "clickhouse": "Query and inspect the ClickHouse data plane service."
     },
+    "phlo_duckdb.cli_plugin:DuckDBCliPlugin": {
+        "duckdb": "Query the lake with DuckDB and check SQL portability."
+    },
     "phlo_postgres.cli_plugin:PostgresCliPlugin": {
         "postgres": "Run psql or PostgreSQL helper commands against the project database."
     },

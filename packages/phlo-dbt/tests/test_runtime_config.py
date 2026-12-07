@@ -370,3 +370,67 @@ def test_dbt_profile_follows_the_project_query_engine(monkeypatch) -> None:
     monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "clickhouse")
     config = resolve_dbt_runtime_config()
     assert (config.engine_type, config.host, config.port) == ("clickhouse", "ch", 8123)
+
+
+def test_engine_that_builds_its_own_dbt_output_owns_the_profile(monkeypatch) -> None:
+    """An in-process engine (DuckDB) supplies its whole connection block."""
+    from phlo_dbt.settings import DbtSettings
+
+    for name in ("DBT_QUERY_ENGINE_TYPE", "DBT_QUERY_HOST", "DBT_QUERY_PORT"):
+        monkeypatch.delenv(name, raising=False)
+    calls: list[dict] = []
+
+    class Engine:
+        def dbt_profile_output(self, *, schema: str, threads: int | None = None) -> dict:
+            calls.append({"schema": schema, "threads": threads})
+            return {"type": "duckdb", "path": ":memory:", "schema": schema}
+
+    engine = SimpleNamespace(name="duckdb", provider=Engine(), metadata={"in_process": True})
+    monkeypatch.setattr(runtime_config, "resolve_capability", lambda *args, **kwargs: engine)
+    monkeypatch.setattr(runtime_config, "get_dbt_settings", lambda: DbtSettings())
+
+    config = resolve_dbt_runtime_config()
+    output = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+    assert output == {"type": "duckdb", "path": ":memory:", "schema": config.schema}
+    assert calls and calls[0]["schema"] == config.schema
+
+    # An explicit host for another engine still wins.
+    monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "trino")
+    monkeypatch.setenv("DBT_QUERY_HOST", "trino")
+    config = resolve_dbt_runtime_config()
+    output = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+    assert output["type"] == "trino"
+
+
+def test_generated_profile_follows_an_engine_change(tmp_path) -> None:
+    from phlo_dbt.runtime_config import DbtRuntimeConfig, write_dbt_profile
+
+    path = write_dbt_profile(DbtRuntimeConfig(), tmp_path)
+    assert yaml.safe_load(path.read_text())["phlo"]["outputs"]["dev"]["type"] == "trino"
+    duck = DbtRuntimeConfig(
+        engine_type="duckdb", engine_output={"type": "duckdb", "path": ":memory:"}
+    )
+    write_dbt_profile(duck, tmp_path)
+    assert yaml.safe_load(path.read_text())["phlo"]["outputs"]["dev"]["type"] == "duckdb"
+
+
+def test_users_own_profile_for_another_engine_is_kept(tmp_path) -> None:
+    from phlo_dbt.runtime_config import DbtRuntimeConfig, write_dbt_profile
+
+    own = "phlo:\n  target: dev\n  outputs:\n    dev:\n      type: clickhouse\n"
+    (tmp_path / "profiles.yml").write_text(own)
+    write_dbt_profile(DbtRuntimeConfig(), tmp_path)
+    assert (tmp_path / "profiles.yml").read_text() == own
+
+
+def test_unchanged_profile_keeps_its_mtime(tmp_path) -> None:
+    import os
+
+    from phlo_dbt.runtime_config import DbtRuntimeConfig, write_dbt_profile
+
+    path = write_dbt_profile(DbtRuntimeConfig(), tmp_path)
+    os.utime(path, (1, 1))
+    write_dbt_profile(DbtRuntimeConfig(), tmp_path)
+    assert path.stat().st_mtime == 1
+    write_dbt_profile(DbtRuntimeConfig(schema="other"), tmp_path)
+    assert path.stat().st_mtime > 1
