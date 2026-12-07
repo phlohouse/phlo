@@ -42,6 +42,8 @@ The table's **target status** is the intended boundary, not a production-readine
 | `phlo-clickhouse` | ClickHouse storage | preview |
 | `phlo-clickstack` | ClickHouse observability stack | preview |
 | `phlo-delta` | Delta Lake storage | preview |
+| `phlo-duckdb` | DuckDB query engine | preview |
+| `phlo-ducklake` | DuckLake local storage | preview |
 | `phlo-grafana` | Metrics dashboards | preview |
 | `phlo-kafka` | Kafka ingestion | preview |
 | `phlo-loki` | Log storage | preview |
@@ -193,6 +195,18 @@ Provides Delta Lake integration. Install with `uv add phlo-delta`. Support tier:
 
 **Enable:** Install the package and configure its provider capability. **Settings:** Use `DeltaSettings` values from the package settings module. **Runs through Dagster as:** Delta assets declared by a provider workflow.
 
+## phlo-duckdb
+
+Provides DuckDB as the `query_engine` and `read_only_query` capabilities and the `duckdb` CLI group. Install with `uv add "phlo-duckdb[dbt]"`. Support tier: preview. Settings class: `DuckDBSettings`.
+
+**Enable:** Set `capabilities.defaults.query_engine: duckdb` with a table store DuckDB can attach (DuckLake). **Settings:** `DUCKDB_THREADS`, `DUCKDB_MEMORY_LIMIT`, `DUCKDB_EXTENSION_DIRECTORY`, `DUCKDB_DBT_THREADS`. **Runs through Dagster as:** dbt models on dbt-duckdb and quality checks; queries run in-process, with no service.
+
+## phlo-ducklake
+
+Provides DuckLake as the `table_store`, `catalog` and `catalog_scanner` capabilities. Install with `uv add phlo-ducklake`. Support tier: preview. Settings class: `DuckLakeSettings`.
+
+**Enable:** `phlo init --stack ducklake`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
+
 ## phlo-grafana
 
 Provides Grafana dashboard service metadata. Install with `uv add phlo-grafana`. Support tier: preview. Service: `grafana`.
@@ -300,6 +314,8 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-clickhouse` | ClickHouse CLI and service | [README](../../packages/phlo-clickhouse/README.md) |
 | `phlo-clickstack` | ClickStack CLI and service | [README](../../packages/phlo-clickstack/README.md) |
 | `phlo-delta` | Delta storage | [README](../../packages/phlo-delta/README.md) |
+| `phlo-duckdb` | DuckDB query engine and CLI | [README](../../packages/phlo-duckdb/README.md) |
+| `phlo-ducklake` | DuckLake local storage | [README](../../packages/phlo-ducklake/README.md) |
 | `phlo-grafana` | Grafana service and UI | [README](../../packages/phlo-grafana/README.md) |
 | `phlo-kafka` | Kafka CLI and ingestion | [README](../../packages/phlo-kafka/README.md) |
 | `phlo-loki` | Loki service | [README](../../packages/phlo-loki/README.md) |

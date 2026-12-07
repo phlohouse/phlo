@@ -11,6 +11,8 @@
   "phlo-dbt": { "line": 80.7, "branch": 65.1 },
   "phlo-delta": { "line": 47.6, "branch": 45.6 },
   "phlo-dlt": { "line": 85.1, "branch": 72.5 },
+  "phlo-duckdb": { "line": 65.0, "branch": 60.0 },
+  "phlo-ducklake": { "line": 84.0, "branch": 62.0 },
   "phlo-grafana": { "line": 100.0, "branch": 100.0 },
   "phlo-hasura": { "line": 54.1, "branch": 36.6 },
   "phlo-iceberg": { "line": 87.9, "branch": 82.5 },

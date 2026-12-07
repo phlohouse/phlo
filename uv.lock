@@ -29,6 +29,8 @@ members = [
     "phlo-dbt",
     "phlo-delta",
     "phlo-dlt",
+    "phlo-duckdb",
+    "phlo-ducklake",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",
@@ -3718,6 +3720,20 @@ defaults = [
     { name = "phlo-postgres" },
     { name = "phlo-trino" },
 ]
+ducklake = [
+    { name = "phlo-api" },
+    { name = "phlo-core-plugins" },
+    { name = "phlo-dagster" },
+    { name = "phlo-dbt" },
+    { name = "phlo-dlt" },
+    { name = "phlo-duckdb", extra = ["dbt"] },
+    { name = "phlo-ducklake" },
+    { name = "phlo-oauth2-proxy" },
+    { name = "phlo-observatory" },
+    { name = "phlo-observe-plugin" },
+    { name = "phlo-pandera" },
+    { name = "phlo-postgres" },
+]
 observe = [
     { name = "phlo-observe-plugin" },
 ]
@@ -3763,6 +3779,8 @@ dev = [
     { name = "phlo-dbt" },
     { name = "phlo-delta" },
     { name = "phlo-dlt" },
+    { name = "phlo-duckdb", extra = ["dbt"] },
+    { name = "phlo-ducklake" },
     { name = "phlo-grafana" },
     { name = "phlo-hasura" },
     { name = "phlo-iceberg" },
@@ -3823,24 +3841,36 @@ requires-dist = [
     { name = "pandas", marker = "extra == 'runtime'", specifier = ">=2.3.3" },
     { name = "pandera", marker = "extra == 'runtime'", specifier = ">=0.26.1" },
     { name = "phlo-api", marker = "extra == 'defaults'", editable = "packages/phlo-api" },
+    { name = "phlo-api", marker = "extra == 'ducklake'", editable = "packages/phlo-api" },
     { name = "phlo-core-plugins", marker = "extra == 'defaults'", editable = "packages/phlo-core-plugins" },
+    { name = "phlo-core-plugins", marker = "extra == 'ducklake'", editable = "packages/phlo-core-plugins" },
     { name = "phlo-dagster", marker = "extra == 'core-services'", editable = "packages/phlo-dagster" },
     { name = "phlo-dagster", marker = "extra == 'defaults'", editable = "packages/phlo-dagster" },
+    { name = "phlo-dagster", marker = "extra == 'ducklake'", editable = "packages/phlo-dagster" },
     { name = "phlo-dbt", marker = "extra == 'defaults'", editable = "packages/phlo-dbt" },
+    { name = "phlo-dbt", marker = "extra == 'ducklake'", editable = "packages/phlo-dbt" },
     { name = "phlo-dlt", marker = "extra == 'defaults'", editable = "packages/phlo-dlt" },
+    { name = "phlo-dlt", marker = "extra == 'ducklake'", editable = "packages/phlo-dlt" },
+    { name = "phlo-duckdb", extras = ["dbt"], marker = "extra == 'ducklake'", editable = "packages/phlo-duckdb" },
+    { name = "phlo-ducklake", marker = "extra == 'ducklake'", editable = "packages/phlo-ducklake" },
     { name = "phlo-iceberg", marker = "extra == 'defaults'", editable = "packages/phlo-iceberg" },
     { name = "phlo-minio", marker = "extra == 'core-services'", editable = "packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "packages/phlo-minio" },
     { name = "phlo-nessie", marker = "extra == 'core-services'", editable = "packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'defaults'", editable = "packages/phlo-nessie" },
     { name = "phlo-oauth2-proxy", marker = "extra == 'defaults'", editable = "packages/phlo-oauth2-proxy" },
+    { name = "phlo-oauth2-proxy", marker = "extra == 'ducklake'", editable = "packages/phlo-oauth2-proxy" },
     { name = "phlo-observatory", marker = "extra == 'defaults'", editable = "packages/phlo-observatory" },
+    { name = "phlo-observatory", marker = "extra == 'ducklake'", editable = "packages/phlo-observatory" },
     { name = "phlo-observe-plugin", marker = "extra == 'defaults'", editable = "packages/phlo-observe-plugin" },
+    { name = "phlo-observe-plugin", marker = "extra == 'ducklake'", editable = "packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'observe'", editable = "packages/phlo-observe-plugin" },
     { name = "phlo-openmetadata", marker = "extra == 'openmetadata'", editable = "packages/phlo-openmetadata" },
     { name = "phlo-pandera", marker = "extra == 'defaults'", editable = "packages/phlo-pandera" },
+    { name = "phlo-pandera", marker = "extra == 'ducklake'", editable = "packages/phlo-pandera" },
     { name = "phlo-postgres", marker = "extra == 'core-services'", editable = "packages/phlo-postgres" },
     { name = "phlo-postgres", marker = "extra == 'defaults'", editable = "packages/phlo-postgres" },
+    { name = "phlo-postgres", marker = "extra == 'ducklake'", editable = "packages/phlo-postgres" },
     { name = "phlo-trino", marker = "extra == 'core-services'", editable = "packages/phlo-trino" },
     { name = "phlo-trino", marker = "extra == 'defaults'", editable = "packages/phlo-trino" },
     { name = "psycopg2-binary", marker = "extra == 'runtime'", specifier = ">=2.9.11" },
@@ -3851,7 +3881,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.0" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "observe", "openmetadata", "runtime"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openmetadata", "runtime"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]
@@ -3879,6 +3909,8 @@ dev = [
     { name = "phlo-dbt", editable = "packages/phlo-dbt" },
     { name = "phlo-delta", editable = "packages/phlo-delta" },
     { name = "phlo-dlt", editable = "packages/phlo-dlt" },
+    { name = "phlo-duckdb", extras = ["dbt"], editable = "packages/phlo-duckdb" },
+    { name = "phlo-ducklake", editable = "packages/phlo-ducklake" },
     { name = "phlo-grafana", editable = "packages/phlo-grafana" },
     { name = "phlo-hasura", editable = "packages/phlo-hasura" },
     { name = "phlo-iceberg", editable = "packages/phlo-iceberg" },
@@ -4028,6 +4060,12 @@ dev = [
 dlt = [
     { name = "phlo-dlt" },
 ]
+duckdb = [
+    { name = "phlo-duckdb" },
+]
+ducklake = [
+    { name = "phlo-ducklake" },
+]
 iceberg = [
     { name = "phlo-iceberg" },
 ]
@@ -4070,6 +4108,8 @@ requires-dist = [
     { name = "phlo-clickhouse", marker = "extra == 'clickhouse'", editable = "packages/phlo-clickhouse" },
     { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "packages/phlo-dagster" },
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "packages/phlo-dlt" },
+    { name = "phlo-duckdb", marker = "extra == 'duckdb'", editable = "packages/phlo-duckdb" },
+    { name = "phlo-ducklake", marker = "extra == 'ducklake'", editable = "packages/phlo-ducklake" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "packages/phlo-iceberg" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "packages/phlo-lineage" },
     { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "packages/phlo-nessie" },
@@ -4086,7 +4126,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "dagster", "dev", "dlt", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "transform", "trino"]
+provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"
@@ -4330,6 +4370,68 @@ requires-dist = [
     { name = "pyiceberg", specifier = ">=0.10.0,<0.12" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "python-ulid", specifier = ">=2.0.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "phlo-duckdb"
+version = "0.1.0"
+source = { editable = "packages/phlo-duckdb" }
+dependencies = [
+    { name = "duckdb" },
+    { name = "pandas" },
+    { name = "phlo" },
+    { name = "pyarrow" },
+    { name = "sqlglot" },
+]
+
+[package.optional-dependencies]
+dbt = [
+    { name = "dbt-duckdb" },
+]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dbt-duckdb", marker = "extra == 'dbt'", specifier = ">=1.9,<1.12" },
+    { name = "duckdb", specifier = ">=1.4.0,<3" },
+    { name = "pandas", specifier = ">=2.0.0" },
+    { name = "phlo", editable = "." },
+    { name = "pyarrow", specifier = ">=14.0.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+    { name = "sqlglot", specifier = ">=30.2.1,<31" },
+]
+provides-extras = ["dbt", "dev"]
+
+[[package]]
+name = "phlo-ducklake"
+version = "0.1.0"
+source = { editable = "packages/phlo-ducklake" }
+dependencies = [
+    { name = "duckdb" },
+    { name = "pandera", extra = ["pandas"] },
+    { name = "phlo" },
+    { name = "pyarrow" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "duckdb", specifier = ">=1.4.0,<3" },
+    { name = "pandera", extras = ["pandas"], specifier = ">=0.26.1" },
+    { name = "phlo", editable = "." },
+    { name = "pyarrow", specifier = ">=14.0.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
 provides-extras = ["dev"]

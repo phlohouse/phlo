@@ -871,6 +871,40 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 # kernels require. Values set in phlo.yaml `env:` still win.
 # The providers the API needs for the default stack; matches phlo-api's service.yaml.
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
+# phlo-api extras named like the capability providers they install.
+API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
+# Capabilities whose selected provider the API reads tables through.
+_API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
+
+
+def api_provider_extras(config: Mapping[str, object] | None) -> str:
+    """Return the phlo-api extras for the project's selected data providers.
+
+    The orchestrator and ingestion extras are always included. Each selected
+    table store, catalog and query engine that phlo-api has an extra for is
+    added; with nothing selected the default stack's extras are used, so a
+    project that picks DuckLake and DuckDB gets an API image without Iceberg,
+    Nessie or Trino.
+    """
+    capabilities: object = (config or {}).get("capabilities")
+    defaults: object = (
+        cast(Mapping[str, object], capabilities).get("defaults")
+        if isinstance(capabilities, Mapping)
+        else None
+    )
+    if not isinstance(defaults, Mapping):
+        return DEFAULT_API_EXTRAS
+    from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
+
+    extras = ["dagster", "dlt"]
+    for capability in _API_DATA_CAPABILITIES:
+        name = cast(Mapping[str, object], defaults).get(capability) or (
+            FAMILY_DEFAULT_CAPABILITIES.get(capability)
+        )
+        if isinstance(name, str) and name in API_PROVIDER_EXTRAS and name not in extras:
+            extras.append(name)
+    return ",".join(extras)
+
 
 _NOTEBOOK_SWITCHES = (
     "PHLO_NOTEBOOK_KERNELS",
@@ -917,12 +951,20 @@ def notebook_kernel_network(config: Mapping[str, object] | None, env_overrides: 
 def apply_notebook_defaults(
     services: list, env_overrides: dict, config: Mapping[str, object] | None = None
 ) -> dict:
-    """Return env overrides with notebooks on when the kernel host is installed."""
+    """Return env overrides with notebooks on when the kernel host is installed.
+
+    The API image's provider extras follow the project's selected data providers
+    unless phlo.yaml ``env:`` sets ``PHLO_API_EXTRAS``.
+    """
     # Validated even when the host is not installed, so a typo fails early.
     kernel_network = notebook_kernel_network(config, env_overrides)
-    if not any(service.name == "phlo-notebook-kernels" for service in services):
-        return env_overrides
     result = dict(env_overrides)
+    if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
+        selected = api_provider_extras(config)
+        if selected != DEFAULT_API_EXTRAS:
+            result["PHLO_API_EXTRAS"] = selected
+    if not any(service.name == "phlo-notebook-kernels" for service in services):
+        return result
     for name in _NOTEBOOK_SWITCHES:
         result.setdefault(name, "1")
     result[KERNEL_NETWORK_ENV] = kernel_network
@@ -936,7 +978,7 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = DEFAULT_API_EXTRAS
+        configured = api_provider_extras(config)
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])

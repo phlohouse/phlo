@@ -167,3 +167,50 @@ def test_shipped_object_store_secrets_are_required_expressions() -> None:
         values = service.provides.get("object_store")
         if values is not None:
             assert values["secret_key"].startswith("${") and ":?" in values["secret_key"]
+
+
+USER = ServiceDefinition(
+    name="orchestrator",
+    description="",
+    uses=["object_store"],
+    compose={
+        "environment": {"S3": "{{object_store.endpoint}}", "HOME": "/opt"},
+        "command": ["run", "--s3={{object_store.endpoint}}", "--fast"],
+    },
+    secret_env={"variables": {"KEY": "{{object_store.access_key}}", "TOKEN": "x"}},
+    env_vars={"ORCH_S3": {"default": "{{object_store.endpoint}}"}, "ORCH_PORT": {"default": "1"}},
+)
+
+
+def test_used_role_binds_like_a_required_one_when_a_provider_is_installed() -> None:
+    services = {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            [USER], available_services=[MINIO, USER]
+        )
+    }
+    assert services["orchestrator"].depends_on == ["minio"]
+    assert services["orchestrator"].compose["environment"]["S3"] == "http://minio:9000"
+
+
+def test_used_role_without_a_provider_drops_the_settings_that_read_it() -> None:
+    services = {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            [USER], available_services=[RUSTFS, USER]
+        )
+    }
+    user = services["orchestrator"]
+    assert set(services) == {"orchestrator"}
+    assert user.depends_on == []
+    assert user.compose["environment"] == {"HOME": "/opt"}
+    assert user.compose["command"] == ["run", "--fast"]
+    assert user.secret_env == {"variables": {"TOKEN": "x"}}
+    assert user.env_vars == {"ORCH_PORT": {"default": "1"}}
+
+
+def test_a_role_cannot_be_both_required_and_used() -> None:
+    with pytest.raises(ValueError, match="either required or used"):
+        ServiceDefinition(
+            name="x", description="", requires=["object_store"], uses=["object_store"]
+        )

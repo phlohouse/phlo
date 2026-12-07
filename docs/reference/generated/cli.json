@@ -1,5 +1,5 @@
 {
-  "command_count": 217,
+  "command_count": 221,
   "commands": [
     {
       "capabilities": {
@@ -3644,6 +3644,113 @@
         "dry_run": false,
         "json": false
       },
+      "command": "phlo duckdb",
+      "description": "Query the lake with DuckDB and check SQL portability.",
+      "kind": "group",
+      "package": "phlo-duckdb",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo duckdb portability",
+      "description": "Check SQL files run unchanged on Trino (default: compiled dbt models).",
+      "kind": "command",
+      "package": "phlo-duckdb",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "paths",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "path"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo duckdb query",
+      "description": "Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).",
+      "kind": "command",
+      "package": "phlo-duckdb",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "query",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Path to a SQL file to run.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "query_file",
+          "nargs": 1,
+          "options": [
+            "--file"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "choices": [
+            "table",
+            "csv",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "help": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_format",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo duckdb tables",
+      "description": "List the lake's tables.",
+      "kind": "command",
+      "package": "phlo-duckdb",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
       "command": "phlo env",
       "description": "Manage environment configuration.",
       "kind": "group",
@@ -4163,6 +4270,26 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "choices": [
+            "lakehouse",
+            "ducklake"
+          ],
+          "default": "lakehouse",
+          "envvar": null,
+          "help": "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "stack",
+          "nargs": 1,
+          "options": [
+            "--stack"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
         },
         {
           "default": false,

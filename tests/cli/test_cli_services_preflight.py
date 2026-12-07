@@ -139,3 +139,16 @@ def test_preflight_dev_environment_fails_env_check(
     payload = json.loads(result.output)["data"]
     env_check = next(c for c in payload["checks"] if c["id"] == "env.production")
     assert env_check["state"] == "failed"
+
+
+def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None:
+    """A project without a catalog service (DuckLake) is not asked to start Nessie."""
+    from phlo.cli.commands.services import preflight
+
+    monkeypatch.chdir(tmp_path)
+    assert preflight._onboarding_services() == preflight.ONBOARDING_SERVICES
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  observatory: {}\n  dagster: {}\n  dagster-daemon: {}\n  postgres: {}\n"
+    )
+    assert preflight._onboarding_services() == ("observatory", "dagster", "dagster-daemon")

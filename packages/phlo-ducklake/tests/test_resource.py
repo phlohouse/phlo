@@ -1,0 +1,248 @@
+"""DuckLake table store: writes are single snapshots under the shared schema policies."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from phlo.capabilities.interfaces import (
+    ArrowSchemaTableStore,
+    ColumnBoundTableStore,
+    EngineAttachableTableStore,
+    RetentionTableStore,
+    SchemaPolicyTableStore,
+    TableSchemaObserver,
+    TableStateObserver,
+)
+from phlo.exceptions import PhloConfigError
+from phlo_ducklake.resource import DuckLakeResource
+
+NOW = datetime(2026, 12, 1, tzinfo=UTC)
+SCHEMA = pa.schema(
+    [
+        pa.field("id", pa.int64(), nullable=False),
+        pa.field("name", pa.string()),
+        pa.field("ts", pa.timestamp("us", tz="UTC")),
+    ]
+)
+
+
+def _parquet(tmp_path: Path, file_stem: str, /, **columns: list) -> Path:
+    path = tmp_path / f"{file_stem}.parquet"
+    pq.write_table(pa.table(columns), path)
+    return path
+
+
+def _rows(store: DuckLakeResource, sql: str) -> list[tuple]:
+    with store.connect(read_only=True) as conn:
+        return conn.execute(sql).fetchall()
+
+
+def test_store_implements_the_optional_capabilities(store: DuckLakeResource) -> None:
+    for protocol in (
+        ArrowSchemaTableStore,
+        ColumnBoundTableStore,
+        EngineAttachableTableStore,
+        RetentionTableStore,
+        SchemaPolicyTableStore,
+        TableSchemaObserver,
+        TableStateObserver,
+    ):
+        assert isinstance(store, protocol)
+    assert store.support.supports_refs is False
+    assert store.support.schema_policies == frozenset({"strict", "additive", "drop_extra"})
+
+
+def test_ensure_table_keeps_nullability_and_partitions(store: DuckLakeResource) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA, partition_spec=[("ts", "day")])
+    observed = store.observe_table_schema(table_name="raw.events")
+    assert observed.field("id").nullable is False
+    assert observed.field("name").nullable is True
+    # Declaring the same table again is a no-op.
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+
+
+def test_merge_replaces_matching_keys_in_one_snapshot(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    first = _parquet(tmp_path, "a", id=[1, 2], name=["a", "b"], ts=[NOW, NOW])
+    assert store.merge_parquet(table_name="raw.events", data_path=first, unique_key="id") == {
+        "rows_inserted": 2,
+        "rows_deleted": 0,
+    }
+    before = store.observe_table_state(table_name="raw.events").revision
+    second = _parquet(tmp_path, "b", id=[2, 3], name=["B", "c"], ts=[NOW, NOW])
+    assert store.merge_parquet(table_name="raw.events", data_path=second, unique_key="id") == {
+        "rows_inserted": 2,
+        "rows_deleted": 1,
+    }
+    after = store.observe_table_state(table_name="raw.events")
+    assert after.state == "present" and after.revision != before
+    assert _rows(store, "SELECT id, name FROM lake.raw.events ORDER BY id") == [
+        (1, "a"),
+        (2, "B"),
+        (3, "c"),
+    ]
+    # Time travel reads the earlier snapshot.
+    assert _rows(store, f"SELECT count(*) FROM lake.raw.events AT (VERSION => {before})") == [(2,)]
+
+
+def test_merge_refuses_duplicate_keys_unless_deduplication_is_asked_for(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    batch = _parquet(tmp_path, "d", id=[1, 1], name=["old", "new"], ts=[NOW, NOW])
+    with pytest.raises(PhloConfigError, match="duplicate"):
+        store.merge_parquet(table_name="raw.events", data_path=batch, unique_key="id")
+    store.merge_parquet(
+        table_name="raw.events", data_path=batch, unique_key="id", deduplication_method="last"
+    )
+    assert _rows(store, "SELECT name FROM lake.raw.events") == [("new",)]
+
+
+def test_schema_policies(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    extra = _parquet(tmp_path, "e", id=[1], name=["a"], ts=[NOW], colour=["red"])
+    with pytest.raises(ValueError, match="Unexpected columns"):
+        store.append_parquet(table_name="raw.events", data_path=extra)
+    store.append_parquet(table_name="raw.events", data_path=extra, schema_policy="drop_extra")
+    assert "colour" not in store.observe_table_schema(table_name="raw.events").names
+    store.append_parquet(table_name="raw.events", data_path=extra, schema_policy="additive")
+    assert _rows(store, "SELECT colour FROM lake.raw.events ORDER BY colour NULLS FIRST") == [
+        (None,),
+        ("red",),
+    ]
+    narrowing = _parquet(tmp_path, "n", id=["x"], name=["a"], ts=[NOW])
+    with pytest.raises(ValueError, match="Incompatible type"):
+        store.append_parquet(table_name="raw.events", data_path=narrowing)
+    missing_required = _parquet(tmp_path, "m", name=["a"])
+    with pytest.raises(ValueError, match="Required target column"):
+        store.append_parquet(table_name="raw.events", data_path=missing_required)
+
+
+def test_branches_are_refused(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA, override_ref="main")
+    batch = _parquet(tmp_path, "a", id=[1], name=["a"], ts=[NOW])
+    with pytest.raises(PhloConfigError, match="no branches"):
+        store.append_parquet(table_name="raw.events", data_path=batch, override_ref="dev")
+
+
+def test_overwrite_delete_and_rollback(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    store.append_parquet(
+        table_name="raw.events",
+        data_path=_parquet(tmp_path, "a", id=[1, 2], name=["a", "b"], ts=[NOW, NOW]),
+    )
+    kept = store.list_snapshots(table_name="raw.events")[0]["snapshot_id"]
+    assert store.overwrite_parquet(
+        table_name="raw.events", data_path=_parquet(tmp_path, "b", id=[9], name=["z"], ts=[NOW])
+    ) == {"rows_inserted": 1, "rows_deleted": 2}
+    assert store.delete_rows(table_name="raw.events", predicate="id = 9") == {"rows_deleted": 1}
+    store.rollback_to_snapshot(table_name="raw.events", snapshot_id=kept)
+    assert _rows(store, "SELECT id FROM lake.raw.events ORDER BY id") == [(1,), (2,)]
+    assert store.max_column_value(table_name="raw.events", column="id") == 2
+    assert store.max_column_value(table_name="raw.missing", column="id") is None
+
+
+def test_retention_counts_and_deletes_by_age(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    store.append_parquet(
+        table_name="raw.events",
+        data_path=_parquet(
+            tmp_path, "a", id=[1, 2], name=["old", "new"], ts=[NOW - timedelta(days=40), NOW]
+        ),
+    )
+    cutoff = NOW - timedelta(days=30)
+    assert store.count_rows_older_than(table_name="raw.events", column="ts", cutoff=cutoff) == 1
+    assert store.delete_rows_older_than(table_name="raw.events", column="ts", cutoff=cutoff) == {
+        "rows_deleted": 1
+    }
+    planned = store.expire_history(table_name="raw.events", older_than_hours=0, dry_run=True)
+    assert planned["status"] == "planned" and planned["snapshots_expired"] > 0
+    assert (
+        store.expire_history(table_name="raw.events", older_than_hours=0, dry_run=False)["status"]
+        == "succeeded"
+    )
+    assert _rows(store, "SELECT name FROM lake.raw.events") == [("new",)]
+
+
+def test_compaction_merges_small_files(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    for index in range(3):
+        ids = list(range(index * 1000, (index + 1) * 1000))
+        store.append_parquet(
+            table_name="raw.events",
+            data_path=_parquet(tmp_path, f"c{index}", id=ids, name=["x"] * 1000, ts=[NOW] * 1000),
+        )
+    result = store.compact(table_name="raw.events")
+    assert result["compaction"]["files_merged"] >= 2
+    assert _rows(store, "SELECT count(*) FROM lake.raw.events") == [(3000,)]
+
+
+def test_engine_attachment_only_for_duckdb(store: DuckLakeResource) -> None:
+    attachment = store.engine_attachment("duckdb", read_only=True)
+    assert attachment is not None
+    assert attachment.alias == "lake"
+    assert attachment.path.startswith("ducklake:sqlite:")
+    assert attachment.options["read_only"] is True
+    assert attachment.extensions == ("ducklake", "sqlite")
+    assert store.engine_attachment("trino") is None
+
+
+def test_a_second_process_reads_while_the_lake_is_open(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    """The default SQLite catalogue lets another connection read during a session."""
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    with store.connect() as writer:
+        writer.execute("INSERT INTO lake.raw.events VALUES (1, 'a', now())")
+        assert _rows(store, "SELECT count(*) FROM lake.raw.events") == [(1,)]
+
+
+def test_table_revisions_for_observatory(store: DuckLakeResource, tmp_path: Path) -> None:
+    from phlo.capabilities.interfaces import StaleTableRevision, TableRevisionStore
+
+    assert isinstance(store, TableRevisionStore)
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    store.append_parquet(
+        table_name="raw.events",
+        data_path=_parquet(tmp_path, "a", id=[1, 2], name=["a", "b"], ts=[NOW, NOW]),
+    )
+    first = store.get_catalog("main").load_table("raw.events")
+    store.append_parquet(
+        table_name="raw.events",
+        data_path=_parquet(tmp_path, "b", id=[3], name=["c"], ts=[NOW]),
+    )
+    table = store.get_catalog().load_table(("raw", "events"))
+    snapshots = table.snapshots()
+    assert [s.summary.additional_properties["total-records"] for s in snapshots] == ["0", "2", "3"]
+    assert snapshots[-1].parent_snapshot_id == snapshots[-2].snapshot_id
+    assert table.current_snapshot().summary.operation.value == "append"
+    assert table.metadata.current_snapshot_id == snapshots[-1].snapshot_id
+    fields = table.schema().fields
+    assert [(f.name, f.required) for f in fields] == [("id", True), ("name", False), ("ts", False)]
+    assert table.schemas()[table.current_snapshot().schema_id].fields == fields
+
+    with pytest.raises(StaleTableRevision):
+        store.rollback_table(
+            table_name="raw.events",
+            snapshot_id=snapshots[1].snapshot_id,
+            ref="main",
+            expected_metadata_location=first.metadata_location,
+        )
+    with pytest.raises(ValueError):
+        store.rollback_table(table_name="raw.events", snapshot_id=999, ref="main")
+    store.rollback_table(
+        table_name="raw.events",
+        snapshot_id=snapshots[1].snapshot_id,
+        ref="main",
+        expected_metadata_location=table.metadata_location,
+    )
+    assert _rows(store, "SELECT id FROM lake.raw.events ORDER BY id") == [(1,), (2,)]
+    with pytest.raises(PhloConfigError):
+        store.get_catalog("feature")

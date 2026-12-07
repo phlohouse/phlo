@@ -38,6 +38,8 @@ packages = [
     "phlo-dbt",
     "phlo-delta",
     "phlo-dlt",
+    "phlo-duckdb",
+    "phlo-ducklake",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",
@@ -356,6 +358,18 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-dlt"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-duckdb"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-ducklake"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

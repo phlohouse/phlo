@@ -1,6 +1,6 @@
 {
-  "field_count": 351,
-  "model_count": 52,
+  "field_count": 360,
+  "model_count": 54,
   "models": [
     {
       "class": "BaseConfig",
@@ -2906,6 +2906,125 @@
       "module": "phlo_dlt.settings",
       "package": "phlo-dlt",
       "source": "packages/phlo-dlt/src/phlo_dlt/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "DuckDBSettings",
+      "fields": [
+        {
+          "alias": "duckdb_dbt_threads",
+          "annotation": "<class 'int'>",
+          "default": 1,
+          "description": "dbt threads on DuckDB",
+          "environment_names": [
+            "DUCKDB_DBT_THREADS"
+          ],
+          "name": "duckdb_dbt_threads",
+          "required": false
+        },
+        {
+          "alias": "duckdb_extension_directory",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Where DuckDB keeps extensions. Empty means .phlo/duckdb/extensions in the project, so containers need no writable home directory.",
+          "environment_names": [
+            "DUCKDB_EXTENSION_DIRECTORY"
+          ],
+          "name": "duckdb_extension_directory",
+          "required": false
+        },
+        {
+          "alias": "duckdb_memory_limit",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Memory limit per connection, for example 4GB (empty: DuckDB's)",
+          "environment_names": [
+            "DUCKDB_MEMORY_LIMIT"
+          ],
+          "name": "duckdb_memory_limit",
+          "required": false
+        },
+        {
+          "alias": "duckdb_threads",
+          "annotation": "<class 'int'>",
+          "default": 0,
+          "description": "Worker threads per query (0: all cores)",
+          "environment_names": [
+            "DUCKDB_THREADS"
+          ],
+          "name": "duckdb_threads",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_duckdb.settings",
+      "package": "phlo-duckdb",
+      "source": "packages/phlo-duckdb/src/phlo_duckdb/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "DuckLakeSettings",
+      "fields": [
+        {
+          "alias": "ducklake_catalog",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time.",
+          "environment_names": [
+            "DUCKLAKE_CATALOG"
+          ],
+          "name": "ducklake_catalog",
+          "required": false
+        },
+        {
+          "alias": "ducklake_catalog_name",
+          "annotation": "<class 'str'>",
+          "default": "lake",
+          "description": "Catalog name the lake's tables are queried under (lake.raw.events).",
+          "environment_names": [
+            "DUCKLAKE_CATALOG_NAME"
+          ],
+          "name": "ducklake_catalog_name",
+          "required": false
+        },
+        {
+          "alias": "ducklake_data_path",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Directory holding the Parquet table data. Empty means .phlo/ducklake/data.",
+          "environment_names": [
+            "DUCKLAKE_DATA_PATH"
+          ],
+          "name": "ducklake_data_path",
+          "required": false
+        },
+        {
+          "alias": "ducklake_default_namespace",
+          "annotation": "<class 'str'>",
+          "default": "raw",
+          "description": "Namespace (schema) for table names given without one",
+          "environment_names": [
+            "DUCKLAKE_DEFAULT_NAMESPACE"
+          ],
+          "name": "ducklake_default_namespace",
+          "required": false
+        },
+        {
+          "alias": "ducklake_extension_directory",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Where DuckDB keeps the ducklake extension. Empty means .phlo/duckdb/extensions in the project, so containers need no writable home directory.",
+          "environment_names": [
+            "DUCKLAKE_EXTENSION_DIRECTORY"
+          ],
+          "name": "ducklake_extension_directory",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_ducklake.settings",
+      "package": "phlo-ducklake",
+      "source": "packages/phlo-ducklake/src/phlo_ducklake/settings.py",
       "status": "introspected"
     },
     {

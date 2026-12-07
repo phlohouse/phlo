@@ -198,12 +198,15 @@ def ensure_compiled(
     dbt_project_path = Path(project_dir) if project_dir is not None else get_dbt_project_dir()
     profiles_path = Path(profiles_dir) if profiles_dir is not None else dbt_project_path
     manifest_path = dbt_project_path / "target" / "manifest.json"
-    ensure_dbt_profile(profiles_path, project_dir=dbt_project_path)
+    profile_path = ensure_dbt_profile(profiles_path, project_dir=dbt_project_path)
 
     needs_parse = not manifest_path.exists()
     if not needs_parse:
         try:
-            needs_parse = _latest_project_mtime(dbt_project_path) > manifest_path.stat().st_mtime
+            # A changed profile (another query engine) changes every relation name.
+            profile_mtime = profile_path.stat().st_mtime if isinstance(profile_path, Path) else 0
+            latest = max(_latest_project_mtime(dbt_project_path), profile_mtime)
+            needs_parse = latest > manifest_path.stat().st_mtime
         except OSError:
             needs_parse = True
 

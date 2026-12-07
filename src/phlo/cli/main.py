@@ -325,6 +325,16 @@ def _has_existing_content(project_dir: Path) -> bool:
     show_default=True,
     help="Project template to use",
 )
+@click.option(
+    "--stack",
+    type=click.Choice(["lakehouse", "ducklake"]),
+    default="lakehouse",
+    show_default=True,
+    help=(
+        "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake "
+        "(DuckLake tables on disk, DuckDB queries, no storage services)."
+    ),
+)
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
 @click.option("--list-templates", is_flag=True, help="List available project templates and exit.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
@@ -332,6 +342,7 @@ def _has_existing_content(project_dir: Path) -> bool:
 def init(
     project_name: str | None,
     template: str,
+    stack: str,
     force: bool,
     list_templates: bool,
     output_json: bool,
@@ -346,6 +357,7 @@ def init(
         phlo init my-data-project          # Create new project directory
         phlo init . --force                # Initialize in current directory
         phlo init weather-pipeline --template csv-batch
+        phlo init notes --stack ducklake   # Tables on local disk, no storage services
     """
     if list_templates:
         items = [
@@ -397,7 +409,9 @@ def init(
 
     # Create project structure
     try:
-        selected_template = _create_project_structure(project_dir, project_metadata_name, template)
+        selected_template = _create_project_structure(
+            project_dir, project_metadata_name, template, stack
+        )
         next_steps = _render_next_steps(selected_template)
 
         if output_json:
@@ -407,6 +421,7 @@ def init(
                         "project_dir": str(project_dir),
                         "project_name": project_metadata_name,
                         "template": selected_template.metadata.name,
+                        "stack": stack,
                         "generated_paths": list(selected_template.metadata.generated_paths),
                         "next_steps": (
                             [f"cd {project_dir}", *next_steps]
@@ -471,8 +486,12 @@ def _rollback_failed_init(project_dir: Path, project_existed: bool, before: set[
         pass
 
 
-def _create_project_structure(project_dir: Path, project_name: str, template: str):
-    """Resolve the named project template and validate its required packages."""
+def _create_project_structure(
+    project_dir: Path, project_name: str, template: str, stack: str = "lakehouse"
+):
+    """Resolve the named project template, validate its packages and apply the stack."""
+    from phlo.cli.templates.stacks import STACKS, apply_stack
+
     try:
         selected_template = get_template(template)
     except KeyError as exc:
@@ -490,6 +509,12 @@ def _create_project_structure(project_dir: Path, project_name: str, template: st
     selected_template.render(
         TemplateRenderContext(project_dir=project_dir, project_name=project_name)
     )
+    try:
+        apply_stack(project_dir, STACKS[stack])
+    except ValueError as exc:
+        raise click.ClickException(
+            f"Template '{template}' cannot use stack '{stack}': {exc}"
+        ) from exc
     return selected_template
 
 

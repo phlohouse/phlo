@@ -35,8 +35,27 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f /opt/phlo-dev/pyproject.toml ]; then
     # Install phlo into the target Python environment, degrading through weaker
     # install modes (defaults extra -> editable -> non-editable). A total
     # failure only warns rather than aborting bootstrap.
+    # The phlo extras the mounted project depends on (phlo[ducklake] for the local
+    # stack); a project that names none gets the default stack.
+    phlo_extras="$(python - <<'PY'
+import re
+import tomllib
+
+try:
+    with open("/app/pyproject.toml", "rb") as project_file:
+        dependencies = tomllib.load(project_file).get("project", {}).get("dependencies", [])
+except OSError:
+    dependencies = []
+extras = []
+for dependency in dependencies:
+    match = re.match(r"\s*phlo\s*\[([^\]]*)\]", dependency, re.IGNORECASE)
+    if match:
+        extras.extend(e.strip() for e in match.group(1).split(",") if e.strip())
+print(",".join(dict.fromkeys(extras)) or "defaults")
+PY
+)"
     cd /opt/phlo-dev
-    uv pip install "${uv_target[@]}" -e ".[defaults]" 2>/dev/null || \
+    uv pip install "${uv_target[@]}" -e ".[${phlo_extras}]" 2>/dev/null || \
       uv pip install "${uv_target[@]}" -e . 2>/dev/null || \
       uv pip install "${uv_target[@]}" . || \
       echo "Warning: Could not sync dependencies"

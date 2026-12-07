@@ -1,0 +1,681 @@
+"""DuckLake table store: Phlo's table-store contract on local Parquet and a catalogue file.
+
+Every write is one DuckDB transaction, so it lands as one DuckLake snapshot or
+not at all. DuckLake has snapshots but no branches, so the store accepts only
+the ``main`` ref and refuses others instead of writing somewhere unexpected.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from phlo.capabilities.interfaces import (
+    EngineAttachment,
+    TableStateObservation,
+    TableStoreSupport,
+)
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from phlo_ducklake.connection import lake_attachment, lake_connection, quote_identifier
+from phlo_ducklake.schema import (
+    SCHEMA_POLICIES,
+    SchemaPolicy,
+    align,
+    arrow_table,
+    create_table_sql,
+    pandera_to_arrow,
+    plan_write,
+    table_arrow_schema,
+    validate_declared_schema,
+)
+from phlo_ducklake.settings import DuckLakeSettings, get_settings
+
+logger = get_logger(__name__)
+
+# DuckLake partition transforms (ALTER TABLE ... SET PARTITIONED BY).
+PARTITION_TRANSFORMS = frozenset({"identity", "year", "month", "day", "hour"})
+
+DUCKLAKE_TABLE_STORE_SUPPORT = TableStoreSupport(
+    supports_refs=False,
+    partition_transforms=PARTITION_TRANSFORMS,
+    supports_snapshots=True,
+    supports_compaction=True,
+    supports_vacuum=True,
+    schema_policies=SCHEMA_POLICIES,
+)
+
+
+def check_ref(override_ref: str | None) -> None:
+    """Accept the default ref only; DuckLake has no branches."""
+    if override_ref in (None, "", "main"):
+        return
+    raise PhloConfigError(
+        message=f"The DuckLake table store has no branches; got ref {override_ref!r}",
+        suggestions=[
+            "Write to the main ref (set wap.enabled: false in phlo.yaml for a DuckLake project)",
+            "Use the Iceberg table store with Nessie for branch-isolated writes",
+        ],
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class TableName:
+    """A ``namespace.table`` name resolved against the default namespace."""
+
+    namespace: str
+    table: str
+
+    @classmethod
+    def parse(cls, name: str, default_namespace: str) -> TableName:
+        parts = [part for part in name.split(".") if part]
+        if len(parts) == 1:
+            return cls(default_namespace, parts[0])
+        if len(parts) == 2:
+            return cls(parts[0], parts[1])
+        if len(parts) == 3:
+            # catalog.namespace.table: the catalog is the lake itself.
+            return cls(parts[1], parts[2])
+        raise PhloConfigError(message=f"Invalid table name {name!r}; expected namespace.table")
+
+    def qualified(self, catalog: str) -> str:
+        return ".".join(quote_identifier(part) for part in (catalog, self.namespace, self.table))
+
+    def __str__(self) -> str:
+        return f"{self.namespace}.{self.table}"
+
+
+class DuckLakeResource:
+    """Table store backed by the project's DuckLake."""
+
+    def __init__(self, settings: DuckLakeSettings | None = None) -> None:
+        self._settings = settings
+
+    @property
+    def settings(self) -> DuckLakeSettings:
+        return self._settings or get_settings()
+
+    @property
+    def support(self) -> TableStoreSupport:
+        return DUCKLAKE_TABLE_STORE_SUPPORT
+
+    @property
+    def catalog_name(self) -> str:
+        return self.settings.ducklake_catalog_name
+
+    def _name(self, table_name: str) -> TableName:
+        return TableName.parse(table_name, self.settings.ducklake_default_namespace)
+
+    def connect(self, *, read_only: bool = False) -> Any:
+        """Return a context manager yielding a DuckDB connection with the lake attached."""
+        return lake_connection(self.settings, read_only=read_only)
+
+    # -- Engine attachment -------------------------------------------------
+
+    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
+        """Tell DuckDB how to attach the lake; other engines cannot read it directly."""
+        if engine != "duckdb":
+            return None
+        if not read_only:
+            self.settings.prepare_local_paths()
+        return lake_attachment(self.settings, read_only=read_only)
+
+    # -- Schemas -----------------------------------------------------------
+
+    def schema_from_validation_schema(self, validation_schema: type[Any]) -> pa.Schema:
+        """Arrow schema for a Pandera model, including the dlt and Phlo metadata columns."""
+        return pandera_to_arrow(validation_schema)
+
+    def schema_from_arrow(self, arrow_schema: Any) -> pa.Schema:
+        """Use the staged Arrow schema with every column nullable."""
+        return pa.schema([pa.field(f.name, f.type, nullable=True) for f in arrow_schema])
+
+    def _table_schema(self, conn: Any, name: TableName) -> pa.Schema | None:
+        return table_arrow_schema(conn, self.catalog_name, name.namespace, name.table)
+
+    # -- Table lifecycle ---------------------------------------------------
+
+    def ensure_table(
+        self,
+        *,
+        table_name: str,
+        schema: Any,
+        partition_spec: Sequence[tuple[str, str] | str] | None = None,
+        override_ref: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> pa.Schema:
+        """Create the table when absent; otherwise check the declaration against it."""
+        check_ref(override_ref)
+        if not isinstance(schema, pa.Schema):
+            raise PhloConfigError(
+                message="The DuckLake table store takes a pyarrow.Schema",
+                suggestions=["Pass validation_schema or a pyarrow schema as table_schema"],
+            )
+        name = self._name(table_name)
+        partitions = _partition_sql(partition_spec)
+        with self.connect() as conn:
+            existing = self._table_schema(conn, name)
+            if existing is not None:
+                validate_declared_schema(
+                    existing, schema, table_name=str(name), schema_policy=schema_policy
+                )
+                return existing
+            conn.execute("BEGIN")
+            try:
+                conn.execute(
+                    f"CREATE SCHEMA IF NOT EXISTS "
+                    f"{quote_identifier(self.catalog_name)}.{quote_identifier(name.namespace)}"
+                )
+                conn.execute(create_table_sql(name.qualified(self.catalog_name), schema))
+                if partitions:
+                    conn.execute(
+                        f"ALTER TABLE {name.qualified(self.catalog_name)} "
+                        f"SET PARTITIONED BY ({', '.join(partitions)})"
+                    )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            logger.info("ducklake_table_created", table_name=str(name))
+            return self._table_schema(conn, name) or schema
+
+    def table_exists(self, table_name: str) -> bool:
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            return self._table_schema(conn, name) is not None
+
+    # -- Writes ------------------------------------------------------------
+
+    def _write(
+        self,
+        mode: Literal["append", "merge", "overwrite"],
+        *,
+        table_name: str,
+        data_path: str | Path,
+        override_ref: str | None,
+        schema_policy: SchemaPolicy,
+        unique_key: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+    ) -> dict[str, int]:
+        check_ref(override_ref)
+        name = self._name(table_name)
+        incoming = pq.read_table(str(data_path))
+        if mode == "merge":
+            incoming = _deduplicate(
+                incoming, unique_key or "", deduplication_method, deduplication_order_by
+            )
+        with self.connect() as conn:
+            target = self._table_schema(conn, name)
+            if target is None:
+                raise PhloConfigError(
+                    message=f"Table {name} does not exist; ensure_table creates it first"
+                )
+            additions = plan_write(
+                incoming.schema, target, table_name=str(name), schema_policy=schema_policy
+            )
+            target = pa.schema([*target, *additions])
+            if schema_policy == "drop_extra":
+                incoming = incoming.select([c for c in incoming.column_names if c in target.names])
+            staged = align(incoming, target, table_name=str(name))  # noqa: F841  # reason: scanned by DuckDB
+            qualified = name.qualified(self.catalog_name)
+            columns = ", ".join(quote_identifier(field.name) for field in target)
+            conn.execute("BEGIN")
+            try:
+                for field in additions:
+                    conn.execute(
+                        f"ALTER TABLE {qualified} ADD COLUMN {quote_identifier(field.name)} "
+                        f"{_sql_type(conn, field)}"
+                    )
+                rows_deleted = 0
+                if mode == "overwrite":
+                    rows_deleted = int(
+                        conn.execute(f"SELECT count(*) FROM {qualified}").fetchone()[0]
+                    )
+                    conn.execute(f"DELETE FROM {qualified}")
+                if mode == "merge":
+                    key = quote_identifier(_require_key(unique_key, target))
+                    rows_deleted = int(
+                        conn.execute(
+                            f"SELECT count(*) FROM {qualified} t "
+                            f"WHERE t.{key} IN (SELECT s.{key} FROM staged s)"
+                        ).fetchone()[0]
+                    )
+                    if rows_deleted:
+                        conn.execute(
+                            f"DELETE FROM {qualified} WHERE {key} IN (SELECT {key} FROM staged)"
+                        )
+                conn.execute(f"INSERT INTO {qualified} ({columns}) SELECT {columns} FROM staged")
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        result = {"rows_inserted": len(incoming), "rows_deleted": rows_deleted}
+        logger.info(f"ducklake_{mode}_completed", table_name=str(name), **result)
+        return result
+
+    def append_parquet(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        override_ref: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
+        """Append a staged Parquet file in one snapshot."""
+        return self._write(
+            "append",
+            table_name=table_name,
+            data_path=data_path,
+            override_ref=override_ref,
+            schema_policy=schema_policy,
+        )
+
+    def merge_parquet(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        unique_key: str,
+        override_ref: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
+        """Upsert by ``unique_key``: replace matching rows and insert the rest in one snapshot."""
+        return self._write(
+            "merge",
+            table_name=table_name,
+            data_path=data_path,
+            override_ref=override_ref,
+            schema_policy=schema_policy,
+            unique_key=unique_key,
+            deduplication_method=deduplication_method,
+            deduplication_order_by=deduplication_order_by,
+        )
+
+    def overwrite_parquet(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        override_ref: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
+        """Replace every row with the staged file in one snapshot."""
+        return self._write(
+            "overwrite",
+            table_name=table_name,
+            data_path=data_path,
+            override_ref=override_ref,
+            schema_policy=schema_policy,
+        )
+
+    def delete_rows(
+        self, *, table_name: str, predicate: str, override_ref: str | None = None
+    ) -> dict[str, int]:
+        """Delete rows matching a SQL predicate and report how many went."""
+        check_ref(override_ref)
+        qualified = self._name(table_name).qualified(self.catalog_name)
+        with self.connect() as conn:
+            deleted = conn.execute(f"DELETE FROM {qualified} WHERE {predicate}").fetchone()
+        return {"rows_deleted": int(deleted[0]) if deleted else 0}
+
+    # -- Readback ----------------------------------------------------------
+
+    def observe_table_state(
+        self, *, table_name: str, override_ref: str | None = None
+    ) -> TableStateObservation:
+        """Report whether the table exists, its latest snapshot and a schema hash."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            schema = self._table_schema(conn, name)
+            if schema is None:
+                return TableStateObservation(state="absent")
+            snapshot = _latest_table_snapshot(conn, self.catalog_name, name)
+        schema_hash = hashlib.sha256(
+            json.dumps(
+                [[f.name, str(f.type), f.nullable] for f in schema], separators=(",", ":")
+            ).encode()
+        ).hexdigest()
+        return TableStateObservation(
+            state="present",
+            revision=str(snapshot) if snapshot is not None else None,
+            schema_hash=schema_hash,
+            metadata={"catalog": self.catalog_name, "table_store": "ducklake"},
+        )
+
+    def observe_table_schema(self, *, table_name: str, override_ref: str | None = None) -> Any:
+        """Return the table's Arrow schema, or ``None`` when the table does not exist."""
+        check_ref(override_ref)
+        with self.connect(read_only=True) as conn:
+            return self._table_schema(conn, self._name(table_name))
+
+    def max_column_value(
+        self, *, table_name: str, column: str, override_ref: str | None = None
+    ) -> Any:
+        """Return the largest value of ``column``, or ``None`` when absent or empty."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            schema = self._table_schema(conn, name)
+            if schema is None or column not in schema.names:
+                return None
+            row = conn.execute(
+                f"SELECT max({quote_identifier(column)}) FROM {name.qualified(self.catalog_name)}"
+            ).fetchone()
+        return row[0] if row else None
+
+    # -- History -----------------------------------------------------------
+
+    def list_snapshots(self, *, table_name: str, limit: int = 10) -> list[dict[str, Any]]:
+        """Return the lake snapshots that changed this table, newest first."""
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            rows = _table_snapshots(conn, self.catalog_name, name)
+        return rows[:limit]
+
+    def rollback_to_snapshot(self, *, table_name: str, snapshot_id: int | str) -> dict[str, Any]:
+        """Restore the table's rows as of ``snapshot_id`` as a new snapshot.
+
+        DuckLake history is append-only, so a rollback writes the old contents
+        forward; the snapshots in between stay readable until they expire.
+        """
+        name = self._name(table_name)
+        version = int(snapshot_id)
+        qualified = name.qualified(self.catalog_name)
+        with self.connect() as conn:
+            conn.execute("BEGIN")
+            try:
+                conn.execute(
+                    f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {qualified} "
+                    f"AT (VERSION => {version})"
+                )
+                conn.execute(f"DELETE FROM {qualified}")
+                conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        return {"rolled_back_to": version}
+
+    # -- Table revisions (TableRevisionStore) -----------------------------
+
+    def get_catalog(self, override_ref: str | None = None) -> Any:
+        """Return a catalog that loads tables in the snapshot-table shape readers use."""
+        check_ref(override_ref)
+        from phlo_ducklake.revisions import DuckLakeRevisionCatalog
+
+        return DuckLakeRevisionCatalog(self)
+
+    def rollback_table(
+        self,
+        *,
+        table_name: str,
+        snapshot_id: int,
+        ref: str,
+        expected_metadata_location: str | None = None,
+    ) -> dict[str, Any]:
+        """Roll ``table_name`` back to ``snapshot_id`` once its revision is confirmed.
+
+        The lake has no branches, so a protected ``main`` cannot be rolled back here.
+        """
+        check_ref(ref)
+        from phlo.capabilities.interfaces import StaleTableRevision
+        from phlo.plugins.observatory_settings import get_operational_settings
+
+        if get_operational_settings().protect_main:
+            raise PermissionError(
+                "Direct writes to main are protected, and DuckLake has no branches."
+            )
+        table = self.get_catalog(ref).load_table(table_name)
+        if (
+            expected_metadata_location is not None
+            and table.metadata_location != expected_metadata_location
+        ):
+            raise StaleTableRevision("Table revision changed; refresh snapshot history.")
+        if table.snapshot_by_id(snapshot_id) is None:
+            raise ValueError(f"Snapshot {snapshot_id} is not in {table_name}'s history")
+        return self.rollback_to_snapshot(table_name=table_name, snapshot_id=snapshot_id)
+
+    # -- Maintenance -------------------------------------------------------
+
+    def compact(self, *, table_name: str, override_ref: str | None = None) -> dict[str, Any]:
+        """Flush inlined rows to Parquet and merge the table's small adjacent files."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        catalog = _literal(self.catalog_name)
+        with self.connect() as conn:
+            conn.execute(
+                f"CALL ducklake_flush_inlined_data({catalog}, schema_name => "
+                f"{_literal(name.namespace)}, table_name => {_literal(name.table)})"
+            )
+            merged = conn.execute(
+                f"CALL ducklake_merge_adjacent_files({catalog}, {_literal(name.table)}, "
+                f"schema => {_literal(name.namespace)})"
+            ).fetchall()
+        files_merged = sum(int(row[2]) for row in merged if len(row) > 2)
+        return {"compaction": {"files_merged": files_merged, "files_written": len(merged)}}
+
+    def vacuum(self, *, table_name: str, retain_hours: int = 168) -> dict[str, Any]:
+        """Expire lake snapshots older than ``retain_hours`` and delete their unreferenced files.
+
+        DuckLake keeps one history for the whole lake, so this applies to every table.
+        """
+        result = self._expire(retain_hours, dry_run=False)
+        return {"files_removed": len(result["files"]), "removed_files": result["files"]}
+
+    def _expire(self, older_than_hours: int, *, dry_run: bool) -> dict[str, Any]:
+        cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
+        catalog = _literal(self.catalog_name)
+        flag = "true" if dry_run else "false"
+        with self.connect(read_only=dry_run) as conn:
+            snapshots = conn.execute(
+                f"CALL ducklake_expire_snapshots({catalog}, dry_run => {flag}, "
+                f"older_than => {_literal(cutoff.isoformat())}::TIMESTAMPTZ)"
+            ).fetchall()
+            files: list[str] = []
+            if not dry_run:
+                files = [
+                    str(row[0])
+                    for row in conn.execute(
+                        f"CALL ducklake_cleanup_old_files({catalog}, cleanup_all => true)"
+                    ).fetchall()
+                ]
+        return {"snapshots": [row[0] for row in snapshots], "files": files}
+
+    # -- Retention ---------------------------------------------------------
+
+    def _older_than(self, conn: Any, name: TableName, column: str, cutoff: datetime) -> str:
+        schema = self._table_schema(conn, name)
+        if schema is None:
+            raise LookupError(f"Table {name} does not exist")
+        if column not in schema.names:
+            raise PhloConfigError(message=f"Table {name} has no column {column!r}")
+        column_type = schema.field(column).type
+        if cutoff.tzinfo is None:
+            raise ValueError("Retention cutoff must be timezone-aware")
+        if pa.types.is_timestamp(column_type):
+            literal = (
+                f"{_literal(cutoff.isoformat())}::TIMESTAMPTZ"
+                if column_type.tz
+                else f"{_literal(cutoff.astimezone(UTC).replace(tzinfo=None).isoformat())}::TIMESTAMP"
+            )
+        elif pa.types.is_date(column_type):
+            literal = f"{_literal(cutoff.astimezone(UTC).date().isoformat())}::DATE"
+        elif pa.types.is_string(column_type) or pa.types.is_large_string(column_type):
+            # ISO-8601 text sorts chronologically (for example _phlo_partition_date).
+            literal = _literal(cutoff.astimezone(UTC).date().isoformat())
+        else:
+            raise PhloConfigError(
+                message=f"Retention needs a date or timestamp column; {name}.{column} is {column_type}"
+            )
+        return f"{quote_identifier(column)} < {literal}"
+
+    def count_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> int:
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            predicate = self._older_than(conn, name, column, cutoff)
+            row = conn.execute(
+                f"SELECT count(*) FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+            ).fetchone()
+        return int(row[0]) if row else 0
+
+    def delete_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> dict[str, int]:
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect() as conn:
+            predicate = self._older_than(conn, name, column, cutoff)
+            row = conn.execute(
+                f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+            ).fetchone()
+        return {"rows_deleted": int(row[0]) if row else 0}
+
+    def expire_history(
+        self,
+        *,
+        table_name: str,
+        older_than_hours: int,
+        dry_run: bool = True,
+        override_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Expire lake snapshots older than the window so deleted rows become unreadable."""
+        check_ref(override_ref)
+        result = self._expire(older_than_hours, dry_run=dry_run)
+        count = len(result["snapshots"])
+        detail = (
+            "DuckLake keeps one history for the whole lake: snapshots older than the "
+            "window are expired for every table."
+        )
+        if not count:
+            return {"status": "noop", "snapshots_expired": 0, "detail": detail}
+        return {
+            "status": "planned" if dry_run else "succeeded",
+            "snapshots_expired": count,
+            "detail": detail,
+        }
+
+
+def _literal(value: str) -> str:
+    from phlo_ducklake.connection import quote_literal
+
+    return quote_literal(value)
+
+
+def _sql_type(conn: Any, field: pa.Field) -> str:
+    from phlo_ducklake.schema import duckdb_column_types
+
+    return duckdb_column_types(pa.schema([field]))[0]
+
+
+def _require_key(unique_key: str | None, target: pa.Schema) -> str:
+    if not unique_key or unique_key not in target.names:
+        raise PhloConfigError(message=f"Merge key {unique_key!r} is not a column of the table")
+    return unique_key
+
+
+def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | None) -> pa.Table:
+    """Keep one row per key: the first or last in ``order_by`` (or file) order.
+
+    Without an explicit method, duplicate keys in one batch are an error, so a
+    merge never picks a winner silently.
+    """
+    if key not in table.column_names:
+        raise PhloConfigError(message=f"Merge key {key!r} is not in the staged data")
+    if method not in (None, "first", "last"):
+        raise PhloConfigError(message=f"Unknown deduplication_method {method!r}")
+    if order_by is not None and order_by not in table.column_names:
+        raise PhloConfigError(message=f"deduplication_order_by column {order_by!r} is not staged")
+    conn = duckdb.connect()
+    try:
+        staged = table  # noqa: F841  # reason: scanned by DuckDB
+        row = conn.execute(
+            f"SELECT count(*) - count(DISTINCT {quote_identifier(key)}) FROM staged"
+        ).fetchone()
+        dupes = row[0] if row else 0
+        if not dupes:
+            return table
+        if method is None:
+            raise PhloConfigError(
+                message=f"Staged batch has {dupes} duplicate value(s) of merge key {key!r}",
+                suggestions=["Set deduplication=True with deduplication_method first or last"],
+            )
+        order = quote_identifier(order_by) if order_by else "phlo_row_number"
+        direction = "ASC" if method == "first" else "DESC"
+        return arrow_table(
+            conn.execute(
+                f"SELECT * EXCLUDE (phlo_row_number) FROM ("
+                f"SELECT *, row_number() OVER () AS phlo_row_number FROM staged) "
+                f"QUALIFY row_number() OVER (PARTITION BY {quote_identifier(key)} "
+                f"ORDER BY {order} {direction}, phlo_row_number {direction}) = 1 "
+                f"ORDER BY phlo_row_number"
+            )
+        )
+    finally:
+        conn.close()
+
+
+def _partition_sql(partition_spec: Sequence[tuple[str, str] | str] | None) -> list[str]:
+    if not partition_spec:
+        return []
+    parts: list[str] = []
+    for entry in partition_spec:
+        column, transform = (entry, "identity") if isinstance(entry, str) else entry
+        if transform not in PARTITION_TRANSFORMS:
+            raise PhloConfigError(
+                message=f"DuckLake cannot partition by {transform!r}",
+                suggestions=[f"Use one of: {', '.join(sorted(PARTITION_TRANSFORMS))}"],
+            )
+        ident = quote_identifier(column)
+        parts.append(ident if transform == "identity" else f"{transform}({ident})")
+    return parts
+
+
+def _table_snapshots(conn: Any, catalog: str, name: TableName) -> list[dict[str, Any]]:
+    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+    table_id = conn.execute(
+        f"SELECT t.table_id FROM {metadata}.ducklake_table t "
+        f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
+        "WHERE s.schema_name = ? AND t.table_name = ? "
+        "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
+        [name.namespace, name.table],
+    ).fetchone()
+    if table_id is None:
+        return []
+    wanted = {str(name), str(table_id[0])}
+    snapshots: list[dict[str, Any]] = []
+    for snapshot_id, timestamp, changes in conn.execute(
+        f"SELECT snapshot_id, snapshot_time, changes FROM {quote_identifier(catalog)}.snapshots() "
+        "ORDER BY snapshot_id DESC"
+    ).fetchall():
+        touched = {str(value) for values in (changes or {}).values() for value in values or []}
+        if touched & wanted:
+            snapshots.append(
+                {
+                    "snapshot_id": int(snapshot_id),
+                    "timestamp": timestamp.isoformat() if timestamp else None,
+                    "operation": ",".join(sorted((changes or {}).keys())),
+                    "changes": dict(changes or {}),
+                }
+            )
+    return snapshots
+
+
+def _latest_table_snapshot(conn: Any, catalog: str, name: TableName) -> int | None:
+    snapshots = _table_snapshots(conn, catalog, name)
+    return snapshots[0]["snapshot_id"] if snapshots else None

@@ -1,0 +1,55 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.19.0,<0.20",
+    "duckdb>=1.4.0,<3",
+    "pandas>=2.0.0",
+    "pyarrow>=14.0.0",
+    "sqlglot>=30.2.1,<31",
+]
+description = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store"
+name = "phlo-duckdb"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.cli"]
+duckdb = "phlo_duckdb.cli_plugin:DuckDBCliPlugin"
+
+[project.entry-points."phlo.plugins.resources"]
+duckdb = "phlo_duckdb.plugin:DuckDBResourceProvider"
+
+[project.license]
+text = "MIT"
+
+[project.optional-dependencies]
+dbt = [
+    "dbt-duckdb>=1.9,<1.12",
+]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

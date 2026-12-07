@@ -256,6 +256,10 @@ class ServiceDefinition:
     # Roles this service needs. Selection binds each to the enabled provider,
     # adds it to depends_on and fills the service's placeholders from it.
     requires: list[str] = field(default_factory=list)
+    # Roles this service can use but runs without. Bound like ``requires`` when a
+    # provider is enabled or installed; otherwise every setting that reads one
+    # of the role's placeholders is left out of the rendered service.
+    uses: list[str] = field(default_factory=list)
     # Overlay applied only when the project turns on internal TLS
     # (phlo.plugins.compose.tls); absent means the service has nothing to change.
     tls: dict[str, Any] = field(default_factory=dict)
@@ -293,6 +297,13 @@ class ServiceDefinition:
             for role in self.requires
         ):
             raise ValueError(f"{self.name}: requires must be a list of role names")
+        if not isinstance(self.uses, list) or any(
+            not isinstance(role, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
+            for role in self.uses
+        ):
+            raise ValueError(f"{self.name}: uses must be a list of role names")
+        if set(self.uses) & set(self.requires):
+            raise ValueError(f"{self.name}: a role is either required or used, not both")
         if not isinstance(self.provides, dict) or any(
             not isinstance(role, str)
             or not re.fullmatch(r"[a-z][a-z0-9_]*", role)
@@ -361,6 +372,7 @@ class ServiceDefinition:
             upgrade=ServiceUpgradePolicy.parse(data["name"], data.get("upgrade")),
             provides=data.get("provides") or {},
             requires=data.get("requires") or [],
+            uses=data.get("uses") or [],
             enabled_by=data.get("enabled_by"),
         )
 
@@ -398,6 +410,7 @@ class ServiceDefinition:
             upgrade=ServiceUpgradePolicy.parse(data["name"], data.get("upgrade")),
             provides=data.get("provides") or {},
             requires=data.get("requires") or [],
+            uses=data.get("uses") or [],
             enabled_by=data.get("enabled_by"),
         )
 

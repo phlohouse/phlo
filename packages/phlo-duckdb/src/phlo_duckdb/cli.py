@@ -1,0 +1,135 @@
+"""``phlo duckdb``: query the lake in-process and check transform SQL for Trino.
+
+Queries run on this machine with DuckDB against the selected table store; no
+service has to be running. ``portability`` checks compiled transform SQL so a
+project can move to the Iceberg and Trino stack later without rewriting it.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import click
+
+from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.output import (
+    empty_file_error,
+    exclusive_options_error,
+    file_read_error,
+    missing_query_error,
+)
+from phlo.cli.sql import is_mutating_sql
+from phlo_duckdb.authorization import get_adapter
+
+DEFAULT_COMPILED = Path("workflows/transforms/dbt/target/compiled")
+
+
+def _read_query(query: str | None, file: Path | None) -> str:
+    if query and file:
+        raise exclusive_options_error("an inline query", "--file")
+    if file is not None:
+        try:
+            sql = file.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise file_read_error(file) from exc
+        if sql.strip():
+            return sql
+        raise empty_file_error(file)
+    if query and query.strip():
+        return query
+    raise missing_query_error(command_hint='phlo duckdb query "SELECT 1"')
+
+
+def _format(value: object) -> str:
+    return "" if value is None else str(value)
+
+
+@click.group(name="duckdb")
+def duckdb_group() -> None:
+    """Query the lake with DuckDB and check SQL portability."""
+
+
+@duckdb_group.command(name="query")
+@click.argument("query", required=False)
+@click.option(
+    "--file",
+    "query_file",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Path to a SQL file to run.",
+)
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "csv", "json"]),
+    default="table",
+    show_default=True,
+)
+def duckdb_query(query: str | None, query_file: Path | None, output_format: str) -> None:
+    """Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
+
+    Example:
+        $ phlo duckdb query "SELECT count(*) FROM raw.events"
+    """
+    from phlo_duckdb.engine import DuckDBEngine
+
+    sql = _read_query(query, query_file)
+    mutating = is_mutating_sql(sql)
+    if mutating:
+        enforce_surface_mutation_authorization("duckdb.query", get_adapter)
+    engine = DuckDBEngine(read_only=not mutating)
+    with engine.connect() as conn:
+        cursor = conn.execute(sql)
+        columns = [column[0] for column in cursor.description or []]
+        rows = cursor.fetchall() if columns else []
+    if output_format == "json":
+        click.echo(json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str))
+        return
+    separator = "," if output_format == "csv" else "\t"
+    if columns:
+        click.echo(separator.join(columns))
+    for row in rows:
+        click.echo(separator.join(_format(value) for value in row))
+
+
+@duckdb_group.command(name="tables")
+def duckdb_tables() -> None:
+    """List the lake's tables."""
+    from phlo_duckdb.engine import DuckDBEngine
+
+    engine = DuckDBEngine(read_only=True)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            "SELECT table_schema, table_name FROM information_schema.tables "
+            "WHERE table_catalog = current_database() ORDER BY 1, 2"
+        ).fetchall()
+    for namespace, table in rows:
+        click.echo(f"{namespace}.{table}")
+
+
+@duckdb_group.command(name="portability")
+@click.argument("paths", nargs=-1, type=click.Path(exists=True, path_type=Path))
+def duckdb_portability(paths: tuple[Path, ...]) -> None:
+    """Check SQL files run unchanged on Trino (default: compiled dbt models).
+
+    Run `phlo dbt compile` first so dbt's Jinja is rendered.
+    """
+    from phlo_duckdb.portability import check_paths
+
+    targets = list(paths)
+    if not targets:
+        if not DEFAULT_COMPILED.exists():
+            raise click.ClickException(
+                f"{DEFAULT_COMPILED} does not exist; run `phlo dbt compile` or pass SQL paths."
+            )
+        targets = [DEFAULT_COMPILED]
+    checked, issues = check_paths(targets)
+    for issue in issues:
+        click.echo(f"{issue.source}: statement {issue.statement}: {issue.reason}")
+        if issue.trino_reading:
+            click.echo(f"    Trino form: {issue.trino_reading}")
+    if issues:
+        raise click.ClickException(
+            f"{len(issues)} statement(s) in {checked} file(s) would not run unchanged on Trino."
+        )
+    click.echo(f"All {checked} SQL file(s) run unchanged on Trino.")

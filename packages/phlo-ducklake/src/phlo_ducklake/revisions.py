@@ -1,0 +1,250 @@
+"""DuckLake tables in the snapshot-table shape ``TableRevisionStore`` readers use.
+
+Observatory reads table history, schemas, row counts and sizes through
+:class:`phlo.capabilities.TableRevisionStore`: a catalog whose ``load_table``
+returns a table with ``snapshots()``, ``current_snapshot()``, ``schemas()``,
+``metadata`` and ``metadata_location``. This module gives a DuckLake table
+that shape, read from the lake's own metadata at the moment it is loaded.
+
+DuckLake versions the whole lake, so a table's history is the lake snapshots
+that changed it. Row counts are exact (counted at each snapshot), so delete
+totals are reported as zero. The lake has no refs: only ``main`` is served.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from phlo_ducklake.connection import quote_identifier
+
+if TYPE_CHECKING:
+    from phlo_ducklake.resource import DuckLakeResource, TableName
+
+# Newest snapshots described per table; older ones stay readable with SQL.
+HISTORY_LIMIT = 100
+
+
+@dataclass(frozen=True)
+class Operation:
+    value: str
+
+
+@dataclass(frozen=True)
+class Summary:
+    operation: Operation
+    additional_properties: dict[str, str]
+
+
+@dataclass(frozen=True)
+class Field:
+    field_id: int
+    name: str
+    field_type: str
+    required: bool
+    doc: str | None = None
+
+
+@dataclass(frozen=True)
+class Schema:
+    schema_id: int
+    fields: tuple[Field, ...]
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    snapshot_id: int
+    timestamp_ms: int
+    parent_snapshot_id: int | None
+    schema_id: int
+    sequence_number: int
+    summary: Summary
+    manifest_list: str | None = None
+
+
+@dataclass(frozen=True)
+class SortOrder:
+    fields: tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
+class Metadata:
+    current_snapshot_id: int | None
+    current_schema_id: int
+    schemas: list[Schema]
+
+
+@dataclass
+class DuckLakeTableRevision:
+    """One table's history, read when the table was loaded."""
+
+    identifier: str
+    metadata_location: str
+    _snapshots: list[Snapshot] = field(default_factory=list)
+    _schemas: dict[int, Schema] = field(default_factory=dict)
+    _current_schema_id: int = 0
+
+    def snapshots(self) -> list[Snapshot]:
+        return list(self._snapshots)
+
+    def current_snapshot(self) -> Snapshot | None:
+        return self._snapshots[-1] if self._snapshots else None
+
+    def snapshot_by_id(self, snapshot_id: int) -> Snapshot | None:
+        return next((s for s in self._snapshots if s.snapshot_id == int(snapshot_id)), None)
+
+    def schemas(self) -> dict[int, Schema]:
+        return dict(self._schemas)
+
+    def schema(self) -> Schema:
+        return self._schemas[self._current_schema_id]
+
+    def sort_order(self) -> SortOrder:
+        return SortOrder()
+
+    @property
+    def metadata(self) -> Metadata:
+        current = self.current_snapshot()
+        return Metadata(
+            current_snapshot_id=current.snapshot_id if current else None,
+            current_schema_id=self._current_schema_id,
+            schemas=list(self._schemas.values()),
+        )
+
+
+def _operation(changes: dict[str, Any]) -> str:
+    kinds = set(changes)
+    if any(kind.startswith("created_table") for kind in kinds):
+        return "append"
+    deleted = any("delete" in kind for kind in kinds)
+    inserted = any("insert" in kind for kind in kinds)
+    if deleted and inserted:
+        return "overwrite"
+    if deleted:
+        return "delete"
+    return "append" if inserted else "replace"
+
+
+class DuckLakeRevisionCatalog:
+    """``load_table`` for the lake's ``main`` (its only ref)."""
+
+    def __init__(self, resource: DuckLakeResource) -> None:
+        self._resource = resource
+
+    def load_table(self, identifier: str | tuple[str, ...]) -> DuckLakeTableRevision:
+        text = identifier if isinstance(identifier, str) else ".".join(identifier)
+        name = self._resource._name(text)
+        with self._resource.connect(read_only=True) as conn:
+            return read_table_revision(conn, self._resource.catalog_name, name)
+
+
+def read_table_revision(conn: Any, catalog: str, name: TableName) -> DuckLakeTableRevision:
+    """Describe ``name``'s current incarnation and the snapshots that changed it."""
+    from phlo_ducklake.resource import _table_snapshots
+
+    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+    row = conn.execute(
+        f"SELECT t.table_id FROM {metadata}.ducklake_table t "
+        f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
+        "WHERE s.schema_name = ? AND t.table_name = ? "
+        "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
+        [name.namespace, name.table],
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"Table {name} does not exist in the lake")
+    table_id = int(row[0])
+    history = list(reversed(_table_snapshots(conn, catalog, name)[:HISTORY_LIMIT]))
+    columns = conn.execute(
+        f"SELECT column_id, column_name, column_type, nulls_allowed, begin_snapshot, end_snapshot "
+        f"FROM {metadata}.ducklake_column WHERE table_id = ? AND parent_column IS NULL "
+        "ORDER BY column_order",
+        [table_id],
+    ).fetchall()
+    details = {
+        int(snapshot_id): (snapshot_time, author)
+        for snapshot_id, snapshot_time, author in conn.execute(
+            f"SELECT s.snapshot_id, s.snapshot_time, c.author FROM {metadata}.ducklake_snapshot s "
+            f"LEFT JOIN {metadata}.ducklake_snapshot_changes c USING (snapshot_id)"
+        ).fetchall()
+    }
+    qualified = name.qualified(catalog)
+    schemas: dict[int, Schema] = {}
+    schema_ids: dict[tuple[Field, ...], int] = {}
+    snapshots: list[Snapshot] = []
+    parent: int | None = None
+    for entry in history:
+        snapshot_id = int(entry["snapshot_id"])
+        fields = tuple(
+            Field(
+                field_id=int(column_id),
+                name=column_name,
+                field_type=str(column_type),
+                required=not bool(nulls_allowed),
+            )
+            for column_id, column_name, column_type, nulls_allowed, begin, end in columns
+            if int(begin) <= snapshot_id and (end is None or int(end) > snapshot_id)
+        )
+        schema_id = schema_ids.setdefault(fields, len(schema_ids))
+        schemas.setdefault(schema_id, Schema(schema_id=schema_id, fields=fields))
+        records = conn.execute(
+            f"SELECT count(*) FROM {qualified} AT (VERSION => {snapshot_id})"
+        ).fetchone()
+        size = conn.execute(
+            f"SELECT coalesce(sum(file_size_bytes), 0) FROM {metadata}.ducklake_data_file "
+            "WHERE table_id = ? AND begin_snapshot <= ? "
+            "AND (end_snapshot IS NULL OR end_snapshot > ?)",
+            [table_id, snapshot_id, snapshot_id],
+        ).fetchone()
+        snapshot_time, author = details.get(snapshot_id, (None, None))
+        changes = entry.get("changes") or {}
+        properties = {
+            "total-records": str(int(records[0]) if records else 0),
+            "total-files-size": str(int(size[0]) if size else 0),
+            "total-position-deletes": "0",
+            "total-equality-deletes": "0",
+            "ducklake-changes": entry.get("operation") or "",
+        }
+        if author:
+            properties["author"] = str(author)
+        snapshots.append(
+            Snapshot(
+                snapshot_id=snapshot_id,
+                timestamp_ms=int(_as_datetime(snapshot_time).timestamp() * 1000),
+                parent_snapshot_id=parent,
+                schema_id=schema_id,
+                sequence_number=snapshot_id,
+                summary=Summary(Operation(_operation(changes)), properties),
+            )
+        )
+        parent = snapshot_id
+    current_fields = tuple(
+        Field(
+            field_id=int(column_id),
+            name=column_name,
+            field_type=str(column_type),
+            required=not bool(nulls_allowed),
+        )
+        for column_id, column_name, column_type, nulls_allowed, _begin, end in columns
+        if end is None
+    )
+    current_schema_id = schema_ids.setdefault(current_fields, len(schema_ids))
+    schemas.setdefault(current_schema_id, Schema(current_schema_id, current_fields))
+    latest = snapshots[-1].snapshot_id if snapshots else 0
+    return DuckLakeTableRevision(
+        identifier=str(name),
+        metadata_location=f"ducklake:{catalog}/{table_id}@{latest}",
+        _snapshots=snapshots,
+        _schemas=schemas,
+        _current_schema_id=current_schema_id,
+    )
+
+
+def _as_datetime(value: Any) -> Any:
+    from datetime import UTC, datetime
+
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    if isinstance(value, str) and value:
+        parsed = datetime.fromisoformat(value.replace(" ", "T", 1))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return datetime.fromtimestamp(0, UTC)

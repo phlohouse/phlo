@@ -23,6 +23,8 @@
       {"name": "phlo-dbt", "version": "0.18.0"},
       {"name": "phlo-delta", "version": "0.18.0"},
       {"name": "phlo-dlt", "version": "0.18.0"},
+      {"name": "phlo-duckdb", "version": "0.1.0"},
+      {"name": "phlo-ducklake", "version": "0.1.0"},
       {"name": "phlo-grafana", "version": "0.18.0"},
       {"name": "phlo-hasura", "version": "0.17.2"},
       {"name": "phlo-iceberg", "version": "0.18.0"},
@@ -153,6 +155,8 @@
         "package:phlo-clickhouse",
         "package:phlo-clickstack",
         "package:phlo-delta",
+        "package:phlo-duckdb",
+        "package:phlo-ducklake",
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
@@ -527,6 +531,28 @@
       "evidence": [
         "packages/phlo-delta/pyproject.toml",
         "packages/phlo-delta/tests"
+      ]
+    },
+    {
+      "name": "phlo-duckdb",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Local single-machine stack; outside the tested v1 support contract.",
+      "evidence": [
+        "packages/phlo-duckdb/pyproject.toml",
+        "packages/phlo-duckdb/tests"
+      ]
+    },
+    {
+      "name": "phlo-ducklake",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Local single-machine stack; outside the tested v1 support contract.",
+      "evidence": [
+        "packages/phlo-ducklake/pyproject.toml",
+        "packages/phlo-ducklake/tests"
       ]
     },
     {
