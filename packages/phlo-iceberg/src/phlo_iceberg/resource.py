@@ -50,8 +50,8 @@ Iceberg table operations as a Dagster-ready resource.
 
 import hashlib
 import json
-import re
 import os
+import re
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
