@@ -15,6 +15,7 @@ import sys
 from dataclasses import asdict
 from difflib import unified_diff
 from pathlib import Path
+from typing import Any
 
 import click
 from rich.console import Console
@@ -401,3 +402,92 @@ def _write_config(path: Path, migration) -> str:
     staged.chmod(mode)
     staged.replace(path)
     return backup.relative_to(path.parent).as_posix()
+
+
+@migrate_group.command("tables")
+@click.option(
+    "--from", "source_name", required=True, help="Table store to copy from, for example ducklake."
+)
+@click.option(
+    "--to",
+    "target_name",
+    default=None,
+    help="Table store to copy into. Defaults to the project's selected table store.",
+)
+@click.option(
+    "--table", "tables", multiple=True, help="Copy only this table (namespace.table); repeatable."
+)
+@click.option("--replace", is_flag=True, help="Replace target tables that already have rows.")
+@click.option("--dry-run", is_flag=True, help="List the tables and row counts; copy nothing.")
+@click.option(
+    "--target-ref", default=None, help="Ref or branch to write on, where the target has refs."
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
+@require_mutation_authorization("migrate.tables", when=lambda params: not params.get("dry_run"))
+def migrate_tables_cmd(
+    source_name: str,
+    target_name: str | None,
+    tables: tuple[str, ...],
+    replace: bool,
+    dry_run: bool,
+    target_ref: str | None,
+    output_json: bool,
+) -> None:
+    """Copy tables from one table store to another, checking row counts.
+
+    Use it to move a project between stacks, for example from DuckLake to
+    Iceberg: select the new stack, start its services, then run
+    `phlo migrate tables --from ducklake`. Current rows, schemas (NOT NULL
+    included) and partitioning move; snapshot history stays in the source,
+    which is never changed. Rebuild dbt models afterwards.
+    """
+    from phlo.exceptions import PhloConfigError
+    from phlo.operations.table_migration import (
+        migrate_tables,
+        resolve_transfer_store,
+        selected_table_store_name,
+    )
+
+    try:
+        target_name = target_name or selected_table_store_name()
+        source = resolve_transfer_store(source_name)
+        target = resolve_transfer_store(target_name)
+
+        def show(result: Any) -> None:
+            if output_json:
+                return
+            rows = "?" if result.source_rows is None else result.source_rows
+            if result.state == "planned":
+                click.echo(f"  {result.table_name}: {rows} rows")
+            elif result.state == "copied":
+                click.echo(f"  {result.table_name}: copied {rows} rows ({result.files} files)")
+            else:
+                click.echo(f"  {result.table_name}: FAILED - {result.message}", err=True)
+
+        if not output_json:
+            verb = "Would copy" if dry_run else "Copying"
+            click.echo(f"{verb} tables from {source_name} to {target_name}:")
+        report = migrate_tables(
+            source,
+            target,
+            source_name=source_name,
+            target_name=target_name,
+            tables=tables,
+            replace=replace,
+            dry_run=dry_run,
+            target_ref=target_ref,
+            progress=show,
+        )
+    except PhloConfigError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        click.echo(json.dumps(report.to_dict(), indent=2, default=str))
+    else:
+        copied = sum(table.state == "copied" for table in report.tables)
+        failed = sum(table.state == "failed" for table in report.tables)
+        if dry_run:
+            click.echo(f"{len(report.tables)} table(s); nothing was copied.")
+        else:
+            click.echo(f"{copied} table(s) copied, {failed} failed. Row counts match where copied.")
+    if not report.ok:
+        sys.exit(1)

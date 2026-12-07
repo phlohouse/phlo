@@ -246,3 +246,38 @@ def test_table_revisions_for_observatory(store: DuckLakeResource, tmp_path: Path
     assert _rows(store, "SELECT id FROM lake.raw.events ORDER BY id") == [(1,), (2,)]
     with pytest.raises(PhloConfigError):
         store.get_catalog("feature")
+
+
+def test_tables_copy_between_lakes(store: DuckLakeResource, tmp_path: Path) -> None:
+    from phlo.capabilities.interfaces import TableTransferStore
+    from phlo_ducklake.settings import DuckLakeSettings
+
+    assert isinstance(store, TableTransferStore)
+    store.ensure_table(table_name="raw.events", schema=SCHEMA, partition_spec=[("ts", "day")])
+    store.append_parquet(
+        table_name="raw.events",
+        data_path=_parquet(tmp_path, "a", id=[1, 2, 3], name=["a", None, "c"], ts=[NOW] * 3),
+    )
+    assert store.list_table_names() == ["raw.events"]
+    export = store.export_table(table_name="raw.events", directory=tmp_path / "out")
+    assert export.rows == 3 and export.files
+    assert export.partition_spec == (("ts", "day"),)
+    assert export.schema.field("id").nullable is False
+
+    other_root = tmp_path / "other"
+    other_root.mkdir()
+    settings = DuckLakeSettings(_project_root=other_root)
+    settings._lake_root = other_root
+    settings.ducklake_extension_directory = store.settings.ducklake_extension_directory
+    other = DuckLakeResource(settings)
+    assert other.import_table(export=export) == {"rows_inserted": 3, "rows_deleted": 0}
+    assert other.count_rows(table_name="raw.events") == 3
+    assert other.observe_table_schema(table_name="raw.events") == store.observe_table_schema(
+        table_name="raw.events"
+    )
+    with pytest.raises(PhloConfigError, match="already has 3 rows"):
+        other.import_table(export=export)
+    assert other.import_table(export=export, replace=True) == {
+        "rows_inserted": 3,
+        "rows_deleted": 3,
+    }

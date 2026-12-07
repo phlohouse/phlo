@@ -85,9 +85,31 @@ def _duckdb_only_syntax(tree: Any) -> list[str]:
     return reasons
 
 
+def _config_issues(sql: str, source: str) -> list[PortabilityIssue]:
+    """Flag dbt configs whose defaults differ between dbt-duckdb and dbt-trino."""
+    issues: list[PortabilityIssue] = []
+    for match in _JINJA_CONFIG.finditer(sql):
+        config = match.group(0)
+        if (
+            re.search(r"materialized\s*=\s*['\"]incremental['\"]", config)
+            and "unique_key" in config
+            and "incremental_strategy" not in config
+        ):
+            issues.append(
+                PortabilityIssue(
+                    source,
+                    1,
+                    "incremental model with unique_key and no incremental_strategy: "
+                    "DuckDB replaces matching rows but Trino appends them; "
+                    "set incremental_strategy='merge'",
+                )
+            )
+    return issues
+
+
 def check_sql(sql: str, *, source: str = "<sql>") -> list[PortabilityIssue]:
     """Return the statements in ``sql`` that would not run the same way on Trino."""
-    issues: list[PortabilityIssue] = []
+    issues: list[PortabilityIssue] = _config_issues(sql, source)
     if "{{" in sql or "{%" in sql or "{#" in sql:
         sql = strip_jinja(sql)
     try:

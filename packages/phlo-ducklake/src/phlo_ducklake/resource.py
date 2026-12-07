@@ -21,6 +21,7 @@ import pyarrow.parquet as pq
 
 from phlo.capabilities.interfaces import (
     EngineAttachment,
+    TableExport,
     TableStateObservation,
     TableStoreSupport,
 )
@@ -409,6 +410,106 @@ class DuckLakeResource:
                 raise
         return {"rolled_back_to": version}
 
+    # -- Copying between stores (TableTransferStore) -----------------------
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table in the lake as ``namespace.table``."""
+        check_ref(override_ref)
+        with self.connect(read_only=True) as conn:
+            rows = conn.execute(
+                "SELECT table_schema, table_name FROM information_schema.tables "
+                "WHERE table_catalog = ? AND table_type = 'BASE TABLE' ORDER BY 1, 2",
+                [self.catalog_name],
+            ).fetchall()
+        return [f"{namespace}.{table}" for namespace, table in rows]
+
+    def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
+        """Return the table's exact row count."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            row = conn.execute(
+                f"SELECT count(*) FROM {name.qualified(self.catalog_name)}"
+            ).fetchone()
+        return int(row[0]) if row else 0
+
+    def export_table(
+        self, *, table_name: str, directory: Path, override_ref: str | None = None
+    ) -> TableExport:
+        """Write the table's current rows as Parquet files of up to a million rows each."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        directory.mkdir(parents=True, exist_ok=True)
+        with self.connect(read_only=True) as conn:
+            schema = self._table_schema(conn, name)
+            if schema is None:
+                raise PhloConfigError(message=f"Table {name} does not exist in the lake")
+            partition_spec = _table_partition_spec(conn, self.catalog_name, name)
+            # One snapshot for the count and every file, so they agree.
+            conn.execute("BEGIN")
+            row = conn.execute(
+                f"SELECT count(*) FROM {name.qualified(self.catalog_name)}"
+            ).fetchone()
+            rows = int(row[0]) if row else 0
+            result = conn.execute(f"SELECT * FROM {name.qualified(self.catalog_name)}")
+            # DuckDB 1.5 renamed fetch_record_batch to to_arrow_reader.
+            open_reader = getattr(result, "to_arrow_reader", None) or result.fetch_record_batch
+            reader = open_reader(EXPORT_BATCH_ROWS)
+            files: list[Path] = []
+            for index, batch in enumerate(_batches(reader)):
+                path = directory / f"part-{index:05d}.parquet"
+                pq.write_table(pa.Table.from_batches([batch]).cast(schema), path)
+                files.append(path)
+            conn.execute("COMMIT")
+        return TableExport(
+            table_name=str(name),
+            schema=schema,
+            files=tuple(files),
+            rows=rows,
+            partition_spec=tuple(partition_spec),
+        )
+
+    def import_table(
+        self,
+        *,
+        export: TableExport,
+        replace: bool = False,
+        override_ref: str | None = None,
+    ) -> dict[str, int]:
+        """Create the table from the export's schema and load its files in one snapshot."""
+        check_ref(override_ref)
+        name = self._name(export.table_name)
+        self.ensure_table(
+            table_name=str(name),
+            schema=export.schema,
+            partition_spec=list(export.partition_spec) or None,
+            schema_policy="additive" if replace else "strict",
+        )
+        qualified = name.qualified(self.catalog_name)
+        with self.connect() as conn:
+            existing = conn.execute(f"SELECT count(*) FROM {qualified}").fetchone()
+            if existing and existing[0] and not replace:
+                raise PhloConfigError(
+                    message=f"Table {name} already has {existing[0]} rows",
+                    suggestions=["Pass --replace to replace them"],
+                )
+            columns = ", ".join(quote_identifier(field.name) for field in export.schema)
+            conn.execute("BEGIN")
+            try:
+                deleted = conn.execute(f"DELETE FROM {qualified}").fetchone() if replace else None
+                inserted = 0
+                for path in export.files:
+                    result = conn.execute(
+                        f"INSERT INTO {qualified} ({columns}) SELECT {columns} "
+                        f"FROM read_parquet({_literal(str(path))})"
+                    ).fetchone()
+                    inserted += int(result[0]) if result else 0
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        return {"rows_inserted": inserted, "rows_deleted": int(deleted[0]) if deleted else 0}
+
     # -- Table revisions (TableRevisionStore) -----------------------------
 
     def get_catalog(self, override_ref: str | None = None) -> Any:
@@ -644,6 +745,35 @@ def _partition_sql(partition_spec: Sequence[tuple[str, str] | str] | None) -> li
         ident = quote_identifier(column)
         parts.append(ident if transform == "identity" else f"{transform}({ident})")
     return parts
+
+
+EXPORT_BATCH_ROWS = 1_000_000
+
+
+def _batches(reader: Any) -> Any:
+    while True:
+        try:
+            yield reader.read_next_batch()
+        except StopIteration:
+            return
+
+
+def _table_partition_spec(conn: Any, catalog: str, name: TableName) -> list[tuple[str, str]]:
+    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+    return [
+        (str(column), str(transform))
+        for column, transform in conn.execute(
+            f"SELECT c.column_name, p.transform FROM {metadata}.ducklake_partition_column p "
+            f"JOIN {metadata}.ducklake_partition_info i USING (partition_id, table_id) "
+            f"JOIN {metadata}.ducklake_column c ON c.table_id = p.table_id "
+            "AND c.column_id = p.column_id AND c.end_snapshot IS NULL "
+            f"JOIN {metadata}.ducklake_table t ON t.table_id = p.table_id "
+            f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
+            "WHERE i.end_snapshot IS NULL AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL "
+            "AND s.schema_name = ? AND t.table_name = ? ORDER BY p.partition_key_index",
+            [name.namespace, name.table],
+        ).fetchall()
+    ]
 
 
 def _table_snapshots(conn: Any, catalog: str, name: TableName) -> list[dict[str, Any]]:

@@ -159,6 +159,59 @@ class EngineAttachableTableStore(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class TableExport:
+    """One table's current rows, written as Parquet files by its table store.
+
+    ``schema`` is a ``pyarrow.Schema`` that keeps the table's NOT NULL columns;
+    ``partition_spec`` lists ``(column, transform)`` pairs the store can recreate.
+    """
+
+    table_name: str
+    schema: Any
+    files: tuple[Path, ...]
+    rows: int
+    partition_spec: tuple[tuple[str, str], ...] = ()
+
+
+@runtime_checkable
+class TableTransferStore(Protocol):
+    """Optional capability to copy tables between table stores.
+
+    ``phlo migrate tables`` exports each table from one store and imports it
+    into another, so a project can move (for example from DuckLake to Iceberg)
+    without re-reading its sources. Only current rows move: each store keeps
+    its own snapshot history.
+    """
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table as ``namespace.table``."""
+        ...
+
+    def export_table(
+        self, *, table_name: str, directory: Path, override_ref: str | None = None
+    ) -> TableExport:
+        """Write the table's current rows as Parquet files under ``directory``."""
+        ...
+
+    def import_table(
+        self,
+        *,
+        export: TableExport,
+        replace: bool = False,
+        override_ref: str | None = None,
+    ) -> dict[str, int]:
+        """Create ``export.table_name`` with its schema and load the exported rows.
+
+        Refuses a table that already has rows unless ``replace`` is set.
+        """
+        ...
+
+    def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
+        """Return the table's exact current row count."""
+        ...
+
+
 @runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
