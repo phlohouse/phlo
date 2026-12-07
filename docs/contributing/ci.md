@@ -196,11 +196,15 @@ a clean scan.
 See the [dependency policy](../../security/dependency-policy.md).
 
 The independent daily Security run hands authenticated JSON findings to one
-deduplicated security issue per advisory/package/version, or comments on an open
-PR explicitly addressing that advisory and package. Ordinary version updates
-do not suppress intake. It preserves all affected consumer paths without
-repeating unchanged comments. Missing or unavailable assessments create a
-maintainer-owned escalation. Every scheduled Phlo maintenance pass reconciles
+security issue per vulnerable package (`security(deps): <ecosystem>/<name>`),
+listing every affected version, advisory and consumer lock, or comments on an
+open PR explicitly addressing one of that package's advisories. Ordinary
+version updates do not suppress intake. Each run rewrites the issue to the
+current findings, keeping any maintainer notes above the scan marker, and does
+not repeat unchanged comments. When a complete assessment no longer finds a
+package, its issue is closed; older per-advisory issues are closed as
+superseded. Missing or unavailable assessments create a maintainer-owned
+escalation and close nothing. Every scheduled Phlo maintenance pass reconciles
 these findings and outstanding issues with current main before routine work.
 For mechanical fixes, the agent resolves and verifies every affected consumer
 and opens or updates one draft PR. Existing advisory issues do not suppress

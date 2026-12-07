@@ -20,125 +20,189 @@ PRODUCER_WAIT_SECONDS = 120
 PRODUCER_POLL_SECONDS = 5
 
 
+TITLE_PREFIX = "security(deps): "
+UNAVAILABLE = f"{TITLE_PREFIX}dependency assessment unavailable"
+# Text above this marker is the maintainers'; the scan rewrites everything below it.
+MARKER = "<!-- phlo-dependency-scan -->"
+INTRO = (
+    "Phlo agent owns advisory triage, compatibility analysis and coordination with "
+    "Renovate. Maintainers own escalation if automation is unavailable. "
+    "An agent cannot approve an exception or replace the scanner verdict.\n\n"
+    "The daily scan keeps this issue current and closes it once no lock carries an "
+    "affected version."
+)
+
+
 def requests(report: dict, run_url: str) -> dict[str, str]:
-    """Deduplicate each advisory/version across all affected consumer locks."""
+    """One request per vulnerable package, across all its versions, advisories and locks."""
     if report.get("assessment") != "complete":
         return {
-            "security(deps): dependency assessment unavailable": "Repository maintainers own restoring the independent scanner and manually "
+            UNAVAILABLE: "Repository maintainers own restoring the independent scanner and manually "
             "triaging dependency risk until intake is available. No clean verdict exists.\n\n"
             f"Independent assessment: {run_url}"
         }
-    grouped: dict[str, list[str]] = {}
+    grouped: dict[str, dict[str, tuple[set[str], set[str]]]] = {}
     for finding in report["introduced"] + report["existing"]:
-        for advisory in finding["advisories"]:
-            title = f"security(deps): {advisory} in {finding['ecosystem']}/{finding['name']} {finding['version']}"
-            grouped.setdefault(title, []).append(finding["lockfile"])
-    return {
-        title: (
-            "Phlo agent owns advisory triage, compatibility analysis and coordination with "
-            "Renovate. Maintainers own escalation if automation is unavailable. "
-            "An agent cannot approve an exception or replace the scanner verdict.\n\n"
-            f"Independent assessment: {run_url}\n\nAffected consumer locks:\n"
-            + "\n".join(f"- `{path}`" for path in sorted(set(paths)))
+        title = f"{TITLE_PREFIX}{finding['ecosystem']}/{finding['name']}"
+        advisories, paths = grouped.setdefault(title, {}).setdefault(
+            finding["version"], (set(), set())
         )
-        for title, paths in grouped.items()
+        advisories.update(finding["advisories"])
+        paths.add(finding["lockfile"])
+    return {title: _body(versions, run_url) for title, versions in grouped.items()}
+
+
+def _body(versions: dict[str, tuple[set[str], set[str]]], run_url: str) -> str:
+    lines = [MARKER, INTRO, "", f"Independent assessment: {run_url}"]
+    for version in sorted(versions):
+        advisories, paths = versions[version]
+        lines += ["", f"Version {version}: {', '.join(sorted(advisories))}", ""]
+        lines += [f"- `{path}`" for path in sorted(paths)]
+    return "\n".join(lines)
+
+
+def _facts(body: str) -> tuple[set[tuple[str, str]], set[str]]:
+    """The (version, advisory) pairs and consumer locks a request names, ignoring run links."""
+    findings = {
+        (version, advisory.strip())
+        for version, line in re.findall(r"^Version (\S+): (.+)$", body, re.M)
+        for advisory in line.split(",")
     }
+    return findings, _consumer_paths(body)
+
+
+def _gh(*args: str) -> str:
+    result = subprocess.run(["gh", *args], check=True, capture_output=True, text=True)
+    return result.stdout or ""
 
 
 def publish(report: dict, run: dict) -> None:
-    """Reuse a matching advisory PR or security issue before creating agent intake."""
-    issues = github.pages(f"repos/{github.REPOSITORY}/issues?state=open&labels=security", "")
+    """Keep one issue (or advisory PR note) per vulnerable package; close what the scan clears."""
+    issues = [
+        issue
+        for issue in github.pages(
+            f"repos/{github.REPOSITORY}/issues?state=open&labels=security", ""
+        )
+        if "pull_request" not in issue
+    ]
     pulls = github.pages(f"repos/{github.REPOSITORY}/pulls?state=open", "")
-    for title, body in requests(report, run["html_url"]).items():
-        matching = _matching_pull(title, pulls)
+    requested = requests(report, run["html_url"])
+    owners: dict[str, str] = {}
+    for title, body in requested.items():
+        matching = _matching_pull(title, body, pulls)
         if matching:
+            owners[title] = f"#{matching['number']}"
             comments = github.pages(
                 f"repos/{github.REPOSITORY}/issues/{matching['number']}/comments", ""
             )
-            recorded = "\n".join(
-                comment.get("body") or ""
-                for comment in comments
-                if title in (comment.get("body") or "")
-            )
-            if not recorded or _consumer_paths(body) - _consumer_paths(recorded):
-                subprocess.run(
-                    [
-                        "gh",
-                        "pr",
-                        "comment",
-                        str(matching["number"]),
-                        "--repo",
-                        github.REPOSITORY,
-                        "--body",
-                        f"{title}\n\n{body}",
-                    ],
-                    check=True,
+            recorded = [c.get("body") or "" for c in comments if title in (c.get("body") or "")]
+            advisories, paths = _facts(body)
+            known = [_facts(text) for text in recorded]
+            if not any(advisories <= a and paths <= p for a, p in known):
+                _gh(
+                    "pr",
+                    "comment",
+                    str(matching["number"]),
+                    "--repo",
+                    github.REPOSITORY,
+                    "--body",
+                    f"{title}\n\n{body}",
                 )
             continue
-        existing = next(
-            (
-                issue
-                for issue in issues
-                if issue.get("title") == title and "pull_request" not in issue
-            ),
-            None,
-        )
+        existing = next((issue for issue in issues if issue.get("title") == title), None)
         if existing:
-            paths = _consumer_paths(body)
-            old_paths = _consumer_paths(existing.get("body") or "")
-            if paths - old_paths:
-                body = (existing.get("body") or "") + "\n\nAdditional affected consumer locks:\n"
-                body += "\n".join(f"- `{path}`" for path in sorted(paths - old_paths))
-                subprocess.run(
-                    [
-                        "gh",
-                        "issue",
-                        "edit",
-                        str(existing["number"]),
-                        "--repo",
-                        github.REPOSITORY,
-                        "--body",
-                        body,
-                    ],
-                    check=True,
+            owners[title] = f"#{existing['number']}"
+            old = existing.get("body") or ""
+            if _facts(old) != _facts(body):
+                notes = old.split(MARKER)[0] if MARKER in old else ""
+                _gh(
+                    "issue",
+                    "edit",
+                    str(existing["number"]),
+                    "--repo",
+                    github.REPOSITORY,
+                    "--body",
+                    notes + body,
                 )
             continue
-        subprocess.run(
-            [
-                "gh",
-                "issue",
-                "create",
-                "--repo",
-                github.REPOSITORY,
-                "--title",
-                title,
-                "--body",
-                body,
-                "--label",
-                "security",
-                "--label",
-                "dependencies",
-            ],
-            check=True,
+        created = _gh(
+            "issue",
+            "create",
+            "--repo",
+            github.REPOSITORY,
+            "--title",
+            title,
+            "--body",
+            body,
+            "--label",
+            "security",
+            "--label",
+            "dependencies",
         )
+        # gh prints the new issue's URL; fall back to naming it by title.
+        number = re.search(r"/issues/(\d+)\s*$", created)
+        owners[title] = f"#{number.group(1)}" if number else f"the `{title}` issue"
+    if report.get("assessment") == "complete":
+        _close_cleared(issues, requested, owners, run["html_url"])
+
+
+def _close_cleared(
+    issues: list[dict], requested: dict[str, str], owners: dict[str, str], run_url: str
+) -> None:
+    """Close scan issues that a complete scan no longer backs, including per-advisory ones."""
+    for issue in issues:
+        title = issue.get("title") or ""
+        if not title.startswith(TITLE_PREFIX) or title in requested:
+            continue
+        if not {"security", "dependencies"} <= _labels(issue) and title != UNAVAILABLE:
+            continue
+        legacy = re.fullmatch(r"security\(deps\): \S+ in ([^/\s]+/\S+) \S+", title)
+        owner = owners.get(f"{TITLE_PREFIX}{legacy.group(1)}") if legacy else None
+        if owner:
+            reason, text = (
+                "not planned",
+                f"Superseded by {owner}, which tracks every advisory for this package.",
+            )
+        else:
+            reason, text = "completed", f"The daily scan no longer finds this: {run_url}"
+        _gh(
+            "issue",
+            "close",
+            str(issue["number"]),
+            "--repo",
+            github.REPOSITORY,
+            "--reason",
+            reason,
+            "--comment",
+            text,
+        )
+
+
+def _labels(issue: dict) -> set[str]:
+    return {
+        label if isinstance(label, str) else label.get("name", "")
+        for label in issue.get("labels", [])
+    }
 
 
 def _consumer_paths(body: str) -> set[str]:
     return set(re.findall(r"^- `([^`]+)`$", body, re.M))
 
 
-def _matching_pull(title: str, pulls: list[dict]) -> dict | None:
-    """An ordinary version bump is not proof that a PR addresses this advisory."""
-    finding = re.fullmatch(r"security\(deps\): (\S+) in ([^/\s]+)/(\S+) (\S+)", title)
+def _matching_pull(title: str, body: str, pulls: list[dict]) -> dict | None:
+    """An ordinary version bump is not proof that a PR addresses this package's advisories."""
+    finding = re.fullmatch(r"security\(deps\): ([^/\s]+)/(\S+)", title)
     if not finding:
         return None
-    advisory, ecosystem, package, _version = finding.groups()
+    ecosystem, package = finding.groups()
     # Include ecosystem-qualified names, but do not match another scoped package.
     package_pattern = rf"(?<![\w@./-])(?:{re.escape(ecosystem)}/)?{re.escape(package)}(?![\w./-])"
-    advisory_pattern = rf"(?<![\w-]){re.escape(advisory)}(?![\w-])"
+    advisories = sorted({advisory for _version, advisory in _facts(body)[0]})
     for pull in pulls:
         text = f"{pull.get('title', '')}\n{pull.get('body') or ''}"
-        if re.search(advisory_pattern, text) and re.search(package_pattern, text):
+        if not re.search(package_pattern, text):
+            continue
+        if any(re.search(rf"(?<![\w-]){re.escape(a)}(?![\w-])", text) for a in advisories):
             return pull
     return None
 

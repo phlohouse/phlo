@@ -79,6 +79,7 @@ class GitHubStore:
         self.issues = []
         self.pulls = []
         self.comments = {}
+        self.closed = []
 
     def pages(self, path, key):
         if "/issues?" in path:
@@ -89,21 +90,31 @@ class GitHubStore:
             return self.comments.get(int(path.split("/")[-2]), [])
         raise AssertionError(path)
 
-    def write(self, args, *, check):
+    def write(self, args, *, check, capture_output=False, text=False):
         assert check is True
         assert args[args.index("--repo") + 1] == risk.github.REPOSITORY
+        if args[:3] == ["gh", "issue", "close"]:
+            issue = next(issue for issue in self.issues if issue["number"] == int(args[3]))
+            issue["closed"] = (args[args.index("--reason") + 1], args[args.index("--comment") + 1])
+            self.issues.remove(issue)
+            self.closed.append(issue)
+            return subprocess.CompletedProcess(args, 0)
         body = args[args.index("--body") + 1]
         if args[:3] == ["gh", "pr", "comment"]:
             self.comments.setdefault(int(args[3]), []).append({"body": body})
         elif args[:3] == ["gh", "issue", "create"]:
             self.issues.append(
                 {
-                    "number": len(self.issues) + 1,
+                    "number": 100 + len(self.issues) + len(self.closed),
                     "title": args[args.index("--title") + 1],
                     "body": body,
                     "labels": [args[i + 1] for i, value in enumerate(args) if value == "--label"],
                 }
             )
+            url = (
+                f"https://github.com/{risk.github.REPOSITORY}/issues/{self.issues[-1]['number']}\n"
+            )
+            return subprocess.CompletedProcess(args, 0, stdout=url)
         elif args[:3] == ["gh", "issue", "edit"]:
             issue = next(issue for issue in self.issues if issue["number"] == int(args[3]))
             issue["body"] = body
@@ -185,7 +196,7 @@ def test_handoff_schema_and_deduplication(context):
     risk.handoff(10, 2, SHA)
     assert len(store.issues) == 1
     issue = store.issues[0]
-    assert issue["title"] == "security(deps): GHSA-example in npm/example 1.0.0"
+    assert issue["title"] == "security(deps): npm/example"
     assert issue["labels"] == ["security", "dependencies"]
     body = issue["body"]
     assert set(re.findall(r"^- `([^`]+)`$", body, re.M)) == {
@@ -193,6 +204,7 @@ def test_handoff_schema_and_deduplication(context):
         "b/package-lock.json",
     }
     assert "Maintainers own escalation" in body
+    assert "Version 1.0.0: GHSA-example" in body
 
 
 @pytest.mark.parametrize(
@@ -362,23 +374,112 @@ def test_unavailable_scan_escalates(context, kind):
     assert "No clean verdict" in issue["body"]
 
 
-def test_duplicate_security_issue_preserves_paths(context):
+def _report(findings):
+    """A complete queue report from (lockfile, ecosystem, name, version, advisories)."""
+    return {
+        "assessment": "complete",
+        "introduced": [],
+        "existing": [
+            {"lockfile": lock, "ecosystem": e, "name": n, "version": v, "advisories": a}
+            for lock, e, n, v, a in findings
+        ],
+    }
+
+
+def test_one_issue_per_package_across_advisories_and_versions(context):
+    run, _, _, _, _, store, _ = context
+    report = _report(
+        [
+            ("uv.lock", "PyPI", "filelock", "4.2.4", ["GHSA-a", "GHSA-b"]),
+            ("ex/uv.lock", "PyPI", "filelock", "4.2.4", ["GHSA-a", "GHSA-b"]),
+            ("ex/uv.lock", "PyPI", "semver", "3.0.4", ["GHSA-s"]),
+            ("other/uv.lock", "PyPI", "semver", "3.1.0", ["GHSA-s"]),
+        ]
+    )
+    risk.publish(report, run)
+    risk.publish(report, run)
+    assert sorted(issue["title"] for issue in store.issues) == [
+        "security(deps): PyPI/filelock",
+        "security(deps): PyPI/semver",
+    ]
+    semver = next(issue for issue in store.issues if issue["title"].endswith("semver"))
+    assert "Version 3.0.4: GHSA-s" in semver["body"]
+    assert "Version 3.1.0: GHSA-s" in semver["body"]
+    assert risk._consumer_paths(semver["body"]) == {"ex/uv.lock", "other/uv.lock"}
+
+
+def test_existing_issue_tracks_current_state_and_keeps_maintainer_notes(context):
     run, report, _, write, _, store, _ = context
     title, body = next(iter(risk.requests(report, run["html_url"]).items()))
-    issue = {"number": 42, "title": title, "body": body + "\n- `old/uv.lock`"}
+    issue = {"number": 42, "title": title, "body": body, "labels": ["security", "dependencies"]}
     store.issues.append(issue)
     risk.handoff(10, 2, SHA)
     write.assert_not_called()
-    issue["body"] = "Maintainer notes\n- `old/uv.lock`"
+    issue["body"] = "Maintainer notes\n\n" + body.replace(
+        "- `b/package-lock.json`", "- `old/uv.lock`"
+    )
     risk.handoff(10, 2, SHA)
-    assert len(store.issues) == 1
-    assert store.issues[0]["number"] == 42
-    assert set(re.findall(r"^- `([^`]+)`$", issue["body"], re.M)) == {
-        "old/uv.lock",
-        "a/package-lock.json",
-        "b/package-lock.json",
-    }
-    assert issue["body"].splitlines()[0] == "Maintainer notes"
+    assert [i["number"] for i in store.issues] == [42]
+    assert risk._consumer_paths(issue["body"]) == {"a/package-lock.json", "b/package-lock.json"}
+    assert issue["body"].startswith("Maintainer notes\n\n" + risk.MARKER)
+
+
+def test_complete_scan_closes_cleared_and_superseded_issues(context):
+    run, _, _, _, _, store, _ = context
+    labels = ["security", "dependencies"]
+    store.issues.extend(
+        [
+            {
+                "number": 1,
+                "title": "security(deps): GHSA-a in PyPI/filelock 4.2.4",
+                "labels": labels,
+            },
+            {"number": 2, "title": "security(deps): GHSA-old in npm/ws 8.21.0", "labels": labels},
+            {"number": 3, "title": "security(deps): npm/minimatch", "labels": labels},
+            {
+                "number": 4,
+                "title": "security(deps): dependency assessment unavailable",
+                "labels": labels,
+            },
+            {"number": 5, "title": "security(deps): hand-filed note", "labels": ["security"]},
+            {"number": 6, "title": "Unrelated security issue", "labels": labels},
+        ]
+    )
+    risk.publish(_report([("uv.lock", "PyPI", "filelock", "4.2.4", ["GHSA-a"])]), run)
+    closed = {issue["number"]: issue["closed"] for issue in store.closed}
+    new = next(issue for issue in store.issues if issue["title"] == "security(deps): PyPI/filelock")
+    assert closed[1] == (
+        "not planned",
+        f"Superseded by #{new['number']}, which tracks every advisory for this package.",
+    )
+    for number in (2, 3, 4):
+        assert closed[number][0] == "completed"
+        assert run["html_url"] in closed[number][1]
+    assert {issue["number"] for issue in store.issues} == {5, 6, new["number"]}
+
+
+def test_clean_scan_closes_every_scan_issue(context):
+    run, _, _, _, _, store, _ = context
+    store.issues.append(
+        {
+            "number": 7,
+            "title": "security(deps): npm/ws",
+            "labels": [{"name": "security"}, {"name": "dependencies"}],
+        }
+    )
+    risk.publish(_report([]), run)
+    assert store.issues == []
+    assert store.closed[0]["closed"][0] == "completed"
+
+
+def test_unavailable_scan_closes_nothing(context):
+    run, _, _, _, _, store, _ = context
+    store.issues.append(
+        {"number": 7, "title": "security(deps): npm/ws", "labels": ["security", "dependencies"]}
+    )
+    risk.publish({"assessment": "unavailable"}, run)
+    assert store.closed == []
+    assert [issue["number"] for issue in store.issues][0] == 7
 
 
 def test_existing_advisory_pr_reused_with_all_consumers(context):
@@ -392,6 +493,21 @@ def test_existing_advisory_pr_reused_with_all_consumers(context):
         "a/package-lock.json",
         "b/package-lock.json",
     }
+
+
+def test_advisory_pr_supersedes_per_advisory_issue(context):
+    run, _, _, _, _, store, _ = context
+    store.pulls.append({"number": 63, "title": "fix(example): GHSA-example", "body": ""})
+    store.issues.append(
+        {
+            "number": 9,
+            "title": "security(deps): GHSA-example in npm/example 1.0.0",
+            "labels": ["security", "dependencies"],
+        }
+    )
+    risk.handoff(10, 2, SHA)
+    assert store.closed[0]["closed"][0] == "not planned"
+    assert "#63" in store.closed[0]["closed"][1]
 
 
 @pytest.mark.parametrize(
@@ -412,21 +528,29 @@ def test_unrelated_update_does_not_suppress_intake(context, title):
 
 def test_scoped_package_and_new_consumers_are_preserved(context):
     run, _, _, _, _, store, _ = context
-    title = "security(deps): GHSA-example in npm/@scope/example 1.0.0"
+    title = "security(deps): npm/@scope/example"
     store.pulls.extend(
         [
             {"number": 62, "title": "Fix GHSA-example in @different/example", "body": ""},
             {"number": 63, "title": "Fix GHSA-example in @scope/example", "body": ""},
         ]
     )
-    package = ("npm", "@scope/example", "1.0.0")
-    inventory = {"c/package-lock.json": {package}}
-    report = delta.compare(inventory, inventory, {package: ["GHSA-example"]})
-    report["assessment"] = "complete"
-    store.comments[63] = [{"body": f"{title}\n\n- `a/package-lock.json`"}]
+    report = _report([("c/package-lock.json", "npm", "@scope/example", "1.0.0", ["GHSA-example"])])
+    store.comments[63] = [
+        {"body": f"{title}\n\nVersion 1.0.0: GHSA-example\n\n- `a/package-lock.json`"}
+    ]
     risk.publish(report, run)
     risk.publish(report, run)
     assert store.issues == []
     assert 62 not in store.comments
     assert len(store.comments[63]) == 2
     assert "- `c/package-lock.json`" in store.comments[63][-1]["body"]
+
+
+def test_version_only_change_rewrites_the_issue(context):
+    run, _, _, _, _, store, _ = context
+    risk.publish(_report([("uv.lock", "PyPI", "filelock", "4.2.4", ["GHSA-a"])]), run)
+    risk.publish(_report([("uv.lock", "PyPI", "filelock", "4.2.5", ["GHSA-a"])]), run)
+    [issue] = store.issues
+    assert "Version 4.2.5: GHSA-a" in issue["body"]
+    assert "4.2.4" not in issue["body"]
