@@ -372,6 +372,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
                 upgrade_cmd,
                 [
                     "--observatory-dev",
+                    "--auth",
                     "--publish-all-interfaces",
                     "--apply",
                     str(tmp_path / "review.json"),
