@@ -90,6 +90,16 @@ env_vars:
     default: ""
     description: "Max fraction of total RAM the server can use (e.g., 0.9)"
 
+# What a query engine client (the API's read-only notebook path) needs to reach
+# ClickHouse. Host and database follow the defaults phlo_clickhouse.settings uses.
+client_settings:
+  query_engine:
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
+    secret_env:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Run phlo services init to generate CLICKHOUSE_PASSWORD}
+
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).
 secret_env:

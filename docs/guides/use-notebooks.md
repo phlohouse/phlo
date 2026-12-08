@@ -63,6 +63,10 @@ signature covers each cell's engine, so changing it pauses the schedule like any
 other edit. Only cells on the selected engine can be promoted to a dbt model,
 because dbt runs on that engine.
 
+Adding an engine's service, for example `phlo services add clickhouse`, is all
+the setup a cell needs: the engine's service hands the API the credentials its
+read-only path uses (see [ADR 0095](../architecture/decisions/0095-notebook-cells-pick-query-engine.md)).
+
 With your own authorization setup, the person using notebooks needs
 `object.read` and `object.write` on the environment to open and save them,
 `run.execute` to start kernels, and `dataset.query` for SQL cells. Scheduling

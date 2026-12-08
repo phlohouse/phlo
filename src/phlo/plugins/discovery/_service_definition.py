@@ -260,6 +260,14 @@ class ServiceDefinition:
     # provider is enabled or installed; otherwise every setting that reads one
     # of the role's placeholders is left out of the rendered service.
     uses: list[str] = field(default_factory=list)
+    # Settings this service hands to its clients, by kind of client: under each
+    # kind, ``environment`` and ``secret_env`` variables. Every enabled service
+    # that lists the kind under ``client_of`` receives them; unlike a role, any
+    # number of services can serve one kind (for example each installed query
+    # engine gives the API what it needs to reach it).
+    client_settings: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
+    # Kinds of client this service is (see ``client_settings``).
+    client_of: list[str] = field(default_factory=list)
     # Overlay applied only when the project turns on internal TLS
     # (phlo.plugins.compose.tls); absent means the service has nothing to change.
     tls: dict[str, Any] = field(default_factory=dict)
@@ -312,6 +320,30 @@ class ServiceDefinition:
             for role, values in self.provides.items()
         ):
             raise ValueError(f"{self.name}: provides must map role names to string values")
+        if not isinstance(self.client_of, list) or any(
+            not isinstance(kind, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", kind)
+            for kind in self.client_of
+        ):
+            raise ValueError(f"{self.name}: client_of must be a list of client kinds")
+        if not isinstance(self.client_settings, dict) or any(
+            not isinstance(kind, str)
+            or not re.fullmatch(r"[a-z][a-z0-9_]*", kind)
+            or not isinstance(blocks, dict)
+            or any(
+                block not in ("environment", "secret_env")
+                or not isinstance(values, dict)
+                or any(
+                    not isinstance(key, str) or not isinstance(value, str)
+                    for key, value in values.items()
+                )
+                for block, values in blocks.items()
+            )
+            for kind, blocks in self.client_settings.items()
+        ):
+            raise ValueError(
+                f"{self.name}: client_settings must map client kinds to environment "
+                "and secret_env string values"
+            )
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
@@ -373,6 +405,8 @@ class ServiceDefinition:
             provides=data.get("provides") or {},
             requires=data.get("requires") or [],
             uses=data.get("uses") or [],
+            client_settings=data.get("client_settings") or {},
+            client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
         )
 
@@ -411,6 +445,8 @@ class ServiceDefinition:
             provides=data.get("provides") or {},
             requires=data.get("requires") or [],
             uses=data.get("uses") or [],
+            client_settings=data.get("client_settings") or {},
+            client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
         )
 

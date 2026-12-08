@@ -34,6 +34,23 @@ setting whose value reads one of its placeholders is dropped. Dagster uses an
 object store this way, so a stack whose tables live on local disk (DuckLake)
 runs without MinIO.
 
+Client settings are the many-provider counterpart: a service lists settings
+under ``client_settings.<kind>`` and every service with ``<kind>`` in
+``client_of`` receives them from each enabled provider. The API is a
+``query_engine`` client, so each enabled query engine service hands it the
+credentials its read-only path needs without the API naming the engine:
+
+.. code-block:: yaml
+
+    # clickhouse/service.yaml
+    client_settings:
+      query_engine:
+        secret_env:
+          CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?...}
+
+    # phlo-api/service.yaml
+    client_of: [query_engine]
+
 Selecting two providers of one role is ambiguous and fails; so does a required
 role with no provider, or a placeholder for a role the service neither requires
 nor uses.
@@ -110,6 +127,7 @@ class RoleBinder:
 
     def bind(self, service: ServiceDefinition) -> ServiceDefinition:
         """Return ``service`` with its roles' providers and placeholder values filled in."""
+        service = self._with_client_settings(service)
         unbound = [role for role in service.uses if not self.has_provider(role)]
         if unbound:
             service = _drop_role_settings(service, set(unbound))
@@ -164,6 +182,36 @@ class RoleBinder:
                 service.tls, lambda text: _PLACEHOLDER.sub(fill_if_declared, text)
             ),
         )
+
+    def _with_client_settings(self, service: ServiceDefinition) -> ServiceDefinition:
+        """Return ``service`` with the settings each enabled service hands its kind of client."""
+        if not service.client_of:
+            return service
+        environment: dict[str, str] = {}
+        secret_env: dict[str, str] = {}
+        for provider in sorted(_unique(self._requested), key=lambda item: item.name):
+            if provider.name == service.name:
+                continue
+            for kind in service.client_of:
+                settings = provider.client_settings.get(kind, {})
+                environment.update(settings.get("environment", {}))
+                secret_env.update(settings.get("secret_env", {}))
+        if not environment and not secret_env:
+            return service
+        compose = dict(service.compose)
+        if environment:
+            current = compose.get("environment") or {}
+            if not isinstance(current, dict):
+                raise ServiceRoleError(
+                    f"{service.name} takes client settings, so its compose.environment "
+                    "must be a mapping."
+                )
+            compose["environment"] = {**environment, **current}
+        merged_secret_env = dict(service.secret_env)
+        if secret_env:
+            variables = dict(merged_secret_env.get("variables") or {})
+            merged_secret_env["variables"] = {**secret_env, **variables}
+        return replace(service, compose=compose, secret_env=merged_secret_env)
 
 
 def _unique(services: Iterable[ServiceDefinition]) -> list[ServiceDefinition]:

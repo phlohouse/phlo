@@ -20,6 +20,10 @@ build:
 depends_on:
     - postgres
 
+# Each enabled query engine service hands the API what its read-only path
+# needs (for example credentials) through client_settings.query_engine.
+client_of: [query_engine]
+
 # With the sign-in gateway in the stack, the Phlo API is published through it
 # and only after sign-in.
 sign_in: [4000]
