@@ -66,3 +66,26 @@ def test_repack_sets_a_local_version_and_pins_first_party_images(tmp_path) -> No
         expected = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
         assert digest == f"sha256={expected}" and int(size) == len(data)
     assert not any(name.startswith("phlo_api-0.19.0.dist-info/") for name in files)
+
+
+def test_an_unpinned_older_scaffold_stays_on_its_own_release() -> None:
+    """Verify bare phlo packages are pinned to the release being upgraded from."""
+    text = (
+        "dependencies = [\n"
+        '    "phlo",\n'
+        '    "phlo-dlt",\n'
+        '    "phlo-pandera>=0.1",\n'
+        '    "requests",\n'
+        "]\n"
+    )
+    pinned = acceptance.pin_release_dependencies(
+        text, {"phlo": "0.18.0", "phlo-dlt": "0.17.0", "phlo-pandera": "0.16.1"}
+    )
+    assert pinned == (
+        "dependencies = [\n"
+        '    "phlo[defaults]==0.18.0",\n'
+        '    "phlo-dlt==0.17.0",\n'
+        '    "phlo-pandera>=0.1",\n'
+        '    "requests",\n'
+        "]\n"
+    )

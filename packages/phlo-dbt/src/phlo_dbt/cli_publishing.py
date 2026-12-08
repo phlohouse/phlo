@@ -36,6 +36,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.deprecation import deprecated_option_callback
 from phlo.logging import get_logger
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
@@ -234,8 +235,13 @@ def publishing():
 )
 @click.option(
     "--iceberg-schema",
-    "physical_schema",
+    "iceberg_schema",
     hidden=True,
+    callback=deprecated_option_callback(
+        "phlo dbt publishing scaffold --iceberg-schema",
+        removed_in="0.21.0",
+        replacement="--physical-schema",
+    ),
 )
 @click.option(
     "--logical-refs/--physical-tables",
@@ -265,6 +271,7 @@ def scaffold_cmd(
     select_patterns: tuple[str, ...],
     source_key: str | None,
     physical_schema: str,
+    iceberg_schema: str | None,
     logical_refs: bool,
     group: str,
     asset_name: str | None,
@@ -274,6 +281,8 @@ def scaffold_cmd(
 
     Idempotent: re-running preserves existing config and only adds missing tables/dependencies.
     """
+    if iceberg_schema is not None:
+        physical_schema = iceberg_schema
     if not dry_run:
         enforce_surface_mutation_authorization("dbt.publishing.scaffold", get_dbt_adapter)
     manifest_path = manifest or Path(get_settings().dbt_manifest_path)

@@ -112,6 +112,7 @@ class NessieResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="nessie",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Versioned catalog provider with branch and merge support",
         )
 

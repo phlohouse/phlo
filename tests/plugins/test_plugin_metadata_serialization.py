@@ -14,6 +14,7 @@ class _DummyPlugin(Plugin):
         return PluginMetadata(
             name="dummy",
             version="1.0.0",
+            plugin_api=">=1.0,<2",
             support=CapabilitySupport(
                 supports_refs=True,
                 supports_atomic_validation=True,

@@ -52,6 +52,7 @@ class DeltaResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="delta",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Delta Lake table-store resource for Phlo",
             support=CapabilitySupport(
                 supports_snapshots=True,

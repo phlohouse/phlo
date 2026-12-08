@@ -33,11 +33,14 @@ def cli_command_plugin_class(
     *,
     name: str,
     version: str,
+    plugin_api: str,
     description: str,
     commands: list[click.Command],
 ) -> type[CliCommandPlugin]:
     """Create a CLI plugin class from static metadata and Click commands."""
-    metadata = PluginMetadata(name=name, version=version, description=description)
+    metadata = PluginMetadata(
+        name=name, version=version, plugin_api=plugin_api, description=description
+    )
 
     class DeclarativeCliCommandPlugin(CliCommandPlugin):
         @property

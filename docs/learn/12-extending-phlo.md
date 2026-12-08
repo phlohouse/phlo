@@ -44,6 +44,7 @@ class MyDbServicePlugin(ServicePlugin):
         return PluginMetadata(
             name="mydb",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="MyDB service for local development",
             author="Data Team",
             tags=["database"],

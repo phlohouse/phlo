@@ -193,6 +193,7 @@ class PanderaQualityProvider(QualityProviderPlugin):
         return PluginMetadata(
             name="pandera",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Pandera-based quality provider with schema validation and checks",
         )
 

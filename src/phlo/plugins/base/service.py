@@ -113,6 +113,7 @@ def service_plugin_class(
     name: str,
     version: str,
     description: str,
+    plugin_api: str,
     author: str = "",
     tags: list[str] | None = None,
     service_definition_file: str = "service.yaml",
@@ -127,6 +128,7 @@ def service_plugin_class(
     metadata = PluginMetadata(
         name=name,
         version=version,
+        plugin_api=plugin_api,
         description=description,
         author=author,
         tags=tags or [],

@@ -210,6 +210,7 @@ def collect_installed_plugins(plugin_type: str) -> list[dict]:
             PluginMetadata(
                 name=info["name"],
                 version=info["version"],
+                plugin_api=">=1.0,<2",
                 requires_capabilities=list(required_capabilities),
                 optional_capabilities=list(optional_capabilities),
                 support=support,

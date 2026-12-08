@@ -17,6 +17,7 @@ HasuraCliPlugin = cli_command_plugin_class(
     "HasuraCliPlugin",
     name="hasura",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Hasura CLI commands for metadata management",
     commands=[hasura],
 )

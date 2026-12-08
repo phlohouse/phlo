@@ -447,6 +447,8 @@ supplies both providers can enable SQL authoring through this decorator.
 
 ## Removal schedule
 
+New deprecations use the helpers in `phlo.deprecation` and are recorded in `registry/compatibility/register.json`; the [stability policy](stability-policy.md) lists what is deprecated now and the rules. The tables below are the 0.19.0 removals.
+
 The following deprecated Python names and plugin SDK types were removed in
 0.19.0. The `phlo migrate decorators-2026-05 PATH` codemod remains through at
 least 0.20.0 to rewrite the removed decorator names. Its C901 exception ends

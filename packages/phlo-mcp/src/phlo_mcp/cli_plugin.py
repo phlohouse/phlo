@@ -194,6 +194,7 @@ McpCliPlugin = cli_command_plugin_class(
     "McpCliPlugin",
     name="mcp",
     version="0.4.0",
+    plugin_api=">=1.0,<2",
     description="MCP server management commands",
     commands=[mcp_group],
 )

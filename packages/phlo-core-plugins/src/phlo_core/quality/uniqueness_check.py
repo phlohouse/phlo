@@ -89,6 +89,7 @@ class UniquenessCheckPlugin(QualityCheckPlugin[Any]):
         return PluginMetadata(
             name="uniqueness_check",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Uniqueness validation for primary keys",
             author="Phlo Team",
             tags=["quality", "uniqueness"],

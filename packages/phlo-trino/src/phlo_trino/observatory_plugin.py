@@ -42,6 +42,7 @@ class TrinoObservatoryExtension(ObservatoryExtensionPlugin):
         return PluginMetadata(
             name="trino",
             version=VERSION,
+            plugin_api=">=1.0,<2",
             description="Observatory UI extension for Trino data explorer",
         )
 

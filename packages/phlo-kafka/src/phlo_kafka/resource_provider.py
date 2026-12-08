@@ -17,6 +17,7 @@ class KafkaResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="kafka",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Kafka client resource",
         )
 

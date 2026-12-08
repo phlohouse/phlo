@@ -28,7 +28,7 @@ def test_plan_relaunches_under_the_target_release(monkeypatch, tmp_path) -> None
     monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / ".venv"))
     monkeypatch.setattr(upgrade_cli.sys, "argv", ["phlo", "upgrade", "plan", "--to", "0.20.0"])
 
-    def plan(ctx, *, to):
+    def plan(ctx, *, to, allow_untested_path=False):
         raise DriverMismatch(TARGET)
 
     calls = []
@@ -68,7 +68,7 @@ def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upgrade_cli.sys, "argv", ["phlo", "upgrade", "plan", "--json"])
 
-    def plan(ctx, *, to):
+    def plan(ctx, *, to, allow_untested_path=False):
         raise DriverMismatch(TARGET)
 
     child = json.dumps(
@@ -93,7 +93,7 @@ def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -
 def test_a_relaunched_driver_does_not_relaunch_again(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def plan(ctx, *, to):
+    def plan(ctx, *, to, allow_untested_path=False):
         raise DriverMismatch(TARGET)
 
     monkeypatch.setattr(engine, "plan_upgrade", plan)

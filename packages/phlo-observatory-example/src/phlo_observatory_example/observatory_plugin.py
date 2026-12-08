@@ -73,6 +73,7 @@ class ExampleObservatoryExtension(ObservatoryExtensionPlugin):
         return PluginMetadata(
             name="example",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Example Observatory UI extension",
         )
 

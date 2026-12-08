@@ -18,7 +18,7 @@ Example:
 
     .. code-block:: bash
 
-        curl http://localhost:4000/api/maintenance/status
+        curl http://localhost:4000/api/v1/maintenance/status
 
     Response:
 

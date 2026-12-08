@@ -69,6 +69,7 @@ class SchemaCheckPlugin(QualityCheckPlugin[Any]):
         return PluginMetadata(
             name="schema_check",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Schema validation for expected columns and types",
             author="Phlo Team",
             tags=["quality", "schema"],

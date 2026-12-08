@@ -17,6 +17,7 @@ AirbyteServicePlugin = service_plugin_class(
     "AirbyteServicePlugin",
     name="airbyte",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Self-managed Airbyte control plane for connector-managed ingestion",
     author="Phlo Team",
     tags=["ingestion", "airbyte", "connectors"],
@@ -32,6 +33,7 @@ class AirbyteAssetProvider(AssetProviderPlugin):
         return PluginMetadata(
             name="airbyte",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Airbyte connection assets for Phlo",
         )
 
@@ -61,6 +63,7 @@ class AirbyteIngestionProvider(IngestionProviderPlugin):
         return PluginMetadata(
             name="airbyte",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Airbyte connector-managed ingestion provider",
         )
 
