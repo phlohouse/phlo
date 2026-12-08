@@ -54,17 +54,16 @@ def build_materialization_command(
     # the run in its environment like runs launched from Observatory.
     target = _default_run_target()
     default_partition = partition if partition and partition_is_default else None
-    if target is None and default_partition is None:
-        launcher = ["dagster", "asset", "materialize"]
-    else:
-        launcher = ["python", "-m", "phlo_dagster.tagged_materialize"]
-        if target is not None and target[1]:
-            launcher.extend(["--location", target[1]])
-        if default_partition is not None:
-            launcher.extend(["--default-partition", default_partition])
-        if target is not None:
-            launcher.append(f"phlo/ref={target[0]}")
-        launcher.append("--")
+    # The tagged entry point also records which process runs the run, so a run
+    # whose process dies (with its container) is failed instead of left running.
+    launcher = ["python", "-m", "phlo_dagster.tagged_materialize"]
+    if target is not None and target[1]:
+        launcher.extend(["--location", target[1]])
+    if default_partition is not None:
+        launcher.extend(["--default-partition", default_partition])
+    if target is not None:
+        launcher.append(f"phlo/ref={target[0]}")
+    launcher.append("--")
     command = [
         *launcher,
         "-m",

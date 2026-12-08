@@ -1,0 +1,65 @@
+name: Crash recovery
+
+# Kills the catalog, object store, query engine and orchestrator mid-write and
+# mid-publish on a live stack and checks for partial publishes, lost data and a
+# clean resume. Nightly calls it; it also runs on demand and on pull requests
+# that change the test itself, never on every PR.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Run only scenarios whose name contains this text (empty for all)
+        default: ""
+  pull_request:
+    paths:
+      - scripts/benchmarks/crash_recovery.py
+      - .github/workflows/crash-recovery.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crash-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crash:
+    name: crash / recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Crash services mid-write and mid-publish on a live stack
+        env:
+          ONLY: ${{ inputs.only || '' }}
+        run: >-
+          uv run --locked python scripts/benchmarks/crash_recovery.py
+          ${ONLY:+--only "$ONLY"}
+          --project-dir "$RUNNER_TEMP/phlo-crash-recovery"
+          --output "$RUNNER_TEMP/crash-recovery/result.json"
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: crash-recovery-${{ github.sha }}
+          path: ${{ runner.temp }}/crash-recovery/
+          if-no-files-found: warn

@@ -68,6 +68,7 @@ def validate_service_file(destination: str, content: str) -> None:
         ("dagster.core.launcher", "DefaultRunLauncher"): DefaultRunLauncher,
         ("dagster._core.launcher.default_run_launcher", "DefaultRunLauncher"): DefaultRunLauncher,
         ("dagster", "DefaultRunLauncher"): DefaultRunLauncher,
+        ("phlo_dagster.run_worker_health", "PhloRunLauncher"): DefaultRunLauncher,
     }
     for section in ("run_coordinator", "run_launcher"):
         entry = config.get(section)

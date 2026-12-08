@@ -13,6 +13,7 @@
     "packages",
     "support-matrix",
     "scale-envelope",
+    "crash-recovery",
     "http-api",
     "auth-and-access",
     "backup-and-restore",

@@ -586,5 +586,19 @@ class PhloDagsterWebserver(DagsterWebserver):
 setattr(dagster_app, "DagsterWebserver", PhloDagsterWebserver)
 
 
+def _fail_orphaned_cli_runs() -> None:
+    """Fail in-process runs whose process died with this container's previous start."""
+    from dagster import DagsterInstance
+
+    from phlo_dagster.run_worker_health import fail_orphaned_cli_runs
+
+    try:
+        with DagsterInstance.get() as instance:
+            fail_orphaned_cli_runs(instance)
+    except Exception:  # noqa: BLE001 - housekeeping must never block startup
+        return
+
+
 if __name__ == "__main__":
+    _fail_orphaned_cli_runs()
     dagster_webserver()
