@@ -26,7 +26,7 @@ The default stack (Iceberg on MinIO, Nessie, Trino) needs half a dozen services 
 
 - `phlo init` keeps the lakehouse stack by default; nothing changes for existing projects.
 - Discovery registers resource providers before asset providers, because dbt reads the selected engine while it builds specs. A profile phlo wrote carries a marker and follows the engine; a user's own profile for another engine is kept.
-- The Query page and catalog browser remained Trino-only until ADR 0090.
+- The Query page and catalog browser remained Trino-only until ADR 0091.
 - Support tier: preview, outside the v1 contract.
 
 ## Alternatives considered
