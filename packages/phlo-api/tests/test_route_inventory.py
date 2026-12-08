@@ -33,16 +33,6 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/authoring/project/lint"): "project:write",
     ("POST", "/api/v1/continuity/plan"): "lakehouse:read",
     ("POST", "/api/v1/continuity/apply"): "lakehouse:operate",
-    ("POST", "/api/observatory/packages/install"): "admin",
-    ("POST", "/api/observatory/runs/{run_id:path}/retry"): "lakehouse:operate",
-    ("POST", "/api/observatory/runs/{run_id:path}/cancel"): "lakehouse:operate",
-    ("PUT", "/api/observatory/dataset-workflow/config"): "project:write",
-    ("POST", "/api/observatory/assets/{asset_id:path}/materialize"): "lakehouse:operate",
-    ("POST", "/api/observatory/assets/{asset_id:path}/backfill"): "lakehouse:operate",
-    ("POST", "/api/observatory/branches/actions"): "lakehouse:operate",
-    ("POST", "/api/observatory/actions"): "lakehouse:operate",
-    ("PUT", "/api/observatory/extensions/{name}/settings"): "admin",
-    ("PUT", "/api/observatory/preferences"): "check_admin_manage",
     ("POST", "/api/v1/incidents"): "v1_manifest",
     ("POST", "/api/v1/authoring/workflows"): "v1_manifest",
     ("POST", "/api/v1/authoring/workflows/validate"): "v1_manifest",
@@ -155,21 +145,12 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
         "POST",
         "/api/v1/assets/{asset_id:path}/audits/{proposal_id}/pull-request",
     ): "v1_manifest",
-    ("POST", "/api/observatory/saved-queries"): "project:write",
-    ("POST", "/api/observatory/workflow-wizard/proposals"): "project:write",
-    ("POST", "/api/observatory/workflow-wizard/actions"): "project:write",
 }
 
 # Non-GET routes intentionally reachable without a scope guard: read-only
-# queries expressed as POST so the request can carry a body.
-_PUBLIC_NON_GET_ROUTES: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("POST", "/api/observatory/query"),
-        ("POST", "/api/observatory/schemas/diff"),
-        ("POST", "/api/observatory/contributing-rows/query"),
-        ("POST", "/api/observatory/contributing-rows/page"),
-    }
-)
+# queries expressed as POST so the request can carry a body. None remain since
+# the /api/observatory query routes were removed in 0.20.0.
+_PUBLIC_NON_GET_ROUTES: frozenset[tuple[str, str]] = frozenset()
 
 
 def _mutation_routes(routes: list) -> set[tuple[str, str]]:
@@ -184,18 +165,6 @@ def _mutation_routes(routes: list) -> set[tuple[str, str]]:
 def _unclassified_mutation_routes(routes: list) -> list[tuple[str, str]]:
     declared = set(_GUARDED_NON_GET_ROUTES) | set(_PUBLIC_NON_GET_ROUTES)
     return sorted(_mutation_routes(routes) - declared)
-
-
-def test_route_inventory_declarations_match_mounted_routes() -> None:
-    """The guarded and public lists stay in sync with the real route table."""
-    actual = _mutation_routes(list(app.routes))
-    declared = set(_GUARDED_NON_GET_ROUTES) | set(_PUBLIC_NON_GET_ROUTES)
-    assert declared == actual, (
-        f"route inventory drift: stale={sorted(declared - actual)!r} "
-        f"new={sorted(actual - declared)!r}"
-    )
-    overlap = set(_GUARDED_NON_GET_ROUTES) & set(_PUBLIC_NON_GET_ROUTES)
-    assert not overlap, f"routes classified as both guarded and public: {overlap!r}"
 
 
 def test_route_inventory_flags_new_unguarded_mutation_route() -> None:
@@ -275,3 +244,15 @@ def test_guarded_route_handlers_contain_a_guard(method: str, path: str, guard: s
             f"{method} {path} is declared guarded but no require_scope()/check_* "
             "call exists in the handler's dispatch path"
         )
+
+
+def test_route_inventory_declarations_match_mounted_routes() -> None:
+    """The guarded and public lists stay in sync with the real route table."""
+    actual = _mutation_routes(list(app.routes))
+    declared = set(_GUARDED_NON_GET_ROUTES) | set(_PUBLIC_NON_GET_ROUTES)
+    assert declared == actual, (
+        f"route inventory drift: stale={sorted(declared - actual)!r} "
+        f"new={sorted(actual - declared)!r}"
+    )
+    overlap = set(_GUARDED_NON_GET_ROUTES) & set(_PUBLIC_NON_GET_ROUTES)
+    assert not overlap, f"routes classified as both guarded and public: {overlap!r}"

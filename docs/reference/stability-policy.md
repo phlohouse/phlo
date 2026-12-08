@@ -40,7 +40,7 @@ Every package in a release shares one version from 1.0.
 - a covered command, option, route, public name, entry point, hook event type, schema version or plugin API major version was removed or changed incompatibly with no `removed` or `changed` entry;
 - a removal was not deprecated in an earlier release, unless it is a recorded pre-1.0 exception;
 - from 1.0, a removal or change is not in a major release;
-- a deprecation's removal release has arrived and the name is still there, so a removal cannot be skipped silently.
+- a deprecation's removal release has arrived and the name is still there, so a removal cannot be skipped silently. Between releases the check treats the tree as the next minor release, so an overdue removal fails ordinary pull requests and the merge queue, not only the release pull request.
 
 Additions never need an entry.
 
@@ -60,7 +60,6 @@ Discovery refuses an installed plugin that declares no range, an unreadable rang
 
 | Surface | Name | Replacement | Removed in |
 | --- | --- | --- | --- |
-| HTTP | `/api/observatory` | `/api/v1` ([replacements](http-api.md#legacy-route-replacements)) | `0.20.0` |
 | HTTP | `/api/authoring`, `/api/backends`, `/api/config`, `/api/continuity`, `/api/contracts`, `/api/loki`, `/api/maintenance`, `/api/observability`, `/api/plugins`, `/api/registry`, `/api/services` | The same capability under `/api/v1` ([replacements](http-api.md#unversioned-route-replacements)) | `0.21.0` |
 | CLI | `phlo dbt publishing scaffold --iceberg-schema` | `--physical-schema` | `0.21.0` |
 

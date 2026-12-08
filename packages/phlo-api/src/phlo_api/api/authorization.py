@@ -32,7 +32,7 @@ Example:
         from fastapi import Request
         from phlo_api.api.authorization import check_admin_read
 
-        @app.get("/api/observatory/preferences")
+        @app.get("/api/v1/preferences")
         async def get_preferences(request: Request):
             check_admin_read(request, "observatory_settings")
             return {"theme": "dark"}

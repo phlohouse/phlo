@@ -100,10 +100,7 @@ def test_compatibility_surface_covers_only_blessed_core_surfaces() -> None:
     )
 
     assert "GET /health" in surface["http"]
-    assert any(
-        route.startswith("GET /api/observatory/")
-        for route in (f"{item['method']} {item['path']}" for item in http["endpoints"])
-    )
+    assert not any(item["path"].startswith("/api/observatory") for item in http["endpoints"])
     assert all(
         route == "GET /health" or route.split(" ", 1)[1].startswith("/api/v1/")
         for route in surface["http"]

@@ -351,30 +351,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         sum(fnmatchcase(path, pattern) for pattern, _ in families) == 1 for _, path in legacy
     )
 
-    detail_table = text.split("| Old suffixes after `/api/observatory/`", 1)[1].split(
-        "The counts are", 1
-    )[0]
-    groups = []
-    for line in detail_table.splitlines():
-        match = re.match(r"\| ((?:`[^`]+`(?:, )?)+) \| (\d+) \|", line)
-        if match:
-            groups.append((re.findall(r"`([^`]+)`", match[1]), int(match[2])))
-    suffixes = [
-        path.removeprefix("/api/observatory/")
-        for _, path in legacy
-        if path.startswith("/api/observatory/")
-    ]
-    assert len(groups) == 7
-    for patterns, count in groups:
-        assert (
-            sum(any(fnmatchcase(suffix, pattern) for pattern in patterns) for suffix in suffixes)
-            == count
-        ), patterns
-    assert all(
-        sum(any(fnmatchcase(suffix, pattern) for pattern in patterns) for patterns, _ in groups)
-        == 1
-        for suffix in suffixes
-    )
+    # ADR 0053 decision 3: every /api/observatory route was removed in 0.20.0.
+    assert not any(path.startswith("/api/observatory") for _, path in legacy)
 
 
 def test_observatory_client_response_schemas_are_documented() -> None:

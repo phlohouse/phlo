@@ -4,7 +4,7 @@
     {
       "surface": "http",
       "subject": "/api/observatory",
-      "change": "deprecated",
+      "change": "removed",
       "deprecated_in": "0.19.0",
       "removed_in": "0.20.0",
       "replacement": "/api/v1 (see the legacy route replacements table in the HTTP API reference)",

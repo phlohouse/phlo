@@ -42,8 +42,6 @@ from phlo_api.observatory_api.observatory_models import (
     ObservatoryExternalLink,
     ObservatoryHealth,
     ObservatoryService,
-    ObservatoryServiceConfigEntry,
-    ObservatoryServicePort,
 )
 
 DOCKER_SOCKET = "/var/run/docker.sock"
@@ -63,7 +61,6 @@ DOCKER_SERVICE_STATUS_RANK: dict[ServiceStatus, int] = {
     "stopped": 1,
     "unknown": 0,
 }
-ENV_DEFAULT_RE = re.compile(r"^\$\{[^}:]+:-(?P<default>[^}]+)\}$")
 ENV_REFERENCE_RE = re.compile(r"^\$\{(?P<name>[^}:]+)(?::-(?P<default>[^}]+))?\}$")
 _DOCKER_CLI_DISABLED = False
 
@@ -837,28 +834,6 @@ def merge_service_links(
     return links[:4]
 
 
-def service_ports_from_definition(service: Any) -> list[ObservatoryServicePort]:
-    """Extract published and target ports from a service definition."""
-    compose = getattr(service, "compose", {}) if service is not None else {}
-    ports = compose.get("ports") if isinstance(compose, Mapping) else []
-    exposed: list[ObservatoryServicePort] = []
-    for index, port in enumerate(ports if isinstance(ports, list) else []):
-        if not isinstance(port, str):
-            continue
-        if ":" in port:
-            published, target = port.rsplit(":", 1)
-        else:
-            published, target = None, port
-        exposed.append(
-            ObservatoryServicePort(
-                name=f"port-{index + 1}",
-                published=resolve_env_default(published) if published else None,
-                target=target,
-            )
-        )
-    return exposed
-
-
 def resolve_env_default(value: str) -> str:
     """Resolve ``${VAR:-default}`` references in a value using the project env file."""
     match = ENV_REFERENCE_RE.match(value)
@@ -925,28 +900,6 @@ def native_service_override(
     if first_stopped is not None and status == "unknown":
         return first_stopped
     return status, health, None
-
-
-def service_config_from_definition(service: Any) -> list[ObservatoryServiceConfigEntry]:
-    """Build config entries from a service definition's env vars, masking secrets."""
-    env_vars = getattr(service, "env_vars", {}) if service is not None else {}
-    if not isinstance(env_vars, Mapping):
-        return []
-
-    entries: list[ObservatoryServiceConfigEntry] = []
-    for name, config in sorted(env_vars.items()):
-        if not isinstance(config, Mapping):
-            continue
-        secret = bool(config.get("secret"))
-        entries.append(
-            ObservatoryServiceConfigEntry(
-                name=str(name),
-                value=None if secret else coerce_str(config.get("default"), "") or None,
-                description=coerce_str(config.get("description"), "") or None,
-                secret=secret,
-            )
-        )
-    return entries[:12]
 
 
 def load_services(

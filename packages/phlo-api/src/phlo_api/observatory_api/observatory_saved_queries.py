@@ -52,15 +52,6 @@ def dedupe_saved_queries(queries: list[ObservatorySavedQuery]) -> list[Observato
     return list(unique.values())
 
 
-def write_saved_queries(project_root: Path, queries: list[ObservatorySavedQuery]) -> None:
-    """Replace the stored saved queries with the given list."""
-    mutate_collection(
-        project_root,
-        "saved_queries",
-        lambda _items: [query.model_dump(mode="json") for query in queries],
-    )
-
-
 def save_query(project_root: Path, request: ObservatorySavedQueryRequest) -> ObservatorySavedQuery:
     """Validate and persist a saved query, keeping the newest 100.
 

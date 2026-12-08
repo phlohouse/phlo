@@ -210,6 +210,39 @@ def test_a_deprecation_whose_removal_release_arrived_fails() -> None:
     assert errors and "due for removal in 0.21.0" in errors[0]
 
 
+@pytest.mark.parametrize(
+    ("project", "baseline", "expected"),
+    [
+        ("0.19.0", "0.19.0", "0.20.0"),  # main between releases: judged as the next minor
+        ("0.20.0", "0.19.0", "0.20.0"),  # the release pull request's bumped version
+        ("0.19.1", "0.19.0", "0.19.1"),  # a patch release pull request
+        ("1.2.0", "1.2.0", "1.3.0"),
+    ],
+)
+def test_the_tree_is_judged_as_the_release_it_will_ship_as(
+    project: str, baseline: str, expected: str
+) -> None:
+    assert checker.release_version(Version(project), Version(baseline)) == Version(expected)
+
+
+def test_a_removal_due_next_release_fails_on_main_before_the_version_bump() -> None:
+    """Main still says 0.19.0, but a deprecation due in 0.20.0 must fail there already."""
+    entry = {
+        "surface": "http",
+        "subject": "/api/legacy",
+        "change": "deprecated",
+        "deprecated_in": "0.19.0",
+        "removed_in": "0.20.0",
+        "replacement": "/api/v1/legacy",
+        "decision": "test",
+    }
+    current = checker.release_version(Version("0.19.0"), Version("0.19.0"))
+    errors = _run(
+        _surface(), [entry], current=str(current), baseline="0.19.0", http={"GET /api/legacy/x"}
+    )
+    assert errors and "due for removal in 0.20.0 (next release is 0.20.0)" in errors[0]
+
+
 def test_register_entries_must_match_what_exists() -> None:
     removed = _removed("cli", "phlo run")
     assert any("recorded as removed but exists" in e for e in _run(_surface(), [removed]))

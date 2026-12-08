@@ -56,7 +56,6 @@ except ImportError:  # pragma: no cover - POSIX is used in production
 # observe partially written records.
 
 
-STAGES = ["source", "transform", "quality", "publish"]
 _ALLOWED_PROJECT_ROOTS = ("workflows", "tests")
 _WORKFLOW_ALLOWED_EXTENSIONS = {".json", ".py", ".sql", ".toml", ".yaml", ".yml"}
 _WORKFLOW_FILE_MODE = 0o644
@@ -196,12 +195,6 @@ def list_workflow_wizard_contributions() -> list[dict[str, Any]]:
         loader = getattr(module, "get_workflow_wizard_contributions", None)
         _append_workflow_contributions(loader, contributions, seen_ids)
     return contributions
-
-
-def build_workflow_wizard_payload() -> dict[str, Any]:
-    """Build the workflow wizard discovery payload."""
-
-    return {"version": 1, "stages": STAGES, "contributions": list_workflow_wizard_contributions()}
 
 
 def build_workflow_proposal(

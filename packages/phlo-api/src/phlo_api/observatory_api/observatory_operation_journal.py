@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 from uuid import uuid4
 
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
@@ -22,7 +21,6 @@ from phlo_api.observatory_api.observatory_durable_state import (
 )
 from phlo_api.observatory_api.observatory_models import (
     HealthState,
-    OperationStatus,
     ObservatoryActionResult,
     ObservatoryHealth,
     ObservatoryOperation,
@@ -36,16 +34,6 @@ OPERATION_OBSERVABILITY_SCHEMA_VERSION = "phlo.operation_observability.v1"
 def load_operation_journal(project_root: Path) -> list[ObservatoryOperation]:
     """Load and validate the persisted operations, newest first; raises on corrupt state."""
     return _validate_operations(load_collection(project_root, "operation_journal"))
-
-
-def write_operation_journal(project_root: Path, operations: Iterable[ObservatoryOperation]) -> None:
-    """Replace the journal with the given operations, sorted and capped at MAX_OPERATION_RECORDS."""
-    records = sort_operations(list(operations))[:MAX_OPERATION_RECORDS]
-    mutate_collection(
-        project_root,
-        "operation_journal",
-        lambda _items: [operation.model_dump(mode="json") for operation in records],
-    )
 
 
 def append_operation(
@@ -190,34 +178,6 @@ def operation_from_action_result(
     )
 
 
-def operation_from_workflow_action(
-    *,
-    action_id: str,
-    status: str,
-    message: str,
-    files: list[str],
-) -> ObservatoryOperation:
-    """Build the operation record for applying a workflow proposal to the listed files."""
-    return ObservatoryOperation(
-        id=f"workflow:{action_id}",
-        name="Apply workflow proposal",
-        kind="workflow.apply",
-        status=_coerce_operation_status(status),
-        health=ObservatoryHealth(
-            state=_health_state_for_action_status(status),
-            message=message[:200],
-        ),
-        target=ObservatoryResourceRef(kind="workflow", id=action_id, label=action_id),
-        metadata=safe_metadata(
-            {
-                "action_id": action_id,
-                "files": files,
-                "message": message,
-            }
-        ),
-    )
-
-
 def _operation_observability_contract(
     operation: ObservatoryOperation,
     *,
@@ -294,10 +254,4 @@ def _health_state_for_action_status(status: str) -> HealthState:
         return "error"
     if status == "skipped":
         return "warning"
-    return "unknown"
-
-
-def _coerce_operation_status(status: str) -> OperationStatus:
-    if status in {"queued", "running", "succeeded", "failed", "skipped", "unknown"}:
-        return cast(OperationStatus, status)
     return "unknown"

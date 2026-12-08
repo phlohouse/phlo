@@ -92,10 +92,7 @@ def test_extension_manifests_assets_and_settings_are_served_from_v1(extension):
     assert item["manifest"]["settings"]["defaults"] == {"theme": "dark"}
     assert item["assets_base_path"] == "/api/v1/extensions/demo/assets"
 
-    # The URL the legacy manifest route advertises must resolve on v1.
-    legacy = client.get("/api/observatory/extension-manifests").json()["extensions"][0]
-    assert legacy["assets_base_path"] == item["assets_base_path"]
-    asset = client.get(f"{legacy['assets_base_path']}/js/main.js")
+    asset = client.get(f"{item['assets_base_path']}/js/main.js")
     assert asset.status_code == 200
     assert asset.text == "export const demo = 1;\n"
 

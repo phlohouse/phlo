@@ -21,10 +21,10 @@ The Dagster webserver authorises these GraphQL actions as `run.manage` operation
 
 The Phlo API exposes these routes:
 
-- `POST /api/observatory/runs/{run_id}/retry`
-- `POST /api/observatory/runs/{run_id}/cancel`
+- `POST /api/v1/runs/{run_id}/retry`
+- `POST /api/v1/runs/{run_id}/cancel`
 
-Both routes require the `lakehouse:operate` permission, a non-blank idempotency key, and explicit confirmation.
+Both routes require `env`, `expected_status`, a non-blank idempotency key, and explicit confirmation (`confirmed: true`). A live cancel also needs `dry_run: false`, and retry supports only `FROM_FAILURE`.
 
 ## Verify recovery
 

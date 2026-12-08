@@ -300,8 +300,9 @@ def settings_docs(root: Path) -> tuple[dict[str, object], str]:
     return data, "\n".join(lines).rstrip() + "\n"
 
 
-# ADR 0053 decision 3: every deprecated legacy route, the /api/v1 routes that
-# replace it (empty when none exists yet), and what a caller must change.
+# ADR 0053 decision 3: every /api/observatory route removed in 0.20.0, the
+# /api/v1 routes that replace it (empty when none exists), and what a caller
+# must change. Kept as the migration table for callers of the removed routes.
 LEGACY_REPLACEMENTS: dict[str, tuple[tuple[str, ...], str]] = {
     "POST /api/observatory/actions": ((), ""),
     "GET /api/observatory/apis": ((), ""),
@@ -459,22 +460,14 @@ LEGACY_REPLACEMENTS: dict[str, tuple[tuple[str, ...], str]] = {
 
 
 def legacy_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, object]]:
-    """Return the replacement row for every deprecated route, checked against the API."""
+    """Return the replacement row for every removed route, checked against the API."""
     routes = {f"{item['method']} {item['path']}" for item in endpoints}
     deprecated = {f"{item['method']} {item['path']}" for item in endpoints if item["deprecated"]}
-    legacy = {
-        f"{item['method']} {item['path']}"
-        for item in endpoints
-        if item["path"].startswith("/api/observatory/")
-    }
-    deprecated_observatory = {route for route in deprecated if " /api/observatory/" in route}
-    if not deprecated_observatory == legacy == set(LEGACY_REPLACEMENTS):
-        raise RuntimeError(
-            "Every /api/observatory route must be deprecated and listed in LEGACY_REPLACEMENTS; "
-            f"not deprecated {sorted(legacy - deprecated)}, "
-            f"unlisted {sorted(deprecated_observatory - set(LEGACY_REPLACEMENTS))}, "
-            f"stale {sorted(set(LEGACY_REPLACEMENTS) - deprecated)}"
-        )
+    remaining = sorted(
+        route for route in routes if route.split(" ", 1)[1].startswith("/api/observatory")
+    )
+    if remaining:
+        raise RuntimeError(f"/api/observatory was removed in 0.20.0 but still serves {remaining}")
     rows = []
     for route, (replacements, note) in sorted(LEGACY_REPLACEMENTS.items(), key=_route_key):
         unknown = [item for item in replacements if item not in routes or item in deprecated]
@@ -563,7 +556,7 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         "",
         "`/health` is public. The security manifest classifies every other route as protected. `/api/v1` always requires identity and authorization; legacy authorization can be optional outside regulated and production modes. See [Authentication and access](auth-and-access.md) for configuration.",
         "",
-        f"OpenAPI marks all {len(replacements)} `/api/observatory` routes as deprecated. [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3 removes them in `0.20.0`. [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that are removed without one.",
+        f"The {len(replacements)} `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3). [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that were removed without one.",
         "",
         f"The {len(unversioned)} routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.",
         "",
@@ -580,9 +573,9 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         "",
         "## Legacy route replacements",
         "",
-        "Each deprecated route and the `/api/v1` route that replaces it. A route whose replacement is `None` has no first-party caller and is removed in `0.20.0` without a replacement (ADR 0053 decision 3, maintainer decision of 2026-10-31); a `/api/v1` resource for that capability can be added later as an additive change. Unlike the legacy routes, most `/api/v1` resources require an explicit `env` query parameter.",
+        "Each `/api/observatory` route removed in `0.20.0` and the `/api/v1` route that replaces it. A route whose replacement is `None` had no first-party caller and was removed without a replacement (ADR 0053 decision 3, maintainer decision of 2026-10-31); a `/api/v1` resource for that capability can be added later as an additive change. Unlike the legacy routes, most `/api/v1` resources require an explicit `env` query parameter.",
         "",
-        "| Deprecated route | Replacement | Notes |",
+        "| Removed route | Replacement | Notes |",
         "| --- | --- | --- |",
     ]
     for row in replacements:

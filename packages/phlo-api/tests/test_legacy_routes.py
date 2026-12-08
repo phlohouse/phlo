@@ -68,9 +68,3 @@ def test_family_prefixes_do_not_match_longer_names() -> None:
     assert legacy_routes.legacy_family_for_path("/api/configs") is None
     assert legacy_routes.legacy_family_for_path("/api/v1/config") is None
     assert legacy_routes.legacy_family_for_path("/health") is None
-
-
-def test_observatory_routes_point_at_the_replacement_table() -> None:
-    family = legacy_routes.legacy_family_for_path("/api/observatory/assets")
-    assert family is not None and family.removed_in == "0.20.0"
-    assert "legacy-route-replacements" in legacy_routes.deprecation_headers(family, "/x")["Link"]

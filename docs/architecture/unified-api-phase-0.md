@@ -19,9 +19,9 @@ Rules apply to **each method and path** matching the listed prefix, including pa
 | `/api/maintenance/*` (2) | Keep maintenance status and metrics distinct from individual service health. | Existing operational clients may use them. |
 | `/api/observability/*` (9) | Migrate service status to `/api/v1/services`; keep platform health, metrics, alerts, dashboard links, log/metric links, and trace queries as distinct v1 observability capabilities. | `phlo-mcp` uses service status, health, alerts, dashboards, traces, and links. `/api/services` is discovery, not live health. |
 | `/api/services*` (2) | Migrate discovery and service detail to canonical `/api/v1/services` identity plus observed health. | `phlo-mcp` uses both; do not turn missing health evidence into a healthy status. |
-| `/api/observatory/*` (67) | Apply the detailed rules below. Every legacy URL is retained until its caller migrates; no Observatory-only v1 namespace. | Phase-0 inventory: the then-separate UI and `phlo-mcp` were recorded as consumers. This is historical; see the current client description below. |
+| `/api/observatory/*` (0) | Removed in `0.20.0` (ADR 0053 decision 3). At phase 0 it mounted 67 endpoints, classified by the detailed rules below; no Observatory-only v1 namespace. | Phase-0 inventory: the then-separate UI and `phlo-mcp` were recorded as consumers. This is historical; see the current client description below. |
 
-Within `/api/observatory/*`, the **resource identity**, not the old path grouping, decides its future. These rules partition all 67 mounted endpoints; the parenthesized counts come from the generated inventory:
+Within `/api/observatory/*`, the **resource identity**, not the old path grouping, decides its future. These rules partitioned all 67 endpoints mounted at phase 0, all removed in `0.20.0`; the [legacy route replacements](../reference/http-api.md#legacy-route-replacements) table lists each one's replacement:
 
 | Old suffixes after `/api/observatory/` | Count | Decision / planned v1 resource |
 | --- | ---: | --- |
