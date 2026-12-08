@@ -1,4 +1,4 @@
-"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``).
+"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``, ``approve``).
 
 Policies are arguments on an ingestion decorator and are implemented here, once.
 Each ingestion engine declares an :class:`~phlo.capabilities.IngestionSupport`; its
@@ -94,16 +94,23 @@ def resolve_ingest_policies(
     schema_policy: StorePolicy = "strict",
     schemas: tuple[Any, ...] = (),
     unique_key: str | list[str] | tuple[str, ...] | None = None,
+    approve: bool = False,
 ) -> IngestPolicies:
     """Validate the requested policies against the engine's declared support.
 
-    With neither policy set this returns the inputs unchanged. Otherwise it
+    With no policy set this returns the inputs unchanged. Otherwise it
     raises PhloConfigError when ``support`` says Phlo cannot apply row policies,
-    naming the declaration and the installed engines that can.
+    naming the declaration and the installed engines that can. ``approve`` is
+    checked the same way: an engine that moves rows straight to their
+    destination writes past the WAP candidate, so there is nothing to hold.
     """
     requested = [
         name
-        for name, value in (("pii", pii), ("on_schema_change", on_schema_change))
+        for name, value in (
+            ("pii", pii),
+            ("on_schema_change", on_schema_change),
+            ("approve", approve or None),
+        )
         if value is not None
     ]
     if requested and not support.can_apply_policies:

@@ -1,25 +1,69 @@
-"""Read-only WAP observations, scoped by Dagster location and launch identity."""
+"""WAP observations scoped by Dagster location and launch identity, and approvals.
+
+Reads list a target's WAP runs with their verified lifecycle. The one write
+records a person's approval or rejection of a run held by the ``approve=``
+policy, on the exact candidate the run is waiting on; the promotion sensor
+publishes or withholds it.
+"""
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from anyio.to_thread import run_sync
-from fastapi import APIRouter, Query, Request
-from pydantic import AwareDatetime
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from pydantic import AwareDatetime, Field
 
 from phlo.config.process import get_process_settings
+from phlo.wap_approval import ApprovalConflict, ApprovalError, awaiting_candidate, decide
 from phlo.wap_evidence import WapEvidence
 from phlo_api.api import v1_jobs
-from phlo_api.api.operation_controls import require_scope
+from phlo_api.api.operation_controls import (
+    enforce_rate_limit,
+    replay_or_execute_async,
+    require_scope,
+)
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_branch_workflows import _nessie
-from phlo_api.errors import BackendUnavailableError, BadGatewayError
+from phlo_api.api.v1_branch_workflows import (
+    _action_actor,
+    _audit_callback,
+    _nessie,
+    _require_action_key,
+)
+from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.v1_contract import Environment, RunStatus, WireModel
 
 router = APIRouter(tags=["v1 WAP"])
 _RUN_LIMIT = 500
+
+
+class WapApproval(WireModel):
+    state: Literal["awaiting", "approved", "rejected"]
+    candidate: str | None
+    required_by: list[str]
+    stale: bool
+    requested_at: AwareDatetime | None
+    decided_by: str | None
+    decided_at: AwareDatetime | None
+    reason: str | None
+
+
+class WapApprovalRequest(WireModel):
+    decision: Literal["approved", "rejected"]
+    candidate: str = Field(min_length=1, max_length=4096)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class WapApprovalResult(WireModel):
+    env: Environment
+    logical_run_id: str
+    decision: Literal["approved", "rejected"]
+    candidate: str
+    decided_by: str
+    decided_at: AwareDatetime
+    reason: str | None
 
 
 class WapRun(WireModel):
@@ -36,6 +80,8 @@ class WapRun(WireModel):
     report_state: Literal["verified", "missing", "invalid"]
     lifecycle_status: str | None
     reported_at: AwareDatetime | None
+    failure_reason: str | None = None
+    approval: WapApproval | None = None
 
 
 class WapRunPage(WireModel):
@@ -47,8 +93,12 @@ class WapRunPage(WireModel):
     catalog_available: bool
 
 
+def _project_root() -> Path:
+    return Path(get_process_settings().get("PHLO_PROJECT_PATH", "/app/project"))
+
+
 def _evidence() -> WapEvidence:
-    return WapEvidence(Path(get_process_settings().get("PHLO_PROJECT_PATH", "/app/project")))
+    return WapEvidence(_project_root())
 
 
 def _publication_ref(row: dict[str, Any], *, promoted_only: bool = False) -> str | None:
@@ -171,6 +221,8 @@ async def _observation(
         elif catalog_available:
             branch_state = "absent"
     return WapRun(
+        failure_reason=report.get("failure_reason") if report else None,
+        approval=_approval(report),
         logical_run_id=logical_id,
         run_id=run.run_id,
         job_id=run.job_id,
@@ -187,10 +239,40 @@ async def _observation(
     )
 
 
-@router.get("/wap/runs", response_model=WapRunPage)
-async def v1_wap_runs(request: Request, env: Environment = Query()) -> WapRunPage:
+def _timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def _approval(report: dict[str, Any] | None) -> WapApproval | None:
+    """Project a verified report's approval record for the wire."""
+    approval = (report or {}).get("approval")
+    if not isinstance(approval, dict) or approval.get("state") not in {
+        "awaiting",
+        "approved",
+        "rejected",
+    }:
+        return None
+    assert report is not None
+    return WapApproval(
+        state=approval["state"],
+        candidate=approval.get("candidate"),
+        required_by=[str(item) for item in approval.get("required_by") or []],
+        stale=report.get("failure_reason") == "approval_stale",
+        requested_at=_timestamp(approval.get("requested_at")),
+        decided_by=approval.get("decided_by"),
+        decided_at=_timestamp(approval.get("decided_at")),
+        reason=approval.get("decision_reason"),
+    )
+
+
+async def _runs(request: Request, env: Environment) -> WapRunPage:
     target = _target(request, env)
-    require_scope(request, "lakehouse:read")
     result = await v1_jobs._graphql(v1_jobs.RUNS_QUERY, {"limit": _RUN_LIMIT})
     rows = v1_jobs._field(result, "runsOrError", "Runs").get("results")
     if not isinstance(rows, list) or len(rows) > _RUN_LIMIT:
@@ -214,4 +296,90 @@ async def v1_wap_runs(request: Request, env: Environment = Query()) -> WapRunPag
         scan_limit=_RUN_LIMIT,
         scan_limited=len(rows) == _RUN_LIMIT,
         catalog_available=catalog_available,
+    )
+
+
+@router.get("/wap/runs", response_model=WapRunPage)
+async def v1_wap_runs(request: Request, env: Environment = Query()) -> WapRunPage:
+    require_scope(request, "lakehouse:read")
+    return await _runs(request, env)
+
+
+@router.post("/wap/runs/{logical_run_id}/approval", response_model=WapApprovalResult)
+async def v1_wap_approval(
+    request: Request,
+    logical_run_id: str,
+    payload: WapApprovalRequest,
+    env: Environment = Query(),
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> WapApprovalResult:
+    """Approve or reject the candidate a held WAP run is waiting on.
+
+    The run must be one of this environment's verified WAP runs, and
+    ``candidate`` must be what the run waits on now, so a decision never lands
+    on data that changed after review.
+    """
+    auth = require_scope(request, "lakehouse:operate")
+    enforce_rate_limit(auth["subject"], "v1_wap_approval")
+    key = _require_action_key(idempotency_key)
+    actor = _action_actor(request, auth)
+    if payload.decision == "rejected" and not (payload.reason or "").strip():
+        raise HTTPException(status_code=422, detail="Give a reason when rejecting a run.")
+    operation = "v1_wap_approval"
+    action_target = f"{env}:{logical_run_id}@{payload.candidate}"
+
+    async def execute() -> dict[str, Any]:
+        page = await _runs(request, env)
+        run = next((item for item in page.items if item.logical_run_id == logical_run_id), None)
+        if run is None or run.report_state != "verified":
+            raise NotFoundError("No verified WAP run with this ID in the selected environment.")
+        report = await run_sync(_evidence().read_report, logical_run_id)
+        if awaiting_candidate(report) is None:
+            raise ConflictError("This run is not waiting for approval.")
+        try:
+            result = await run_sync(
+                lambda: decide(
+                    _project_root(),
+                    logical_run_id,
+                    decision=payload.decision,
+                    actor=actor.subject,
+                    expected_candidate=payload.candidate,
+                    reason=payload.reason,
+                    channel="api",
+                )
+            )
+        except ApprovalConflict as exc:
+            raise ConflictError(str(exc)) from exc
+        except ApprovalError as exc:
+            raise ConflictError(str(exc)) from exc
+        return {
+            "env": env,
+            "logical_run_id": logical_run_id,
+            "decision": result.decision,
+            "candidate": result.candidate,
+            "decided_by": result.actor,
+            "decided_at": result.decided_at,
+            "reason": result.reason,
+            "status": "succeeded",
+        }
+
+    outcome = await replay_or_execute_async(
+        idempotency_key=key,
+        operation=operation,
+        target=f"{actor.subject}:{action_target}",
+        exclusion_target=f"{env}:wap:{logical_run_id}",
+        execute=execute,
+        audit=_audit_callback(
+            actor,
+            operation=operation,
+            target=action_target,
+            env=env,
+            source=logical_run_id,
+            target_ref=None,
+            payload={"decision": payload.decision, "candidate": payload.candidate},
+        ),
+    )
+    fields = {key: value for key, value in outcome.items() if key != "status"}
+    return WapApprovalResult.model_validate(
+        {**fields, "decided_at": _timestamp(fields.get("decided_at"))}
     )

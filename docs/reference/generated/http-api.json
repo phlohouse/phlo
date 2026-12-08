@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 311,
+  "endpoint_count": 312,
   "endpoints": [
     {
       "deprecated": false,
@@ -3080,6 +3080,16 @@
       "operation_id": "v1_wap_runs_api_v1_wap_runs_get",
       "path": "/api/v1/wap/runs",
       "summary": "V1 Wap Runs",
+      "tags": [
+        "v1 WAP"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_wap_approval_api_v1_wap_runs__logical_run_id__approval_post",
+      "path": "/api/v1/wap/runs/{logical_run_id}/approval",
+      "summary": "V1 Wap Approval",
       "tags": [
         "v1 WAP"
       ]

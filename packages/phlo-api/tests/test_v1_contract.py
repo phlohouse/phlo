@@ -247,6 +247,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/branches/{branch_name}/rebase",
         "/api/v1/branches/{branch_name}/trial-merge",
         "/api/v1/wap/runs",
+        "/api/v1/wap/runs/{logical_run_id}/approval",
         "/api/v1/staging/promotions",
         "/api/v1/staging/promotions/candidate",
         "/api/v1/staging/promotions/candidate/checks",

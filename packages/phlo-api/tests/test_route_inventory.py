@@ -139,6 +139,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/branches/{branch_name}/checks"): "v1_manifest",
     ("POST", "/api/v1/branches/{branch_name}/trial-merge"): "v1_manifest",
     ("POST", "/api/v1/branches/{branch_name}/merge"): "v1_manifest",
+    ("POST", "/api/v1/wap/runs/{logical_run_id}/approval"): "v1_manifest",
     ("POST", "/api/v1/branches"): "v1_manifest",
     ("DELETE", "/api/v1/branches/{branch_name}"): "v1_manifest",
     ("POST", "/api/v1/branches/{branch_name}/rebase"): "v1_manifest",

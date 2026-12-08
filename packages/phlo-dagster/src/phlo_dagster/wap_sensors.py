@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,13 @@ from phlo.config.process import get_process_settings
 from phlo.hooks import HookCorrelation, QualityResultEvent, get_hook_bus
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import StorageUnavailableError, get_operational_settings
+from phlo.wap_approval import (
+    PROJECT_POLICY,
+    ApprovalDecision,
+    ApprovalError,
+    WapApprovals,
+    requires_approval,
+)
 from phlo.wap_evidence import VerifiedWapEvidence, WapEvidence
 from phlo.run_evidence import (
     RequiredEvidenceProfile,
@@ -776,6 +784,7 @@ def _advance_snapshot_promotion(
     prior_report: dict[str, Any] | None,
     quality_decision_id: str | None,
     quality_metadata: dict[str, Any],
+    approved_candidate: str | None = None,
 ) -> dict[str, Any] | None:
     """Advance one snapshot-strategy run through promote → candidate abort.
 
@@ -806,6 +815,17 @@ def _advance_snapshot_promotion(
     # The audited evidence is the exact set of candidate snapshot IDs the
     # release pointer is advanced to; join deterministically for the record.
     source_hash = ",".join(sorted(row["snapshot_id"] for row in candidate_rows)) or None
+    if (
+        approved_candidate is not None
+        and source_hash != approved_candidate
+        and not (prior_report or {}).get("merge_state")
+    ):
+        logger.warning(
+            "wap_promotion_approved_candidate_changed",
+            run_id=run.run_id,
+            branch_name=branch_name,
+        )
+        return None
 
     resumed = already_merged or (
         merge_started
@@ -1053,6 +1073,7 @@ def _finalize_wap_promotion(
             **quality_metadata,
             "changed_content_keys": {"status": "unavailable"},
             "commit": {"status": "unavailable"},
+            **_approval_evidence(logical_run_id),
         },
     )
     _emit_wap_observation(
@@ -1137,11 +1158,17 @@ def wap_auto_promotion_sensor(context: dg.SensorEvaluationContext):
 
     promoted = 0
     blocked = 0
+    approval_policy = _approval_policy(context)
 
     for run in terminal_runs.values():
         try:
             run_promoted, run_blocked = _promote_terminal_run(
-                run, instance, configured_strategy, catalog, query_catalog_manager
+                run,
+                instance,
+                configured_strategy,
+                catalog,
+                query_catalog_manager,
+                approval_policy=approval_policy,
             )
         except Exception:
             logger.warning("wap_run_processing_failed", run_id=run.run_id, exc_info=True)
@@ -1557,7 +1584,15 @@ def get_wap_definitions() -> dg.Definitions:
     )
 
 
-def _promote_terminal_run(run, instance, configured_strategy, catalog, query_catalog_manager):
+def _promote_terminal_run(
+    run,
+    instance,
+    configured_strategy,
+    catalog,
+    query_catalog_manager,
+    *,
+    approval_policy: _ApprovalPolicy | None = None,
+):
     promoted = blocked = 0
     run_tags = run.tags or {}
     branch_name = run_tags.get(WAP_TAG_KEY)
@@ -1745,7 +1780,190 @@ def _promote_terminal_run(run, instance, configured_strategy, catalog, query_cat
         report_strategy,
         quality_decision_id,
         quality_metadata,
+        approval_policy=approval_policy,
     )
+
+
+@dataclass(frozen=True)
+class _ApprovalPolicy:
+    """Which publications need a person's approval, read once per sensor tick.
+
+    ``assets`` holds the keys whose tags declare ``approve=True``; ``None``
+    means the definitions could not be read, which requires approval for
+    every run rather than guessing that none is needed.
+    """
+
+    project: bool
+    assets: frozenset[str] | None
+
+    def required_by(self, run: Any) -> list[str]:
+        reasons = [PROJECT_POLICY] if self.project else []
+        if self.assets is None:
+            return [*reasons, "approval_policy_unavailable"]
+        selection = getattr(run, "asset_selection", None)
+        if not selection:
+            # A run without an explicit selection may materialize any asset.
+            selected = self.assets
+        else:
+            selected = frozenset(key.to_user_string() for key in selection) & self.assets
+        return [*reasons, *sorted(f"asset:{key}" for key in selected)]
+
+
+def _approval_policy(context: Any) -> _ApprovalPolicy:
+    """Read the ``approve=`` asset policy and ``wap.require_approval`` once per tick."""
+    from phlo.infrastructure import load_wap_config
+
+    project = load_wap_config().require_approval
+    repository = getattr(context, "repository_def", None)
+    if repository is None:
+        return _ApprovalPolicy(project=project, assets=None)
+    try:
+        graph = repository.asset_graph
+        assets = frozenset(
+            key.to_user_string()
+            for key in graph.get_all_asset_keys()
+            if requires_approval(graph.get(key).tags)
+        )
+    except Exception:
+        logger.warning("wap_approval_policy_unavailable", exc_info=True)
+        return _ApprovalPolicy(project=project, assets=None)
+    return _ApprovalPolicy(project=project, assets=assets)
+
+
+def _candidate_identity(catalog: Any, strategy: str, branch_name: str) -> str | None:
+    """Identity of exactly what promotion would publish now."""
+    if strategy == WAP_STRATEGY_SNAPSHOT:
+        try:
+            candidates = catalog.list_candidates(namespace=branch_name)
+        except Exception:
+            logger.warning("wap_candidate_listing_failed", branch_name=branch_name, exc_info=True)
+            return None
+        return ",".join(sorted(str(candidate.snapshot_id) for candidate in candidates)) or None
+    return _branch_hash(catalog, branch_name)
+
+
+def _approval_gate(
+    *,
+    run: Any,
+    catalog: Any,
+    strategy: str,
+    branch_name: str,
+    logical_run_id: str,
+    prior_report: dict[str, Any] | None,
+    policy: _ApprovalPolicy,
+    quality_decision_id: str | None,
+    quality_metadata: dict[str, Any],
+) -> tuple[bool, str | None]:
+    """Hold an audited candidate until a person approves it.
+
+    Returns ``(proceed, approved_candidate)``. A run that once needed approval
+    keeps needing it, even if the policy is later removed from its assets.
+    The decision must name the candidate promotion would publish now; a
+    changed candidate is held again for a new decision.
+    """
+    previous = (prior_report or {}).get("approval")
+    previous = previous if isinstance(previous, dict) else {}
+    required_by = sorted(set(policy.required_by(run)) | set(previous.get("required_by") or []))
+    if not required_by:
+        return True, None
+    candidate = _candidate_identity(catalog, strategy, branch_name)
+    if candidate is None:
+        write_wap_report(
+            logical_run_id,
+            status="promotion_pending",
+            failure_reason="catalog_hash_unavailable",
+        )
+        return False, None
+    approvals = WapApprovals(_project_root())
+    try:
+        decision: ApprovalDecision | None = approvals.read(logical_run_id, candidate)
+    except ApprovalError:
+        logger.warning("wap_approval_record_invalid", run_id=run.run_id, exc_info=True)
+        decision = None
+    base = {
+        "required": True,
+        "required_by": required_by,
+        "requested_at": previous.get("requested_at") or datetime.now(timezone.utc).isoformat(),
+    }
+    if decision is None:
+        stale = bool(
+            previous.get("stale") and previous.get("candidate") == candidate
+        ) or _approved_elsewhere(approvals, logical_run_id, previous, candidate)
+        approval = {**base, "state": "awaiting", "candidate": candidate, "stale": stale}
+        reason = "approval_stale" if stale else "approval_required"
+        if previous != approval or (prior_report or {}).get("failure_reason") != reason:
+            write_wap_report(
+                logical_run_id,
+                status="promotion_blocked",
+                branch=branch_name,
+                failure_reason=reason,
+                review_required=True,
+                review_message="Waiting for a person to approve this candidate before publish.",
+                approval=approval,
+            )
+            logger.info(
+                "wap_promotion_awaiting_approval",
+                run_id=run.run_id,
+                branch_name=branch_name,
+                required_by=required_by,
+            )
+        return False, None
+    approval = {**base, "state": decision.decision, **decision.to_report()}
+    if decision.decision == "rejected":
+        if previous.get("state") != "rejected":
+            write_wap_report(
+                logical_run_id,
+                status="promotion_blocked",
+                branch=branch_name,
+                failure_reason="approval_rejected",
+                review_required=False,
+                review_message=decision.reason,
+                approval=approval,
+            )
+            _emit_wap_observation(
+                run=run,
+                status="rejected",
+                run_status="success",
+                operation="promotion",
+                catalog_ref=_publication_target(run),
+                source_hash=candidate if strategy != WAP_STRATEGY_SNAPSHOT else None,
+                merge_outcome="rejected_approval",
+                quality_decision_id=quality_decision_id,
+                metadata={**quality_metadata, "approval": approval},
+            )
+            logger.info("wap_promotion_rejected_by_approver", run_id=run.run_id)
+        return False, None
+    if previous != approval and not write_wap_report(
+        logical_run_id, review_required=False, failure_reason=None, approval=approval
+    ):
+        return False, None
+    return True, candidate
+
+
+def _approved_elsewhere(
+    approvals: WapApprovals, logical_run_id: str, previous: dict[str, Any], candidate: str
+) -> bool:
+    """Whether an earlier candidate of this run was approved before it changed."""
+    earlier = previous.get("candidate")
+    if not isinstance(earlier, str) or earlier == candidate:
+        return False
+    if previous.get("state") == "approved":
+        return True
+    try:
+        decision = approvals.read(logical_run_id, earlier)
+    except ApprovalError:
+        return False
+    return decision is not None and decision.decision == "approved"
+
+
+def _approval_evidence(logical_run_id: str) -> dict[str, Any]:
+    """The recorded approval of a promoted run, for its publish observation."""
+    approval = (_evidence().read_report(logical_run_id) or {}).get("approval")
+    return {"approval": approval} if isinstance(approval, dict) else {}
+
+
+def _project_root() -> Path:
+    return Path(get_process_settings().get("PHLO_PROJECT_PATH", "."))
 
 
 def _promotion_review_policy(
@@ -1772,6 +1990,8 @@ def _promote_validated_run(
     report_strategy,
     quality_decision_id,
     quality_metadata,
+    *,
+    approval_policy: _ApprovalPolicy | None = None,
 ):
     promoted = blocked = 0
 
@@ -1827,6 +2047,24 @@ def _promote_validated_run(
             )
             blocked += 1
             return (promoted, blocked)
+    approved_candidate = None
+    if not prior_report or prior_report.get("merge_state") not in {"merge_started", "merged"}:
+        proceed, approved_candidate = _approval_gate(
+            run=run,
+            catalog=catalog,
+            strategy=report_strategy,
+            branch_name=branch_name,
+            logical_run_id=logical_run_id,
+            prior_report=prior_report,
+            policy=approval_policy or _ApprovalPolicy(project=False, assets=frozenset()),
+            quality_decision_id=quality_decision_id,
+            quality_metadata=quality_metadata,
+        )
+        if not proceed:
+            return (promoted, blocked + 1)
+        if approved_candidate is not None:
+            # The gate recorded the decision; later writes compare this version.
+            prior_report = _evidence().read_report(logical_run_id)
     if report_strategy == WAP_STRATEGY_SNAPSHOT:
         advance = _advance_snapshot_promotion(
             catalog=catalog,
@@ -1836,6 +2074,7 @@ def _promote_validated_run(
             prior_report=prior_report,
             quality_decision_id=quality_decision_id,
             quality_metadata=quality_metadata,
+            approved_candidate=approved_candidate,
         )
         if advance is None:
             return (promoted, blocked)
@@ -1868,6 +2107,7 @@ def _promote_validated_run(
         quality_decision_id,
         quality_metadata,
         merge_message,
+        approved_candidate=approved_candidate,
     )
 
 
@@ -1882,6 +2122,8 @@ def _promote_branch(
     quality_decision_id,
     quality_metadata,
     merge_message,
+    *,
+    approved_candidate: str | None = None,
 ):
     promoted = blocked = 0
     target_ref = _publication_target(run)
@@ -1916,6 +2158,15 @@ def _promote_branch(
                 failure_reason="catalog_hash_unavailable",
             )
             return (promoted, blocked)
+        if approved_candidate is not None and source_hash != approved_candidate:
+            # The branch moved after the approval gate read it. Publish only
+            # what was approved; the next tick asks for a new decision.
+            logger.warning(
+                "wap_promotion_approved_candidate_changed",
+                run_id=run.run_id,
+                branch_name=branch_name,
+            )
+            return (promoted, blocked + 1)
         expected_hash = (prior_report or {}).get("launch_target_hash_before")
         if not expected_hash or target_hash_before != expected_hash:
             write_wap_report(

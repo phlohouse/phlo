@@ -118,6 +118,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.upgrade:upgrade_group",
         "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",
     ),
+    "wap": (
+        "phlo.cli.commands.wap:wap_group",
+        "Review Write-Audit-Publish runs held for approval before publish.",
+    ),
     "workflow": ("phlo.cli.commands.workflow:workflow_group", "Manage workflows."),
     "config": ("phlo.cli.config:config", "Manage infrastructure configuration."),
     "env": ("phlo.cli.env:env", "Manage environment configuration."),

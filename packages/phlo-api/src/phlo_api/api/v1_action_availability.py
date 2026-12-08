@@ -58,12 +58,14 @@ _BRANCHES = {
     "v1_branch_trial_merge",
     "v1_branch_merge",
 }
+_WAP = {"v1_wap_approval"}
 _OPERATIONS = (
     _QUERY
     | _CSV
     | _TRANSFORM
     | _JOBS
     | _BRANCHES
+    | _WAP
     | {
         "v1_metric_model_create",
         "v1_metric_model_update",
@@ -165,7 +167,7 @@ def _local_prerequisites(
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:
         _workspace(request, env)
-    if operation in _JOBS | _BRANCHES:
+    if operation in _JOBS | _BRANCHES | _WAP:
         require_scope(request, "lakehouse:operate")
     if operation in _JOBS:
         _require_single_replica_actions()

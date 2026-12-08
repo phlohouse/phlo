@@ -18,3 +18,9 @@ def test_policy_refusal_is_generated_from_the_declaration(policy):
     message = str(raised.value)
     assert "airbyte declares ingestion policy application 'none'" in message
     assert name in message
+
+
+def test_approve_is_refused_because_airbyte_writes_past_the_wap_candidate():
+    with pytest.raises(PhloConfigError) as raised:
+        phlo_airbyte_connection("connection-id", ["t"], "raw", approve=True)
+    assert "so approve cannot be applied" in str(raised.value)

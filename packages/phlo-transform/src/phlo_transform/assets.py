@@ -32,6 +32,7 @@ from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 from phlo.transform import get_transform_assets
+from phlo.wap_approval import model_approval
 
 from phlo_transform.binary import run_json
 from phlo_transform.settings import TransformSettings, get_settings
@@ -509,7 +510,12 @@ def build_workspace_asset_specs(
                 group=model.group,
                 description=f"Phlo Transform model {model.name}",
                 kinds={"transform", "sql", model.materialization},
-                tags={"tool": "phlo-transform", "provider": "transform", ASSET_TYPE_TAG: TRANSFORM},
+                tags={
+                    "tool": "phlo-transform",
+                    "provider": "transform",
+                    ASSET_TYPE_TAG: TRANSFORM,
+                    **model_approval(tags=tuple(model.tags)),
+                },
                 metadata={
                     "transform_engine": "phlo-transform",
                     "transform_model": model.name,

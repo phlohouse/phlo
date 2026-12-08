@@ -603,3 +603,19 @@ def test_single_and_grouped_results_require_owned_test_evidence(
     lineage = [event for event in events if event.event_type == "lineage.edges"]
     assert len(lineage) == 2
     assert all(event.edges == [("sales.customers", "sales.orders")] for event in lineage)
+
+
+def test_models_ask_for_approval_by_tag_or_meta(monkeypatch, tmp_path) -> None:
+    _write_project(tmp_path, "sales", models=["orders", "refunds", "leads"])
+    manifest_path = tmp_path / "workflows" / "sales" / "transforms" / "dbt" / "target"
+    manifest = json.loads((manifest_path / "manifest.json").read_text())
+    manifest["nodes"]["model.sales.orders"]["tags"] = ["phlo:approve"]
+    manifest["nodes"]["model.sales.refunds"]["config"] = {"meta": {"phlo": {"approve": True}}}
+    (manifest_path / "manifest.json").write_text(json.dumps(manifest))
+    _stub_settings(
+        monkeypatch, [tmp_path / "workflows" / "sales" / "transforms" / "dbt"], namespaced=False
+    )
+
+    tags = {spec.key: spec.tags.get("phlo/approve") for spec in build_dbt_asset_specs()}
+
+    assert tags == {"orders": "required", "refunds": "required", "leads": None}

@@ -25,6 +25,7 @@ from phlo._flow_authoring import (
 )
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
+from phlo.wap_approval import approval_tags
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +88,14 @@ def publish(
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
     description: str | None = None,
+    approve: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Mark a curated table as a publishable Dataset surface."""
+    """Mark a curated table as a publishable Dataset surface.
+
+    ``approve=True`` holds publication of the table until a person approves the
+    run's audited WAP candidate (``phlo wap approve`` or Observatory).
+    """
+    approval = approval_tags(approve)
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         append_asset(
@@ -98,7 +105,7 @@ def publish(
                 group=group,
                 description=description or fn.__doc__,
                 kinds={"publish", "dataset"},
-                tags={"provider": "core", "asset_type": "publish"},
+                tags={"provider": "core", "asset_type": "publish", **approval},
                 metadata={
                     "table": table,
                     "audience": list(audience or []),

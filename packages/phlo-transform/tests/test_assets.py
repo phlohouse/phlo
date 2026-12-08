@@ -484,3 +484,19 @@ def test_adapter_args_never_point_trino_at_another_engine(
     args = adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
     assert "http://clickhouse:8123" not in args
     assert "clickhouse_db" not in args
+
+
+def test_phlo_approve_model_tag_holds_publication(
+    tmp_path: Path, transform_settings: TransformSettings, fake_workspace, monkeypatch
+) -> None:
+    from dataclasses import replace
+
+    tagged = replace(fake_workspace.models[1], tags=("phlo:approve",))
+    monkeypatch.setattr(
+        "phlo_transform.assets.load_workspace",
+        lambda *args, **kwargs: replace(fake_workspace, models=(fake_workspace.models[0], tagged)),
+    )
+
+    specs = build_workspace_asset_specs(tmp_path, transform_settings)
+
+    assert [spec.tags.get("phlo/approve") for spec in specs] == [None, "required"]

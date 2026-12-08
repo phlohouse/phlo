@@ -35,6 +35,7 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
+from phlo.wap_approval import model_approval
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.settings import get_settings
@@ -338,7 +339,12 @@ def _build_project_asset_specs(
         kinds = translator.get_kinds(props)
         metadata = translator.get_metadata(props)
         # dbt models are transforms and can rebuild their whole table on request.
-        tags = {"tool": "dbt", ASSET_TYPE_TAG: TRANSFORM, FULL_REFRESH_TAG: SUPPORTED}
+        tags = {
+            "tool": "dbt",
+            ASSET_TYPE_TAG: TRANSFORM,
+            FULL_REFRESH_TAG: SUPPORTED,
+            **_model_approval(props),
+        }
         if key_prefix:
             metadata = {**metadata, "dbt_project": project_name}
 
@@ -397,6 +403,13 @@ def _build_project_asset_specs(
         dbt_project_path=str(project_path),
     )
     return specs, asset_keys
+
+
+def _model_approval(props: Mapping[str, Any]) -> dict[str, str]:
+    """Read ``approve`` from a model's ``phlo:approve`` tag or ``meta.phlo.approve``."""
+    config = props.get("config")
+    meta = props.get("meta") or (config.get("meta") if isinstance(config, Mapping) else None)
+    return model_approval(tags=props.get("tags") or (), meta=meta)
 
 
 def build_dbt_asset_specs() -> list[AssetSpec]:
