@@ -2,8 +2,7 @@
 
 Scheduled maintenance plans snapshot expiry and orphan-file cleanup per
 table, then executes only through the plan token, confirmation token, and
-durable journal. Orphan cleanup stays planning-only; stats collection feeds
-policy evaluation.
+durable journal. Stats collection feeds policy evaluation.
 """
 
 import time
@@ -284,12 +283,12 @@ def cleanup_orphan_files(
     context: dg.OpExecutionContext,
     config: MaintenanceConfig,
 ) -> dict[str, Any]:
-    """Discover orphan files, refusing destructive execution on the v1 boundary.
+    """Plan orphan-file cleanup, and delete exactly the confirmed candidates.
 
-    Dry-run mode reports candidates from the configured object-store listing.
-    Execute mode returns a structured unsupported result because the blessed
-    Trino procedure cannot bind the submitted deletion set to that plan.
-    Per-table failures are logged as warnings.
+    Dry-run mode reports files under each table that no live table state
+    reaches (across catalog references when the catalog keeps them). Execute
+    mode deletes exactly the candidates of the plan the confirmation token
+    names, through the table store. Per-table failures are logged as warnings.
 
     """
     _validate_orphan_dry_run_compatibility(config)
@@ -310,18 +309,6 @@ def cleanup_orphan_files(
     start_time = time.time()
     telemetry = start_maintenance_op(context, config, operation, dry_run=config.dry_run)
     store = _load_maintenance_retention_store()
-
-    if not config.dry_run:
-        context.log.warning(
-            "EXECUTION REQUEST REFUSED: dry_run=False is unsupported for orphan cleanup "
-            "on the blessed Trino boundary; no provider deletion is submitted.",
-            extra=maintenance_log_extra(
-                context,
-                config,
-                operation=operation,
-                dry_run=config.dry_run,
-            ),
-        )
 
     for namespace in resolve_namespaces(config):
         for table_name in list_tables(namespace, config.ref):

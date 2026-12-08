@@ -6709,7 +6709,8 @@
         {
           "choices": [
             "compact",
-            "snapshot_expiry"
+            "snapshot_expiry",
+            "orphan_cleanup"
           ],
           "default": "Sentinel.UNSET",
           "envvar": null,
@@ -6761,7 +6762,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Catalog identifier recorded in the plan (snapshot_expiry execute requires it).",
+          "help": "Catalog identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6809,7 +6810,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Safety limit recorded in the plan (snapshot_expiry execute requires it).",
+          "help": "Safety limit recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6825,7 +6826,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Safety limit recorded in the plan (snapshot_expiry execute requires it).",
+          "help": "Safety limit recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

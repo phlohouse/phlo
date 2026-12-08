@@ -1548,7 +1548,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `operation` | option | `--operation` | `choice` | true | `Sentinel.UNSET` | choices: compact, snapshot_expiry |
+| `operation` | option | `--operation` | `choice` | true | `Sentinel.UNSET` | choices: compact, snapshot_expiry, orphan_cleanup |
 | `table` | option | `--table` | `text` | true | `Sentinel.UNSET` | none |
 | `ref` | option | `--ref` | `text` | false | `main` | none |
 | `catalog` | option | `--catalog` | `text` | false | `Sentinel.UNSET` | none |

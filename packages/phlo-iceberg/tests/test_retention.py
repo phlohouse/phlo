@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, date, datetime, timedelta
 
 import pyarrow as pa
@@ -38,8 +39,38 @@ def catalog(tmp_path, monkeypatch):
             f"phlo_iceberg.{module}.get_catalog", lambda ref="main": sql, raising=False
         )
     sql.create_namespace("raw")
+    monkeypatch.setattr(IcebergResource, "inventory_owned_prefix", _local_inventory)
     yield sql
     sql.engine.dispose()
+
+
+def _local_inventory(self, *, location: str, retention_cutoff: datetime, page_size: int = 1000):
+    """A complete inventory of a ``file://`` warehouse, standing in for the S3 listing."""
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    from phlo.capabilities import InventoryObject, ObjectInventory
+
+    root = Path(urlsplit(location).path)
+    objects = tuple(
+        InventoryObject(
+            identity=path.as_uri(),
+            size_bytes=path.stat().st_size,
+            modified_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+            checksum_or_version=None,
+        )
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    )
+    return ObjectInventory(
+        prefix=location,
+        retention_cutoff=retention_cutoff,
+        objects=objects,
+        page_count=1,
+        continuation_exhausted=True,
+        complete=True,
+        digest=str(len(objects)),
+    )
 
 
 def _table(catalog, column_type):
@@ -180,8 +211,9 @@ def test_a_non_positive_window_is_still_refused(catalog) -> None:
 class _StubResource:
     """Records the plan and execute calls ``expire_history`` makes."""
 
-    def __init__(self, *, candidates: int, plan_status: str = "planned") -> None:
+    def __init__(self, *, candidates: int, plan_status: str = "planned", orphans: int = 0) -> None:
         self.candidates = candidates
+        self.orphans = orphans
         self.plan_status = plan_status
         self.calls: list[dict] = []
 
@@ -199,6 +231,19 @@ class _StubResource:
                 },
             }
         return {"status": "succeeded"}
+
+    def cleanup_orphan_files(self, **kwargs):
+        self.calls.append({"orphans": True, **kwargs})
+        if kwargs["dry_run"]:
+            return {
+                "status": "planned" if self.orphans else "noop",
+                "plan_token": "orphan-tok",
+                "planned": {
+                    "before_snapshot_id": 7,
+                    "candidate_files": [{"path": str(i)} for i in range(self.orphans)],
+                },
+            }
+        return {"status": "succeeded", "affected": {"deleted_files": self.orphans}}
 
 
 def test_execution_is_bound_to_the_plan_it_just_read(catalog, monkeypatch) -> None:
@@ -222,8 +267,14 @@ def test_execution_is_bound_to_the_plan_it_just_read(catalog, monkeypatch) -> No
         )
     finally:
         registry.clear("maintenance_executor")
-    assert result == {"status": "succeeded", "snapshots_expired": 3, "detail": None}
-    plan_call, execute_call = stub.calls
+    assert result == {
+        "status": "succeeded",
+        "snapshots_expired": 3,
+        "files_removed": 0,
+        "detail": None,
+    }
+    plan_call, execute_call, orphan_plan = stub.calls
+    assert orphan_plan["orphans"] is True and orphan_plan["dry_run"] is True
     assert plan_call["dry_run"] is True
     assert execute_call["dry_run"] is False
     assert execute_call["confirmation_token"] == "tok"
@@ -239,8 +290,13 @@ def test_a_dry_run_never_executes(catalog) -> None:
     result = retention.expire_history(
         stub, table_name="raw.events", older_than_hours=720, dry_run=True, ref="main"
     )
-    assert result == {"status": "planned", "snapshots_expired": 2}
-    assert len(stub.calls) == 1
+    assert result == {
+        "status": "planned",
+        "snapshots_expired": 2,
+        "files_removed": 0,
+        "detail": None,
+    }
+    assert all(call["dry_run"] for call in stub.calls)
 
 
 def test_no_executor_capability_blocks_execution(catalog) -> None:
@@ -269,6 +325,74 @@ def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
     assert result == {
         "status": "failed",
         "snapshots_expired": 0,
+        "files_removed": 0,
         "detail": "catalog unreachable",
     }
     assert len(resource.calls) == 1
+
+
+def test_unreferenced_files_are_removed_with_their_own_confirmed_plan(catalog) -> None:
+    from phlo_iceberg import retention
+
+    stub = _StubResource(candidates=0, orphans=4)
+    result = retention.expire_history(
+        stub, table_name="raw.events", older_than_hours=720, dry_run=False, ref="main"
+    )
+    assert result == {
+        "status": "succeeded",
+        "snapshots_expired": 0,
+        "files_removed": 4,
+        "detail": None,
+    }
+    orphan_execute = stub.calls[-1]
+    assert orphan_execute["orphans"] is True
+    assert orphan_execute["dry_run"] is False
+    assert orphan_execute["confirmation_token"] == "orphan-tok"
+    assert orphan_execute["expected_snapshot_id"] == 7
+
+
+def test_history_expiry_removes_files_no_snapshot_reaches_on_a_real_catalog(
+    catalog, monkeypatch
+) -> None:
+    # An overwrite leaves the first data file unreferenced once its snapshot is
+    # gone; files are only removed when older than the window.
+    from pathlib import Path
+    from urllib.parse import urlsplit
+
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    first = {
+        e.data_file.file_path
+        for e in table.current_snapshot().manifests(table.io)[0].fetch_manifest_entry(table.io)
+    }
+    table.overwrite(
+        pa.table(
+            {
+                "id": pa.array([5], pa.int64()),
+                "ts": pa.array([_days_ago(0)], pa.timestamp("us", tz="UTC")),
+            }
+        )
+    )
+    table = catalog.load_table("raw.events")
+    table.maintenance.expire_snapshots().by_ids(
+        [
+            s.snapshot_id
+            for s in table.snapshots()
+            if s.snapshot_id != table.current_snapshot().snapshot_id
+        ]
+    ).commit()
+    old = datetime.now(UTC) - timedelta(days=60)
+    for path in Path(urlsplit(table.location()).path).rglob("*"):
+        if path.is_file():
+            os.utime(path, (old.timestamp(), old.timestamp()))
+
+    result = IcebergResource().expire_history(
+        table_name="raw.events", older_than_hours=24 * 30, dry_run=False
+    )
+
+    assert result["status"] == "succeeded"
+    assert result["files_removed"] >= 1
+    for path in first:
+        assert not Path(urlsplit(path).path).exists()
+    reloaded = catalog.load_table("raw.events")
+    assert reloaded.scan().to_arrow().column("id").to_pylist() == [5]

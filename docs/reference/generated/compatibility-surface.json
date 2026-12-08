@@ -4387,7 +4387,8 @@
         {
           "choices": [
             "compact",
-            "snapshot_expiry"
+            "snapshot_expiry",
+            "orphan_cleanup"
           ],
           "default": "Sentinel.UNSET",
           "envvar": null,

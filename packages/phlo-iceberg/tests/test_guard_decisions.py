@@ -201,6 +201,11 @@ def retention_arguments() -> dict[str, Any]:
         ),
         (
             {"operation": "cleanup_orphan_files"},
+            {"catalog_ref_evidence": "unavailable"},
+            "catalog_ref_evidence_unavailable",
+        ),
+        (
+            {"operation": "rewrite_manifests"},
             {"candidate_snapshots": []},
             "bounded_execution_unsupported",
         ),

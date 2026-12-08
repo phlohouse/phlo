@@ -162,8 +162,7 @@ def test_inventory_lists_every_supported_operation_and_family(client: TestClient
         "maintenance.apply",
     }
     assert {entry["family"] for entry in operations} == {"maintenance"}
-    unsupported = {entry["operation"] for entry in payload["unsupported"]}
-    assert unsupported == {"orphan_delete"}
+    assert payload["unsupported"] == []
 
 
 # --- planning ---------------------------------------------------------------
@@ -177,7 +176,7 @@ def test_plan_rejects_unknown_and_orphan_operations(client) -> None:
     retired = client.post("/api/continuity/plan", json={"operation": "restore.plan"})
 
     assert orphan.status_code == 400
-    assert orphan.json()["detail"]["error"] == "orphan_delete_unsupported"
+    assert orphan.json()["detail"]["error"] == "unsupported_operation"
     assert unknown.status_code == 400
     assert unknown.json()["detail"]["error"] == "unsupported_operation"
     assert retired.status_code == 400

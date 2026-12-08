@@ -407,7 +407,9 @@ class RetentionTableStore(Protocol):
         """Expire table history older than the window, so deleted rows are unreadable.
 
         Returns ``status`` (``planned``, ``succeeded``, ``noop`` or ``blocked``),
-        ``snapshots_expired`` (planned when ``dry_run``) and a ``detail`` message.
+        ``snapshots_expired`` (planned when ``dry_run``), optionally
+        ``files_removed`` (storage no live state reaches any more, planned when
+        ``dry_run``) and a ``detail`` message.
         """
         ...
 
@@ -947,6 +949,26 @@ class MaintenanceExecutor(Protocol):
         ``allow_below_safe_floor`` is passed only for a window under the safe
         floor that the user chose explicitly; without it the executor keeps
         its engine's own minimum.
+        """
+        ...
+
+
+@runtime_checkable
+class CatalogLiveMetadata(Protocol):
+    """A versioned catalog's evidence of which table metadata is still live.
+
+    A catalog that keeps history or references outside a table's own metadata
+    (branches, tags, commit history) shares data files between those states,
+    so a table store cannot tell garbage from live files by reading one
+    table's metadata. Such a catalog declares ``supports_refs`` and answers
+    this protocol; storage cleanup refuses when it cannot.
+    """
+
+    def live_metadata_locations(self, *, table_location: str, since: datetime) -> list[str]:
+        """Return every metadata file under ``table_location`` still readable.
+
+        That is each reference head, and every state any reference had at or
+        after ``since``. Raise rather than return a partial answer.
         """
         ...
 
