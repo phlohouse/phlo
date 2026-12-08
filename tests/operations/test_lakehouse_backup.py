@@ -160,7 +160,7 @@ def fake_parts(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             "databases": {"phlo": {"file": "phlo.dump", "rows": {"public.t": 3}}},
         }
 
-    def vol_backup(stack, destination: Path, progress):
+    def vol_backup(stack, destination: Path, progress, **_kwargs):
         destination.mkdir(parents=True)
         (destination / "minio-data.tar.gz").write_bytes(b"tar")
         return {

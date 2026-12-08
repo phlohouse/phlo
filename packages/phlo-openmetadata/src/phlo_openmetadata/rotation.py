@@ -23,6 +23,12 @@ def _sql_string(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'"
 
 
+def _signs_in(context, user: str, password: str) -> bool:
+    return (
+        context.exec(["sh", "-c", _MYSQL, user], input=f"{password}\nSELECT 1;\n").returncode == 0
+    )
+
+
 def _mysql(context, user: str, password: str, sql: str, what: str) -> None:
     context.check(
         context.exec(["sh", "-c", _MYSQL, user], input=f"{password}\n{sql}\n"),
@@ -37,6 +43,8 @@ def _app_user(context) -> str:
 
 def apply_root_password(context) -> None:
     """Change MySQL's root password from ``context.old`` to ``context.new``."""
+    if _signs_in(context, "root", context.new):
+        return  # already changed: an interrupted run being undone
     statements = "".join(
         f"ALTER USER IF EXISTS '{account}' IDENTIFIED BY {_sql_string(context.new)};\n"
         for account in _ROOT_ACCOUNTS
@@ -48,6 +56,8 @@ def apply_root_password(context) -> None:
 def apply_app_password(context) -> None:
     """Change OpenMetadata's MySQL account password from ``context.old`` to ``context.new``."""
     user = _app_user(context)
+    if _signs_in(context, user, context.new):
+        return  # already changed: an interrupted run being undone
     _mysql(
         context,
         user,

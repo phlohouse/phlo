@@ -35,6 +35,8 @@ def _token(credentials: str) -> str | None:
 
 def apply_root_credentials(context) -> None:
     """Reset the root principal's credentials from ``context.old`` to ``context.new``."""
+    if _token(context.new) is not None:
+        return  # already changed: an interrupted run being undone
     token = _token(context.old)
     if token is None:
         raise RuntimeError("Polaris does not accept the current root credentials")

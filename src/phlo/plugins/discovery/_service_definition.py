@@ -330,6 +330,9 @@ class ServiceDefinition:
     # Overlay applied only when the project turns on internal TLS
     # (phlo.plugins.compose.tls); absent means the service has nothing to change.
     tls: dict[str, Any] = field(default_factory=dict)
+    # Overlays applied only when the project turns on a backup feature in
+    # phlo.yaml (phlo.plugins.compose.backup), keyed by feature (``pitr``).
+    backup: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -404,7 +407,8 @@ class ServiceDefinition:
                 "and secret_env string values"
             )
         if isinstance(self.env_vars, dict):
-            self.rotations  # noqa: B018 - validates every rotate declaration
+            # Parsing every rotate declaration validates it.
+            _ = self.rotations
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
@@ -471,6 +475,7 @@ class ServiceDefinition:
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
+            backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -511,6 +516,7 @@ class ServiceDefinition:
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
+            backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),

@@ -47,9 +47,9 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         calls.restore.append({"confirm": confirm, "restart": restart})
         return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={})
 
-    def create(project, *, reason, target, progress):
-        calls.create.append({"reason": reason, "target": target})
-        return SimpleNamespace(backup_id=BACKUP_ID, path=set_dir)
+    def create(project, *, reason, target, progress, online=False):
+        calls.create.append({"reason": reason, "target": target, "online": online})
+        return SimpleNamespace(backup_id=BACKUP_ID, path=set_dir, manifest={"mode": "offline"})
 
     monkeypatch.setattr(backup, "restore_backup", restore)
     monkeypatch.setattr(backup, "create_backup", create)
@@ -101,7 +101,7 @@ def test_backup_create_reports_how_to_restore(engine) -> None:
     result = CliRunner().invoke(backup_group, ["create", "--reason", "nightly"])
 
     assert result.exit_code == 0, result.output
-    assert engine.create == [{"reason": "nightly", "target": None}]
+    assert engine.create == [{"reason": "nightly", "target": None, "online": False}]
     assert f"phlo restore {BACKUP_ID}" in result.output
 
 
@@ -137,3 +137,77 @@ def test_sizes_scale_up_to_terabytes() -> None:
     assert _size(512) == "512 B"
     assert _size(3 * 1024**3) == "3.0 GB"
     assert _size(2 * 1024**4) == "2.0 TB"
+
+
+def test_backup_create_online_flag_and_config(engine, tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: demo\nbackup:\n  online: true\n", encoding="utf-8")
+    assert CliRunner().invoke(backup_group, ["create"]).exit_code == 0
+    assert CliRunner().invoke(backup_group, ["create", "--offline"]).exit_code == 0
+    assert [call["online"] for call in engine.create] == [True, False]
+
+
+def test_prune_needs_a_policy_and_previews_by_default(engine, tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
+    result = CliRunner().invoke(backup_group, ["prune"])
+    assert result.exit_code != 0
+    assert "no retention policy" in result.output
+    set_dir = tmp_path / ".phlo" / "backups" / BACKUP_ID
+    set_dir.mkdir(parents=True)
+    (set_dir / "manifest.json").write_text(json.dumps(_manifest()), encoding="utf-8")
+    preview = CliRunner().invoke(backup_group, ["prune", "--keep-last", "1"])
+    assert preview.exit_code == 0, preview.output
+    assert "Nothing was deleted" in preview.output
+
+
+def test_set_backup_setting_keeps_comments(tmp_path: Path, monkeypatch) -> None:
+    from phlo.cli.commands.backup import _set_backup_setting
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(
+        "# top comment\nname: demo\nbackup:\n  pitr: true\n\n# after\nenv: {}\n",
+        encoding="utf-8",
+    )
+    _set_backup_setting("schedule", "0 2 * * *")
+    text = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
+    assert text.startswith("# top comment\n")
+    assert "backup:\n  pitr: true\n  schedule: 0 2 * * *\n\n# after\nenv: {}" in text
+    _set_backup_setting("pitr", None)
+    _set_backup_setting("schedule", None)
+    assert "backup" not in (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
+
+
+def test_restore_to_time_previews_then_needs_the_base_id(monkeypatch, tmp_path: Path) -> None:
+    from phlo.backup import pitr, recovery
+
+    monkeypatch.chdir(tmp_path)
+    plan = SimpleNamespace(
+        service="postgres",
+        backup_id=BACKUP_ID,
+        target=pitr.parse_time("2026-12-08T11:00:00Z"),
+        to_dict=lambda: {"service": "postgres", "base_finished_at": "2026-12-08T10:00:00+00:00"},
+    )
+    monkeypatch.setattr(recovery, "plan_recovery", lambda *_a, **_k: plan)
+    ran = []
+    monkeypatch.setattr(
+        recovery,
+        "restore_to_time",
+        lambda project, p, *, restart, progress: (
+            ran.append(p)
+            or SimpleNamespace(
+                service="postgres",
+                target_time="2026-12-08T11:00:00+00:00",
+                backup_id=BACKUP_ID,
+                kept_volumes=("v-before",),
+                restarted=("postgres",),
+                evidence={"last_transaction": "2026-12-08 10:59:58+00"},
+            )
+        ),
+    )
+    preview = CliRunner().invoke(restore_cmd, ["--to", "2026-12-08T11:00:00Z"])
+    assert preview.exit_code == 0 and f"--confirm {BACKUP_ID}" in preview.output
+    assert not ran
+    wrong = CliRunner().invoke(restore_cmd, ["--to", "2026-12-08T11:00:00Z", "--confirm", "x"])
+    assert wrong.exit_code != 0 and not ran
+    done = CliRunner().invoke(restore_cmd, ["--to", "2026-12-08T11:00:00Z", "--confirm", BACKUP_ID])
+    assert done.exit_code == 0, done.output
+    assert "last replayed transaction" in done.output and ran == [plan]

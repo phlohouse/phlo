@@ -49,6 +49,8 @@ class ServiceSpec:
     image: str
     mounts: tuple[Mount, ...] = ()
     environment: dict[str, str] = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)
+    depends_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,7 +250,7 @@ class ComposeStack:
         *,
         image: str,
         read_only: bool,
-        stdin: IO[bytes] | None = None,
+        stdin: IO[bytes] | bytes | None = None,
         stdout: IO[bytes] | None = None,
         timeout: int | None = 3600,
     ) -> bytes:
@@ -290,11 +292,17 @@ def parse_model(config: dict[str, Any]) -> StackModel:
         environment = spec.get("environment") or {}
         if isinstance(environment, list):
             environment = dict(item.split("=", 1) for item in environment if "=" in item)
+        labels = spec.get("labels") or {}
+        if isinstance(labels, list):
+            labels = dict(item.split("=", 1) for item in labels if "=" in item)
+        depends_on = spec.get("depends_on") or {}
         services[str(name)] = ServiceSpec(
             name=str(name),
             image=str(spec.get("image") or ""),
             mounts=tuple(mounts),
             environment={str(k): "" if v is None else str(v) for k, v in environment.items()},
+            labels={str(k): "" if v is None else str(v) for k, v in labels.items()},
+            depends_on=tuple(sorted(str(item) for item in depends_on)),
         )
     volumes = {
         str(key): str((value or {}).get("name") or key)

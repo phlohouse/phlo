@@ -6,12 +6,18 @@
 
 | Command | Effect |
 | --- | --- |
-| `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. Requires mutation authorisation for `backup.create`. |
+| `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--online\|--offline] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. `--online` keeps the stack serving (default: `backup.online`). Requires mutation authorisation for `backup.create`. |
+| `phlo backup run [--json]` | One scheduled run: create (online when `backup.online` is set), upload, prune by `backup.retention`, record the outcome in `.phlo/backups/last-run.json`. |
+| `phlo backup prune [--keep-last N] [--keep-days N] [--remote] [--apply] [--json]` | Show, or with `--apply` delete, the sets the retention policy no longer keeps, and archived WAL no kept base backup needs. |
+| `phlo backup schedule enable [--cron EXPR]` / `disable` / `status` | Install or remove the host scheduler entry for `phlo backup run` and record `backup.schedule`; `status` shows the next run and whether the last one succeeded. |
+| `phlo backup pitr enable` / `disable` / `status` | Turn WAL archiving for point-in-time recovery on or off (`backup.pitr`) and recreate PostgreSQL; `status` shows the archive and how far back recovery reaches. |
 | `phlo backup push BACKUP [--json]` | Upload an existing set to `backup.remote`. |
 | `phlo backup list [--remote] [--json]` | List the sets under `.phlo/backups`, or in `backup.remote`, newest first. |
 | `phlo backup verify BACKUP [--remote] [--json]` | Check a set's manifest and every file digest. With `--remote`, a set that is not local is downloaded first. Exits `1` when the set fails. |
 | `phlo restore BACKUP [--remote]` | Verify the set and describe what a restore would replace. Changes nothing. |
 | `phlo restore BACKUP --confirm BACKUP_ID [--remote] [--no-restart] [--json]` | Replace the project's state with the set. Requires mutation authorisation for `restore`. |
+| `phlo restore --to TIME [--service NAME]` | Describe a point-in-time recovery of PostgreSQL: the base backup it would start from. Changes nothing. |
+| `phlo restore --to TIME --confirm BASE_ID [--service NAME] [--no-restart] [--json]` | Recover PostgreSQL's databases to `TIME` (ISO 8601; UTC when no offset is given). |
 
 `BACKUP` is a backup id from `phlo backup list` or a path to a set directory. `--confirm` must repeat the backup id exactly.
 
@@ -34,7 +40,17 @@ Optional services are covered automatically. The engine resolves every service i
 
 ## Consistency
 
-During `phlo backup create`, every running service except `postgres` is stopped, so writers cannot change data between parts. PostgreSQL stays up for the dumps and is stopped while volumes are archived. Exactly the services that were running are started again with `docker compose start` when the backup finishes, including when it fails. Expect a short outage of the stack for the length of the backup.
+By default (offline), every running service except `postgres` is stopped during `phlo backup create`, so writers cannot change data between parts. PostgreSQL stays up for the dumps and is stopped while volumes are archived. Exactly the services that were running are started again with `docker compose start` when the backup finishes, including when it fails. Expect a short outage of the stack for the length of the backup.
+
+### Online backups (opt-in)
+
+With `backup.online: true` in `phlo.yaml`, or `phlo backup create --online`, the stack keeps serving:
+
+1. Every PostgreSQL database is dumped while everything runs. Each dump is a consistent snapshot, and the catalogue dump fixes which table versions exist.
+2. Volumes and project state are copied next. A running service that writes copied state is stopped for that copy only, together with the running services that depend on it, unless it declares the Compose label `phlo.backup.online: "true"`. Exited setup jobs never cause a stop.
+3. A volume copied while its service runs gets its content digest from the archive itself, and restore checks the volume against that digest.
+
+A service declares `phlo.backup.online` when it replaces files atomically (write, then rename) and only deletes files no committed catalogue state refers to. MinIO and the Dagster services declare it; the API (SQLite and settings files) does not, so it and Observatory pause for the few seconds their files take. Because data files are written before a catalogue commit names them, every table version in the dumped catalogue is in the copied object store. A file that snapshot expiry or orphan-file removal deletes while the copy runs can be missing, so do not schedule table maintenance at the same time as an online backup. The manifest records `mode` and `paused_services`.
 
 A per-project lock at `.phlo/backup.lock` stops two backups or restores of one project running at once.
 
@@ -45,6 +61,7 @@ A per-project lock at `.phlo/backup.lock` stops two backups or restores of one p
   manifest.json
   postgres/globals.sql
   postgres/<database>.dump
+  pitr/<service>.base.tar.gz      # only with backup.pitr on
   volumes/<volume>.tar.gz
   project/files.tar.gz
 ```
@@ -94,8 +111,46 @@ With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.m
 - `encryption` sends the server-side encryption header on every upload and the upload then reads the manifest object back; if the store does not report encryption, Phlo warns. `sse-s3` works on AWS S3 and on MinIO with a KMS key configured (`MINIO_KMS_SECRET_KEY`); a store with no key rejects the upload and Phlo says so. `sse-kms` needs `key_id` and an `https` endpoint.
 - `object_lock` creates a missing bucket with object lock enabled, sets its default retention, and sets retention on every uploaded object. Object lock can be turned on only when a bucket is created. If the bucket already exists without it, Phlo warns, explains the fix (create a new bucket with object lock and point `bucket` at it) and uploads without retention. It never creates a different bucket for you and never refuses.
 - Pointing the endpoint at the project's own MinIO, or at this host, is allowed; Phlo warns that the backup shares the machine with the data.
-- Phlo never deletes or prunes remote sets, so retention cannot make an operation fail. Delete a set yourself once its retention has passed.
+- Phlo deletes remote sets only when `backup.retention.remote` is `true` (or `phlo backup prune --remote`). A set whose objects are still under object-lock retention is reported as `locked` and kept; it does not fail the run. In a versioned bucket a delete adds delete markers, so the locked versions stay until their retention ends and a lifecycle rule removes non-current versions.
 - A failed upload leaves the local set in place and exits non-zero; `phlo backup push <id>` retries it.
+
+## Scheduled backups (opt-in)
+
+`phlo backup schedule enable [--cron "0 2 * * *"]` writes `backup.schedule` to `phlo.yaml` and installs an entry in the host's own scheduler, because a backup stops and starts containers and so runs on the host:
+
+- Linux and macOS: one line in the user's crontab, tagged with the project path so `disable` removes only it. The line `cd`s into the project, runs this installation's `python -m phlo backup run`, passes `PATH` and any `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG` or `CONTAINER_HOST` from the shell that enabled it, and appends to `.phlo/logs/backup-schedule.log`.
+- Windows: a Task Scheduler task, for daily, weekly and every-N-minutes/hours schedules.
+
+The expression is a standard five-field cron schedule in host local time (`@hourly`, `@daily`, `@weekly` and `@monthly` also work). Each run writes `.phlo/backups/last-run.json`. A run that finds another backup or restore running records `skipped`, not a failure. `phlo backup schedule status` shows the next run, the last run and any problem, and `phlo doctor` fails `backup.schedule` when the last run failed or no run has succeeded since the last scheduled time more than an hour ago.
+
+## Pruning (opt-in)
+
+```yaml
+backup:
+  retention:
+    keep_last: 7      # the newest 7 sets
+    keep_days: 30     # and every set younger than 30 days
+    remote: false     # true also prunes backup.remote
+```
+
+A set is kept when any rule keeps it. Whatever the rules say, pruning never deletes the newest readable set, a set whose manifest cannot be read, or a set a saved upgrade can still roll back to. `phlo backup run` prunes after each backup; `phlo backup prune` shows the plan and deletes with `--apply`. Without a policy nothing is ever deleted.
+
+## Point-in-time recovery (opt-in)
+
+`phlo backup pitr enable` sets `backup.pitr: true`, renders the PostgreSQL service's `backup.pitr` overlay and recreates PostgreSQL. The overlay sets `archive_mode=on` and `archive_timeout=300`, gzips each finished WAL segment into the `postgres-wal-archive` volume, and labels the service `phlo.backup.pitr: postgres-wal`. Any PostgreSQL service that declares that label and `phlo.backup.pitr.archive` is handled the same way; the engine never names a service.
+
+Every backup set taken while archiving is on also holds a physical base backup (`pg_basebackup -X fetch`) with its start WAL segment, timeline, data directory and completion time. Recovery reaches back to the oldest kept base backup and forward to the last archived segment; with `archive_timeout`, at most about five minutes of a quiet server's history is not yet archived, and a recovery first closes and archives the current segment.
+
+`phlo restore --to TIME --confirm BASE_ID`:
+
+1. Picks the newest base backup that finished at or before `TIME`, verifies its set, and refuses if the running image is a different PostgreSQL major version.
+2. Archives the current WAL segment, then stops every service.
+3. Copies the data volume to `<volume>-before-pitr-<timestamp>`, which nothing removes.
+4. Empties the data volume, unpacks the base backup and writes the recovery settings (`restore_command`, `recovery_target_time`, `recovery_target_action = 'promote'`).
+5. Starts PostgreSQL, waits for it to replay the archive and promote, then resets the recovery settings. If the archive ends before `TIME`, PostgreSQL stops, nothing else is started and the error names the kept copy.
+6. Recreates the services that were running. The result reports the new timeline and the last replayed transaction time.
+
+Only PostgreSQL's databases (the Nessie catalogue, Dagster, the API) move back in time. The object store and other volumes stay as they are. Data files are never rewritten in place, so a recovered catalogue still finds its files unless snapshot expiry or orphan-file removal deleted them after `TIME`: recover to a moment inside the snapshot retention window. Pruning removes archived WAL older than the oldest kept base backup. A full `phlo restore` that re-initialises PostgreSQL (a major-version rollback) empties the archive too, because the new server starts a new WAL history.
 
 ## Used by upgrades
 
@@ -104,5 +159,6 @@ With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.m
 ## Tests
 
 - [Engine tests](../../tests/operations/test_lakehouse_backup.py) and [CLI tests](../../tests/cli/test_backup_cli.py).
+- [Schedule, pruning, online and PITR tests](../../tests/backup/test_schedule_prune_pitr.py).
 - The [recovery drill](../../scripts/recovery_drill.py) seeds an Iceberg table and run evidence on a real stack, backs it up, wipes the stack and its secrets, restores, and checks the rows, objects, secrets and evidence.
 - The release golden path backs up, wipes and restores a fresh project.

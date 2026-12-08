@@ -477,7 +477,53 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
         )
     )
     results.append(_secrets_diagnostic(phlo_dir, verbose))
+    backup = _backup_schedule_diagnostic(Path.cwd())
+    if backup is not None:
+        results.append(backup)
     return results
+
+
+def _backup_schedule_diagnostic(project_dir: Path) -> DiagnosticResult | None:
+    """Report a scheduled backup that failed or missed its slot; None when unscheduled."""
+    from phlo.backup import schedule
+    from phlo.config.project import load_backup_config
+
+    try:
+        expression = load_backup_config(project_dir).schedule
+    except ValueError:
+        return None
+    if not expression:
+        return None
+    report = schedule.health(expression, schedule.read_last_run(project_dir))
+    state = report["state"]
+    last = report.get("last_run") or {}
+    if state == "ok":
+        return DiagnosticResult(
+            "backup.schedule",
+            "Project",
+            DiagnosticStatus.OK,
+            f"scheduled backups ({expression}) are on time",
+        )
+    if state == "never_run":
+        return DiagnosticResult(
+            "backup.schedule",
+            "Project",
+            DiagnosticStatus.WARN,
+            f"backup.schedule is {expression} but no scheduled backup has succeeded yet",
+            "Check `phlo backup schedule status`; install it with `phlo backup schedule enable`.",
+        )
+    message = (
+        f"the last scheduled backup failed: {last.get('error')}"
+        if state == "failed"
+        else f"no scheduled backup has succeeded since {report.get('missed_since')}"
+    )
+    return DiagnosticResult(
+        "backup.schedule",
+        "Project",
+        DiagnosticStatus.FAIL,
+        message,
+        "See .phlo/logs/backup-schedule.log and `phlo backup schedule status`.",
+    )
 
 
 def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:

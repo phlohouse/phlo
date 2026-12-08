@@ -10,6 +10,7 @@ upgrade rollback) can restore a backup taken by this one.
 """
 
 from phlo.backup.engine import (
+    BackupBusy,
     BackupError,
     BackupResult,
     RestoreResult,
@@ -24,6 +25,7 @@ from phlo.backup.engine import (
 from phlo.backup.stack import StackError
 
 __all__ = [
+    "BackupBusy",
     "BackupError",
     "BackupResult",
     "RestoreResult",

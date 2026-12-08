@@ -54,7 +54,10 @@ compose:
     # Editable project installs and Dagster definition loading can exceed the
     # short Docker default on a cold bundled-stack boot.
     start_period: 120s
+  # Run state lives in PostgreSQL (dumped logically); the project mount holds code
+  # and logs, so an online backup (backup.online) need not stop this service.
   labels:
+    phlo.backup.online: "true"
     phlo.metrics.enabled: "false" # The webserver has no Prometheus endpoint
     traefik.enable: "true"
     traefik.http.routers.dagster.rule: "Host(`dagster.${TRAEFIK_DOMAIN:-phlo.localhost}`)"

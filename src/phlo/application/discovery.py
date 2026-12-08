@@ -35,10 +35,17 @@ from phlo.plugins.discovery.registry import get_global_registry
 logger = get_logger(__name__)
 
 
-def discover_capabilities() -> None:
-    """Discover capability providers and register their specs."""
+def discover_capabilities(*, authentication: bool = True) -> None:
+    """Discover capability providers and register their specs.
+
+    ``authentication=False`` skips the built-in authentication providers, whose
+    OIDC provider fetches the identity provider's keys when it is built; the
+    production readiness report checks that configuration itself and must not
+    contact the network in its static stage.
+    """
     logger.info("capability_discovery_started")
-    register_default_authentication_providers()
+    if authentication:
+        register_default_authentication_providers()
     from phlo.config.project import _default_project_root
     from phlo.rbac.config import RBACConfigLoader
 

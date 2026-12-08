@@ -413,7 +413,12 @@ def rotate(
     _save_journal(root, journal)
     changes: dict[str, str | None] = dict(new)
     changes.update({PREVIOUS_PREFIX + name: old[name] for name in new})
-    _write(phlo_dir, changes)
+    try:
+        _write(phlo_dir, changes)
+    except BaseException:
+        # The write is atomic, so the secrets are unchanged: nothing to undo.
+        (root / JOURNAL).unlink(missing_ok=True)
+        raise
     steps: list[str] = []
     report(f"Wrote new values for {', '.join(new)} to the project's secrets.")
     current = {**old, **new}
@@ -513,7 +518,9 @@ def _undo(
     problems: list[str] = []
     attempts = [*journal.get("applied", [])]
     if journal.get("applying"):
-        # It may have changed the credential before failing; changing it back is safe.
+        # It may have changed the credential before failing. Each apply returns
+        # early when the credential already has the value it is given, so
+        # changing it back is safe either way.
         attempts.append(journal["applying"])
     values = {**old}
     for name, service, target in reversed(attempts):
@@ -521,8 +528,7 @@ def _undo(
         try:
             _call(target, _context(name, new[name], old[name], service, root, stack, values))
         except RotationError as exc:
-            if [name, service, target] in journal.get("applied", []):
-                problems.append(str(exc))
+            problems.append(str(exc))
     if problems:
         # A service may still hold a new value, so keep both values and the
         # record: `phlo secrets rotate --rollback` tries again once it is fixed.

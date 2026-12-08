@@ -71,6 +71,11 @@ class FakeS3:
             raise _s3_error("NoSuchKey")
         return _Body(objects[key])
 
+    def remove_object(self, bucket: str, key: str) -> None:
+        if self.buckets[bucket].get("locked"):
+            raise _s3_error("AccessDenied")
+        self.buckets[bucket]["objects"].pop(key, None)
+
     def fget_object(self, bucket: str, key: str, path: str) -> None:
         Path(path).write_bytes(self.buckets[bucket]["objects"][key])
 
@@ -233,3 +238,17 @@ def test_download_rejects_unsafe_backup_ids(tmp_path: Path, bad: str) -> None:
     with pytest.raises(RemoteError, match="not a backup id"):
         store.download(bad, tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_delete_removes_manifest_first_and_reports_a_locked_set(tmp_path: Path) -> None:
+    client = FakeS3()
+    store = RemoteStore(_config(), {}, client=client)
+    store.upload(_set(tmp_path))
+    assert store.list_backups()
+    client.buckets["b"]["locked"] = True
+    assert "AccessDenied" in (store.delete(BACKUP_ID) or "")
+    client.buckets["b"]["locked"] = False
+    assert store.delete(BACKUP_ID) is None
+    assert client.buckets["b"]["objects"] == {}
+    with pytest.raises(RemoteError):
+        store.delete("not-an-id")
