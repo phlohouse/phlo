@@ -267,6 +267,20 @@ def test_reordering_widening_and_typed_nulls():
     assert aligned.to_pylist() == [{"event_id": 17, "bed_id": "A", "litres": None, "count": None}]
 
 
+def test_dictionary_encoded_strings_merge_as_plain_strings(catalog, tmp_path):
+    # DLT stages its load id dictionary-encoded for Arrow sources.
+    incoming = pa.table(
+        {
+            "event_id": pa.array([1, 2], type=pa.int64()),
+            "bed_id": pa.array(["new", "new"]).dictionary_encode(),
+        }
+    )
+    write(tmp_path, incoming, "merge")
+
+    rows = catalog.load_table(TABLE).scan().to_arrow().sort_by("event_id").to_pylist()
+    assert [(row["event_id"], row["bed_id"]) for row in rows] == [(1, "new"), (2, "new")]
+
+
 def test_required_metadata_fields_are_not_exempt():
     target = pa.schema([pa.field("_phlo_run_id", pa.string(), nullable=False)])
     with pytest.raises(ValueError, match="Required target column"):

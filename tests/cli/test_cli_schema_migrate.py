@@ -9,6 +9,7 @@ tracebacks.
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import click
 import pytest
@@ -1034,6 +1035,7 @@ def test_refresh_contracts_skips_missing_tables_without_warning(monkeypatch) -> 
         raise NoSuchTableError(f"Table does not exist: {table_name}")
 
     monkeypatch.setattr(schema_migrate_commands, "get_capability_registry", lambda: FakeRegistry())
+    monkeypatch.setattr(schema_migrate_commands, "discover_capabilities", lambda: None)
     monkeypatch.setattr(schema_migrate_commands, "export_contract_for_table", _missing_table)
     monkeypatch.setattr(schema_migrate_commands, "logger", logger)
 
@@ -1048,6 +1050,63 @@ def test_refresh_contracts_skips_missing_tables_without_warning(monkeypatch) -> 
             {"table_name": "raw.orders", "selection": "dlt_orders"},
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("selection", "expected"),
+    [
+        ("dlt_orders", ["raw.orders"]),
+        ("dlt_orders, dlt_customers", ["raw.customers", "raw.orders"]),
+        ("dlt_orders,orders_mart", ["raw.orders"]),
+        ("orders_mart", []),
+        ("group:sales", ["raw.customers", "raw.orders", "raw.returns"]),
+        ("dlt_*", ["raw.customers", "raw.orders", "raw.returns"]),
+        ("", ["raw.customers", "raw.orders", "raw.returns"]),
+    ],
+)
+def test_refresh_contracts_covers_the_selection_and_discovers_once(
+    monkeypatch, selection, expected
+) -> None:
+    """A key list refreshes only its ingestion tables; discovery runs once per refresh."""
+
+    def asset(key: str, table: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            key=key, tags={"asset_type": "ingestion"}, metadata={"table_name": table}
+        )
+
+    class FakeRegistry:
+        def list(self, family: str) -> list[SimpleNamespace]:
+            assert family == "asset"
+            return [
+                asset("dlt_orders", "raw.orders"),
+                asset("dlt_customers", "raw.customers"),
+                asset("dlt_returns", "raw.returns"),
+            ]
+
+    discoveries: list[str] = []
+    exported: list[str] = []
+
+    def _export(*, table_name: str, force: bool = True) -> Path:
+        # Each export resolves the migrator and extractor, as the real one does.
+        schema_migrate_commands._resolve_extractor()
+        exported.append(table_name)
+        return Path(f"{table_name}.json")
+
+    monkeypatch.setattr(schema_migrate_commands, "get_capability_registry", lambda: FakeRegistry())
+    monkeypatch.setattr(
+        schema_migrate_commands, "discover_capabilities", lambda: discoveries.append("all")
+    )
+    monkeypatch.setattr(schema_migrate_commands, "resolve_capability", lambda *_a, **_k: None)
+    monkeypatch.setattr(schema_migrate_commands, "export_contract_for_table", _export)
+
+    refreshed = schema_migrate_commands.refresh_contracts_for_selection(selection=selection)
+
+    assert sorted(exported) == expected
+    assert refreshed == len(expected)
+    assert discoveries == ["all"]
+    # Outside a refresh, capability resolution discovers again.
+    schema_migrate_commands._resolve_extractor()
+    assert discoveries == ["all", "all"]
 
 
 @pytest.mark.parametrize(

@@ -158,6 +158,9 @@ def compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
     """Allow lossless representation changes, never value-dependent narrowing."""
     if source == target or pa.types.is_null(source):
         return True
+    if pa.types.is_dictionary(source):
+        # Dictionary encoding (as DLT stages its load id) is a representation, not a type.
+        return compatible_type(source.value_type, target)
     if pa.types.is_integer(source) and pa.types.is_integer(target):
         if pa.types.is_signed_integer(source) and pa.types.is_unsigned_integer(target):
             return False

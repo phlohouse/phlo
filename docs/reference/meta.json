@@ -12,6 +12,7 @@
     "quality-checks",
     "packages",
     "support-matrix",
+    "scale-envelope",
     "http-api",
     "auth-and-access",
     "backup-and-restore",

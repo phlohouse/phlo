@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "stack": "lakehouse",
+  "host": {
+    "runner": "ubuntu-latest",
+    "vcpus": 4,
+    "memory_gib": 16
+  },
+  "workload": {
+    "rows_per_partition": 1000000,
+    "ingestion_assets": 100,
+    "rows_per_small_asset": 100,
+    "dbt_models": 200,
+    "dbt_table_every": 10
+  },
+  "budgets": {
+    "definitions_load_seconds": 10,
+    "definitions_peak_rss_mib": 512,
+    "ingest_seconds": 90,
+    "reingest_seconds": 90,
+    "small_assets_seconds": 600,
+    "dbt_build_seconds": 150,
+    "aggregate_query_seconds": 5
+  }
+}
