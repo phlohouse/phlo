@@ -584,8 +584,12 @@ class ClickHouseResource(TableStore):
         while column_type.startswith(_TYPE_WRAPPERS):
             column_type = column_type.split("(", 1)[1][:-1]
         moment = cutoff.astimezone(UTC)
-        if column_type.startswith("DateTime") or column_type.startswith("Date"):
+        if column_type.startswith("DateTime"):
             literal = f"toDateTime64('{moment.replace(tzinfo=None).isoformat(sep=' ')}', 6, 'UTC')"
+        elif column_type in ("Date", "Date32"):
+            # A date compares with the cutoff's date, as on every other store:
+            # rows dated on the cutoff day are kept.
+            literal = f"toDate('{moment.date().isoformat()}')"
         elif column_type in ("String", "FixedString"):
             # ISO-8601 text sorts chronologically (for example _phlo_partition_date).
             literal = f"'{moment.date().isoformat()}'"

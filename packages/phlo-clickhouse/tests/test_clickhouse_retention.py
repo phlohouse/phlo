@@ -47,7 +47,7 @@ class FakeClickHouse(ClickHouseResource):
     ("column", "literal"),
     [
         ("ts", "toDateTime64('2026-11-01 12:30:00', 6, 'UTC')"),
-        ("day", "toDateTime64('2026-11-01 12:30:00', 6, 'UTC')"),
+        ("day", "toDate('2026-11-01')"),
         ("iso", "'2026-11-01'"),
     ],
 )

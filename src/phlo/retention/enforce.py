@@ -220,6 +220,39 @@ def _enforcers(policies: list[TablePolicy], given: Enforcer | None) -> dict[str 
     }
 
 
+def _one_policy_per_table(
+    policies: list[TablePolicy], enforcers: dict[str | None, Enforcer]
+) -> list[TablePolicy]:
+    """Drop repeats of a table once each policy's store is resolved.
+
+    A policy that leaves ``store`` unset and one that names the default store
+    point at the same table: identical ones run once, different ones are refused
+    rather than both deleting.
+    Raises: PhloConfigError when one table resolves to two different policies.
+    """
+    seen: dict[tuple[str, str], TablePolicy] = {}
+    for item in policies:
+        key = (enforcers[item.policy.store].name, item.table)
+        existing = seen.get(key)
+        if existing is None:
+            seen[key] = item
+            continue
+        same = (existing.policy.column, existing.policy.keep, existing.policy.snapshots) == (
+            item.policy.column,
+            item.policy.keep,
+            item.policy.snapshots,
+        )
+        if not same:
+            raise PhloConfigError(
+                message=(
+                    f"table {item.table} in table store {key[0]} has two different retention "
+                    f"policies ({existing.source} and {item.source})"
+                ),
+                suggestions=["Keep a single retention policy per table"],
+            )
+    return list(seen.values())
+
+
 def run_retention(
     policies: list[TablePolicy],
     *,
@@ -237,6 +270,7 @@ def run_retention(
     if not policies:
         return report
     enforcers = _enforcers(policies, enforcer)
+    policies = _one_policy_per_table(policies, enforcers)
     report.enforcer = ", ".join(sorted({found.name for found in enforcers.values()}))
     now = now or datetime.now(UTC)
     for item in policies:

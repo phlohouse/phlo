@@ -211,3 +211,18 @@ def test_a_named_store_that_is_missing_or_undeclared_fails_before_any_delete() -
     with pytest.raises(PhloConfigError, match="'nowhere', which is not installed"):
         run_retention([_policy(), _stored("raw.other", "nowhere")], now=NOW)
     assert lake.calls == []
+
+
+def test_unset_store_and_the_named_default_are_the_same_table() -> None:
+    lake = FakeStore(_rows())
+    _register("lake", lake, supports_row_delete=True)
+    default = _policy()
+    named = _stored("raw.events", "lake")
+    report = run_retention([default, named], now=NOW)
+    assert [(o.table, o.rows) for o in report.outcomes] == [("raw.events", 2)]
+    assert lake.calls == [("delete", "raw.events")]
+    other = TablePolicy(
+        "raw.events", RetentionPolicy("ts", timedelta(days=5), store="lake"), "phlo.yaml"
+    )
+    with pytest.raises(PhloConfigError, match="two different retention policies"):
+        run_retention([default, other], now=NOW)
