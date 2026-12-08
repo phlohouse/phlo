@@ -183,3 +183,14 @@ def test_missing_or_unknown_principals_fail_closed(polaris: FakePolaris, tmp_pat
     (tmp_path / ".phlo/polaris-principals.json").unlink()
     with pytest.raises(RuntimeError, match="is missing"):
         rotation.apply_principal_secret(_context(tmp_path, "a", "b"))
+
+
+def test_apply_fails_while_the_replaced_issued_secret_works(
+    polaris: FakePolaris, tmp_path: Path, monkeypatch
+) -> None:
+    """Verify the secret Polaris issued must stop working, not just context.old."""
+    # Not yet changed; then root, the new secret and the replaced one all work.
+    answers = iter([None, "t-root", "t-new", "t-old"])
+    monkeypatch.setattr(rotation, "_token", lambda _credentials: next(answers))
+    with pytest.raises(RuntimeError, match="still accepts the replaced phlo_writer"):
+        rotation.apply_principal_secret(_context(tmp_path, "generated-old", "generated-new"))

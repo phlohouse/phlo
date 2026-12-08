@@ -168,6 +168,9 @@ def apply_principal_secret(context) -> None:
     _save(context, saved)
     if _token(saved[name]) is None:
         raise RuntimeError(f"Polaris does not accept the new {name} credentials")
+    # The secret it replaced may be one Polaris issued, not context.old.
+    if _token(f"{client_id}:{current}") is not None:
+        raise RuntimeError(f"Polaris still accepts the replaced {name} credentials")
 
 
 def verify_principal_secret(context) -> None:

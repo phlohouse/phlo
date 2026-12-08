@@ -60,6 +60,8 @@ settings = get_process_settings()
 if not settings.phlo_v1_preview_state_dir or not settings.phlo_v1_preview_catalogs:
     sys.exit(0)
 files = json.loads(settings.phlo_v1_preview_trino_password_files or "{}")
+if not files or set(files) != set(json.loads(settings.phlo_v1_preview_catalogs)):
+    sys.exit("the API's preview password files do not cover every preview environment")
 tls = ssl.create_default_context(cafile=settings.phlo_v1_preview_trino_ca_file or None)
 url = settings.phlo_v1_preview_trino_url.rstrip("/") + "/v1/statement"
 
