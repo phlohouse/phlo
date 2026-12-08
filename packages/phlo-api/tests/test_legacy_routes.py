@@ -35,7 +35,7 @@ def test_every_unversioned_route_has_a_live_v1_successor_with_a_v1_operation_nam
     assert checked == 39
 
 
-def test_legacy_responses_say_they_are_deprecated_and_where_to_go(monkeypatch) -> None:
+def test_unregulated_legacy_responses_say_they_are_deprecated_and_where_to_go(monkeypatch) -> None:
     uses: list[tuple[str, str]] = []
     monkeypatch.setattr(
         legacy_routes,

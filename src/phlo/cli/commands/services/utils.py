@@ -1164,6 +1164,35 @@ _OPERATE_ACTIONS = (
 )
 
 
+# Platform-wide reads behind the /api/v1 routes that replaced the unversioned
+# families (ADR 0096). Those families never applied RBAC in local development,
+# while every /api/v1 route does, so the development identity keeps them here.
+# Each read names the resource ids it covers: the project itself (the API's
+# resource id when a route names no resource) and the route's own selectors,
+# never ``env=...``, so other environments stay closed.
+DEV_PLATFORM_READS = (
+    ("service.read", "service", ("project", "name=*")),
+    ("observability.read", "observability", ("project", "run_id=*")),
+    ("maintenance.read", "maintenance", ("project",)),
+    ("audit.read", "audit", ("project", "run_id=*", "asset_key=*")),
+)
+
+
+def dev_platform_read_policies() -> list[dict]:
+    """Return the development identity's platform-wide read policies."""
+    return [
+        {
+            "policy_id": f"observatory-dev-platform-{action.replace('.', '-')}-{index}",
+            "effect": "allow",
+            "principal": {"roles": ["admin"]},
+            "action": action,
+            "resource": {"type": resource_type, "id_pattern": pattern},
+        }
+        for action, resource_type, patterns in DEV_PLATFORM_READS
+        for index, pattern in enumerate(patterns)
+    ]
+
+
 # What the development identity gains when each service is part of the stack.
 _DEV_GRANTS = (
     # The Query page reads through whichever query engine the stack selects.
@@ -1217,8 +1246,6 @@ def dev_access_policies(
         if not path.is_file() or path.is_symlink():
             return None
         current = path.read_text(encoding="utf-8")
-    if not grants:
-        return None
     data = yaml.safe_load(current) or {}
     policies = data.get("policies") if isinstance(data, dict) else None
     if not isinstance(policies, list):
@@ -1227,7 +1254,11 @@ def dev_access_policies(
     if _DEV_IDENTITY_POLICY not in ids:
         return None
     environments = list(environments)
-    added: list[dict] = []
+    added: list[dict] = (
+        [policy for policy in dev_platform_read_policies() if policy["policy_id"] not in ids]
+        if "phlo-api" in names
+        else []
+    )
     for _service, group, actions, label in grants:
         new = [
             {
