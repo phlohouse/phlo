@@ -33,5 +33,8 @@
   ],
   "packages/phlo-trino/src/phlo_trino/security_readiness.py": [
     "ref"
+  ],
+  "src/phlo/alerts/core.py": [
+    "name"
   ]
 }

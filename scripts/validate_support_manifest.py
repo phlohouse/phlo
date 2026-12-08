@@ -90,6 +90,9 @@ NAMED_CLAIM_BINDINGS: dict[str, dict[str, object]] = {
     },
 }
 SERVICE_PRIMARY_OVERRIDES = {
+    "phlo-alerting": {
+        "alerts-docker": "src/phlo_alerting/alerts-docker.yaml",
+    },
     "phlo-api": {
         "phlo-notebook-kernels": "src/phlo_api/notebook-kernels.yaml",
     },

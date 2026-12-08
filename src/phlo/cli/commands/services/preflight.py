@@ -280,6 +280,27 @@ def _onboarding_services() -> tuple[str, ...]:
     return tuple(name for name in ONBOARDING_SERVICES if name in rendered)
 
 
+def _opt_in_services() -> tuple[str, ...]:
+    """Rendered services that phlo.yaml switched on with an ``enabled_by`` key.
+
+    They depend on nothing the onboarding targets start, so they are named
+    here; ``phlo services init`` renders them only when the key is set.
+    """
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
+    if not compose_file.exists():
+        return ()
+    rendered = set(load_compose_service_names(compose_file))
+    return tuple(
+        sorted(
+            name
+            for name, service in ServiceDiscovery().discover().items()
+            if service.enabled_by is not None and name in rendered
+        )
+    )
+
+
 def prepare_observatory_start(
     *,
     project: dict,
@@ -300,6 +321,7 @@ def prepare_observatory_start(
             dict.fromkeys(
                 (
                     *_onboarding_services(),
+                    *_opt_in_services(),
                     *(LOCAL_SIGN_IN_SERVICES if is_local_sign_in(project) else ()),
                     *project.get("services", {}).get("enabled", []),
                 )

@@ -82,6 +82,33 @@ def _collect_top_level(compose: dict[str, Any], service: ServiceDefinition) -> N
             collected[name] = definition
 
 
+def _join_project_code_networks(compose: dict[str, Any], services: list[ServiceDefinition]) -> None:
+    """Attach services that run project code to the networks offered to them.
+
+    A service such as a read-only Docker proxy keeps its network internal and
+    lists it in ``project_code_networks``; only the ``phlo_dev`` services
+    (Dagster and the API, which run the project's code) join it.
+    """
+    offered = [name for service in services for name in service.project_code_networks]
+    if not offered:
+        return
+    for service in services:
+        if not service.phlo_dev:
+            continue
+        config = compose["services"].get(service.name)
+        if config is None:
+            continue
+        networks = config.get("networks")
+        if networks is None:
+            # A service without networks is on the default one; keep it there.
+            networks = {"default": {}}
+        elif isinstance(networks, list):
+            networks = {name: {} for name in networks}
+        for name in offered:
+            networks.setdefault(name, {})
+        config["networks"] = networks
+
+
 def _secret_env_declaration(
     service: ServiceDefinition, env_values: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -247,6 +274,7 @@ class ComposeGenerator:
                         ),
                     )
 
+        _join_project_code_networks(compose, sorted_services)
         apply_sign_in_gateway(
             compose, sorted_services, publish_all_interfaces=publish_all_interfaces
         )

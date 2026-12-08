@@ -153,7 +153,9 @@ phlo logs --lines 200 --timestamps
 phlo metrics summary
 ```
 
-Monitor Dagster runs and checks, storage capacity, catalog health, query failures, API authorisation failures, and the age of backup and evidence artifacts.
+Turn on [alerts](send-alerts.md) so failed runs and checks, held approvals, failed backups and unhealthy services reach you without watching for them. The alert watcher runs inside the stack, so also check from outside that the stack is up.
+
+Monitor storage capacity, catalog health, query failures, API authorisation failures, and the age of backup and evidence artifacts.
 
 ## Verify readiness
 

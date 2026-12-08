@@ -96,6 +96,7 @@
         "package:phlo-minio",
         "package:phlo-nessie",
         "package:phlo-oauth2-proxy",
+        "package:phlo-alerting",
         "package:phlo-observatory",
         "package:phlo-observe-plugin",
         "package:phlo-pandera",
@@ -133,7 +134,6 @@
     "supported_optional": {
       "status": "target_capabilities_only",
       "components": [
-        "package:phlo-alerting",
         "package:phlo-hasura",
         "package:phlo-lineage",
         "package:phlo-otel",
@@ -142,6 +142,7 @@
         "package:phlo-traefik",
         "service:hasura",
         "service:postgrest",
+        "service:alerts-docker",
         "service:traefik",
         "service:traefik-docker"
       ],
@@ -370,10 +371,10 @@
     },
     {
       "name": "phlo-alerting",
-      "scope": "optional",
+      "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "Ships in the default extras so `alerts:` in phlo.yaml works out of the box; its URL destinations, service-health source and Dagster alerts sensor have focused tests while shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-alerting/pyproject.toml",
         "packages/phlo-alerting/tests"
@@ -1278,6 +1279,16 @@
       ]
     },
     {
+      "name": "alerts-docker",
+      "package": "phlo-alerting",
+      "source": "packages/phlo-alerting/src/phlo_alerting/alerts-docker.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Opt-in read-only container-list proxy, added only when phlo.yaml sets alerts; feeds the service_health alert source.",
+      "evidence": ["packages/phlo-alerting/src/phlo_alerting/alerts-docker.yaml"]
+    },
+    {
       "name": "traefik",
       "package": "phlo-traefik",
       "source": "packages/phlo-traefik/src/phlo_traefik/service.yaml",
@@ -1679,6 +1690,21 @@
       },
       {
         "name": "package:phlo-observatory",
+        "status": "blocked",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path",
+          "run_evidence"
+        ],
+        "blocked_by": [
+          "security",
+          "golden_path",
+          "run_evidence"
+        ]
+      },
+      {
+        "name": "package:phlo-alerting",
         "status": "blocked",
         "applicable_gates": [
           "security",

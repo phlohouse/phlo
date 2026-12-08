@@ -2445,6 +2445,7 @@ dependencies = [
 
 [package.optional-dependencies]
 defaults = [
+    { name = "phlo-alerting" },
     { name = "phlo-api" },
     { name = "phlo-core-plugins" },
     { name = "phlo-dagster" },
@@ -2477,6 +2478,8 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.0" },
     { name = "pandas", marker = "extra == 'runtime'", specifier = ">=2.3.3" },
     { name = "pandera", marker = "extra == 'runtime'", specifier = ">=0.26.1" },
+    { name = "phlo-alerting", marker = "extra == 'defaults'", editable = "../../../packages/phlo-alerting" },
+    { name = "phlo-alerting", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-alerting" },
     { name = "phlo-api", marker = "extra == 'defaults'", editable = "../../../packages/phlo-api" },
     { name = "phlo-api", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-api" },
     { name = "phlo-core-plugins", marker = "extra == 'defaults'", editable = "../../../packages/phlo-core-plugins" },
@@ -2590,6 +2593,28 @@ dev = [
     { name = "testcontainers", specifier = ">=4.13.3" },
     { name = "ty", specifier = "==0.0.29" },
 ]
+
+[[package]]
+name = "phlo-alerting"
+version = "0.18.0"
+source = { editable = "../../../packages/phlo-alerting" }
+dependencies = [
+    { name = "click" },
+    { name = "phlo" },
+    { name = "requests" },
+    { name = "rich" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "click", specifier = ">=8.3.0" },
+    { name = "phlo", editable = "../../../" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "requests", specifier = ">=2.32.5" },
+    { name = "rich", specifier = ">=14.2.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-api"

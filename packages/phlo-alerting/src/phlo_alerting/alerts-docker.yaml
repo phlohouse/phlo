@@ -1,0 +1,32 @@
+# Read-only view of this stack's container health for the alert watcher.
+# Opt-in: phlo adds it only when phlo.yaml has an `alerts:` key (see
+# phlo.alerts); without that key nothing reads Docker for alerting.
+name: alerts-docker
+description: Read-only container health for opt-in alerts
+category: observability
+default: false
+enabled_by: alerts
+# Internal network: only this proxy and the services that run project code
+# (Dagster and the API, where the alert watcher runs) are on it.
+networks:
+  alerts-docker:
+    internal: true
+project_code_networks: [alerts-docker]
+image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+compose:
+  restart: unless-stopped
+  user: "0:0" # Host socket ownership requires root; bounded by the registered waiver.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [alerts-docker]
+  volumes:
+    - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    - ./alerts/docker-proxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+env_vars:
+  DOCKER_SOCKET_PATH:
+    default: /var/run/docker.sock
+    description: Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock
+files:
+  - source: alerts-docker-proxy.cfg
+    dest: alerts/docker-proxy.cfg

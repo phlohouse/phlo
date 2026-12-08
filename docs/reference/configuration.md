@@ -31,6 +31,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
 | `retention` | `dict[str, RetentionRuleConfig]` | `{}` | Per-table data retention, keyed by table name, for tables Phlo did not create. Absent means nothing is deleted. See [Delete data past its retention window](../guides/retain-data.md). |
 | `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
+| `alerts` | `AlertsConfig \| None` | `None` | Opt-in alerting. Absent means phlo sends no alerts. See [Send alerts](../guides/send-alerts.md). |
 
 ### NotebooksConfig
 
@@ -70,6 +71,15 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `enabled` | `bool` | `false` | Generate a local CA and per-service certificates in `.phlo/certs` and serve PostgreSQL, MinIO, Nessie and Trino over TLS with the stack's clients verifying them. `phlo services init --tls` sets it. See [Secure the stack](../guides/secure-the-stack.md#encrypt-traffic-inside-the-stack). |
+
+### AlertsConfig
+
+`alerts: <url>` and `alerts: [<url>, ...]` are shorthand for `alerts: {to: ...}`.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `to` | `str \| list[str]` | required | Destination URLs. A `${NAME}` in a URL is read from the project's secrets (`phlo secrets set NAME`), so credentials stay out of `phlo.yaml`. The installed alert destination that recognises the URL most specifically delivers to it. |
+| `events` | `list[str]` | all | Events that raise an alert: `run_failed`, `check_failed`, `approval_waiting`, `backup_failed`, `service_unhealthy` (which also sends the recovery). |
 
 ### InfrastructureConfig
 

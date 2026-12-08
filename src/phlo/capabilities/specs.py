@@ -18,6 +18,7 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from phlo.capabilities.alerts import AlertDestination, AlertSource
 from phlo.capabilities.interfaces import (
     AlertSink,
     ApiBackend,
@@ -422,6 +423,26 @@ class AlertSinkSpec:
 
     name: str
     provider: AlertSink
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class AlertDestinationSpec:
+    """Alert destination capability: delivers alerts to the URLs it recognises."""
+
+    name: str
+    provider: AlertDestination
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class AlertSourceSpec:
+    """Alert source capability: reports conditions only its plugin can observe."""
+
+    name: str
+    provider: AlertSource
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

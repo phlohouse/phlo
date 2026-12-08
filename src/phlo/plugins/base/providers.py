@@ -9,7 +9,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 
 from phlo.capabilities.specs import (
+    AlertDestinationSpec,
     AlertSinkSpec,
+    AlertSourceSpec,
     ApiBackendSpec,
     AssetCheckSpec,
     AssetSpec,
@@ -145,6 +147,14 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_alert_sinks(self) -> Iterable[AlertSinkSpec]:
         """Return alert sink capability specs exposed by this plugin."""
+        return []
+
+    def get_alert_destinations(self) -> Iterable[AlertDestinationSpec]:
+        """Return alert destination capability specs exposed by this plugin."""
+        return []
+
+    def get_alert_sources(self) -> Iterable[AlertSourceSpec]:
+        """Return alert source capability specs exposed by this plugin."""
         return []
 
     def get_api_backends(self) -> Iterable[ApiBackendSpec]:

@@ -24,6 +24,36 @@ def _fail(exc: Exception) -> click.ClickException:
     return click.ClickException(str(exc))
 
 
+def _alert_backup_failed(error: str) -> None:
+    """Raise a backup_failed alert when phlo.yaml asks for alerts.
+
+    A delivery problem is reported on stderr and never hides the backup error.
+    """
+    from datetime import UTC, datetime
+
+    from phlo.alerts.core import AlertEvent, alerts_enabled, notify
+
+    try:
+        if not alerts_enabled(Path.cwd()):
+            return
+        now = datetime.now(UTC)
+        notify(
+            [
+                AlertEvent(
+                    kind="backup_failed",
+                    key=f"backup:{now.isoformat()}",
+                    title="Backup failed",
+                    message=f"phlo backup create failed: {error}",
+                    severity="critical",
+                    occurred_at=now,
+                )
+            ],
+            Path.cwd(),
+        )
+    except Exception as exc:  # the backup error is what the operator must see
+        click.echo(f"Warning: could not send the backup alert: {exc}", err=True)
+
+
 def _size(num: int) -> str:
     value = float(num)
     for unit in ("B", "KB", "MB", "GB"):
@@ -91,12 +121,17 @@ def backup_create(target: Path | None, reason: str, no_upload: bool, output_json
         result = create_backup(
             Path.cwd(), reason=reason, target=target, progress=_progress(output_json)
         )
-    except (BackupError, StackError) as exc:
+    except (BackupError, StackError, OSError) as exc:
+        _alert_backup_failed(str(exc))
         raise _fail(exc) from exc
     data: dict[str, Any] = {"backup_id": result.backup_id, "path": str(result.path)}
     uploaded = False
     if not no_upload:
-        uploaded = _upload_if_configured(result.path, data, output_json)
+        try:
+            uploaded = _upload_if_configured(result.path, data, output_json)
+        except click.ClickException as exc:
+            _alert_backup_failed(exc.message)
+            raise
     if output_json:
         click.echo(json_envelope(data=data))
         return

@@ -3705,6 +3705,7 @@ core-services = [
     { name = "phlo-trino" },
 ]
 defaults = [
+    { name = "phlo-alerting" },
     { name = "phlo-api" },
     { name = "phlo-core-plugins" },
     { name = "phlo-dagster" },
@@ -3721,6 +3722,7 @@ defaults = [
     { name = "phlo-trino" },
 ]
 ducklake = [
+    { name = "phlo-alerting" },
     { name = "phlo-api" },
     { name = "phlo-core-plugins" },
     { name = "phlo-dagster" },
@@ -3840,6 +3842,8 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.0" },
     { name = "pandas", marker = "extra == 'runtime'", specifier = ">=2.3.3" },
     { name = "pandera", marker = "extra == 'runtime'", specifier = ">=0.26.1" },
+    { name = "phlo-alerting", marker = "extra == 'defaults'", editable = "packages/phlo-alerting" },
+    { name = "phlo-alerting", marker = "extra == 'ducklake'", editable = "packages/phlo-alerting" },
     { name = "phlo-api", marker = "extra == 'defaults'", editable = "packages/phlo-api" },
     { name = "phlo-api", marker = "extra == 'ducklake'", editable = "packages/phlo-api" },
     { name = "phlo-core-plugins", marker = "extra == 'defaults'", editable = "packages/phlo-core-plugins" },

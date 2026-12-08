@@ -19,7 +19,9 @@ from typing import Any
 from phlo.capabilities.catalog import CapabilityFamily, CapabilityFamilyDefinition
 from phlo.capabilities.specs import (
     AccessPolicyEnforcerSpec,
+    AlertDestinationSpec,
     AlertSinkSpec,
+    AlertSourceSpec,
     ApiBackendSpec,
     AssetCheckSpec,
     AssetSpec,
@@ -207,6 +209,18 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=AlertSinkSpec,
         key=lambda spec: spec.name,
         provider_method="get_alert_sinks",
+    ),
+    "alert_destination": CapabilityFamilyDefinition(
+        name="alert_destination",
+        spec_type=AlertDestinationSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_alert_destinations",
+    ),
+    "alert_source": CapabilityFamilyDefinition(
+        name="alert_source",
+        spec_type=AlertSourceSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_alert_sources",
     ),
     "api_backend": CapabilityFamilyDefinition(
         name="api_backend",

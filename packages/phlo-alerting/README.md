@@ -16,6 +16,26 @@ phlo plugin install alerting
 
 ## Configuration
 
+Turn alerts on with one line in `phlo.yaml`:
+
+```yaml
+alerts: ${ALERTS_URL}   # phlo secrets set ALERTS_URL
+```
+
+The URL picks the destination: a Slack incoming webhook, `pagerduty://<routing key>`,
+`smtp://user:password@host:587?to=ops@example.com` (or `smtps://`), or any other
+`https://` URL as a generic JSON webhook. The stack then alerts on failed runs and
+checks, runs held for approval, failed backups and unhealthy services. See
+[Send alerts](../../docs/guides/send-alerts.md).
+
+This package provides those destinations (`alert_destination` capabilities), the
+`service_health` alert source, and the opt-in `alerts-docker` read-only proxy it reads
+container health through.
+
+### Legacy environment variables
+
+The `alerting` alert sink used by other integrations still reads these:
+
 | Variable                         | Default | Description                             |
 | -------------------------------- | ------- | --------------------------------------- |
 | `PHLO_ALERT_SLACK_WEBHOOK`       | -       | Slack incoming webhook URL              |

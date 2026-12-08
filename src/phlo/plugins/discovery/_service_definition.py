@@ -227,6 +227,10 @@ class ServiceDefinition:
     # Dotted phlo.yaml key (such as "trino.audit_log") that must be set for a
     # companion to be pulled in; without it the companion stays out of the stack.
     enabled_by: str | None = None
+    # Networks of this service (declared under ``networks``) that every service
+    # running project code (``phlo_dev``) also joins, so code there can reach it
+    # while the network stays internal to them.
+    project_code_networks: list[str] = field(default_factory=list)
     file_validator: Callable[[str, str], None] | None = field(
         default=None, repr=False, compare=False
     )
@@ -293,6 +297,13 @@ class ServiceDefinition:
             or not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*", self.enabled_by)
         ):
             raise ValueError(f"{self.name}: enabled_by must be a dotted phlo.yaml key")
+        if not isinstance(self.project_code_networks, list) or any(
+            not isinstance(name, str) or name not in self.networks
+            for name in self.project_code_networks
+        ):
+            raise ValueError(
+                f"{self.name}: project_code_networks must name networks this service declares"
+            )
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
         if not isinstance(self.sign_in, list) or any(
@@ -408,6 +419,7 @@ class ServiceDefinition:
             client_settings=data.get("client_settings") or {},
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
+            project_code_networks=data.get("project_code_networks") or [],
         )
 
     @classmethod
@@ -448,6 +460,7 @@ class ServiceDefinition:
             client_settings=data.get("client_settings") or {},
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
+            project_code_networks=data.get("project_code_networks") or [],
         )
 
     @classmethod

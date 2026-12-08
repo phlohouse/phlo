@@ -88,4 +88,4 @@ The services stay stopped and the error names the step that failed. Fix the caus
 
 ## Automate it
 
-`phlo backup create --json` and `phlo restore ... --json` print a JSON result with `status` `success`, so a scheduler can run nightly backups and alert on failure. Prune old sets under `.phlo/backups/` after their off-host copies are verified.
+`phlo backup create --json` and `phlo restore ... --json` print a JSON result with `status` `success`, so a scheduler can run nightly backups. With [alerts](send-alerts.md) on, a failed `phlo backup create` sends a `backup_failed` alert itself. Prune old sets under `.phlo/backups/` after their off-host copies are verified.

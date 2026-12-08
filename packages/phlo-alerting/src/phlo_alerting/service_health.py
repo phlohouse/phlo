@@ -1,0 +1,154 @@
+"""Alert when a service of this stack turns unhealthy, and when it recovers.
+
+Docker already runs every service's health check; this source reads the
+results through the read-only ``alerts-docker`` proxy that phlo adds beside
+the stack when ``phlo.yaml`` has an ``alerts:`` key. The proxy passes only
+the container list (no inspection, logs or changes), so the reader sees
+names, labels and states, never a container's environment.
+
+A service counts as unhealthy when its health check fails, it is
+restarting, it is dead, or it exited with a non-zero code (a one-shot setup
+job that finished cleanly exits 0 and is fine). If the proxy cannot be
+reached at all, that is reported once too: silence must not look like health.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+from collections.abc import Mapping
+from typing import Any
+from urllib.parse import quote
+
+import requests
+
+from phlo.capabilities.alerts import AlertEvent
+from phlo.logging_context import get_logger
+
+logger = get_logger(__name__)
+
+PROXY_URL = "http://alerts-docker:2375"
+_PROJECT_LABEL = "com.docker.compose.project"
+_SERVICE_LABEL = "com.docker.compose.service"
+_EXIT_CODE = re.compile(r"^Exited \((-?\d+)\)")
+_UNAVAILABLE = "service-health"
+
+
+def _problem(container: Mapping[str, Any]) -> str | None:
+    """Why a container is unhealthy, or None when it is fine."""
+    state = str(container.get("State") or "").lower()
+    status = str(container.get("Status") or "")
+    if state == "running":
+        return "its health check is failing" if "(unhealthy)" in status else None
+    if state == "restarting":
+        return "it keeps restarting"
+    if state == "dead":
+        return "it is dead"
+    if state == "exited":
+        match = _EXIT_CODE.match(status)
+        code = int(match.group(1)) if match else None
+        return None if code == 0 else f"it exited with code {code if code is not None else '?'}"
+    return None
+
+
+class ContainerHealthSource:
+    """An ``alert_source`` reading container health from the alerts Docker proxy."""
+
+    def __init__(self, proxy_url: str | None = None) -> None:
+        self.proxy_url = (proxy_url or PROXY_URL).rstrip("/")
+
+    def _containers(self) -> list[dict[str, Any]]:
+        response = requests.get(
+            f"{self.proxy_url}/containers/json",
+            params={"all": "1"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise ValueError("Docker returned an unexpected container list")
+        return [item for item in payload if isinstance(item, dict)]
+
+    @staticmethod
+    def _project(containers: list[dict[str, Any]]) -> str | None:
+        """The Compose project this process runs in, from its own container."""
+        hostname = socket.gethostname()
+        for container in containers:
+            if str(container.get("Id") or "").startswith(hostname):
+                return (container.get("Labels") or {}).get(_PROJECT_LABEL)
+        from phlo.config.project import _default_project_root, load_project_model
+        from phlo.infrastructure.utils import compose_project_name
+
+        name = load_project_model(_default_project_root()).name
+        return compose_project_name(name) if name else None
+
+    def collect(self, state: Mapping[str, Any]) -> tuple[list[AlertEvent], dict[str, Any]]:
+        previous: dict[str, str] = dict(state.get("unhealthy") or {})
+        try:
+            containers = self._containers()
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("alerts_service_health_unavailable", error=type(exc).__name__)
+            current = {_UNAVAILABLE: "the alerts Docker proxy cannot be reached"}
+            # Keep the services already known to be down; only add the outage.
+            current.update({k: v for k, v in previous.items() if k != _UNAVAILABLE})
+            return self._changes(previous, current), {"unhealthy": current}
+        project = self._project(containers)
+        current: dict[str, str] = {}
+        for container in containers:
+            labels = container.get("Labels") or {}
+            if project is None or labels.get(_PROJECT_LABEL) != project:
+                continue
+            service = labels.get(_SERVICE_LABEL)
+            reason = _problem(container)
+            if service and reason:
+                current[service] = reason
+        return self._changes(previous, current), {"unhealthy": current}
+
+    @staticmethod
+    def _changes(previous: Mapping[str, str], current: Mapping[str, str]) -> list[AlertEvent]:
+        events: list[AlertEvent] = []
+        for service in sorted(set(current) - set(previous)):
+            unavailable = service == _UNAVAILABLE
+            events.append(
+                AlertEvent(
+                    kind="service_unhealthy",
+                    key=f"service:{service}:{json.dumps(current[service])}",
+                    title=(
+                        "Service health cannot be checked"
+                        if unavailable
+                        else f"Service unhealthy: {service}"
+                    ),
+                    message=(
+                        "phlo cannot read container health: "
+                        f"{current[service]}. Run `phlo services status`."
+                        if unavailable
+                        else f"{service} is unhealthy: {current[service]}. "
+                        f"Run `phlo services status` and `phlo services logs {quote(service)}`."
+                    ),
+                    severity="warning" if unavailable else "critical",
+                    subject=service,
+                    details={"incident_key": f"service:{service}"},
+                )
+            )
+        for service in sorted(set(previous) - set(current)):
+            events.append(
+                AlertEvent(
+                    kind="service_recovered",
+                    key=f"service-recovered:{service}",
+                    title=(
+                        "Service health can be checked again"
+                        if service == _UNAVAILABLE
+                        else f"Service recovered: {service}"
+                    ),
+                    message=(
+                        "phlo can read container health again."
+                        if service == _UNAVAILABLE
+                        else f"{service} is healthy again."
+                    ),
+                    severity="info",
+                    subject=service,
+                    details={"incident_key": f"service:{service}"},
+                )
+            )
+        return events

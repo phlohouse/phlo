@@ -1,0 +1,185 @@
+"""Send the alerts ``phlo.yaml`` asks for from the always-on Dagster daemon.
+
+Present only when ``phlo.yaml`` has an ``alerts:`` key, and running from the
+moment it loads. Each tick it reads what changed since the last one:
+
+* failed runs (Dagster ``RUN_FAILURE`` events),
+* failed asset checks (``ASSET_CHECK_EVALUATION`` events that did not pass),
+* runs waiting for approval and every installed alert source (such as
+  service health), through :func:`phlo.alerts.collect_source_events`.
+
+Delivery goes through :func:`phlo.alerts.notify`. The cursor advances only
+after every alert was delivered, so a destination that is down gets the
+alert on a later tick instead of never (at-least-once delivery).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import dagster as dg
+from dagster._core.definitions.asset_checks.asset_check_evaluation import AssetCheckEvaluation
+from dagster._core.event_api import RunShardedEventsCursor
+
+from phlo.alerts import AlertEvent, collect_source_events, notify
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+_PAGE_SIZE = 100
+_ERROR_LIMIT = 1500
+# Run-sharded storages (local SQLite) ignore event ids and select by run update
+# time, so events can be seen twice; remember recent keys to send each once.
+_SEEN_LIMIT = 500
+_RUN_MARGIN = timedelta(minutes=10)
+
+
+def _latest_storage_id(instance: Any, event_type: Any) -> int:
+    # The storage method: the instance one is deprecated for Dagster 2.0.
+    records = instance.event_log_storage.get_event_records(
+        dg.EventRecordsFilter(event_type=event_type), limit=1, ascending=False
+    )
+    return int(records[0].storage_id) if records else 0
+
+
+def _new_records(instance: Any, event_type: Any, after: int, since: datetime) -> list[Any]:
+    cursor = RunShardedEventsCursor(id=after, run_updated_after=since)
+    return list(
+        instance.event_log_storage.get_event_records(
+            dg.EventRecordsFilter(event_type=event_type, after_cursor=cursor),
+            limit=_PAGE_SIZE,
+            ascending=True,
+        )
+    )
+
+
+def _run_subject(instance: Any, run_id: str, job: str) -> str:
+    """Name what the run was for: its assets, else its job."""
+    run = instance.get_run_by_id(run_id)
+    selection = getattr(run, "asset_selection", None) if run is not None else None
+    if selection:
+        names = sorted(key.to_user_string() for key in selection)
+        return ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+    return job
+
+
+def _step_error(instance: Any, run_id: str) -> str | None:
+    """The first failed step's error, which says why the run failed."""
+    for entry in instance.all_logs(run_id, of_type=dg.DagsterEventType.STEP_FAILURE):
+        error = getattr(getattr(entry.dagster_event, "event_specific_data", None), "error", None)
+        if error is not None:
+            # Dagster wraps user errors; the innermost cause is the real one.
+            while getattr(error, "cause", None) is not None:
+                error = error.cause
+            step = entry.dagster_event.step_key or "step"
+            return f"{step}: {error.message.strip()}"
+    return None
+
+
+def _run_failure_event(instance: Any, record: Any) -> AlertEvent:
+    entry = record.event_log_entry
+    run_id = entry.run_id
+    job = entry.job_name or "run"
+    subject = _run_subject(instance, run_id, job)
+    error = _step_error(instance, run_id) or (
+        getattr(entry.dagster_event, "message", None) or entry.user_message or ""
+    )
+    return AlertEvent(
+        kind="run_failed",
+        key=f"run:{run_id}",
+        title=f"Run failed: {subject}",
+        message=(f"{error.strip()[:_ERROR_LIMIT]}\n" if error else "")
+        + f"Run id: {run_id}. Open it in Observatory or Dagster to see the full logs.",
+        severity="error",
+        subject=subject,
+        run_id=run_id,
+        details={"job": job},
+    )
+
+
+def _check_failure_event(instance: Any, record: Any) -> AlertEvent | None:
+    entry = record.event_log_entry
+    dagster_event = entry.dagster_event
+    evaluation = getattr(dagster_event, "event_specific_data", None)
+    if not isinstance(evaluation, AssetCheckEvaluation) or evaluation.passed:
+        return None
+    asset = evaluation.asset_key.to_user_string()
+    severity = str(getattr(getattr(evaluation, "severity", None), "value", "ERROR")).lower()
+    details: dict[str, Any] = {}
+    for key, value in (evaluation.metadata or {}).items():
+        raw = getattr(value, "value", value)
+        if isinstance(raw, str | int | float | bool) or raw is None:
+            details[str(key)] = raw
+    description = str(getattr(evaluation, "description", "") or "")
+    if not description:
+        # phlo quality checks record what failed under these metadata keys.
+        for key in ("violation", "failure", "reason"):
+            if isinstance(details.get(key), str) and details[key]:
+                description = details[key]
+                break
+    return AlertEvent(
+        kind="check_failed",
+        key=f"check:{entry.run_id}:{record.storage_id}",
+        title=f"Quality check failed: {asset} / {evaluation.check_name}",
+        message=(description[:_ERROR_LIMIT] + "\n" if description else "")
+        + f"Check {evaluation.check_name} on {asset} did not pass.",
+        severity="warning" if severity == "warn" else "error",
+        subject=asset,
+        run_id=entry.run_id,
+        details=details,
+    )
+
+
+@dg.sensor(
+    name="phlo_alerts",
+    description="Send the alerts phlo.yaml asks for (failed runs and checks, held "
+    "approvals, unhealthy services).",
+    minimum_interval_seconds=60,
+    default_status=dg.DefaultSensorStatus.RUNNING,
+)
+def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
+    """Collect what changed since the last tick and deliver it before moving on."""
+    instance = context.instance
+    try:
+        cursor: dict[str, Any] = json.loads(context.cursor) if context.cursor else {}
+    except json.JSONDecodeError:
+        cursor = {}
+    if not isinstance(cursor, dict):
+        cursor = {}
+
+    events: list[AlertEvent] = []
+    now = datetime.now(UTC)
+    try:
+        since = datetime.fromisoformat(cursor["at"]) - _RUN_MARGIN
+    except (KeyError, TypeError, ValueError):
+        since = now - _RUN_MARGIN
+    seen: list[str] = [key for key in cursor.get("seen") or [] if isinstance(key, str)]
+    next_cursor: dict[str, Any] = {"at": now.isoformat()}
+    # Start from now: an operator turning alerts on wants news, not history.
+    for name, event_type, convert in (
+        ("runs", dg.DagsterEventType.RUN_FAILURE, _run_failure_event),
+        ("checks", dg.DagsterEventType.ASSET_CHECK_EVALUATION, _check_failure_event),
+    ):
+        stored = cursor.get(name)
+        first = not isinstance(stored, int)
+        # On the first tick, mark what is already there as seen, so it is never sent.
+        after = stored if isinstance(stored, int) else _latest_storage_id(instance, event_type)
+        last = after
+        for record in _new_records(instance, event_type, 0 if first else after, since):
+            event = convert(instance, record)
+            if event is not None and event.key not in seen:
+                seen.append(event.key)
+                if not first:
+                    events.append(event)
+            last = max(last, int(record.storage_id))
+        next_cursor[name] = last
+    next_cursor["seen"] = seen[-_SEEN_LIMIT:]
+
+    source_events, next_cursor["sources"] = collect_source_events(cursor.get("sources") or {})
+    events.extend(source_events)
+
+    sent = notify(events) if events else 0
+    logger.info("phlo_alerts_tick", collected=len(events), sent=sent)
+    return dg.SensorResult(cursor=json.dumps(next_cursor, sort_keys=True))

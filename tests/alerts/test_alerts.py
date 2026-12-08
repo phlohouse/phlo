@@ -1,0 +1,292 @@
+"""Opt-in alerting from the one ``alerts:`` key in phlo.yaml."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+import phlo.alerts.core as alerts
+from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
+from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
+from phlo.capabilities.registry import clear_capabilities, register_capability
+from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
+
+
+class Recorder:
+    """A destination that claims URLs with one scheme and records deliveries."""
+
+    def __init__(self, scheme: str, score: int = 10, fail: bool = False) -> None:
+        self.scheme = scheme
+        self.score = score
+        self.fail = fail
+        self.sent: list[tuple[str, AlertEvent]] = []
+
+    def match(self, url: str) -> int:
+        return self.score if url.startswith(f"{self.scheme}://") else 0
+
+    def check(self, url: str) -> None:
+        if url.endswith("/bad"):
+            raise ValueError("malformed")
+
+    def send(self, url: str, event: AlertEvent) -> None:
+        if self.fail:
+            raise AlertDeliveryError("HTTP 500")
+        self.sent.append((url, event))
+
+
+@pytest.fixture(autouse=True)
+def registry():
+    clear_capabilities("alert_destination")
+    clear_capabilities("alert_source")
+    clear_config_cache()
+    yield
+    clear_capabilities("alert_destination")
+    clear_capabilities("alert_source")
+    clear_config_cache()
+
+
+def _project(tmp_path: Path, alerts_block: str) -> Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "phlo.yaml").write_text(f"name: demo\n{alerts_block}\n", encoding="utf-8")
+    return tmp_path
+
+
+def _destination(name: str, provider: Recorder) -> Recorder:
+    register_capability("alert_destination", AlertDestinationSpec(name=name, provider=provider))
+    return provider
+
+
+def _event(kind: str = "run_failed") -> AlertEvent:
+    return AlertEvent(kind=kind, key=f"{kind}:1", title="t", message="m")  # type: ignore[arg-type]
+
+
+def test_alerting_is_off_without_the_key(tmp_path: Path) -> None:
+    root = _project(tmp_path, "")
+    assert not alerts.alerts_enabled(root)
+    assert alerts.notify([_event()], root) == 0
+
+
+def test_shorthand_list_and_mapping_forms(tmp_path: Path) -> None:
+    one = load_project_model(_project(tmp_path / "a", "alerts: hook://x")).alerts
+    assert one is not None and one.to == ["hook://x"] and "service_unhealthy" in one.events
+    many = load_project_model(_project(tmp_path / "b", "alerts: [hook://x, hook://y]")).alerts
+    assert many is not None and many.to == ["hook://x", "hook://y"]
+    mapped = load_project_model(
+        _project(tmp_path / "c", "alerts:\n  to: hook://x\n  events: [backup_failed]")
+    ).alerts
+    assert mapped is not None and mapped.events == ["backup_failed"]
+
+
+@pytest.mark.parametrize(
+    "block", ["alerts:\n  to: []", "alerts:\n  to: hook://x\n  events: [lunch]", "alerts: {}"]
+)
+def test_malformed_setting_is_refused_at_load(tmp_path: Path, block: str) -> None:
+    (tmp_path / "x").mkdir()
+    with pytest.raises(ProjectConfigError):
+        load_project_model(_project(tmp_path / "x", block))
+
+
+def test_most_specific_destination_wins(tmp_path: Path) -> None:
+    generic = _destination("generic", Recorder("hook", score=1))
+    specific = _destination("specific", Recorder("hook", score=10))
+    root = _project(tmp_path, "alerts: hook://x")
+    assert alerts.notify([_event()], root) == 1
+    assert len(specific.sent) == 1 and not generic.sent
+    url, event = specific.sent[0]
+    assert url == "hook://x" and event.project == "demo"
+
+
+def test_secret_reference_is_expanded_from_environment(tmp_path: Path, monkeypatch) -> None:
+    recorder = _destination("hook", Recorder("hook"))
+    monkeypatch.setenv("ALERTS_URL", "hook://secret-host/path")
+    alerts.notify([_event()], _project(tmp_path, "alerts: ${ALERTS_URL}"))
+    assert recorder.sent[0][0] == "hook://secret-host/path"
+
+
+def test_secret_reference_is_read_from_project_secrets(tmp_path: Path, monkeypatch) -> None:
+    from phlo.config.project_secrets import update_project_secrets
+
+    recorder = _destination("hook", Recorder("hook"))
+    monkeypatch.delenv("ALERTS_URL", raising=False)
+    root = _project(tmp_path, "alerts: ${ALERTS_URL}")
+    (root / ".phlo").mkdir()
+    update_project_secrets(root / ".phlo", {"ALERTS_URL": "hook://from-secrets"})
+    alerts.notify([_event()], root)
+    assert recorder.sent[0][0] == "hook://from-secrets"
+
+
+def test_missing_secret_fails_closed(tmp_path: Path, monkeypatch) -> None:
+    _destination("hook", Recorder("hook"))
+    monkeypatch.delenv("NOPE", raising=False)
+    with pytest.raises(AlertsConfigError, match="NOPE is not set"):
+        alerts.notify([_event()], _project(tmp_path, "alerts: ${NOPE}"))
+
+
+def test_unrecognised_or_malformed_url_fails_closed(tmp_path: Path) -> None:
+    _destination("hook", Recorder("hook"))
+    with pytest.raises(AlertsConfigError, match="no installed alert destination"):
+        alerts.resolve_destinations(_project(tmp_path / "a", "alerts: ftp://user:pw@host"))
+    with pytest.raises(AlertsConfigError, match="malformed") as raised:
+        alerts.resolve_destinations(_project(tmp_path / "b", "alerts: hook://host/bad"))
+    # The URL, which may carry a credential, is never echoed beyond scheme and host.
+    assert "/bad" not in str(raised.value)
+
+
+def test_tied_destinations_are_ambiguous(tmp_path: Path) -> None:
+    _destination("one", Recorder("hook"))
+    _destination("two", Recorder("hook"))
+    with pytest.raises(AlertsConfigError, match="both claim"):
+        alerts.resolve_destinations(_project(tmp_path, "alerts: hook://x"))
+
+
+def test_on_filters_events_but_recovery_follows_its_kind(tmp_path: Path) -> None:
+    recorder = _destination("hook", Recorder("hook"))
+    root = _project(tmp_path, "alerts:\n  to: hook://x\n  events: [service_unhealthy]")
+    sent = alerts.notify(
+        [_event("run_failed"), _event("service_unhealthy"), _event("service_recovered")], root
+    )
+    assert sent == 2
+    assert [event.kind for _, event in recorder.sent] == ["service_unhealthy", "service_recovered"]
+
+
+def test_failed_destination_does_not_block_others_and_is_raised(tmp_path: Path) -> None:
+    good = _destination("good", Recorder("good"))
+    _destination("bad", Recorder("bad", fail=True))
+    root = _project(tmp_path, "alerts: [bad://x, good://y]")
+    with pytest.raises(AlertDeliveryError, match="bad://x: HTTP 500"):
+        alerts.notify([_event()], root)
+    assert len(good.sent) == 1
+
+
+def test_approvals_alert_once_per_waiting_candidate(tmp_path: Path, monkeypatch) -> None:
+    import phlo.wap_approval as wap_approval
+
+    waiting = [
+        {
+            "run_id": "wap1",
+            "candidate": "abc",
+            "dagster_run_id": "r1",
+            "staging_ref": "wap/1",
+            "target_ref": "main",
+            "required_by": ["orders"],
+        }
+    ]
+    monkeypatch.setattr(wap_approval, "pending_approvals", lambda root: waiting)
+    events, state = alerts.approval_events(tmp_path, {})
+    assert [event.kind for event in events] == ["approval_waiting"]
+    assert "phlo wap approve wap1" in events[0].message
+    again, _ = alerts.approval_events(tmp_path, state)
+    assert again == []
+
+
+def test_sources_are_collected_and_a_failing_source_keeps_its_state(tmp_path: Path) -> None:
+    class Flaky:
+        def collect(self, state):
+            raise RuntimeError("down")
+
+    class Counter:
+        def collect(self, state):
+            count = int(state.get("n", 0)) + 1
+            return [_event("service_unhealthy")], {"n": count}
+
+    register_capability("alert_source", AlertSourceSpec(name="flaky", provider=Flaky()))
+    register_capability("alert_source", AlertSourceSpec(name="counter", provider=Counter()))
+    _destination("hook", Recorder("hook"))
+    root = _project(tmp_path, "alerts:\n  to: hook://x\n  events: [service_unhealthy]")
+    events, state = alerts.collect_source_events({"source:flaky": {"kept": True}}, root)
+    assert [event.kind for event in events] == ["service_unhealthy"]
+    assert state == {"source:flaky": {"kept": True}, "source:counter": {"n": 1}}
+
+
+@pytest.mark.parametrize("error_type", ["backup", "os"])
+def test_failed_backup_sends_an_alert(tmp_path: Path, monkeypatch, error_type: str) -> None:
+    from phlo.backup import engine
+    from phlo.cli.commands.backup import backup_group
+
+    recorder = _destination("hook", Recorder("hook"))
+    _project(tmp_path, "alerts: hook://x")
+    monkeypatch.chdir(tmp_path)
+
+    def boom(*args, **kwargs):
+        if error_type == "os":
+            raise OSError(28, "disk full")
+        raise engine.BackupError("disk full")
+
+    monkeypatch.setattr(engine, "create_backup", boom)
+    result = CliRunner().invoke(backup_group, ["create"])
+    assert result.exit_code == 1 and not isinstance(result.exception, OSError)
+    assert "disk full" in result.output
+    [(_, event)] = recorder.sent
+    assert event.kind == "backup_failed" and "disk full" in event.message
+
+
+def test_backup_alert_delivery_problem_does_not_hide_the_backup_error(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from phlo.backup import engine
+    from phlo.cli.commands.backup import backup_group
+
+    _destination("hook", Recorder("hook", fail=True))
+    _project(tmp_path, "alerts: hook://x")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        engine,
+        "create_backup",
+        lambda *a, **k: (_ for _ in ()).throw(engine.BackupError("disk full")),
+    )
+    result = CliRunner().invoke(backup_group, ["create"])
+    assert result.exit_code != 0
+    assert "disk full" in result.stderr
+    assert "could not send the backup alert" in result.stderr
+
+
+def test_redact_keeps_only_scheme_and_host() -> None:
+    assert alerts.redact("https://hooks.slack.com/services/T/B/secret") == "https://hooks.slack.com"
+    assert alerts.redact("smtp://u:pw@mail.example.com:587?to=a") == "smtp://mail.example.com:587"
+
+
+def test_opt_in_service_joins_only_when_its_key_is_set() -> None:
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
+    from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
+
+    base = ServiceDefinition(name="postgres", description="db")
+    proxy = ServiceDefinition(name="alerts-docker", description="proxy", enabled_by="alerts")
+
+    def names(config):
+        return {
+            service.name
+            for service in ServiceManifestResolver.expand_dependencies(
+                [base], available_services=[base, proxy], project_config=config
+            )
+        }
+
+    assert names({"alerts": "hook://x"}) == {"postgres", "alerts-docker"}
+    assert names({}) == {"postgres"}
+    assert names(None) == {"postgres"}
+
+
+def test_project_code_services_join_the_alerts_proxy_network(tmp_path: Path) -> None:
+    import yaml
+
+    from phlo.plugins.compose.generator import ComposeGenerator
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    root = Path(__file__).resolve().parents[2]
+    proxy = ServiceDefinition.from_yaml(
+        root / "packages/phlo-alerting/src/phlo_alerting/alerts-docker.yaml"
+    )
+    code = ServiceDefinition.from_yaml(
+        root / "packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml"
+    )
+    db = ServiceDefinition(name="postgres", description="db", image="postgres")
+    rendered = yaml.safe_load(
+        ComposeGenerator(ServiceDiscovery()).generate_compose([db, code, proxy], tmp_path)
+    )
+    services = rendered["services"]
+    assert services["alerts-docker"]["networks"] == ["alerts-docker"]
+    assert {"default", "dagster-code", "alerts-docker"} <= set(services["dagster-code"]["networks"])
+    assert "networks" not in services["postgres"]
+    assert rendered["networks"]["alerts-docker"] == {"internal": True}

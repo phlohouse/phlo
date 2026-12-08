@@ -76,15 +76,12 @@ The `phlo-otel` provider reads `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME
 
 ## 5. Configure alerts
 
-Configure one or more `PHLO_ALERT_*` settings for Slack, PagerDuty, or SMTP destinations. The `AlertingHookPlugin` and Dagster `failure_alert_sensor` use those settings to send alerts after failed runs.
+Alerts do not need the observability profile. Add one line to `phlo.yaml`, such as `alerts: ${ALERTS_URL}` after `phlo secrets set ALERTS_URL`, and the stack alerts on failed runs and checks, held approvals, failed backups and unhealthy services. See [Send alerts](send-alerts.md).
 
 ```bash
 phlo alerts status
-phlo alerts list
-phlo alerts test --severity warning
+phlo alerts test
 ```
-
-With no destinations configured, `phlo alerts status` reports zero configured destinations and recommends configuring an alert destination before running a test.
 
 ## Verify
 
