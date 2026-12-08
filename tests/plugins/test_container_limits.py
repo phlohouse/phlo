@@ -79,16 +79,23 @@ def test_backend_renders_its_own_rotation(tmp_path) -> None:
     assert DockerBackend().compose_logging("10m", 3) == ROTATED
 
 
+INVALID_INFRASTRUCTURE = [
+    {"infrastructure": {"logging": {"max_size": "lots"}}},
+    {"infrastructure": {"logging": {"max_files": 0}}},
+    {"infrastructure": {"logging": "yes"}},
+    {"infrastructure": {"memory_limits": "no"}},
+]
+
+
 @pytest.mark.parametrize(
-    "config",
-    [
-        {"infrastructure": {"logging": {"max_size": "lots"}}},
-        {"infrastructure": {"logging": {"max_files": 0}}},
-        {"infrastructure": {"memory_limits": "no"}},
-        {"services": {"trino": {"memory": "4 gigs"}}},
-    ],
+    "config", [*INVALID_INFRASTRUCTURE, {"services": {"trino": {"memory": "4 gigs"}}}]
 )
-def test_invalid_settings_are_refused(config) -> None:
+def test_invalid_settings_fail_config_validation(config) -> None:
     with pytest.raises(ValueError):
         ProjectConfig.model_validate(config)
+
+
+@pytest.mark.parametrize("config", INVALID_INFRASTRUCTURE)
+def test_invalid_stack_settings_are_refused_when_rendering(config) -> None:
+    with pytest.raises(ValueError):
         ContainerLimits.from_project_config(config)
