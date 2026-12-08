@@ -49,7 +49,8 @@ def _render(report: dict[str, Any]) -> str:
                 f"({table.get('snapshots_expired', 0)} expired"
             )
             if table.get("files_removed") is not None:
-                line += f", {table['files_removed']} unreferenced file(s) removed"
+                verb = "to remove" if report["dry_run"] else "removed"
+                line += f", {table['files_removed']} unreferenced file(s) {verb}"
             line += ")"
         if table.get("detail"):
             line += f" [{table['detail']}]"

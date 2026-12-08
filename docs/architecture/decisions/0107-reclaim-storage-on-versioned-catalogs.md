@@ -1,4 +1,4 @@
-# ADR 0096: Reclaim storage on catalogs that keep references
+# ADR 0107: Reclaim storage on catalogs that keep references
 
 ## Status
 
