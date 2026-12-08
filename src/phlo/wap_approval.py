@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -219,8 +220,16 @@ class WapApprovals:
         path = self.path(logical_run_id, candidate)
         path.parent.mkdir(parents=True, exist_ok=True)
         raw = json.dumps({"schema_version": _SCHEMA, **asdict(result)}, indent=2).encode()
-        temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-        temporary.write_bytes(raw)
+        # A unique temporary file per write: two decisions in one process (API
+        # worker threads) must never share, truncate or rewrite each other's file.
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+        )
+        temporary = Path(temporary_name)
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
         try:
             # A hard link is an atomic exclusive create of a complete file: a
             # concurrent approve and reject cannot both win, and a reader never

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,40 @@ def test_decision_is_written_once_per_candidate(tmp_path: Path) -> None:
     assert conflict.value.existing == first
     # A changed candidate needs its own decision.
     approvals.record("run-1", candidate="hash-2", decision="rejected", actor="bob", reason="no")
+
+
+def test_concurrent_decisions_in_one_process_leave_one_whole_record(tmp_path: Path) -> None:
+    approvals = WapApprovals(tmp_path)
+    barrier = threading.Barrier(8)
+    outcomes: list[str] = []
+
+    def decide_once(index: int) -> None:
+        barrier.wait()
+        try:
+            approvals.record(
+                "run-1",
+                candidate="hash-1",
+                decision="approved" if index % 2 else "rejected",
+                actor=f"user-{index}",
+                reason="x" * (index * 200 + 1),
+            )
+            outcomes.append("won")
+        except ApprovalConflict:
+            outcomes.append("conflict")
+
+    threads = [threading.Thread(target=decide_once, args=(i,)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert outcomes.count("won") == 1
+    record = approvals.read("run-1", "hash-1")
+    assert record is not None
+    assert record.reason == "x" * (int(record.actor.split("-")[1]) * 200 + 1)
+    assert [p.name for p in approvals.path("run-1", "hash-1").parent.iterdir()] == [
+        approvals.path("run-1", "hash-1").name
+    ]
 
 
 def test_rejection_needs_a_reason_and_identity(tmp_path: Path) -> None:
