@@ -8,6 +8,7 @@ user's sops key file, outside the project. These commands work on either form.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -284,11 +285,155 @@ def recipients_remove(recipient: str) -> None:
     """Stop an age key decrypting new versions of the secrets.
 
     The secrets are re-encrypted under a new data key. The removed key could
-    have kept an older copy, so rotate the credentials it could read too.
+    have kept an older copy, so rotate the credentials too (`phlo secrets rotate`).
     """
     phlo_dir = _phlo_dir()
     _guard(lambda: store.remove_recipient(phlo_dir, recipient))
     click.echo(
         f"{recipient.strip()} can no longer decrypt new versions of the secrets. "
-        "It may hold an older copy: rotate the credentials it could read."
+        "It may hold an older copy: rotate the credentials with `phlo secrets rotate`."
     )
+
+
+def _running_native_services(root: Path) -> list[str]:
+    from phlo.cli.commands.services.utils import _load_native_state
+
+    alive: list[str] = []
+    for name, entry in _load_native_state(root).items():
+        pid = entry.get("pid") if isinstance(entry, dict) else None
+        if not isinstance(pid, int):
+            continue
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            pass  # alive, run by another user
+        alive.append(name)
+    return sorted(alive)
+
+
+def _post_start_hooks(root: Path):
+    def run(services) -> None:
+        from phlo.cli.commands.services.utils import _run_service_hooks
+        from phlo.cli.infrastructure.utils import get_project_name
+
+        _run_service_hooks("post_start", list(services), get_project_name(), root)
+
+    return run
+
+
+@secrets_group.command("rotate", cls=PhloCommand)
+@click.argument("names", nargs=-1)
+@click.option("--dry-run", is_flag=True, help="Show what would happen and change nothing.")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@click.option(
+    "--rollback",
+    is_flag=True,
+    help="Undo a rotation that was interrupted, putting its old values back.",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("secrets.rotate")
+def secrets_rotate(
+    names: tuple[str, ...], dry_run: bool, yes: bool, rollback: bool, output_json: bool
+) -> None:
+    """Replace generated credentials with new ones, in the secrets and in the services.
+
+    Without NAMES, rotates every generated secret whose services say how. Each
+    service declares how it takes a new value: some keep the credential in their
+    own data (a database role, an admin user), so phlo changes it there first;
+    then the running services are recreated with the new values and checked.
+    If anything fails, the old values are put back everywhere.
+
+    Works the same whether the secrets are encrypted or not; encrypted secrets
+    are re-encrypted under a new data key.
+
+        phlo secrets rotate --dry-run
+        phlo secrets rotate POSTGRES_PASSWORD
+    """
+    from phlo import secret_rotation as rotation
+
+    root = _phlo_dir().parent
+    report = (lambda _line: None) if output_json else click.echo
+    if rollback:
+        if names or dry_run:
+            raise click.UsageError("--rollback takes no NAMES and no --dry-run.")
+        _rollback_rotation(root, report, output_json)
+        return
+    try:
+        plan = rotation.plan_rotation(root, names)
+    except rotation.RotationError as exc:
+        raise click.ClickException(str(exc)) from exc
+    plan = _block_on_native_services(root, plan)
+    refused_named = [item.name for item in plan.refused if item.name in names]
+    stop = plan.blockers or refused_named or not plan.rotating
+    if output_json and (dry_run or stop):
+        click.echo(json_envelope(data={"dry_run": dry_run, **plan.as_dict()}))
+        if plan.blockers or refused_named:
+            sys.exit(1)
+        return
+    if not output_json:
+        _print_rotation_plan(plan)
+    if refused_named:
+        raise click.ClickException(f"Cannot rotate {', '.join(refused_named)} (see above).")
+    if plan.blockers:
+        raise click.ClickException("\n".join(plan.blockers))
+    if not plan.rotating:
+        raise click.ClickException("Nothing to rotate.")
+    if dry_run:
+        click.echo("Dry run: nothing changed.")
+        return
+    if not yes and not output_json:
+        click.confirm("Rotate these credentials now?", abort=True)
+    try:
+        result = rotation.rotate(root, plan, after_restart=_post_start_hooks(root), report=report)
+    except rotation.RotationError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        data = {"rotated": result.rotated, "restarted": result.restarted, "steps": result.steps}
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"Rotated {', '.join(result.rotated)}.")
+
+
+def _rollback_rotation(root: Path, report, output_json: bool) -> None:
+    from phlo import secret_rotation as rotation
+
+    try:
+        restored = rotation.rollback(root, after_restart=_post_start_hooks(root), report=report)
+    except rotation.RotationError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        click.echo(json_envelope(data={"restored": restored}))
+    else:
+        click.echo(f"Put back the old values of {', '.join(restored)}.")
+
+
+def _block_on_native_services(root: Path, plan):
+    from phlo import secret_rotation as rotation
+
+    native = _running_native_services(root)
+    if not native:
+        return plan
+    blocker = (
+        f"Native services are running ({', '.join(native)}). Stop them with "
+        "`phlo services stop --native`, rotate, then start them again."
+    )
+    return rotation.RotationPlan(plan.secrets, plan.running, (*plan.blockers, blocker))
+
+
+def _print_rotation_plan(plan) -> None:
+    from phlo import secret_rotation as rotation
+
+    if plan.rotating:
+        click.echo("Rotating:")
+        for line in rotation.describe(plan.rotating):
+            click.echo(line)
+    if plan.refused:
+        click.echo("Not rotating:")
+        for line in rotation.describe(plan.refused):
+            click.echo(line)
+    if plan.running:
+        click.echo(f"Running services recreated afterwards: {', '.join(plan.running)}")
+    else:
+        click.echo("The stack is not running: services get the new values when they start.")

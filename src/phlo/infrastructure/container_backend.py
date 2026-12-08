@@ -29,6 +29,7 @@ from phlo.config.project_secrets import (
     read_project_secrets,
     render_dotenv,
     secrets_form,
+    service_secrets,
 )
 from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
@@ -265,7 +266,7 @@ def _export_project_secrets(phlo_dir: Path) -> None:
     whole set is also exported as one dotenv-formatted variable, which Compose
     copies into services that run project code.
     """
-    values = read_project_secrets(phlo_dir, strip_quotes=True)
+    values = service_secrets(read_project_secrets(phlo_dir, strip_quotes=True))
     # Plaintext secrets reach Compose through --env-file as before.
     exports = values if secrets_form(phlo_dir) == "encrypted" else {}
     for name in list(_exported_secrets):

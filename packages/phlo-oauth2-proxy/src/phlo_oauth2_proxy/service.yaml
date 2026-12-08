@@ -67,9 +67,14 @@ env_vars:
   OAUTH2_PROXY_CLIENT_SECRET:
     description: OAuth2 client secret; generated for the local sign-in, replace it with your identity provider's (phlo secrets set OAUTH2_PROXY_CLIENT_SECRET) when you use one
     secret: true
+    # With the local sign-in, oauth2-proxy and Dex both read it from a file at start.
+    rotate:
+      apply: phlo_oauth2_proxy.rotation:require_local_sign_in
   OAUTH2_PROXY_COOKIE_SECRET:
     description: Base64url-encoded 32-byte key for cookie encryption (generated with the project's secrets)
     secret: true
+    rotate:
+      impact: Signs everyone out of the web UIs.
   OAUTH2_PROXY_COOKIE_SECURE:
     default: "false"
     description: Set to true when using HTTPS

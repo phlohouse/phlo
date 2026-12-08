@@ -1,5 +1,5 @@
 {
-  "command_count": 236,
+  "command_count": 237,
   "commands": [
     {
       "capabilities": {
@@ -9203,6 +9203,94 @@
           "options": [],
           "required": true,
           "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo secrets rotate",
+      "description": "Replace generated credentials with new ones, in the secrets and in the services.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show what would happen and change nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Undo a rotation that was interrupted, putting its old values back.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "rollback",
+          "nargs": 1,
+          "options": [
+            "--rollback"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },

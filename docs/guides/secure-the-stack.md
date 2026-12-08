@@ -449,7 +449,7 @@ Preflight reports each check as `ok`, `off` (hardening not turned on), `n/a` or 
 
 ## Support boundary
 
-Phlo records request-time authentication and authorisation evidence for its governed surfaces, but it does not secure arbitrary direct ports or implement row-level policies inside Superset. Internal TLS between the stack's own services is opt-in (see above); operators still own TLS termination at the edge, identity-provider availability, backend-native grants, credential rotation, log retention, and network controls.
+Phlo records request-time authentication and authorisation evidence for its governed surfaces, but it does not secure arbitrary direct ports or implement row-level policies inside Superset. Internal TLS between the stack's own services is opt-in (see above); operators still own TLS termination at the edge, identity-provider availability, backend-native grants, rotating credentials issued outside phlo (`phlo secrets rotate` handles the generated ones), log retention, and network controls.
 
 ## Verify
 

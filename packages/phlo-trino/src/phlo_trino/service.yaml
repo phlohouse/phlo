@@ -105,6 +105,8 @@ env_vars:
     default: ""
     description: "Keystore password"
     secret: true
+    rotate:
+      refuse: it unlocks a keystore you supply; re-key the keystore, then set the new password with phlo secrets set
   # Access Control
   TRINO_ACCESS_CONTROL_TYPE:
     default: ""

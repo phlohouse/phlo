@@ -55,6 +55,9 @@ env_vars:
   PHLO_SIGN_IN_PASSWORD:
     description: Password for PHLO_SIGN_IN_EMAIL (generated in .phlo/secrets/.env)
     secret: true
+    # Dex hashes it from the secret file at every start.
+    rotate:
+      impact: "Sign in with the new password: phlo secrets get PHLO_SIGN_IN_PASSWORD"
 
 files:
   - source: dex-config.yaml.tpl

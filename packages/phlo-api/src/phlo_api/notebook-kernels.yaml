@@ -74,6 +74,7 @@ env_vars:
     PHLO_NOTEBOOK_GATEWAY_TOKEN:
         description: Bearer token shared by the API and the notebook kernel host
         secret: true
+        rotate: restart
     PHLO_NOTEBOOK_PACKAGE_INDEX:
         default: ""
         description: Package index URL for notebook packages; empty uses PyPI. The host installs wheels only

@@ -1,0 +1,608 @@
+"""Rotate the project's generated credentials (``phlo secrets rotate``).
+
+Each service declares, per generated secret, how it takes a new value (see
+:class:`phlo.plugins.discovery._service_definition.SecretRotation`): read at
+start (recreate the services that receive it), kept in the service's own state
+(``apply`` changes it in the running service first), or not rotatable.
+
+A rotation runs in this order, and undoes itself when any step fails:
+
+1. Record the run in ``.phlo/state/secret-rotation.json`` (names only) and
+   write the new values to the project's secrets, keeping each old value under
+   ``PHLO_ROTATION_PREVIOUS__<NAME>`` in the same store, so an interrupted run
+   can always be rolled back, encrypted or not.
+2. ``apply`` each credential a service keeps, in service dependency order,
+   while the stack still runs with the old values.
+3. Recreate the running services so every client gets the new values, wait
+   until they are healthy, then run each ``verify``.
+4. Drop the old values and the record.
+
+Rolling back calls ``apply`` with the values swapped, in reverse order, puts the
+old values back in the store and recreates the services again.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import subprocess
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from phlo.config import project_secrets as store
+from phlo.plugins.discovery._service_definition import SecretRotation
+from phlo.upgrade.engine import CommandResult, ComposeStack, subprocess_runner
+
+PREVIOUS_PREFIX = store.ROTATION_PREVIOUS_PREFIX
+JOURNAL = Path(".phlo") / "state" / "secret-rotation.json"
+HEALTH_TIMEOUT_SECONDS = 600.0
+COMMAND_TIMEOUT_SECONDS = 600.0
+
+
+class RotationError(RuntimeError):
+    """A rotation could not be planned or did not complete."""
+
+
+# --------------------------------------------------------------------------- plan
+
+
+@dataclass(frozen=True)
+class SecretPlan:
+    """What rotating one secret involves."""
+
+    name: str
+    services: tuple[str, ...]
+    # rotate (restart only), apply (changed in a running service first) or refuse
+    action: str
+    reason: str | None = None
+    impacts: tuple[str, ...] = ()
+    appliers: tuple[tuple[str, str], ...] = ()  # (service, module:function)
+    verifiers: tuple[tuple[str, str], ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "services": list(self.services),
+            "action": self.action,
+            "reason": self.reason,
+            "impacts": list(self.impacts),
+            "applied_in": sorted({service for service, _ in self.appliers}),
+        }
+
+
+@dataclass(frozen=True)
+class RotationPlan:
+    secrets: tuple[SecretPlan, ...]
+    running: tuple[str, ...]
+    blockers: tuple[str, ...] = ()
+
+    @property
+    def rotating(self) -> tuple[SecretPlan, ...]:
+        return tuple(item for item in self.secrets if item.action != "refuse")
+
+    @property
+    def refused(self) -> tuple[SecretPlan, ...]:
+        return tuple(item for item in self.secrets if item.action == "refuse")
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "rotate": [item.as_dict() for item in self.rotating],
+            "refused": [item.as_dict() for item in self.refused],
+            "running_services": list(self.running),
+            "blockers": list(self.blockers),
+        }
+
+
+def installed_services(root: Path) -> list[Any]:
+    """The project's services, in dependency order: discovered and in its Compose file."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    compose = root / ".phlo" / "docker-compose.yml"
+    if not compose.is_file():
+        raise RotationError("No .phlo/docker-compose.yml here. Run `phlo services init` first.")
+    loaded = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+    names = set((loaded.get("services") or {}) if isinstance(loaded, dict) else {})
+    discovery = ServiceDiscovery()
+    known = discovery.discover()
+    services = [known[name] for name in sorted(names) if name in known]
+    return discovery.resolve_dependencies(services)
+
+
+def plan_rotation(
+    root: Path,
+    names: Sequence[str] = (),
+    *,
+    services: Sequence[Any] | None = None,
+    running: Sequence[str] | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> RotationPlan:
+    """Work out what rotating ``names`` (default: every generated secret) involves."""
+    phlo_dir = root / ".phlo"
+    services = list(installed_services(root) if services is None else services)
+    running = tuple(
+        ComposeStack(root, subprocess_runner).running_services() if running is None else running
+    )
+    environ = os.environ if environ is None else environ
+    values = _read(phlo_dir)
+
+    declared: dict[str, list[tuple[str, SecretRotation | None]]] = {}
+    for service in services:
+        for name, rotation in service.rotations.items():
+            declared.setdefault(name, []).append((service.name, rotation))
+
+    unknown = [name for name in names if name not in declared]
+    if unknown:
+        raise RotationError(
+            f"{', '.join(unknown)}: not a generated secret of this project's services. "
+            "`phlo secrets list` shows the project's secrets; a credential issued "
+            "elsewhere is changed with `phlo secrets set`."
+        )
+    # Services' dependency order, whatever order the names were given in.
+    selected = [name for name in declared if not names or name in names]
+
+    plans: list[SecretPlan] = []
+    for name in selected:
+        owners = declared[name]
+        service_names = tuple(service for service, _ in owners)
+        reason = _refusal(name, owners, values, environ)
+        if reason is not None:
+            plans.append(SecretPlan(name, service_names, "refuse", reason))
+            continue
+        rotations = [(service, rotation) for service, rotation in owners if rotation]
+        appliers = tuple((s, r.apply) for s, r in rotations if r.apply)
+        stopped = sorted({service for service, _ in appliers if service not in running})
+        if stopped:
+            plans.append(
+                SecretPlan(
+                    name,
+                    service_names,
+                    "refuse",
+                    f"{', '.join(stopped)} keeps it in its own data and is not running; "
+                    "start it with `phlo services start`, then rotate",
+                )
+            )
+            continue
+        verifiers = tuple((s, r.verify) for s, r in rotations if r.verify)
+        impacts = tuple(dict.fromkeys(r.impact for _, r in rotations if r.impact))
+        plans.append(
+            SecretPlan(
+                name,
+                service_names,
+                "apply" if appliers else "restart",
+                impacts=impacts,
+                appliers=appliers,
+                verifiers=verifiers,
+            )
+        )
+
+    blockers: list[str] = []
+    if (root / JOURNAL).is_file():
+        blockers.append(
+            "An earlier rotation did not finish. Run `phlo secrets rotate --rollback` "
+            "to put its old values back first."
+        )
+    return RotationPlan(tuple(plans), running, tuple(blockers))
+
+
+def _refusal(
+    name: str,
+    owners: Sequence[tuple[str, SecretRotation | None]],
+    values: Mapping[str, str],
+    environ: Mapping[str, str],
+) -> str | None:
+    for service, rotation in owners:
+        if rotation is None:
+            return f"{service} does not declare how to rotate it"
+        if rotation.refuse:
+            return rotation.refuse
+    if environ.get(name):
+        return "it is set in your shell, which overrides the project's secrets"
+    if not values.get(name):
+        return "it has no value yet; `phlo services start` generates it"
+    return None
+
+
+# --------------------------------------------------------------------------- run
+
+
+@dataclass
+class RotationContext:
+    """What a service's ``apply`` and ``verify`` functions get.
+
+    ``old`` and ``new`` are the values to change from and to (swapped when a
+    rotation is undone). Pass credentials to commands on standard input, never
+    as arguments: ``exec`` and ``run`` take ``input`` for that.
+    """
+
+    name: str
+    old: str
+    new: str
+    service: str
+    root: Path
+    stack: RotationStack
+    values: Mapping[str, str] = field(default_factory=dict)
+
+    def exec(
+        self,
+        argv: Sequence[str],
+        *,
+        input: str | None = None,
+        service: str | None = None,
+        secret_env: bool = False,
+        user: str | None = None,
+    ) -> CommandResult:
+        """Run ``argv`` in the service's running container.
+
+        ``secret_env`` runs it with the credentials the container's main
+        process gets (its secret_env file), which are still the old values
+        until the services are recreated.
+        """
+        if secret_env:
+            from phlo.plugins.compose.secret_env import with_secret_env
+
+            argv = with_secret_env(list(argv))
+        return self.stack.exec_input(service or self.service, argv, input=input, user=user)
+
+    def run(
+        self, argv: Sequence[str], *, input: str | None = None, service: str | None = None
+    ) -> CommandResult:
+        """Run ``argv`` in a one-off container of the service (``compose run --rm``)."""
+        return self.stack.run_input(service or self.service, argv, input=input)
+
+    def check(self, result: CommandResult, what: str) -> CommandResult:
+        """Raise :class:`RotationError` unless ``result`` succeeded."""
+        if result.returncode != 0:
+            raise RotationError(f"{what} failed (exit {result.returncode}):\n{result.tail()}")
+        return result
+
+
+class RotationStack(ComposeStack):
+    """The project's Compose stack, with commands that take standard input."""
+
+    def _run_input(self, argv: Sequence[str], input: str | None) -> CommandResult:
+        environment = dict(os.environ)
+        environment.pop("VIRTUAL_ENV", None)
+        try:
+            completed = subprocess.run(
+                list(argv),
+                cwd=self.root,
+                env=environment,
+                input=input,
+                capture_output=True,
+                text=True,
+                timeout=COMMAND_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except FileNotFoundError as exc:
+            return CommandResult(127, "", f"{argv[0]}: not found ({exc})")
+        except subprocess.TimeoutExpired:
+            return CommandResult(124, "", f"timed out after {COMMAND_TIMEOUT_SECONDS:.0f}s")
+        return CommandResult(completed.returncode, completed.stdout, completed.stderr)
+
+    def exec_input(
+        self, service: str, argv: Sequence[str], *, input: str | None, user: str | None = None
+    ) -> CommandResult:
+        backend = self._backend()
+        container = next(
+            (
+                item.name
+                for item in backend.list_project_containers(self._project_name())
+                if item.service == service and item.state == "running"
+            ),
+            None,
+        )
+        if container is None:
+            return CommandResult(125, "", f"service {service} is not running")
+        command = backend.container_exec_cmd(
+            container_name=container, command=list(argv), user=user
+        )
+        command.insert(2, "-i")
+        return self._run_input(command, input)
+
+    def run_input(self, service: str, argv: Sequence[str], *, input: str | None) -> CommandResult:
+        profiles = self.profiles_for([service])
+        command = self._compose(profiles, "run", "--rm", "--no-deps", "-T", service, *argv)
+        return self._run_input(command, input)
+
+    def recreate(self, services: Sequence[str]) -> None:
+        """Bring ``services`` up again so the changed values reach them."""
+        if not services:
+            return
+        result = self._run_input(
+            self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services), None
+        )
+        if result.returncode != 0:
+            raise RotationError(f"could not restart {', '.join(services)}:\n{result.tail()}")
+
+
+def _read(phlo_dir: Path) -> dict[str, str]:
+    try:
+        return store.read_project_secrets(phlo_dir)
+    except store.ProjectSecretsError as exc:
+        raise RotationError(str(exc)) from exc
+
+
+def _write(phlo_dir: Path, changes: Mapping[str, str | None]) -> None:
+    try:
+        # A new data key too, so whoever kept the old encrypted file learns nothing new.
+        store.update_project_secrets(phlo_dir, changes, rotate_key=True)
+    except store.ProjectSecretsError as exc:
+        raise RotationError(str(exc)) from exc
+
+
+def _call(target: str, context: RotationContext) -> None:
+    module_name, _, function_name = target.partition(":")
+    try:
+        function = getattr(importlib.import_module(module_name), function_name)
+    except (ImportError, AttributeError) as exc:
+        raise RotationError(f"{context.service}: cannot load {target}: {exc}") from exc
+    try:
+        function(context)
+    except RotationError:
+        raise
+    except Exception as exc:  # a provider's failure is reported, then undone
+        raise RotationError(f"{context.service}: {target} failed: {exc}") from exc
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _save_journal(root: Path, journal: Mapping[str, Any]) -> None:
+    path = root / JOURNAL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(journal, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def _load_journal(root: Path) -> dict[str, Any] | None:
+    path = root / JOURNAL
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@dataclass
+class RotationResult:
+    rotated: list[str]
+    restarted: list[str]
+    steps: list[str]
+
+
+Reporter = Callable[[str], None]
+
+
+def rotate(
+    root: Path,
+    plan: RotationPlan,
+    *,
+    stack: RotationStack | None = None,
+    generate: Callable[[str], str] | None = None,
+    after_restart: Callable[[Sequence[str]], None] | None = None,
+    report: Reporter = lambda _: None,
+    health_timeout: float = HEALTH_TIMEOUT_SECONDS,
+) -> RotationResult:
+    """Carry out ``plan``; on any failure undo it and raise :class:`RotationError`."""
+    if plan.blockers:
+        raise RotationError("\n".join(plan.blockers))
+    if not plan.rotating:
+        raise RotationError("Nothing to rotate.")
+    if generate is None:
+        from phlo.plugins.compose.env import generate_local_secret
+
+        generate = generate_local_secret
+    stack = stack or RotationStack(root, subprocess_runner)
+    phlo_dir = root / ".phlo"
+    old = _read(phlo_dir)
+    new = {item.name: generate(item.name) for item in plan.rotating}
+    running = list(plan.running)
+    journal: dict[str, Any] = {
+        "started_at": _now(),
+        "names": [item.name for item in plan.rotating],
+        "running_services": running,
+        "applied": [],
+        "applying": None,
+    }
+    _save_journal(root, journal)
+    changes: dict[str, str | None] = dict(new)
+    changes.update({PREVIOUS_PREFIX + name: old[name] for name in new})
+    try:
+        _write(phlo_dir, changes)
+    except BaseException:
+        # The write is atomic, so the secrets are unchanged: nothing to undo.
+        (root / JOURNAL).unlink(missing_ok=True)
+        raise
+    steps: list[str] = []
+    report(f"Wrote new values for {', '.join(new)} to the project's secrets.")
+    current = {**old, **new}
+    try:
+        for item in plan.rotating:
+            for service, target in item.appliers:
+                journal["applying"] = [item.name, service, target]
+                _save_journal(root, journal)
+                report(f"Changing {item.name} in {service}...")
+                _call(
+                    target,
+                    _context(
+                        item.name, old[item.name], new[item.name], service, root, stack, current
+                    ),
+                )
+                journal["applied"].append([item.name, service, target])
+                journal["applying"] = None
+                _save_journal(root, journal)
+                steps.append(f"changed {item.name} in {service}")
+        _restart(stack, running, after_restart, report, health_timeout)
+        for item in plan.rotating:
+            for service, target in item.verifiers:
+                report(f"Checking {item.name} works in {service}...")
+                _call(
+                    target,
+                    _context(
+                        item.name, old[item.name], new[item.name], service, root, stack, current
+                    ),
+                )
+                steps.append(f"checked {item.name} in {service}")
+    except BaseException as failure:
+        report(f"Rotation failed: {failure}")
+        report("Putting the old values back...")
+        problems = _undo(root, journal, old, new, stack, after_restart, report, health_timeout)
+        message = f"Rotation failed and was undone: {failure}"
+        if problems:
+            message = (
+                f"Rotation failed: {failure}\nUndoing it did not finish:\n- "
+                + "\n- ".join(problems)
+                + (
+                    "\nFix the cause, then run `phlo secrets rotate --rollback`."
+                    if (root / JOURNAL).is_file()
+                    else "\nThe old values are back in the secrets; fix the cause, then run "
+                    "`phlo services start`."
+                )
+            )
+        if isinstance(failure, KeyboardInterrupt):
+            raise
+        raise RotationError(message) from failure
+    _write(phlo_dir, {PREVIOUS_PREFIX + name: None for name in new})
+    (root / JOURNAL).unlink(missing_ok=True)
+    return RotationResult(list(new), running, steps)
+
+
+def _context(
+    name: str,
+    old: str,
+    new: str,
+    service: str,
+    root: Path,
+    stack: RotationStack,
+    values: Mapping[str, str],
+) -> RotationContext:
+    return RotationContext(name, old, new, service, root, stack, dict(values))
+
+
+def _restart(
+    stack: RotationStack,
+    running: Sequence[str],
+    after_restart: Callable[[Sequence[str]], None] | None,
+    report: Reporter,
+    health_timeout: float,
+) -> None:
+    if not running:
+        report("The stack is not running; services get the new values when they start.")
+        return
+    report(f"Restarting {', '.join(running)}...")
+    stack.recreate(running)
+    unhealthy = stack.wait_healthy(running, health_timeout)
+    if unhealthy:
+        raise RotationError("services did not become healthy: " + ", ".join(unhealthy))
+    if after_restart is not None:
+        after_restart(running)
+
+
+def _undo(
+    root: Path,
+    journal: Mapping[str, Any],
+    old: Mapping[str, str],
+    new: Mapping[str, str],
+    stack: RotationStack,
+    after_restart: Callable[[Sequence[str]], None] | None,
+    report: Reporter,
+    health_timeout: float,
+) -> list[str]:
+    """Undo a rotation; return what could not be undone."""
+    problems: list[str] = []
+    attempts = [*journal.get("applied", [])]
+    if journal.get("applying"):
+        # It may have changed the credential before failing. Each apply returns
+        # early when the credential already has the value it is given, so
+        # changing it back is safe either way.
+        attempts.append(journal["applying"])
+    values = {**old}
+    for name, service, target in reversed(attempts):
+        report(f"Changing {name} back in {service}...")
+        try:
+            _call(target, _context(name, new[name], old[name], service, root, stack, values))
+        except RotationError as exc:
+            problems.append(str(exc))
+    if problems:
+        # A service may still hold a new value, so keep both values and the
+        # record: `phlo secrets rotate --rollback` tries again once it is fixed.
+        return problems
+    phlo_dir = root / ".phlo"
+    changes: dict[str, str | None] = {name: old[name] for name in new}
+    changes.update({PREVIOUS_PREFIX + name: None for name in new})
+    try:
+        _write(phlo_dir, changes)
+    except RotationError as exc:
+        return [f"could not restore the project's secrets: {exc}"]
+    (root / JOURNAL).unlink(missing_ok=True)
+    try:
+        _restart(
+            stack, journal.get("running_services") or [], after_restart, report, health_timeout
+        )
+    except RotationError as exc:
+        problems.append(f"{exc} (the old values are back in place)")
+    return problems
+
+
+def rollback(
+    root: Path,
+    *,
+    stack: RotationStack | None = None,
+    after_restart: Callable[[Sequence[str]], None] | None = None,
+    report: Reporter = lambda _: None,
+    health_timeout: float = HEALTH_TIMEOUT_SECONDS,
+) -> list[str]:
+    """Undo an interrupted rotation from its record; return the names restored."""
+    journal = _load_journal(root)
+    if journal is None:
+        raise RotationError("No unfinished rotation to roll back.")
+    phlo_dir = root / ".phlo"
+    values = _read(phlo_dir)
+    names = list(journal.get("names") or [])
+    missing = [name for name in names if PREVIOUS_PREFIX + name not in values]
+    if missing:
+        raise RotationError(
+            f"The project's secrets no longer hold the old values of {', '.join(missing)}, "
+            "so they cannot be put back. Check the services, then delete "
+            f"{JOURNAL.as_posix()}."
+        )
+    old = {name: values[PREVIOUS_PREFIX + name] for name in names}
+    new = {name: values.get(name, "") for name in names}
+    problems = _undo(
+        root,
+        journal,
+        old,
+        new,
+        stack or RotationStack(root, subprocess_runner),
+        after_restart,
+        report,
+        health_timeout,
+    )
+    if problems:
+        raise RotationError("Rollback did not finish:\n- " + "\n- ".join(problems))
+    return names
+
+
+def describe(items: Iterable[SecretPlan]) -> list[str]:
+    """One line per secret, for people."""
+    lines: list[str] = []
+    for item in items:
+        if item.action == "refuse":
+            lines.append(f"  {item.name}: not rotated: {item.reason}")
+            continue
+        where = (
+            f"changed in {', '.join(sorted({s for s, _ in item.appliers}))}, then "
+            if item.appliers
+            else ""
+        )
+        line = f"  {item.name}: {where}services restarted with it"
+        for impact in item.impacts:
+            line += f"\n    {impact}"
+        lines.append(line)
+    return lines
