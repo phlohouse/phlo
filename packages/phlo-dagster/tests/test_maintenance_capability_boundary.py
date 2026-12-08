@@ -139,7 +139,7 @@ def test_maintenance_source_does_not_import_concrete_provider_modules() -> None:
 
 
 def test_orphan_execute_uses_plan_result_and_refuses_without_executor(monkeypatch) -> None:
-    """The Dagster op forwards the real plan fence and never resolves Trino."""
+    """The Dagster op forwards the real plan fence, never resolves Trino, and reports the store's refusal."""
     store = FakeMaintenanceRetentionStore()
     resolutions: list[tuple[str, str]] = []
 
@@ -177,7 +177,6 @@ def test_orphan_execute_uses_plan_result_and_refuses_without_executor(monkeypatc
     assert result["total_deleted_files"] == 0
     assert result["errors"]
     warning_messages = [call.args[0] for call in context.log.warning.call_args_list]
-    assert any("no provider deletion is submitted" in message for message in warning_messages)
     assert any("only a threshold" in message for message in warning_messages)
 
 

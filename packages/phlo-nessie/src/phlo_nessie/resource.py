@@ -24,8 +24,9 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import quote
 
 import requests
 from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -497,6 +498,94 @@ class NessieResource:
                 return False
             seen_tokens.add(token)
         return True
+
+    def _paged(self, path: str, key: str, params: dict[str, object]) -> Any:
+        """Yield every item of a paged Nessie v2 listing, raising on any gap."""
+        token: str | None = None
+        seen_tokens: set[str] = set()
+        while True:
+            response = self._request(
+                "GET",
+                self._url(path),
+                params={**params, "max-records": 250, **({"page-token": token} if token else {})},
+                timeout=30,
+            )
+            response.raise_for_status()
+            page = response.json() or {}
+            yield from page.get(key, [])
+            if not page.get("hasMore"):
+                return
+            token = page.get("token")
+            if not token or token in seen_tokens:
+                raise RuntimeError(f"Nessie listing {path} did not return a usable page token")
+            seen_tokens.add(token)
+
+    def live_metadata_locations(self, *, table_location: str, since: datetime) -> list[str]:
+        """Return the table metadata files any branch or tag can still read.
+
+        For every reference this keeps the state at its head, each state a
+        commit set at or after ``since``, and the state in force at ``since``
+        (the first commit older than it). Anything only older commits point at
+        is history past the window. Raises on any incomplete listing, so a
+        caller never deletes from a partial answer.
+        """
+        prefix = _location_key(table_location).rstrip("/") + "/"
+        cutoff = since if since.tzinfo else since.replace(tzinfo=UTC)
+        live: set[str] = set()
+
+        def keep(content: Any) -> None:
+            location = content.get("metadataLocation") if isinstance(content, dict) else None
+            if isinstance(location, str) and _location_key(location).startswith(prefix):
+                live.add(location)
+
+        references = list(self._paged("/api/v2/trees", "references", {}))
+        for reference in references:
+            name, head = reference.get("name"), reference.get("hash")
+            if not name or not head:
+                raise RuntimeError(f"Nessie reference without a name or hash: {reference!r}")
+            pinned = f"/api/v2/trees/{quote(str(name), safe='')}@{head}"
+            boundary: str | None = None
+            for entry in self._paged(f"{pinned}/history", "logEntries", {"fetch": "ALL"}):
+                meta = entry.get("commitMeta") or {}
+                committed = _parse_time(meta.get("commitTime"))
+                if committed is None:
+                    raise RuntimeError(f"Nessie commit {meta.get('hash')!r} has no commit time")
+                if committed < cutoff:
+                    boundary = meta.get("hash")
+                    break
+                for operation in entry.get("operations") or []:
+                    if operation.get("type") == "PUT":
+                        keep(operation.get("content"))
+            # The window starts in the middle of the state the boundary commit
+            # left, and the head is live however old it is, so both are read
+            # whole. With no boundary every commit was inside the window.
+            states = {head} if boundary is None else {head, boundary}
+            for commit in states:
+                ref_at = f"/api/v2/trees/{quote(str(name), safe='')}@{commit}/entries"
+                for item in self._paged(ref_at, "entries", {"content": "true"}):
+                    keep(item.get("content"))
+        logger.info(
+            "nessie_live_metadata_listed",
+            table_location=table_location,
+            reference_count=len(references),
+            live_metadata_count=len(live),
+        )
+        return sorted(live)
+
+
+def _location_key(location: str) -> str:
+    """Compare storage paths without their scheme (s3, s3a and s3n name one object)."""
+    return location.split("://", 1)[-1]
+
+
+def _parse_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 class BranchManagerResource:

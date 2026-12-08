@@ -41,8 +41,20 @@ def maintenance_store() -> Any:
     return resolution.provider
 
 
+# Plan-bound deletions that share the retention window, limits and token fence.
+_RETENTION_OPERATIONS = frozenset({"snapshot_expiry", "orphan_cleanup"})
+_STORE_OPERATION_NAMES = {
+    "expire_snapshots": "snapshot_expiry",
+    "cleanup_orphan_files": "orphan_cleanup",
+}
+
+
 def _store_method(operation: str) -> Any:
-    methods = {"compact": "compact", "snapshot_expiry": "expire_snapshots"}
+    methods = {
+        "compact": "compact",
+        "snapshot_expiry": "expire_snapshots",
+        "orphan_cleanup": "cleanup_orphan_files",
+    }
     if operation not in methods:
         raise MaintenanceError("unknown_maintenance_operation", operation)
     method = getattr(maintenance_store(), methods[operation], None)
@@ -65,14 +77,15 @@ def plan_maintenance(
     """Read a provider plan with shared defaults; never resolve an executor."""
     method = _store_method(operation)
     kwargs: dict[str, Any] = {"table_name": table, "override_ref": ref, "dry_run": True}
-    if operation == "snapshot_expiry":
+    if operation in _RETENTION_OPERATIONS:
         kwargs.update(
             catalog=catalog,
             retention_hours=retention_hours,
-            retain_last=retain_last,
             max_affected_objects=max_affected_objects,
             max_affected_bytes=max_affected_bytes,
         )
+    if operation == "snapshot_expiry":
+        kwargs["retain_last"] = retain_last
     try:
         result = method(**kwargs)
     except ValueError as exc:
@@ -107,13 +120,8 @@ class MaintenancePlan:
     ) -> MaintenancePlan:
         """Bind without discovery or I/O; request targets may confirm, not redirect."""
         operation = str(data.get("operation", ""))
-        if operation == "expire_snapshots":
-            operation = "snapshot_expiry"
-        if operation == "orphan_delete":
-            raise MaintenanceError(
-                "orphan_delete_unsupported", "orphan deletion is unsupported in v1"
-            )
-        if operation not in {"compact", "snapshot_expiry"}:
+        operation = _STORE_OPERATION_NAMES.get(operation, operation)
+        if operation not in {"compact", *_RETENTION_OPERATIONS}:
             raise MaintenanceError("unknown_maintenance_operation", operation)
         bound_table = str(data.get("table_name") or "")
         bound_ref = str(data.get("ref") or "main")
@@ -150,7 +158,9 @@ class MaintenancePlan:
             "override_ref": self.ref,
             "dry_run": False,
         }
-        if resolution is not None:
+        # The table store deletes confirmed orphan files itself; only engine
+        # submissions (compaction, snapshot expiry) go through an executor.
+        if resolution is not None and self.operation != "orphan_cleanup":
             kwargs["executor"] = resolution.provider.for_ref(self.ref)
         if self.operation == "compact":
             kwargs["expected_revision"] = self.before_revision
@@ -159,11 +169,12 @@ class MaintenancePlan:
                 expected_snapshot_id=self.before_revision,
                 confirmation_token=self.plan_token,
                 retention_hours=self.planned.get("retention_hours", SAFE_MIN_RETENTION_HOURS),
-                retain_last=self.planned.get("retain_last", 5),
                 catalog=self.planned.get("catalog"),
                 max_affected_objects=self.planned.get("max_affected_objects"),
                 max_affected_bytes=self.planned.get("max_affected_bytes"),
             )
+            if self.operation == "snapshot_expiry":
+                kwargs["retain_last"] = self.planned.get("retain_last", 5)
         return execute_maintenance(
             journal,
             operation=self.operation,

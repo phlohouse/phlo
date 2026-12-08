@@ -111,12 +111,16 @@ def maintenance_inventory(output_format: str, output_json: bool = False) -> None
 
 
 @maintenance_group.command("plan", cls=PhloCommand)
-@click.option("--operation", type=click.Choice(["compact", "snapshot_expiry"]), required=True)
+@click.option(
+    "--operation",
+    type=click.Choice(["compact", "snapshot_expiry", "orphan_cleanup"]),
+    required=True,
+)
 @click.option("--table", required=True, help="Fully qualified table name.")
 @click.option("--ref", default="main", help="Catalog ref/branch.")
 @click.option(
     "--catalog",
-    help="Catalog identifier recorded in the plan (snapshot_expiry execute requires it).",
+    help="Catalog identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
 )
 @click.option("--retention-hours", type=int, help="Retention window recorded in the expiry plan.")
 @click.option(
@@ -125,12 +129,12 @@ def maintenance_inventory(output_format: str, output_json: bool = False) -> None
 @click.option(
     "--max-affected-objects",
     type=int,
-    help="Safety limit recorded in the plan (snapshot_expiry execute requires it).",
+    help="Safety limit recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
 )
 @click.option(
     "--max-affected-bytes",
     type=int,
-    help="Safety limit recorded in the plan (snapshot_expiry execute requires it).",
+    help="Safety limit recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @click.option("--format", "output_format", type=click.Choice(["json", "table"]), default="table")
@@ -181,7 +185,7 @@ def maintenance_plan(
         from phlo.capabilities.maintenance import SAFE_MIN_RETENTION_HOURS
 
         if (
-            operation == "snapshot_expiry"
+            operation in {"snapshot_expiry", "orphan_cleanup"}
             and retention_hours is not None
             and retention_hours < SAFE_MIN_RETENTION_HOURS
         ):

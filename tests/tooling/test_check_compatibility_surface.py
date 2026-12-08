@@ -97,6 +97,30 @@ def test_additions_need_no_entry() -> None:
     assert _run(new) == []
 
 
+def test_a_new_choice_needs_no_entry_but_a_dropped_one_does() -> None:
+    baseline = _surface()
+    baseline["cli"][0]["parameters"][0]["choices"] = ["dev", "prod"]
+    grown = copy.deepcopy(baseline)
+    grown["cli"][0]["parameters"][0]["choices"] = ["dev", "prod", "staging"]
+    shrunk = copy.deepcopy(baseline)
+    shrunk["cli"][0]["parameters"][0]["choices"] = ["dev"]
+
+    def run(new: dict[str, Any]) -> list[str]:
+        return checker.check(
+            baseline=baseline,
+            surface=new,
+            register={"schema_version": 1, "entries": []},
+            current_version=Version("0.20.0"),
+            baseline_version=Version("0.20.0"),
+            http_routes=set(new["http"]),
+            cli_commands={c["command"] for c in new["cli"]},
+        )
+
+    assert run(grown) == []
+    [error] = run(shrunk)
+    assert "cli 'phlo run --env' was changed" in error
+
+
 @pytest.mark.parametrize(
     ("mutate", "expected"),
     [
