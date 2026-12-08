@@ -296,7 +296,13 @@ def _part(ids: set[str], *, host: str, fail: str | None = None) -> dict[str, obj
     return release_evidence.finalize_bundle(bundle)
 
 
-PARTS = ("core", "observatory-fresh", "observatory-upgrade", "lakehouse-upgrade")
+PARTS = (
+    "core",
+    "observatory-fresh",
+    "observatory-upgrade",
+    "lakehouse-upgrade",
+    "lakehouse-upgrade-skip",
+)
 
 
 def _split(fail: str | None = None) -> list[dict[str, object]]:

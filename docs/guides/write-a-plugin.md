@@ -24,6 +24,7 @@ class MyDbServicePlugin(ServicePlugin):
         return PluginMetadata(
             name="mydb",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="MyDB service for local development",
             author="Data Team",
             tags=["database"],
@@ -108,6 +109,19 @@ secret_env:
 
 The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must
 not read these variables from its environment.
+
+### Bound memory
+
+Declare a memory limit for every container the plugin adds, sized for the
+service's normal workload with headroom (measure peak usage with
+`docker stats`). For a JVM, leave room above its heap. Projects can replace it
+with `services.<name>.memory` or switch limits off; log rotation is applied to
+every service by Phlo, so plugins do not declare `logging`.
+
+```yaml
+compose:
+  mem_limit: 512m
+```
 
 ### Keep state across upgrades
 

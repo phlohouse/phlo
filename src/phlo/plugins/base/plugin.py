@@ -85,6 +85,7 @@ class PluginMetadata:
         metadata = PluginMetadata(
             name="postgres-source",
             version="2.1.0",
+            plugin_api=">=1.0,<2",
             description="PostgreSQL data source connector",
             author="Phlo Team <team@phlo.dev>",
             license="Apache-2.0",
@@ -131,6 +132,11 @@ class PluginMetadata:
 
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
     """Concrete guarantees the plugin or provider supports."""
+
+    plugin_api: str = ""
+    """Plugin API versions this plugin works with, as a version range such as
+    ``">=1.0,<2"``. Installed plugins that leave it empty, or whose range
+    excludes ``phlo.plugins.base.PLUGIN_API_VERSION``, are refused at discovery."""
 
 
 class Plugin(ABC):

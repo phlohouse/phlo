@@ -18,6 +18,7 @@ DltCliPlugin = cli_command_plugin_class(
     "DltCliPlugin",
     name="dlt",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Workflow scaffolding commands for DLT ingestion",
     commands=[workflow_group],
 )

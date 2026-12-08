@@ -320,6 +320,7 @@ DbtCliPlugin = cli_command_plugin_class(
     "DbtCliPlugin",
     name="dbt",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="dbt CLI commands",
     commands=[dbt_group],
 )

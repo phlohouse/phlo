@@ -79,6 +79,7 @@ class OtelHookPlugin(HookPlugin):
         return PluginMetadata(
             name="otel",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="OpenTelemetry instrumentation for Phlo",
         )
 

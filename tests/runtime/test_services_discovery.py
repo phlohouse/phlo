@@ -58,7 +58,7 @@ class NonMappingServicePlugin(ServicePlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="bad_service", version="1.0.0")
+        return PluginMetadata(name="bad_service", version="1.0.0", plugin_api=">=1.0,<2")
 
     @property
     def service_definition(self) -> dict[str, Any]:

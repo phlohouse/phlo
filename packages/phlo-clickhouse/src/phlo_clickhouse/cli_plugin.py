@@ -18,6 +18,7 @@ ClickHouseCliPlugin = cli_command_plugin_class(
     "ClickHouseCliPlugin",
     name="clickhouse",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="CLI commands for ClickHouse data plane access",
     commands=[clickhouse_group],
 )

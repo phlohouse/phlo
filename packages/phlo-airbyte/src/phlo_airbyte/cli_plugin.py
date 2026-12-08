@@ -10,6 +10,7 @@ AirbyteCliPlugin = cli_command_plugin_class(
     "AirbyteCliPlugin",
     name="airbyte",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Airbyte connection and sync commands",
     commands=[airbyte_group],
 )

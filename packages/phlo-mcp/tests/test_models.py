@@ -44,7 +44,7 @@ def test_mcp_tools_resource_exposes_output_schema_and_required_scope() -> None:
 
 
 def test_http_status_errors_preserve_api_detail() -> None:
-    request = httpx.Request("POST", "http://test/api/authoring/workflows")
+    request = httpx.Request("POST", "http://test/api/v1/authoring/workflows")
     response = httpx.Response(
         409,
         json={

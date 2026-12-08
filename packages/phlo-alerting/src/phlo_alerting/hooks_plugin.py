@@ -61,6 +61,7 @@ class AlertingHookPlugin(HookPlugin):
         return PluginMetadata(
             name="alerting",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Alerting hooks for quality and telemetry events",
         )
 

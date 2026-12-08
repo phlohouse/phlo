@@ -34,6 +34,10 @@ REQUIRED_DEMONSTRATIONS: tuple[tuple[str, str], ...] = (
     ("observatory_fresh_install", "Fresh installed Observatory journey"),
     ("observatory_retained_upgrade", "Retained-volume Observatory upgrade journey"),
     ("lakehouse_upgrade_rollback", "In-place upgrade from the previous release and rollback"),
+    (
+        "lakehouse_upgrade_skip_release",
+        "In-place upgrade from the release before the previous one (N-2) and rollback",
+    ),
     ("project_scaffold", "Project scaffold from installed artifacts"),
     ("production_preflight", "Production readiness preflight"),
     ("negative_security", "Negative security enforcement"),

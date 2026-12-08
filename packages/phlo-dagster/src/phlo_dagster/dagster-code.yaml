@@ -26,6 +26,7 @@ networks:
   dagster-code:
     internal: true
 compose:
+  mem_limit: 4g
   restart: unless-stopped
   # Run state lives in PostgreSQL (dumped logically); the project mount holds code
   # and logs, so an online backup (backup.online) need not stop this service.

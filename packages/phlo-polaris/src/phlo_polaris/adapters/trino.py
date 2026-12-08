@@ -60,6 +60,7 @@ class TrinoPolarisIcebergCatalogPlugin(CatalogPlugin):
         return PluginMetadata(
             name="iceberg",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Trino Iceberg catalog backed by Apache Polaris REST",
             tags=["trino", "iceberg", "polaris", "lakehouse"],
         )

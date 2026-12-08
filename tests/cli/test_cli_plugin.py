@@ -40,7 +40,7 @@ class DummyIngestionProvider(IngestionProviderPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="dummy_ingestion", version="1.0.0")
+        return PluginMetadata(name="dummy_ingestion", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_decorator(self):
         return lambda fn=None, **_kwargs: fn
@@ -54,7 +54,7 @@ class DummyQualityProvider(QualityProviderPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="dummy_quality_provider", version="1.0.0")
+        return PluginMetadata(name="dummy_quality_provider", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_decorator(self):
         return lambda fn=None, **_kwargs: fn
@@ -68,7 +68,9 @@ class DummyTransformationProvider(TransformationProviderPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="dummy_transformation_provider", version="1.0.0")
+        return PluginMetadata(
+            name="dummy_transformation_provider", version="1.0.0", plugin_api=">=1.0,<2"
+        )
 
     def get_asset_retriever(self):
         return list
@@ -79,7 +81,7 @@ class DummyCliCommand(CliCommandPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="dummy_cli", version="1.0.0")
+        return PluginMetadata(name="dummy_cli", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_cli_commands(self):
         return []

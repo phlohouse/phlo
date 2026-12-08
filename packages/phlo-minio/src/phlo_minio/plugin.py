@@ -60,6 +60,7 @@ MinioServicePlugin = service_plugin_class(
     "MinioServicePlugin",
     name="minio",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="S3-compatible object storage for data lake",
     author="Phlo Team",
     tags=["core", "storage", "s3"],
@@ -70,6 +71,7 @@ MinioSetupServicePlugin = service_plugin_class(
     "MinioSetupServicePlugin",
     name="minio-setup",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Initialize MinIO buckets for data lake",
     author="Phlo Team",
     tags=["core", "storage", "bootstrap"],
@@ -264,6 +266,7 @@ class MinioResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="minio",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="MinIO object-store capability for Phlo",
             tags=["core", "storage", "s3"],
         )

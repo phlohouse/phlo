@@ -189,7 +189,13 @@ def test_release_smoke_runs_every_golden_path_part_and_merges_their_evidence() -
     workflow = yaml.safe_load((WORKFLOW_ROOT / "release-build.yml").read_text(encoding="utf-8"))
     smoke = workflow["jobs"]["smoke"]
     parts = smoke["strategy"]["matrix"]["part"]
-    assert parts == ["core", "observatory-fresh", "observatory-upgrade", "lakehouse-upgrade"]
+    assert parts == [
+        "core",
+        "observatory-fresh",
+        "observatory-upgrade",
+        "lakehouse-upgrade",
+        "lakehouse-upgrade-skip",
+    ]
     acceptance = next(
         step for step in smoke["steps"] if "scripts/release_golden_path.py" in step.get("run", "")
     )
@@ -201,6 +207,8 @@ def test_release_smoke_runs_every_golden_path_part_and_merges_their_evidence() -
         "candidate/bom.json",
         "--previous-candidate-bom",
         "previous/bom.json",
+        "--skip-release-candidate-bom",
+        "skip-release/bom.json",
         "--part",
         "$PART",
         "--upgrade-scope",

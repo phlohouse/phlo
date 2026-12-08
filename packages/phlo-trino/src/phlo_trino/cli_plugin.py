@@ -19,6 +19,7 @@ TrinoCliPlugin = cli_command_plugin_class(
     "TrinoCliPlugin",
     name="trino",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="CLI commands for Trino query access",
     commands=[trino_group],
 )

@@ -10,6 +10,7 @@ depends_on:
   - rustfs
 
 compose:
+  mem_limit: 256m
   restart: "no"
   entrypoint: /bin/sh
   command: >

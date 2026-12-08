@@ -42,6 +42,7 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
+from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
@@ -858,6 +859,18 @@ def apply_project_tls(
     return overlaid
 
 
+def container_limits(project_config: dict) -> ContainerLimits:
+    """Read phlo.yaml log rotation and memory limits for the project's container backend."""
+    from phlo.infrastructure.container_backend import project_compose_logging
+
+    try:
+        return ContainerLimits.from_project_config(
+            project_config, render_logging=project_compose_logging()
+        )
+    except ValueError as exc:
+        raise user_error("invalid phlo.yaml", details={"infrastructure": str(exc)}) from exc
+
+
 def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
     """Generate Compose, reporting invalid project state as a CLI error."""
     try:
@@ -1165,6 +1178,35 @@ _OPERATE_ACTIONS = (
 )
 
 
+# Platform-wide reads behind the /api/v1 routes that replaced the unversioned
+# families (ADR 0100). Those families never applied RBAC in local development,
+# while every /api/v1 route does, so the development identity keeps them here.
+# Each read names the resource ids it covers: the project itself (the API's
+# resource id when a route names no resource) and the route's own selectors,
+# never ``env=...``, so other environments stay closed.
+DEV_PLATFORM_READS = (
+    ("service.read", "service", ("project", "name=*")),
+    ("observability.read", "observability", ("project", "run_id=*")),
+    ("maintenance.read", "maintenance", ("project",)),
+    ("audit.read", "audit", ("project", "run_id=*", "asset_key=*")),
+)
+
+
+def dev_platform_read_policies() -> list[dict]:
+    """Return the development identity's platform-wide read policies."""
+    return [
+        {
+            "policy_id": f"observatory-dev-platform-{action.replace('.', '-')}-{index}",
+            "effect": "allow",
+            "principal": {"roles": ["admin"]},
+            "action": action,
+            "resource": {"type": resource_type, "id_pattern": pattern},
+        }
+        for action, resource_type, patterns in DEV_PLATFORM_READS
+        for index, pattern in enumerate(patterns)
+    ]
+
+
 # What the development identity gains when each service is part of the stack.
 _DEV_GRANTS = (
     # The Query page reads through whichever query engine the stack selects.
@@ -1218,8 +1260,6 @@ def dev_access_policies(
         if not path.is_file() or path.is_symlink():
             return None
         current = path.read_text(encoding="utf-8")
-    if not grants:
-        return None
     data = yaml.safe_load(current) or {}
     policies = data.get("policies") if isinstance(data, dict) else None
     if not isinstance(policies, list):
@@ -1228,7 +1268,11 @@ def dev_access_policies(
     if _DEV_IDENTITY_POLICY not in ids:
         return None
     environments = list(environments)
-    added: list[dict] = []
+    added: list[dict] = (
+        [policy for policy in dev_platform_read_policies() if policy["policy_id"] not in ids]
+        if "phlo-api" in names
+        else []
+    )
     for _service, group, actions, label in grants:
         new = [
             {
@@ -1348,6 +1392,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         phlo_dir,
         user_overrides=user_overrides,
         env_values={**os.environ, **env_overrides, **existing_env_local},
+        container_limits=container_limits(config),
         **dev,
     )
 

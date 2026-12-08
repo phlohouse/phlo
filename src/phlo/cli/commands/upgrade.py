@@ -137,13 +137,22 @@ def _print_plan(plan: Any) -> None:
 
 @upgrade_group.command("plan", cls=PhloCommand)
 @click.option("--to", "to_version", help="Release to upgrade to (default: the latest).")
+@click.option(
+    "--allow-untested-path",
+    is_flag=True,
+    help="Upgrade more than two release lines at once, which releases are not tested for.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
-def plan_cmd(to_version: str | None, output_json: bool = False) -> None:
+def plan_cmd(
+    to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
+) -> None:
     """Review an upgrade without changing anything."""
     from phlo.upgrade.engine import DriverMismatch, UpgradeError, plan_upgrade
 
     try:
-        plan = plan_upgrade(_context(output_json), to=to_version)
+        plan = plan_upgrade(
+            _context(output_json), to=to_version, allow_untested_path=allow_untested_path
+        )
     except DriverMismatch as exc:
         try:
             _relaunch(exc.packages)
@@ -163,6 +172,10 @@ def plan_cmd(to_version: str | None, output_json: bool = False) -> None:
     )
     if plan.migrations:
         click.echo("Data migrations run before start: " + ", ".join(plan.migrations))
+    if plan.untested_path:
+        click.echo(
+            f"\nWarning: untested upgrade path, accepted with --allow-untested-path: {plan.untested_path}"
+        )
     if plan.blockers:
         click.echo("\nBlocked; resolve these and plan again:")
         for blocker in plan.blockers:

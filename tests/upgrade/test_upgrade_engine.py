@@ -1147,3 +1147,25 @@ def test_a_journal_written_before_declared_reloads_still_loads(project) -> None:
     assert journal is not None
     assert journal.reloading == ["postgres"]
     assert journal.reloads == {"postgres": {"to_version": "19.0"}}
+
+
+def test_plan_blocks_an_upgrade_more_than_two_release_lines_ahead(ctx, project, world) -> None:
+    (project / "uv.lock").write_text(_lock({"phlo": "0.17.0", "phlo-dagster": "0.17.0"}))
+    plan = plan_upgrade(ctx)
+    assert any("Upgrade to 0.19 first" in blocker for blocker in plan.blockers)
+    assert plan.untested_path is None
+    with pytest.raises(UpgradeError, match="blockers"):
+        apply_upgrade(ctx, plan.token)
+
+
+def test_allow_untested_path_records_the_choice_instead_of_blocking(ctx, project, world) -> None:
+    (project / "uv.lock").write_text(_lock({"phlo": "0.17.0", "phlo-dagster": "0.17.0"}))
+    plan = plan_upgrade(ctx, allow_untested_path=True)
+    assert plan.blockers == []
+    assert plan.untested_path is not None and "0.17.0" in plan.untested_path
+
+
+def test_two_release_lines_ahead_is_a_tested_path(ctx, project, world) -> None:
+    (project / "uv.lock").write_text(_lock({"phlo": "0.18.2", "phlo-dagster": "0.18.2"}))
+    plan = plan_upgrade(ctx)
+    assert plan.blockers == [] and plan.untested_path is None

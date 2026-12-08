@@ -346,6 +346,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         return PluginMetadata(
             name="dagster",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Dagster orchestrator adapter for Phlo capability specs",
         )
 

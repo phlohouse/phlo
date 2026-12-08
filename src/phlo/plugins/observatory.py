@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from phlo.config.settings import get_settings
 from phlo.logging import get_logger
 from phlo.plugins.base.plugin import Plugin
+from phlo.plugins.base.plugin_api import plugin_api_mismatch
 from phlo.plugins.discovery._entry_points import entry_points_for_group
 
 logger = get_logger(__name__)
@@ -152,6 +153,15 @@ def discover_observatory_extensions() -> list[ObservatoryExtensionPlugin]:
                 entry_point_name=entry_point.name,
                 plugin_type=type(plugin).__name__,
                 expected_type="ObservatoryExtensionPlugin",
+            )
+            continue
+        mismatch = plugin_api_mismatch(entry_point.name, plugin.metadata.plugin_api)
+        if mismatch is not None:
+            logger.error(
+                "observatory_extension_plugin_api_mismatch",
+                entry_point_name=entry_point.name,
+                reason=mismatch.reason,
+                error=mismatch.message,
             )
             continue
         plugins.append(plugin)

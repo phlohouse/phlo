@@ -94,6 +94,7 @@ class RestAPIPlugin(SourceConnectorPlugin):
         return PluginMetadata(
             name="rest_api",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Generic REST API source connector",
             author="Phlo Team",
             tags=["source", "api"],

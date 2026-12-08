@@ -13,6 +13,7 @@ depends_on:
 # the service itself. Every route then passes oauth2-proxy first. The routes
 # come from a generated file, so the gateway needs no access to Docker.
 compose:
+  mem_limit: 256m
   restart: unless-stopped
   user: "65532:65532"
   cap_drop: [ALL]

@@ -15,6 +15,7 @@ NessieServicePlugin = service_plugin_class(
     "NessieServicePlugin",
     name="nessie",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Git-like catalog for Iceberg tables with branch/merge support",
     author="Phlo Team",
     tags=["core", "catalog", "iceberg"],

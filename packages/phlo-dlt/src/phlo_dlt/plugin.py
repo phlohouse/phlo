@@ -166,6 +166,7 @@ class DltAssetProvider(AssetProviderPlugin):
         return PluginMetadata(
             name="dlt",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="DLT-based ingestion engine for Phlo",
         )
 
@@ -228,6 +229,7 @@ class DLTIngestionProvider(IngestionProviderPlugin):
         return PluginMetadata(
             name="dlt",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="DLT-based ingestion provider with pipeline orchestration",
         )
 

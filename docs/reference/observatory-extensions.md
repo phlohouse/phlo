@@ -70,7 +70,7 @@ from phlo.plugins import PluginMetadata
 from phlo.plugins.observatory import ObservatoryExtensionPlugin
 
 class AcmeExtension(ObservatoryExtensionPlugin):
-    metadata = PluginMetadata(name="acme", version="1.0.0")
+    metadata = PluginMetadata(name="acme", version="1.0.0", plugin_api=">=1.0,<2")
 
     manifest = {
         "name": "acme",
