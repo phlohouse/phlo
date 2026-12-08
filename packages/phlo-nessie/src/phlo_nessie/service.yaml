@@ -18,6 +18,7 @@ depends_on:
   - postgres
 
 compose:
+  mem_limit: 1g
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "true"

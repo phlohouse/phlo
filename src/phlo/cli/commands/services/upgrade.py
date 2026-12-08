@@ -26,6 +26,7 @@ from phlo.cli.commands.services.utils import (
     apply_preview_defaults,
     apply_project_tls,
     apply_sign_in_defaults,
+    container_limits,
     dev_access_policies,
     ensure_compose_project,
     expand_service_dependencies,
@@ -275,6 +276,7 @@ def _candidate(
             user_overrides=overrides,
             env_values=env,
             deployment_profile="production" if production else "development",
+            container_limits=container_limits(config),
         )
     )
     migrations = _retain_storage(

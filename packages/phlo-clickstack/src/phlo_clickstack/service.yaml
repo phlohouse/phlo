@@ -7,6 +7,7 @@ profile: observability
 image: docker.io/hyperdx/hyperdx-all-in-one:2.31.0@sha256:b01cc48cb5aaf30d630865a88217c826ab86fb9828374201f6cd7c539d5beed1
 
 compose:
+  mem_limit: 4g
   restart: unless-stopped
   user: "0"
   environment:

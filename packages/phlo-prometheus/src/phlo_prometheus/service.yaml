@@ -18,6 +18,7 @@ networks:
 sign_in: [9090]
 
 compose:
+  mem_limit: 1g
   restart: unless-stopped
   user: "65534:65534"
   networks: [default, prometheus-docker]

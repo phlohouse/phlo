@@ -14,6 +14,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     StringConstraints,
     TypeAdapter,
     field_validator,
@@ -215,6 +216,22 @@ class WapConfig(BaseModel):
         }
 
 
+# A Compose byte size such as 512m, 2g or 1.5GB.
+ByteSize = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"(?i)^[0-9]+(\.[0-9]+)?\s?[kmgtp]?i?b?$"),
+]
+
+
+class LogRotationConfig(BaseModel):
+    """Keep at most ``max_files`` container log files of ``max_size`` each."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_size: ByteSize = Field(default="10m", description="Size at which a log file rotates.")
+    max_files: int = Field(default=3, ge=1, strict=True, description="Log files kept.")
+
+
 class ServiceFileOverride(BaseModel):
     """Read a project-owned overlay or whole-file replacement."""
 
@@ -277,6 +294,16 @@ class ServiceOverride(BaseModel):
     files: dict[str, ServiceFileOverride] = Field(
         default_factory=dict,
         description="Project overrides keyed by provider-declared generated file destination.",
+    )
+    memory: ByteSize | Literal["unlimited"] | None = Field(
+        default=None,
+        description=(
+            "Memory limit (e.g. 4g) replacing the package default; 'unlimited' removes it."
+        ),
+    )
+    logging: LogRotationConfig | None = Field(
+        default=None,
+        description="Log rotation for this service, replacing the stack-wide setting.",
     )
     authorization: ApiAuthorizationConfig | None = Field(
         default=None,
@@ -430,6 +457,22 @@ class InfrastructureConfig(BaseModel):
     network: NetworkConfig = Field(
         default_factory=NetworkConfig,
         description="Docker network configuration",
+    )
+
+    logging: LogRotationConfig | StrictBool = Field(
+        default=True,
+        description=(
+            "Container log rotation for every service; false leaves the container "
+            "engine's own logging configuration untouched."
+        ),
+    )
+
+    memory_limits: StrictBool = Field(
+        default=True,
+        description=(
+            "Apply the memory limit each service package declares; false removes them "
+            "(services.<name>.memory still applies)."
+        ),
     )
 
     @field_validator("services", mode="before")

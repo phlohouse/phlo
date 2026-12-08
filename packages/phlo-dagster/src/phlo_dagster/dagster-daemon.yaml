@@ -23,6 +23,7 @@ depends_on:
   - dagster
 
 compose:
+  mem_limit: 1g
   restart: unless-stopped
   networks: [default, dagster-code]
   environment:

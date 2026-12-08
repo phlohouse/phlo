@@ -26,6 +26,7 @@ networks:
   dagster-code:
     internal: true
 compose:
+  mem_limit: 4g
   restart: unless-stopped
   entrypoint: ["/usr/local/bin/phlo-dagster-entrypoint.sh"]
   # Bind gRPC only to this network's interface, not the shared data network.
