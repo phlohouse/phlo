@@ -335,6 +335,21 @@ def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
     return env_values
 
 
+def _native_service_environment(project_root: Path) -> dict[str, dict[str, str]]:
+    """Each service's phlo.yaml ``environment``, as Compose gives its container.
+
+    Native processes get the same values, after the project env files.
+    """
+    from phlo.plugins.compose.env import normalize_env_overrides
+
+    result: dict[str, dict[str, str]] = {}
+    for name, override in _get_service_overrides(_load_project_config(project_root)).items():
+        environment = override.get("environment")
+        if isinstance(environment, dict):
+            result[name] = normalize_env_overrides(environment)
+    return result
+
+
 def _load_disabled_service_names(project_root: Path) -> set[str]:
     """Load disabled service names from project config, tolerating missing/bad files."""
     return _load_service_state_names(project_root)[1]
@@ -1571,6 +1586,7 @@ async def _launch_native_services(
         "PHLO_PROJECT_PATH": str(project_root),
         "ENV_FILE_PATH": str(env_defaults_path(project_root / ".phlo")),
     }
+    service_environment = _native_service_environment(project_root)
     for svc in native_to_start:
         _emit_service_lifecycle_events(
             "pre_start",
@@ -1581,7 +1597,9 @@ async def _launch_native_services(
             metadata={"native": True},
         )
         click.echo(f"  Starting {svc.name}...")
-        process = await dev_manager.start_service(svc, env_overrides=env_overrides)
+        process = await dev_manager.start_service(
+            svc, env_overrides={**env_overrides, **service_environment.get(svc.name, {})}
+        )
         if process and process.is_running:
             click.echo(f"    ✓ {svc.name} started (pid {process.pid})")
             started[svc.name] = {
