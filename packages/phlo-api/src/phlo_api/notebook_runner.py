@@ -37,8 +37,9 @@ from phlo_api.notebook_kernels import (
 
 logger = logging.getLogger(__name__)
 
-# (env, sql, cancelled) -> {"columns": [...], "rows": [...], "has_more": bool}
-SqlRows = Callable[[str, str, Callable[[], bool]], Awaitable[dict[str, Any]]]
+# (env, sql, cancelled, engine) -> {"columns": [...], "rows": [...], "has_more": bool}
+# engine is the query engine's name, or None for the selected one.
+SqlRows = Callable[[str, str, Callable[[], bool], str | None], Awaitable[dict[str, Any]]]
 
 _CATCH_UP = timedelta(hours=1)
 SCHEDULE_ACTOR = "notebook-schedule:"
@@ -46,16 +47,19 @@ SCHEDULE_ACTOR = "notebook-schedule:"
 
 @dataclass(frozen=True)
 class CellWork:
-    kind: str  # "python" | "duckdb" | "sql" (the selected query engine)
+    kind: str  # "python" | "duckdb" | "sql" (a query engine's read-only path)
     source: str
     name: str | None
+    engine: str | None = None  # the query engine for "sql"; None is the selected one
 
 
 def cell_work(cell: files.NotebookCell) -> CellWork | None:
     if cell.kind == "markdown" or not cell.source.strip():
         return None
     if cell.kind == "sql":
-        return CellWork("duckdb" if cell.engine == "duckdb" else "sql", cell.source, cell.name)
+        if cell.engine == "duckdb":
+            return CellWork("duckdb", cell.source, cell.name)
+        return CellWork("sql", cell.source, cell.name, cell.query_engine)
     return CellWork("python", cell.source, cell.name)
 
 
@@ -83,7 +87,7 @@ async def run_cell(
     started = time.monotonic()
     try:
         rows = await asyncio.wait_for(
-            query(env, work.source, lambda: registry.cancelled(record)), timeout
+            query(env, work.source, lambda: registry.cancelled(record), work.engine), timeout
         )
     except TimeoutError:
         return ExecutionResult("timeout", None, int((time.monotonic() - started) * 1000), [])

@@ -10,6 +10,7 @@ export const notebookPathSchema = z
   .max(512)
   .regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\.ipynb$/)
 const digestSchema = z.string().regex(/^[a-f0-9]{64}$/)
+const engineName = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)
 
 const cellSchema = z.object({
   id: z.string().min(1).max(64),
@@ -18,6 +19,8 @@ const cellSchema = z.object({
   name: resultName.nullable(),
   // 'trino' is what files saved before engines were selectable say; it means the same as 'lakehouse'.
   engine: z.enum(['lakehouse', 'trino', 'duckdb']).nullable(),
+  // The installed query engine a lakehouse SQL cell runs on; null runs on the selected one.
+  query_engine: engineName.nullable().optional(),
 })
 const scheduleSchema = z.object({
   cron: z.string(),
@@ -41,6 +44,14 @@ const notebookSchema = z.object({
     publish: z.boolean(),
   }),
 })
+const queryEngineSchema = z.object({
+  name: z.string().nullable(),
+  label: z.string().nullable(),
+  dialect: z.string().nullable(),
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  catalog_browser: z.boolean().default(false),
+})
 const listSchema = z.object({
   env: environmentSchema,
   root: z.string(),
@@ -48,14 +59,9 @@ const listSchema = z.object({
     z.object({ path: z.string(), size: z.number(), modified_at: z.string() }),
   ),
   truncated: z.boolean(),
-  query_engine: z.object({
-    name: z.string().nullable(),
-    label: z.string().nullable(),
-    dialect: z.string().nullable(),
-    available: z.boolean(),
-    reason: z.string().nullable().optional(),
-    catalog_browser: z.boolean().default(false),
-  }),
+  // The selected engine, and every installed engine a SQL cell can pick instead.
+  query_engine: queryEngineSchema,
+  query_engines: z.array(queryEngineSchema).default([]),
 })
 const kernelSchema = z.object({
   id: z.string(),
@@ -133,6 +139,7 @@ const outputsSchema = z.object({
 })
 
 export type NotebookCellData = z.infer<typeof cellSchema>
+export type QueryEngineInfo = z.infer<typeof queryEngineSchema>
 export type NotebookDocument = z.infer<typeof notebookSchema>
 export type NotebookSchedule = z.infer<typeof scheduleSchema>
 export type NotebookAccess = NotebookDocument['access']
@@ -429,6 +436,7 @@ export const startCellRun = createServerFn({ method: 'POST' })
       kind: z.enum(['python', 'duckdb', 'sql']),
       source: z.string().max(256 * 1024),
       name: resultName.nullable(),
+      query_engine: engineName.nullable().optional(),
       cell_id: z.string().min(1).max(64),
       path: notebookPathSchema,
     }),
@@ -445,6 +453,7 @@ export const startCellRun = createServerFn({ method: 'POST' })
             kind: data.kind,
             source: data.source,
             name: data.name,
+            query_engine: data.query_engine ?? null,
             cell_id: data.cell_id,
             path: data.path,
           },

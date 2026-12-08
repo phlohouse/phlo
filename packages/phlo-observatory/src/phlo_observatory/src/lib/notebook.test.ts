@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   cellLabel,
   describeCron,
+  engineChange,
+  engineChoice,
+  engineChoices,
   freeName,
   mentions,
   modelName,
@@ -50,6 +53,49 @@ describe('notebook cells', () => {
     expect(cellLabel({ ...sql, engine: 'duckdb' }, 'ClickHouse')).toBe(
       'SQL · DuckDB',
     )
+  })
+
+  it('lets a SQL cell pick any installed engine without swapping one it names', () => {
+    const engine = (name: string, label: string, available = true) => ({
+      name,
+      label,
+      dialect: name,
+      available,
+      catalog_browser: false,
+    })
+    const engines = {
+      selected: engine('trino', 'Trino'),
+      engines: [
+        engine('clickhouse', 'ClickHouse'),
+        engine('duckdb', 'DuckDB', false),
+        engine('trino', 'Trino'),
+      ],
+    }
+    const sql = cell('a', 'sql', 'SELECT 1', 'query_1')
+    expect(engineChoices(sql, engines)).toEqual([
+      { value: 'lakehouse:', label: 'Trino (default)' },
+      { value: 'lakehouse:clickhouse', label: 'ClickHouse' },
+      { value: 'duckdb', label: 'DuckDB on notebook results' },
+    ])
+    const gone = { ...sql, query_engine: 'spark' }
+    expect(engineChoices(gone, engines)).toContainEqual({
+      value: 'lakehouse:spark',
+      label: 'spark (not available)',
+    })
+    expect(engineChoice(gone)).toBe('lakehouse:spark')
+    expect(engineChoice({ ...sql, engine: 'duckdb' })).toBe('duckdb')
+    expect(engineChange('lakehouse:clickhouse')).toEqual({
+      engine: 'lakehouse',
+      query_engine: 'clickhouse',
+    })
+    expect(engineChange('lakehouse:')).toEqual({
+      engine: 'lakehouse',
+      query_engine: null,
+    })
+    expect(engineChange('duckdb')).toEqual({
+      engine: 'duckdb',
+      query_engine: null,
+    })
   })
 
   it('matches names as whole identifiers only', () => {

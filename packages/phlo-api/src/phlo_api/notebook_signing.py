@@ -21,10 +21,15 @@ from phlo_api import notebook_files as files
 
 
 def code_digest(document: files.NotebookDocument) -> str:
-    """Hash of what a run would execute: every cell's kind, engine, name and source, and packages."""
+    """Hash of what a run would execute: every cell's kind, engine, name and source, and packages.
+
+    A cell's chosen query engine is added only when it has one, so schedules
+    signed before cells could choose keep their signatures.
+    """
     payload = {
         "cells": [
             [cell.kind, cell.engine, cell.name, cell.source]
+            + ([cell.query_engine] if cell.query_engine else [])
             for cell in document.cells
             if cell.kind != "markdown"
         ],

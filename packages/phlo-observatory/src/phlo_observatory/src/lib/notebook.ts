@@ -1,5 +1,9 @@
 /** Pure notebook logic: cell factories, staleness, outline and the tables SQL cells read. */
-import type { CellRun, NotebookCellData } from '@/lib/data/api/notebooks'
+import type {
+  CellRun,
+  NotebookCellData,
+  QueryEngineInfo,
+} from '@/lib/data/api/notebooks'
 
 export type NotebookCell = NotebookCellData
 export type CellKind = NotebookCell['kind']
@@ -76,6 +80,67 @@ export function cellLabel(cell: NotebookCell, engine?: string | null) {
       ? 'SQL · DuckDB'
       : `SQL · ${engine ?? 'lakehouse'}`
   return 'Text'
+}
+
+/** `lakehouse:<engine>` for a lakehouse SQL cell ('' is the selected engine), or `duckdb`. */
+export type EngineChoice = 'duckdb' | `lakehouse:${string}`
+
+export function engineChoice(cell: NotebookCell): EngineChoice {
+  return cell.engine === 'duckdb'
+    ? 'duckdb'
+    : `lakehouse:${cell.query_engine ?? ''}`
+}
+
+/** The cell fields a choice sets; picking the selected engine follows it if it changes. */
+export function engineChange(choice: EngineChoice): Partial<NotebookCell> {
+  if (choice === 'duckdb') return { engine: 'duckdb', query_engine: null }
+  return {
+    engine: 'lakehouse',
+    query_engine: choice.slice('lakehouse:'.length) || null,
+  }
+}
+
+/**
+ * What a SQL cell can run on: the selected engine, every other installed engine
+ * that can run here, and DuckDB on the notebook's own results. An engine the
+ * cell names that is not installed stays listed, marked, so it is never swapped.
+ */
+export function engineChoices(
+  cell: NotebookCell,
+  engines: {
+    selected: QueryEngineInfo
+    engines: ReadonlyArray<QueryEngineInfo>
+  } | null,
+): Array<{ value: EngineChoice; label: string }> {
+  const selected = engines?.selected
+  const others = (engines?.engines ?? []).filter(
+    (engine) =>
+      engine.name && engine.available && engine.name !== selected?.name,
+  )
+  const options: Array<{ value: EngineChoice; label: string }> = [
+    {
+      value: 'lakehouse:',
+      label: selected?.label ? `${selected.label} (default)` : 'Default engine',
+    },
+    ...others.map((engine) => ({
+      value: `lakehouse:${engine.name}` as EngineChoice,
+      label: engine.label ?? (engine.name as string),
+    })),
+  ]
+  const picked = cell.engine === 'duckdb' ? null : cell.query_engine
+  if (
+    picked &&
+    !options.some((option) => option.value === `lakehouse:${picked}`)
+  ) {
+    const known = engines?.engines.find((engine) => engine.name === picked)
+    const name = known?.label ?? picked
+    options.push({
+      value: `lakehouse:${picked}`,
+      label: picked === selected?.name ? name : `${name} (not available)`,
+    })
+  }
+  options.push({ value: 'duckdb', label: 'DuckDB on notebook results' })
+  return options
 }
 
 /** Whether `source` mentions `name` as a whole identifier. */

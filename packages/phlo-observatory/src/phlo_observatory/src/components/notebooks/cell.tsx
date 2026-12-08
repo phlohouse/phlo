@@ -10,12 +10,23 @@ import {
   Trash2Icon,
   WorkflowIcon,
 } from 'lucide-react'
-import { useEngineLabel } from './engine-label'
+import {
+  onSelectedEngine,
+  useEngineLabel,
+  useQueryEngines,
+} from './engine-label'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import type { QueryResult } from '@/lib/data/api/query'
 import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
-import type { CellState, NotebookCell } from '@/lib/notebook'
-import { RESULT_NAME, cellLabel, sqlReads } from '@/lib/notebook'
+import type { CellState, EngineChoice, NotebookCell } from '@/lib/notebook'
+import {
+  RESULT_NAME,
+  cellLabel,
+  engineChange,
+  engineChoice,
+  engineChoices,
+  sqlReads,
+} from '@/lib/notebook'
 import { CellEditor } from '@/components/notebooks/cell-editor'
 import { Markdown } from '@/components/notebooks/markdown'
 import {
@@ -24,6 +35,7 @@ import {
   ResultsPivot,
 } from '@/components/query/result-views'
 import { Badge } from '@/components/ui/badge'
+import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -247,8 +259,14 @@ function CellMenu({
 }: Pick<CellProps, 'cell' | 'index' | 'count' | 'actions' | 'editable'> & {
   onEdit?: () => void
 }) {
-  const lakehouse = cell.kind === 'sql' && cell.engine !== 'duckdb'
-  if (!editable && !(lakehouse && actions.promote)) return null
+  const engines = useQueryEngines()
+  // dbt models run on the selected engine, so only its cells can become one.
+  const promotable =
+    cell.kind === 'sql' &&
+    cell.engine !== 'duckdb' &&
+    onSelectedEngine(engines, cell) &&
+    !!actions.promote
+  if (!editable && !promotable) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -258,48 +276,30 @@ function CellMenu({
         <EllipsisIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {lakehouse && actions.promote ? (
+        {promotable ? (
           <DropdownMenuItem onClick={actions.promote}>
             <WorkflowIcon /> Promote to dbt model
           </DropdownMenuItem>
         ) : null}
-        {editable ? (
-          <EditItems {...{ cell, index, count, actions, onEdit }} />
-        ) : null}
+        {editable ? <EditItems {...{ index, count, actions, onEdit }} /> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
 function EditItems({
-  cell,
   index,
   count,
   actions,
   onEdit,
-}: Pick<CellProps, 'cell' | 'index' | 'count' | 'actions'> & {
+}: Pick<CellProps, 'index' | 'count' | 'actions'> & {
   onEdit?: () => void
 }) {
-  const engine = useEngineLabel()
   return (
     <>
       {onEdit ? (
         <DropdownMenuItem onClick={onEdit}>
           <PencilIcon /> Edit text
-        </DropdownMenuItem>
-      ) : null}
-      {cell.kind === 'sql' ? (
-        <DropdownMenuItem
-          onClick={() =>
-            actions.change({
-              engine: cell.engine === 'duckdb' ? 'lakehouse' : 'duckdb',
-            })
-          }
-        >
-          Run on{' '}
-          {cell.engine === 'duckdb'
-            ? (engine ?? 'the lakehouse engine')
-            : 'DuckDB'}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuItem disabled={index === 0} onClick={() => actions.move(-1)}>
@@ -547,10 +547,54 @@ function CellBadges({ stale, edited }: { stale: boolean; edited: boolean }) {
   )
 }
 
+/** Where a SQL cell runs: the selected engine, another installed engine, or DuckDB in the kernel. */
+function EngineSelect({
+  cell,
+  label,
+  onChange,
+}: {
+  cell: NotebookCell
+  label: string
+  onChange: (patch: Partial<NotebookCell>) => void
+}) {
+  const engines = useQueryEngines()
+  return (
+    <Select<EngineChoice>
+      aria-label={`Engine for ${label}`}
+      className="h-7 w-auto max-w-56 gap-1.5 rounded-md px-2 text-[12px]"
+      value={engineChoice(cell)}
+      options={engineChoices(cell, engines)}
+      onValueChange={(choice) => onChange(engineChange(choice))}
+    />
+  )
+}
+
+/** The engine picker when the cell is editable SQL, else a label saying what it is. */
+function EngineBadge({
+  cell,
+  label,
+  editable,
+  onChange,
+}: {
+  cell: NotebookCell
+  label: string
+  editable: boolean
+  onChange: (patch: Partial<NotebookCell>) => void
+}) {
+  const engine = useEngineLabel(cell)
+  if (cell.kind === 'sql' && editable)
+    return <EngineSelect cell={cell} label={label} onChange={onChange} />
+  return (
+    <Badge variant="outline" size="sm">
+      {cellLabel(cell, engine)}
+    </Badge>
+  )
+}
+
 function CodeCell(props: CellProps) {
   const { cell, index, state, staleFrom, selected, canRun, actions } = props
   const { editable = true, edited, complete, runBlocked } = props
-  const engine = useEngineLabel()
+  const engine = useEngineLabel(cell)
   const running = state?.status === 'running'
   const label = cell.name ?? `cell ${index + 1}`
   const reads =
@@ -582,9 +626,12 @@ function CodeCell(props: CellProps) {
           readOnly={!editable}
           onChange={(name) => actions.change({ name })}
         />
-        <Badge variant="outline" size="sm">
-          {cellLabel(cell, engine)}
-        </Badge>
+        <EngineBadge
+          cell={cell}
+          label={label}
+          editable={editable}
+          onChange={actions.change}
+        />
         <CellBadges stale={!!staleFrom} edited={!!edited && !running} />
         <span className="ml-auto" />
         <RunStatus state={state} />
