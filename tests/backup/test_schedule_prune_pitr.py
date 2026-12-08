@@ -30,7 +30,7 @@ from phlo.plugins.discovery.services import ServiceDefinition
 
 def _wall(*parts: int) -> datetime:
     """A naive wall-clock time: cron schedules are in host local time."""
-    return datetime(*parts)  # noqa: DTZ001
+    return datetime(*parts, tzinfo=UTC).replace(tzinfo=None)
 
 
 def test_cron_parses_standard_fields_and_shorthands() -> None:
