@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from phlo.capabilities import AuthorizationDecision
 from phlo_api.api import v1_action_availability as availability
+from phlo_api.api import v1_query
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 from phlo_api.main import app
 import security_test_support
 from security_test_support import authenticated_client
@@ -47,6 +49,10 @@ def configured(monkeypatch, tmp_path):
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD", "test-secret")
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING", "other-secret")
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_URL", "https://preview:8443")
+    # The selected engine is Trino, whatever other engine plugins this test run has installed.
+    monkeypatch.setattr(
+        v1_query, "resolve_read_only_query", lambda: ("trino", TrinoReadOnlyQuery())
+    )
 
 
 @pytest.mark.parametrize(

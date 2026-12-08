@@ -51,6 +51,12 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
         "get_request_principal",
         lambda _request: AuthPrincipal(subject="analyst", principal_type="user", groups=()),
     )
+    # The selected engine is Trino, whatever other engine plugins this test run has installed.
+    monkeypatch.setattr(
+        v1_query,
+        "resolve_read_only_query",
+        lambda: ("trino", trino_read_only.TrinoReadOnlyQuery()),
+    )
     v1_query._QUERY_SESSIONS.clear()
     calls: list[tuple[str, str, int]] = []
 
