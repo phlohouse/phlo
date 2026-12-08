@@ -156,7 +156,7 @@ def _covers(entry: Mapping[str, Any], item: Break) -> bool:
     if entry["surface"] != item.surface:
         return False
     subject, target = entry["subject"], item.subject
-    if target == subject or target.startswith(subject + " ") or target.startswith(subject + "/"):
+    if target == subject or target.startswith((subject + " ", subject + "/")):
         return True
     # An HTTP entry may name a path for every method: "/api/v1/x" covers "GET /api/v1/x".
     method_free = target.split(" ", 1)[-1]

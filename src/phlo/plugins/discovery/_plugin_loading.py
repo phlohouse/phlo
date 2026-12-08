@@ -11,6 +11,8 @@ auto-discovery, service loading, and the manifest resolver.
 
 from __future__ import annotations
 
+from typing import Any
+
 from phlo.config.settings import get_settings
 from phlo.logging_context import get_logger, suppress_log_routing
 from phlo.plugins.base.plugin import Plugin
@@ -129,6 +131,77 @@ def discover_plugins(
     return result
 
 
+def _has_expected_type(entry_point: Any, plugin: object, plugin_type: str, *, strict: bool) -> bool:
+    """Check the loaded object is a Plugin of the family's type; log or raise when not."""
+    if not isinstance(plugin, Plugin):
+        logger.error("plugin_invalid_base_class", plugin_name=entry_point.name)
+        if strict:
+            raise PluginDiscoveryError(
+                plugin_name=entry_point.name,
+                entry_point=entry_point.value,
+                plugin_type=plugin_type,
+                reason="invalid_base_class",
+            )
+        return False
+    expected_type = PLUGIN_EXPECTED_TYPES[plugin_type]
+    if not isinstance(plugin, expected_type):
+        logger.error(
+            "plugin_incorrect_type",
+            plugin_name=entry_point.name,
+            expected_type=expected_type.__name__,
+            actual_type=type(plugin).__name__,
+        )
+        if strict:
+            raise PluginDiscoveryError(
+                plugin_name=entry_point.name,
+                entry_point=entry_point.value,
+                plugin_type=plugin_type,
+                reason="incorrect_type",
+            )
+        return False
+    return True
+
+
+def _plugin_api_refused(
+    entry_point: Any,
+    plugin: Plugin,
+    plugin_type: str,
+    failure_sink: list[dict[str, str]] | None,
+    *,
+    strict: bool,
+) -> bool:
+    """Refuse a plugin built for another plugin API (fail closed); True when refused."""
+    mismatch = plugin_api_mismatch(entry_point.name, plugin.metadata.plugin_api)
+    if mismatch is None:
+        return False
+    logger.error(
+        "plugin_api_mismatch",
+        plugin_name=entry_point.name,
+        entry_point=entry_point.value,
+        plugin_type=plugin_type,
+        reason=mismatch.reason,
+        declared=plugin.metadata.plugin_api,
+    )
+    if failure_sink is not None:
+        failure_sink.append(
+            {
+                "plugin_name": entry_point.name,
+                "entry_point": entry_point.value,
+                "plugin_type": plugin_type,
+                "error": mismatch.message,
+                "error_type": mismatch.reason,
+            }
+        )
+    if strict:
+        raise PluginDiscoveryError(
+            plugin_name=entry_point.name,
+            entry_point=entry_point.value,
+            plugin_type=plugin_type,
+            reason=mismatch.reason,
+        )
+    return True
+
+
 def _load_plugins(
     plugin_type: str | None = None,
     auto_register: bool = True,
@@ -191,65 +264,12 @@ def _load_plugins(
                         else plugin_candidate
                     )
 
-                    if not isinstance(plugin, Plugin):
-                        logger.error(
-                            "plugin_invalid_base_class",
-                            plugin_name=entry_point.name,
-                        )
-                        if strict:
-                            raise PluginDiscoveryError(
-                                plugin_name=entry_point.name,
-                                entry_point=entry_point.value,
-                                plugin_type=current_type,
-                                reason="invalid_base_class",
-                            )
+                    if not _has_expected_type(entry_point, plugin, current_type, strict=strict):
                         continue
 
-                    expected_type = PLUGIN_EXPECTED_TYPES[current_type]
-                    if not isinstance(plugin, expected_type):
-                        logger.error(
-                            "plugin_incorrect_type",
-                            plugin_name=entry_point.name,
-                            expected_type=expected_type.__name__,
-                            actual_type=type(plugin).__name__,
-                        )
-                        if strict:
-                            raise PluginDiscoveryError(
-                                plugin_name=entry_point.name,
-                                entry_point=entry_point.value,
-                                plugin_type=current_type,
-                                reason="incorrect_type",
-                            )
-                        continue
-
-                    mismatch = plugin_api_mismatch(entry_point.name, plugin.metadata.plugin_api)
-                    if mismatch is not None:
-                        # Fail closed: a plugin built for another plugin API is never loaded.
-                        logger.error(
-                            "plugin_api_mismatch",
-                            plugin_name=entry_point.name,
-                            entry_point=entry_point.value,
-                            plugin_type=current_type,
-                            reason=mismatch.reason,
-                            declared=plugin.metadata.plugin_api,
-                        )
-                        if failure_sink is not None:
-                            failure_sink.append(
-                                {
-                                    "plugin_name": entry_point.name,
-                                    "entry_point": entry_point.value,
-                                    "plugin_type": current_type,
-                                    "error": mismatch.message,
-                                    "error_type": mismatch.reason,
-                                }
-                            )
-                        if strict:
-                            raise PluginDiscoveryError(
-                                plugin_name=entry_point.name,
-                                entry_point=entry_point.value,
-                                plugin_type=current_type,
-                                reason=mismatch.reason,
-                            )
+                    if _plugin_api_refused(
+                        entry_point, plugin, current_type, failure_sink, strict=strict
+                    ):
                         continue
 
                     if auto_register:
