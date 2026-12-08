@@ -19,7 +19,11 @@ def test_deprecation_notice_source_audit_names_a_removal_release() -> None:
     paths = [*ROOT.joinpath("src/phlo").rglob("*.py")]
     for package in ROOT.joinpath("packages").iterdir():
         paths.extend(package.joinpath("src").rglob("*.py"))
+    helper = ROOT / "src/phlo/deprecation.py"
     for path in paths:
+        if path == helper:
+            # The helper builds its message from the removal release it validates.
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         assignments = {
             target.id: node.value
@@ -70,3 +74,48 @@ def test_all_is_a_sorted_tuple_across_hash_seeds() -> None:
     assert outputs[0] == outputs[1] == outputs[2]
     assert outputs[0] == sorted(set(outputs[0]))
     assert {"ingest", "quality", "transform"} <= set(outputs[0])
+
+
+_HELPERS = {"warn_deprecated", "deprecated", "deprecated_option_callback"}
+
+
+def _helper_calls() -> list[tuple[Path, int, str, str]]:
+    """Return (path, line, subject, removed_in) for each literal helper call in the sources."""
+    paths = [*ROOT.joinpath("src/phlo").rglob("*.py")]
+    for package in ROOT.joinpath("packages").iterdir():
+        paths.extend(package.joinpath("src").rglob("*.py"))
+    calls = []
+    for path in paths:
+        if path.name == "deprecation.py" and path.parent.name == "phlo":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name not in _HELPERS:
+                continue
+            keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+            subject, removed_in = node.args[0] if node.args else None, keywords.get("removed_in")
+            assert isinstance(subject, ast.Constant) and isinstance(removed_in, ast.Constant), (
+                f"{path}:{node.lineno}: name the deprecated subject and removal release literally"
+            )
+            calls.append((path, node.lineno, subject.value, removed_in.value))
+    return calls
+
+
+def test_every_deprecation_call_site_is_in_the_register() -> None:
+    register = json.loads(
+        ROOT.joinpath("registry/compatibility/register.json").read_text(encoding="utf-8")
+    )
+    deprecated = {
+        entry["subject"]: entry["removed_in"]
+        for entry in register["entries"]
+        if entry["change"] == "deprecated"
+    }
+    calls = _helper_calls()
+    assert calls, "the audit must find the existing deprecation call sites"
+    for path, line, subject, removed_in in calls:
+        assert deprecated.get(subject) == removed_in, (
+            f"{path}:{line}: {subject!r} (removed in {removed_in}) needs a matching "
+            "deprecated entry in registry/compatibility/register.json"
+        )

@@ -109,6 +109,9 @@ env_vars:
   MINIO_ROOT_PASSWORD:
     description: MinIO root password
     secret: true
+    # MinIO reads its root credentials when it starts.
+    rotate:
+      verify: phlo_minio.rotation:verify_root_password
   MINIO_API_PORT:
     default: 10001
     description: MinIO API host port

@@ -133,6 +133,7 @@ class TableOutcome:
     status: str
     rows: int = 0
     snapshots_expired: int | None = None
+    files_removed: int | None = None
     snapshot_status: str | None = None
     detail: str | None = None
     asset_key: str | None = None
@@ -150,6 +151,7 @@ class TableOutcome:
                 "status": self.status,
                 "rows": self.rows,
                 "snapshots_expired": self.snapshots_expired,
+                "files_removed": self.files_removed,
                 "snapshot_status": self.snapshot_status,
                 "detail": self.detail,
                 "source": self.source,
@@ -195,6 +197,8 @@ def _expire(
     )
     outcome.snapshot_status = str(result.get("status"))
     outcome.snapshots_expired = int(result.get("snapshots_expired") or 0)
+    if result.get("files_removed") is not None:
+        outcome.files_removed = int(result["files_removed"])
     if result.get("status") in ("blocked", "failed"):
         outcome.detail = str(result.get("detail") or f"snapshot expiry {result.get('status')}")
     if result.get("status") == "failed":

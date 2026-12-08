@@ -17,6 +17,7 @@ LineageCliPlugin = cli_command_plugin_class(
     "LineageCliPlugin",
     name="lineage",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Lineage CLI commands",
     commands=[lineage_group],
 )

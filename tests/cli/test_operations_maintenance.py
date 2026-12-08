@@ -143,7 +143,7 @@ def test_apply_fails_closed_without_a_durable_journal(provider, tmp_path) -> Non
     assert "PHLO_OPERATIONS_JOURNAL_DIR" in result.output
 
 
-def test_apply_rejects_orphan_deletion(provider, tmp_path) -> None:
+def test_apply_rejects_an_unknown_maintenance_operation(provider, tmp_path) -> None:
     p = tmp_path / "orphan-plan.json"
     p.write_text(
         json.dumps(
@@ -155,7 +155,72 @@ def test_apply_rejects_orphan_deletion(provider, tmp_path) -> None:
         journal_dir=tmp_path / "journal",
     )
     assert result.exit_code != 0
-    assert "orphan deletion is unsupported in v1" in result.output
+    assert "unknown_maintenance_operation" in result.output
+
+
+def test_orphan_cleanup_plans_and_applies_through_the_table_store(
+    provider, monkeypatch, tmp_path
+) -> None:
+    from phlo.capabilities import MaintenanceExecutorSpec
+    from phlo.capabilities.registry import register_capability
+
+    calls: list[dict[str, Any]] = []
+
+    def cleanup(**kwargs):
+        calls.append(kwargs)
+        if kwargs["dry_run"]:
+            return {
+                "operation": "cleanup_orphan_files",
+                "table_name": kwargs["table_name"],
+                "ref": "main",
+                "status": "planned",
+                "accepted": True,
+                "plan_token": "orphan-tok",
+                "before_revision": 7,
+                "planned": {
+                    "before_snapshot_id": 7,
+                    "retention_hours": kwargs["retention_hours"],
+                    "catalog": kwargs["catalog"],
+                    "max_affected_objects": kwargs["max_affected_objects"],
+                    "max_affected_bytes": kwargs["max_affected_bytes"],
+                },
+            }
+        return {"status": "succeeded", "accepted": True, "affected": {"deleted_files": 2}}
+
+    monkeypatch.setattr(provider, "cleanup_orphan_files", cleanup)
+
+    class Executor:
+        def for_ref(self, ref):
+            raise AssertionError("orphan cleanup must not resolve an engine executor")
+
+    register_capability(
+        "maintenance_executor", MaintenanceExecutorSpec(name="engine", provider=Executor())
+    )
+    planned = _invoke(
+        [
+            "plan",
+            "--operation",
+            "orphan_cleanup",
+            "--table",
+            "raw.events",
+            "--retention-hours",
+            "48",
+        ]
+    )
+    assert planned.exit_code == 0, planned.output
+    p = tmp_path / "plan.json"
+    p.write_text(planned.output)
+    applied = _invoke(
+        ["apply", "--plan", str(p), "--confirmation-token", "orphan-tok"],
+        journal_dir=tmp_path / "journal",
+    )
+    assert applied.exit_code == 0, applied.output
+    execute = calls[-1]
+    assert execute["dry_run"] is False
+    assert execute["confirmation_token"] == "orphan-tok"
+    assert execute["expected_snapshot_id"] == 7
+    assert execute["retention_hours"] == 48
+    assert "retain_last" not in execute and "executor" not in execute
 
 
 def test_plan_defaults_to_human_summary_and_supports_envelope(provider):

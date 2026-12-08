@@ -15,6 +15,7 @@ GrafanaServicePlugin = service_plugin_class(
     "GrafanaServicePlugin",
     name="grafana",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Metrics visualization and dashboards",
     author="Phlo Team",
     tags=["observability", "metrics", "dashboards"],

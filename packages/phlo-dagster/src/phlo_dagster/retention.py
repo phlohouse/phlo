@@ -85,6 +85,7 @@ class RetentionDagsterExtension(DagsterExtensionPlugin):
         return PluginMetadata(
             name="retention",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Scheduled enforcement of opt-in data retention policies",
         )
 

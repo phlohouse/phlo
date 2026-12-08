@@ -101,7 +101,7 @@ A table store enforces retention when it declares `supports_row_delete` (and `su
 
 | Store | Row delete | `snapshots` expiry |
 | --- | --- | --- |
-| Iceberg | Delete through PyIceberg | Planned and executed through the guarded [table maintenance](maintain-a-table.md) path; a blocked expiry is reported, not forced |
+| Iceberg | Delete through PyIceberg | Planned and executed through the guarded [table maintenance](maintain-a-table.md) path: snapshots older than the window leave the metadata, then files no live state reaches are deleted (on Nessie, live states are every branch and tag head plus the commits inside the window). A blocked expiry is reported, not forced |
 | DuckLake | `DELETE` through DuckDB | `ducklake_expire_snapshots`. DuckLake keeps one history for the whole lake, so history older than the window is expired for every table |
 | Delta | Delta `DELETE` | Vacuum of data files that only versions older than the window reference |
 | ClickHouse | `ALTER TABLE ... DELETE`, waiting until the parts are rewritten | Nothing to expire: ClickHouse keeps no table history, so the delete is already final |

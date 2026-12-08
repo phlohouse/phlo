@@ -87,6 +87,7 @@ OpenMetadataServicePlugin = service_plugin_class(
     "OpenMetadataServicePlugin",
     name="openmetadata",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="OpenMetadata data catalog and governance",
     author="Phlo Team",
     tags=["catalog", "governance", "metadata"],

@@ -22,6 +22,7 @@ class ClickStackResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="clickstack",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="ClickStack observability capability provider",
             tags=["observability", "logs", "metrics", "traces"],
         )

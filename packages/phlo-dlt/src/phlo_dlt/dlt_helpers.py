@@ -762,6 +762,40 @@ def _coerce_parquet_to_table_schema(parquet_file: Path, table_schema: Any, table
     return coerced_path
 
 
+def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
+    """Return the staged files as one Parquet file, so the store commits them once.
+
+    DLT can stage a load as several files (file rotation, several load
+    packages). Table stores write one file per call, and each call is its own
+    catalog commit, so writing files one at a time leaves part of a load
+    published if the process dies between them. Columns missing from some
+    files are filled with nulls; types are unified permissively, as one file
+    holding every row would be. Files are streamed one at a time.
+    """
+    if len(parquet_paths) <= 1:
+        return list(parquet_paths)
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    schema = pa.unify_schemas(
+        [pq.read_schema(str(path)) for path in parquet_paths], promote_options="permissive"
+    )
+    combined = parquet_paths[0].parent / f"phlo-load-{ulid.ULID()}.parquet"
+    with pq.ParquetWriter(str(combined), schema) as writer:
+        for path in parquet_paths:
+            table = pq.read_table(str(path))
+            for field in schema:
+                if field.name not in table.schema.names:
+                    table = table.append_column(field, pa.nulls(len(table), type=field.type))
+            writer.write_table(table.select(schema.names).cast(schema))
+    logger.info(
+        "dlt_staged_parquet_combined",
+        parquet_path_count=len(parquet_paths),
+        combined_path=str(combined),
+    )
+    return [combined]
+
+
 def merge_to_table_store(
     log: Any,
     table_store: TableStore,
@@ -882,6 +916,9 @@ def merge_to_table_store(
             for parquet_path in parquet_paths
         ]
     )
+    # One write per staged file would commit each file separately, so a crash
+    # between commits publishes part of the load. Write the load as one batch.
+    coerced_parquet_paths = _combine_staged_parquet(coerced_parquet_paths)
     merge_metrics = {"rows_inserted": 0, "rows_deleted": 0}
 
     if merge_strategy == "append":

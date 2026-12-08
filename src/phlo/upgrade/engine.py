@@ -49,6 +49,7 @@ from phlo.upgrade.migrations import (
     discover_migrations,
     discover_reloads,
 )
+from phlo.upgrade.paths import untested_upgrade_path
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
@@ -249,6 +250,9 @@ class UpgradePlan:
     # from the backup into a new data directory, by name:
     # {"postgres": {"from": 18, "to": 19}}. {} for none.
     major_changes: dict[str, dict[str, int]] = field(default_factory=dict)
+    # Why this release was not tested upgrading straight from the installed one,
+    # when the user accepted that with --allow-untested-path (phlo.upgrade.paths).
+    untested_path: str | None = None
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -405,8 +409,14 @@ def _upgrade_dir(root: Path, token: str) -> Path:
 # --------------------------------------------------------------------------- plan
 
 
-def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
-    """Resolve the target release and review every change without applying any."""
+def plan_upgrade(
+    ctx: UpgradeContext, *, to: str | None = None, allow_untested_path: bool = False
+) -> UpgradePlan:
+    """Resolve the target release and review every change without applying any.
+
+    A target more than two release lines ahead of the installed release is a
+    blocker unless ``allow_untested_path`` accepts it (phlo.upgrade.paths).
+    """
     root = ctx.root
     _require_project(root)
     current = _phlo_packages(root / "uv.lock")
@@ -465,6 +475,9 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
         ]
         blockers += list(stack.get("migrations", []))
         blockers += config_blockers
+        untested = untested_upgrade_path(current["phlo"], target["phlo"])
+        if untested is not None and not allow_untested_path:
+            blockers.append(untested)
 
         assert ctx.stack is not None
         running = sorted(ctx.stack.running_services())
@@ -495,6 +508,7 @@ def plan_upgrade(ctx: UpgradeContext, *, to: str | None = None) -> UpgradePlan:
             blockers=blockers,
             config=config,
             major_changes=_major_changes(ctx, stack["images"]),
+            untested_path=untested if allow_untested_path else None,
         )
         plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)

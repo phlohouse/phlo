@@ -35,6 +35,7 @@ ClickHouseServicePlugin = service_plugin_class(
     "ClickHouseServicePlugin",
     name="clickhouse",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="ClickHouse analytical database for data plane",
     author="Phlo Team",
     tags=["data", "query", "storage"],
@@ -45,6 +46,7 @@ ClickHouseSetupServicePlugin = service_plugin_class(
     "ClickHouseSetupServicePlugin",
     name="clickhouse-setup",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Initialize ClickHouse databases for data plane",
     author="Phlo Team",
     tags=["data", "bootstrap"],
@@ -78,6 +80,7 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="clickhouse",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="ClickHouse resource for Phlo",
             support=CapabilitySupport(),
         )

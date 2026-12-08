@@ -194,7 +194,7 @@ class TestPluginValidation:
             @property
             def metadata(self):
                 """Return minimal metadata for validation tests."""
-                return PluginMetadata(name="broken", version="1.0.0")
+                return PluginMetadata(name="broken", version="1.0.0", plugin_api=">=1.0,<2")
 
             def fetch_data(self, config):
                 """Return a non-generator payload used in validation tests."""
@@ -227,6 +227,7 @@ class TestPluginListing:
                 return PluginMetadata(
                     name="test_source2",
                     version="1.0.0",
+                    plugin_api=">=1.0,<2",
                     description="Test source plugin 2",
                 )
 

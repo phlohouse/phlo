@@ -105,6 +105,31 @@ def test_alpha_evidence_cannot_qualify_a_production_release() -> None:
         release_evidence.validate_bundle(bundle, bom)
 
 
+def test_production_evidence_may_qualify_an_alpha_candidate() -> None:
+    """Production scope runs every demonstration, so it is stronger than required."""
+    bom = _bom()
+    manifest = json.dumps({"current_release": {"maturity": "alpha", "production_ready": False}})
+    bom["support_manifest"] = manifest
+    bom["artifacts"].append(
+        {"kind": "support-manifest", "digest": hashlib.sha256(manifest.encode()).hexdigest()}
+    )
+    bundle = _completed_bundle()
+    bundle["qualification"] = "production"
+    release_evidence.finalize_bundle(bundle)
+    assert release_evidence.validate_bundle(bundle, bom) is bundle
+
+    # Production scope still needs the production preflight.
+    without = {
+        **bundle,
+        "demonstrations": [
+            entry for entry in bundle["demonstrations"] if entry["id"] != "production_preflight"
+        ],
+    }
+    release_evidence.finalize_bundle(without)
+    with pytest.raises(release_evidence.EvidenceError, match="Production readiness preflight"):
+        release_evidence.validate_bundle(without, bom)
+
+
 def test_repeated_demonstrations_keep_unique_artifact_objects() -> None:
     bundle = release_evidence.new_bundle(
         release_commit="e" * 40,
@@ -271,7 +296,13 @@ def _part(ids: set[str], *, host: str, fail: str | None = None) -> dict[str, obj
     return release_evidence.finalize_bundle(bundle)
 
 
-PARTS = ("core", "observatory-fresh", "observatory-upgrade", "lakehouse-upgrade")
+PARTS = (
+    "core",
+    "observatory-fresh",
+    "observatory-upgrade",
+    "lakehouse-upgrade",
+    "lakehouse-upgrade-skip",
+)
 
 
 def _split(fail: str | None = None) -> list[dict[str, object]]:

@@ -41,9 +41,13 @@ env_vars:
   OPENMETADATA_DB_ROOT_PASSWORD:
     description: OpenMetadata MySQL root password
     secret: true
+    rotate:
+      apply: phlo_openmetadata.rotation:apply_root_password
   OPENMETADATA_DB_PASSWORD:
     description: OpenMetadata MySQL application password
     secret: true
+    rotate:
+      apply: phlo_openmetadata.rotation:apply_app_password
 
 files:
   - source: mysql-script.sql

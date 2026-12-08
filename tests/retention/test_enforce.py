@@ -226,3 +226,28 @@ def test_unset_store_and_the_named_default_are_the_same_table() -> None:
     )
     with pytest.raises(PhloConfigError, match="two different retention policies"):
         run_retention([default, other], now=NOW)
+
+
+def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> None:
+    from phlo.cli.commands.retention import _render
+
+    table = {
+        "table": "raw.events",
+        "status": "deleted",
+        "rows": 2,
+        "cutoff": "2026-12-01T00:00:00+00:00",
+        "column": "ts",
+        "snapshot_status": "succeeded",
+        "snapshots_expired": 0,
+    }
+    run = _render({"dry_run": False, "enforcer": "iceberg", "rows": 2, "tables": [table]})
+    assert "(0 expired)" in run
+    planned = _render(
+        {
+            "dry_run": True,
+            "enforcer": "iceberg",
+            "rows": 2,
+            "tables": [{**table, "files_removed": 13}],
+        }
+    )
+    assert "(0 expired, 13 unreferenced file(s) to remove)" in planned

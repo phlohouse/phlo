@@ -90,6 +90,7 @@ TrinoServicePlugin = service_plugin_class(
     "TrinoServicePlugin",
     name="trino",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Distributed SQL query engine",
     author="Phlo Team",
     tags=["core", "query"],
@@ -101,6 +102,7 @@ TrinoPreviewServicePlugin = service_plugin_class(
     "TrinoPreviewServicePlugin",
     name="trino-preview",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Read-only Trino for Observatory queries",
     author="Phlo Team",
     tags=["core", "query"],
@@ -113,6 +115,7 @@ TrinoAuditServicePlugin = service_plugin_class(
     "TrinoAuditServicePlugin",
     name="trino-audit",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Opt-in query audit log sink for Trino",
     author="Phlo Team",
     tags=["core", "query", "audit"],
@@ -152,6 +155,7 @@ class TrinoResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="trino",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Trino resource for Phlo",
             support=TRINO_QUERY_ENGINE_SUPPORT,
         )

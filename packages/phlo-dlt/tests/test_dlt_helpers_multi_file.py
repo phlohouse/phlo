@@ -57,7 +57,12 @@ def test_stage_to_parquet_collects_all_files_across_load_packages(tmp_path) -> N
     assert staged.load_info is load_info
 
 
-def test_merge_to_table_store_appends_all_files(tmp_path) -> None:
+def test_merge_to_table_store_appends_all_files_in_one_write(tmp_path) -> None:
+    """A load staged as several files is one store write, so one commit.
+
+    Writing file by file committed each file separately: a crash between
+    commits left part of the load published.
+    """
     left_path = tmp_path / "left.parquet"
     right_path = tmp_path / "right.parquet"
     pd.DataFrame([{"name": "alpha"}]).to_parquet(left_path)
@@ -92,8 +97,9 @@ def test_merge_to_table_store_appends_all_files(tmp_path) -> None:
         merge_strategy="append",
     )
 
-    assert metrics == {"rows_inserted": 2, "rows_deleted": 0}
-    assert len(append_calls) == 2
+    assert metrics == {"rows_inserted": 1, "rows_deleted": 0}
+    assert len(append_calls) == 1
+    assert pq.read_table(append_calls[0]).column("name").to_pylist() == ["alpha", "beta"]
 
 
 def test_merge_to_table_store_forwards_deduplication_options(tmp_path) -> None:
@@ -312,3 +318,42 @@ def test_every_item_type_stages_the_load_columns_table_stores_require(tmp_path, 
     assert [row["id"] for row in rows] == [1, 2]
     assert {row["_dlt_load_id"] for row in rows} <= set(staged.load_info.loads_ids)
     assert len({row["_dlt_id"] for row in rows}) == 2
+
+
+def test_merge_to_table_store_merges_multi_file_load_once_with_unified_columns(tmp_path) -> None:
+    first = tmp_path / "first.parquet"
+    second = tmp_path / "second.parquet"
+    pq.write_table(pa.table({"id": [1, 2], "label": ["a", "b"]}), first)
+    pq.write_table(pa.table({"id": [3], "label": ["c"], "extra": [1.5]}), second)
+    merge_calls: list[str] = []
+
+    class TableStoreStub:
+        support = SimpleNamespace(schema_policies=frozenset({"strict"}))
+
+        def ensure_table(self, **_kwargs):
+            return None
+
+        def merge_parquet(self, *, data_path: str, **_kwargs):
+            merge_calls.append(data_path)
+            return {"rows_inserted": pq.read_metadata(data_path).num_rows, "rows_deleted": 0}
+
+    metrics = merge_to_table_store(
+        log=get_logger("test-merge-once"),
+        table_store=TableStoreStub(),
+        table_config=TableConfig(
+            table_name="events",
+            table_schema=pa.schema([("id", pa.int64()), ("label", pa.string())]),
+            validation_schema=None,
+            unique_key="id",
+            group_name="raw",
+        ),
+        parquet_paths=[first, second],
+        branch_name="main",
+        merge_strategy="merge",
+    )
+
+    assert metrics["rows_inserted"] == 3
+    assert len(merge_calls) == 1
+    combined = pq.read_table(merge_calls[0])
+    assert combined.column("id").to_pylist() == [1, 2, 3]
+    assert combined.column("extra").to_pylist() == [None, None, 1.5]

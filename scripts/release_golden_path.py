@@ -563,6 +563,8 @@ def configure_non_dev_compose(
         stream.write("PHLO_AUTHORIZATION_BACKEND=default\n")
         stream.write("PHLO_AUTHORIZATION_MODE=required\n")
         stream.write("PHLO_AUTH_SERVICE_TOKENS={}\n")
+        # The operator runs regulated, so the stack signs its audit trail too.
+        stream.write(f"PHLO_AUDIT_HMAC_KEY={secrets.token_hex(32)}\n")
         stream.writelines(f"{name}=0\n" for name in PORT_NAMES)
 
 
@@ -1705,12 +1707,29 @@ def start_stack_candidate(config: RunConfig) -> None:
         raise
 
 
+def preflight_environment(config: RunConfig) -> dict[str, str]:
+    """The operator environment, plus consent to the generated host layer.
+
+    On a host whose user is not the images' runtime user, ``services init``
+    writes ``overrides/compose.host.yaml`` to map runtime UIDs. A protected
+    environment refuses Compose layers unless allowed, and the live readiness
+    adapters reach backends through Compose, so the run allows that layer.
+    The golden path writes no other layer.
+    """
+    environment = ops_environment(config, authorized=False)
+    if (config.project_dir / ".phlo" / "overrides" / "compose.host.yaml").is_file():
+        environment["PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS"] = "true"
+    return environment
+
+
 def production_preflight(config: RunConfig) -> dict[str, object]:
-    """Require the production readiness report to pass."""
+    """Require the live production readiness report to pass on the running stack."""
     result = subprocess.run(
-        command(str(config.operator_bin), "services", "preflight", "--production", "--json"),
+        command(
+            str(config.operator_bin), "services", "preflight", "--production", "--live", "--json"
+        ),
         cwd=config.project_dir,
-        env=ops_environment(config, authorized=False),
+        env=preflight_environment(config),
         capture_output=True,
         text=True,
         check=False,
@@ -1738,6 +1757,7 @@ def production_preflight(config: RunConfig) -> dict[str, object]:
     report = envelope["data"]
     return {
         "environment": report.get("environment"),
+        "stage": report.get("stage"),
         "checks": [
             {"id": check.get("id"), "state": str(check.get("state"))}
             for check in report.get("checks", [])
@@ -2132,6 +2152,9 @@ PART_STEPS: dict[str, frozenset[str]] = {
         {"candidate_bom_verification", "observatory_retained_upgrade"}
     ),
     "lakehouse-upgrade": frozenset({"candidate_bom_verification", "lakehouse_upgrade_rollback"}),
+    "lakehouse-upgrade-skip": frozenset(
+        {"candidate_bom_verification", "lakehouse_upgrade_skip_release"}
+    ),
 }
 PARTS = ("all", "core", *PART_STEPS)
 
@@ -2158,9 +2181,13 @@ class _CandidateJourney:
         observatory_artifacts: Path | None = None,
         part: str = "all",
         upgrade_scope: str = "full",
+        qualification: str = "auto",
+        skip_release_bom: Path | None = None,
     ) -> None:
         self.config = config
+        self.skip_release_bom = skip_release_bom
         self.part = part
+        self.requested_qualification = qualification
         self.upgrade_scope = upgrade_scope
         self.bundle = bundle
         self.bom_path = bom_path
@@ -2171,6 +2198,15 @@ class _CandidateJourney:
         self.stack_started = False
         self.promoted_wap_run: WapRun | None = None
         self.backup_id: str | None = None
+
+    def qualification(self) -> str:
+        """The candidate's required qualification, or production when asked for.
+
+        Production scope runs every demonstration, so it may qualify an alpha
+        candidate more strictly than its manifest requires, never less.
+        """
+        required = bom_module.qualification_profile(bom_module.load_bom(self.bom_path))
+        return "production" if self.requested_qualification == "production" else required
 
     def observatory_fresh(self) -> _StepOutput:
         from release_observatory_acceptance import run_fresh
@@ -2192,6 +2228,16 @@ class _CandidateJourney:
 
         return run_lakehouse_upgrade(self.config, previous_bom=self.previous_bom)
 
+    def lakehouse_upgrade_skip(self) -> _StepOutput:
+        """Upgrade from the release before the previous one (N-2), as the skip policy promises."""
+        from release_upgrade_acceptance import run_lakehouse_upgrade
+
+        if self.skip_release_bom is None:
+            raise CandidateError(
+                "the skip-release upgrade needs the BOM of the release before the previous one"
+            )
+        return run_lakehouse_upgrade(self.config, previous_bom=self.skip_release_bom)
+
     def bind_candidate(self) -> _StepOutput:
         bom = bom_module.load_bom(self.bom_path)
         self.bundle["candidate"] = {
@@ -2199,7 +2245,7 @@ class _CandidateJourney:
             "canonical_candidate_digest": bom["canonical_candidate_digest"],
             "artifact_count": len(bom["artifacts"]),
         }
-        self.bundle["qualification"] = bom_module.qualification_profile(bom)
+        self.bundle["qualification"] = self.qualification()
         self.bundle["checksum"] = {
             "algorithm": "sha256",
             "value": release_evidence.bundle_checksum(self.bundle),
@@ -2317,6 +2363,11 @@ class _CandidateJourney:
                 self.lakehouse_upgrade,
             ),
             (
+                "lakehouse_upgrade_skip_release",
+                "In-place upgrade from the release before the previous one (N-2) and rollback",
+                self.lakehouse_upgrade_skip,
+            ),
+            (
                 "project_scaffold",
                 "Project scaffold from installed artifacts",
                 self.scaffold_project,
@@ -2376,8 +2427,7 @@ class _CandidateJourney:
                 lambda: (verify_support_boundary(config), []),
             ),
         ]
-        qualification = bom_module.qualification_profile(bom_module.load_bom(self.bom_path))
-        required = dict(release_evidence.required_demonstrations(qualification))
+        required = dict(release_evidence.required_demonstrations(self.qualification()))
         return [step for step in steps if step[0] in required and in_part(step[0], self.part)]
 
 
@@ -2424,6 +2474,8 @@ def main_candidate(args: argparse.Namespace) -> int:
         observatory_artifacts=evidence_path.parent / f"{evidence_path.stem}-observatory",
         part=getattr(args, "part", "all"),
         upgrade_scope=getattr(args, "upgrade_scope", "full"),
+        qualification=getattr(args, "qualification", "auto"),
+        skip_release_bom=getattr(args, "skip_release_candidate_bom", None),
     )
     primary_error: Exception | None = None
     cleanup_errors: list[Exception] = []
@@ -2494,6 +2546,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Exact previous artifact BOM for the required retained-volume Observatory journey.",
     )
     parser.add_argument(
+        "--skip-release-candidate-bom",
+        type=Path,
+        help="Exact BOM of the release before the previous one, for the N-2 upgrade journey.",
+    )
+    parser.add_argument(
         "--part",
         choices=PARTS,
         default="all",
@@ -2507,6 +2564,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "How much of the Observatory journey the retained-volume upgrade repeats. "
             "'upgrade' stops after the upgrade-only checks and is refused unless the "
             "candidate is a rehearsal; Release always runs 'full'."
+        ),
+    )
+    parser.add_argument(
+        "--qualification",
+        choices=("auto", "production"),
+        default="auto",
+        help=(
+            "'auto' runs what the candidate's support manifest requires (an alpha "
+            "candidate skips the production readiness preflight). 'production' runs "
+            "every demonstration, so the evidence can move the support manifest's "
+            "release gates even before a release is production ready."
         ),
     )
     return parser.parse_args(argv)

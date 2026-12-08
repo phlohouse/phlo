@@ -136,9 +136,18 @@ __version__ = version("{plugin_name}")
 '''
 
 
+def _plugin_api_range() -> str:
+    """Return the plugin API range a new plugin accepts: this major version onwards."""
+    from phlo.plugins.base.plugin_api import PLUGIN_API_VERSION
+
+    major = int(PLUGIN_API_VERSION.split(".", 1)[0])
+    return f">={PLUGIN_API_VERSION},<{major + 1}"
+
+
 def _build_plugin_content(
     plugin_name: str, plugin_type: str, base_class: str, class_name: str
 ) -> str:
+    plugin_api = _plugin_api_range()
     content = f'''"""
 {plugin_name} plugin implementation.
 """
@@ -176,6 +185,7 @@ class {class_name}({base_class}):
         return PluginMetadata(
             name="{plugin_name}",
             version="0.1.0",
+            plugin_api="{plugin_api}",
             description="Add description here",
             author="Your Name",
         )
@@ -212,6 +222,7 @@ class {class_name}({base_class}):
         return PluginMetadata(
             name="{plugin_name}",
             version="0.1.0",
+            plugin_api="{plugin_api}",
             description="Add description here",
             author="Your Name",
         )

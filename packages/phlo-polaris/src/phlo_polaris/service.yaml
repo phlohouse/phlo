@@ -45,18 +45,26 @@ env_vars:
   POLARIS_ROOT_CREDENTIALS:
     description: Polaris bootstrap principal credentials (client_id:client_secret)
     secret: true
+    # Polaris keeps the root secret in its realm: reset it there first.
+    rotate:
+      apply: phlo_polaris.rotation:apply_root_credentials
+      verify: phlo_polaris.rotation:verify_root_credentials
   POLARIS_WRITER_CLIENT_ID:
     default: phlo_writer
     description: Principal client id granted write access to the Phlo catalog
   POLARIS_WRITER_CLIENT_SECRET:
     description: Principal client secret granted write access to the Phlo catalog
     secret: true
+    rotate:
+      refuse: Polaris issues this principal's credentials itself and phlo keeps them in .phlo/polaris-principals.json; this value is not used
   POLARIS_READER_CLIENT_ID:
     default: phlo_reader
     description: Principal client id granted read access to the Phlo catalog
   POLARIS_READER_CLIENT_SECRET:
     description: Principal client secret granted read access to the Phlo catalog
     secret: true
+    rotate:
+      refuse: Polaris issues this principal's credentials itself and phlo keeps them in .phlo/polaris-principals.json; this value is not used
 
 hooks:
   post_start:

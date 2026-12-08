@@ -540,6 +540,50 @@ def test_missing_or_partial_jwt_provider_fails_authn(
 
 
 @pytest.mark.parametrize(
+    ("tokens", "expected"),
+    [
+        ('{"tok": {"subject": "svc:etl"}}', ProductionReadinessState.PASSED),
+        ("{}", ProductionReadinessState.PASSED),
+        ('{"tok": {}}', ProductionReadinessState.FAILED),
+        ("not-json", ProductionReadinessState.FAILED),
+        ("", ProductionReadinessState.FAILED),
+    ],
+    ids=["listed", "none-listed", "no-subject", "bad-json", "unset"],
+)
+def test_service_token_sign_in_is_a_verified_provider(
+    monkeypatch, tmp_path: Path, tokens: str, expected
+) -> None:
+    for key in (
+        "PHLO_AUTH_DEV_MODE",
+        "PHLO_AUTHORIZATION_MODE",
+        "PHLO_AUTHENTICATION_PROVIDER",
+        "PHLO_AUTH_SERVICE_TOKENS",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    line = f"PHLO_AUTH_SERVICE_TOKENS={tokens}\n" if tokens else ""
+    _write(
+        tmp_path,
+        (
+            ".phlo/.env",
+            f"PHLO_ENVIRONMENT=production\nPHLO_AUTHENTICATION_PROVIDER=service_token\n{line}",
+        ),
+        (".phlo/docker-compose.yml", _COMPOSE),
+    )
+    report = run_production_readiness(
+        plan=_plan(tmp_path, service_names=["phlo-api"]),
+        project_root=tmp_path,
+        environment="production",
+    )
+    checks = {c.id: c for c in report.checks}
+    assert checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is expected
+    http_state = checks[ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED].state
+    assert http_state is expected
+    # Service tokens need no OIDC provider.
+    oidc = checks[ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS]
+    assert oidc.state is ProductionReadinessState.NOT_ENABLED
+
+
+@pytest.mark.parametrize(
     ("mode", "expected"),
     [(0o644, ProductionReadinessState.FAILED), (0o600, ProductionReadinessState.PASSED)],
     ids=["permissive", "owner-only"],
@@ -601,9 +645,36 @@ def test_bundled_credentials_opt_out_warns_instead_of_failing(
             "  postgres:\n    image: x\n    ports:\n      - '5432:5432'\n",
             ProductionReadinessState.FAILED,
         ),
+        (
+            "  postgres:\n    image: x\n    ports:\n      - '0.0.0.0:5432:5432'\n",
+            ProductionReadinessState.FAILED,
+        ),
+        (
+            "  postgres:\n    image: x\n    ports:\n"
+            "      - '127.0.0.1:${POSTGRES_PORT:-10000}:5432'\n"
+            "      - '127.0.0.1:5433:5433'\n",
+            ProductionReadinessState.PASSED,
+        ),
+        (
+            "  postgres:\n    image: x\n    ports:\n"
+            "      - target: 5432\n        host_ip: 127.0.0.1\n        published: '5432'\n",
+            ProductionReadinessState.PASSED,
+        ),
+        (
+            "  postgres:\n    image: x\n    ports:\n"
+            "      - '127.0.0.1:5432:5432'\n      - '5433:5433'\n",
+            ProductionReadinessState.FAILED,
+        ),
         ("  traefik:\n    image: x\n", ProductionReadinessState.NOT_APPLICABLE),
     ],
-    ids=["protected-port", "no-protected-backend"],
+    ids=[
+        "protected-port",
+        "all-interfaces",
+        "loopback",
+        "loopback-long-syntax",
+        "one-port-not-loopback",
+        "no-protected-backend",
+    ],
 )
 def test_network_protected_ports(
     project: Path, isolated_preflight: Path, services, expected
@@ -616,6 +687,8 @@ def test_network_protected_ports(
         c for c in report.checks if c.id is ProductionReadinessCheckId.NETWORK_PROTECTED_PORTS
     )
     assert check.state is expected
+    if expected is ProductionReadinessState.PASSED:
+        assert check.message.startswith("WARNING:")
 
 
 def test_load_effective_environment_precedence(monkeypatch, tmp_path: Path) -> None:

@@ -58,6 +58,7 @@ class DagsterObservatoryExtension(ObservatoryExtensionPlugin):
         return PluginMetadata(
             name="dagster",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Observatory UI extension for Dagster lineage",
         )
 

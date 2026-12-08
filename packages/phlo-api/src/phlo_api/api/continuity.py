@@ -9,8 +9,8 @@ deletion/restore boundary.
 The vocabulary is explain > confirm > act > verify:
 
 - ``GET  /operations`` — read-only inventory of the supported operations, one
-  per landed family. Destructive orphan deletion is listed as explicitly
-  unsupported: no bounded deletion set exists.
+  per landed family. Orphan cleanup is a maintenance operation like the
+  others: its plan names the exact files it deletes.
 - ``POST /plan`` — read-only, mutation-free dry-run planning that returns an
   immutable, target-bound plan (deterministic token for identical inputs).
 - ``POST /apply`` — one guarded apply endpoint: authenticated, authorized,
@@ -58,17 +58,10 @@ JOURNAL_DIR_ENV = "PHLO_OPERATIONS_JOURNAL_DIR"
 # landed core service; nothing here may invoke providers directly.
 _PLAN_OPERATIONS = ("maintenance.plan",)
 _APPLY_OPERATIONS = ("maintenance.apply",)
-_MAINTENANCE_OPERATIONS = ("compact", "snapshot_expiry")
+_MAINTENANCE_OPERATIONS = ("compact", "snapshot_expiry", "orphan_cleanup")
 
-# Destructive orphan deletion stays unsupported: no bounded deletion set
-# exists, so it is never claimed, planned, or applied through any surface.
-_UNSUPPORTED_OPERATIONS = (
-    {
-        "operation": "orphan_delete",
-        "family": "maintenance",
-        "reason": "no bounded deletion set exists; destructive orphan deletion is unsupported",
-    },
-)
+# Operations that are listed but never claimed, planned, or applied.
+_UNSUPPORTED_OPERATIONS: tuple[dict[str, str], ...] = ()
 
 _INVENTORY_OPERATIONS = (
     {
@@ -168,8 +161,6 @@ def _continuity_error(exc: OperationJournalError) -> HTTPException:
 
 
 def _reject_unsupported(operation: str) -> HTTPException:
-    if operation == "orphan_delete":
-        return _error(400, "orphan_delete_unsupported", (operation,))
     return _error(400, "unsupported_operation", (operation,))
 
 

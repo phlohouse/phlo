@@ -55,6 +55,7 @@ class HasuraResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="hasura",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Hasura API backend capability provider",
             tags=["api", "graphql", "bi"],
         )

@@ -35,7 +35,9 @@ class _FakeManifest:
         self.manifest_path = path
         self._entries = [SimpleNamespace(data_file=data_file) for data_file in files]
 
-    def fetch_manifest_entry(self, io: object) -> list[SimpleNamespace]:
+    def fetch_manifest_entry(
+        self, io: object, discard_deleted: bool = True
+    ) -> list[SimpleNamespace]:
         return self._entries
 
 
@@ -49,6 +51,7 @@ class _FakeSnapshot:
             operation=SimpleNamespace(value="append"), additional_properties={}
         )
         self._manifests = manifests
+        self.manifest_list = f"s3://bucket/warehouse/raw/events/metadata/snap-{snapshot_id}.avro"
 
     def manifests(self, io: object) -> list[_FakeManifest]:
         return self._manifests
@@ -87,6 +90,10 @@ class _FakeTable:
         self._snapshots = snapshots
         self.io = io
         self._refs = refs
+        self.metadata_location = "s3://bucket/warehouse/raw/events/metadata/v8.metadata.json"
+        self.metadata = SimpleNamespace(
+            snapshots=snapshots, properties={}, metadata_log=[], statistics=[]
+        )
 
     def snapshots(self) -> list[_FakeSnapshot]:
         return self._snapshots
@@ -633,15 +640,32 @@ def test_orphan_plan_blocks_when_candidate_scan_is_unavailable(monkeypatch) -> N
     assert result["planned"]["scan_status"] == "unavailable"
 
 
-def test_orphan_execute_is_blocked_and_non_retryable(monkeypatch) -> None:
+class _DeletingTable:
+    def __init__(self) -> None:
+        self.deleted: list[str] = []
+        self.io = SimpleNamespace(delete=self.deleted.append)
+
+    def location(self) -> str:
+        return "s3://bucket/warehouse/raw/events"
+
+
+def _orphan_execute(monkeypatch, candidates: list[dict[str, Any]], **plan_changes: Any):
     resource = IcebergResource(ref="main")
     plan = _plan("cleanup_orphan_files")
-    plan["candidate_files"] = [{"path": "orphan.parquet"}]
-    plan["affected_objects"] = 1
-    plan["affected_bytes"] = 100
+    plan.update(
+        candidate_files=candidates,
+        affected_objects=len(candidates),
+        affected_bytes=sum(int(c.get("size_bytes") or 0) for c in candidates),
+        **plan_changes,
+    )
     plan["plan_token"] = _maintenance_plan_token(plan)
-    monkeypatch.setattr(resource, "_orphan_retention_metadata", lambda **_: (plan, object()))
-
+    table = _DeletingTable()
+    monkeypatch.setattr(resource, "_orphan_retention_metadata", lambda **_: (plan, table))
+    monkeypatch.setattr(
+        IcebergResource,
+        "get_catalog",
+        lambda self, override_ref=None: SimpleNamespace(load_table=lambda name: table),
+    )
     result = resource.cleanup_orphan_files(
         table_name="raw.events",
         catalog="iceberg",
@@ -651,12 +675,42 @@ def test_orphan_execute_is_blocked_and_non_retryable(monkeypatch) -> None:
         max_affected_objects=10,
         max_affected_bytes=1000,
     )
+    return result, table
+
+
+def test_orphan_execute_deletes_exactly_the_confirmed_candidates(monkeypatch) -> None:
+    path = "s3://bucket/warehouse/raw/events/data/orphan.parquet"
+    result, table = _orphan_execute(monkeypatch, [{"path": path, "size_bytes": 100}])
+
+    assert result["status"] == "succeeded"
+    assert table.deleted == [path]
+    assert result["affected"] == {"deleted_files": 1, "deleted_bytes": 100, "failed_files": 0}
+    assert result["retry_safe"] is True
+
+
+def test_orphan_execute_never_deletes_outside_the_table_location(monkeypatch) -> None:
+    inside = "s3://bucket/warehouse/raw/events/data/orphan.parquet"
+    sibling = "s3://bucket/warehouse/raw/events_other/data/live.parquet"
+    result, table = _orphan_execute(
+        monkeypatch,
+        [{"path": inside, "size_bytes": 1}, {"path": sibling, "size_bytes": 1}],
+    )
+
+    assert table.deleted == [inside]
+    assert result["status"] == "failed"
+    assert result["failure"]["code"] == "orphan_delete_incomplete"
+    assert result["affected"]["failed_files"] == 1
+
+
+def test_orphan_execute_refuses_without_catalog_reference_evidence(monkeypatch) -> None:
+    path = "s3://bucket/warehouse/raw/events/data/orphan.parquet"
+    result, table = _orphan_execute(
+        monkeypatch, [{"path": path, "size_bytes": 1}], catalog_ref_evidence="unavailable"
+    )
 
     assert result["status"] == "blocked"
-    assert result["failure"]["code"] == "bounded_execution_unsupported"
-    assert result["failure"]["retryable"] is False
-    assert result["retry_safe"] is False
-    assert result["planned"]["trino_boundary"] == "not_invoked"
+    assert result["failure"]["code"] == "catalog_ref_evidence_unavailable"
+    assert table.deleted == []
 
 
 def test_orphan_execute_accepts_same_plan_after_only_inventory_cutoff_moves(monkeypatch) -> None:
@@ -693,7 +747,7 @@ def test_orphan_execute_accepts_same_plan_after_only_inventory_cutoff_moves(monk
     )
 
     assert dry_run["plan_token"] == revalidated["plan_token"]
-    assert result["failure"]["code"] == "bounded_execution_unsupported"
+    assert result["status"] == "noop"
 
 
 @pytest.mark.parametrize(

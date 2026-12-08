@@ -29,6 +29,10 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/authoring/project/lint"): "project:write",
     ("POST", "/api/continuity/plan"): "lakehouse:read",
     ("POST", "/api/continuity/apply"): "lakehouse:operate",
+    # /api/v1 aliases of the deprecated families run the same handler guard.
+    ("POST", "/api/v1/authoring/project/lint"): "project:write",
+    ("POST", "/api/v1/continuity/plan"): "lakehouse:read",
+    ("POST", "/api/v1/continuity/apply"): "lakehouse:operate",
     ("POST", "/api/observatory/packages/install"): "admin",
     ("POST", "/api/observatory/runs/{run_id:path}/retry"): "lakehouse:operate",
     ("POST", "/api/observatory/runs/{run_id:path}/cancel"): "lakehouse:operate",

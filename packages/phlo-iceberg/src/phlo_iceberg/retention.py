@@ -2,9 +2,10 @@
 
 Backs the ``RetentionTableStore`` capability that the Iceberg table store
 declares. Row counts come from a filtered scan (PyIceberg does not report
-delete counts); history expiry goes through the guarded plan/execute contract
-of ``IcebergResource.expire_snapshots`` and the ``maintenance_executor``
-capability, never a hard-wired engine.
+delete counts); history expiry goes through the guarded plan/execute contracts
+of ``IcebergResource.expire_snapshots`` (with the ``maintenance_executor``
+capability) and ``IcebergResource.cleanup_orphan_files`` (live files proved
+through the catalog capability), never a hard-wired engine or catalog.
 """
 
 from __future__ import annotations
@@ -87,39 +88,58 @@ def delete_rows_older_than(
 def expire_history(
     resource: Any, *, table_name: str, older_than_hours: int, dry_run: bool, ref: str
 ) -> dict[str, Any]:
-    """Plan, and unless ``dry_run`` execute, expiry of snapshots older than the window.
+    """Plan, and unless ``dry_run`` execute, expiry of history older than the window.
 
-    Execution is bound to the plan that was just read (token and observed
-    snapshot), so a table that changed in between is refused, not expired.
+    Two steps, each bound to the plan it just read (token and observed
+    snapshot), so a table that changed in between is refused, not touched:
+    snapshots older than the window leave the table metadata, then files no
+    live metadata reaches any more are deleted. A catalog that keeps history
+    outside the metadata (one snapshot per commit, as Nessie does) only needs
+    the second step, which asks the catalog which states are still live.
     """
     catalog = str(getattr(get_catalog(ref=ref), "name", "") or "iceberg")
-    limits = {
-        "max_affected_objects": DEFAULT_MAX_AFFECTED_OBJECTS,
-        "max_affected_bytes": DEFAULT_MAX_AFFECTED_BYTES,
-    }
     common: dict[str, Any] = {
         "table_name": table_name,
         "override_ref": ref,
         "catalog": catalog,
         "retention_hours": older_than_hours,
-        "retain_last": 1,
-        **limits,
+        "max_affected_objects": DEFAULT_MAX_AFFECTED_OBJECTS,
+        "max_affected_bytes": DEFAULT_MAX_AFFECTED_BYTES,
     }
-    plan = resource.expire_snapshots(dry_run=True, **common)
+    snapshots = _expire_snapshots(resource, common=common, dry_run=dry_run, ref=ref)
+    # File cleanup re-plans from the table's fresh state, so it is safe (and
+    # still frees storage) even when snapshot expiry was blocked or failed.
+    files = _remove_unreferenced_files(resource, common=common, dry_run=dry_run)
+    statuses = {snapshots["status"], files["status"]}
+    status = next(
+        (s for s in ("failed", "blocked", "succeeded", "planned") if s in statuses), "noop"
+    )
+    return {
+        "status": status,
+        "snapshots_expired": snapshots["snapshots_expired"],
+        "files_removed": files["files_removed"],
+        "detail": "; ".join(d for d in (snapshots.get("detail"), files.get("detail")) if d) or None,
+    }
+
+
+def _blocked_or_failed(result: dict[str, Any], **counts: int) -> dict[str, Any] | None:
+    if result.get("status") not in ("blocked", "failed"):
+        return None
+    failure = result.get("failure") or {}
+    return {"status": str(result.get("status")), **counts, "detail": failure.get("message")}
+
+
+def _expire_snapshots(
+    resource: Any, *, common: dict[str, Any], dry_run: bool, ref: str
+) -> dict[str, Any]:
+    """Remove snapshots older than the window from the table metadata."""
+    plan = resource.expire_snapshots(dry_run=True, retain_last=1, **common)
     planned = plan.get("planned") or {}
     candidates = len(planned.get("candidate_snapshots") or [])
-    if plan.get("status") in ("blocked", "failed"):
-        failure = plan.get("failure") or {}
-        return {
-            "status": str(plan.get("status")),
-            "snapshots_expired": 0,
-            "detail": failure.get("message"),
-        }
+    if refused := _blocked_or_failed(plan, snapshots_expired=0):
+        return refused
     if dry_run or not candidates:
-        return {
-            "status": "noop" if not candidates else "planned",
-            "snapshots_expired": candidates,
-        }
+        return {"status": "noop" if not candidates else "planned", "snapshots_expired": candidates}
     executor = resolve_capability("maintenance_executor")
     if executor is None:
         return {
@@ -129,6 +149,7 @@ def expire_history(
         }
     result = resource.expire_snapshots(
         dry_run=False,
+        retain_last=1,
         expected_snapshot_id=planned.get("before_snapshot_id"),
         confirmation_token=plan.get("plan_token"),
         executor=executor.provider.for_ref(ref),
@@ -139,5 +160,31 @@ def expire_history(
     return {
         "status": status,
         "snapshots_expired": candidates if status == "succeeded" else 0,
+        "detail": failure.get("message"),
+    }
+
+
+def _remove_unreferenced_files(
+    resource: Any, *, common: dict[str, Any], dry_run: bool
+) -> dict[str, Any]:
+    """Delete files older than the window that no live table state reaches."""
+    plan = resource.cleanup_orphan_files(dry_run=True, **common)
+    if refused := _blocked_or_failed(plan, files_removed=0):
+        return refused
+    planned = plan.get("planned") or {}
+    candidates = len(planned.get("candidate_files") or [])
+    if dry_run or not candidates:
+        return {"status": "noop" if not candidates else "planned", "files_removed": candidates}
+    result = resource.cleanup_orphan_files(
+        dry_run=False,
+        expected_snapshot_id=planned.get("before_snapshot_id"),
+        confirmation_token=plan.get("plan_token"),
+        **common,
+    )
+    affected = result.get("affected") or {}
+    failure = result.get("failure") or {}
+    return {
+        "status": str(result.get("status")),
+        "files_removed": int(affected.get("deleted_files") or 0),
         "detail": failure.get("message"),
     }

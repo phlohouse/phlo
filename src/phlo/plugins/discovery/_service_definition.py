@@ -136,6 +136,65 @@ class RowCheck:
 _MAJOR_CHANGES = ("reload-from-backup",)
 
 
+_CALLABLE = re.compile(r"[A-Za-z_][\w.]*:[A-Za-z_]\w*")
+
+
+@dataclass(frozen=True, slots=True)
+class SecretRotation:
+    """How ``phlo secrets rotate`` gives a service a new value of one of its secrets.
+
+    Declared as ``rotate:`` under a secret in the manifest's ``env_vars``:
+
+    - ``rotate: restart``: the service reads the value when it starts, so
+      recreating the services that receive it is enough.
+    - ``rotate: {apply: module:function}``: the service keeps the credential in
+      its own state (a database role, a stored admin user). ``apply`` changes
+      it in the running service before anything restarts; called again with the
+      values swapped, it puts the old one back.
+    - ``verify: module:function`` (optional, with or without ``apply``) checks
+      the new value works once the services have restarted.
+    - ``rotate: {refuse: reason}``: a new value would break something phlo
+      cannot repair (data hashed or signed with it), so rotation is refused.
+
+    ``impact`` (optional) tells people what rotation does to users, such as
+    signing everyone out. A generated secret without ``rotate`` is refused.
+    """
+
+    apply: str | None = None
+    verify: str | None = None
+    impact: str | None = None
+    refuse: str | None = None
+
+    @classmethod
+    def parse(cls, owner: str, value: Any) -> SecretRotation:
+        """Validate one secret's ``rotate`` declaration."""
+        if value == "restart":
+            return cls()
+        if (
+            not isinstance(value, dict)
+            or not value
+            or set(value)
+            - {
+                "apply",
+                "verify",
+                "impact",
+                "refuse",
+            }
+        ):
+            raise ValueError(
+                f"{owner}: rotate is restart or a mapping of apply, verify, impact or refuse"
+            )
+        for key, text in value.items():
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError(f"{owner}: rotate.{key} must be text")
+        for key in ("apply", "verify"):
+            if key in value and not _CALLABLE.fullmatch(value[key]):
+                raise ValueError(f"{owner}: rotate.{key} must be module:function")
+        if "refuse" in value and set(value) - {"refuse"}:
+            raise ValueError(f"{owner}: rotate.refuse takes no other keys")
+        return cls(**value)
+
+
 @dataclass(frozen=True, slots=True)
 class ServiceUpgradePolicy:
     """How ``phlo services upgrade`` treats a service that keeps state.
@@ -347,11 +406,33 @@ class ServiceDefinition:
                 f"{self.name}: client_settings must map client kinds to environment "
                 "and secret_env string values"
             )
+        if isinstance(self.env_vars, dict):
+            # Parsing every rotate declaration validates it.
+            _ = self.rotations
 
     @property
     def ports(self) -> tuple[ServicePort, ...]:
         """Typed published ports from the package-owned Compose declaration."""
         return tuple(ServicePort.parse(value) for value in self.compose.get("ports", []))
+
+    @property
+    def rotations(self) -> dict[str, SecretRotation | None]:
+        """Each generated secret this service declares, with how it is rotated.
+
+        None means the service declares no way to rotate it. Secrets issued
+        elsewhere (``generate: false``) are not phlo's to rotate and are left out.
+        """
+        result: dict[str, SecretRotation | None] = {}
+        for name, config in self.env_vars.items():
+            if not isinstance(config, dict) or not config.get("secret"):
+                continue
+            if config.get("generate", True) is False:
+                continue
+            value = config.get("rotate")
+            result[name] = (
+                None if value is None else SecretRotation.parse(f"{self.name}.{name}", value)
+            )
+        return result
 
     def validate_port_defaults(self) -> None:
         """Require published environment defaults to agree with the Compose projection."""

@@ -80,6 +80,10 @@ jobs:
       # proves the rest of the journey. Nightly reruns all of it on the
       # upgraded stack, as Release does.
       upgrade_scope: ${{ github.event_name == 'pull_request' && 'upgrade' || 'full' }}
+      # Nightly and manual runs qualify at production scope: they also run the
+      # live production readiness preflight, the evidence the support
+      # manifest's release gates rest on. PRs keep what the manifest requires.
+      qualification: ${{ github.event_name == 'pull_request' && 'auto' || 'production' }}
 
   # Sign and verify the rehearsal set with the same commands and tool versions
   # Release uses, so keyless signing and PEP 740 attestations are proven before

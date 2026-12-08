@@ -42,6 +42,7 @@ class NessieObservatoryExtension(ObservatoryExtensionPlugin):
         return PluginMetadata(
             name="nessie",
             version=VERSION,
+            plugin_api=">=1.0,<2",
             description="Observatory UI extension for Nessie branches",
         )
 

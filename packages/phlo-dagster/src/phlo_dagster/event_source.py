@@ -138,6 +138,7 @@ class DagsterEventSourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="dagster-events",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Dagster run and code-location events for the environment feed",
         )
 

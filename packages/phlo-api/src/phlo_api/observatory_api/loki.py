@@ -22,7 +22,7 @@ Example:
 
     .. code-block:: bash
 
-        curl http://localhost:4000/api/loki/runs/abc-123
+        curl http://localhost:4000/api/v1/logs/runs/abc-123
 
 """
 

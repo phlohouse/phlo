@@ -415,9 +415,8 @@ def test_foreign_run_failure_does_not_stop_supported_publication(environment):
     assert environment.catalog.deletes == [local_launch.branch]
 
 
-def test_unknown_publication_response_requires_receipt_even_when_hash_matches(
-    environment, monkeypatch
-):
+def test_lost_publication_response_is_settled_from_the_pinned_target_hash(environment, monkeypatch):
+    """A target at the pinned source hash proves the conditional assignment landed."""
     launch = wap_launch.prepare_wap_launch(logical_run_id="unknown-publication")
     run = run_for(launch)
     launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
@@ -432,21 +431,60 @@ def test_unknown_publication_response_requires_receipt_even_when_hash_matches(
     context = sensor_context([run])
     wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs["qa"] == "audited-rows"
+    monkeypatch.setattr(environment.catalog, "merge_branch", publish)
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    report = environment.evidence.read_report(launch.logical_run_id)
+    assert report["status"] == "promoted"
+    # Published once: the recovery read the target instead of assigning again.
+    assert environment.catalog.merges == [(launch.branch, "qa")]
+    assert environment.catalog.deletes == [launch.branch]
+
+
+def test_publication_lost_before_assignment_is_retried_once(environment, monkeypatch):
+    """A crash after recording intent and before the assignment publishes on the next tick."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id="lost-before-publication")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.refs[launch.branch] = "audited-rows"
+    publish = environment.catalog.merge_branch
+
+    def crash_before_assignment(*args, **kwargs):
+        raise ConnectionError("process died before the assignment reached the catalog")
+
+    monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
+    context = sensor_context([run])
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    assert environment.catalog.refs["qa"] == "qa-0"
+    report = environment.evidence.read_report(launch.logical_run_id)
+    assert report["merge_state"] == "merge_started"
+    monkeypatch.setattr(environment.catalog, "merge_branch", publish)
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    assert environment.catalog.refs["qa"] == "audited-rows"
+    assert environment.evidence.read_report(launch.logical_run_id)["status"] == "promoted"
+    assert environment.catalog.merges == [(launch.branch, "qa")]
+
+
+def test_publication_intent_stays_unknown_when_the_target_moved_elsewhere(environment, monkeypatch):
+    """Another writer's target movement cannot be told apart from ours: keep the branch."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id="moved-target")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.refs[launch.branch] = "audited-rows"
+    publish = environment.catalog.merge_branch
+
+    def crash_before_assignment(*args, **kwargs):
+        raise ConnectionError("process died before the assignment reached the catalog")
+
+    monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
+    context = sensor_context([run])
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    environment.catalog.refs["qa"] = "someone-else"
+    monkeypatch.setattr(environment.catalog, "merge_branch", publish)
     wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     assert report["failure_reason"] == "merge_outcome_unknown"
-    assert environment.catalog.merges == [(launch.branch, "qa")]
+    assert environment.catalog.merges == []
     assert environment.catalog.deletes == []
-    # Model an independently reviewed receipt, not automatic inference from HEAD.
-    wap_launch.write_wap_report(
-        launch.logical_run_id,
-        merge_state="merged",
-        target_hash_after="audited-rows",
-    )
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
-    assert environment.evidence.read_report(launch.logical_run_id)["status"] == "promoted"
-    assert environment.catalog.merges == [(launch.branch, "qa")]
-    assert environment.catalog.deletes == [launch.branch]
 
 
 def test_configured_main_still_works_with_new_binding(environment):

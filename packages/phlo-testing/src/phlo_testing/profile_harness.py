@@ -774,7 +774,7 @@ class BundledStackHarness:
         pgweb_response.raise_for_status()
         assert "pgweb" in pgweb_response.text.lower()
 
-        backends = self.http_get(f"http://127.0.0.1:{self.ports.phlo_api}/api/backends")
+        backends = self.http_get(f"http://127.0.0.1:{self.ports.phlo_api}/api/v1/backends")
         assert isinstance(backends, list)
         assert any(
             isinstance(backend, dict)

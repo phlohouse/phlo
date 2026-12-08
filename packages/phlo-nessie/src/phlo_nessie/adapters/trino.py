@@ -76,6 +76,7 @@ class TrinoNessieIcebergCatalogPlugin(CatalogPlugin):
         return PluginMetadata(
             name="iceberg",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Trino Iceberg catalog backed by Nessie REST",
             tags=["trino", "iceberg", "nessie", "lakehouse"],
         )
@@ -112,6 +113,7 @@ class TrinoNessieIcebergDevCatalogPlugin(CatalogPlugin):
         return PluginMetadata(
             name="iceberg_dev",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Trino Iceberg catalog for the Nessie dev ref",
             tags=["trino", "iceberg", "nessie", "dev"],
         )

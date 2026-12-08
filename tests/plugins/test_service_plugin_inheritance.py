@@ -74,6 +74,7 @@ def test_package_yaml_reads_share_the_manifest_cache(
         "CachedPlugin",
         name="cached",
         version="1.0.0",
+        plugin_api=">=1.0,<2",
         description="Cached",
         service_definition_package="cached_service_fixture",
     )

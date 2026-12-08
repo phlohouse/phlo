@@ -224,7 +224,7 @@ sensors:
   num_workers: 8
 ```
 
-Visitor-count runs with a different workflow tag do not share this limit. This overlay retains PostgreSQL storage, `DefaultRunLauncher`, the `PhloQueuedRunCoordinator` auditing class, and `sensors.use_threads: true`. Both Dagster services already mount the same generated `dagster` directory at `/opt/dagster`; no daemon-specific overlay or custom mount is needed.
+Visitor-count runs with a different workflow tag do not share this limit. This overlay retains PostgreSQL storage, the `PhloRunLauncher` run launcher and run monitoring, the `PhloQueuedRunCoordinator` auditing class, and `sensors.use_threads: true`. Both Dagster services already mount the same generated `dagster` directory at `/opt/dagster`; no daemon-specific overlay or custom mount is needed.
 
 An intentional coordinator replacement uses the following overlay instead:
 

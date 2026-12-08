@@ -90,6 +90,7 @@ from phlo.config.tls import ca_file
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
+from phlo_iceberg.live_files import gc_disabled, live_file_keys
 from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy
 from phlo_iceberg.settings import get_settings
 from phlo_iceberg.storage import storage_path_key
@@ -347,6 +348,12 @@ def _retention_execute_refusal(
         )
     if plan.get("scan_status") == "unavailable":
         return "orphan_scan_unavailable", "The orphan scan did not complete; deletion is refused."
+    if plan.get("catalog_ref_evidence") == "unavailable":
+        return (
+            "catalog_ref_evidence_unavailable",
+            "The catalog keeps references or history this plan could not read; "
+            "deletion is refused.",
+        )
     try:
         expected = int(expected_snapshot_id)
     except (TypeError, ValueError):
@@ -356,12 +363,8 @@ def _retention_execute_refusal(
             "concurrent_change_detected",
             "The table changed after planning; obtain a fresh dry-run.",
         )
-    if operation != "expire_snapshots":
-        return (
-            "bounded_execution_unsupported",
-            "The Trino retention procedure accepts only a threshold and cannot bind "
-            "the provider deletion surface to this exact candidate and byte plan.",
-        )
+    if operation not in {"expire_snapshots", "cleanup_orphan_files"}:
+        return "bounded_execution_unsupported", f"{operation} has no execute mode."
     return None
 
 
@@ -1874,7 +1877,6 @@ class IcebergResource:
             "protected_snapshot_ids": sorted(protected_ids),
             "table_snapshot_refs": refs,
             "table_snapshot_ref_evidence": "available" if refs_available else "unavailable",
-            "nessie_ref_evidence": "unavailable",
             "affected_objects": len(candidates),
             "affected_objects_scope": "candidate_snapshots_only",
             "affected_bytes": affected_bytes,
@@ -1926,26 +1928,25 @@ class IcebergResource:
                     refs[str(name)] = int(snapshot_id)
         except Exception:
             refs_available = False
-        referenced_files: set[str] = set()
-        for snapshot in table.snapshots():
-            for manifest in snapshot.manifests(table.io):
-                referenced_files.add(str(manifest.manifest_path))
-                for entry in manifest.fetch_manifest_entry(table.io):
-                    referenced_files.add(str(entry.data_file.file_path))
         observed_at = datetime.now(UTC)
         cutoff = observed_at - timedelta(hours=retention_hours)
+        # Live files come from this table's metadata plus, for a catalog that
+        # keeps references or history, every metadata file it can still read
+        # inside the window: those share files with this one.
+        live = live_file_keys(table, since=cutoff)
         candidates: list[dict[str, object]] = []
         unavailable_fields: list[str] = []
+        if live.failure:
+            unavailable_fields.append(f"catalog_live_metadata: {live.failure}")
         inventory = self.inventory_owned_prefix(
-            location=f"{table.location()}/data",
+            location=table.location(),
             retention_cutoff=cutoff,
         )
         scan_status = "available" if inventory.complete else "unavailable"
         if inventory.complete:
-            normalized_references = {storage_path_key(path) for path in referenced_files}
             for object_info in inventory.objects:
                 path = object_info.identity
-                if storage_path_key(path) in normalized_references:
+                if storage_path_key(path) in live.keys:
                     continue
                 mtime_value = object_info.modified_at
                 if mtime_value is None:
@@ -1988,7 +1989,9 @@ class IcebergResource:
             "protected_snapshot_ids": sorted({current_snapshot_id, *refs.values()} - {None}),
             "table_snapshot_refs": refs,
             "table_snapshot_ref_evidence": "available" if refs_available else "unavailable",
-            "nessie_ref_evidence": "unavailable",
+            "catalog_ref_evidence": live.catalog_evidence,
+            "live_metadata_count": live.live_metadata_count,
+            "gc_enabled": not gc_disabled(table),
             "scan_status": scan_status,
             "inventory": {
                 "prefix": inventory.prefix,
@@ -2001,14 +2004,14 @@ class IcebergResource:
             },
             "affected_objects": len(candidates),
             "affected_bytes": affected_bytes,
-            "limits_scope": ("candidate_orphan_files; provider_internal_metadata_not_counted"),
-            "limits_enforced": False,
-            "deletion_surface": "provider_threshold_not_bound",
+            "limits_scope": "candidate_orphan_files",
+            "limits_enforced": True,
+            "deletion_surface": "exact_candidate_files",
             "max_affected_objects": max_affected_objects,
             "max_affected_bytes": max_affected_bytes,
-            "snapshot_guard": "fresh_table_metadata_only",
-            "trino_boundary": "pending",
-            "execution_support": "unsupported_without_bound_deletion_set",
+            "snapshot_guard": "fresh_plan_token",
+            "trino_boundary": "not_invoked",
+            "execution_support": "table_store_deletes_exact_candidates",
             "observed_at_ms": int(observed_at.timestamp() * 1000),
             "unavailable_fields": sorted(set(unavailable_fields)),
         }
@@ -2100,6 +2103,14 @@ class IcebergResource:
             code, message = refusal
             return block(code, message, retry_safe=code != "bounded_execution_unsupported")
         expected = int(cast(int | str, expected_snapshot_id))
+        if operation == "cleanup_orphan_files":
+            return self._execute_orphan_cleanup(
+                table_name=table_name,
+                ref=ref,
+                plan=plan,
+                expected_snapshot_id=expected,
+                operation_id=operation_id,
+            )
         if not plan.get("candidate_snapshots"):
             return MaintenanceOperationResult(
                 operation=operation,
@@ -2129,6 +2140,103 @@ class IcebergResource:
             executor=executor,
             operation_id=operation_id,
         )
+
+    def _execute_orphan_cleanup(
+        self,
+        *,
+        table_name: str,
+        ref: str,
+        plan: dict[str, Any],
+        expected_snapshot_id: int,
+        operation_id: str | None,
+    ) -> dict[str, object]:
+        """Delete exactly the confirmed candidate files, all under the table's location.
+
+        The confirmation token already bound this fresh plan (candidates,
+        inventory digest, snapshot and catalog evidence), so nothing outside
+        the confirmed set is touched. Deleting unreferenced files is
+        idempotent, so a partial failure is safe to retry with a new plan.
+        """
+        candidates = list(plan.get("candidate_files") or [])
+        if not candidates:
+            return MaintenanceOperationResult(
+                operation="cleanup_orphan_files",
+                table_name=table_name,
+                ref=ref,
+                dry_run=False,
+                status=MaintenanceOperationState.NOOP,
+                accepted=True,
+                executed=False,
+                before_revision=expected_snapshot_id,
+                planned=plan,
+                evidence={"before": _retention_state_evidence(plan)},
+                operation_id=operation_id,
+                plan_token=str(plan["plan_token"]),
+                retry_safe=True,
+            ).to_dict()
+        table = self.get_catalog(override_ref=ref).load_table(table_name)
+        owned = storage_path_key(str(table.location())).rstrip("/") + "/"
+        deleted: list[str] = []
+        failed: list[dict[str, str]] = []
+        deleted_bytes = 0
+        for candidate in candidates:
+            path = str(candidate["path"])
+            if not storage_path_key(path).startswith(owned):
+                failed.append({"path": path, "error": "outside the table location"})
+                continue
+            try:
+                table.io.delete(path)
+            except Exception as exc:  # noqa: BLE001  # reason: report each file's outcome
+                failed.append({"path": path, "error": str(exc)})
+                continue
+            deleted.append(path)
+            deleted_bytes += _as_int(candidate.get("size_bytes"))
+        logger.info(
+            "iceberg_orphan_files_deleted",
+            table_name=table_name,
+            ref=ref,
+            deleted_files=len(deleted),
+            deleted_bytes=deleted_bytes,
+            failed_files=len(failed),
+            operation_id=operation_id,
+        )
+        return MaintenanceOperationResult(
+            operation="cleanup_orphan_files",
+            table_name=table_name,
+            ref=ref,
+            dry_run=False,
+            status=(
+                MaintenanceOperationState.FAILED if failed else MaintenanceOperationState.SUCCEEDED
+            ),
+            accepted=True,
+            executed=True,
+            before_revision=expected_snapshot_id,
+            after_revision=expected_snapshot_id,
+            planned=plan,
+            affected={
+                "deleted_files": len(deleted),
+                "deleted_bytes": deleted_bytes,
+                "failed_files": len(failed),
+            },
+            evidence={
+                "before": _retention_state_evidence(plan),
+                "deleted_files": deleted[:100],
+                "failed_files": failed[:100],
+            },
+            failure=(
+                {
+                    "code": "orphan_delete_incomplete",
+                    "type": "StorageError",
+                    "message": f"{len(failed)} of {len(candidates)} files were not deleted",
+                    "retryable": True,
+                }
+                if failed
+                else None
+            ),
+            operation_id=operation_id,
+            plan_token=str(plan["plan_token"]),
+            retry_safe=True,
+        ).to_dict()
 
     def _execute_snapshot_expiry(
         self,

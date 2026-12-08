@@ -12,7 +12,19 @@ Phlo plugins are Python classes discovered through entry points. Base classes ar
 | `initialize` | `(config: dict[str, Any]) -> None` | Initialise plugin state. |
 | `cleanup` | `() -> None` | Release plugin state. |
 
-`PluginMetadata` contains `name`, `version`, `description`, `author`, `license`, `homepage`, `tags`, `dependencies`, and capability support metadata.
+`PluginMetadata` contains `name`, `version`, `plugin_api`, `description`, `author`, `license`, `homepage`, `tags`, `dependencies`, and capability support metadata.
+
+## Plugin API version
+
+`phlo.plugins.base.PLUGIN_API_VERSION` is the version of the plugin contracts on this page, as `MAJOR.MINOR` (currently `1.0`). The major number changes only when a contract changes incompatibly, and the minor number when one grows.
+
+Each plugin declares the versions it works with as a version range in `PluginMetadata.plugin_api`, normally from the version it was written against up to the next major:
+
+```python
+PluginMetadata(name="mydb", version="0.1.0", plugin_api=">=1.0,<2")
+```
+
+`service_plugin_class` and `cli_command_plugin_class` take the same `plugin_api` argument. Discovery refuses an installed plugin whose range is empty, unreadable, or excludes the running version. The plugin is not loaded, and discovery reports `plugin_api_undeclared`, `plugin_api_invalid` or `plugin_api_incompatible` with the plugin name and both versions; strict discovery raises `PluginDiscoveryError` with that reason. Upgrade or pin the plugin package to fix it. The [stability policy](stability-policy.md) says when the version changes.
 
 ## Provider plugin classes
 

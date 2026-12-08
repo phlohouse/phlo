@@ -67,6 +67,7 @@ class LineageHookPlugin(HookPlugin):
         return PluginMetadata(
             name="lineage",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Hook handlers for lineage updates",
         )
 
