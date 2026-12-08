@@ -2,8 +2,8 @@ name: Platform support
 
 # Proves the platforms the support manifest lists beyond Docker on x86-64
 # Linux: every image ships amd64 and arm64, the golden path runs on arm64
-# Linux, on rootless Podman, and on macOS through Colima, and the CLI and
-# workspace tests run natively on macOS (Apple Silicon). Nightly calls it; it
+# Linux and on rootless Podman, the services start on macOS through Colima,
+# and the CLI and workspace tests run natively on macOS (Apple Silicon). Nightly calls it; it
 # also runs on demand and on pull requests that change the lanes themselves,
 # never on every PR.
 
@@ -102,12 +102,17 @@ jobs:
           --mode dev --auto-cleanup
           --project-dir "$RUNNER_TEMP/phlo-golden-path"
 
-  golden-path-macos:
-    name: platforms / golden path (macOS, Colima)
+  colima-smoke-macos:
+    name: platforms / services smoke (macOS, Colima)
     # Hosted Apple Silicon runners cannot start a VM, so Colima runs on the
-    # Intel image. Apple Silicon hosts run the arm64 Linux images proved above.
+    # Intel image; Apple Silicon hosts run the arm64 Linux images proved
+    # above. A nested VM here is too slow to build the Dagster image and
+    # install the source tree into it, so this lane proves the macOS host
+    # path (project creation, Compose layers, bind mounts, published images,
+    # health) on the prebuilt storage, catalogue and query services; the
+    # golden path itself runs on the Linux lanes.
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -134,11 +139,38 @@ jobs:
           uv python install 3.12
           uv sync --python 3.12 --all-packages --locked
 
-      - name: Run the golden path from a fresh project
-        run: >-
-          uv run --locked python scripts/run_golden_path.py
-          --mode dev --auto-cleanup
-          --project-dir "$HOME/phlo-golden-path"
+      - name: Create a project and start its storage, catalogue and query services
+        run: |
+          set -euo pipefail
+          phlo() { uv --project "$GITHUB_WORKSPACE" run --locked phlo "$@"; }
+          cd "$HOME"
+          phlo init colima-smoke --template csv-batch
+          cd colima-smoke
+          phlo services init --no-dev
+          phlo services start --service postgres --service minio --service minio-setup --service nessie --service trino
+          phlo services status
+          # init picks free host ports, so read the one Trino was given.
+          trino_port="$(grep -E '^TRINO_PORT=' .phlo/overrides/.env | cut -d= -f2)"
+          curl --fail --silent --show-error --retry 20 --retry-delay 6 --retry-all-errors \
+            "http://127.0.0.1:${trino_port}/v1/info"
+
+      - name: Show container state and logs
+        if: failure()
+        run: |
+          docker ps -a
+          for name in $(docker ps -a --format '{{.Names}}'); do
+            echo "::group::$name"
+            docker logs --tail 120 "$name" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+      - name: Stop the services
+        if: always()
+        run: |
+          if [ -d "$HOME/colima-smoke" ]; then
+            cd "$HOME/colima-smoke"
+            uv --project "$GITHUB_WORKSPACE" run --locked phlo services stop --volumes || true
+          fi
 
   macos-native:
     name: platforms / CLI and workspace tests (macOS, Apple Silicon)

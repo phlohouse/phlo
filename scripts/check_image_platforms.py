@@ -23,9 +23,11 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import yaml  # noqa: E402
+# reason: container_security is importable only after the scripts directory is on sys.path.
 from container_security import ENV_IMAGE_PATTERN  # noqa: E402
 
 REQUIRED_PLATFORMS = ("linux/amd64", "linux/arm64")

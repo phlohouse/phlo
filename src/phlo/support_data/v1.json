@@ -2174,13 +2174,13 @@
         "ubuntu-latest (x86-64)",
         "ubuntu-24.04-arm (arm64)",
         "macos-latest (Apple Silicon): native CLI, project creation and workspace tests",
-        "macos-15-intel: golden path through Colima"
+        "macos-15-intel: project creation and the storage, catalogue and query services through Colima"
       ],
       "unverified": [
         "native Windows",
         "other Linux distributions"
       ],
-      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux and on macOS through Colima, and run project creation and the non-integration workspace suite natively on Apple Silicon macOS. Hosted Apple Silicon runners cannot start a VM, so containers on Apple Silicon are covered by the arm64 Linux lane, which runs the same linux/arm64 images Colima, Docker Desktop and Podman machines run there.",
+      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, start a fresh project's storage, catalogue and query services on macOS through Colima, and run project creation and the non-integration workspace suite natively on Apple Silicon macOS. Hosted Apple Silicon runners cannot start a VM, so containers on Apple Silicon are covered by the arm64 Linux lane, which runs the same linux/arm64 images Colima, Docker Desktop and Podman machines run there.",
       "evidence": [
         ".github/workflows/ci.yml",
         ".github/workflows/platform-support.yml",
@@ -2201,7 +2201,7 @@
         "Podman machine and Docker Desktop on macOS or Windows",
         "native Windows container paths"
       ],
-      "reason": "The nightly platform lanes run the golden path on rootless Podman, on arm64 Docker and on macOS through Colima, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64.",
+      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, start a fresh project's services on macOS through Colima, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64.",
       "evidence": [
         "docs/getting-started/install.md",
         "tests/runtime/test_container_backend.py",
