@@ -172,6 +172,29 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     return policies
 
 
+def policy_for_table(
+    policies: AccessPolicies | None, schema: str, table: str, catalog: str | None = None
+) -> TableAccessPolicy | None:
+    """Return the entry protecting ``schema.table`` (case-insensitive), if any.
+
+    An entry scoped to a catalog applies only when ``catalog`` is that catalog
+    or unknown (``None``), so an unknown catalog errs toward the policy.
+    """
+    for entry in policies.tables if policies is not None else ():
+        if (
+            entry.catalog is not None
+            and catalog is not None
+            and entry.catalog.lower() != catalog.lower()
+        ):
+            continue
+        if (
+            entry.schema_name.lower() == schema.lower()
+            and entry.table_name.lower() == table.lower()
+        ):
+            return entry
+    return None
+
+
 class AccessPolicyEnforcer(Protocol):
     """Provider-owned enforcement of access policies by one engine.
 

@@ -2608,6 +2608,47 @@ def _select_sql_for_table(
     return sql
 
 
+def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
+    """Refuse a raw page of a table ``access_policies`` protect.
+
+    This page reads as the API's own identity, not as the person viewing it, so
+    an engine that masks per user would show whatever that identity may see.
+    Only an engine whose ``preview`` applies the policies to everyone serves it;
+    otherwise the asset page and notebooks, which do, are the way in.
+    """
+    if getattr(provider, "previews_apply_access_policies", False):
+        return
+    from phlo.config.project import load_project_config
+    from phlo.security.access_policy import parse_access_policies, policy_for_table
+
+    try:
+        policies = parse_access_policies(load_project_config())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503, detail="access_policies in phlo.yaml are invalid."
+        ) from exc
+    schema = table.metadata.get("schema") or table.schema_name or table.namespace
+    name = table.metadata.get("table_name") or table.metadata.get("table") or table.name
+    catalog = table.metadata.get("catalog")
+    if not isinstance(schema, str) or not isinstance(name, str):
+        if policies is not None:
+            raise HTTPException(
+                status_code=403,
+                detail="Access policies are configured and this table cannot be matched to them.",
+            )
+        return
+    if policy_for_table(
+        policies, schema, name.split(".")[-1], catalog if isinstance(catalog, str) else None
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"{schema}.{name.split('.')[-1]} is protected by access_policies; preview it "
+                "from its asset page or a notebook, where the masks apply."
+            ),
+        )
+
+
 def _preview_from_query_engine(
     table: ObservatoryTable, limit: int, offset: int, *, relation: str | None = None
 ) -> ObservatoryTablePreview | None:
@@ -2623,6 +2664,7 @@ def _preview_from_query_engine(
     resolution = resolve_capability("query_engine")
     if resolution is None or not hasattr(resolution.provider, "preview"):
         return None
+    _refuse_unmasked_preview(table, resolution.provider)
     # Any query-engine failure degrades to None; the caller then serves a
     # metadata-derived preview instead of failing the endpoint.
     try:

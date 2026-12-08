@@ -417,7 +417,7 @@ access_policies:
     row_filter: "region = 'EU'"
 ```
 
-`phlo services init` hands the policy to the installed engine that declares the `access_policy_enforcer` capability (`phlo-trino` for Trino, including Observatory's Query page) and fails if there is none. With Trino, set `TRINO_AUTH_TYPE` as well: without it a user name is only a claim. The keys, limits and the `except_users` alternative are in [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies).
+`phlo services init` hands the policy to the selected query engine, which must declare the `access_policy_enforcer` capability (`phlo-trino` for Trino, including Observatory's Query page; `phlo-duckdb` on the DuckLake stack, where every entry applies to everyone reading through notebooks and previews), and fails if it does not. With Trino, set `TRINO_AUTH_TYPE` as well: without it a user name is only a claim. The keys, limits and the `except_users` alternative are in [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies).
 
 ## 6. Regenerate and preflight
 

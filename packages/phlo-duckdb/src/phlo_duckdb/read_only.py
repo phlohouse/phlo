@@ -9,6 +9,10 @@ refs, so it serves a single environment: the project's default one.
 
 It also lists and describes the attached catalog (``ReadOnlyCatalog``) and
 explains plans (``ReadOnlyExplain``), on the same locked connection.
+
+``access_policies`` in ``phlo.yaml`` apply to every query and plan here,
+whoever runs it (see ``phlo_duckdb.access_policies``); a two-part name that is
+not a schema of the lake, such as the hidden DuckLake catalogue, is refused.
 """
 
 from __future__ import annotations
@@ -32,9 +36,13 @@ from phlo.capabilities.read_only_query import (
     TableDescription,
 )
 from phlo.config.project import get_default_environment
+from phlo_duckdb import access_policies
+from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
 from phlo_duckdb.engine import open_connection, quote_literal, table_store_attachment
 
 _MAX_SQL_BYTES = 64 * 1024
+# Where a caller's validated SQL goes in a statement, once access policies apply.
+_USER_SQL = "\x00phlo_user_sql\x00"
 
 
 def _neutral_type(name: str) -> str:
@@ -109,7 +117,11 @@ class DuckDBReadOnlyQuery:
         on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         return await self._bounded(
-            f"SELECT * FROM ({sql}) AS phlo_query LIMIT {limit + 1}", limit, budget, should_cancel
+            f"SELECT * FROM ({_USER_SQL}) AS phlo_query LIMIT {limit + 1}",
+            limit,
+            budget,
+            should_cancel,
+            user_sql=sql,
         )
 
     async def explain(
@@ -121,7 +133,9 @@ class DuckDBReadOnlyQuery:
         should_cancel: Callable[[], bool] | None = None,
         on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
-        return await self._bounded(f"EXPLAIN {sql}", budget.rows, budget, should_cancel)
+        return await self._bounded(
+            f"EXPLAIN {_USER_SQL}", budget.rows, budget, should_cancel, user_sql=sql
+        )
 
     def catalog_relations(self, scope: str) -> ReadOnlyCatalogRelations:
         catalog = quote_literal(scope)
@@ -184,12 +198,17 @@ class DuckDBReadOnlyQuery:
         limit: int,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None,
+        *,
+        user_sql: str | None = None,
     ) -> dict[str, Any]:
+        """Run ``statement``; with ``user_sql``, its policy-applied form replaces ``_USER_SQL``."""
         if not 1 <= limit <= budget.rows:
             raise ValueError("Query limit is outside the supported range.")
         holder: dict[str, Any] = {}
         ready = threading.Event()
-        task = asyncio.create_task(asyncio.to_thread(self._run, statement, limit, holder, ready))
+        task = asyncio.create_task(
+            asyncio.to_thread(self._run, statement, limit, holder, ready, user_sql)
+        )
         deadline = time.monotonic() + budget.seconds
         try:
             while not task.done():
@@ -220,8 +239,19 @@ class DuckDBReadOnlyQuery:
 
     @staticmethod
     def _run(
-        statement: str, limit: int, holder: dict[str, Any], ready: threading.Event
+        statement: str,
+        limit: int,
+        holder: dict[str, Any],
+        ready: threading.Event,
+        user_sql: str | None = None,
     ) -> dict[str, Any]:
+        try:
+            policies = access_policies.configured_policies()
+        except ValueError as exc:
+            ready.set()
+            raise ReadOnlyQueryUnavailable(
+                f"access_policies in phlo.yaml are invalid, so nothing is served: {exc}"
+            ) from exc
         try:
             attachment = table_store_attachment(read_only=True)
             conn = open_connection(attachment)
@@ -238,6 +268,14 @@ class DuckDBReadOnlyQuery:
                 conn.execute(f"SET allowed_directories = [{listed}]")
             conn.execute("SET enable_external_access = false")
             conn.execute("SET lock_configuration = true")
+            if user_sql is not None:
+                try:
+                    applied = apply_access_policies(
+                        user_sql, policies, LakeLayout.read(conn, attachment.alias)
+                    )
+                except AccessPolicyViolation as exc:
+                    raise ReadOnlyQueryInvalid(str(exc)) from exc
+                statement = statement.replace(_USER_SQL, applied)
             try:
                 cursor = conn.execute(statement)
                 description = cursor.description or []

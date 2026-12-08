@@ -184,6 +184,9 @@ def open_connection(
 class DuckDBEngine:
     """Run SQL with DuckDB against the selected table store."""
 
+    # ``preview`` applies access_policies itself (see phlo_duckdb.access_policies).
+    previews_apply_access_policies = True
+
     def __init__(self, *, read_only: bool = False) -> None:
         self.read_only = read_only
 
@@ -231,15 +234,30 @@ class DuckDBEngine:
     def preview(
         self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None
     ) -> QueryPreviewResult:
-        """Return one bounded page of ``relation``."""
+        """Return one bounded page of ``relation``, with ``access_policies`` applied.
+
+        Observatory's table pages read through here as no one in particular, so
+        every policy applies, as on the read-only path.
+        """
+        from phlo_duckdb.access_policies import (
+            LakeLayout,
+            apply_access_policies,
+            configured_policies,
+        )
+
+        policies = configured_policies()
         page = max(1, min(limit, 500))
         parts = [part for part in relation.split(".") if part]
         if schema and len(parts) == 1:
             parts = [schema, *parts]
         target = ".".join(quote_identifier(part.strip('"')) for part in parts)
         with self.connect(read_only=True) as conn:
+            sql = apply_access_policies(
+                f"SELECT * FROM {target}", policies, LakeLayout.read(conn, self.catalog)
+            )
             cursor = conn.execute(
-                f"SELECT * FROM {target} LIMIT {page + 1} OFFSET {max(0, int(offset))}"
+                f"SELECT * FROM ({sql}) AS phlo_preview "
+                f"LIMIT {page + 1} OFFSET {max(0, int(offset))}"
             )
             description = cursor.description or []
             rows = cursor.fetchall()

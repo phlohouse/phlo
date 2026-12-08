@@ -1,0 +1,217 @@
+"""DuckDB applies access_policies masks and row filters on the read-only path and previews."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+from phlo.capabilities.interfaces import EngineAttachment
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.security.access_policy import parse_access_policies
+from phlo_duckdb import access_policies, engine
+from phlo_duckdb.access_policies import DuckDBAccessPolicyEnforcer, check_duckdb_sql
+from phlo_duckdb.plugin import DuckDBResourceProvider
+from phlo_duckdb.read_only import DuckDBReadOnlyQuery
+
+QUERY = DuckDBReadOnlyQuery()
+POLICY: dict[str, Any] = {
+    "table": "sales.customers",
+    "users": ["analyst"],
+    "column_masks": {"email": "'***'", "name": "left(name, 1) || '.'"},
+    "row_filter": "region = 'EU'",
+}
+
+
+@pytest.fixture
+def lake(attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch) -> EngineAttachment:
+    with duckdb.connect(attachment.path) as conn:
+        conn.execute("CREATE SCHEMA sales")
+        conn.execute(
+            "CREATE TABLE sales.customers (id INTEGER, name VARCHAR, email VARCHAR, region VARCHAR)"
+        )
+        conn.execute(
+            "INSERT INTO sales.customers VALUES "
+            "(1, 'Ada', 'ada@x.eu', 'EU'), (2, 'Bob', 'bob@x.us', 'US'), (3, 'Cy', 'cy@x.eu', 'EU')"
+        )
+        conn.execute("CREATE TABLE main.customers (id INTEGER, email VARCHAR)")
+        conn.execute("INSERT INTO main.customers VALUES (9, 'main@x')")
+        conn.execute("CREATE VIEW sales.eu_emails AS SELECT id, email FROM customers")
+        conn.execute("CREATE VIEW main.nested AS SELECT * FROM sales.eu_emails")
+        conn.execute("CREATE VIEW main.plain AS SELECT id FROM raw.events")
+    _policies(monkeypatch, [POLICY])
+    return attachment
+
+
+def _policies(monkeypatch: pytest.MonkeyPatch, entries: list[dict[str, Any]] | None) -> None:
+    config = {} if entries is None else {"access_policies": entries}
+    monkeypatch.setattr(
+        access_policies,
+        "configured_policies",
+        lambda project_config=None: _parse(config),
+    )
+
+
+def _parse(config: dict[str, Any]):
+    policies = parse_access_policies(config)
+    if policies is not None:
+        check_duckdb_sql(policies)
+    return policies
+
+
+def _run(sql: str) -> list[dict[str, Any]]:
+    scope = QUERY.scope("dev", "main")
+    result = asyncio.run(
+        QUERY.run(
+            QUERY.validate(sql, scope),
+            scope=scope,
+            limit=50,
+            budget=ReadOnlyQueryBudget(rows=50, seconds=10, response_bytes=1_000_000),
+        )
+    )
+    return result["rows"]
+
+
+MASKED = [
+    {"id": 1, "name": "A.", "email": "***", "region": "EU"},
+    {"id": 3, "name": "C.", "email": "***", "region": "EU"},
+]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM sales.customers ORDER BY id",
+        "SELECT * FROM lake.sales.customers ORDER BY id",
+        'SELECT * FROM "SALES"."Customers" ORDER BY id',
+        "FROM sales.customers ORDER BY id",
+        "SELECT c.* FROM sales.customers AS c ORDER BY c.id",
+        "SELECT * FROM (SELECT * FROM sales.customers) ORDER BY id",
+        "WITH x AS (SELECT * FROM sales.customers) SELECT * FROM x ORDER BY id",
+    ],
+)
+def test_every_spelling_of_a_protected_table_is_masked(lake: EngineAttachment, sql: str) -> None:
+    assert _run(sql) == MASKED
+
+
+def test_filters_see_raw_values_and_aggregates_see_masked_rows(lake: EngineAttachment) -> None:
+    assert _run("SELECT count(*) AS n FROM sales.customers") == [{"n": 2}]
+    assert _run("SELECT max(email) AS e FROM sales.customers") == [{"e": "***"}]
+    assert _run("SELECT id FROM sales.customers WHERE email = 'bob@x.us'") == []
+
+
+def test_views_over_protected_tables_are_masked(lake: EngineAttachment) -> None:
+    expected = [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
+    assert _run("SELECT * FROM sales.eu_emails ORDER BY id") == expected
+    assert _run("SELECT * FROM nested ORDER BY id") == expected
+    assert _run("SELECT * FROM plain ORDER BY id") == [{"id": 1}, {"id": 2}, {"id": 3}]
+
+
+def test_unprotected_tables_and_same_named_tables_elsewhere_are_untouched(
+    lake: EngineAttachment,
+) -> None:
+    assert _run("SELECT * FROM customers") == [{"id": 9, "email": "main@x"}]
+    assert _run("SELECT * FROM lake.customers") == [{"id": 9, "email": "main@x"}]
+
+
+def test_a_cte_named_like_a_protected_table_is_refused(lake: EngineAttachment) -> None:
+    with pytest.raises(ReadOnlyQueryInvalid, match="rename it"):
+        _run("WITH customers AS (SELECT 1 AS id) SELECT * FROM customers")
+
+
+@pytest.mark.parametrize(
+    "database", ["memory", "system", "temp", "__ducklake_metadata_lake", "nowhere"]
+)
+def test_two_part_names_into_other_databases_are_refused(
+    lake: EngineAttachment, database: str
+) -> None:
+    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lake"):
+        _run(f"SELECT * FROM {database}.anything")
+
+
+def test_other_databases_are_refused_without_policies_too(
+    lake: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _policies(monkeypatch, None)
+    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lake"):
+        _run("SELECT * FROM memory.anything")
+    assert _run("SELECT count(*) AS n FROM information_schema.schemata WHERE false") == [{"n": 0}]
+    assert len(_run("SELECT * FROM sales.customers")) == 3
+
+
+def test_policy_for_another_catalog_does_not_apply(
+    lake: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _policies(monkeypatch, [{**POLICY, "catalog": "iceberg"}])
+    assert len(_run("SELECT * FROM sales.customers")) == 3
+
+
+def test_invalid_policies_serve_nothing(
+    lake: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(project_config: object = None) -> None:
+        raise ValueError("access_policies.0.table: bad")
+
+    monkeypatch.setattr(access_policies, "configured_policies", broken)
+    with pytest.raises(ReadOnlyQueryUnavailable, match="invalid"):
+        _run("SELECT 1 AS x")
+
+
+def test_preview_applies_the_policies(lake: EngineAttachment) -> None:
+    page = engine.DuckDBEngine().preview("sales.customers", limit=10)
+    assert sorted(row["email"] for row in page.rows) == ["***", "***"]
+    assert page.columns == ["id", "name", "email", "region"]
+
+
+def test_pipelines_keep_reading_raw_rows(lake: EngineAttachment) -> None:
+    rows = engine.DuckDBEngine().query("SELECT email FROM sales.customers ORDER BY id").rows
+    assert rows == [("ada@x.eu",), ("bob@x.us",), ("cy@x.eu",)]
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({**POLICY, "row_filter": "region ="}, "access_policies.0.row_filter"),
+        ({**POLICY, "column_masks": {"email": "SELECT 1"}}, "column_masks.email"),
+        ({**POLICY, "column_masks": {"email": "1 FROM t"}}, "single SQL expression"),
+        ({**POLICY, "column_masks": {"email": "DROP TABLE x"}}, "column_masks.email"),
+    ],
+)
+def test_enforcer_rejects_bad_sql(entry: dict[str, Any], message: str) -> None:
+    policies = parse_access_policies({"access_policies": [entry]})
+    assert policies is not None
+    with pytest.raises(ValueError, match=message):
+        DuckDBAccessPolicyEnforcer().validate(policies)
+
+
+def test_plugin_declares_the_capability() -> None:
+    (spec,) = DuckDBResourceProvider().get_access_policy_enforcers()
+    assert spec.name == "duckdb"
+    assert isinstance(spec.provider, DuckDBAccessPolicyEnforcer)
+
+
+def test_configured_policies_reads_the_project(tmp_path: Path) -> None:
+    config = {"access_policies": [POLICY]}
+    policies = access_policies.configured_policies(config)
+    assert policies is not None and policies.tables[0].table == "sales.customers"
+    assert access_policies.configured_policies({}) is None
+
+
+def test_query_page_catalog_and_plans_work_with_policies(lake: EngineAttachment) -> None:
+    budget = ReadOnlyQueryBudget(rows=100, seconds=10, response_bytes=1_000_000)
+    relations = QUERY.catalog_relations("lake")
+    for sql in (relations.schemas, relations.tables, relations.columns):
+        assert asyncio.run(QUERY.run(sql, scope="lake", limit=100, budget=budget))["rows"]
+    plan = asyncio.run(
+        QUERY.explain(
+            QUERY.validate("SELECT * FROM sales.customers", "lake"), scope="lake", budget=budget
+        )
+    )
+    assert "region='EU'" in str(plan["rows"])
