@@ -17,38 +17,18 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from fastapi import HTTPException
 
 from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo_api.settings import get_process_settings
 from phlo.cli.commands.plugin.install import resolve_install_target
 from phlo.plugins.registry_client import get_registry_data
-from phlo_api.api.operation_controls import audit_operation, enforce_rate_limit, require_scope
 from phlo_api.observatory_api.observatory_services import (
     load_project_docker_containers,
     load_services,
 )
-
-router = APIRouter(tags=["observatory"])
-
-
-class ObservatoryPackageInstallRequest(BaseModel):
-    """Request to install a Phlo package from the trusted registry."""
-
-    package_name: str
-
-
-class ObservatoryPackageInstallResult(BaseModel):
-    """Result of a Python package install requested by Observatory."""
-
-    package_name: str
-    package_spec: str
-    status: Literal["succeeded", "failed", "skipped"]
-    message: str
-    services: list[str] = Field(default_factory=list)
 
 
 def _project_root() -> Path:
@@ -186,58 +166,3 @@ def installed_package_services(package: TrustedPackage) -> list[str]:
         if service.metadata.get("package") == package.package_name
     ]
     return installed_services or [package.registry_name]
-
-
-def _install_python_package(
-    request: ObservatoryPackageInstallRequest,
-) -> ObservatoryPackageInstallResult:
-    package = resolve_trusted_package(request.package_name)
-    try:
-        succeeded, install_message = run_package_install(package.package_spec)
-    except Exception as exc:
-        return ObservatoryPackageInstallResult(
-            package_name=package.package_name,
-            package_spec=package.package_spec,
-            status="failed",
-            message=f"Install failed: {exc}",
-            services=[package.registry_name],
-        )
-    if not succeeded:
-        return ObservatoryPackageInstallResult(
-            package_name=package.package_name,
-            package_spec=package.package_spec,
-            status="failed",
-            message=install_message[-500:],
-            services=[package.registry_name],
-        )
-
-    return ObservatoryPackageInstallResult(
-        package_name=package.package_name,
-        package_spec=package.package_spec,
-        status="succeeded",
-        message=(
-            f"Installed {package.package_name}. "
-            "Regenerate the Phlo service stack before starting it."
-        ),
-        services=installed_package_services(package),
-    )
-
-
-@router.post("/packages/install", response_model=ObservatoryPackageInstallResult)
-def post_observatory_package_install(
-    request: ObservatoryPackageInstallRequest, http_request: Request
-) -> ObservatoryPackageInstallResult:
-    """Install a trusted Phlo Python package into the current environment."""
-    auth = require_scope(http_request, "admin")
-    enforce_rate_limit(auth["subject"], "install_package")
-    result = _install_python_package(request)
-    audit_operation(
-        operation="install_package",
-        target=request.package_name,
-        dry_run=False,
-        auth=auth,
-        payload=request.model_dump(mode="json"),
-        result=result.model_dump(mode="json"),
-    )
-    _clear_read_model_cache()
-    return result

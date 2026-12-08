@@ -12,14 +12,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 HealthState = Literal["ok", "warning", "error", "unknown"]
-ControlStatus = Literal["pass", "fail", "warning", "unknown", "not_applicable"]
 ServiceStatus = Literal["running", "stopped", "unhealthy", "starting", "unknown"]
 ServiceDefinitionState = Literal["configured", "available"]
 OperationStatus = Literal["queued", "running", "succeeded", "failed", "skipped", "unknown"]
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled", "unknown"]
 QualityStatus = Literal["passing", "failing", "warning", "unknown"]
 PublicationState = Literal["draft", "published", "retired"]
-TelemetryIdentityDetail = Literal["anonymous", "aggregate", "identity", "audit_only"]
 
 
 class ObservatoryHealth(BaseModel):
@@ -220,18 +218,6 @@ class ObservatoryService(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ObservatoryServiceDetail(BaseModel):
-    """Provider-neutral service detail."""
-
-    service: ObservatoryService
-    dependencies: list[ObservatoryService] = Field(default_factory=list)
-    dependents: list[ObservatoryService] = Field(default_factory=list)
-    actions: list[ObservatoryAction] = Field(default_factory=list)
-    logs: list["ObservatoryLogEvent"] = Field(default_factory=list)
-    ports: list[ObservatoryServicePort] = Field(default_factory=list)
-    config: list[ObservatoryServiceConfigEntry] = Field(default_factory=list)
-
-
 class ObservatoryOverviewRow(BaseModel):
     """One canonical row for Home attention and event surfaces."""
 
@@ -321,21 +307,6 @@ class ObservatoryAsset(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ObservatoryAssetDetail(BaseModel):
-    """Provider-neutral asset detail with related operational context."""
-
-    asset: ObservatoryAsset
-    upstream: list[ObservatoryAsset] = Field(default_factory=list)
-    downstream: list[ObservatoryAsset] = Field(default_factory=list)
-    tables: list["ObservatoryTable"] = Field(default_factory=list)
-    quality: list["ObservatoryQualityCheck"] = Field(default_factory=list)
-    logs: list["ObservatoryLogEvent"] = Field(default_factory=list)
-    operations: list["ObservatoryOperation"] = Field(default_factory=list)
-    lineage: list[ObservatoryResourceRef] = Field(default_factory=list)
-    materializations: list["ObservatoryOperation"] = Field(default_factory=list)
-    column_lineage: dict[str, list[str]] = Field(default_factory=dict)
-
-
 class ObservatoryDataset(BaseModel):
     """Provider-neutral Dataset summary."""
 
@@ -350,224 +321,6 @@ class ObservatoryDataset(BaseModel):
     kinds: list[str] = Field(default_factory=list)
     source_refs: list[ObservatoryResourceRef] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryControlEvidence(BaseModel):
-    """Evidence supporting one Dataset control."""
-
-    kind: str
-    id: str
-    label: str
-    value: str | None = None
-    resource: ObservatoryResourceRef | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryDatasetControl(BaseModel):
-    """One governance control evaluated against a Dataset."""
-
-    id: str
-    label: str
-    status: ControlStatus
-    message: str | None = None
-    evidence: list[ObservatoryControlEvidence] = Field(default_factory=list)
-
-
-class ObservatoryGovernanceRow(BaseModel):
-    """Control matrix row for one Dataset."""
-
-    dataset: ObservatoryDataset
-    owner: str | None = None
-    classifications: list[str] = Field(default_factory=list)
-    status: ControlStatus = "unknown"
-    controls: list[ObservatoryDatasetControl] = Field(default_factory=list)
-
-
-class ObservatoryGovernanceMatrix(BaseModel):
-    """Governance control matrix over Datasets."""
-
-    controls: list[str] = Field(default_factory=list)
-    rows: list[ObservatoryGovernanceRow] = Field(default_factory=list)
-    status_counts: dict[str, int] = Field(default_factory=dict)
-
-
-class ObservatoryTelemetryPrivacyPolicy(BaseModel):
-    """Privacy shaping policy applied to Usage before UI display."""
-
-    identity_detail: TelemetryIdentityDetail = "aggregate"
-    retention_days: int | None = None
-    audit_drilldown: bool = False
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryAccessActivity(BaseModel):
-    """Privacy-shaped access activity for a Dataset."""
-
-    id: str
-    action: str
-    actor_label: str | None = None
-    actor_kind: str | None = None
-    count: int = 1
-    last_seen_at: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryDependencyActivity(BaseModel):
-    """Observed usage dependency involving a Dataset."""
-
-    id: str
-    source: ObservatoryResourceRef
-    target: ObservatoryResourceRef
-    kind: str = "dependency"
-    count: int = 1
-    last_seen_at: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryConsumerAdoption(BaseModel):
-    """Declared consumer reliance on a Dataset."""
-
-    id: str
-    consumer: str
-    kind: str = "team"
-    owner: str | None = None
-    status: str = "declared"
-    declared_at: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryDatasetUsage(BaseModel):
-    """Usage read model for one Dataset."""
-
-    privacy_policy: ObservatoryTelemetryPrivacyPolicy = Field(
-        default_factory=ObservatoryTelemetryPrivacyPolicy
-    )
-    access_activity: list[ObservatoryAccessActivity] = Field(default_factory=list)
-    dependency_activity: list[ObservatoryDependencyActivity] = Field(default_factory=list)
-    consumer_adoption: list[ObservatoryConsumerAdoption] = Field(default_factory=list)
-
-
-class ObservatoryPublishingAction(BaseModel):
-    """Display-only publishing action availability."""
-
-    id: str
-    label: str
-    enabled: bool
-    reason: str | None = None
-    consequences: list[str] = Field(default_factory=list)
-
-
-class ObservatoryPublishingReadiness(BaseModel):
-    """Readiness policy evaluation for internal Dataset publishing."""
-
-    state: HealthState = "unknown"
-    policy_name: str = "default"
-    internal_only: bool = True
-    blockers: list[str] = Field(default_factory=list)
-    warnings: list[str] = Field(default_factory=list)
-    missing_evidence: list[str] = Field(default_factory=list)
-    actions: list[ObservatoryPublishingAction] = Field(default_factory=list)
-
-
-class ObservatoryProductionStage(BaseModel):
-    """Describe one stage in a Dataset production flow."""
-
-    id: str
-    label: str
-    state: HealthState = "unknown"
-    resource: ObservatoryResourceRef | None = None
-
-
-class ObservatoryDatasetProduction(BaseModel):
-    """Describe production stages for one Dataset."""
-
-    dataset: ObservatoryDataset | None = None
-    freshness_state: HealthState = "unknown"
-    freshness_at: str | None = None
-    last_operation: ObservatoryResourceRef | None = None
-    stages: list[ObservatoryProductionStage] = Field(default_factory=list)
-    actions: list["ObservatoryAction"] = Field(default_factory=list)
-
-
-class ObservatoryDatasetProductionList(BaseModel):
-    """List production-flow summaries for Datasets."""
-
-    items: list[ObservatoryDatasetProduction] = Field(default_factory=list)
-
-
-class ObservatoryDatasetProfile(BaseModel):
-    """Shared cross-feature profile for one Dataset."""
-
-    dataset: ObservatoryDataset
-    asset: ObservatoryAsset | None = None
-    tables: list["ObservatoryTable"] = Field(default_factory=list)
-    quality: list["ObservatoryQualityCheck"] = Field(default_factory=list)
-    upstream: list[ObservatoryResourceRef] = Field(default_factory=list)
-    downstream: list[ObservatoryResourceRef] = Field(default_factory=list)
-    logs: list["ObservatoryLogEvent"] = Field(default_factory=list)
-    operations: list["ObservatoryOperation"] = Field(default_factory=list)
-    governance: list[ObservatoryDatasetControl] = Field(default_factory=list)
-    usage: ObservatoryDatasetUsage = Field(default_factory=ObservatoryDatasetUsage)
-    publishing: ObservatoryPublishingReadiness = Field(
-        default_factory=ObservatoryPublishingReadiness
-    )
-    production: ObservatoryDatasetProduction = Field(default_factory=ObservatoryDatasetProduction)
-    canonical: dict[str, Any] | None = None
-    """Canonical Dataset projection; identical to `phlo dataset show --json`."""
-    sections: dict[str, bool] = Field(default_factory=dict)
-
-
-class ObservatoryPublishingReadinessItem(BaseModel):
-    """Publishing readiness for one Dataset, keyed for list consumers."""
-
-    dataset_id: str
-    publishing: ObservatoryPublishingReadiness
-
-
-class ObservatoryPublishingReadinessList(BaseModel):
-    """Bounded provider-neutral publishing readiness response."""
-
-    items: list[ObservatoryPublishingReadinessItem] = Field(default_factory=list)
-    next_cursor: str | None = None
-
-
-class ObservatoryAssetGraphNode(BaseModel):
-    """Provider-neutral asset graph node."""
-
-    id: str
-    key: list[str] = Field(default_factory=list)
-    key_path: str
-    label: str
-    description: str | None = None
-    compute_kind: str | None = None
-    group_name: str | None = None
-    layer: str = "unknown"
-    last_materialization: str | None = None
-    upstream_count: int = 0
-    downstream_count: int = 0
-
-
-class ObservatoryAssetGraphEdge(BaseModel):
-    """Provider-neutral asset graph edge."""
-
-    source: str
-    target: str
-
-
-class ObservatoryAssetGraph(BaseModel):
-    """Provider-neutral asset graph."""
-
-    nodes: list[ObservatoryAssetGraphNode] = Field(default_factory=list)
-    edges: list[ObservatoryAssetGraphEdge] = Field(default_factory=list)
-
-
-class ObservatoryImpactedAsset(BaseModel):
-    """Provider-neutral downstream impact summary."""
-
-    key_path: str
-    label: str
-    layer: str = "unknown"
-    depth: int
 
 
 class ObservatoryTable(BaseModel):
@@ -645,85 +398,6 @@ class ObservatorySavedQueryRequest(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ObservatoryStageDiff(BaseModel):
-    """Provider-neutral table stage diff."""
-
-    source: "ObservatoryTable"
-    target: "ObservatoryTable"
-    columns: dict[str, list[str]] = Field(default_factory=dict)
-    rows: list[dict[str, Any]] = Field(default_factory=list)
-    summary: dict[str, int] = Field(default_factory=dict)
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryRowJourney(BaseModel):
-    """Provider-neutral row journey and provenance context."""
-
-    table: "ObservatoryTable"
-    row_id: str
-    row: dict[str, Any] = Field(default_factory=dict)
-    upstream: list[ObservatoryResourceRef] = Field(default_factory=list)
-    downstream: list[ObservatoryResourceRef] = Field(default_factory=list)
-    stages: list[ObservatoryResourceRef] = Field(default_factory=list)
-    logs: list["ObservatoryLogEvent"] = Field(default_factory=list)
-    diff: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryUpstreamTableRef(BaseModel):
-    """Resolved upstream table identifier for row provenance."""
-
-    model_config = {"populate_by_name": True}
-
-    schema_name: str = Field(alias="schema")
-    table: str
-
-
-class ObservatoryContributingRowsQueryRequest(BaseModel):
-    """Request for a contributing-rows query."""
-
-    model_config = {"extra": "forbid"}
-
-    downstream_asset_key: str
-    upstream_asset_key: str
-    row_data: dict[str, Any]
-    limit: int | None = None
-    timeout_ms: int | None = None
-
-
-class ObservatoryContributingRowsQueryResponse(BaseModel):
-    """Generated contributing-rows query."""
-
-    query: str
-    upstream: ObservatoryUpstreamTableRef
-
-
-class ObservatoryContributingRowsPageRequest(BaseModel):
-    """Request for a page of contributing rows."""
-
-    model_config = {"extra": "forbid"}
-
-    downstream_asset_key: str
-    upstream_asset_key: str
-    row_data: dict[str, Any]
-    page: int | None = None
-    page_size: int | None = None
-    timeout_ms: int | None = None
-
-
-class ObservatoryContributingRowsPageResponse(BaseModel):
-    """Page of contributing rows."""
-
-    mode: Literal["entity", "aggregate"]
-    page: int
-    page_size: int
-    has_more: bool
-    query: str
-    upstream: ObservatoryUpstreamTableRef
-    columns: list[str] = Field(default_factory=list)
-    column_types: list[str] = Field(default_factory=list)
-    rows: list[dict[str, Any]] = Field(default_factory=list)
-
-
 class ObservatoryQualityCheck(BaseModel):
     """Provider-neutral quality check summary."""
 
@@ -735,16 +409,6 @@ class ObservatoryQualityCheck(BaseModel):
     blocking: bool = True
     description: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryQualityDetail(BaseModel):
-    """Provider-neutral quality check detail."""
-
-    check: ObservatoryQualityCheck
-    asset: ObservatoryAsset | None = None
-    history: list[ObservatoryOperation] = Field(default_factory=list)
-    logs: list[ObservatoryLogEvent] = Field(default_factory=list)
-    actions: list[ObservatoryAction] = Field(default_factory=list)
 
 
 class ObservatoryLogEvent(BaseModel):
@@ -759,14 +423,6 @@ class ObservatoryLogEvent(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class ObservatoryLogFacets(BaseModel):
-    """Provider-neutral log filter facets."""
-
-    sources: list[str] = Field(default_factory=list)
-    levels: list[str] = Field(default_factory=list)
-    resources: list[ObservatoryResourceRef] = Field(default_factory=list)
-
-
 class ObservatoryBranch(BaseModel):
     """Provider-neutral data branch summary."""
 
@@ -775,16 +431,6 @@ class ObservatoryBranch(BaseModel):
     current: bool = False
     protected: bool = False
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryBranchDetail(BaseModel):
-    """Provider-neutral branch detail."""
-
-    branch: ObservatoryBranch
-    contents: list[ObservatoryResourceRef] = Field(default_factory=list)
-    commits: list[ObservatoryOperation] = Field(default_factory=list)
-    compare: dict[str, int] = Field(default_factory=dict)
-    tables: list["ObservatoryTable"] = Field(default_factory=list)
 
 
 class ObservatoryExtension(BaseModel):
@@ -798,15 +444,6 @@ class ObservatoryExtension(BaseModel):
     nav: list[str] = Field(default_factory=list)
     settings_scope: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryExtensionDetail(BaseModel):
-    """Provider-neutral extension detail."""
-
-    extension: ObservatoryExtension
-    routes: list[str] = Field(default_factory=list)
-    nav: list[str] = Field(default_factory=list)
-    capabilities: list[ObservatoryResourceRef] = Field(default_factory=list)
 
 
 class ObservatorySettings(BaseModel):
@@ -828,95 +465,3 @@ class ObservatorySearchResult(BaseModel):
     summary: str | None = None
     href: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatoryServiceList(BaseModel):
-    """List envelope for v2 services."""
-
-    items: list[ObservatoryService]
-
-
-class ObservatoryOperationList(BaseModel):
-    """List envelope for v2 operations."""
-
-    items: list[ObservatoryOperation]
-
-
-class ObservatoryRunList(BaseModel):
-    """List envelope for v2 orchestrator runs."""
-
-    items: list[ObservatoryRun]
-    next_cursor: str | None = None
-
-
-class ObservatoryAssetList(BaseModel):
-    """List envelope for v2 assets."""
-
-    items: list[ObservatoryAsset]
-    next_cursor: str | None = None
-
-
-class ObservatoryDatasetList(BaseModel):
-    """List envelope for v2 Datasets."""
-
-    items: list[ObservatoryDataset]
-    next_cursor: str | None = None
-
-
-class ObservatoryDatasetFacets(BaseModel):
-    """Filterable facet values across the full Dataset collection."""
-
-    owners: list[str] = Field(default_factory=list)
-    classifications: list[str] = Field(default_factory=list)
-    publication_states: list[str] = Field(default_factory=list)
-    readiness_states: list[str] = Field(default_factory=list)
-    candidate_states: list[bool] = Field(default_factory=list)
-
-
-class ObservatoryTableList(BaseModel):
-    """List envelope for v2 tables."""
-
-    items: list[ObservatoryTable]
-
-
-class ObservatoryQualityList(BaseModel):
-    """List envelope for v2 quality checks."""
-
-    items: list[ObservatoryQualityCheck]
-
-
-class ObservatoryLogList(BaseModel):
-    """List envelope for v2 log events."""
-
-    items: list[ObservatoryLogEvent]
-
-
-class ObservatoryBranchList(BaseModel):
-    """List envelope for v2 branches."""
-
-    items: list[ObservatoryBranch]
-
-
-class ObservatoryExtensionList(BaseModel):
-    """List envelope for v2 extensions."""
-
-    items: list[ObservatoryExtension]
-
-
-class ObservatorySearchList(BaseModel):
-    """List envelope for v2 search results."""
-
-    items: list[ObservatorySearchResult]
-    next_cursor: str | None = None
-
-
-class ObservatorySavedQueryList(BaseModel):
-    """List envelope for saved Observatory queries."""
-
-    items: list[ObservatorySavedQuery]
-
-
-class ObservatorySurfaceList(BaseModel):
-    """List envelope for provider-neutral top-level surfaces."""
-
-    items: list[ObservatorySurfaceItem]

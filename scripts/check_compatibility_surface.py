@@ -12,7 +12,11 @@ allowed. The rules are the stability policy's (ADR 0100):
   pre-1.0 exception (``without_deprecation``).
 - From 1.0.0, removals and incompatible changes ship only in a major release.
 - A deprecation whose removal release has been reached fails until the name is
-  removed, so a removal release cannot pass silently.
+  removed, so a removal release cannot pass silently. Between releases the
+  project version still names the last release, so the check judges the tree
+  as the next minor release (``release_version``): an overdue removal fails
+  every pull request into main, not only the release pull request that bumps
+  the version.
 
 Run ``python scripts/check_compatibility_surface.py`` after
 ``make docs-reference-generate``. The baseline is the newest ``v*`` tag
@@ -191,7 +195,7 @@ def _entry_errors(entry: Mapping[str, Any], current: Version) -> list[str]:
             errors.append(f"{label}: the deprecation must ship in a release before {release}")
     if entry["change"] == "deprecated" and current >= release:
         errors.append(
-            f"{label}: due for removal in {release} (version is {current}); remove it, "
+            f"{label}: due for removal in {release} (next release is {current}); remove it, "
             "or move its removal release with a recorded decision"
         )
     return errors
@@ -254,6 +258,21 @@ def check(
     return errors
 
 
+def release_version(project: Version, baseline: Version) -> Version:
+    """Return the release this tree will ship as.
+
+    The release pull request bumps the project version past the last tag, so a
+    bumped version is used as it is. Otherwise main still carries the last
+    release's version and the next release is at least its next minor, which
+    is what the release tooling cuts for a ``feat`` commit. Judging the tree as
+    that release makes a deprecation due in it fail on ordinary pull requests
+    and in the merge queue, before the release pull request goes red.
+    """
+    if project > baseline:
+        return project
+    return Version(f"{baseline.major}.{baseline.minor + 1}.0")
+
+
 def _git(*args: str) -> str:
     return subprocess.run(
         ["git", *args], cwd=ROOT, check=True, capture_output=True, text=True
@@ -284,12 +303,13 @@ def main(argv: list[str] | None = None) -> int:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     http = json.loads((ROOT / HTTP_INVENTORY).read_text(encoding="utf-8"))
     cli = json.loads((ROOT / CLI_INVENTORY).read_text(encoding="utf-8"))
+    baseline_version = Version(ref.removeprefix("v"))
     errors = check(
         baseline=baseline,
         surface=json.loads((ROOT / SURFACE).read_text(encoding="utf-8")),
         register=json.loads((ROOT / REGISTER).read_text(encoding="utf-8")),
-        current_version=Version(project["project"]["version"]),
-        baseline_version=Version(ref.removeprefix("v")),
+        current_version=release_version(Version(project["project"]["version"]), baseline_version),
+        baseline_version=baseline_version,
         http_routes={f"{e['method']} {e['path']}" for e in http["endpoints"]},
         cli_commands={command["command"] for command in cli["commands"]},
     )

@@ -48,13 +48,14 @@ The service listens on host port `4000` by default. Its routes live under `/api/
 
 ## 3. Inspect a table through phlo-api
 
-List Observatory tables to find a table ID:
+List assets for an environment to find an asset ID, then preview its rows:
 
 ```bash
-curl "http://localhost:4000/api/observatory/tables"
+curl "http://localhost:4000/api/v1/assets?env=<env>"
+curl "http://localhost:4000/api/v1/assets/{asset_id}/preview?env=<env>"
 ```
 
-For a table returned in `items`, request `/api/observatory/table-preview/{table_id}?limit=10`, replacing `{table_id}` with its URL-encoded `id`. This route uses the configured query-engine capability when the table has an unambiguous relation. Otherwise, it can return stored preview rows or metadata-derived samples; inspect `state` and `message` before treating rows as live table contents. A publish declaration alone does not guarantee that the table appears in Observatory.
+Replace `<env>` with one of your environments and `{asset_id}` with the URL-encoded `id` of an item returned by the first call. `/api/v1` routes always require identity, so send the same `Authorization: Bearer <token>` header your other API calls use. The preview uses the configured query-engine capability; inspect `state` and `message` before treating rows as live table contents. A publish declaration alone does not guarantee that the table appears in Observatory.
 
 ## 4. Add REST, GraphQL, or BI services
 

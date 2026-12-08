@@ -25,7 +25,6 @@ from phlo.config.project import get_environment_targets
 
 from phlo_api.settings import get_deployment_settings, get_process_settings
 
-_MAX_ROWS = 100
 _MAX_RESPONSE_BYTES = 1_048_576
 _MAX_TRINO_PAGE_BYTES = 8_388_608
 _ADMISSION = asyncio.Semaphore(2)

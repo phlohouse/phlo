@@ -20,7 +20,7 @@ from fastapi.routing import APIRoute
 from phlo_api.api import maintenance, observability
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.main import app
-from phlo_api.observatory_api import contributing, loki
+from phlo_api.observatory_api import loki
 
 from security_test_support import authenticated_client
 
@@ -176,42 +176,6 @@ def test_loki_stream_later_failure_uses_safe_sse_error(monkeypatch) -> None:
     error_event = response.text.split("event: error\ndata: ", 1)[1].split("\n", 1)[0]
     assert json.loads(error_event)["error"]["code"] == "backend_unavailable"
     assert _SECRET not in response.text
-
-
-_CONTRIBUTING_BODY = {
-    "downstream_asset_key": "marts/fct_daily_metrics",
-    "upstream_asset_key": "bronze/raw_events",
-    "row_data": {"date": "2024-01-15"},
-}
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/api/observatory/contributing-rows/query",
-        "/api/observatory/contributing-rows/page",
-    ],
-)
-def test_contributing_rows_backend_failure_returns_typed_503(path: str, monkeypatch) -> None:
-    monkeypatch.setattr(contributing, "resolve_default_catalog", _raises_runtime)
-
-    response = authenticated_client("admin").post(path, json=_CONTRIBUTING_BODY)
-
-    assert response.status_code == 503
-    assert response.json()["error"]["code"] == "backend_unavailable"
-    assert _SECRET not in response.text
-
-
-def test_contributing_rows_unrelated_pair_returns_typed_400(monkeypatch) -> None:
-    monkeypatch.setattr(contributing, "resolve_default_catalog", lambda: "iceberg")
-
-    response = authenticated_client("admin").post(
-        "/api/observatory/contributing-rows/query",
-        json=_CONTRIBUTING_BODY,
-    )
-
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "unrelated_asset_pair"
 
 
 def test_phlo_api_error_maps_status_code_and_message() -> None:

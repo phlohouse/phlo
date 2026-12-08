@@ -138,7 +138,6 @@ app.add_middleware(
 )
 
 # Auto-discover and register API routers
-_LEGACY_OBSERVATORY_PREFIX = "/api/observatory"
 _ROUTERS = [
     ("phlo_api.api.v1", "/api/v1"),
     ("phlo_api.api.v1_readiness", "/api/v1"),
@@ -175,8 +174,6 @@ _ROUTERS = [
     ("phlo_api.api.maintenance", "/api/maintenance"),
     ("phlo_api.api.observability", "/api/observability"),
     ("phlo_api.observatory_api.loki", "/api/loki"),
-    ("phlo_api.observatory_api.observatory", _LEGACY_OBSERVATORY_PREFIX),
-    ("phlo_api.observatory_api.package_install", _LEGACY_OBSERVATORY_PREFIX),
     ("phlo_api.observatory_api.run_report", ""),
 ]
 

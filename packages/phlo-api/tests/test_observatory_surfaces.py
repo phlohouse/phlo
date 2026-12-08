@@ -6,7 +6,6 @@ shapes and that removed endpoints stay hard-removed.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 
 import pytest
 
@@ -45,39 +44,6 @@ def test_observatory_runs_adapter_normalizes_legacy_dagster_runs(
     assert runs[0].metadata == {"source": "dagster"}
 
 
-@pytest.mark.parametrize("next_cursor", [None, "next-page"])
-def test_observatory_runs_endpoint_returns_provider_neutral_shape(
-    observatory_loaders: Callable[..., dict[str, object]], next_cursor: str | None
-) -> None:
-    observatory_loaders(runs=([], next_cursor))
-    response = authenticated_client("admin").get("/api/observatory/runs")
-
-    assert response.status_code == 200
-    payload = response.json()
-    expected: dict[str, object] = {"items": []}
-    if next_cursor is not None:
-        expected["next_cursor"] = next_cursor
-    assert payload == expected
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/api/observatory/storage",
-        "/api/observatory/observability",
-        "/api/observatory/apis",
-        "/api/observatory/bi",
-    ],
-)
-def test_observatory_surface_endpoints_return_provider_neutral_shape(path: str) -> None:
-    response = authenticated_client("admin").get(path)
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert set(payload) == {"items"}
-    assert isinstance(payload["items"], list)
-
-
 @pytest.mark.parametrize(
     "path",
     [
@@ -90,14 +56,3 @@ def test_removed_observatory_endpoints_are_hard_404s(path: str) -> None:
     response = authenticated_client("admin").get(path)
 
     assert response.status_code == 404
-
-
-def test_observatory_governance_endpoint_returns_matrix_shape() -> None:
-    response = authenticated_client("admin").get("/api/observatory/governance")
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert set(payload) == {"controls", "rows", "status_counts"}
-    assert isinstance(payload["controls"], list)
-    assert isinstance(payload["rows"], list)
-    assert isinstance(payload["status_counts"], dict)

@@ -8,11 +8,11 @@ The API reports version `0.1.0` in OpenAPI. Phase 1 introduces `/api/v1` alongsi
 
 `/health` is public. The security manifest classifies every other route as protected. `/api/v1` always requires identity and authorization; legacy authorization can be optional outside regulated and production modes. See [Authentication and access](auth-and-access.md) for configuration.
 
-OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3 removes them in `0.20.0`. [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that are removed without one.
+The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3). [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that were removed without one.
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (348)
+## Endpoints (281)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -49,73 +49,6 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/observability/services` | Get Service Status | `observability` |
 | `GET` | `/api/observability/traces` | Get Trace Spans | `observability` |
 | `GET` | `/api/observability/traces/runs/{run_id}` | Get Run Trace Spans | `observability` |
-| `POST` | `/api/observatory/actions` | Post Observatory Action | `observatory` |
-| `GET` | `/api/observatory/apis` | Get Observatory Apis | `observatory` |
-| `GET` | `/api/observatory/asset-graph` | Get Observatory Asset Graph | `observatory` |
-| `GET` | `/api/observatory/asset-graph/impact` | Get Observatory Asset Impact | `observatory` |
-| `GET` | `/api/observatory/asset-graph/neighbors` | Get Observatory Asset Neighbors | `observatory` |
-| `GET` | `/api/observatory/assets` | Get Observatory Assets | `observatory` |
-| `GET` | `/api/observatory/assets/{asset_id}` | Get Observatory Asset Detail | `observatory` |
-| `POST` | `/api/observatory/assets/{asset_id}/backfill` | Post Observatory Asset Backfill | `observatory` |
-| `GET` | `/api/observatory/assets/{asset_id}/materializations` | Get Observatory Asset Materializations | `observatory` |
-| `POST` | `/api/observatory/assets/{asset_id}/materialize` | Post Observatory Asset Materialize | `observatory` |
-| `GET` | `/api/observatory/assets/{asset_id}/partitions` | Get Observatory Asset Partitions | `observatory` |
-| `GET` | `/api/observatory/bi` | Get Observatory Bi | `observatory` |
-| `GET` | `/api/observatory/branches` | Get Observatory Branches | `observatory` |
-| `POST` | `/api/observatory/branches/actions` | Post Observatory Branch Action | `observatory` |
-| `GET` | `/api/observatory/branches/{branch_name}` | Get Observatory Branch Detail | `observatory` |
-| `GET` | `/api/observatory/capabilities` | Get Observatory Capabilities | `observatory` |
-| `GET` | `/api/observatory/capability-inventory` | Get Observatory Capability Inventory | `observatory` |
-| `POST` | `/api/observatory/contributing-rows/page` | Post Observatory Contributing Rows Page | `observatory` |
-| `POST` | `/api/observatory/contributing-rows/query` | Post Observatory Contributing Rows Query | `observatory` |
-| `GET` | `/api/observatory/dataset-production` | Get Observatory Dataset Production | `observatory` |
-| `GET` | `/api/observatory/dataset-workflow/config` | Get Observatory Dataset Workflow Config | `observatory` |
-| `PUT` | `/api/observatory/dataset-workflow/config` | Put Observatory Dataset Workflow Config | `observatory` |
-| `GET` | `/api/observatory/datasets` | Get Observatory Datasets | `observatory` |
-| `GET` | `/api/observatory/datasets/facets` | Get Observatory Dataset Facets | `observatory` |
-| `GET` | `/api/observatory/datasets/publishing-readiness` | Get Observatory Publishing Readiness | `observatory` |
-| `GET` | `/api/observatory/datasets/{dataset_id}` | Get Observatory Dataset Profile | `observatory` |
-| `GET` | `/api/observatory/extension-manifests` | Get Observatory Extension Manifests | `observatory` |
-| `GET` | `/api/observatory/extensions` | Get Observatory Extensions | `observatory` |
-| `GET` | `/api/observatory/extensions/{extension_id}` | Get Observatory Extension Detail | `observatory` |
-| `GET` | `/api/observatory/extensions/{name}/assets/{asset_path}` | Get Observatory Extension Asset | `observatory` |
-| `GET` | `/api/observatory/extensions/{name}/settings` | Get Observatory Extension Settings | `observatory` |
-| `PUT` | `/api/observatory/extensions/{name}/settings` | Put Observatory Extension Settings | `observatory` |
-| `GET` | `/api/observatory/governance` | Get Observatory Governance | `observatory` |
-| `GET` | `/api/observatory/logs` | Get Observatory Logs | `observatory` |
-| `GET` | `/api/observatory/logs/facets` | Get Observatory Log Facets | `observatory` |
-| `GET` | `/api/observatory/observability` | Get Observatory Observability | `observatory` |
-| `GET` | `/api/observatory/operations` | Get Observatory Operations | `observatory` |
-| `GET` | `/api/observatory/operations/{operation_id}` | Get Observatory Operation Detail | `observatory` |
-| `GET` | `/api/observatory/operations/{operation_id}/agent-context` | Get Observatory Operation Agent Context | `observatory` |
-| `GET` | `/api/observatory/overview` | Get Observatory Overview | `observatory` |
-| `POST` | `/api/observatory/packages/install` | Post Observatory Package Install | `observatory` |
-| `GET` | `/api/observatory/preferences` | Get Observatory Preferences | `observatory` |
-| `PUT` | `/api/observatory/preferences` | Put Observatory Preferences | `observatory` |
-| `GET` | `/api/observatory/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report` | Get Observatory Run Report | `observatory` |
-| `GET` | `/api/observatory/quality` | Get Observatory Quality | `observatory` |
-| `GET` | `/api/observatory/quality/{check_id}` | Get Observatory Quality Detail | `observatory` |
-| `POST` | `/api/observatory/query` | Post Observatory Query | `observatory` |
-| `GET` | `/api/observatory/row-journey/{table_id}/{row_id}` | Get Observatory Row Journey | `observatory` |
-| `GET` | `/api/observatory/runs` | Get Observatory Runs | `observatory` |
-| `POST` | `/api/observatory/runs/{run_id}/cancel` | Post Observatory Run Cancel | `observatory` |
-| `POST` | `/api/observatory/runs/{run_id}/retry` | Post Observatory Run Retry | `observatory` |
-| `GET` | `/api/observatory/runs/{run_id}/status` | Get Observatory Run Status | `observatory` |
-| `GET` | `/api/observatory/saved-queries` | Get Observatory Saved Queries | `observatory` |
-| `POST` | `/api/observatory/saved-queries` | Post Observatory Saved Query | `observatory` |
-| `POST` | `/api/observatory/schemas/diff` | Post Observatory Schema Diff | `observatory` |
-| `GET` | `/api/observatory/search` | Get Observatory Search | `observatory` |
-| `GET` | `/api/observatory/services` | Get Observatory Services | `observatory` |
-| `GET` | `/api/observatory/services/{service_id}` | Get Observatory Service Detail | `observatory` |
-| `GET` | `/api/observatory/settings` | Get Observatory Settings | `observatory` |
-| `GET` | `/api/observatory/stage-diff` | Get Observatory Stage Diff | `observatory` |
-| `GET` | `/api/observatory/storage` | Get Observatory Storage | `observatory` |
-| `GET` | `/api/observatory/surface-capabilities` | Get Observatory Surface Capabilities | `observatory` |
-| `GET` | `/api/observatory/table-preview/{table_id}` | Get Observatory Table Preview | `observatory` |
-| `GET` | `/api/observatory/tables` | Get Observatory Tables | `observatory` |
-| `GET` | `/api/observatory/workflow-wizard` | Get Observatory Workflow Wizard | `observatory` |
-| `POST` | `/api/observatory/workflow-wizard/actions` | Post Observatory Workflow Wizard Action | `observatory` |
-| `POST` | `/api/observatory/workflow-wizard/proposals` | Post Observatory Workflow Wizard Proposal | `observatory` |
 | `GET` | `/api/plugins` | Get Plugins | none |
 | `GET` | `/api/plugins/{plugin_type}` | Get Plugins By Type | none |
 | `GET` | `/api/plugins/{plugin_type}/{name}` | Get Plugin Info | none |
@@ -367,9 +300,9 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 
 ## Legacy route replacements
 
-Each deprecated route and the `/api/v1` route that replaces it. A route whose replacement is `None` has no first-party caller and is removed in `0.20.0` without a replacement (ADR 0053 decision 3, maintainer decision of 2026-10-31); a `/api/v1` resource for that capability can be added later as an additive change. Unlike the legacy routes, most `/api/v1` resources require an explicit `env` query parameter.
+Each `/api/observatory` route removed in `0.20.0` and the `/api/v1` route that replaces it. A route whose replacement is `None` had no first-party caller and was removed without a replacement (ADR 0053 decision 3, maintainer decision of 2026-10-31); a `/api/v1` resource for that capability can be added later as an additive change. Unlike the legacy routes, most `/api/v1` resources require an explicit `env` query parameter.
 
-| Deprecated route | Replacement | Notes |
+| Removed route | Replacement | Notes |
 | --- | --- | --- |
 | `POST /api/observatory/actions` | None |  |
 | `GET /api/observatory/apis` | None |  |

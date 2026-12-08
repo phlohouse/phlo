@@ -101,7 +101,7 @@ the existing client transport. The API remains responsible for authorisation.
 
 `phlo-mcp` calls only `/api/v1` for assets, runs, search, quality, lineage,
 schema diffs, partitions, operations, and package installation. It does not
-call the deprecated `/api/observatory` routes. The
+call the `/api/observatory` routes, which 0.20.0 removed. The
 [HTTP API reference](../../docs/reference/http-api.md#legacy-route-replacements)
 lists each legacy route with its replacement.
 

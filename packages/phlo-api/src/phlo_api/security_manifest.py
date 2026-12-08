@@ -818,7 +818,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("asset_key",),
     ),
     *_specs(
-        ("get_log_labels", "get_observatory_logs", "get_observatory_log_facets"),
+        ("get_log_labels",),
         action=CanonicalAction.AUDIT_READ.value,
         resource_type="audit",
     ),
@@ -828,262 +828,15 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="observability",
     ),
     *_specs(
-        (
-            "get_observatory_overview",
-            "get_observatory_capabilities",
-            "get_observatory_surface_capabilities",
-            "get_observatory_capability_inventory",
-            "get_observatory_services",
-            "get_observatory_operations",
-            "get_observatory_storage",
-            "get_observatory_observability",
-            "get_observatory_governance",
-            "get_observatory_apis",
-            "get_observatory_bi",
-            "get_observatory_search",
-            "get_observatory_extensions",
-            "get_observatory_extension_manifests",
-            "get_observatory_workflow_wizard",
-        ),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-    ),
-    *_specs(
-        ("get_observatory_service_detail",),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-        resource_keys=("service_id",),
-    ),
-    *_specs(
-        ("get_observatory_operation_agent_context", "get_observatory_operation_detail"),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-        resource_keys=("operation_id",),
-    ),
-    *_specs(
-        ("get_observatory_extension_asset",),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-        resource_keys=("name", "asset_path"),
-    ),
-    *_specs(
-        ("get_observatory_extension_detail",),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-        resource_keys=("extension_id",),
-    ),
-    *_specs(
-        ("get_observatory_preferences", "get_observatory_settings"),
-        action=CanonicalAction.SETTINGS_READ.value,
-        resource_type="settings",
-    ),
-    *_specs(
-        ("get_observatory_dataset_workflow_config",),
-        action=CanonicalAction.SETTINGS_READ.value,
-        resource_type="settings",
-    ),
-    *_specs(
-        ("get_observatory_runs",),
-        action=CanonicalAction.RUN_READ.value,
-        resource_type="run",
-    ),
-    *_specs(
-        ("get_observatory_run_status",),
-        action=CanonicalAction.RUN_READ.value,
-        resource_type="run",
-        resource_keys=("run_id",),
-    ),
-    *_specs(
-        ("get_observatory_run_report", "v1_run_report"),
+        ("v1_run_report",),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("project_id", "run_id", "attempt"),
     ),
     *_specs(
-        ("post_observatory_run_retry", "post_observatory_run_cancel"),
-        action=CanonicalAction.RUN_MANAGE.value,
-        resource_type="run",
-        resource_keys=("run_id",),
-    ),
-    *_specs(
-        ("get_observatory_assets", "v1_transform"),
+        ("v1_transform",),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
-    ),
-    *_specs(
-        ("get_observatory_asset_graph",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-    ),
-    *_specs(
-        ("get_observatory_asset_neighbors", "get_observatory_asset_impact"),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("asset_key",),
-    ),
-    *_specs(
-        (
-            "get_observatory_asset_materializations",
-            "get_observatory_asset_partitions",
-            "get_observatory_asset_detail",
-        ),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("asset_id",),
-    ),
-    *_specs(
-        ("post_observatory_asset_materialize", "post_observatory_asset_backfill"),
-        action=CanonicalAction.ASSET_EXECUTE.value,
-        resource_type="asset",
-        resource_keys=("asset_id",),
-        resource_sources=(("asset_id", "path_body"),),
-    ),
-    *_specs(
-        (
-            "get_observatory_datasets",
-            "get_observatory_dataset_facets",
-            "get_observatory_publishing_readiness",
-            "get_observatory_tables",
-            "get_observatory_dataset_production",
-        ),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-    ),
-    *_specs(
-        ("get_observatory_dataset_profile",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-        resource_keys=("dataset_id",),
-    ),
-    *_specs(
-        ("get_observatory_table_preview",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-        resource_keys=("table_id",),
-    ),
-    *_specs(
-        ("post_observatory_schema_diff",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("asset_key",),
-        resource_sources=(("asset_key", "body"),),
-    ),
-    *_specs(
-        ("get_observatory_quality",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-    ),
-    *_specs(
-        ("get_observatory_stage_diff",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-        resource_keys=("source_table_id", "target_table_id"),
-    ),
-    *_specs(
-        ("get_observatory_row_journey",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-        resource_keys=("table_id", "row_id"),
-    ),
-    *_specs(
-        ("get_observatory_quality_detail",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-        resource_keys=("check_id",),
-    ),
-    *_specs(
-        ("post_observatory_query",),
-        action=CanonicalAction.DATASET_QUERY.value,
-        # The request carries arbitrary SQL and its Pydantic model does not
-        # bind client IDs to that SQL. Dataset grants cannot safely authorize
-        # this endpoint, so it is explicitly project-scoped.
-        resource_type="project",
-    ),
-    *_specs(
-        (
-            "post_observatory_contributing_rows_query",
-            "post_observatory_contributing_rows_page",
-        ),
-        action=CanonicalAction.DATASET_QUERY.value,
-        resource_type="dataset",
-        resource_keys=("upstream_asset_key", "downstream_asset_key"),
-        resource_sources=(
-            ("upstream_asset_key", "body"),
-            ("downstream_asset_key", "body"),
-        ),
-    ),
-    *_specs(
-        ("get_observatory_saved_queries",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
-    ),
-    *_specs(
-        ("post_observatory_saved_query",),
-        action=CanonicalAction.OBJECT_WRITE.value,
-        resource_type="project",
-    ),
-    *_specs(
-        ("get_observatory_branches",),
-        action=CanonicalAction.CATALOG_READ.value,
-        resource_type="catalog",
-    ),
-    *_specs(
-        ("get_observatory_branch_detail",),
-        action=CanonicalAction.CATALOG_READ.value,
-        resource_type="catalog",
-        resource_keys=("branch_name",),
-    ),
-    *_specs(
-        ("post_observatory_branch_action",),
-        action=CanonicalAction.CATALOG_MANAGE.value,
-        resource_type="catalog",
-        resource_keys=("branch_name", "target"),
-    ),
-    *_specs(
-        ("get_observatory_extension_settings",),
-        action=CanonicalAction.SETTINGS_READ.value,
-        resource_type="settings",
-        resource_keys=("name",),
-    ),
-    *_specs(
-        ("put_observatory_preferences",),
-        action=CanonicalAction.SETTINGS_MANAGE.value,
-        resource_type="settings",
-    ),
-    *_specs(
-        ("put_observatory_extension_settings",),
-        action=CanonicalAction.SETTINGS_MANAGE.value,
-        resource_type="settings",
-        resource_keys=("name",),
-    ),
-    *_specs(
-        ("put_observatory_dataset_workflow_config",),
-        action=CanonicalAction.SETTINGS_MANAGE.value,
-        resource_type="settings",
-    ),
-    *_specs(
-        ("post_observatory_workflow_wizard_proposal",),
-        action=CanonicalAction.OBJECT_WRITE.value,
-        resource_type="object",
-    ),
-    *_specs(
-        ("post_observatory_workflow_wizard_action",),
-        action=CanonicalAction.OBJECT_WRITE.value,
-        resource_type="object",
-        resource_keys=("proposal_id", "action_id"),
-        resource_sources=(("proposal_id", "body"), ("action_id", "body")),
-    ),
-    *_specs(
-        ("post_observatory_action",),
-        action=CanonicalAction.SERVICE_MANAGE.value,
-        resource_type="service",
-        resource_keys=("service_id", "action_id", "name", "package"),
-        resource_sources=(
-            ("service_id", "body"),
-            ("action_id", "body"),
-            ("name", "body"),
-            ("package", "body"),
-        ),
     ),
     *_specs(
         (
@@ -1100,13 +853,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="maintenance",
         resource_keys=("operation",),
         resource_sources=(("operation", "body"),),
-    ),
-    *_specs(
-        ("post_observatory_package_install",),
-        action=CanonicalAction.ADMIN_MANAGE.value,
-        resource_type="package",
-        resource_keys=("package_name",),
-        resource_sources=(("package_name", "body"),),
     ),
 )
 
@@ -1287,9 +1033,6 @@ def _route_for_request(app: Any, request: Request) -> tuple[OperationSpec, dict[
 
 
 async def _request_json(request: Request) -> Any:
-    override = getattr(request.state, "_phlo_security_body_override", None)
-    if override is not None:
-        return override
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() not in {
         "application/json",
         "application/graphql+json",
@@ -1390,7 +1133,7 @@ def _enforce_scoped_run_report_service_identity(
 ) -> None:
     """Bind a deliberately run-scoped service token to its one report resource."""
     if (
-        spec.operation_name not in {"get_observatory_run_report", "v1_run_report"}
+        spec.operation_name != "v1_run_report"
         or principal.principal_type != "service"
         or RUN_REPORT_RESOURCE_ID_ATTRIBUTE not in principal.attributes
     ):
@@ -1494,22 +1237,13 @@ async def enforce_http_operation(
 
     # Access control runs when regulated mode is active OR production HTTP
     # authorization is required (ADR 0047). Otherwise unregulated development
-    # keeps the historical behavior: RBAC is skipped, but run-scoped service
-    # tokens remain confined to their single report.
+    # keeps the historical behavior: RBAC is skipped. The run report is a v1
+    # operation, so run-scoped service tokens stay confined to their report.
     if (
         not _is_v1_operation(spec.operation_name)
         and not is_regulated()
         and not requires_http_authorization()
     ):
-        if spec.operation_name == "get_observatory_run_report":
-            auth_principal = get_request_principal(request)
-            if (
-                auth_principal is not None
-                and auth_principal.principal_type == "service"
-                and RUN_REPORT_RESOURCE_ID_ATTRIBUTE in auth_principal.attributes
-            ):
-                resource = await resolve_resource(request, spec, path_params)
-                _enforce_scoped_run_report_service_identity(auth_principal, spec, resource)
         return
 
     auth_principal = get_request_principal(request)
@@ -1517,8 +1251,6 @@ async def enforce_http_operation(
         _raise_unauthorized()
     _validate_v1_principal_and_selection(request, spec, auth_principal)
 
-    spec = await _specialize_operation(request, spec)
-    await _validate_request_payload(request, spec)
     resource = await resolve_resource(request, spec, path_params)
     _enforce_scoped_run_report_service_identity(auth_principal, spec, resource)
     context: DecisionContext = create_decision_context(
@@ -1573,144 +1305,6 @@ async def enforce_http_operation(
             status_code=403,
             detail={"error": "forbidden", "reason": "access_denied"},
         )
-
-
-@dataclass(frozen=True)
-class _ActionFamily:
-    """Authorization target for ``<prefix>:<resource_id>:<action_name>`` action ids.
-
-    ``actions`` is either one canonical action for any action name, or a map
-    from each accepted action name to its canonical action.
-    """
-
-    actions: str | dict[str, str]
-    resource_type: str
-    keys: tuple[str, ...]
-
-    def action_for(self, action_name: str) -> str | None:
-        """Return the canonical action for an action name, or None when it is not accepted."""
-        if isinstance(self.actions, str):
-            return self.actions
-        return self.actions.get(action_name)
-
-
-_ACTION_FAMILIES: dict[str, _ActionFamily] = {
-    "dataset": _ActionFamily(
-        {
-            "publish": CanonicalAction.DATASET_PUBLISH.value,
-            "retire": CanonicalAction.DATASET_WRITE.value,
-        },
-        "dataset",
-        ("dataset_id",),
-    ),
-    "candidate": _ActionFamily(
-        dict.fromkeys(("claim", "promote", "reject"), CanonicalAction.DATASET_WRITE.value),
-        "dataset",
-        ("table_id",),
-    ),
-    "asset": _ActionFamily(CanonicalAction.ASSET_EXECUTE.value, "asset", ("asset_id", "asset_key")),
-    "workflow": _ActionFamily(
-        CanonicalAction.OBJECT_WRITE.value, "object", ("workflow_id", "path")
-    ),
-    "service": _ActionFamily(
-        CanonicalAction.SERVICE_MANAGE.value, "service", ("service_id", "name")
-    ),
-}
-_SERVICE_SHORTHAND_ACTIONS = frozenset({"add", "start", "stop", "restart"})
-
-
-def _invalid_action() -> HTTPException:
-    return HTTPException(status_code=400, detail={"error": "invalid_action"})
-
-
-def _branch_name(action_id: str) -> str:
-    """Return the branch named by a ``branch:<verb>:<name>`` action id."""
-    parts = action_id.split(":", 2)
-    if len(parts) != 3 or parts[0] != "branch" or not parts[2].strip():
-        raise _invalid_action()
-    return parts[2].strip()
-
-
-def _action_target(action_id: str) -> tuple[str, str, tuple[str, ...], str]:
-    """Resolve an Observatory action id to (action, resource type, keys, bound identity).
-
-    Raises: HTTPException 400 when a known action family is malformed.
-    """
-    prefix, has_prefix, rest = action_id.partition(":")
-    if has_prefix and prefix == "branch":
-        return (
-            CanonicalAction.CATALOG_MANAGE.value,
-            "catalog",
-            ("branch_name",),
-            _branch_name(action_id),
-        )
-    family = _ACTION_FAMILIES.get(prefix) if has_prefix else None
-    if family is not None:
-        resource_id, separator, action_name = rest.rpartition(":")
-        action = family.action_for(action_name)
-        if not separator or not resource_id or action is None:
-            raise _invalid_action()
-        return action, family.resource_type, family.keys, resource_id
-
-    resource_id, separator, action_name = action_id.rpartition(":")
-    if separator and action_name in _SERVICE_SHORTHAND_ACTIONS and resource_id:
-        return CanonicalAction.SERVICE_MANAGE.value, "service", ("service_id",), resource_id
-    return CanonicalAction.ADMIN_MANAGE.value, "admin", ("action_id",), action_id
-
-
-async def _specialize_operation(request: Request, spec: OperationSpec) -> OperationSpec:
-    """Resolve the action/resource pair for payload-dispatched operations."""
-    if spec.operation_name not in {
-        "post_observatory_action",
-        "post_observatory_branch_action",
-    }:
-        return spec
-    body = await _request_json(request)
-    if not isinstance(body, dict):
-        return spec
-    action_id = body.get("action_id")
-    if not isinstance(action_id, str) or not action_id:
-        return spec
-
-    def bind_identity(key: str, value: str) -> None:
-        """Bind an identity value into the request body, rejecting conflicts."""
-        existing = body.get(key)
-        if existing is not None and str(existing) != value:
-            raise HTTPException(status_code=400, detail={"error": "ambiguous_resource"})
-        body[key] = value
-
-    if spec.operation_name == "post_observatory_branch_action":
-        bind_identity("branch_name", _branch_name(action_id))
-        request.state._phlo_security_body_override = body
-        return replace(
-            spec,
-            resource_keys=("branch_name",),
-            resource_sources=(("branch_name", "body"),),
-        )
-
-    action, resource_type, keys, resource_id = _action_target(action_id)
-    bind_identity(keys[0], resource_id)
-    request.state._phlo_security_body_override = body
-    return replace(
-        spec,
-        action=action,
-        resource_type=resource_type,
-        resource_keys=keys,
-        resource_sources=tuple((key, "body") for key in keys),
-    )
-
-
-async def _validate_request_payload(request: Request, spec: OperationSpec) -> None:
-    """Reject unsupported query payloads before a data handler runs."""
-    if spec.operation_name != "post_observatory_query":
-        return
-    body = await _request_json(request)
-    if not isinstance(body, dict) or not isinstance(body.get("sql"), str):
-        raise HTTPException(status_code=400, detail={"error": "invalid_query"})
-    from phlo_api.observatory_api.observatory import is_supported_read_query
-
-    if not is_supported_read_query(body["sql"]):
-        raise HTTPException(status_code=400, detail={"error": "unsupported_query"})
 
 
 def _warn_explicit_optional_in_production() -> None:

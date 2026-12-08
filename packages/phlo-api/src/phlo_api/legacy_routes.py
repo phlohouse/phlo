@@ -8,8 +8,8 @@ until ``REMOVED_IN``, marked deprecated in OpenAPI, and every response from it
 carries the RFC 9745 ``Deprecation`` header, a ``Link`` to its successor and the
 removal release. Each use is counted as ``phlo.legacy.<family>.uses``.
 
-``/api/observatory`` has no alias: ADR 0053 decision 3 removes it in 0.20.0
-and the HTTP API reference lists each route's replacement.
+``/api/observatory`` was removed in 0.20.0 (ADR 0053 decision 3); the HTTP
+API reference lists each removed route's replacement.
 """
 
 from __future__ import annotations
@@ -35,9 +35,6 @@ REMOVED_IN = "0.21.0"
 # When the unversioned families were deprecated (RFC 9745 wants a moment).
 DEPRECATED_AT = datetime(2026, 12, 8, tzinfo=UTC)
 
-OBSERVATORY_REMOVED_IN = "0.20.0"
-OBSERVATORY_DEPRECATED_AT = datetime(2026, 10, 31, tzinfo=UTC)
-
 
 @dataclass(frozen=True, slots=True)
 class LegacyFamily:
@@ -61,12 +58,6 @@ LEGACY_FAMILIES: tuple[LegacyFamily, ...] = (
     LegacyFamily("/api/plugins", "/api/v1/plugins"),
     LegacyFamily("/api/registry", "/api/v1/plugin-registry"),
     LegacyFamily("/api/services", "/api/v1/service-definitions"),
-    LegacyFamily(
-        "/api/observatory",
-        None,
-        removed_in=OBSERVATORY_REMOVED_IN,
-        deprecated_at=OBSERVATORY_DEPRECATED_AT,
-    ),
 )
 
 

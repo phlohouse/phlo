@@ -66,11 +66,11 @@ phlo status --services
 If the failure is limited to one step and its inputs are valid, use **Re-execute** in Dagster and choose **From failure**. If a run is still active and must stop, select **Terminate**. Use the API run-action routes when an authorised integration needs to perform the action:
 
 ```text
-POST /api/observatory/runs/{run_id}/retry
-POST /api/observatory/runs/{run_id}/cancel
+POST /api/v1/runs/{run_id}/retry
+POST /api/v1/runs/{run_id}/cancel
 ```
 
-The API routes require `lakehouse:operate` and a non-blank idempotency key. The action contract marks them as requiring confirmation.
+The API routes require `env`, `expected_status` and a non-blank idempotency key, and a live action needs `confirmed: true`.
 
 If a table reference must be isolated, create a branch and inspect its difference:
 

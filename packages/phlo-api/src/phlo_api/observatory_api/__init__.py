@@ -6,12 +6,7 @@ Observatory to run as a pure SPA with a Python backend.
 
 This package provides the provider-neutral Observatory API.
 
-Example:
-    Routers are auto-discovered and registered by main.py:
-
-    .. code-block:: python
-
-        from phlo_api.observatory_api.observatory import router
-        app.include_router(router, prefix="/api/observatory")
-
+The ``/api/observatory`` routes were removed in 0.20.0 (ADR 0053 decision 3).
+The ``/api/v1`` routers in ``phlo_api.api`` reuse the read models and helpers
+kept here.
 """
