@@ -89,3 +89,97 @@ def test_apply_needs_the_saved_principal(polaris: FakePolaris, tmp_path: Path) -
     context.name = "POLARIS_READER_CLIENT_SECRET"
     with pytest.raises(RuntimeError, match="no credentials for phlo_reader"):
         rotation.apply_principal_secret(context)
+
+
+def test_apply_of_a_secret_polaris_already_has_only_saves_it(
+    polaris: FakePolaris, tmp_path: Path
+) -> None:
+    """Verify undoing an interrupted run succeeds when Polaris already holds the value."""
+    polaris.secrets["writer-id"] = "generated-new"
+    rotation.apply_principal_secret(_context(tmp_path, "issued-secret", "generated-new"))
+    saved = json.loads((tmp_path / ".phlo/polaris-principals.json").read_text())
+    assert saved == {"phlo_writer": "writer-id:generated-new"}
+
+
+def _root(old: str, new: str) -> SimpleNamespace:
+    return SimpleNamespace(old=old, new=new)
+
+
+def test_root_reset_moves_to_the_new_secret(polaris: FakePolaris) -> None:
+    """Verify root is reset with the old credentials and only the new ones work after."""
+    polaris.names["root"] = "root"
+    rotation.apply_root_credentials(_root("root:root-secret", "root:fresh"))
+    assert polaris.secrets["root"] == "fresh"
+    # Applying again (undoing an interrupted run) changes nothing.
+    rotation.apply_root_credentials(_root("root:root-secret", "root:fresh"))
+
+
+def test_root_reset_needs_the_current_credentials(polaris: FakePolaris) -> None:
+    """Verify a root secret Polaris does not accept fails closed."""
+    with pytest.raises(RuntimeError, match="current root credentials"):
+        rotation.apply_root_credentials(_root("root:wrong", "root:fresh"))
+
+
+def test_root_verify_fails_while_the_old_secret_works(polaris: FakePolaris) -> None:
+    """Verify an old root secret Polaris still accepts is reported."""
+    with pytest.raises(RuntimeError, match="still accepts the old root"):
+        rotation.verify_root_credentials(_root("root:root-secret", "root:root-secret"))
+    with pytest.raises(RuntimeError, match="new root"):
+        rotation.verify_root_credentials(_root("root:root-secret", "root:unknown"))
+
+
+def test_root_credentials_need_an_id_and_secret() -> None:
+    """Verify malformed root credentials are rejected before any request."""
+    with pytest.raises(ValueError, match="client_id:client_secret"):
+        rotation._split("no-separator")
+
+
+def test_a_refused_reset_fails(polaris: FakePolaris, tmp_path: Path, monkeypatch) -> None:
+    """Verify an HTTP refusal of a principal reset is reported."""
+    real = polaris.post
+
+    def refuse(url, **kwargs):
+        if url.endswith("/reset"):
+            return SimpleNamespace(status_code=403)
+        return real(url, **kwargs)
+
+    monkeypatch.setattr(rotation.requests, "post", refuse)
+    with pytest.raises(RuntimeError, match="refused to reset the phlo_writer"):
+        rotation.apply_principal_secret(_context(tmp_path, "a", "b"))
+    polaris.names["root"] = "root"
+    with pytest.raises(RuntimeError, match="refused to reset the root"):
+        rotation.apply_root_credentials(_root("root:root-secret", "root:fresh"))
+
+
+def test_root_token_falls_back_to_the_replaced_root(
+    polaris: FakePolaris, tmp_path: Path, monkeypatch
+) -> None:
+    """Verify principals are reset even when root was rotated in the same run."""
+    from phlo.config.project_secrets import ROTATION_PREVIOUS_PREFIX
+
+    monkeypatch.setattr(
+        "phlo.config.project_secrets.read_project_secrets",
+        lambda _: {
+            "POLARIS_ROOT_CREDENTIALS": "root:not-yet",
+            ROTATION_PREVIOUS_PREFIX + "POLARIS_ROOT_CREDENTIALS": "root:root-secret",
+        },
+    )
+    context = _context(tmp_path, "a", "b")
+    context.values = {"POLARIS_ROOT_CREDENTIALS": "root:not-yet"}
+    rotation.apply_principal_secret(context)
+    polaris.secrets["root"] = "gone"
+    with pytest.raises(RuntimeError, match="root credentials"):
+        rotation.apply_principal_secret(_context(tmp_path, "b", "c"))
+
+
+def test_missing_or_unknown_principals_fail_closed(polaris: FakePolaris, tmp_path: Path) -> None:
+    """Verify an unknown secret, a missing file or a stale file is reported."""
+    context = _context(tmp_path, "a", "b")
+    context.name = "POLARIS_ROOT_CREDENTIALS"
+    with pytest.raises(ValueError, match="not a Polaris principal"):
+        rotation.apply_principal_secret(context)
+    with pytest.raises(RuntimeError, match="does not hold the new"):
+        rotation.verify_principal_secret(_context(tmp_path, "a", "b"))
+    (tmp_path / ".phlo/polaris-principals.json").unlink()
+    with pytest.raises(RuntimeError, match="is missing"):
+        rotation.apply_principal_secret(_context(tmp_path, "a", "b"))
