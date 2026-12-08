@@ -1367,6 +1367,66 @@ def test_load_native_env_overrides_merges_env_files(tmp_path) -> None:
     assert result["SECRET_TOKEN"] == "abc123"
 
 
+def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
+    """A service's phlo.yaml environment reaches its native process, as in Compose."""
+    from phlo.cli.commands.services import start as start_module
+
+    (tmp_path / "phlo.yaml").write_text(
+        "services:\n"
+        "  phlo-api:\n"
+        "    environment:\n"
+        "      PHLO_AUTHENTICATION_PROVIDER: static\n"
+        "      PHLO_AUTH_DEV_MODE: true\n"
+        "      PHLO_API_LIMIT: 5\n"
+        "  observatory:\n"
+        "    enabled: true\n"
+    )
+
+    result = start_module._native_service_environment(tmp_path)
+
+    assert result == {
+        "phlo-api": {
+            "PHLO_AUTHENTICATION_PROVIDER": "static",
+            "PHLO_AUTH_DEV_MODE": "true",
+            "PHLO_API_LIMIT": "5",
+        }
+    }
+
+
+def test_launch_native_services_passes_service_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """phlo.yaml service environment wins over the project env files for that service only."""
+    import asyncio
+
+    from phlo.cli.commands.services import start as start_module
+
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (phlo_dir / ".env").write_text("PHLO_AUTHENTICATION_PROVIDER=\nSHARED=1\n")
+    (tmp_path / "phlo.yaml").write_text(
+        "services:\n  api:\n    environment:\n      PHLO_AUTHENTICATION_PROVIDER: static\n"
+    )
+    monkeypatch.setattr(start_module, "_emit_service_lifecycle_events", lambda *a, **k: None)
+    seen: dict[str, dict[str, str]] = {}
+
+    class _Manager:
+        async def start_service(self, svc, env_overrides):
+            seen[svc.name] = env_overrides
+
+    services = [
+        ServiceDefinition(name=name, description=name, image="example:latest")
+        for name in ("api", "other")
+    ]
+    asyncio.run(
+        start_module._launch_native_services(services, tmp_path, "demo", "req", _Manager(), set())
+    )
+
+    assert seen["api"]["PHLO_AUTHENTICATION_PROVIDER"] == "static"
+    assert seen["api"]["SHARED"] == "1"
+    assert seen["other"]["PHLO_AUTHENTICATION_PROVIDER"] == ""
+
+
 @pytest.mark.parametrize("explicit", [False, True], ids=["default", "explicit"])
 @pytest.mark.parametrize("add_dependency", [False, True], ids=["remove", "add"])
 def test_native_start_uses_rendered_dependency_overrides(
