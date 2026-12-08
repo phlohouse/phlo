@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 import smtplib
+from typing import Any
 from types import SimpleNamespace
 
 import pytest
 import requests
 
-from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
+from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent, AlertKind
 from phlo_alerting import url_destinations as dest
 from phlo_alerting.resource_provider import AlertingResourceProvider
 
 SLACK = "https://hooks.slack.com/services/T0/B0/secret"
 
 
-def _event(kind: str = "run_failed", **extra) -> AlertEvent:
-    return AlertEvent(kind=kind, key="run:1", title="Run failed: job", message="boom", **extra)  # type: ignore[arg-type]
+def _event(kind: AlertKind = "run_failed", **extra: Any) -> AlertEvent:
+    return AlertEvent(kind=kind, key="run:1", title="Run failed: job", message="boom", **extra)
 
 
 @pytest.fixture()

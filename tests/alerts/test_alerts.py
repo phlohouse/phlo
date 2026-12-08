@@ -10,6 +10,7 @@ from click.testing import CliRunner
 import phlo.alerts.core as alerts
 from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
 from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
+from phlo.capabilities.alerts import AlertKind
 from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
 
@@ -58,8 +59,8 @@ def _destination(name: str, provider: Recorder) -> Recorder:
     return provider
 
 
-def _event(kind: str = "run_failed") -> AlertEvent:
-    return AlertEvent(kind=kind, key=f"{kind}:1", title="t", message="m")  # type: ignore[arg-type]
+def _event(kind: AlertKind = "run_failed") -> AlertEvent:
+    return AlertEvent(kind=kind, key=f"{kind}:1", title="t", message="m")
 
 
 def test_alerting_is_off_without_the_key(tmp_path: Path) -> None:
