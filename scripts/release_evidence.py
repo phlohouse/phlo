@@ -394,8 +394,11 @@ def validate_bundle(bundle: object, bom: dict[str, object] | None = None) -> dic
         raise EvidenceError(f"bundle schema must be {EVIDENCE_SCHEMA!r}")
     candidate = _validate_candidate(bundle)
     _validate_checksum(bundle)
-    qualification = release_candidate_bom.qualification_profile(bom) if bom else "production"
-    if bundle.get("qualification", "production") != qualification:
+    required = release_candidate_bom.qualification_profile(bom) if bom else "production"
+    qualification = str(bundle.get("qualification", "production"))
+    # Production scope runs every demonstration, so it may qualify a candidate
+    # more strictly than required, never less.
+    if qualification != required and (required, qualification) != ("artifact", "production"):
         raise EvidenceError(
             "bundle qualification does not match the candidate's required qualification"
         )

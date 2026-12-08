@@ -289,22 +289,25 @@ def _write_encrypted(
 
 
 def write_project_secrets(
-    phlo_dir: Path, values: Mapping[str, str], *, encrypt: bool = True
+    phlo_dir: Path, values: Mapping[str, str], *, encrypt: bool = True, rotate_key: bool = False
 ) -> Path:
     """Replace the project's secrets with ``values`` in their current form.
 
     A project without secrets yet gets the encrypted form unless ``encrypt``
-    is false; the age key is created when this machine has none.
+    is false; the age key is created when this machine has none. ``rotate_key``
+    encrypts under a new data key.
     """
     form = secrets_form(phlo_dir)
     if form == "encrypted" or (form == "absent" and encrypt):
-        return _write_encrypted(phlo_dir, values)
+        return _write_encrypted(phlo_dir, values, rotate=rotate_key)
     path = plaintext_secrets_path(phlo_dir)
     _atomic_write(path, render_dotenv(values))
     return path
 
 
-def update_project_secrets(phlo_dir: Path, changes: Mapping[str, str | None]) -> Path:
+def update_project_secrets(
+    phlo_dir: Path, changes: Mapping[str, str | None], *, rotate_key: bool = False
+) -> Path:
     """Set (or, for ``None``, remove) individual secrets, keeping the rest."""
     values = read_project_secrets(phlo_dir)
     for key, value in changes.items():
@@ -312,7 +315,19 @@ def update_project_secrets(phlo_dir: Path, changes: Mapping[str, str | None]) ->
             values.pop(key, None)
         else:
             values[key] = value
-    return write_project_secrets(phlo_dir, values)
+    return write_project_secrets(phlo_dir, values, rotate_key=rotate_key)
+
+
+# `phlo secrets rotate` keeps each old value under this prefix until it finishes,
+# so an interrupted rotation can be undone. Services never receive them.
+ROTATION_PREVIOUS_PREFIX = "PHLO_ROTATION_PREVIOUS__"
+
+
+def service_secrets(values: Mapping[str, str]) -> dict[str, str]:
+    """The secrets services receive: ``values`` without a rotation's old values."""
+    return {
+        key: value for key, value in values.items() if not key.startswith(ROTATION_PREVIOUS_PREFIX)
+    }
 
 
 def encrypt_project_secrets(phlo_dir: Path, recipients: Sequence[str] = ()) -> Path:

@@ -64,6 +64,11 @@ env_vars:
   GRAFANA_ADMIN_PASSWORD:
     description: Grafana admin password
     secret: true
+    # Grafana keeps the admin password in its database after the first start.
+    rotate:
+      apply: phlo_grafana.rotation:reset_admin_password
+      verify: phlo_grafana.rotation:verify_admin_password
+      impact: "Sign in to Grafana with the new password: phlo secrets get GRAFANA_ADMIN_PASSWORD"
   GRAFANA_PUBLIC_URL:
     default: ""
     description: Public Grafana base URL used by observability links

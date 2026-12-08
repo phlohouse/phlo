@@ -110,6 +110,38 @@ secret_env:
 The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must
 not read these variables from its environment.
 
+### Say how a credential rotates
+
+`phlo secrets rotate` replaces generated credentials, and it rotates only those
+whose services say how. Declare `rotate` under each generated secret:
+
+```yaml
+env_vars:
+  MYDB_TOKEN:
+    secret: true
+    rotate: restart              # read when the service starts
+  MYDB_PASSWORD:
+    secret: true
+    rotate:
+      # MyDB keeps the password in its own data: change it there first.
+      apply: phlo_mydb.rotation:apply_password
+      verify: phlo_mydb.rotation:verify_password   # optional, after the restart
+      impact: "Sign in with the new password: phlo secrets get MYDB_PASSWORD"
+  MYDB_HASH_KEY:
+    secret: true
+    rotate:
+      refuse: rows hashed with the old key would no longer match
+```
+
+`apply` and `verify` are functions taking one context with `name`, `old`,
+`new`, `service`, `root` and `values`. Use `context.exec(argv, input=...)` to
+run a command in the service's running container, or `context.run(...)` for a
+one-off container, and pass credentials on standard input, never as arguments.
+`context.check(result, what)` raises when a command failed. Phlo calls `apply`
+again with `old` and `new` swapped to undo a failed rotation, so it must work
+in both directions, and return early when the credential already has `new`
+(the step that failed may or may not have changed it). A generated secret without `rotate` is not rotated.
+
 ### Bound memory
 
 Declare a memory limit for every container the plugin adds, sized for the

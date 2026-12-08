@@ -21,5 +21,8 @@
   ],
   "src/phlo/alerts/core.py": [
     "name"
+  ],
+  "src/phlo/secret_rotation.py": [
+    "name"
   ]
 }
