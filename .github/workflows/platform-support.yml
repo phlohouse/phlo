@@ -163,7 +163,10 @@ jobs:
           phlo init local --stack ducklake --template csv-batch
           (cd local && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
 
+      # tests/tooling and tests/scripts cover the repository's CI and release
+      # scripts, which run only on Linux runners (GNU bash 5, OpenSSL, Docker).
       - name: Run the non-integration workspace suite
         run: >-
           uv run --locked python -m pytest -m "not integration"
           -n 3 --dist worksteal --timeout=300 --tb=short
+          --ignore=tests/tooling --ignore=tests/scripts

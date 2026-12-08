@@ -177,6 +177,10 @@ def test_load_docker_containers_allows_multi_stack_local_daemon_latency(monkeypa
         return Result()
 
     monkeypatch.setattr("subprocess.run", fake_run)
+    # The CLI path is under test, so it must not depend on a docker binary on this host.
+    monkeypatch.setattr(
+        "phlo_api.observatory_api.observatory_services.docker_cli_path", lambda: "/usr/bin/docker"
+    )
 
     assert load_docker_containers() == []
     assert observed["timeout"] == DOCKER_PS_TIMEOUT_SECONDS

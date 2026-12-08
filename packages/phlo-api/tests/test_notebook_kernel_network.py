@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,14 @@ ROUTES = (
     "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
     "eth0\t00000000\t010012AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
     "eth0\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n"
+)
+
+
+# The kernel host runs only inside Linux containers. Lakehouse-mode probes bind
+# the container's own address, faked here as 127.0.0.2, which only Linux routes
+# to loopback (macOS has 127.0.0.1 alone).
+linux_loopback_range = pytest.mark.skipif(
+    sys.platform != "linux", reason="binds 127.0.0.2, which only Linux routes to loopback"
 )
 
 
@@ -64,22 +73,26 @@ def test_sealed_refuses_when_loopback_connects() -> None:
         FakeNetwork({"loopback"}).verify("sealed")
 
 
+@linux_loopback_range
 def test_lakehouse_passes_when_only_the_lakehouse_is_reachable() -> None:
     network = FakeNetwork({"lakehouse"})
     network.verify("lakehouse")
     assert ("1.1.1.1", 443) in network.calls
 
 
+@linux_loopback_range
 def test_lakehouse_refuses_when_the_lakehouse_is_unreachable() -> None:
     with pytest.raises(SystemExit, match="cannot reach the lakehouse network"):
         FakeNetwork(set()).verify("lakehouse")
 
 
+@linux_loopback_range
 def test_lakehouse_refuses_when_the_internet_is_reachable() -> None:
     with pytest.raises(SystemExit, match="loopback or the internet"):
         FakeNetwork({"lakehouse", "internet"}).verify("lakehouse")
 
 
+@linux_loopback_range
 def test_lakehouse_refuses_when_loopback_is_reachable() -> None:
     with pytest.raises(SystemExit, match="loopback or the internet"):
         FakeNetwork({"lakehouse", "loopback"}).verify("lakehouse")
