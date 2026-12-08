@@ -1029,7 +1029,8 @@ def apply_action_defaults(services: list, env_overrides: dict) -> dict:
 
     Those actions require operator assertions that hold for the generated stack:
     one API container running one worker (unless phlo.yaml raises
-    WEB_CONCURRENCY or configures shared operation controls), and a generated
+    WEB_CONCURRENCY or configures shared operation controls; the Query page
+    needs only the single worker), and a generated
     Dagster whose run coordinator keeps each run's ``phlo/ref`` tag. Values set
     in phlo.yaml ``env:`` still win.
     """
@@ -1042,6 +1043,10 @@ def apply_action_defaults(services: list, env_overrides: dict) -> dict:
     if single_worker and not shared_controls:
         result.setdefault("PHLO_V1_ACTIONS_SINGLE_REPLICA", "1")
         result.setdefault("PHLO_V1_ACTIONS_SINGLE_PROCESS", "1")
+    if single_worker:
+        # The Query page keeps its sessions in the one API process, on any engine.
+        result.setdefault("PHLO_V1_QUERY_SINGLE_REPLICA", "1")
+        result.setdefault("PHLO_V1_QUERY_SINGLE_PROCESS", "1")
     if {"dagster", "dagster-daemon"} <= names:
         result.setdefault("PHLO_V1_ACTIONS_REF_TAG_CONTRACT", "1")
     return result
@@ -1127,8 +1132,9 @@ _OPERATE_ACTIONS = (
 
 # What the development identity gains when each service is part of the stack.
 _DEV_GRANTS = (
+    # The Query page reads through whichever query engine the stack selects.
     (
-        "trino-preview",
+        "phlo-api",
         "query",
         ("dataset.query", "object.write"),
         "Query page queries and saved queries",
