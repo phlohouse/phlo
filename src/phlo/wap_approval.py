@@ -30,10 +30,10 @@ from phlo.exceptions import PhloConfigError
 
 APPROVAL_TAG = "phlo/approve"
 APPROVAL_REQUIRED = "required"
+# Tag that asks for approval on SQL models (dbt, phlo-transform).
 MODEL_TAG = "phlo:approve"
-"""Tag that asks for approval on SQL models (dbt, phlo-transform)."""
+# ``required_by`` entry for runs gated by the project-wide policy.
 PROJECT_POLICY = "wap.require_approval"
-"""``required_by`` entry for runs gated by the project-wide policy."""
 
 AWAITING_REASONS = frozenset({"approval_required", "approval_stale"})
 Decision = Literal["approved", "rejected"]
