@@ -14,6 +14,7 @@ import requests
 from dagster._core.definitions.freshness import TimeWindowFreshnessPolicy
 
 from phlo.config.process import get_process_settings as get_core_process_settings
+from phlo_dagster.check_events import check_evaluation
 from phlo_dagster.settings import get_process_settings
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
@@ -72,10 +73,10 @@ def _metadata_value(value: Any) -> Any:
 
 def _failure(entry: Any) -> dict[str, Any] | None:
     dagster_event = getattr(entry, "dagster_event", None)
-    evaluation = getattr(dagster_event, "asset_check_evaluation", None)
+    evaluation = check_evaluation(dagster_event)
     if evaluation is None or bool(getattr(evaluation, "passed", True)):
         return None
-    asset_key = getattr(dagster_event, "asset_key", None)
+    asset_key = evaluation.asset_key
     path = getattr(asset_key, "path", None)
     if not path:
         raise ValueError("Failed asset-check event has no asset key")
