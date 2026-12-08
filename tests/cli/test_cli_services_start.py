@@ -1378,6 +1378,7 @@ def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
         "      PHLO_AUTHENTICATION_PROVIDER: static\n"
         "      PHLO_AUTH_DEV_MODE: true\n"
         "      PHLO_API_LIMIT: 5\n"
+        "      PHLO_EMPTY:\n"
         "  observatory:\n"
         "    enabled: true\n"
     )
@@ -1389,6 +1390,7 @@ def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
             "PHLO_AUTHENTICATION_PROVIDER": "static",
             "PHLO_AUTH_DEV_MODE": "true",
             "PHLO_API_LIMIT": "5",
+            "PHLO_EMPTY": "",
         }
     }
 

@@ -340,14 +340,13 @@ def _native_service_environment(project_root: Path) -> dict[str, dict[str, str]]
 
     Native processes get the same values, after the project env files.
     """
+    from phlo.plugins.compose.env import normalize_env_overrides
+
     result: dict[str, dict[str, str]] = {}
     for name, override in _get_service_overrides(_load_project_config(project_root)).items():
         environment = override.get("environment")
         if isinstance(environment, dict):
-            result[name] = {
-                str(key): str(value).lower() if isinstance(value, bool) else str(value)
-                for key, value in environment.items()
-            }
+            result[name] = normalize_env_overrides(environment)
     return result
 
 
