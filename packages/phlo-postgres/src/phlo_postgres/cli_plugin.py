@@ -19,6 +19,7 @@ PostgresCliPlugin = cli_command_plugin_class(
     "PostgresCliPlugin",
     name="postgres",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="CLI commands for PostgreSQL service access",
     commands=[postgres_group],
 )

@@ -56,6 +56,7 @@ class AlertingResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="alerting",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Alert sink capability provider",
             tags=["alerting"],
         )

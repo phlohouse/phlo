@@ -78,13 +78,13 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
         seen_urls.append(url)
         seen_params.append(params)
         seen_headers.append(headers or {})
-        if url.endswith("/api/config"):
+        if url.endswith("/api/v1/config"):
             return _FakeResponse({"name": "demo"})
-        if url.endswith("/api/plugins"):
+        if url.endswith("/api/v1/plugins"):
             return _FakeResponse({"services": ["phlo-api"]})
-        if url.endswith("/api/services"):
+        if url.endswith("/api/v1/service-definitions"):
             return _FakeResponse([{"name": "dagster", "profile": "orchestration"}])
-        if url.endswith("/api/services/dagster"):
+        if url.endswith("/api/v1/service-definitions/dagster"):
             return _FakeResponse({"name": "dagster", "depends_on": []})
         if url.endswith("/api/v1/operations"):
             return _FakeResponse(
@@ -102,9 +102,9 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
                     "identifiers": {"operation_id": "op-123", "trace_ids": ["trace-123"]},
                 }
             )
-        if url.endswith("/api/contracts"):
+        if url.endswith("/api/v1/contracts"):
             return _FakeResponse([{"table": "silver.orders"}])
-        if url.endswith("/api/contracts/silver.orders"):
+        if url.endswith("/api/v1/contracts/silver.orders"):
             return _FakeResponse({"table": "silver.orders"})
         if url.endswith("/health"):
             return _FakeResponse({"overall_status": "healthy"})
@@ -115,7 +115,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
             return _FakeResponse([{"title": "No alerts"}])
         if url.endswith("/dashboards"):
             return _FakeResponse([{"title": "ClickStack", "url": "http://example.test"}])
-        if "/api/loki/runs/" in url:
+        if "/api/v1/logs/runs/" in url:
             return _FakeResponse(
                 {
                     "entries": [
@@ -133,7 +133,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
                     "has_more": False,
                 }
             )
-        if "/api/observability/traces/runs/" in url:
+        if "/api/v1/observability/traces/runs/" in url:
             return _FakeResponse(
                 [
                     {
@@ -159,7 +159,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
                     }
                 ]
             )
-        if url.endswith("/api/observability/traces"):
+        if url.endswith("/api/v1/observability/traces"):
             assert params == {
                 "limit": 25,
                 "asset_key": "silver/orders",
@@ -237,7 +237,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     )
     assert client.get_logs_query_link()["url"] == "http://logs.test"
     assert client.get_metrics_query_link()["url"] == "http://metrics.test"
-    assert "http://example.test/api/observability/health" in seen_urls
+    assert "http://example.test/api/v1/observability/health" in seen_urls
     assert seen_params[seen_urls.index("http://example.test/api/v1/operations")] == {
         "status": "failed",
         "kind": "workflow.apply",
@@ -374,7 +374,7 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
     client.list_partitions("silver/orders", "staging", limit=5)
 
     assert [post["url"] for post in seen_posts] == [
-        "http://example.test/api/authoring/workflows",
+        "http://example.test/api/v1/authoring/workflows",
         "http://example.test/api/v1/assets/silver/orders/materialize",
         "http://example.test/api/v1/runs/run-123/retry",
         "http://example.test/api/v1/runs/run-123/cancel",

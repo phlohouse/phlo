@@ -13,6 +13,7 @@ depends_on:
 image: docker.io/openmetadata/server:1.13.1@sha256:eaa318584c52d4a492a2c56c95818b5564c6ea28b2e9695ac532c856b2c61bc9
 
 compose:
+  mem_limit: 1g
   restart: "no"
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/bin/bash"]

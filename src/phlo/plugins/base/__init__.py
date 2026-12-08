@@ -60,6 +60,7 @@ from phlo.plugins.base.governance import GovernancePlugin
 from phlo.plugins.base.ingestion_provider import IngestionProviderPlugin
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin, OrchestratorExtensionPlugin
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+from phlo.plugins.base.plugin_api import PLUGIN_API_VERSION
 from phlo.plugins.base.providers import AssetProviderPlugin, ResourceProviderPlugin
 from phlo.plugins.base.quality import QualityCheckPlugin
 from phlo.plugins.base.quality_provider import QualityProviderPlugin
@@ -68,6 +69,7 @@ from phlo.plugins.base.source import SourceConnectorPlugin
 from phlo.plugins.base.transformation_provider import TransformationProviderPlugin
 
 __all__ = [
+    "PLUGIN_API_VERSION",
     "Plugin",
     "PluginMetadata",
     "CliCommandPlugin",

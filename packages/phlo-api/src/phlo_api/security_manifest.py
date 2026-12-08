@@ -1121,6 +1121,57 @@ def _build_http_manifest(declarations: tuple[OperationSpec, ...]) -> dict[str, O
     return manifest
 
 
+# The unversioned route families are also served under /api/v1 (phlo_api.legacy_routes).
+# Each alias keeps its legacy route's action and resource, under the v1 contract:
+# a ``v1_`` operation always requires identity.
+_V1_ALIASED_LEGACY_OPERATIONS = frozenset(
+    {
+        "check_connection",
+        "get_api_backend_info",
+        "get_api_backends",
+        "get_config",
+        "get_continuity_verification",
+        "get_contract",
+        "get_contracts",
+        "get_dashboard_links",
+        "get_health_summary",
+        "get_log_labels",
+        "get_logs_query_link",
+        "get_maintenance_metrics",
+        "get_maintenance_status",
+        "get_metrics_query_link",
+        "get_platform_metrics",
+        "get_plugin_info",
+        "get_plugins",
+        "get_plugins_by_type",
+        "get_recent_alerts",
+        "get_registry",
+        "get_run_trace_spans",
+        "get_service_info",
+        "get_service_status",
+        "get_services",
+        "get_trace_spans",
+        "lint_project",
+        "list_continuity_operations",
+        "list_templates",
+        "list_workflows",
+        "post_continuity_apply",
+        "post_continuity_plan",
+        "query_asset_logs",
+        "query_logs",
+        "query_run_logs",
+        "run_doctor",
+        "stream_run_logs",
+    }
+)
+HTTP_ROUTE_DECLARATIONS = (
+    *HTTP_ROUTE_DECLARATIONS,
+    *(
+        replace(spec, operation_name=f"v1_{spec.operation_name}")
+        for spec in HTTP_ROUTE_DECLARATIONS
+        if spec.operation_name in _V1_ALIASED_LEGACY_OPERATIONS
+    ),
+)
 HTTP_ROUTE_MANIFEST = _build_http_manifest(HTTP_ROUTE_DECLARATIONS)
 
 PUBLIC_HTTP_PATHS = frozenset({"/health"})

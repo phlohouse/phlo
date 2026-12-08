@@ -124,6 +124,7 @@ class SlingAssetProvider(AssetProviderPlugin):
         return PluginMetadata(
             name="sling",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Sling-based replication engine for Phlo",
         )
 
@@ -174,6 +175,7 @@ class SlingIngestionProvider(IngestionProviderPlugin):
         return PluginMetadata(
             name="sling",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Sling-based replication provider with database replication",
         )
 

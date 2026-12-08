@@ -17,6 +17,7 @@ depends_on:
 sign_in: [3000]
 
 compose:
+  mem_limit: 256m
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: 'false'

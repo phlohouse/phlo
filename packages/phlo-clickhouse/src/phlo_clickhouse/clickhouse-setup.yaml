@@ -10,6 +10,7 @@ depends_on:
   - clickhouse
 
 compose:
+  mem_limit: 512m
   restart: "no"
   environment:
     CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}

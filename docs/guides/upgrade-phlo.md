@@ -36,6 +36,16 @@
 
    Rollback restores the pre-upgrade backup, so it discards anything written after the upgrade began.
 
+### Which releases you can upgrade from
+
+A release is tested upgrading from each of the two release lines before it, so `0.20.x` upgrades straight from `0.19.x` or `0.18.x`. From an older release, `phlo upgrade plan` blocks and names a release to step through first:
+
+```bash
+uv run phlo upgrade plan --to '0.19.*'
+```
+
+Apply that, then plan again. `--allow-untested-path` goes straight to the target anyway; the plan records that you chose an untested path. The [stability policy](../reference/stability-policy.md#which-releases-you-can-upgrade-from) has the full rule, including major versions.
+
 `phlo upgrade` always runs as the target release from an isolated `uv tool run` environment. When you start it from the project's environment it re-runs itself that way, because apply replaces the project's `.venv`. It needs `uv` on `PATH` and a project locked with `uv.lock`; run `uv sync` first if the project has no lock.
 
 ### What apply does
@@ -225,7 +235,7 @@ After a process crash, do not remove `.phlo/upgrade.lock` and retry blindly. Com
 
 ## Installed Observatory acceptance
 
-The exact-BOM runner requires `observatory_fresh_install`, `observatory_retained_upgrade` and `lakehouse_upgrade_rollback` for both artifact and deployment evidence. The release build runs them on separate runners beside the core journey and merges the four evidence bundles before validating them. `lakehouse_upgrade_rollback` creates a project with the previous release, upgrades it to the candidate with `phlo upgrade plan` and `apply`, writes to it, then runs `phlo upgrade rollback` and checks that the previous packages, images and rows are back. Missing candidate or previous BOMs, unavailable tooling, activation conflicts, private-mount access failures and unverified preview enforcement fail acceptance. Source tests, locally built packages, and synthetic driver pages cannot replace released-candidate qualification.
+The exact-BOM runner requires `observatory_fresh_install`, `observatory_retained_upgrade`, `lakehouse_upgrade_rollback` and `lakehouse_upgrade_skip_release` for both artifact and deployment evidence. The release build runs them on separate runners beside the core journey and merges the five evidence bundles before validating them. `lakehouse_upgrade_rollback` creates a project with the previous release, upgrades it to the candidate with `phlo upgrade plan` and `apply`, writes to it, then runs `phlo upgrade rollback` and checks that the previous packages, images and rows are back. `lakehouse_upgrade_skip_release` does the same from the release before the previous one (`--skip-release-candidate-bom`), which is the skip-release path the [stability policy](../reference/stability-policy.md#which-releases-you-can-upgrade-from) promises. Missing candidate or previous BOMs, unavailable tooling, activation conflicts, private-mount access failures and unverified preview enforcement fail acceptance. Source tests, locally built packages, and synthetic driver pages cannot replace released-candidate qualification.
 
 The runner accepts a separate immutable previous release BOM:
 

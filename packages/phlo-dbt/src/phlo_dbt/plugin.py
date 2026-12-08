@@ -242,6 +242,7 @@ class DbtAssetProvider(AssetProviderPlugin):
         return PluginMetadata(
             name="dbt",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="dbt models as asset specs",
         )
 
@@ -285,6 +286,7 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         return PluginMetadata(
             name="dbt",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="dbt-based transformation provider",
         )
 

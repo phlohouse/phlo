@@ -244,6 +244,7 @@ def test_missing_required_capabilities_reports_unsatisfied_requirements() -> Non
     plugin = PluginMetadata(
         name="test_plugin",
         version="0.0.1",
+        plugin_api=">=1.0,<2",
         requires_capabilities=["catalog:nessie", "query_engine:trino", "table_store"],
     )
     missing = missing_required_capabilities(plugin)
@@ -294,7 +295,7 @@ def test_resolve_metadata_and_lineage_capabilities() -> None:
 
 
 def test_plugin_metadata_support_defaults_to_empty() -> None:
-    metadata = PluginMetadata(name="test-plugin", version="1.0.0")
+    metadata = PluginMetadata(name="test-plugin", version="1.0.0", plugin_api=">=1.0,<2")
 
     assert metadata.support == CapabilitySupport()
 

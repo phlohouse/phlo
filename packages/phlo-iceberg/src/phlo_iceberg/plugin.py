@@ -138,6 +138,7 @@ class IcebergResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="iceberg",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Iceberg/Nessie catalog resource for Phlo",
             support=CapabilitySupport(
                 supports_refs=True,

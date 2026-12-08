@@ -10,6 +10,7 @@ KafkaCliPlugin = cli_command_plugin_class(
     "KafkaCliPlugin",
     name="kafka",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Kafka broker status and topic commands",
     commands=[kafka_group],
 )

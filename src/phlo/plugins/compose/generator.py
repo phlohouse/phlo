@@ -24,6 +24,7 @@ from phlo.plugins.compose.env import (
     generate_env_local as _generate_env_local,
 )
 from phlo.plugins.compose.gateway import apply_sign_in_gateway
+from phlo.plugins.compose.limits import ContainerLimits, apply_container_limits
 from phlo.plugins.compose.secret_env import (
     PROJECT_SECRETS_NAME,
     PROJECT_SECRETS_PATH,
@@ -172,6 +173,7 @@ class ComposeGenerator:
         """
         self.discovery = discovery
         self.host_identity = host_identity
+        self.limits = ContainerLimits()
 
     def generate_compose(
         self,
@@ -184,12 +186,16 @@ class ComposeGenerator:
         env_values: Mapping[str, Any] | None = None,
         deployment_profile: Literal["development", "production"] = "development",
         publish_all_interfaces: bool = False,
+        container_limits: ContainerLimits | None = None,
     ) -> str:
         """Generate docker-compose.yml content for the given services.
         dev_mode adds Phlo source mounts for dev services and
         service_dev_mode applies per-service ``dev:`` overrides; neither is
-        allowed with the "production" deployment profile.
+        allowed with the "production" deployment profile. ``container_limits``
+        are the project's stack-wide log and memory settings (defaults when
+        omitted).
         """
+        self.limits = container_limits or ContainerLimits()
         if deployment_profile == "production" and (dev_mode or service_dev_mode):
             raise ValueError(
                 "production deployment profile cannot use dev_mode or service_dev_mode"
@@ -443,6 +449,12 @@ class ComposeGenerator:
         self._remove_windows_quoted_empty_environment_values(config, env_values or {})
         # User overrides remain last so they take precedence over every phase.
         self._apply_user_overrides(config, user_override or {})
+        override = (
+            parse_service_override(user_override).model_dump(exclude_none=True)
+            if user_override
+            else {}
+        )
+        apply_container_limits(config, override, self.limits)
         return config
 
     def _service_image_config(self, service: ServiceDefinition, output_dir: Path) -> dict[str, Any]:

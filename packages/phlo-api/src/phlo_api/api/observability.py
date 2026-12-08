@@ -23,7 +23,7 @@ Example:
 
     .. code-block:: bash
 
-        curl http://localhost:4000/api/observability/health
+        curl http://localhost:4000/api/v1/observability/health
 
     Response:
 

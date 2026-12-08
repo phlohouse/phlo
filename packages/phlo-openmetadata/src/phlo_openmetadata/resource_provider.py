@@ -43,6 +43,7 @@ class OpenMetadataResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="openmetadata",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="OpenMetadata capability provider",
             tags=["catalog", "metadata"],
         )
