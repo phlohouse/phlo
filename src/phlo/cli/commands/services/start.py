@@ -200,18 +200,19 @@ def _project_service_statuses(
     project_name: str,
     *,
     deadline: float,
-) -> list[ServiceStatus]:
+) -> list[ServiceStatus] | None:
     """Read readiness states while retaining compatibility with legacy backends.
 
     Third-party and test backends that predate the explicit readiness method
     still provide the running-state observation used by earlier CLI versions.
+    Returns None when the inspection timed out, which is no observation at all.
     """
     status_reader = getattr(backend, "project_service_statuses", None)
     if callable(status_reader):
         try:
             return status_reader(project_name, deadline=deadline)
         except subprocess.TimeoutExpired:
-            return []
+            return None
     return []
 
 
@@ -284,7 +285,13 @@ def _wait_for_services_ready(
                 "Containers were left running for inspection. Run `phlo services list` and "
                 "`phlo services logs <service>` for details."
             )
-        latest = _project_service_statuses(backend, project_name, deadline=deadline)
+        observed = _project_service_statuses(backend, project_name, deadline=deadline)
+        if observed is None or (not observed and latest and _readiness_monotonic() >= deadline):
+            # The inspection ran out of time: it says nothing about the
+            # services, so keep the last real observation for the report
+            # rather than calling every service "not created".
+            observed = latest
+        latest = observed
         has_observation = True
         by_service: dict[str, list[ServiceStatus]] = {}
         for status in latest:
@@ -882,6 +889,15 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         "(also PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true)."
     ),
 )
+@click.option(
+    "--ready-timeout",
+    type=click.FloatRange(min=1),
+    default=None,
+    help=(
+        "Seconds to wait for every started service to report ready (default 60, or 180 "
+        "with Observatory). Raise it on slow hosts, such as a small container VM."
+    ),
+)
 @require_mutation_authorization("services.start")
 def start_cmd(
     detach: bool,
@@ -893,6 +909,7 @@ def start_cmd(
     observatory_dev: bool = False,
     allow_unready_production: bool = False,
     allow_compose_layers: bool = False,
+    ready_timeout: float | None = None,
 ):
     """Start Phlo infrastructure services.
 
@@ -1082,7 +1099,8 @@ def start_cmd(
                 project_name,
                 lifecycle_request_id,
                 native,
-                readiness_timeout=180 if observatory_urls else READINESS_TIMEOUT_SECONDS,
+                readiness_timeout=ready_timeout
+                or (180 if observatory_urls else READINESS_TIMEOUT_SECONDS),
             )
             from phlo.cli.commands.services.preflight import report_observatory_start
 

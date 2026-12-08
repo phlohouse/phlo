@@ -425,6 +425,9 @@ def test_online_backup_pauses_only_undeclared_writers_and_their_dependents(tmp_p
 def _tree_digest_by_shell(root: Path) -> tuple[str, int]:
     out = subprocess.run(
         ["sh", "-c", volumes._TREE_DIGEST.replace("/volume", str(root))],
+        # The digest runs in a Linux helper container under the C locale; a
+        # macOS host's sort collates by locale unless told otherwise.
+        env={**os.environ, "LC_ALL": "C"},
         capture_output=True,
         text=True,
         check=True,

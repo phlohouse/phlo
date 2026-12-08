@@ -7470,6 +7470,21 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ready_timeout",
+          "nargs": 1,
+          "options": [
+            "--ready-timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },

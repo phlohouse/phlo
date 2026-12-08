@@ -147,7 +147,8 @@ jobs:
           phlo init colima-smoke --template csv-batch
           cd colima-smoke
           phlo services init --no-dev
-          phlo services start --service postgres --service minio --service minio-setup --service nessie --service trino
+          # The nested VM is slow: Trino alone needs a few minutes to turn healthy.
+          phlo services start --ready-timeout 600 --service postgres --service minio --service minio-setup --service nessie --service trino
           phlo services status
           # init picks free host ports, so read the one Trino was given.
           trino_port="$(grep -E '^TRINO_PORT=' .phlo/overrides/.env | cut -d= -f2)"
