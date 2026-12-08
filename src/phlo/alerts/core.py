@@ -67,8 +67,12 @@ def redact(url: str) -> str:
     except ValueError:
         return "<invalid url>"
     host = parts.hostname or ""
-    if parts.port:
-        host = f"{host}:{parts.port}"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port:
+        host = f"{host}:{port}"
     return f"{parts.scheme}://{host}" if parts.scheme else "<invalid url>"
 
 
@@ -205,8 +209,15 @@ def _project_name(root: Path) -> str | None:
     return load_project_model(root).name
 
 
-def notify(events: Iterable[AlertEvent], project_root: Path | None = None) -> int:
+def notify(
+    events: Iterable[AlertEvent],
+    project_root: Path | None = None,
+    *,
+    destination: str | None = None,
+) -> int:
     """Send each event the ``alerts:`` setting asks for to every destination.
+
+    ``destination`` limits delivery to destinations of that name (e.g. ``slack``).
 
     Returns how many events were sent. Does nothing when alerting is off.
     Every destination is tried; if any failed, raises AlertDeliveryError
@@ -219,7 +230,13 @@ def notify(events: Iterable[AlertEvent], project_root: Path | None = None) -> in
     wanted = [event for event in events if _wanted(event, config.events)]
     if not wanted:
         return 0
-    destinations = resolve_destinations(root)
+    destinations = [
+        target
+        for target in resolve_destinations(root)
+        if destination is None or target.destination_name == destination
+    ]
+    if not destinations:
+        raise AlertsConfigError(f"alerts: no destination named {destination!r} in phlo.yaml.")
     project = _project_name(root)
     failures: list[str] = []
     for event in wanted:

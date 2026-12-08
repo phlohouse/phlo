@@ -246,6 +246,18 @@ def test_backup_alert_delivery_problem_does_not_hide_the_backup_error(
 def test_redact_keeps_only_scheme_and_host() -> None:
     assert alerts.redact("https://hooks.slack.com/services/T/B/secret") == "https://hooks.slack.com"
     assert alerts.redact("smtp://u:pw@mail.example.com:587?to=a") == "smtp://mail.example.com:587"
+    assert alerts.redact("https://u:pw@example.com:notaport/x") == "https://example.com"
+
+
+def test_notify_can_target_one_destination_by_name(tmp_path: Path) -> None:
+    hook = _destination("hook", Recorder("hook"))
+    other = _destination("other", Recorder("other"))
+    root = _project(tmp_path, "alerts: [hook://a, other://b]")
+
+    assert alerts.notify([_event("test")], root, destination="other") == 1
+    assert hook.sent == [] and len(other.sent) == 1
+    with pytest.raises(AlertsConfigError, match="no destination named 'slack'"):
+        alerts.notify([_event("test")], root, destination="slack")
 
 
 def test_opt_in_service_joins_only_when_its_key_is_set() -> None:

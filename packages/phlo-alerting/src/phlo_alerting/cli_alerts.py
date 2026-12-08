@@ -111,8 +111,8 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
     from phlo_alerting import Alert
 
     project_destinations = _project_destinations()
-    if project_destinations is not None and destination is None:
-        from phlo.alerts import AlertDeliveryError, AlertEvent, notify
+    if project_destinations is not None:
+        from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError, notify
         from phlo.capabilities.alerts import AlertSeverityName
 
         try:
@@ -125,14 +125,16 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
                         message="This is a test alert from `phlo alerts test`. Alerts are working.",
                         severity=cast(AlertSeverityName, severity),
                     )
-                ]
+                ],
+                destination=destination,
             )
-        except AlertDeliveryError as exc:
+        except (AlertDeliveryError, AlertsConfigError) as exc:
             raise click.ClickException(str(exc)) from exc
         for target in project_destinations:
-            console.print(
-                f"[green]✓[/green] Test alert sent to {target.label} ({target.destination_name})"
-            )
+            if destination is None or target.destination_name == destination:
+                console.print(
+                    f"[green]✓[/green] Test alert sent to {target.label} ({target.destination_name})"
+                )
         return
 
     manager = get_alert_manager()
