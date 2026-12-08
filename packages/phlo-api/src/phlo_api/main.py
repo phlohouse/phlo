@@ -36,7 +36,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from phlo_api.legacy_routes import install_deprecation_headers, install_v1_aliases
+from phlo_api.legacy_routes import move_to_v1
 from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.application.discovery import discover_capabilities
 from phlo.config.process import get_process_settings
@@ -169,6 +169,8 @@ _ROUTERS = [
     ("phlo_api.api.v1_notebooks", "/api/v1"),
     ("phlo_api.api.v1_authoring", "/api/v1"),
     ("phlo_api.usage", "/api/v1"),
+    # Written against their old unversioned prefixes; move_to_v1 serves them
+    # under /api/v1 only (phlo_api.legacy_routes).
     ("phlo_api.api.authoring", "/api/authoring"),
     ("phlo_api.api.continuity", "/api/continuity"),
     ("phlo_api.api.maintenance", "/api/maintenance"),
@@ -248,17 +250,48 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
     return await request_validation_exception_handler(request, exc)
 
 
+_V1_STATUS_CODES = {
+    400: "bad_input",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    409: "conflict",
+    422: "unprocessable_input",
+    501: "unsupported_capability",
+    502: "bad_gateway",
+    503: "backend_unavailable",
+}
+
+
+def _v1_http_error(exc: HTTPException) -> dict[str, Any]:
+    """Map an HTTPException onto the v1 envelope without losing a structured detail.
+
+    A detail such as ``{"error": "conflicting_claim", "reason": ...}`` keeps its
+    error as the code and its other fields under ``details``; a string detail is
+    the message, and the code follows the status.
+    """
+    fallback = "internal_error" if exc.status_code >= 500 else "bad_input"
+    code = _V1_STATUS_CODES.get(exc.status_code, fallback)
+    detail = exc.detail
+    if isinstance(detail, dict):
+        details = dict(detail)
+        error = details.pop("error", None)
+        if isinstance(error, str) and error:
+            code = error
+        message = details.pop("message", None) or details.get("reason") or details.get("detail")
+        body: dict[str, Any] = {"code": code, "message": str(message or code)}
+        if details:
+            body["details"] = details
+        return {"error": body}
+    return {"error": {"code": code, "message": str(detail)}}
+
+
 @app.exception_handler(HTTPException)
 async def _http_error_handler(request: Request, exc: HTTPException) -> Response:
     if request.url.path.startswith("/api/v1/"):
         return JSONResponse(
             status_code=exc.status_code,
-            content={
-                "error": {
-                    "code": "forbidden" if exc.status_code == 403 else "bad_input",
-                    "message": str(exc.detail),
-                }
-            },
+            content=_v1_http_error(exc),
             headers=exc.headers,
         )
     from fastapi.exception_handlers import http_exception_handler
@@ -575,6 +608,8 @@ def health() -> dict[str, str]:
     return {"status": "healthy"}
 
 
+# The platform metadata routes below are declared at their old unversioned
+# paths; move_to_v1 serves them under /api/v1 only (phlo_api.legacy_routes).
 @app.get("/api/config")
 def get_config() -> dict[str, Any]:
     """Get the parsed phlo.yaml configuration."""
@@ -807,10 +842,9 @@ def get_contract(table_name: str) -> dict[str, Any]:
     return contract
 
 
-# Every unversioned route family is also served under /api/v1 (ADR 0100); the
-# unversioned paths stay until their removal release with deprecation headers.
-install_v1_aliases(app)
-install_deprecation_headers(app)
+# Every unversioned route family is served under /api/v1 only (ADR 0100); the
+# unversioned paths were removed in 0.20.0.
+move_to_v1(app)
 
 # Register the selected authentication and authorization providers before the
 # manifest is installed and regulated validation resolves their exact names.

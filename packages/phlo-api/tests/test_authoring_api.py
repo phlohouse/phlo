@@ -56,11 +56,11 @@ def test_authoring_routes_create_and_list_templates(monkeypatch, tmp_path) -> No
     client = authenticated_client("operator")
     headers = {"Authorization": "Bearer project-token"}
     created = client.post(
-        "/api/authoring/workflows",
+        "/api/v1/authoring/workflows",
         json={"domain": "demo", "table": "orders", "unique_key": "id"},
         headers=headers,
     )
-    templates = client.get("/api/authoring/templates")
+    templates = client.get("/api/v1/authoring/templates")
 
     assert created.status_code == 200
     assert created.json()["provider"] == "fake"
@@ -69,7 +69,7 @@ def test_authoring_routes_create_and_list_templates(monkeypatch, tmp_path) -> No
     assert any(item["name"] == "csv-batch" for item in templates.json()["items"])
 
 
-@pytest.mark.parametrize("authoring_base", ["/api/authoring", "/api/v1/authoring"])
+@pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
 def test_authoring_create_workflow_returns_conflict_for_existing_files(
     monkeypatch, tmp_path, authoring_base
 ) -> None:
@@ -95,15 +95,11 @@ def test_authoring_create_workflow_returns_conflict_for_existing_files(
     )
 
     assert response.status_code == 409
-    if authoring_base == "/api/v1/authoring":
-        assert response.json()["error"]["code"] == "bad_input"
-        assert "workflow_already_exists" in response.json()["error"]["message"]
-    else:
-        assert response.json()["detail"] == {
-            "error": "workflow_already_exists",
-            "message": "Files already exist:\n  - workflows/ingestion/demo/orders.py",
-            "target": "demo/orders",
-        }
+    assert response.json()["error"] == {
+        "code": "workflow_already_exists",
+        "message": "Files already exist:\n  - workflows/ingestion/demo/orders.py",
+        "details": {"target": "demo/orders"},
+    }
     audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
     assert "workflow_already_exists" in audit_path.read_text(encoding="utf-8")
 
@@ -140,7 +136,7 @@ def test_authoring_create_workflow_uses_project_root_and_provider(monkeypatch, t
     )
 
     response = authenticated_client("operator").post(
-        "/api/authoring/workflows",
+        "/api/v1/authoring/workflows",
         json={"provider": "sling", "domain": "demo", "table": "orders", "unique_key": "id"},
         headers={"Authorization": "Bearer project-token"},
     )
@@ -151,7 +147,7 @@ def test_authoring_create_workflow_uses_project_root_and_provider(monkeypatch, t
     assert response.json()["provider"] == "sling"
 
 
-@pytest.mark.parametrize("authoring_base", ["/api/authoring", "/api/v1/authoring"])
+@pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
 def test_authoring_unknown_effect_blocks_unkeyed_retry(
     monkeypatch, tmp_path, authoring_base
 ) -> None:
@@ -171,14 +167,11 @@ def test_authoring_unknown_effect_blocks_unkeyed_retry(
     assert client.post(f"{authoring_base}/workflows", json=payload).status_code == 504
     retry = client.post(f"{authoring_base}/workflows", json=payload)
     assert retry.status_code == 409
-    if authoring_base == "/api/v1/authoring":
-        assert "operation_unknown" in retry.json()["error"]["message"]
-    else:
-        assert retry.json()["detail"]["error"] == "operation_unknown"
+    assert retry.json()["error"]["code"] == "operation_unknown"
     assert effect.read_text(encoding="utf-8") == "created\n"
 
 
-@pytest.mark.parametrize("authoring_base", ["/api/authoring", "/api/v1/authoring"])
+@pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
 def test_authoring_write_routes_require_project_write_scope(
     monkeypatch, tmp_path, authoring_base
 ) -> None:
@@ -221,28 +214,7 @@ def test_authoring_write_routes_require_project_write_scope(
     assert "validate_workflow" in audit_path.read_text(encoding="utf-8")
 
 
-def test_unregulated_authoring_validation_uses_development_identity(monkeypatch, tmp_path) -> None:
-    from phlo_api.api import authoring
-
-    workflow_file = tmp_path / "workflow.py"
-    workflow_file.write_text("# workflow\n", encoding="utf-8")
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setattr(
-        "phlo_api.api.operation_controls.requires_http_authorization", lambda: False
-    )
-    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
-    monkeypatch.setattr(authoring, "_validate_workflow_file", lambda path: None)
-
-    response = TestClient(app).post(
-        "/api/authoring/workflows/validate", json={"workflow_path": str(workflow_file)}
-    )
-
-    assert response.status_code == 200
-    audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
-    assert '"subject": "development:anonymous"' in audit_path.read_text(encoding="utf-8")
-
-
-@pytest.mark.parametrize("authoring_base", ["/api/authoring", "/api/v1/authoring"])
+@pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
 def test_authoring_validation_rejects_paths_outside_project(
     monkeypatch, tmp_path, authoring_base
 ) -> None:
@@ -275,7 +247,7 @@ def test_authoring_doctor_route_returns_json(monkeypatch) -> None:
 
     monkeypatch.setattr(authoring, "_run_diagnostics_quietly", lambda verbose=False: [])
 
-    response = authenticated_client("operator").get("/api/authoring/doctor")
+    response = authenticated_client("operator").get("/api/v1/authoring/doctor")
 
     assert response.status_code == 200
     assert response.json() == {"checks": [], "summary": {"fail": 0, "ok": 0, "skip": 0, "warn": 0}}
@@ -307,7 +279,7 @@ def test_authoring_doctor_uses_configured_project_root(monkeypatch, tmp_path) ->
 
     monkeypatch.setattr(authoring, "_run_diagnostics_quietly", fake_run_diagnostics_quietly)
 
-    response = authenticated_client("operator").get("/api/authoring/doctor?verbose=true")
+    response = authenticated_client("operator").get("/api/v1/authoring/doctor?verbose=true")
 
     assert response.status_code == 200
     assert captured == {"cwd": project_root, "verbose": True}

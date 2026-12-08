@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
-from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -337,22 +335,9 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
     }
     legacy = {(method, path) for method, path in documented if not path.startswith("/api/v1/")}
 
-    text = (root / "docs/architecture/unified-api-phase-0.md").read_text(encoding="utf-8")
-    family_table = text.split("| Mounted path family", 1)[1].split(
-        "Within `/api/observatory/*`", 1
-    )[0]
-    families = [
-        (pattern, int(count))
-        for pattern, count in re.findall(r"`(/[^`]+)` \((\d+)\)", family_table)
-    ]
-    for pattern, count in families:
-        assert sum(fnmatchcase(path, pattern) for _, path in legacy) == count, pattern
-    assert all(
-        sum(fnmatchcase(path, pattern) for pattern, _ in families) == 1 for _, path in legacy
-    )
-
-    # ADR 0053 decision 3: every /api/observatory route was removed in 0.20.0.
-    assert not any(path.startswith("/api/observatory") for _, path in legacy)
+    # Every unversioned family and /api/observatory were removed in 0.20.0;
+    # only the public liveness check lives outside /api/v1.
+    assert legacy == {("GET", "/health")}
 
 
 def test_observatory_client_response_schemas_are_documented() -> None:
