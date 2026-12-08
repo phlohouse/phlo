@@ -15,6 +15,7 @@ PgwebServicePlugin = service_plugin_class(
     "PgwebServicePlugin",
     name="pgweb",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Web-based PostgreSQL database browser",
     author="Phlo Team",
     tags=["admin", "postgres", "ui"],

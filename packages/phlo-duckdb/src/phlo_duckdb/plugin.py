@@ -26,6 +26,7 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="duckdb",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="DuckDB query engine running in-process on the table store",
             support=DUCKDB_QUERY_ENGINE_SUPPORT,
         )

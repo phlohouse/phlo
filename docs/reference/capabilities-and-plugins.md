@@ -88,7 +88,7 @@ from phlo.capabilities import AssetSpec
 from phlo.plugins import AssetProviderPlugin, PluginMetadata
 
 class WidgetAssets(AssetProviderPlugin):
-    metadata = PluginMetadata(name="widget", version="1.0.0")
+    metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_assets(self):
         return [AssetSpec(
@@ -110,7 +110,7 @@ from phlo.capabilities import ObjectStoreSpec, ResourceSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
 class WidgetResources(ResourceProviderPlugin):
-    metadata = PluginMetadata(name="widget", version="1.0.0")
+    metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_resources(self):
         return [ResourceSpec(name="widget_client", resource=WidgetClient())]
@@ -136,7 +136,7 @@ def report(event):
     print(event.event_type)
 
 class WidgetHooks(HookPlugin):
-    metadata = PluginMetadata(name="widget", version="1.0.0")
+    metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_hooks(self):
         return [HookRegistration(

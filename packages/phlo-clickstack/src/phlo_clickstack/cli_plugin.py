@@ -18,6 +18,7 @@ ClickStackCliPlugin = cli_command_plugin_class(
     "ClickStackCliPlugin",
     name="clickstack",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="CLI commands for ClickStack query access",
     commands=[clickstack_group],
 )

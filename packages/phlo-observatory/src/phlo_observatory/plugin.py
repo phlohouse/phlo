@@ -18,6 +18,7 @@ ObservatoryServicePlugin = service_plugin_class(
     "ObservatoryServicePlugin",
     name="observatory",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Phlo Observatory UI",
     author="Phlo Team",
     tags=["ui", "observability"],

@@ -24,6 +24,21 @@ def test_nightly_leaves_artifact_qualification_to_the_release_build() -> None:
     assert {"cron": "30 2 * * *"} in (rehearsal.get("on") or rehearsal[True])["schedule"]
 
 
+def test_only_nightly_and_manual_rehearsals_qualify_at_production_scope() -> None:
+    rehearsal = yaml.safe_load(
+        (WORKFLOW_ROOT / "release-rehearsal.yml").read_text(encoding="utf-8")
+    )
+    qualification = rehearsal["jobs"]["build"]["with"]["qualification"]
+    # PRs keep what the manifest requires, so per-PR CI stays short.
+    assert qualification == ("${{ github.event_name == 'pull_request' && 'auto' || 'production' }}")
+    build = yaml.safe_load((WORKFLOW_ROOT / "release-build.yml").read_text(encoding="utf-8"))
+    inputs = (build.get("on") or build[True])["workflow_call"]["inputs"]
+    assert inputs["qualification"]["default"] == "auto"
+    smoke = build["jobs"]["smoke"]["steps"]
+    golden = next(step for step in smoke if "release_golden_path.py" in str(step.get("run")))
+    assert '--qualification "$QUALIFICATION"' in golden["run"]
+
+
 def test_windows_portability_runs_release_contracts_in_an_isolated_environment() -> None:
     workflow = yaml.safe_load(
         (WORKFLOW_ROOT / "windows-compose-portability.yml").read_text(encoding="utf-8")
@@ -174,7 +189,13 @@ def test_release_smoke_runs_every_golden_path_part_and_merges_their_evidence() -
     workflow = yaml.safe_load((WORKFLOW_ROOT / "release-build.yml").read_text(encoding="utf-8"))
     smoke = workflow["jobs"]["smoke"]
     parts = smoke["strategy"]["matrix"]["part"]
-    assert parts == ["core", "observatory-fresh", "observatory-upgrade", "lakehouse-upgrade"]
+    assert parts == [
+        "core",
+        "observatory-fresh",
+        "observatory-upgrade",
+        "lakehouse-upgrade",
+        "lakehouse-upgrade-skip",
+    ]
     acceptance = next(
         step for step in smoke["steps"] if "scripts/release_golden_path.py" in step.get("run", "")
     )
@@ -186,10 +207,14 @@ def test_release_smoke_runs_every_golden_path_part_and_merges_their_evidence() -
         "candidate/bom.json",
         "--previous-candidate-bom",
         "previous/bom.json",
+        "--skip-release-candidate-bom",
+        "skip-release/bom.json",
         "--part",
         "$PART",
         "--upgrade-scope",
         "$UPGRADE_SCOPE",
+        "--qualification",
+        "$QUALIFICATION",
         "--evidence-output",
         "$RUNNER_TEMP/evidence-$PART.json",
     ]

@@ -66,3 +66,33 @@ def test_repack_sets_a_local_version_and_pins_first_party_images(tmp_path) -> No
         expected = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
         assert digest == f"sha256={expected}" and int(size) == len(data)
     assert not any(name.startswith("phlo_api-0.19.0.dist-info/") for name in files)
+
+
+def test_an_unpinned_older_scaffold_stays_on_its_own_release() -> None:
+    """Verify bare phlo packages are constrained to the release being upgraded from."""
+    text = (
+        "dependencies = [\n"
+        '    "phlo",\n'
+        '    "phlo-dlt",\n'
+        '    "phlo-pandera>=0.1",\n'
+        '    "requests",\n'
+        "]\n"
+    )
+    scaffold, constraints = acceptance.release_constraints(
+        text, {"phlo": "0.18.0", "phlo-dlt": "0.17.0", "phlo-pandera": "0.16.1"}
+    )
+    assert scaffold == text.replace('"phlo",', '"phlo[defaults]",')
+    assert constraints == ["phlo==0.18.0", "phlo-dlt==0.17.0"]
+
+
+def test_constraints_join_an_existing_uv_table() -> None:
+    """Verify a scaffold with its own [tool.uv] table still gets the release constraints."""
+    text = '[project]\nname = "x"\n\n[tool.uv]\npackage = false\n'
+    merged = acceptance.with_constraints(text, ["phlo==0.18.0"])
+    assert merged == (
+        '[project]\nname = "x"\n\n[tool.uv]\n'
+        'constraint-dependencies = ["phlo==0.18.0"]\npackage = false\n'
+    )
+    assert acceptance.with_constraints('[project]\nname = "x"\n', ["phlo==0.18.0"]).endswith(
+        '\n\n[tool.uv]\nconstraint-dependencies = ["phlo==0.18.0"]\n'
+    )

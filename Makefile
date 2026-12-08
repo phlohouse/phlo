@@ -14,6 +14,7 @@ CHECK_CMD := scripts/run-parallel \
 	"ADR index" "python3 scripts/check_adr_index.py" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
 	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
+	"compatibility surface" "uv run --locked python scripts/check_compatibility_surface.py" \
 	"py lint" "uv run --locked ruff check ." \
 	"py complexity" "uv run --locked ruff check --config pyproject.toml --select C901 ." \
 	"py imports" "uv run --locked python scripts/check_imports.py" \
@@ -175,6 +176,7 @@ docs-reference-generate:
 
 docs-reference-check:
 	uv run --locked python scripts/generate_reference_docs.py --check
+	uv run --locked python scripts/check_compatibility_surface.py
 
 # The ADR table is rendered into the index for the site only, then restored.
 docs-generate:

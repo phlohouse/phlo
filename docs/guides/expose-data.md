@@ -44,7 +44,7 @@ phlo services init
 phlo services start --service phlo-api
 ```
 
-The service listens on host port `4000` by default. Its routes include `/api/config`, `/api/services`, `/api/observability/health`, and `/api/observatory/table-preview/{table_id}`.
+The service listens on host port `4000` by default. Its routes live under `/api/v1`, for example `/api/v1/config`, `/api/v1/service-definitions` and `/api/v1/observability/health`. The [HTTP API reference](../reference/http-api.md) lists them all.
 
 ## 3. Inspect a table through phlo-api
 
@@ -100,7 +100,7 @@ The ports command prints the actual host mappings from the generated Compose pro
 ## Verify
 
 ```bash
-curl -fsS http://localhost:4000/api/observability/health
+curl -fsS http://localhost:4000/api/v1/observability/health
 ```
 
 A healthy API returns a JSON health response with HTTP status `200`. If the route is unavailable, check that `phlo-api` is enabled, regenerated, and running.

@@ -1136,6 +1136,11 @@ def test_configure_non_dev_compose_uses_docker_ephemeral_ports(tmp_path: Path, m
     )
     configured_tokens = json.loads(token_config.split("=", 1)[1])
     assert configured_tokens == {}
+    # The operator runs regulated, so the stack is given a signing key for its audit trail.
+    audit_key = next(
+        line for line in env_local.splitlines() if line.startswith("PHLO_AUDIT_HMAC_KEY=")
+    )
+    assert len(audit_key.split("=", 1)[1]) == 64
 
 
 # ---------------------------------------------------------------------------
@@ -1707,20 +1712,70 @@ def test_production_preflight_reads_report_from_cli_envelope(tmp_path, monkeypat
         "errors": [],
         "data": report,
     }
-    monkeypatch.setattr(
-        release_golden_path.subprocess,
-        "run",
-        lambda *_args, **_kwargs: SimpleNamespace(
-            returncode=0, stdout=json.dumps(envelope), stderr=""
-        ),
-    )
+    calls: list[list[str]] = []
+
+    def fake_run(argv, **_kwargs):
+        calls.append(list(argv))
+        return SimpleNamespace(returncode=0, stdout=json.dumps(envelope), stderr="")
+
+    monkeypatch.setattr(release_golden_path.subprocess, "run", fake_run)
+    monkeypatch.setattr(release_golden_path, "preflight_environment", lambda config: {})
+    report["stage"] = "runtime_attestation"
     assert release_golden_path.production_preflight(_config(tmp_path)) == {
         "environment": "production",
+        "stage": "runtime_attestation",
         "checks": [{"id": "storage", "state": "pass"}],
     }
+    # Qualification needs live evidence from the running stack, not only the static stage.
+    assert calls[-1][-4:] == ["preflight", "--production", "--live", "--json"]
     envelope["status"] = "error"
     with pytest.raises(release_golden_path.CandidateError, match="production preflight failed"):
         release_golden_path.production_preflight(_config(tmp_path))
+
+
+@pytest.mark.parametrize("host_layer", [True, False])
+def test_preflight_environment_allows_only_the_generated_host_layer(
+    tmp_path, monkeypatch, host_layer: bool
+):
+    config = _config(tmp_path)
+    overrides = config.project_dir / ".phlo" / "overrides"
+    overrides.mkdir(parents=True)
+    if host_layer:
+        (overrides / "compose.host.yaml").write_text("services: {}\n", encoding="utf-8")
+    monkeypatch.setattr(
+        release_golden_path, "ops_environment", lambda config, authorized: {"A": "1"}
+    )
+    environment = release_golden_path.preflight_environment(config)
+    assert environment.get("PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS") == (
+        "true" if host_layer else None
+    )
+
+
+@pytest.mark.parametrize(
+    ("requested", "expected"), [("auto", "artifact"), ("production", "production")]
+)
+def test_production_qualification_runs_the_preflight_for_an_alpha_candidate(
+    tmp_path, monkeypatch, requested: str, expected: str
+):
+    monkeypatch.setattr(release_golden_path.bom_module, "load_bom", lambda path: {})
+    monkeypatch.setattr(
+        release_golden_path.bom_module, "qualification_profile", lambda bom: "artifact"
+    )
+    journey = release_golden_path._CandidateJourney(
+        _config(tmp_path), {}, tmp_path / "bom.json", qualification=requested
+    )
+    assert journey.qualification() == expected
+    ids = [step[0] for step in journey.steps()]
+    assert ("production_preflight" in ids) is (expected == "production")
+    assert "negative_security" in ids
+
+
+def test_qualification_flag_defaults_to_the_manifest():
+    args = release_golden_path.parse_args([])
+    assert args.qualification == "auto"
+    assert release_golden_path.parse_args(["--qualification", "production"]).qualification == (
+        "production"
+    )
 
 
 def test_observatory_acceptance_is_required_in_both_qualification_profiles():

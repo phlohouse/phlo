@@ -841,7 +841,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `select_patterns` | option | `--select` | `text` | false | `["mrt_*"]` | multiple |
 | `source_key` | option | `--source` | `text` | false | `none` | none |
 | `physical_schema` | option | `--physical-schema` | `text` | false | `marts` | none |
-| `physical_schema` | option | `--iceberg-schema` | `text` | false | `Sentinel.UNSET` | none |
+| `iceberg_schema` | option | `--iceberg-schema` | `text` | false | `Sentinel.UNSET` | none |
 | `logical_refs` | option | `--logical-refs` `--physical-tables` | `boolean` | false | `true` | flag |
 | `group` | option | `--group` | `text` | false | `publishing` | none |
 | `asset_name` | option | `--asset-name` | `text` | false | `none` | none |
@@ -2603,6 +2603,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `to_version` | option | `--to` | `text` | false | `Sentinel.UNSET` | none |
+| `allow_untested_path` | option | `--allow-untested-path` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo upgrade rollback`

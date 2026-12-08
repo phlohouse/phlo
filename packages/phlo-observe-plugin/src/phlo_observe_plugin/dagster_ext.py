@@ -134,6 +134,7 @@ class ObserveDagsterExtension(OrchestratorExtensionPlugin):
         return PluginMetadata(
             name="observe",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="phlo-observe run-boundary sensors for Dagster",
         )
 

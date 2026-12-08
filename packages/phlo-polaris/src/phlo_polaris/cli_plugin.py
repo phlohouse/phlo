@@ -10,6 +10,7 @@ PolarisCliPlugin = cli_command_plugin_class(
     "PolarisCliPlugin",
     name="polaris",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Polaris catalog administration and migration commands",
     commands=[polaris_group],
 )

@@ -16,6 +16,7 @@ class SourceToReportAssets(AssetProviderPlugin):
         return PluginMetadata(
             name="source-to-report",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Reference lakehouse: the air quality and channel report assets",
         )
 

@@ -36,6 +36,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from phlo_api.legacy_routes import install_deprecation_headers, install_v1_aliases
 from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.application.discovery import discover_capabilities
 from phlo.config.process import get_process_settings
@@ -206,11 +207,7 @@ def _register_observatory_routers() -> None:
             module = importlib.import_module(module_name)
             router = getattr(module, "router", None)
             if router:
-                if prefix == _LEGACY_OBSERVATORY_PREFIX:
-                    # ADR 0053 decision 3 removes these routes before 1.0;
-                    # the HTTP API reference lists each /api/v1 replacement.
-                    app.include_router(router, prefix=prefix, deprecated=True)
-                elif prefix is not None:
+                if prefix is not None:
                     app.include_router(router, prefix=prefix)
                 else:
                     app.include_router(router)
@@ -812,6 +809,11 @@ def get_contract(table_name: str) -> dict[str, Any]:
     logger.info("api_contract_get_succeeded", table_name=table_name)
     return contract
 
+
+# Every unversioned route family is also served under /api/v1 (ADR 0100); the
+# unversioned paths stay until their removal release with deprecation headers.
+install_v1_aliases(app)
+install_deprecation_headers(app)
 
 # Register the selected authentication and authorization providers before the
 # manifest is installed and regulated validation resolves their exact names.

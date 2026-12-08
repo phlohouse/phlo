@@ -85,6 +85,7 @@ class NullCheckPlugin(QualityCheckPlugin[Any]):
         return PluginMetadata(
             name="null_check",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Null checks for column completeness",
             author="Phlo Team",
             tags=["quality", "nulls"],

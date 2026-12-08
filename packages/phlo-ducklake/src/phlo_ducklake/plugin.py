@@ -40,6 +40,7 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="ducklake",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="DuckLake table store and catalogue: Parquet on local disk",
             support=DUCKLAKE_SUPPORT,
         )

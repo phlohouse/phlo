@@ -294,7 +294,51 @@ def _built(running: dict[str, tuple[str, str]], built: dict[str, str]) -> dict[s
     return {service: image for service, (name, image) in running.items() if name in built}
 
 
-def create_previous_project(project: Path, previous_version: str, env: dict[str, str]) -> None:
+def release_constraints(text: str, pins: dict[str, str]) -> tuple[str, list[str]]:
+    """Return the scaffold with service plugins added, and constraints for its release.
+
+    Older releases scaffold bare names such as ``"phlo-dlt"``. Their users locked
+    the release they installed and kept the names unpinned (``phlo upgrade``
+    refuses a pinned phlo), so the constraints only shape the first lock.
+    """
+    lines = []
+    constraints = []
+    for line in text.splitlines(keepends=True):
+        match = re.fullmatch(r'(\s*)"([A-Za-z0-9_.-]+)(\[[^\]]*\])?",(\s*)', line)
+        if match is not None:
+            indent, name, extras, rest = match.groups()
+            if name == "phlo" and not extras:
+                line = f'{indent}"phlo[defaults]",{rest}'
+            if name in pins:
+                constraints.append(f"{name}=={pins[name]}")
+        lines.append(line)
+    return "".join(lines), constraints
+
+
+def with_constraints(text: str, constraints: list[str]) -> str:
+    """Add ``constraint-dependencies`` to the scaffold's ``[tool.uv]`` table."""
+    if not constraints:
+        return text
+    if "constraint-dependencies" in text:
+        raise golden.CandidateError("the previous scaffold already sets uv constraints")
+    line = f"constraint-dependencies = [{', '.join(json.dumps(c) for c in constraints)}]\n"
+    if re.search(r"^\[tool\.uv\]\s*$", text, flags=re.MULTILINE):
+        return re.sub(
+            r"^\[tool\.uv\]\s*$\n?",
+            lambda m: f"[tool.uv]\n{line}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    return f"{text.rstrip()}\n\n[tool.uv]\n{line}"
+
+
+def create_previous_project(
+    project: Path,
+    previous_version: str,
+    env: dict[str, str],
+    pins: dict[str, str] | None = None,
+) -> None:
     """Create and start a lakehouse with the previous release, as its users did."""
     tools = project.parent / "previous-cli"
     _run(["uv", "venv", "-q", "--python", "3.12", str(tools)], project.parent, env)
@@ -325,11 +369,12 @@ def create_previous_project(project: Path, previous_version: str, env: dict[str,
     golden.remove_tree(tools)
     pyproject = project / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
-    # Some releases scaffold plain "phlo"; their users add the service plugins.
-    if '"phlo[defaults]' not in text:
-        text = text.replace('    "phlo",\n', '    "phlo[defaults]",\n', 1)
-        pyproject.write_text(text, encoding="utf-8")
+    # Some releases scaffold plain, unpinned "phlo"; their users add the
+    # service plugins and lock the release they installed.
+    text, constraints = release_constraints(text, {"phlo": previous_version, **(pins or {})})
+    pyproject.write_text(with_constraints(text, constraints), encoding="utf-8")
     _run(["uv", "lock", "-q"], project, env)
+    pyproject.write_text(text, encoding="utf-8")
     _run(["uv", "sync", "-q", "--frozen"], project, env)
     if _installed(project, env) != previous_version:
         raise golden.CandidateError("the previous project did not install the previous release")
@@ -352,6 +397,10 @@ def run_lakehouse_upgrade(
         for artifact in golden.bom_artifacts(previous, bom_module.KIND_WHEEL)
         if artifact["name"] == "phlo"
     )
+    previous_pins = {
+        str(artifact["name"]): str(artifact["version"])
+        for artifact in golden.bom_artifacts(previous, bom_module.KIND_WHEEL)
+    }
     temporary = Path(tempfile.mkdtemp(prefix="phlo-upgrade-acceptance-"))
     project = temporary / f"{config.project_name}-upgrade"
     links = temporary / "candidate-links"
@@ -373,7 +422,10 @@ def run_lakehouse_upgrade(
     }
     succeeded = False
     try:
-        timed("previous_start", lambda: create_previous_project(project, previous_version, _env()))
+        timed(
+            "previous_start",
+            lambda: create_previous_project(project, previous_version, _env(), previous_pins),
+        )
         _materialize(project, env, FIRST_PARTITION)
         before = _expect_rows(project, env, ROWS_PER_PARTITION, "before the upgrade")
         previous_images = _built(_containers(project), built)

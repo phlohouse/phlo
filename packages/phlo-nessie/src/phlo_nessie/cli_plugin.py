@@ -18,6 +18,7 @@ NessieCliPlugin = cli_command_plugin_class(
     "NessieCliPlugin",
     name="nessie",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Nessie catalog and branch management commands",
     commands=[catalog, branch],
 )
