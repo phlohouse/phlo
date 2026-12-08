@@ -136,6 +136,8 @@ _AUTH_JWT_ISSUER_ENV = "PHLO_AUTH_JWT_ISSUER"
 _AUTH_JWT_AUDIENCE_ENV = "PHLO_AUTH_JWT_AUDIENCE"
 _AUTH_JWT_JWKS_URL_ENV = "PHLO_AUTH_JWT_JWKS_URL"
 _AUTH_PROXY_PREFIX = "PHLO_AUTH_PROXY_"
+# The Compose volume TLS certificates are installed into (phlo.plugins.compose.tls).
+_TLS_VOLUME = "phlo-tls"
 _AUTH_STATIC_PREFIX = "PHLO_AUTH_STATIC_"
 
 # Compliance HMAC key environment keys (phlo.compliance).
@@ -464,27 +466,37 @@ def _truthy(value: str) -> bool:
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
-def _compose_default(value: object) -> str:
-    """Return the value Compose resolves for ``${VAR:-default}`` with VAR unset."""
+def _compose_value(value: object, env: Mapping[str, str]) -> str:
+    """Return what Compose resolves for ``${VAR}``, ``${VAR:-default}`` or ``${VAR-default}``.
+
+    The project's effective environment is what Compose interpolates from, so a
+    variable set there wins over the default.
+    """
     text = "" if value is None else str(value)
-    if text.startswith("${") and text.endswith("}"):
-        inner = text[2:-1]
-        for separator in (":-", "-"):
-            if separator in inner:
-                return inner.split(separator, 1)[1]
-        return ""
-    return text
+    if not (text.startswith("${") and text.endswith("}")):
+        return text
+    inner = text[2:-1]
+    if ":-" in inner:
+        name, default = inner.split(":-", 1)
+        return env.get(name) or default
+    if "-" in inner:
+        name, default = inner.split("-", 1)
+        return env.get(name, default)
+    return env.get(inner, "")
 
 
-def _service_environment(config: Mapping[str, Any]) -> dict[str, str]:
+def _service_environment(
+    config: Mapping[str, Any], env: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    env = env or {}
     environment = config.get("environment") or {}
     if isinstance(environment, Mapping):
-        return {str(key): _compose_default(value) for key, value in environment.items()}
+        return {str(key): _compose_value(value, env) for key, value in environment.items()}
     values: dict[str, str] = {}
     if isinstance(environment, list):
         for item in environment:
             key, _, value = str(item).partition("=")
-            values[key] = _compose_default(value)
+            values[key] = _compose_value(value, env)
     return values
 
 
@@ -512,7 +524,8 @@ def _http_api_services(context: _CheckContext) -> dict[str, dict[str, str]]:
     return {
         name: environment
         for name, config in _compose_services(context).items()
-        if _AUTHORIZATION_MODE_ENV in (environment := _service_environment(config))
+        if _AUTHORIZATION_MODE_ENV
+        in (environment := _service_environment(config, context["effective_env"]))
     }
 
 
@@ -806,8 +819,18 @@ def _check_internal_tls_certificates(
         return _failed(f"the stack CA cannot be read from {certs_dir.name}/ca.crt: {exc}")
     if ca.not_valid_after_utc <= now:
         return _failed("the stack CA has expired")
-    selected = set(_compose_services(context))
+    services = _compose_services(context)
+    selected = set(services)
     checked: list[str] = []
+    # A service that serves TLS mounts its own certificate directory from the
+    # TLS volume (the client directory is shared, so it never matches a name).
+    missing = sorted(
+        name
+        for name, config in services.items()
+        if _mounts_own_certificate(name, config) and not (certs_dir / name / "server.crt").is_file()
+    )
+    if missing:
+        return _failed(f"certificates are missing under .phlo/certs for: {', '.join(missing)}")
     for leaf_path in sorted(certs_dir.glob("*/server.crt")):
         service = leaf_path.parent.name
         if selected and service not in selected:
@@ -838,6 +861,20 @@ def _check_internal_tls_certificates(
         source=source,
         details={"services": checked, "edge": edge_services},
     )
+
+
+def _mounts_own_certificate(name: str, config: Mapping[str, Any]) -> bool:
+    """True when a Compose service mounts the TLS volume's directory named after it."""
+    volumes = config.get("volumes")
+    if not isinstance(volumes, list):
+        return False
+    for volume in volumes:
+        if not isinstance(volume, Mapping) or volume.get("source") != _TLS_VOLUME:
+            continue
+        options = volume.get("volume")
+        if isinstance(options, Mapping) and options.get("subpath") == name:
+            return True
+    return False
 
 
 def _check_oidc_issuer_audience_jwks(context: _CheckContext) -> ProductionReadinessCheck:

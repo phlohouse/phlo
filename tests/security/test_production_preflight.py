@@ -465,6 +465,18 @@ def test_no_auth_recorded_on_the_api_service_turns_sign_in_off(monkeypatch, tmp_
         assert "phlo-api" in checks[check_id].message
 
 
+def test_a_set_variable_wins_over_the_compose_default(monkeypatch, tmp_path: Path) -> None:
+    """Compose interpolates the project's environment, so its value decides, not the default."""
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    compose = _COMPOSE + "      PHLO_AUTH_DEV_MODE: ${PHLO_AUTH_DEV_MODE:-true}\n"
+    checks = _auth_checks(tmp_path, "PHLO_AUTH_DEV_MODE=false\n", compose=compose)
+    # Sign-in stays on and is checked: no provider is configured here.
+    assert checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is (
+        ProductionReadinessState.FAILED
+    )
+
+
 def test_sign_in_checks_do_not_apply_without_an_http_api_service(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -881,6 +893,33 @@ def test_internal_tls_without_certificates_fails(no_ambient_hardening, tmp_path:
     tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
     assert tls.state is ProductionReadinessState.FAILED
     assert "ca.crt" in tls.message
+
+
+def test_internal_tls_fails_when_a_serving_service_has_no_certificate(
+    no_ambient_hardening, tmp_path: Path
+) -> None:
+    from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+    root = _fresh_stack(tmp_path, phlo_yaml="name: demo\ntls:\n  enabled: true\n")
+    (root / ".phlo" / "docker-compose.yml").write_text(
+        "# Dev mode: false\nservices:\n"
+        + "".join(
+            f"  {name}:\n    image: x\n    volumes:\n"
+            "      - type: volume\n        source: phlo-tls\n"
+            f"        target: /etc/phlo/tls\n        volume:\n          subpath: {name}\n"
+            for name in ("postgres", "trino")
+        )
+    )
+    ensure_certificates(root / ".phlo" / "certs", ["postgres"])
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.FAILED
+    assert "missing" in tls.message and "trino" in tls.message
+
+    ensure_certificates(root / ".phlo" / "certs", ["postgres", "trino"])
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.PASSED, tls.message
 
 
 def test_internal_tls_with_a_certificate_from_another_ca_fails(
