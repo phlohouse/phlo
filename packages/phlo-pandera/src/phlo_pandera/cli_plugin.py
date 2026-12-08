@@ -19,6 +19,7 @@ PanderaCliPlugin = cli_command_plugin_class(
     "PanderaCliPlugin",
     name="quality",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Quality and schema CLI commands",
     commands=[schema, validate_schema, validate_workflow],
 )

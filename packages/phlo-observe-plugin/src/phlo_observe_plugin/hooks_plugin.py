@@ -154,6 +154,7 @@ class ObserveHookPlugin(HookPlugin):
         return PluginMetadata(
             name="observe",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Canonical phlo-observe event emission for Phlo",
         )
 

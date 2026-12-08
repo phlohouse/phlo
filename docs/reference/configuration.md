@@ -91,6 +91,35 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 | `container_naming_pattern` | `str` | `{project}-{service}-1` | Generated container-name pattern. |
 | `services` | `dict[str, ServiceConfig]` | `{}` | Generated service definitions. |
 | `network` | `NetworkConfig` | `NetworkConfig()` | Generated network settings. |
+| `logging` | `LogRotationConfig \| bool` | `true` | Rotate every service's container logs (`max_size: 10m`, `max_files: 3` by default). `false` leaves the container engine's own logging untouched. |
+| `memory_limits` | `bool` | `true` | Apply the memory limit each service package declares. `false` removes them; `services.<name>.memory` still applies. |
+
+### LogRotationConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `max_size` | `str` | `10m` | Size at which a log file rotates. |
+| `max_files` | `int` | `3` | Log files kept per container. |
+
+With Docker the logs use the `json-file` driver, which `docker logs` and log shippers read. Podman keeps no rotated files, so it caps each container's `k8s-file` log at `max_size`.
+
+```yaml
+infrastructure:
+  logging:
+    max_size: 50m
+    max_files: 5
+services:
+  trino:
+    memory: 6g          # replace the package's limit
+  dagster-code:
+    memory: unlimited   # no limit for this service
+  superset:
+    logging:
+      max_size: 1m
+      max_files: 2
+```
+
+Every bundled service declares a memory limit sized for the default workloads (the [scale envelope](scale-envelope.md) runs inside them). Raise a service's limit when Docker reports it `OOMKilled` (`docker inspect <container> --format '{{.State.OOMKilled}}'`). Run `phlo services init` after changing these settings.
 
 ### ApiConfig
 
@@ -131,6 +160,8 @@ For API authorisation, `services.phlo-api.authorization` takes precedence over `
 | `command` | `str \| list[str] \| None` | `None` | Replace the container command. |
 | `files` | `dict[str, ServiceFileOverride]` | `{}` | Override declared generated files with project-owned sources. |
 | `authorization` | `ApiAuthorizationConfig \| None` | `None` | Service-scoped API authorisation. |
+| `memory` | `str \| None` | `None` | Memory limit such as `4g`, replacing the package default; `unlimited` removes it. |
+| `logging` | `LogRotationConfig \| None` | `None` | Log rotation for this service, replacing `infrastructure.logging`. |
 | `type` | `str \| None` | `None` | Set to `inline` for a custom service. |
 | `image` | `str \| None` | `None` | Image for an inline service. |
 | `build` | `dict[str, Any] \| None` | `None` | Build configuration for an inline service. |

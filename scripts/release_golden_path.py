@@ -2132,6 +2132,9 @@ PART_STEPS: dict[str, frozenset[str]] = {
         {"candidate_bom_verification", "observatory_retained_upgrade"}
     ),
     "lakehouse-upgrade": frozenset({"candidate_bom_verification", "lakehouse_upgrade_rollback"}),
+    "lakehouse-upgrade-skip": frozenset(
+        {"candidate_bom_verification", "lakehouse_upgrade_skip_release"}
+    ),
 }
 PARTS = ("all", "core", *PART_STEPS)
 
@@ -2158,8 +2161,10 @@ class _CandidateJourney:
         observatory_artifacts: Path | None = None,
         part: str = "all",
         upgrade_scope: str = "full",
+        skip_release_bom: Path | None = None,
     ) -> None:
         self.config = config
+        self.skip_release_bom = skip_release_bom
         self.part = part
         self.upgrade_scope = upgrade_scope
         self.bundle = bundle
@@ -2191,6 +2196,16 @@ class _CandidateJourney:
         from release_upgrade_acceptance import run_lakehouse_upgrade
 
         return run_lakehouse_upgrade(self.config, previous_bom=self.previous_bom)
+
+    def lakehouse_upgrade_skip(self) -> _StepOutput:
+        """Upgrade from the release before the previous one (N-2), as the skip policy promises."""
+        from release_upgrade_acceptance import run_lakehouse_upgrade
+
+        if self.skip_release_bom is None:
+            raise CandidateError(
+                "the skip-release upgrade needs the BOM of the release before the previous one"
+            )
+        return run_lakehouse_upgrade(self.config, previous_bom=self.skip_release_bom)
 
     def bind_candidate(self) -> _StepOutput:
         bom = bom_module.load_bom(self.bom_path)
@@ -2317,6 +2332,11 @@ class _CandidateJourney:
                 self.lakehouse_upgrade,
             ),
             (
+                "lakehouse_upgrade_skip_release",
+                "In-place upgrade from the release before the previous one (N-2) and rollback",
+                self.lakehouse_upgrade_skip,
+            ),
+            (
                 "project_scaffold",
                 "Project scaffold from installed artifacts",
                 self.scaffold_project,
@@ -2424,6 +2444,7 @@ def main_candidate(args: argparse.Namespace) -> int:
         observatory_artifacts=evidence_path.parent / f"{evidence_path.stem}-observatory",
         part=getattr(args, "part", "all"),
         upgrade_scope=getattr(args, "upgrade_scope", "full"),
+        skip_release_bom=getattr(args, "skip_release_candidate_bom", None),
     )
     primary_error: Exception | None = None
     cleanup_errors: list[Exception] = []
@@ -2492,6 +2513,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--previous-candidate-bom",
         type=Path,
         help="Exact previous artifact BOM for the required retained-volume Observatory journey.",
+    )
+    parser.add_argument(
+        "--skip-release-candidate-bom",
+        type=Path,
+        help="Exact BOM of the release before the previous one, for the N-2 upgrade journey.",
     )
     parser.add_argument(
         "--part",

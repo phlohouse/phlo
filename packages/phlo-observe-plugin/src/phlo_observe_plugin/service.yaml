@@ -11,6 +11,7 @@ depends_on:
   - phlo-observer-db-setup
 
 compose:
+  mem_limit: 512m
   # The image's own command, explicit so the secret_env wrapper can run it.
   command: ["serve"]
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.

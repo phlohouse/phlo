@@ -294,7 +294,32 @@ def _built(running: dict[str, tuple[str, str]], built: dict[str, str]) -> dict[s
     return {service: image for service, (name, image) in running.items() if name in built}
 
 
-def create_previous_project(project: Path, previous_version: str, env: dict[str, str]) -> None:
+def pin_release_dependencies(text: str, pins: dict[str, str]) -> str:
+    """Pin the unpinned phlo packages a scaffold lists to the release it came from.
+
+    Older releases scaffold bare names such as ``"phlo-dlt"``, which would
+    otherwise resolve to the newest release instead of the one being upgraded.
+    """
+    lines = []
+    for line in text.splitlines(keepends=True):
+        match = re.fullmatch(r'(\s*)"([A-Za-z0-9_.-]+)(\[[^\]]*\])?",(\s*)', line)
+        if match is not None:
+            indent, name, extras, rest = match.groups()
+            if name == "phlo" and not extras:
+                extras = "[defaults]"
+            version = pins.get(name)
+            if version is not None:
+                line = f'{indent}"{name}{extras or ""}=={version}",{rest}'
+        lines.append(line)
+    return "".join(lines)
+
+
+def create_previous_project(
+    project: Path,
+    previous_version: str,
+    env: dict[str, str],
+    pins: dict[str, str] | None = None,
+) -> None:
     """Create and start a lakehouse with the previous release, as its users did."""
     tools = project.parent / "previous-cli"
     _run(["uv", "venv", "-q", "--python", "3.12", str(tools)], project.parent, env)
@@ -325,10 +350,11 @@ def create_previous_project(project: Path, previous_version: str, env: dict[str,
     golden.remove_tree(tools)
     pyproject = project / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
-    # Some releases scaffold plain "phlo"; their users add the service plugins.
-    if '"phlo[defaults]' not in text:
-        text = text.replace('    "phlo",\n', '    "phlo[defaults]",\n', 1)
-        pyproject.write_text(text, encoding="utf-8")
+    # Some releases scaffold plain, unpinned "phlo"; their users add the
+    # service plugins and stay on the release they installed.
+    pinned = pin_release_dependencies(text, {"phlo": previous_version, **(pins or {})})
+    if pinned != text:
+        pyproject.write_text(pinned, encoding="utf-8")
     _run(["uv", "lock", "-q"], project, env)
     _run(["uv", "sync", "-q", "--frozen"], project, env)
     if _installed(project, env) != previous_version:
@@ -352,6 +378,10 @@ def run_lakehouse_upgrade(
         for artifact in golden.bom_artifacts(previous, bom_module.KIND_WHEEL)
         if artifact["name"] == "phlo"
     )
+    previous_pins = {
+        str(artifact["name"]): str(artifact["version"])
+        for artifact in golden.bom_artifacts(previous, bom_module.KIND_WHEEL)
+    }
     temporary = Path(tempfile.mkdtemp(prefix="phlo-upgrade-acceptance-"))
     project = temporary / f"{config.project_name}-upgrade"
     links = temporary / "candidate-links"
@@ -373,7 +403,10 @@ def run_lakehouse_upgrade(
     }
     succeeded = False
     try:
-        timed("previous_start", lambda: create_previous_project(project, previous_version, _env()))
+        timed(
+            "previous_start",
+            lambda: create_previous_project(project, previous_version, _env(), previous_pins),
+        )
         _materialize(project, env, FIRST_PARTITION)
         before = _expect_rows(project, env, ROWS_PER_PARTITION, "before the upgrade")
         previous_images = _built(_containers(project), built)

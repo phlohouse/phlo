@@ -48,6 +48,7 @@ class LineageResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="lineage",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Lineage sink capability provider",
             tags=["lineage"],
         )

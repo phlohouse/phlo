@@ -11,6 +11,7 @@ depends_on:
   - postgres
 
 compose:
+  mem_limit: 256m
   restart: "no"
   entrypoint: /bin/sh
   environment:

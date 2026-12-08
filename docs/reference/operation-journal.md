@@ -1,6 +1,6 @@
 # Operation journal
 
-Guarded maintenance operations (`phlo operations maintenance`, `/api/continuity/plan` and `/api/continuity/apply`) record their execution lifecycle in a durable operation journal.
+Guarded maintenance operations (`phlo operations maintenance`, `/api/v1/continuity/plan` and `/api/v1/continuity/apply`) record their execution lifecycle in a durable operation journal.
 
 ## Lifecycle
 

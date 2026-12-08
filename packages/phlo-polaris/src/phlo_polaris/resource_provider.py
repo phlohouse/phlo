@@ -37,6 +37,7 @@ class PolarisResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="polaris",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Apache Polaris catalog with snapshot-based WAP promotion",
         )
 

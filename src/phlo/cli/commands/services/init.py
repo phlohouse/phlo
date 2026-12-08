@@ -34,7 +34,9 @@ from phlo.cli.commands.services.utils import (
     apply_project_tls,
     apply_sign_in_defaults,
     apply_uv_lock_env_override,
+    container_limits,
     detect_phlo_source_path,
+    dev_platform_read_policies,
     expand_service_dependencies,
     generate_compose_or_fail,
     get_phlo_dir,
@@ -482,6 +484,7 @@ def init_cmd(
     _rewrite_tls_files(service_files, services_to_install, existing_config)
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
+    limits = container_limits(existing_config)
     compose_content = generate_compose_or_fail(
         composer,
         services_to_install,
@@ -493,6 +496,7 @@ def init_cmd(
         env_values={**os.environ, **env_overrides, **existing_env_local},
         deployment_profile="production" if production else "development",
         publish_all_interfaces=publish_all_interfaces,
+        container_limits=limits,
     )
 
     portable_content = None
@@ -503,6 +507,7 @@ def init_cmd(
             user_overrides=user_overrides,
             env_values={**os.environ, **env_overrides, **existing_env_local},
             publish_all_interfaces=publish_all_interfaces,
+            container_limits=limits,
         )
     compose_file = phlo_dir / "docker-compose.yml"
     write_compose_layers(
@@ -1023,25 +1028,29 @@ def _configure_observatory_dev(
             raise click.ClickException(
                 "Review custom UI/API port overrides before development onboarding."
             )
-    policies = [
-        {
-            "policy_id": "observatory-dev-discovery",
-            "effect": "allow",
-            "principal": {"roles": ["admin"]},
-            "action": "platform_metadata.read",
-            "resource": {"type": "platform_metadata", "id_pattern": "*"},
-        }
-    ] + [
-        {
-            "policy_id": f"observatory-dev-read-{environment}-{index}",
-            "effect": "allow",
-            "principal": {"roles": ["admin"]},
-            "action": "*.read",
-            "resource": {"type": "*", "id_pattern": pattern},
-        }
-        for environment in config["environments"]
-        for index, pattern in enumerate((f"env={environment}", f"env={environment}|*"))
-    ]
+    policies = (
+        [
+            {
+                "policy_id": "observatory-dev-discovery",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "platform_metadata.read",
+                "resource": {"type": "platform_metadata", "id_pattern": "*"},
+            }
+        ]
+        + [
+            {
+                "policy_id": f"observatory-dev-read-{environment}-{index}",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "*.read",
+                "resource": {"type": "*", "id_pattern": pattern},
+            }
+            for environment in config["environments"]
+            for index, pattern in enumerate((f"env={environment}", f"env={environment}|*"))
+        ]
+        + dev_platform_read_policies()
+    )
     files = {
         config_file: _render_project_config(config_file, original, config),
         authorization / "roles.yaml": yaml.safe_dump(

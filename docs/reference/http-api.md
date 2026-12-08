@@ -10,7 +10,9 @@ The API reports version `0.1.0` in OpenAPI. Phase 1 introduces `/api/v1` alongsi
 
 OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3 removes them in `0.20.0`. [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that are removed without one.
 
-## Endpoints (312)
+The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.
+
+## Endpoints (348)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -159,9 +161,15 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `GET` | `/api/v1/assets/{asset_id}/runs` | V1 Asset Runs | `v1 assets` |
 | `GET` | `/api/v1/assets/{asset_id}/schema-diff` | V1 Asset Schema Diff | `v1 asset insights` |
 | `GET` | `/api/v1/assets/{asset_id}/usage` | V1 Asset Usage | `v1 assets` |
+| `GET` | `/api/v1/authoring/doctor` | V1 Run Doctor | `authoring` |
+| `POST` | `/api/v1/authoring/project/lint` | V1 Lint Project | `authoring` |
 | `POST` | `/api/v1/authoring/schemas/validate` | V1 Validate Schema | `v1 authoring` |
+| `GET` | `/api/v1/authoring/templates` | V1 List Templates | `authoring` |
+| `GET` | `/api/v1/authoring/workflows` | V1 List Workflows | `authoring` |
 | `POST` | `/api/v1/authoring/workflows` | V1 Create Workflow | `v1 authoring` |
 | `POST` | `/api/v1/authoring/workflows/validate` | V1 Validate Workflow | `v1 authoring` |
+| `GET` | `/api/v1/backends` | V1 Get Api Backends | none |
+| `GET` | `/api/v1/backends/{name}` | V1 Get Api Backend Info | none |
 | `GET` | `/api/v1/branches` | V1 Branches | `v1 branches` |
 | `POST` | `/api/v1/branches` | V1 Branch Create | `v1 branches` |
 | `GET` | `/api/v1/branches/refs` | V1 Branch Refs | `v1 branches` |
@@ -175,6 +183,13 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `POST` | `/api/v1/branches/{branch_name}/rebase` | V1 Branch Rebase | `v1 branches` |
 | `GET` | `/api/v1/branches/{branch_name}/schema-diff` | V1 Branch Schema Diff | `v1 branches` |
 | `POST` | `/api/v1/branches/{branch_name}/trial-merge` | V1 Branch Trial Merge | `v1 branches` |
+| `GET` | `/api/v1/config` | V1 Get Config | none |
+| `POST` | `/api/v1/continuity/apply` | V1 Post Continuity Apply | `continuity` |
+| `GET` | `/api/v1/continuity/operations` | V1 List Continuity Operations | `continuity` |
+| `POST` | `/api/v1/continuity/plan` | V1 Post Continuity Plan | `continuity` |
+| `GET` | `/api/v1/continuity/verifications/{operation_id}` | V1 Get Continuity Verification | `continuity` |
+| `GET` | `/api/v1/contracts` | V1 Get Contracts | none |
+| `GET` | `/api/v1/contracts/{table_name}` | V1 Get Contract | none |
 | `GET` | `/api/v1/data-products` | V1 Data Products | `v1 data products` |
 | `POST` | `/api/v1/data-products` | V1 Data Product Create | `v1 data products` |
 | `GET` | `/api/v1/data-products/{product_id}` | V1 Data Product | `v1 data products` |
@@ -212,7 +227,15 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `GET` | `/api/v1/jobs/{job_id}/summary` | V1 Job Summary | `v1 jobs and runs` |
 | `GET` | `/api/v1/layers` | V1 Layers | `v1 assets` |
 | `GET` | `/api/v1/loads` | V1 Loads | `v1 load observations` |
+| `GET` | `/api/v1/logs/assets/{asset_key}` | V1 Query Asset Logs | `loki` |
+| `GET` | `/api/v1/logs/connection` | V1 Check Connection | `loki` |
+| `GET` | `/api/v1/logs/labels` | V1 Get Log Labels | `loki` |
+| `GET` | `/api/v1/logs/query` | V1 Query Logs | `loki` |
+| `GET` | `/api/v1/logs/runs/{run_id}` | V1 Query Run Logs | `loki` |
+| `GET` | `/api/v1/logs/runs/{run_id}/stream` | V1 Stream Run Logs | `loki` |
 | `GET` | `/api/v1/maintenance-windows` | V1 Maintenance Windows | `v1 jobs and runs` |
+| `GET` | `/api/v1/maintenance/metrics` | V1 Get Maintenance Metrics | `maintenance` |
+| `GET` | `/api/v1/maintenance/status` | V1 Get Maintenance Status | `maintenance` |
 | `GET` | `/api/v1/me` | V1 Me | `v1` |
 | `GET` | `/api/v1/metric-models` | V1 Metric Models | `v1 metrics` |
 | `POST` | `/api/v1/metric-models` | V1 Metric Model Create | `v1 metrics` |
@@ -247,9 +270,22 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `PUT` | `/api/v1/notebooks/schedule` | V1 Notebook Schedule | `v1 notebooks` |
 | `GET` | `/api/v1/notifications` | V1 Notifications | `v1 notifications` |
 | `PUT` | `/api/v1/notifications/read-state` | V1 Notifications Read | `v1 notifications` |
+| `GET` | `/api/v1/observability/alerts` | V1 Get Recent Alerts | `observability` |
+| `GET` | `/api/v1/observability/dashboards` | V1 Get Dashboard Links | `observability` |
+| `GET` | `/api/v1/observability/health` | V1 Get Health Summary | `observability` |
+| `GET` | `/api/v1/observability/links/logs` | V1 Get Logs Query Link | `observability` |
+| `GET` | `/api/v1/observability/links/metrics` | V1 Get Metrics Query Link | `observability` |
+| `GET` | `/api/v1/observability/metrics` | V1 Get Platform Metrics | `observability` |
+| `GET` | `/api/v1/observability/services` | V1 Get Service Status | `observability` |
+| `GET` | `/api/v1/observability/traces` | V1 Get Trace Spans | `observability` |
+| `GET` | `/api/v1/observability/traces/runs/{run_id}` | V1 Get Run Trace Spans | `observability` |
 | `GET` | `/api/v1/operations` | V1 Operations | `v1 operations` |
 | `GET` | `/api/v1/operations/{operation_id}/agent-context` | V1 Operation Agent Context | `v1 operations` |
 | `GET` | `/api/v1/overview` | V1 Overview | `v1 assets` |
+| `GET` | `/api/v1/plugin-registry` | V1 Get Registry | none |
+| `GET` | `/api/v1/plugins` | V1 Get Plugins | none |
+| `GET` | `/api/v1/plugins/{plugin_type}` | V1 Get Plugins By Type | none |
+| `GET` | `/api/v1/plugins/{plugin_type}/{name}` | V1 Get Plugin Info | none |
 | `GET` | `/api/v1/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report` | V1 Run Report | `observatory` |
 | `GET` | `/api/v1/quality-checks` | V1 Quality Checks | `v1 asset insights` |
 | `POST` | `/api/v1/queries` | V1 Query Submit | `v1 query workspace` |
@@ -279,6 +315,8 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `GET` | `/api/v1/schedules` | V1 Schedules | `v1 jobs and runs` |
 | `POST` | `/api/v1/schedules/{schedule_id}/{action}` | V1 Schedule Action | `v1 jobs and runs` |
 | `GET` | `/api/v1/search` | V1 Search | `v1 search` |
+| `GET` | `/api/v1/service-definitions` | V1 Get Services | none |
+| `GET` | `/api/v1/service-definitions/{name}` | V1 Get Service Info | none |
 | `GET` | `/api/v1/services` | V1 Services | `v1` |
 | `GET` | `/api/v1/signatures` | V1 Signatures | `v1 admin identity` |
 | `POST` | `/api/v1/signatures` | V1 Signature Create | `v1 admin identity` |
@@ -400,3 +438,49 @@ Each deprecated route and the `/api/v1` route that replaces it. A route whose re
 | `GET /api/observatory/workflow-wizard` | None |  |
 | `POST /api/observatory/workflow-wizard/actions` | None |  |
 | `POST /api/observatory/workflow-wizard/proposals` | None |  |
+
+## Unversioned route replacements
+
+Each deprecated unversioned route, the `/api/v1` route that serves the same capability, and the release that removes the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.
+
+| Deprecated route | Replacement | Removed in |
+| --- | --- | --- |
+| `GET /api/authoring/doctor` | `GET /api/v1/authoring/doctor` | `0.21.0` |
+| `POST /api/authoring/project/lint` | `POST /api/v1/authoring/project/lint` | `0.21.0` |
+| `POST /api/authoring/schemas/validate` | `POST /api/v1/authoring/schemas/validate` | `0.21.0` |
+| `GET /api/authoring/templates` | `GET /api/v1/authoring/templates` | `0.21.0` |
+| `GET /api/authoring/workflows` | `GET /api/v1/authoring/workflows` | `0.21.0` |
+| `POST /api/authoring/workflows` | `POST /api/v1/authoring/workflows` | `0.21.0` |
+| `POST /api/authoring/workflows/validate` | `POST /api/v1/authoring/workflows/validate` | `0.21.0` |
+| `GET /api/backends` | `GET /api/v1/backends` | `0.21.0` |
+| `GET /api/backends/{name}` | `GET /api/v1/backends/{name}` | `0.21.0` |
+| `GET /api/config` | `GET /api/v1/config` | `0.21.0` |
+| `POST /api/continuity/apply` | `POST /api/v1/continuity/apply` | `0.21.0` |
+| `GET /api/continuity/operations` | `GET /api/v1/continuity/operations` | `0.21.0` |
+| `POST /api/continuity/plan` | `POST /api/v1/continuity/plan` | `0.21.0` |
+| `GET /api/continuity/verifications/{operation_id}` | `GET /api/v1/continuity/verifications/{operation_id}` | `0.21.0` |
+| `GET /api/contracts` | `GET /api/v1/contracts` | `0.21.0` |
+| `GET /api/contracts/{table_name}` | `GET /api/v1/contracts/{table_name}` | `0.21.0` |
+| `GET /api/loki/assets/{asset_key}` | `GET /api/v1/logs/assets/{asset_key}` | `0.21.0` |
+| `GET /api/loki/connection` | `GET /api/v1/logs/connection` | `0.21.0` |
+| `GET /api/loki/labels` | `GET /api/v1/logs/labels` | `0.21.0` |
+| `GET /api/loki/query` | `GET /api/v1/logs/query` | `0.21.0` |
+| `GET /api/loki/runs/{run_id}` | `GET /api/v1/logs/runs/{run_id}` | `0.21.0` |
+| `GET /api/loki/runs/{run_id}/stream` | `GET /api/v1/logs/runs/{run_id}/stream` | `0.21.0` |
+| `GET /api/maintenance/metrics` | `GET /api/v1/maintenance/metrics` | `0.21.0` |
+| `GET /api/maintenance/status` | `GET /api/v1/maintenance/status` | `0.21.0` |
+| `GET /api/observability/alerts` | `GET /api/v1/observability/alerts` | `0.21.0` |
+| `GET /api/observability/dashboards` | `GET /api/v1/observability/dashboards` | `0.21.0` |
+| `GET /api/observability/health` | `GET /api/v1/observability/health` | `0.21.0` |
+| `GET /api/observability/links/logs` | `GET /api/v1/observability/links/logs` | `0.21.0` |
+| `GET /api/observability/links/metrics` | `GET /api/v1/observability/links/metrics` | `0.21.0` |
+| `GET /api/observability/metrics` | `GET /api/v1/observability/metrics` | `0.21.0` |
+| `GET /api/observability/services` | `GET /api/v1/observability/services` | `0.21.0` |
+| `GET /api/observability/traces` | `GET /api/v1/observability/traces` | `0.21.0` |
+| `GET /api/observability/traces/runs/{run_id}` | `GET /api/v1/observability/traces/runs/{run_id}` | `0.21.0` |
+| `GET /api/plugins` | `GET /api/v1/plugins` | `0.21.0` |
+| `GET /api/plugins/{plugin_type}` | `GET /api/v1/plugins/{plugin_type}` | `0.21.0` |
+| `GET /api/plugins/{plugin_type}/{name}` | `GET /api/v1/plugins/{plugin_type}/{name}` | `0.21.0` |
+| `GET /api/registry` | `GET /api/v1/plugin-registry` | `0.21.0` |
+| `GET /api/services` | `GET /api/v1/service-definitions` | `0.21.0` |
+| `GET /api/services/{name}` | `GET /api/v1/service-definitions/{name}` | `0.21.0` |

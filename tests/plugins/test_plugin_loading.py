@@ -38,7 +38,7 @@ class _EntryPointStub:
 class _SourcePlugin(SourceConnectorPlugin):
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="source_plugin", version="1.0.0")
+        return PluginMetadata(name="source_plugin", version="1.0.0", plugin_api=">=1.0,<2")
 
     def fetch_data(self, config: dict[str, object]) -> Iterator[dict[str, int]]:
         yield {"id": 1}
@@ -318,3 +318,78 @@ def test_incomplete_discovery_is_not_cached(
     recovered = _plugin_loading.discover_plugins("source_connector")["source_connector"]
     assert len(recovered) == 1
     assert clean_registry.get("source_connector", "source_plugin") is recovered[0]
+
+
+def _source_plugin_declaring(plugin_api: str) -> SourceConnectorPlugin:
+    class _Declared(_SourcePlugin):
+        @property
+        def metadata(self) -> PluginMetadata:
+            return PluginMetadata(name="declared", version="1.0.0", plugin_api=plugin_api)
+
+    return _Declared()
+
+
+@pytest.mark.parametrize(
+    ("declared", "reason"),
+    [
+        ("", "plugin_api_undeclared"),
+        ("not a range", "plugin_api_invalid"),
+        (">=2.0,<3", "plugin_api_incompatible"),
+        ("<1.0", "plugin_api_incompatible"),
+    ],
+)
+def test_discovery_refuses_a_plugin_built_for_another_plugin_api(
+    clean_registry,
+    settings_stub: _SettingsStub,
+    monkeypatch: pytest.MonkeyPatch,
+    declared: str,
+    reason: str,
+) -> None:
+    """Fail closed: a plugin whose declared range excludes this plugin API never loads."""
+    failures: list[dict[str, str]] = []
+    monkeypatch.setattr(
+        _plugin_loading,
+        "entry_points_for_group",
+        lambda group: [
+            _EntryPointStub("declared", "tests:declared", _source_plugin_declaring(declared))
+        ],
+    )
+
+    discovered = _plugin_loading.discover_plugins(
+        plugin_type="source_connector", failure_sink=failures
+    )
+
+    assert discovered["source_connector"] == []
+    assert clean_registry.get("source_connector", "declared") is None
+    assert [failure["error_type"] for failure in failures] == [reason]
+    assert "declared" in failures[0]["error"]
+
+    with pytest.raises(_plugin_loading.PluginDiscoveryError) as raised:
+        _plugin_loading.discover_plugins(plugin_type="source_connector", strict=True)
+    assert raised.value.reason == reason
+
+
+def test_discovery_loads_a_plugin_whose_range_accepts_this_plugin_api(
+    clean_registry,
+    settings_stub: _SettingsStub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        _plugin_loading,
+        "entry_points_for_group",
+        lambda group: [
+            _EntryPointStub("declared", "tests:declared", _source_plugin_declaring(">=1.0,<2"))
+        ],
+    )
+
+    discovered = _plugin_loading.discover_plugins(plugin_type="source_connector")
+
+    assert [plugin.metadata.name for plugin in discovered["source_connector"]] == ["declared"]
+
+
+def test_every_installed_first_party_plugin_accepts_this_plugin_api() -> None:
+    """Every plugin the workspace installs declares a range that loads today."""
+    failures: list[dict[str, str]] = []
+    _plugin_loading.refresh()
+    _plugin_loading.discover_plugins(auto_register=False, failure_sink=failures)
+    assert [f for f in failures if f["error_type"].startswith("plugin_api")] == []

@@ -201,7 +201,7 @@ jobs:
       matrix:
         host: ${{ fromJSON(inputs.hosts) }}
         # Each part starts its own stack; together they are the whole golden path.
-        part: [core, observatory-fresh, observatory-upgrade, lakehouse-upgrade]
+        part: [core, observatory-fresh, observatory-upgrade, lakehouse-upgrade, lakehouse-upgrade-skip]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -227,6 +227,24 @@ jobs:
             --pattern '*.whl' --pattern '*.tar.gz'
           rm -f previous/distributions/qualification-evidence-*.tar.gz previous/distributions/release-evidence-*.tar.gz
           echo "Upgrade baseline: $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Download the release before it as the skip-release (N-2) upgrade baseline
+        if: matrix.part == 'lakehouse-upgrade-skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          tag="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --limit 100 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))]
+              | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | reverse | .[]' \
+            | awk -v latest="$latest" 'found { print; exit } $0 == latest { found = 1 }')"
+          test -n "$tag"
+          mkdir -p skip-release/distributions
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir skip-release --pattern bom.json
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir skip-release/distributions \
+            --pattern '*.whl' --pattern '*.tar.gz'
+          rm -f skip-release/distributions/qualification-evidence-*.tar.gz skip-release/distributions/release-evidence-*.tar.gz
+          echo "Skip-release upgrade baseline: $tag" >> "$GITHUB_STEP_SUMMARY"
       - name: Install pinned browser driver and Chromium
         if: startsWith(matrix.part, 'observatory-')
         # Disposable acceptance tooling, not a product dependency.
@@ -250,6 +268,7 @@ jobs:
           python3 scripts/release_golden_path.py
           --candidate-bom candidate/bom.json
           --previous-candidate-bom previous/bom.json
+          --skip-release-candidate-bom skip-release/bom.json
           --part "$PART"
           --upgrade-scope "$UPGRADE_SCOPE"
           --evidence-output "$RUNNER_TEMP/evidence-$PART.json"
@@ -309,6 +328,7 @@ jobs:
           --bundle parts/evidence-observatory-fresh.json
           --bundle parts/evidence-observatory-upgrade.json
           --bundle parts/evidence-lakehouse-upgrade.json
+          --bundle parts/evidence-lakehouse-upgrade-skip.json
           --candidate-bom candidate/bom.json
           --output "$RUNNER_TEMP/evidence.json"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

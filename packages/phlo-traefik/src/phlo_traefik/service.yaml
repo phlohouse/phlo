@@ -15,6 +15,7 @@ networks:
   traefik-docker:
     internal: true
 compose:
+  mem_limit: 256m
   restart: unless-stopped
   user: "65532:65532"
   networks: [default, traefik-docker]

@@ -6,6 +6,7 @@ default: false
 image: airbyte/manifest-server:7.28.2@sha256:deec511b51c35f8bb304223b42f46b9cff67bd3b19f11e2f0e298f8dfaa0cd3a
 
 compose:
+  mem_limit: 1g
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"

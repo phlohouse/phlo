@@ -13,6 +13,7 @@ depends_on:
 sign_in: [8081]
 
 compose:
+  mem_limit: 256m
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/usr/bin/pgweb", "--bind=0.0.0.0", "--listen=8081"]
   restart: unless-stopped

@@ -93,6 +93,7 @@ class PostgresVolumeSetupServicePlugin(PackageYamlServicePlugin):
         return PluginMetadata(
             name="postgres-volume-setup",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Initialize PostgreSQL data volume permissions",
             author="Phlo Team",
             tags=["core", "database", "postgres"],
@@ -110,6 +111,7 @@ PostgresServicePlugin = service_plugin_class(
     "PostgresServicePlugin",
     name="postgres",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="PostgreSQL database for metadata and operational storage",
     author="Phlo Team",
     tags=["core", "database", "postgres"],
@@ -120,6 +122,7 @@ PostgresExporterServicePlugin = service_plugin_class(
     "PostgresExporterServicePlugin",
     name="postgres-exporter",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Prometheus exporter for PostgreSQL metrics",
     author="Phlo Team",
     tags=["observability", "metrics", "postgres"],
@@ -179,6 +182,7 @@ class PostgresResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="postgres",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Postgres resource for Phlo",
         )
 

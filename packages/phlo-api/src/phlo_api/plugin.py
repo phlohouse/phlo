@@ -18,6 +18,7 @@ PhloApiServicePlugin = service_plugin_class(
     "PhloApiServicePlugin",
     name="phlo-api",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Backend API exposing Phlo internals to Observatory",
     author="Phlo Team",
     tags=["api", "observability"],
@@ -28,6 +29,7 @@ PhloNotebookKernelsServicePlugin = service_plugin_class(
     "PhloNotebookKernelsServicePlugin",
     name="phlo-notebook-kernels",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Observatory notebook kernels, isolated from the API and from each other",
     author="Phlo Team",
     tags=["api", "notebooks"],
@@ -43,6 +45,7 @@ class PhloApiReadOnlyQueryProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="phlo-api",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Read-only query paths served by the Phlo API",
         )
 

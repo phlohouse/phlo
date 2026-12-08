@@ -66,7 +66,9 @@ class _LifecycleSourcePlugin(SourceConnectorPlugin):
     @property
     def metadata(self) -> PluginMetadata:
         """Return metadata with a stable plugin name for replacement tests."""
-        return PluginMetadata(name=self._name, version=f"1.0.0-{self.marker}")
+        return PluginMetadata(
+            name=self._name, version=f"1.0.0-{self.marker}", plugin_api=">=1.0,<2"
+        )
 
     def initialize(self, config: dict[str, object]) -> None:
         """Track plugin initialization and optionally fail."""
@@ -96,7 +98,7 @@ class _MultiTypeLifecyclePlugin(SourceConnectorPlugin, QualityCheckPlugin):
     @property
     def metadata(self) -> PluginMetadata:
         """Return metadata shared across plugin interfaces."""
-        return PluginMetadata(name="multi_type_plugin", version="1.0.0")
+        return PluginMetadata(name="multi_type_plugin", version="1.0.0", plugin_api=">=1.0,<2")
 
     def cleanup(self) -> None:
         """Track cleanup calls."""

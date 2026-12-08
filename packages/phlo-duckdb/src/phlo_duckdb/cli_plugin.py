@@ -9,6 +9,7 @@ DuckDBCliPlugin = cli_command_plugin_class(
     "DuckDBCliPlugin",
     name="duckdb",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Query the lake with DuckDB and check SQL portability to Trino",
     commands=[duckdb_group],
 )
