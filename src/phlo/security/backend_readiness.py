@@ -1,8 +1,9 @@
 """Neutral backend security readiness contract (ADR 0047 §5, §7.2).
 
-Every blessed backend registers a provider-owned, read-only ``inspect()``
-through the ``backend_readiness`` family. A missing adapter, ``failed``,
-or ``unavailable`` blocks production readiness.
+A backend that can enforce managed policy registers a provider-owned,
+read-only ``inspect()`` through the ``backend_readiness`` family. Production
+readiness runs the adapters of the selected services when the project has an
+RBAC policy; ``failed`` or ``unavailable`` then blocks it.
 """
 
 from __future__ import annotations
@@ -17,9 +18,6 @@ from phlo.security.readiness import (
     BackendReadinessResult,
     BackendReadinessState,
 )
-
-# The blessed backends that must each register a readiness adapter.
-REQUIRED_BACKENDS = ("postgres", "trino", "minio", "nessie")
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,8 +36,9 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
     Returns ``None`` when the evidence path is not wired — no governance
     backend registered or no canonical policy resolvable — so callers keep
     their reference-level result. A reachable backend that fails to list
-    state yields ``unavailable``; drift yields ``failed``; a verified match
-    yields ``passed``.
+    state yields ``unavailable``; a backend with no phlo-managed state yields
+    ``not_applicable`` (managed grants are opt-in); drift yields ``failed``;
+    a verified match yields ``passed``.
     """
     from phlo.capabilities.resolver import resolve_capability
     from phlo.rbac.compiler import CompilerContext
@@ -92,6 +91,21 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
         )
     desired_digest = _sha256_hex("\n".join(sorted(a.name for a in desired)).encode("utf-8"))
     observed_digest = _sha256_hex("\n".join(sorted(a.name for a in current)).encode("utf-8"))
+    if not current:
+        # Managed grants are opt-in: a backend phlo has never synced to has
+        # nothing to drift from, so it is not reported as failing.
+        return BackendReadinessResult(
+            backend=backend_name,
+            state=BackendReadinessState.NOT_APPLICABLE,
+            reason_code="no_managed_policy",
+            message=(
+                f"phlo manages no grants on {backend_name}; "
+                f"`phlo authz sync --backend {backend_name}` turns it on"
+            ),
+            desired_policy_digest=desired_digest,
+            observed_policy_digest=observed_digest,
+            evidence_source="governance backend",
+        )
     if not verified.in_sync:
         drift = tuple(
             {"direction": direction, "artifact": artifact.name}

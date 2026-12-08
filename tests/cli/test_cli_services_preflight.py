@@ -8,8 +8,16 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+# An HTTP API service: production requires sign-in on it unless turned off.
+_API_SERVICE = (
+    "  phlo-api:\n"
+    "    image: x\n"
+    "    environment:\n"
+    "      PHLO_AUTHORIZATION_MODE: ${PHLO_AUTHORIZATION_MODE:-required}\n"
+)
 
-def _setup_project(tmp_path: Path, *, environment: str = "production") -> Path:
+
+def _setup_project(tmp_path: Path, *, environment: str = "production", api: bool = True) -> Path:
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
     (phlo_dir / ".env").write_text(f"PHLO_ENVIRONMENT={environment}\n")
@@ -18,7 +26,7 @@ def _setup_project(tmp_path: Path, *, environment: str = "production") -> Path:
     )
     (phlo_dir / ".env.local").chmod(0o600)
     (phlo_dir / "docker-compose.yml").write_text(
-        "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"
+        "# Dev mode: false\nservices:\n  postgres:\n    image: x\n" + (_API_SERVICE if api else "")
     )
     return phlo_dir
 
@@ -152,3 +160,31 @@ def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None
         "services:\n  observatory: {}\n  dagster: {}\n  dagster-daemon: {}\n  postgres: {}\n"
     )
     assert preflight._onboarding_services() == ("observatory", "dagster", "dagster-daemon")
+
+
+def test_preflight_passes_a_production_stack_with_hardening_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing opted in: the report passes and names each option that is off."""
+    for key in ("PHLO_AUDIT_HMAC_KEY", "PHLO_TLS_ENABLED", "PHLO_REGULATED", "PHLO_AUTH_DEV_MODE"):
+        monkeypatch.delenv(key, raising=False)
+
+    class _NoPolicy:
+        def load(self):
+            raise FileNotFoundError("Roles config not found")
+
+    monkeypatch.setattr("phlo.security.validation._project_rbac_loader", lambda: _NoPolicy())
+    monkeypatch.setattr(
+        "phlo.config.project.get_configured_authorization_backend_name", lambda: None
+    )
+    _setup_project(tmp_path, api=False)
+    from phlo.cli.commands.services import preflight as preflight_module
+
+    monkeypatch.setattr(preflight_module, "discover_readiness_capabilities", lambda: None)
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(preflight_module.preflight_cmd, ["--production"])
+    assert result.exit_code == 0, result.output
+    assert "Production readiness: PASS" in result.output
+    assert "[         off] audit.key_backend" in result.output
+    assert "[     warning] tls.external_endpoint" in result.output
+    assert "hardening this project has not turned on" in result.output

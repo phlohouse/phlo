@@ -26,6 +26,15 @@ def _render_human(status: dict[str, Any]) -> str:
         f"Compatible: {status['compatible']}",
         f"Production ready: {status['production_ready']}",
     ]
+    open_gates = sorted(
+        name for name, state in (status.get("gates") or {}).items() if state != "passed"
+    )
+    if status["production_ready"] is False and open_gates:
+        lines.append(f"  Release gates not yet passed: {', '.join(open_gates)}")
+    lines.append(
+        "  This answers for the release; check this deployment with "
+        "`phlo services preflight --production`."
+    )
     lines.append(f"Manifest: {manifest['source']} ({manifest['trust']})")
     lines.append(f"Staleness: {manifest['staleness']}")
     lines.extend(["", "Packages:"])

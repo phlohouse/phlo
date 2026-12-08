@@ -2080,6 +2080,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `production` | option | `--production` | `boolean` | false | `false` | flag |
 | `as_json` | option | `--json` | `boolean` | false | `false` | flag |
+| `live` | option | `--live` | `boolean` | false | `false` | flag |
 | `observatory_dev` | option | `--observatory-dev` | `boolean` | false | `false` | flag |
 | `output_path` | option | `--output` | `file` | false | `Sentinel.UNSET` | none |
 

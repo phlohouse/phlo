@@ -19,14 +19,16 @@ def test_missing_credentials_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.message.endswith("QUARKUS_DATASOURCE_PASSWORD, QUARKUS_DATASOURCE_USERNAME")
 
 
-def test_without_live_evidence_readiness_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify configured credentials alone never pass production readiness."""
+def test_without_a_managed_policy_path_readiness_is_not_applicable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify a backend with no managed-policy path has no grants to compare."""
     monkeypatch.setenv("QUARKUS_DATASOURCE_USERNAME", "catalog")
     monkeypatch.setenv("QUARKUS_DATASOURCE_PASSWORD", "catalog-secret")
     monkeypatch.setattr(security_readiness, "observe_policy_convergence", lambda name: None)
     result = NessieReadinessProvider().inspect()
-    assert result.state is BackendReadinessState.UNAVAILABLE
-    assert result.reason_code == "evidence_unavailable"
+    assert result.state is BackendReadinessState.NOT_APPLICABLE
+    assert result.reason_code == "no_managed_policy_path"
     assert NessieReadinessProvider().plan() is None
 
 

@@ -1,10 +1,11 @@
 """Provider-owned postgres security readiness (read-only).
 
-Inspects locally inspectable facts (configuration present, non-default),
-then observes managed-grant convergence against the canonical RBAC model
-through the postgres governance backend when that path is wired. When no
-live observation is possible the result stays ``unavailable``;
-``unavailable`` and ``failed`` both block production readiness.
+Runs when the project has an RBAC policy (managed grants are opt-in). Checks
+that the credential references are present, then compares the managed grants
+on the live backend with the canonical RBAC model through the postgres governance
+backend. A backend phlo has never synced to, or one with no managed-policy
+path, is ``not_applicable``; drift is ``failed`` and an unreachable backend is
+``unavailable``, and both block production readiness.
 """
 
 from __future__ import annotations
@@ -42,9 +43,9 @@ class PostgresReadinessProvider:
             return stamp(observed)
         return BackendReadinessResult(
             backend="postgres",
-            state=BackendReadinessState.UNAVAILABLE,
-            reason_code="evidence_unavailable",
-            message="postgres grant/audit evidence requires a live backend inspection",
+            state=BackendReadinessState.NOT_APPLICABLE,
+            reason_code="no_managed_policy_path",
+            message="phlo has no managed-policy path for postgres, so there are no grants to compare",
             evidence_source="declared configuration",
         )
 

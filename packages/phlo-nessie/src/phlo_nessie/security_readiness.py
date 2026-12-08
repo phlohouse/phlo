@@ -1,9 +1,11 @@
 """Provider-owned nessie security readiness (read-only).
 
-Inspects only locally inspectable facts (configuration present, non-default).
-Authoritative grant/audit observation requires a live backend and is reported
-``unavailable`` until that evidence is obtainable; ``unavailable`` and
-``failed`` both block production readiness.
+Runs when the project has an RBAC policy (managed grants are opt-in). Checks
+that the credential references are present, then compares the managed grants
+on the live backend with the canonical RBAC model through the nessie governance
+backend. A backend phlo has never synced to, or one with no managed-policy
+path, is ``not_applicable``; drift is ``failed`` and an unreachable backend is
+``unavailable``, and both block production readiness.
 """
 
 from __future__ import annotations
@@ -41,9 +43,9 @@ class NessieReadinessProvider:
             return stamp(observed)
         return BackendReadinessResult(
             backend="nessie",
-            state=BackendReadinessState.UNAVAILABLE,
-            reason_code="evidence_unavailable",
-            message="nessie grant/audit evidence requires a live backend inspection",
+            state=BackendReadinessState.NOT_APPLICABLE,
+            reason_code="no_managed_policy_path",
+            message="phlo has no managed-policy path for nessie, so there are no grants to compare",
             evidence_source="declared configuration",
         )
 

@@ -1,9 +1,11 @@
 """Provider-owned Polaris security readiness (read-only).
 
-Inspects only locally inspectable facts (configuration present, non-default).
-Authoritative grant/audit observation requires a live backend and is reported
-``unavailable`` until that evidence is obtainable; ``unavailable`` and
-``failed`` both block production readiness.
+Runs when the project has an RBAC policy (managed grants are opt-in). Checks
+that the credential references are present, then compares the managed grants
+on the live backend with the canonical RBAC model through the polaris governance
+backend. A backend phlo has never synced to, or one with no managed-policy
+path, is ``not_applicable``; drift is ``failed`` and an unreachable backend is
+``unavailable``, and both block production readiness.
 """
 
 from __future__ import annotations
@@ -13,6 +15,8 @@ import os
 from phlo.security.backend_readiness import (
     BackendReadinessResult,
     BackendReadinessState,
+    observe_policy_convergence,
+    stamp,
 )
 
 REQUIRED_REFERENCES = ["POLARIS_ROOT_CREDENTIALS", "POLARIS_WRITER_CLIENT_SECRET"]
@@ -34,11 +38,14 @@ class PolarisReadinessProvider:
                 + ", ".join(sorted(missing)),
                 evidence_source="declared configuration",
             )
+        observed = observe_policy_convergence("polaris")
+        if observed is not None:
+            return stamp(observed)
         return BackendReadinessResult(
             backend="polaris",
-            state=BackendReadinessState.UNAVAILABLE,
-            reason_code="evidence_unavailable",
-            message="polaris grant/audit evidence requires a live backend inspection",
+            state=BackendReadinessState.NOT_APPLICABLE,
+            reason_code="no_managed_policy_path",
+            message="phlo has no managed-policy path for polaris, so there are no grants to compare",
             evidence_source="declared configuration",
         )
 
