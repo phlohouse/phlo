@@ -32,8 +32,8 @@ __all__ = [
 ]
 
 REMOVED_IN = "0.21.0"
+# When the unversioned families were deprecated (RFC 9745 wants a moment).
 DEPRECATED_AT = datetime(2026, 12, 8, tzinfo=UTC)
-"""When the unversioned families were deprecated (RFC 9745 wants a moment)."""
 
 OBSERVATORY_REMOVED_IN = "0.20.0"
 OBSERVATORY_DEPRECATED_AT = datetime(2026, 10, 31, tzinfo=UTC)

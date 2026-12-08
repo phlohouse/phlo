@@ -26,8 +26,8 @@ __all__ = [
     "plugin_api_mismatch",
 ]
 
+# The plugin contract version this phlo provides, as ``MAJOR.MINOR``.
 PLUGIN_API_VERSION = "1.0"
-"""The plugin contract version this phlo provides, as ``MAJOR.MINOR``."""
 
 
 @dataclass(frozen=True, slots=True)

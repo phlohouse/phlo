@@ -18,15 +18,14 @@ from packaging.version import Version
 
 __all__ = ["PREVIOUS_MAJOR_FINAL_LINES", "SUPPORTED_SKIP", "untested_upgrade_path"]
 
+# How many release lines one upgrade may move: N-2 to N is tested, N-3 is not.
 SUPPORTED_SKIP = 2
-"""How many release lines one upgrade may move: N-2 to N is tested, N-3 is not."""
 
+# For each major version, the last release lines of the major before it, oldest first.
+#
+# Add the entry in the release that starts the major, for example
+# ``{1: ((0, 20), (0, 21))}`` when 1.0.0 follows 0.21.x.
 PREVIOUS_MAJOR_FINAL_LINES: dict[int, tuple[tuple[int, int], ...]] = {}
-"""For each major version, the last release lines of the major before it, oldest first.
-
-Add the entry in the release that starts the major, for example
-``{1: ((0, 20), (0, 21))}`` when 1.0.0 follows 0.21.x.
-"""
 
 
 def _line(version: str) -> tuple[int, int]:
