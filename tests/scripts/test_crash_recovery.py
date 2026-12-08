@@ -6,6 +6,7 @@ import ast
 import importlib.util
 import json
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -248,7 +249,8 @@ def _publish_states(**extra) -> list[dict]:
 
 @pytest.fixture(autouse=True)
 def _no_sleep(monkeypatch) -> None:
-    monkeypatch.setattr(crash.time, "sleep", lambda _seconds: None)
+    clock = SimpleNamespace(sleep=lambda _seconds: None, monotonic=time.monotonic)
+    monkeypatch.setattr(crash, "time", clock)
 
 
 def test_partitions_count_down_from_the_first_day() -> None:
