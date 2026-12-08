@@ -29,6 +29,7 @@ client_of: [query_engine]
 sign_in: [4000]
 
 compose:
+    mem_limit: 2g
     restart: unless-stopped
     labels:
         traefik.enable: "true"

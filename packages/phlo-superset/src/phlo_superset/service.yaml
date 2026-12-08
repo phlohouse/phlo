@@ -10,6 +10,7 @@ depends_on:
   - trino
 
 compose:
+  mem_limit: 2g
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/bin/sh"]
   user: "1000:1000"

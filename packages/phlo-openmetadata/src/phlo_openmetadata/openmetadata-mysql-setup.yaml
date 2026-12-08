@@ -7,6 +7,7 @@ profile: openmetadata
 image: docker.io/openmetadata/db:1.13.1@sha256:6659446dba183f1e9364602839dd999c06a83f7d2e905d1c3fb22a74f3e27288
 
 compose:
+  mem_limit: 1g
   restart: unless-stopped
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/entrypoint.sh"]

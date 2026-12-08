@@ -6,6 +6,7 @@ default: false
 image: apache/kafka:4.2.1@sha256:9916d60eca5d599550e2c320230808fda342124ba550bb4ac4ea8591803262a0
 
 compose:
+  mem_limit: 2g
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"

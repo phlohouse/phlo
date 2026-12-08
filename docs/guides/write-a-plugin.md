@@ -138,7 +138,21 @@ run a command in the service's running container, or `context.run(...)` for a
 one-off container, and pass credentials on standard input, never as arguments.
 `context.check(result, what)` raises when a command failed. Phlo calls `apply`
 again with `old` and `new` swapped to undo a failed rotation, so it must work
-in both directions. A generated secret without `rotate` is not rotated.
+in both directions, and return early when the credential already has `new`
+(the step that failed may or may not have changed it). A generated secret without `rotate` is not rotated.
+
+### Bound memory
+
+Declare a memory limit for every container the plugin adds, sized for the
+service's normal workload with headroom (measure peak usage with
+`docker stats`). For a JVM, leave room above its heap. Projects can replace it
+with `services.<name>.memory` or switch limits off; log rotation is applied to
+every service by Phlo, so plugins do not declare `logging`.
+
+```yaml
+compose:
+  mem_limit: 512m
+```
 
 ### Keep state across upgrades
 
