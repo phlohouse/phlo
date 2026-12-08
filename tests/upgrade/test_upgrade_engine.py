@@ -1199,3 +1199,29 @@ def test_a_project_with_a_generation_record_is_not_rendered_again(ctx, world) ->
     assert "services init" not in world.call_keys()
     review = next(c for c in world.calls if world._key(c) == "services upgrade --dry-run")
     assert "--previous-generated" not in review
+
+
+def test_each_file_is_reviewed_against_the_render_that_produced_it(
+    ctx, project, world, monkeypatch
+) -> None:
+    """Verify a release that rendered in hash order is matched by one of its seeds."""
+    (project / ".phlo" / "upgrade-baseline.json").unlink()
+    seeds: list[str] = []
+    inner = world.__call__
+
+    def run(argv, *, cwd, timeout=None):
+        if "init" in argv:
+            seed = Path(argv[argv.index("--env-file") + 1]).read_text().strip()
+            seeds.append(seed)
+            compose = COMPOSE_OLD if seed == "PYTHONHASHSEED=2" else "other\n"
+            (cwd / ".phlo").mkdir()
+            (cwd / ".phlo" / "docker-compose.yml").write_text(compose)
+        return inner(argv, cwd=cwd, timeout=timeout)
+
+    monkeypatch.setattr(ctx, "run", run)
+    plan = plan_upgrade(ctx)
+
+    assert seeds == ["PYTHONHASHSEED=0", "PYTHONHASHSEED=1", "PYTHONHASHSEED=2"]
+    kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
+    assert (kept / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD
+    assert not list(kept.glob("render-*"))

@@ -394,30 +394,96 @@ def _project_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
 PREVIOUS_GENERATED = "previous-generated"
 
 
+# Releases before 0.19.0 chose some services in hash order, so one project can
+# have been rendered in a few ways; each seed reproduces one of them.
+RENDER_SEEDS = tuple(range(8))
+
+
 def _render_previous_generated(ctx: UpgradeContext, root: Path, directory: Path) -> bool:
     """Render the installed release's pristine service files when none were recorded.
 
     Releases before 0.19.0 did not record which files they generated, so the
     review would call every changed file an operator edit. The installed
-    release renders them again from phlo.yaml in ``directory``; any file the
-    operator did edit still differs from that render and still conflicts.
-    Returns False when the project already records its generated files.
+    release renders them again from phlo.yaml into ``directory``; a file counts
+    as generated when one render matches it exactly, so any file the operator
+    did edit still differs and still conflicts. Returns False when the project
+    already records its generated files.
     """
     if (root / STACK_RECORDS[0]).exists() or not (root / ".phlo").is_dir():
         return False
     directory.mkdir(parents=True, mode=0o700)
-    for name in ("phlo.yaml", *PROJECT_FILES):
-        if (root / name).exists():
-            shutil.copy2(root / name, directory / name)
-    _checked_in(
-        ctx,
-        _uv(
-            ctx, "run", "--frozen", "--no-sync", "--project", str(root), "phlo", "services", "init"
-        ),
-        directory,
-        "rendering the installed release's service files",
-    )
+    renders: list[Path] = []
+    for seed in RENDER_SEEDS:
+        render = directory / f"render-{seed}"
+        render.mkdir(mode=0o700)
+        for name in ("phlo.yaml", *PROJECT_FILES):
+            if (root / name).exists():
+                shutil.copy2(root / name, render / name)
+        (render / "seed.env").write_text(f"PYTHONHASHSEED={seed}\n", encoding="utf-8")
+        _checked_in(
+            ctx,
+            _uv(
+                ctx,
+                "run",
+                "--frozen",
+                "--no-sync",
+                "--project",
+                str(root),
+                "--env-file",
+                str(render / "seed.env"),
+                "phlo",
+                "services",
+                "init",
+            ),
+            render,
+            "rendering the installed release's service files",
+        )
+        renders.append(render)
+        if not _unmatched_renders(root, renders):
+            break
+    _merge_renders(root, renders, directory)
+    for render in renders:
+        shutil.rmtree(render)
     return True
+
+
+def _rendered_files(render: Path) -> set[str]:
+    phlo_dir = render / ".phlo"
+    if not phlo_dir.is_dir():
+        return set()
+    return {path.relative_to(render).as_posix() for path in phlo_dir.rglob("*") if path.is_file()}
+
+
+def _matching_render(root: Path, renders: list[Path], name: str) -> Path | None:
+    current = root / name
+    if not current.is_file():
+        return None
+    content = current.read_bytes()
+    return next(
+        (r for r in renders if (r / name).is_file() and (r / name).read_bytes() == content), None
+    )
+
+
+def _unmatched_renders(root: Path, renders: list[Path]) -> set[str]:
+    names = set().union(*(_rendered_files(render) for render in renders))
+    return {
+        name
+        for name in names
+        if (root / name).is_file() and _matching_render(root, renders, name) is None
+    }
+
+
+def _merge_renders(root: Path, renders: list[Path], directory: Path) -> None:
+    """Keep, for each file, the render that matches the project, else the first."""
+    for name in sorted(set().union(*(_rendered_files(render) for render in renders))):
+        source = _matching_render(root, renders, name) or next(
+            render for render in renders if (render / name).is_file()
+        )
+        target = directory / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / name, target)
+    if (renders[0] / "phlo.yaml").is_file():
+        shutil.copy2(renders[0] / "phlo.yaml", directory / "phlo.yaml")
 
 
 def _checked_in(ctx: UpgradeContext, argv: Sequence[str], cwd: Path, what: str):
