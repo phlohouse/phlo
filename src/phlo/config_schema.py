@@ -587,6 +587,7 @@ class RetentionRuleConfig(BaseModel):
     column: str
     keep: str
     snapshots: str | None = None
+    store: str | None = None
 
     @model_validator(mode="after")
     def validate_policy(self) -> RetentionRuleConfig:

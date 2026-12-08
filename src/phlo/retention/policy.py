@@ -20,7 +20,7 @@ from phlo.logging_context import get_logger
 logger = get_logger(__name__)
 
 RETENTION_METADATA_KEY = "phlo/retention"
-POLICY_KEYS = frozenset({"column", "keep", "snapshots"})
+POLICY_KEYS = frozenset({"column", "keep", "snapshots", "store"})
 # The recommended floor for destructive history expiry (see
 # phlo.capabilities.maintenance). A shorter window the user asks for explicitly
 # is honoured with a warning, not refused.
@@ -29,6 +29,7 @@ MIN_SNAPSHOT_WINDOW = timedelta(hours=168)
 _DURATION = re.compile(r"^(\d+)\s*([smhdw])$")
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 7 * 86400}
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_STORE_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 def parse_duration(value: Any, *, field: str = "duration") -> timedelta:
@@ -66,18 +67,22 @@ class RetentionPolicy:
 
     ``snapshots`` is the age past which table history (snapshots and the data
     files only they reference) is expired, so deleted rows are really gone
-    rather than still readable by time travel.
+    rather than still readable by time travel. ``store`` names the table store
+    that holds the table; unset, it is the project's configured table store.
     """
 
     column: str
     keep: timedelta
     snapshots: timedelta | None = None
+    store: str | None = None
 
     def to_metadata(self) -> dict[str, str]:
         """Return the serialisable form recorded in asset metadata."""
         out = {"column": self.column, "keep": format_duration(self.keep)}
         if self.snapshots is not None:
             out["snapshots"] = format_duration(self.snapshots)
+        if self.store is not None:
+            out["store"] = self.store
         return out
 
 
@@ -135,7 +140,13 @@ def normalize_retention(
                 recommended=format_duration(MIN_SNAPSHOT_WINDOW),
                 message=warning,
             )
-    return RetentionPolicy(column=column, keep=keep, snapshots=snapshots)
+    store = value.get("store")
+    if store is not None and (not isinstance(store, str) or not _STORE_NAME.match(store)):
+        raise PhloConfigError(
+            message=f"retention store must be a table store name such as 'iceberg', got {store!r}",
+            suggestions=["Leave store out to use the project's configured table store"],
+        )
+    return RetentionPolicy(column=column, keep=keep, snapshots=snapshots, store=store)
 
 
 def retention_metadata(policy: RetentionPolicy | None, tables: list[str]) -> dict[str, Any]:

@@ -38,6 +38,8 @@ def test_clickhouse_resource_provider_get_table_stores():
     assert table_stores[0].name == "clickhouse"
     assert table_stores[0].support.supports_snapshots is False
     assert table_stores[0].support.supports_schema_evolution is True
+    assert table_stores[0].support.supports_row_delete is True
+    assert table_stores[0].support.supports_snapshot_expiry is True
 
 
 def test_clickhouse_resource_provider_get_query_engines():

@@ -49,6 +49,22 @@ def test_identical_duplicates_collapse() -> None:
     assert len(merged) == 1
 
 
+def test_same_table_name_in_two_stores_is_two_policies() -> None:
+    lake = RetentionPolicy("ts", timedelta(days=30), store="lake")
+    serving = RetentionPolicy("ts", timedelta(days=5), store="serving")
+    merged = merge_policies([TablePolicy("raw.a", lake, "x")], [TablePolicy("raw.a", serving, "y")])
+    assert [item.policy.store for item in merged] == ["lake", "serving"]
+
+
+def test_phlo_yaml_store_names_the_table_store(tmp_path: Path) -> None:
+    _project(
+        tmp_path,
+        "name: demo\nretention:\n  marts.daily:\n    column: day\n    keep: 30d\n    store: clickhouse\n",
+    )
+    [item] = policies_from_project(tmp_path)
+    assert item.policy.store == "clickhouse"
+
+
 def _project(root: Path, text: str) -> None:
     (root / "phlo.yaml").write_text(text)
 

@@ -179,3 +179,35 @@ def test_a_failed_expiry_plan_marks_the_table_as_an_error() -> None:
     assert outcome.snapshot_status == "failed"
     assert outcome.detail == "catalog unreachable"
     assert report.failed
+
+
+def _stored(table: str, store: str) -> TablePolicy:
+    return TablePolicy(table, RetentionPolicy("ts", timedelta(days=30), store=store), "test")
+
+
+def test_each_policy_runs_on_the_store_it_names() -> None:
+    lake = FakeStore(_rows())
+    serving = FakeStore({"marts.daily": [NOW - timedelta(days=60), NOW]})
+    _register("lake", lake, supports_row_delete=True)
+    _register("serving", serving, supports_row_delete=True)
+    report = run_retention(
+        [_stored("raw.events", "lake"), _stored("marts.daily", "serving")], now=NOW
+    )
+    assert [(o.table, o.store, o.rows) for o in report.outcomes] == [
+        ("raw.events", "lake", 2),
+        ("marts.daily", "serving", 1),
+    ]
+    assert report.enforcer == "lake, serving"
+    assert lake.calls == [("delete", "raw.events")]
+    assert serving.calls == [("delete", "marts.daily")]
+
+
+def test_a_named_store_that_is_missing_or_undeclared_fails_before_any_delete() -> None:
+    lake = FakeStore(_rows())
+    _register("lake", lake, supports_row_delete=True)
+    _register("plain", FakeStore({}))
+    with pytest.raises(PhloConfigError, match="'plain', which does not declare"):
+        run_retention([_policy(), _stored("raw.other", "plain")], now=NOW)
+    with pytest.raises(PhloConfigError, match="'nowhere', which is not installed"):
+        run_retention([_policy(), _stored("raw.other", "nowhere")], now=NOW)
+    assert lake.calls == []

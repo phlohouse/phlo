@@ -95,6 +95,10 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
                 support=CapabilitySupport(
                     supports_snapshots=False,
                     supports_schema_evolution=True,
+                    # Deletes rewrite parts on disk and no history is kept, so
+                    # retention needs no separate expiry step to be final.
+                    supports_row_delete=True,
+                    supports_snapshot_expiry=True,
                 ),
             )
         ]

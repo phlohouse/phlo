@@ -20,6 +20,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -29,6 +30,7 @@ from pandera.pandas import DataFrameModel
 from phlo.capabilities.interfaces import TableStoreSupport
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo_delta import retention as delta_retention
 from phlo_delta.settings import get_settings
 from phlo_delta.tables import (
     append_to_table,
@@ -505,3 +507,44 @@ class DeltaResource:
             files_removed=result["files_removed"],
         )
         return result
+
+    # -- Retention (RetentionTableStore) ------------------------------------
+
+    def count_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> int:
+        """Return how many rows have ``column`` before the timezone-aware ``cutoff``."""
+        _resolve_delta_ref(override_ref)
+        return delta_retention.count_rows_older_than(
+            table_name=table_name, column=column, cutoff=cutoff
+        )
+
+    def delete_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> dict[str, int]:
+        """Delete rows with ``column`` before ``cutoff``; return ``rows_deleted``."""
+        _resolve_delta_ref(override_ref)
+        logger.info("delta_resource_retention_delete_requested", table_name=table_name)
+        result = delta_retention.delete_rows_older_than(
+            table_name=table_name, column=column, cutoff=cutoff
+        )
+        logger.info(
+            "delta_resource_retention_delete_completed",
+            table_name=table_name,
+            rows_deleted=result["rows_deleted"],
+        )
+        return result
+
+    def expire_history(
+        self,
+        *,
+        table_name: str,
+        older_than_hours: int,
+        dry_run: bool = True,
+        override_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Vacuum files only versions older than the window reference, so deleted rows go."""
+        _resolve_delta_ref(override_ref)
+        return delta_retention.expire_history(
+            table_name=table_name, older_than_hours=older_than_hours, dry_run=dry_run
+        )
