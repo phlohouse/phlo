@@ -11,7 +11,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, cast
@@ -877,15 +877,49 @@ API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", 
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
 
 
-def api_provider_extras(config: Mapping[str, object] | None) -> str:
+def installed_query_engines() -> tuple[str, ...]:
+    """Return the query engines installed plugins provide that phlo-api has extras for.
+
+    Each resource plugin is asked for its query engines, so a second engine (for
+    example DuckDB next to Trino) reaches the API image without being selected.
+    A plugin that fails to load is left out; discovery reports it elsewhere.
+    """
+    from importlib.metadata import entry_points
+
+    names: set[str] = set()
+    for entry_point in entry_points(group="phlo.plugins.resources"):
+        if entry_point.name not in API_PROVIDER_EXTRAS:
+            continue
+        try:
+            provider = entry_point.load()()
+            specs = provider.get_query_engines() if hasattr(provider, "get_query_engines") else []
+        except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
+            continue
+        names.update(spec.name for spec in specs if spec.name in API_PROVIDER_EXTRAS)
+    return tuple(sorted(names))
+
+
+def api_provider_extras(
+    config: Mapping[str, object] | None, installed_engines: Sequence[str] = ()
+) -> str:
     """Return the phlo-api extras for the project's selected data providers.
 
     The orchestrator and ingestion extras are always included. Each selected
     table store, catalog and query engine that phlo-api has an extra for is
     added; with nothing selected the default stack's extras are used, so a
     project that picks DuckLake and DuckDB gets an API image without Iceberg,
-    Nessie or Trino.
+    Nessie or Trino. ``installed_engines`` adds every other query engine the
+    project has installed, so notebooks and the Query page can run on each.
     """
+    selected = _selected_api_extras(config)
+    extras = selected.split(",")
+    extras.extend(
+        name for name in installed_engines if name in API_PROVIDER_EXTRAS and name not in extras
+    )
+    return ",".join(extras)
+
+
+def _selected_api_extras(config: Mapping[str, object] | None) -> str:
     capabilities: object = (config or {}).get("capabilities")
     defaults: object = (
         cast(Mapping[str, object], capabilities).get("defaults")
@@ -960,7 +994,7 @@ def apply_notebook_defaults(
     kernel_network = notebook_kernel_network(config, env_overrides)
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
-        selected = api_provider_extras(config)
+        selected = api_provider_extras(config, installed_query_engines())
         if selected != DEFAULT_API_EXTRAS:
             result["PHLO_API_EXTRAS"] = selected
     if not any(service.name == "phlo-notebook-kernels" for service in services):
@@ -978,7 +1012,7 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = api_provider_extras(config)
+        configured = api_provider_extras(config, installed_query_engines())
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])
