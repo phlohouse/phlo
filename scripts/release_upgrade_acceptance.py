@@ -491,7 +491,8 @@ def run_lakehouse_upgrade(
         }
         if (
             upgraded_images != expected
-            or upgraded_images.keys() != prepared.keys()
+            # A release may add services (0.19 split out dagster-code).
+            or not prepared.keys() <= upgraded_images.keys()
             or any(upgraded_images[s] == previous_images[s] for s in previous_images)
         ):
             raise golden.CandidateError(
