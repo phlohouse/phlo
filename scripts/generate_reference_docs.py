@@ -467,11 +467,12 @@ def legacy_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, objec
         for item in endpoints
         if item["path"].startswith("/api/observatory/")
     }
-    if not deprecated == legacy == set(LEGACY_REPLACEMENTS):
+    deprecated_observatory = {route for route in deprecated if " /api/observatory/" in route}
+    if not deprecated_observatory == legacy == set(LEGACY_REPLACEMENTS):
         raise RuntimeError(
             "Every /api/observatory route must be deprecated and listed in LEGACY_REPLACEMENTS; "
             f"not deprecated {sorted(legacy - deprecated)}, "
-            f"unlisted {sorted(deprecated - set(LEGACY_REPLACEMENTS))}, "
+            f"unlisted {sorted(deprecated_observatory - set(LEGACY_REPLACEMENTS))}, "
             f"stale {sorted(set(LEGACY_REPLACEMENTS) - deprecated)}"
         )
     rows = []
@@ -480,6 +481,36 @@ def legacy_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, objec
         if unknown:
             raise RuntimeError(f"{route} names replacements that are not live v1 routes: {unknown}")
         rows.append({"route": route, "replacements": list(replacements), "note": note})
+    return rows
+
+
+def unversioned_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, object]]:
+    """Return each deprecated unversioned route with the /api/v1 route that serves it now."""
+    from phlo_api.legacy_routes import LEGACY_FAMILIES, legacy_family_for_path
+
+    live = {f"{item['method']} {item['path']}" for item in endpoints if not item["deprecated"]}
+    rows = []
+    for item in endpoints:
+        family = legacy_family_for_path(item["path"])
+        if family is None or family.successor is None:
+            continue
+        if not item["deprecated"]:
+            raise RuntimeError(f"{item['method']} {item['path']} must be deprecated in OpenAPI")
+        successor = f"{item['method']} {family.successor}{item['path'][len(family.prefix) :]}"
+        if successor not in live:
+            raise RuntimeError(f"{item['method']} {item['path']} has no live successor {successor}")
+        rows.append(
+            {
+                "route": f"{item['method']} {item['path']}",
+                "replacement": successor,
+                "removed_in": family.removed_in,
+            }
+        )
+    families = {family.prefix for family in LEGACY_FAMILIES if family.successor is not None}
+    if {
+        legacy_family_for_path(str(row["route"]).split(" ", 1)[1]).prefix for row in rows
+    } != families:  # type: ignore[union-attr]
+        raise RuntimeError("Every unversioned route family must have mounted routes")
     return rows
 
 
@@ -513,12 +544,14 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
                 )
     endpoints.sort(key=lambda item: (item["path"], item["method"]))
     replacements = legacy_replacements(endpoints)
+    unversioned = unversioned_replacements(endpoints)
     data: dict[str, object] = {
         "schema_version": 1,
         "api": schema["info"],
         "endpoint_count": len(endpoints),
         "endpoints": endpoints,
         "legacy_replacements": replacements,
+        "unversioned_replacements": unversioned,
     }
     lines = [
         "# HTTP API reference",
@@ -532,6 +565,8 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         "`/health` is public. The security manifest classifies every other route as protected. `/api/v1` always requires identity and authorization; legacy authorization can be optional outside regulated and production modes. See [Authentication and access](auth-and-access.md) for configuration.",
         "",
         f"OpenAPI marks all {len(replacements)} `/api/observatory` routes as deprecated. [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3 removes them in `0.20.0`. [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that are removed without one.",
+        "",
+        f"The {len(unversioned)} routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.",
         "",
         f"## Endpoints ({len(endpoints)})",
         "",
@@ -555,6 +590,17 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         replacement = "<br>".join(f"`{item}`" for item in row["replacements"]) or "None"
         note = cell(row["note"]) if row["note"] else ""
         lines.append(f"| `{row['route']}` | {replacement} | {note} |")
+    lines += [
+        "",
+        "## Unversioned route replacements",
+        "",
+        "Each deprecated unversioned route, the `/api/v1` route that serves the same capability, and the release that removes the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.",
+        "",
+        "| Deprecated route | Replacement | Removed in |",
+        "| --- | --- | --- |",
+    ]
+    for row in unversioned:
+        lines.append(f"| `{row['route']}` | `{row['replacement']}` | `{row['removed_in']}` |")
     return data, "\n".join(lines).rstrip() + "\n"
 
 

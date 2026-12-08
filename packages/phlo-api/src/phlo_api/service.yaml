@@ -47,7 +47,7 @@ compose:
         traefik.http.middlewares.phlo-api-login.errors.query: "${OAUTH2_PROXY_SIGN_IN_QUERY:-/oauth2/sign_in?rd={url}}"
         phlo.metrics.enabled: "true"
         phlo.metrics.port: "phlo-api:4000"
-        phlo.metrics.path: "/api/maintenance/metrics"
+        phlo.metrics.path: "/api/v1/maintenance/metrics"
     environment:
         HOST: 0.0.0.0
         PORT: 4000

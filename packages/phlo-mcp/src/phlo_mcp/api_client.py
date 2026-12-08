@@ -1,8 +1,8 @@
 """HTTP client helpers for phlo-mcp.
 
-PhloApiClient wraps phlo-api routes for MCP tool calls. Asset, run, search,
-quality, lineage, operation, and package-install calls use the canonical
-/api/v1 resources; it no longer calls the deprecated /api/observatory routes.
+PhloApiClient wraps phlo-api routes for MCP tool calls. Every call uses the
+canonical /api/v1 resources; it calls none of the deprecated unversioned
+families.
 Transport failures are never raised: they come back as {"error": ...}
 envelopes so each tool call yields a structured result the agent can
 act on. Requests carry a bearer token when configured, span OpenTelemetry
@@ -68,15 +68,15 @@ class PhloApiClient:
 
     def get_platform_health(self) -> dict[str, Any]:
         """Fetch the overall platform health report from the observability API."""
-        return self._get_object("/api/observability/health")
+        return self._get_object("/api/v1/observability/health")
 
     def get_config(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the deployed platform configuration."""
-        return self._get_json("/api/config")
+        return self._get_json("/api/v1/config")
 
     def get_plugins(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the installed plugin inventory."""
-        return self._get_json("/api/plugins")
+        return self._get_json("/api/v1/plugins")
 
     def install_plugin(self, package_name: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Plan a trusted package install, then apply exactly that plan.
@@ -100,11 +100,11 @@ class PhloApiClient:
 
     def get_services(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the registry of managed services."""
-        return self._get_json("/api/services")
+        return self._get_json("/api/v1/service-definitions")
 
     def get_service_info(self, service_name: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch detailed information for one managed service."""
-        return self._get_json(f"/api/services/{service_name}")
+        return self._get_json(f"/api/v1/service-definitions/{service_name}")
 
     def list_assets(
         self, env: Environment, *, limit: int = 100, cursor: str | None = None
@@ -176,11 +176,11 @@ class PhloApiClient:
 
     def get_contracts(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch all declared data contracts."""
-        return self._get_json("/api/contracts")
+        return self._get_json("/api/v1/contracts")
 
     def get_contract(self, table_name: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the data contract bound to one table."""
-        return self._get_json(f"/api/contracts/{table_name}")
+        return self._get_json(f"/api/v1/contracts/{table_name}")
 
     def create_workflow(
         self,
@@ -205,21 +205,23 @@ class PhloApiClient:
             payload["api_base_url"] = api_base_url
         if provider:
             payload["provider"] = provider
-        return self._post_json("/api/authoring/workflows", json=payload)
+        return self._post_json("/api/v1/authoring/workflows", json=payload)
 
     def validate_workflow(self, workflow_path: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Validate a workflow definition file through the authoring API."""
         return self._post_json(
-            "/api/authoring/workflows/validate", json={"workflow_path": workflow_path}
+            "/api/v1/authoring/workflows/validate", json={"workflow_path": workflow_path}
         )
 
     def validate_schema(self, schema_path: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Validate a schema definition file through the authoring API."""
-        return self._post_json("/api/authoring/schemas/validate", json={"schema_path": schema_path})
+        return self._post_json(
+            "/api/v1/authoring/schemas/validate", json={"schema_path": schema_path}
+        )
 
     def list_templates(self) -> dict[str, Any] | list[dict[str, Any]]:
         """List the authoring templates available for workflow creation."""
-        return self._get_json("/api/authoring/templates")
+        return self._get_json("/api/v1/authoring/templates")
 
     def list_workflows(
         self,
@@ -240,15 +242,15 @@ class PhloApiClient:
             }.items()
             if value
         }
-        return self._get_json("/api/authoring/workflows", params=params or None)
+        return self._get_json("/api/v1/authoring/workflows", params=params or None)
 
     def lint_project(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Run the authoring linter over the current project."""
-        return self._post_json("/api/authoring/project/lint", json={})
+        return self._post_json("/api/v1/authoring/project/lint", json={})
 
     def run_doctor(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Run the authoring doctor diagnostics over the deployment."""
-        return self._get_json("/api/authoring/doctor")
+        return self._get_json("/api/v1/authoring/doctor")
 
     def search_assets(
         self, query: str, env: Environment, *, limit: int = 20, cursor: str | None = None
@@ -338,7 +340,7 @@ class PhloApiClient:
 
     def get_service_status(self) -> list[dict[str, Any]] | dict[str, Any]:
         """Fetch per-service health status from the observability API."""
-        return self._get_json("/api/observability/services")
+        return self._get_json("/api/v1/observability/services")
 
     def get_recent_alerts(
         self, limit: int = 5, cursor: str | None = None
@@ -347,11 +349,11 @@ class PhloApiClient:
         params: dict[str, Any] = {"limit": limit}
         if cursor is not None:
             params["cursor"] = cursor
-        return self._get_json("/api/observability/alerts", params=params)
+        return self._get_json("/api/v1/observability/alerts", params=params)
 
     def get_dashboard_links(self) -> list[dict[str, Any]] | dict[str, Any]:
         """Fetch links to the observability dashboards."""
-        return self._get_json("/api/observability/dashboards")
+        return self._get_json("/api/v1/observability/dashboards")
 
     def get_run_logs(
         self,
@@ -377,7 +379,7 @@ class PhloApiClient:
         }.items():
             if value:
                 params[key] = value
-        payload = self._get_json(f"/api/loki/runs/{run_id}", params=params)
+        payload = self._get_json(f"/api/v1/logs/runs/{run_id}", params=params)
         if isinstance(payload, dict) and payload.get("error"):
             return {"entries": [], "has_more": False, "unavailable": payload["error"]}
         return payload
@@ -412,7 +414,7 @@ class PhloApiClient:
         limit: int = 200,
     ) -> dict[str, Any]:
         """Stream run logs over SSE until timeout, returning events or an unavailable envelope."""
-        url = f"{self.api_base_url}/api/loki/runs/{run_id}/stream"
+        url = f"{self.api_base_url}/api/v1/logs/runs/{run_id}/stream"
         params = {"timeout_seconds": timeout_seconds, "limit": limit}
         events: list[dict[str, Any]] = []
         with self._tracer.start_as_current_span(
@@ -480,7 +482,7 @@ class PhloApiClient:
         params: dict[str, Any] = {"limit": limit}
         if cursor is not None:
             params["cursor"] = cursor
-        payload = self._get_json(f"/api/observability/traces/runs/{run_id}", params=params)
+        payload = self._get_json(f"/api/v1/observability/traces/runs/{run_id}", params=params)
         if isinstance(payload, dict) and payload.get("error"):
             return []
         return payload
@@ -488,7 +490,7 @@ class PhloApiClient:
     def get_logs_query_link(self, service: str | None = None) -> dict[str, Any]:
         """Build a deep link into the logs explorer, optionally scoped to a service."""
         params = {"service": service} if service else None
-        return self._get_object("/api/observability/links/logs", params=params)
+        return self._get_object("/api/v1/observability/links/logs", params=params)
 
     def get_trace_spans(
         self,
@@ -519,7 +521,7 @@ class PhloApiClient:
         }.items():
             if value:
                 params[key] = value
-        payload = self._get_json("/api/observability/traces", params=params)
+        payload = self._get_json("/api/v1/observability/traces", params=params)
         if isinstance(payload, dict) and payload.get("error"):
             return []
         return payload
@@ -527,7 +529,7 @@ class PhloApiClient:
     def get_metrics_query_link(self, metric: str | None = None) -> dict[str, Any]:
         """Build a deep link into the metrics explorer, optionally scoped to a metric."""
         params = {"metric": metric} if metric else None
-        return self._get_object("/api/observability/links/metrics", params=params)
+        return self._get_object("/api/v1/observability/links/metrics", params=params)
 
     def materialize_asset(
         self,

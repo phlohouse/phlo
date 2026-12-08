@@ -286,7 +286,7 @@ def _get_json(
 
 
 def _check_phlo_api(args: argparse.Namespace) -> None:
-    health = _get_json(args, f"{args.api_base_url}/api/observability/health")
+    health = _get_json(args, f"{args.api_base_url}/api/v1/observability/health")
     if not isinstance(health, dict) or "overall_status" not in health:
         raise SmokeFailure("phlo-api observability health response was malformed")
 
@@ -296,7 +296,7 @@ def _check_phlo_api(args: argparse.Namespace) -> None:
 
     filtered_spans = _get_json(
         args,
-        f"{args.api_base_url}/api/observability/traces",
+        f"{args.api_base_url}/api/v1/observability/traces",
         params={"run_id": args.run_id, "limit": "25"},
     )
     if not isinstance(filtered_spans, list):
