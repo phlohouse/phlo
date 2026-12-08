@@ -7,6 +7,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -127,8 +128,7 @@ def test_generated_events_are_deterministic_and_unique_per_partition(tmp_path) -
     spec = importlib.util.spec_from_file_location("scale_events_fixture", module)
     assert spec is not None and spec.loader is not None
     events = importlib.util.module_from_spec(spec)
-    sys.modules["workflows.schemas.scale"] = type(sys)("workflows.schemas.scale")
-    sys.modules["workflows.schemas.scale"].ScaleEventSchema = object  # type: ignore[attr-defined]
+    sys.modules["workflows.schemas.scale"] = SimpleNamespace(ScaleEventSchema=object)
     try:
         spec.loader.exec_module(events)
     finally:

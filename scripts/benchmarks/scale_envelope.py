@@ -716,7 +716,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         measure(Stack(run), report, args.partition, args.repeats)
-    except Exception as exc:  # noqa: BLE001 - every failure is reported in the result
+    except Exception as exc:
         report.error = f"{type(exc).__name__}: {exc}"
     finally:
         if run is not None and not args.keep_running:
