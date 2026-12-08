@@ -29,17 +29,17 @@ class FakeClickHouse(ClickHouseResource):
         self.matched = matched
         self.statements: list[str] = []
 
-    def _settings(self):  # type: ignore[override]
+    def _settings(self):  # type: ignore[override]  # reason: test double skips the server
         return SimpleNamespace(clickhouse_db="default")
 
-    def execute(self, sql, params=None, schema=None):  # type: ignore[override]
+    def execute(self, sql, params=None, schema=None):  # type: ignore[override]  # reason: test double skips the server
         self.statements.append(sql)
         if "system.columns" in sql:
             assert list(params or []) == ["raw", "events"]
             return self.columns
         return [[self.matched]]
 
-    def command(self, sql):  # type: ignore[override]
+    def command(self, sql):  # type: ignore[override]  # reason: test double skips the server
         self.statements.append(sql)
 
 
