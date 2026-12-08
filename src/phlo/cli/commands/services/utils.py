@@ -42,6 +42,7 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
+from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
@@ -858,6 +859,18 @@ def apply_project_tls(
     return overlaid
 
 
+def container_limits(project_config: dict) -> ContainerLimits:
+    """Read phlo.yaml log rotation and memory limits for the project's container backend."""
+    from phlo.infrastructure.container_backend import project_compose_logging
+
+    try:
+        return ContainerLimits.from_project_config(
+            project_config, render_logging=project_compose_logging()
+        )
+    except ValueError as exc:
+        raise user_error("invalid phlo.yaml", details={"infrastructure": str(exc)}) from exc
+
+
 def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
     """Generate Compose, reporting invalid project state as a CLI error."""
     try:
@@ -1348,6 +1361,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         phlo_dir,
         user_overrides=user_overrides,
         env_values={**os.environ, **env_overrides, **existing_env_local},
+        container_limits=container_limits(config),
         **dev,
     )
 

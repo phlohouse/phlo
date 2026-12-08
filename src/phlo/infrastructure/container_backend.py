@@ -122,6 +122,9 @@ class ContainerBackend(Protocol):
     ) -> list[str]:
         """Return command tokens for executing a process inside a running container."""
 
+    def compose_logging(self, max_size: str, max_files: int) -> dict[str, object]:
+        """Return the Compose ``logging:`` block that rotates a service's logs."""
+
 
 ALLOW_COMPOSE_LAYERS_ENV = "PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS"
 _TRUTHY = {"1", "true", "yes", "on"}
@@ -400,6 +403,12 @@ class DockerBackend:
 
     name = "docker"
 
+    def compose_logging(self, max_size: str, max_files: int) -> dict[str, object]:
+        """Rotate json-file logs, the driver ``docker logs`` and log shippers read."""
+        from phlo.plugins.compose.limits import docker_logging
+
+        return docker_logging(max_size, max_files)
+
     @staticmethod
     def _compose_binary() -> str | None:
         if shutil.which("docker") is not None:
@@ -569,6 +578,11 @@ class PodmanBackend:
     """Manage containers through the podman CLI and its compose provider."""
 
     name = "podman"
+
+    def compose_logging(self, max_size: str, max_files: int) -> dict[str, object]:
+        """Cap k8s-file logs; Podman truncates at max-size and keeps no rotated files."""
+        del max_files
+        return {"driver": "k8s-file", "options": {"max-size": max_size}}
 
     def compose_base_cmd(
         self,
@@ -806,6 +820,11 @@ def container_host_identity(backend_name: str) -> tuple[int, int]:
     output = completed.stdout
     rootless = "name=rootless" in output if backend_name == "docker" else output.strip() == "true"
     return (0, 0) if rootless else (os.getuid(), os.getgid())
+
+
+def project_compose_logging(*, cli_backend: str | None = None):
+    """Return the project's container backend renderer for Compose log rotation."""
+    return select_project_container_backend(cli_backend=cli_backend).compose_logging
 
 
 def project_container_host_identity(*, cli_backend: str | None = None) -> tuple[int, int] | None:
