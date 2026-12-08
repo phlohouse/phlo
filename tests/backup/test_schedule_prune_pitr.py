@@ -6,7 +6,6 @@ and a PITR restore of an Iceberg table) is in the PR's verification notes.
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import os
@@ -556,7 +555,7 @@ def test_backup_label_is_read_from_the_base_tarball(tmp_path: Path) -> None:
         tar.addfile(info, io.BytesIO(label))
     text = pitr._backup_label(archive)
     assert pitr._START_WAL.search(text).group(1) == "000000010000000000000002"
-    assert hashlib.sha256(label).hexdigest()
+    assert text == label.decode()
 
 
 def test_no_archiving_service_means_no_recovery(tmp_path: Path) -> None:
