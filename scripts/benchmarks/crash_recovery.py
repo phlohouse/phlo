@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib
 import json
 import os
 import subprocess
@@ -47,7 +48,7 @@ BENCHMARKS_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = BENCHMARKS_DIR.parent
 sys.path.insert(0, str(BENCHMARKS_DIR))
 
-import scale_envelope as envelope  # noqa: E402
+envelope = importlib.import_module("scale_envelope")
 
 TABLE = "crash_events"
 APPROVED_TABLE = "crash_approved"
@@ -455,9 +456,9 @@ class Stack:
         last_line = [""]
         lines: list[str] = []
 
-        def fire() -> None:
+        def fire(action: Callable[[], None]) -> None:
             time.sleep(delay)
-            crash()  # type: ignore[misc]
+            action()
 
         assert process.stdout is not None
         for line in process.stdout:
@@ -466,7 +467,7 @@ class Stack:
             if crash is not None and not fired.is_set() and hit:
                 last_line[0] = f"{delay:g}s after '{hit}'"
                 fired.set()
-                threading.Thread(target=fire, daemon=True).start()
+                threading.Thread(target=fire, args=(crash,), daemon=True).start()
         code = process.wait(timeout=1800)
         if crash is None and code != 0:
             raise CrashRecoveryError(f"ingest failed ({code}):\n{''.join(lines)[-3000:]}")
@@ -567,7 +568,7 @@ class Stack:
         """Return a catalog ref's head, or None when it does not exist."""
         try:
             return str(self.nessie(f"/api/v2/trees/{ref}")["reference"]["hash"])
-        except Exception:  # noqa: BLE001 - a missing or unreachable ref has no hash
+        except Exception:
             return None
 
     def wait_ref_moves(self, ref: str, timeout: float = 600) -> None:
@@ -797,7 +798,7 @@ def run_scenarios(
                 runner.ingest_crash(outcome, replay=True)
             else:
                 getattr(runner, method)(outcome)
-        except Exception as exc:  # noqa: BLE001 - every scenario reports its own failure
+        except Exception as exc:
             outcome.error = f"{type(exc).__name__}: {exc}"[:2000]
             # Leave the stack running for the next scenario.
             for service in ALL_SERVICES:
@@ -871,7 +872,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         first = datetime.now(UTC).date() - timedelta(days=1)
         run_scenarios(Stack(run), report, scenarios, first)
-    except Exception as exc:  # noqa: BLE001 - the report carries the failure
+    except Exception as exc:
         report.error = f"{type(exc).__name__}: {exc}"
     finally:
         if run is not None and not args.keep_running:

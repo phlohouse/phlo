@@ -86,7 +86,7 @@ class PhloRunLauncher(DefaultRunLauncher):
 
         try:
             client = self._get_grpc_client_for_termination(run.run_id)
-        except Exception:  # noqa: BLE001 - unreadable state is not evidence of death
+        except Exception:
             client = None
         if client is None:
             # Not launched through a code server (or already finished).
@@ -98,7 +98,7 @@ class PhloRunLauncher(DefaultRunLauncher):
                 ),
                 CanCancelExecutionResult,
             )
-        except Exception:  # noqa: BLE001 - an unreachable server may still run it
+        except Exception:
             return CheckRunHealthResult(WorkerStatus.RUNNING, "code server unreachable")
         if result.can_cancel:
             return CheckRunHealthResult(WorkerStatus.RUNNING)
@@ -141,7 +141,7 @@ def fail_orphaned_cli_runs(instance: Any, *, hostname: str | None = None) -> lis
                 "because its container restarted; the run did not finish.",
             )
             failed.append(run.run_id)
-    except Exception:  # noqa: BLE001 - callers must not fail on cleanup
+    except Exception:
         logger.warning("orphaned_cli_run_cleanup_failed", host=host, exc_info=True)
         return failed
     if failed:

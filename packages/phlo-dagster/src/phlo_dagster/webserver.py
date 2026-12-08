@@ -595,7 +595,7 @@ def _fail_orphaned_cli_runs() -> None:
     try:
         with DagsterInstance.get() as instance:
             fail_orphaned_cli_runs(instance)
-    except Exception:  # noqa: BLE001 - housekeeping must never block startup
+    except Exception:
         return
 
 

@@ -125,7 +125,7 @@ def _fail_orphaned_runs(fail: Any) -> None:
     try:
         with DagsterInstance.get() as instance:
             fail(instance)
-    except Exception:  # noqa: BLE001 - housekeeping must never block a run
+    except Exception:
         return
 
 
