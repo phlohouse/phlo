@@ -7,6 +7,7 @@ Generates docker-compose.yml and .env/.env.local files from service definitions.
 import os
 import platform
 import re
+import shlex
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
@@ -131,6 +132,28 @@ def _apply_credential_files(
         name, definition = apply_secret_env(service.name, declaration, service_config)
         compose.setdefault("configs", {})[name] = definition
     label_secrets_revision(service_config)
+
+
+def _make_healthcheck_portable(config: dict[str, Any]) -> None:
+    """Render an exec-form healthcheck with whitespace in an argument as CMD-SHELL.
+
+    Podman's Docker-compatible API, which docker-compose uses as Podman's compose
+    provider, splits exec-form healthcheck arguments on whitespace, so
+    ``["CMD", "python", "-c", "import sys; ..."]`` runs ``python -c import`` and
+    the service never turns healthy. The same command quoted for ``/bin/sh``
+    runs identically on Docker and Podman.
+    """
+    healthcheck = config.get("healthcheck")
+    if not isinstance(healthcheck, dict):
+        return
+    test = healthcheck.get("test")
+    if (
+        isinstance(test, list)
+        and len(test) > 1
+        and test[0] == "CMD"
+        and any(re.search(r"\s", str(arg)) for arg in test[1:])
+    ):
+        healthcheck["test"] = ["CMD-SHELL", shlex.join(str(arg) for arg in test[1:])]
 
 
 class ComposeGenerator:
@@ -415,6 +438,7 @@ class ComposeGenerator:
         self._remove_windows_quoted_empty_environment_values(config, env_values or {})
         # User overrides remain last so they take precedence over every phase.
         self._apply_user_overrides(config, user_override or {})
+        _make_healthcheck_portable(config)
         return config
 
     def _service_image_config(self, service: ServiceDefinition, output_dir: Path) -> dict[str, Any]:
