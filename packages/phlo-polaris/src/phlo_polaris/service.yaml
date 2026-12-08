@@ -55,16 +55,20 @@ env_vars:
   POLARIS_WRITER_CLIENT_SECRET:
     description: Principal client secret granted write access to the Phlo catalog
     secret: true
+    # Reset in Polaris, then saved to .phlo/polaris-principals.json for the catalog clients.
     rotate:
-      refuse: Polaris issues this principal's credentials itself and phlo keeps them in .phlo/polaris-principals.json; this value is not used
+      apply: phlo_polaris.rotation:apply_principal_secret
+      verify: phlo_polaris.rotation:verify_principal_secret
   POLARIS_READER_CLIENT_ID:
     default: phlo_reader
     description: Principal client id granted read access to the Phlo catalog
   POLARIS_READER_CLIENT_SECRET:
     description: Principal client secret granted read access to the Phlo catalog
     secret: true
+    # Reset in Polaris, then saved to .phlo/polaris-principals.json for the catalog clients.
     rotate:
-      refuse: Polaris issues this principal's credentials itself and phlo keeps them in .phlo/polaris-principals.json; this value is not used
+      apply: phlo_polaris.rotation:apply_principal_secret
+      verify: phlo_polaris.rotation:verify_principal_secret
 
 hooks:
   post_start:
