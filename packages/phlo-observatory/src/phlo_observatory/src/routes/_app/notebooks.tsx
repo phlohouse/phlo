@@ -14,7 +14,11 @@ import type { CellState, NotebookCell } from '@/lib/notebook'
 import type { CellWork } from '@/components/notebooks/use-kernel'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
-import { QueryEngineLabel } from '@/components/notebooks/engine-label'
+import type { QueryEngines } from '@/components/notebooks/engine-label'
+import {
+  QueryEngineContext,
+  engineLabelFor,
+} from '@/components/notebooks/engine-label'
 import {
   deleteNotebook,
   duplicateNotebook,
@@ -491,6 +495,7 @@ function workFor(cell: NotebookCell): CellWork | string {
     kind: cell.engine === 'duckdb' ? 'duckdb' : 'sql',
     source: cell.source,
     name: cell.name,
+    queryEngine: cell.engine === 'duckdb' ? null : (cell.query_engine ?? null),
   }
 }
 
@@ -507,9 +512,9 @@ function useCellRuns({
   kernel,
   cellsRef,
   initial,
-  engineLabel,
+  engines,
 }: {
-  engineLabel: string | null
+  engines: QueryEngines
   env: string
   kernel: ReturnType<typeof useKernel>
   cellsRef: React.RefObject<Array<NotebookCell>>
@@ -569,7 +574,7 @@ function useCellRuns({
         {
           key: mySeq,
           cell: id,
-          label: cell.name ?? cellLabel(cell, engineLabel),
+          label: cell.name ?? cellLabel(cell, engineLabelFor(engines, cell)),
           status: next.status,
           ms: next.run?.duration_ms,
           at,
@@ -665,7 +670,13 @@ function NotebookWorkspace({
   const [selected, setSelected] = React.useState<string | null>(
     cells.find((cell) => cell.kind !== 'markdown')?.id ?? null,
   )
-  const engineLabel = workspace.list.query_engine.label
+  const engines = React.useMemo<QueryEngines>(
+    () => ({
+      selected: workspace.list.query_engine,
+      engines: workspace.list.query_engines,
+    }),
+    [workspace.list.query_engine, workspace.list.query_engines],
+  )
   const existing = existingKernel(workspace, path)
   const resetRef = React.useRef<() => void>(() => undefined)
   const kernel = useKernel({
@@ -681,7 +692,7 @@ function NotebookWorkspace({
     kernel,
     cellsRef,
     initial: notebook.draft.states,
-    engineLabel,
+    engines,
   })
   resetRef.current = runs.reset
   const notebookRuns = useNotebookRuns(env, path)
@@ -859,7 +870,7 @@ function NotebookWorkspace({
   )
 
   return (
-    <QueryEngineLabel.Provider value={engineLabel}>
+    <QueryEngineContext.Provider value={engines}>
       <>
         <NotebookHeader
           path={path}
@@ -1001,7 +1012,7 @@ function NotebookWorkspace({
           onPromoted={() => setPromoting(null)}
         />
       </>
-    </QueryEngineLabel.Provider>
+    </QueryEngineContext.Provider>
   )
 }
 

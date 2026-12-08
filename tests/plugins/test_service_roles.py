@@ -214,3 +214,89 @@ def test_a_role_cannot_be_both_required_and_used() -> None:
         ServiceDefinition(
             name="x", description="", requires=["object_store"], uses=["object_store"]
         )
+
+
+CLIENT = ServiceDefinition(
+    name="api",
+    description="",
+    client_of=["query_engine"],
+    compose={"environment": {"MODE": "x", "SHARED": "mine"}},
+    secret_env={"user": "999:999", "variables": {"TOKEN": "t"}},
+)
+
+
+def _engine_service(name: str, **settings: dict[str, str]) -> ServiceDefinition:
+    return ServiceDefinition(
+        name=name, description=name, client_settings={"query_engine": settings}
+    )
+
+
+def test_every_enabled_engine_hands_its_clients_their_settings() -> None:
+    warehouse = _engine_service(
+        "warehouse",
+        environment={"WAREHOUSE_DB": "default", "SHARED": "theirs"},
+        secret_env={"WAREHOUSE_PASSWORD": "${WAREHOUSE_PASSWORD:?generate it}"},
+    )
+    lake = _engine_service("lake", secret_env={"LAKE_TOKEN": "${LAKE_TOKEN:?}"})
+    services = {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            [CLIENT, warehouse, lake], available_services=[CLIENT, warehouse, lake]
+        )
+    }
+    api = services["api"]
+    # The client keeps its own value where both set one.
+    assert api.compose["environment"] == {"WAREHOUSE_DB": "default", "SHARED": "mine", "MODE": "x"}
+    assert api.secret_env == {
+        "user": "999:999",
+        "variables": {
+            "LAKE_TOKEN": "${LAKE_TOKEN:?}",
+            "WAREHOUSE_PASSWORD": "${WAREHOUSE_PASSWORD:?generate it}",
+            "TOKEN": "t",
+        },
+    }
+    assert "warehouse" not in api.depends_on  # a client runs without any engine
+
+
+def test_an_installed_engine_that_is_not_enabled_hands_nothing() -> None:
+    warehouse = _engine_service("warehouse", secret_env={"WAREHOUSE_PASSWORD": "${W:?}"})
+    services = ServiceManifestResolver.expand_dependencies(
+        [CLIENT], available_services=[CLIENT, warehouse]
+    )
+    assert services[0].secret_env == CLIENT.secret_env
+    assert services[0].compose == CLIENT.compose
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("client_of", ["Query-Engine"]),
+        ("client_settings", {"query_engine": {"volumes": {"a": "b"}}}),
+        ("client_settings", {"query_engine": {"environment": {"PORT": 1}}}),
+    ],
+)
+def test_client_declarations_are_validated(field: str, value: object) -> None:
+    with pytest.raises(ValueError, match=field):
+        ServiceDefinition(name="bad", description="", **{field: value})
+
+
+def test_shipped_clickhouse_hands_the_api_its_credentials() -> None:
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    services = ServiceDiscovery().discover()
+    api, clickhouse = services.get("phlo-api"), services.get("clickhouse")
+    if api is None or clickhouse is None:
+        pytest.skip("phlo-api or phlo-clickhouse is not installed")  # reason: optional packages
+    bound = {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            [api, clickhouse], available_services=list(services.values())
+        )
+    }
+    password = bound["phlo-api"].secret_env["variables"]["CLICKHOUSE_PASSWORD"]
+    assert password.startswith("${CLICKHOUSE_PASSWORD:?")
+    alone = ServiceManifestResolver.expand_dependencies(
+        [api], available_services=list(services.values())
+    )
+    api_alone = next(service for service in alone if service.name == "phlo-api")
+    assert "CLICKHOUSE_PASSWORD" not in api_alone.secret_env["variables"]

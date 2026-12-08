@@ -52,6 +52,21 @@ Python and DuckDB cells need only the kernel host. Notebooks saved before engine
 were selectable say `trino` in their SQL cells; they run on the selected engine
 unchanged.
 
+A stack can have more than one query engine. Each SQL cell has an engine picker
+in its header listing the selected engine (marked default), every other installed
+engine with a read-only path that can serve this environment, and DuckDB on the
+notebook's own results. A cell that picks an engine stores its name as
+`query_engine` in the cell's `metadata.phlo` and always runs there: if that engine
+is not installed, the cell fails with a message saying so, instead of running
+somewhere else. A cell that picks none follows the selected engine. A schedule's
+signature covers each cell's engine, so changing it pauses the schedule like any
+other edit. Only cells on the selected engine can be promoted to a dbt model,
+because dbt runs on that engine.
+
+Adding an engine's service, for example `phlo services add clickhouse`, is all
+the setup a cell needs: the engine's service hands the API the credentials its
+read-only path uses (see [ADR 0095](../architecture/decisions/0095-notebook-cells-pick-query-engine.md)).
+
 With your own authorization setup, the person using notebooks needs
 `object.read` and `object.write` on the environment to open and save them,
 `run.execute` to start kernels, and `dataset.query` for SQL cells. Scheduling

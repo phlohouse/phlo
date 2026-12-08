@@ -446,8 +446,36 @@ class _FakeEngine(TrinoReadOnlyQuery):
         return "lake"
 
 
+class _FakeClickHouse:
+    """A second installed engine, with no catalog browser."""
+
+    sql_dialect = "clickhouse"
+    display_name = "ClickHouse"
+
+    def scope(self, env, ref):
+        return "marts"
+
+    def validate(self, sql, scope):
+        return sql
+
+
 def _fake_engine(name=None):
-    return "trino", _FakeEngine()
+    """Trino is selected; ClickHouse is installed too; anything else is not."""
+    from phlo.capabilities import ReadOnlyQueryUnavailable
+
+    if name in (None, "trino"):
+        return "trino", _FakeEngine()
+    if name == "clickhouse":
+        return "clickhouse", _FakeClickHouse()
+    raise ReadOnlyQueryUnavailable(f"The query engine {name!r} has no read-only query path.")
+
+
+class _Queries(list):
+    """SQL each lakehouse cell ran, with the engine it asked for in ``engines``."""
+
+    def __init__(self):
+        super().__init__()
+        self.engines: list[str | None] = []
 
 
 @pytest.fixture
@@ -463,11 +491,13 @@ def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
     )
     monkeypatch.setattr(v1_notebooks, "REGISTRY", registry)
     monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
-    queries: list[str] = []
+    queries = _Queries()
 
     def fake_rows(_deployment):
-        async def run(env, sql, cancelled):
+        async def run(env, sql, cancelled, engine=None):
+            _fake_engine(engine)  # a named engine that is not installed fails, never falls back
             queries.append(sql)
+            queries.engines.append(engine)
             return ROWS
 
         return run
@@ -743,7 +773,7 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
         json={"cron": "*/15 * * * *", "expected_digest": document["digest"]},
     )
 
-    async def query(env, sql, cancelled):
+    async def query(env, sql, cancelled, engine=None):
         return ROWS
 
     scheduler = NotebookScheduler(
@@ -979,7 +1009,9 @@ def test_the_list_names_the_selected_engine(notebook_api, monkeypatch):
         "catalog_browser": True,
     }
 
-    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", lambda: ("clickhouse", _Other()))
+    monkeypatch.setattr(
+        v1_notebooks, "resolve_read_only_query", lambda name=None: ("clickhouse", _Other())
+    )
     engine = client.get("/api/v1/notebooks?env=prod").json()["query_engine"]
     assert (engine["name"], engine["label"], engine["dialect"]) == (
         "clickhouse",
@@ -994,10 +1026,195 @@ def test_an_engine_without_a_read_only_path_is_reported_not_replaced(notebook_ap
 
     client, _ = notebook_api
 
-    def refuse():
+    def refuse(name=None):
         raise ReadOnlyQueryUnavailable("The query engine 'duckdb' has no read-only query path.")
 
     monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", refuse)
     engine = client.get("/api/v1/notebooks?env=prod").json()["query_engine"]
     assert engine["available"] is False
     assert "'duckdb' has no read-only query path" in engine["reason"]
+
+
+# -- choosing a query engine per cell -------------------------------------------
+
+
+def _parse(root, raw, path="a.ipynb"):
+    (root / "notebooks").mkdir(exist_ok=True)
+    (root / "notebooks" / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / "notebooks" / path).write_text(raw)
+    return notebook_files.read_notebook(root, path)
+
+
+def test_a_cell_keeps_the_engine_it_picks_and_old_files_keep_the_selected_one(tmp_path):
+    cells = [
+        notebook_files.NotebookCell(
+            id="a",
+            kind="sql",
+            source="SELECT 1",
+            engine="lakehouse",
+            name="t",
+            query_engine="clickhouse",
+        ),
+        notebook_files.NotebookCell(
+            id="b",
+            kind="sql",
+            source="SELECT 1",
+            engine="duckdb",
+            name="u",
+            query_engine="clickhouse",
+        ),
+        notebook_files.NotebookCell(id="c", kind="sql", source="SELECT 1", name="v"),
+    ]
+    rendered = json.loads(notebook_files.render_notebook(cells))
+    assert [cell["metadata"]["phlo"] for cell in rendered["cells"]] == [
+        {"kind": "sql", "engine": "lakehouse", "query_engine": "clickhouse", "name": "t"},
+        {"kind": "sql", "engine": "duckdb", "name": "u"},  # DuckDB runs in the kernel
+        {"kind": "sql", "engine": "lakehouse", "name": "v"},
+    ]
+    read = _parse(tmp_path, json.dumps(rendered))
+    assert [cell.query_engine for cell in read.cells] == ["clickhouse", None, None]
+
+    rendered["cells"][0]["metadata"]["phlo"]["query_engine"] = "Not An Engine!"
+    read = _parse(tmp_path, json.dumps(rendered))
+    assert read.cells[0].query_engine is None
+    with pytest.raises(notebook_files.NotebookInvalid):
+        notebook_files.render_notebook([replace_cell(cells[0], query_engine="Bad Name")])
+
+
+def replace_cell(cell, **changes):
+    from dataclasses import replace
+
+    return replace(cell, **changes)
+
+
+def test_picking_an_engine_changes_what_a_schedule_signed_but_old_signatures_hold(tmp_path):
+    from dataclasses import replace
+
+    from phlo_api import notebook_signing
+
+    import hashlib
+
+    document = _parse(tmp_path, json.dumps(SAMPLE), "market/trials.ipynb")
+    before = notebook_signing.code_digest(document)
+    # A notebook from before cells could pick an engine hashes exactly as the
+    # old digest did, so schedules signed then keep their signatures.
+    old_payload = {
+        "cells": [
+            [cell.kind, cell.engine, cell.name, cell.source]
+            for cell in document.cells
+            if cell.kind != "markdown"
+        ],
+        "packages": list(document.settings.packages),
+    }
+    assert before == hashlib.sha256(json.dumps(old_payload, sort_keys=True).encode()).hexdigest()
+    picked = replace(
+        document,
+        cells=[
+            replace(c, query_engine="clickhouse") if c.kind == "sql" else c for c in document.cells
+        ],
+    )
+    assert notebook_signing.code_digest(picked) != before
+
+
+def test_the_list_offers_every_installed_engine(notebook_api, monkeypatch):
+    client, _ = notebook_api
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
+    monkeypatch.setattr(
+        v1_notebooks, "list_capabilities", lambda family: ["trino", "clickhouse", "gone"]
+    )
+    listing = client.get("/api/v1/notebooks?env=prod").json()
+    assert listing["query_engine"]["name"] == "trino"
+    engines = {item["name"]: item for item in listing["query_engines"]}
+    assert [item["name"] for item in listing["query_engines"]] == ["clickhouse", "gone", "trino"]
+    assert (engines["clickhouse"]["label"], engines["clickhouse"]["available"]) == (
+        "ClickHouse",
+        True,
+    )
+    assert engines["trino"]["catalog_browser"] and not engines["clickhouse"]["catalog_browser"]
+    assert engines["gone"]["available"] is False
+    assert "'gone'" in engines["gone"]["reason"]
+
+
+def test_a_cell_runs_on_the_engine_it_picks_and_never_on_another(kernel_api):
+    client, _, _, queries = kernel_api
+    kernel = _start(client)["id"]
+    picked = _run(
+        client,
+        kernel,
+        {"kind": "sql", "source": "SELECT 1", "name": "marts", "query_engine": "clickhouse"},
+    )
+    assert picked["status"] == "ok", picked
+    default = _run(client, kernel, {"kind": "sql", "source": "SELECT 1", "name": "lake"})
+    assert default["status"] == "ok", default
+    assert queries.engines == ["clickhouse", None]
+
+    missing = client.post(
+        f"/api/v1/notebooks/kernels/{kernel}/runs?env=prod",
+        json={"kind": "sql", "source": "SELECT 1", "name": "x", "query_engine": "nope"},
+    )
+    assert missing.status_code == 503
+    assert "'nope'" in missing.json()["error"]["message"]
+    bad = client.post(
+        f"/api/v1/notebooks/kernels/{kernel}/runs?env=prod",
+        json={"kind": "sql", "source": "SELECT 1", "name": "x", "query_engine": "Bad!"},
+    )
+    assert bad.status_code == 422
+    assert queries.engines == ["clickhouse", None]
+
+
+def test_a_whole_notebook_run_uses_each_cells_engine(kernel_api):
+    client, _, _, queries = kernel_api
+    document = _open(client)
+    cells = document["cells"]
+    cells[1]["query_engine"] = "clickhouse"
+    cells.append(
+        {"id": "q2", "kind": "sql", "source": "SELECT 2", "name": "lake", "engine": "lakehouse"}
+    )
+    saved = client.put(
+        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+        json={"cells": cells, "expected_digest": document["digest"]},
+    )
+    assert saved.status_code == 200, saved.text
+    assert [c.get("query_engine") for c in saved.json()["cells"]] == [
+        None,
+        "clickhouse",
+        None,
+        None,
+    ]
+    client.post("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb")
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        runs = client.get("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb").json()
+        if runs["items"] and runs["items"][0]["status"] != "running":
+            break
+        time.sleep(0.3)
+    assert runs["items"][0]["status"] == "ok", runs["items"][0]
+    assert queries.engines == ["clickhouse", None]
+
+
+def test_promote_refuses_a_cell_on_another_engine_than_dbt(notebook_api, monkeypatch):
+    client, root = notebook_api
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
+    dbt = root / "workflows/transforms/dbt"
+    dbt.mkdir(parents=True)
+    (dbt / "dbt_project.yml").write_text("name: demo\n")
+    document = _open(client)
+    cells = document["cells"]
+    cells[1]["query_engine"] = "clickhouse"
+    client.put(
+        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+        json={"cells": cells, "expected_digest": document["digest"]},
+    )
+    url = "/api/v1/notebooks/promote?env=prod&path=market/trials.ipynb"
+    refused = client.post(url, json={"cell_id": "q1", "model": "marts"})
+    assert refused.status_code == 422
+    assert "dbt models run on Trino" in refused.json()["error"]["message"]
+
+    document = _open(client)
+    cells = document["cells"]
+    cells[1]["query_engine"] = "trino"  # the selected engine, named: dbt runs it
+    client.put(
+        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+        json={"cells": cells, "expected_digest": document["digest"]},
+    )
+    assert client.post(url, json={"cell_id": "q1", "model": "marts"}).status_code == 200

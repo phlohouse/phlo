@@ -17,6 +17,8 @@ export type CellWork = {
   kind: 'python' | 'duckdb' | 'sql'
   source: string
   name: string | null
+  /** The query engine a lakehouse SQL cell picked; null runs on the selected one. */
+  queryEngine?: string | null
 }
 
 type Started = { id: string } | { error: string }
@@ -173,6 +175,7 @@ export function useKernel({
             kind: work.kind,
             source: work.source,
             name: work.name,
+            query_engine: work.queryEngine ?? null,
             cell_id: work.cellId,
             path,
           },

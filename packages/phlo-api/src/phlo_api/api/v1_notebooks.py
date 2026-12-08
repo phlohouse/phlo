@@ -3,9 +3,10 @@
 Files are plain ``.ipynb`` documents under ``<project>/notebooks``. Kernels run
 Python on the API host, so they are off unless the operator sets
 ``PHLO_NOTEBOOK_KERNELS=1`` on a single-process API.
-Lakehouse SQL never runs in a kernel: the API runs it through the selected
-query engine's validated read-only path, then binds the rows into the kernel
-under the cell's result name.
+Lakehouse SQL never runs in a kernel: the API runs it through a query engine's
+validated read-only path (the one the cell picks from those installed, else the
+selected engine), then binds the rows into the kernel under the cell's result
+name.
 
 Cells run in the background: starting a run returns at once and the page polls
 it, seeing output as it arrives. Each cell's last output is kept outside git so
@@ -32,7 +33,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
-from phlo.capabilities.resolver import resolve_read_only_query
+from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
 from phlo.rbac.models import CanonicalAction
 from pydantic import Field
 
@@ -76,6 +77,7 @@ router = APIRouter(tags=["v1 notebooks"])
 _PATH_QUERY = frozenset({"env", "path"})
 _DELETE_QUERY = frozenset({"env", "path", "digest"})
 ResultName = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+EngineName = Field(default=None, pattern=files.QUERY_ENGINE_NAME.pattern)
 Digest = Field(pattern=r"^[a-f0-9]{64}$")
 
 
@@ -106,7 +108,10 @@ class NotebookList(WireModel):
     root: str
     items: list[NotebookSummary]
     truncated: bool
+    # The selected engine: what a SQL cell that picks none runs on.
     query_engine: QueryEngineInfo
+    # Every installed engine with a read-only path, for a cell to pick from.
+    query_engines: list[QueryEngineInfo] = Field(default_factory=list)
 
 
 class NotebookCell(WireModel):
@@ -115,6 +120,7 @@ class NotebookCell(WireModel):
     source: str = Field(max_length=256 * 1024)
     name: str | None = ResultName
     engine: Literal["lakehouse", "trino", "duckdb"] | None = None
+    query_engine: str | None = EngineName
 
 
 class NotebookScheduleView(WireModel):
@@ -209,6 +215,7 @@ class RunStart(WireModel):
     kind: Literal["python", "duckdb", "sql", "trino"]
     source: str = Field(max_length=256 * 1024)
     name: str | None = ResultName
+    query_engine: str | None = EngineName
     cell_id: str | None = Field(default=None, min_length=1, max_length=64)
     path: str | None = Field(default=None, max_length=512)
 
@@ -453,12 +460,12 @@ def _carry_schedule(
     )
 
 
-def _engine_info(env: str) -> QueryEngineInfo:
+def _engine_info(env: str, name: str | None = None) -> QueryEngineInfo:
     try:
-        name, engine, _ = _engine(env)
+        name, engine, _ = _engine(env, name)
     except ReadOnlyQueryUnavailable as exc:
         return QueryEngineInfo(
-            name=None, label=None, dialect=None, available=False, reason=str(exc)
+            name=name, label=None, dialect=None, available=False, reason=str(exc)
         )
     return QueryEngineInfo(
         name=name,
@@ -579,21 +586,31 @@ def notebook_budget(deployment: ApiDeploymentSettings) -> PreviewBudget:
     )
 
 
-def _engine(env: str) -> tuple[str, ReadOnlyQueryEngine, str]:
-    """The selected query engine's read-only path and its scope for ``env``."""
+def _engine(env: str, name: str | None = None) -> tuple[str, ReadOnlyQueryEngine, str]:
+    """A query engine's read-only path (``name``, else the selected one) and its scope for ``env``.
+
+    A named engine that is not installed is an error, never the selected engine.
+    """
     targets = _targets()
     if env not in targets:
         raise ReadOnlyQueryUnavailable("Environment is not configured.")
-    name, engine = resolve_read_only_query()
+    name, engine = resolve_read_only_query(name) if name else resolve_read_only_query()
     return name, engine, engine.scope(env, targets[env].nessie_ref)
 
 
+def _engines(env: str) -> list[QueryEngineInfo]:
+    """Every installed engine with a read-only path, as it stands for ``env``."""
+    return [_engine_info(env, name) for name in sorted(list_capabilities("read_only_query"))]
+
+
 def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
-    """Run notebook SQL through the selected engine's validated, ref-scoped read-only path."""
+    """Run notebook SQL through a query engine's validated, ref-scoped read-only path."""
     budget = notebook_budget(deployment)
 
-    async def run(env: str, sql: str, cancelled: Callable[[], bool]) -> dict[str, Any]:
-        _, engine, scope = _engine(env)
+    async def run(
+        env: str, sql: str, cancelled: Callable[[], bool], engine_name: str | None = None
+    ) -> dict[str, Any]:
+        _, engine, scope = _engine(env, engine_name)
         return await engine.run(
             engine.validate(sql, scope),
             scope=scope,
@@ -618,6 +635,7 @@ async def v1_notebooks(request: Request, env: Environment) -> NotebookList:
         items=[NotebookSummary(**vars(item)) for item in items],
         truncated=truncated,
         query_engine=_engine_info(env),
+        query_engines=_engines(env),
     )
 
 
@@ -945,9 +963,17 @@ async def v1_notebook_promote(
             "Only a lakehouse SQL cell can become a model.", code="notebook_invalid"
         )
     try:
-        _, engine, catalog = _engine(env)
+        selected, engine, catalog = _engine(env)
     except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(str(exc)) from exc
+    if cell.query_engine and cell.query_engine != selected:
+        # dbt models run on the selected engine; another engine's tables and SQL are not theirs.
+        other = _engine_info(env, cell.query_engine).label or cell.query_engine
+        raise UnprocessableInputError(
+            f"dbt models run on {engine.display_name}, and this cell runs on "
+            f"{other}. Run the cell on {engine.display_name} to promote it.",
+            code="notebook_invalid",
+        )
     try:
         planned = notebook_promote.plan(
             project_root(),
@@ -1031,7 +1057,9 @@ def _work(payload: RunStart) -> CellWork:
     if payload.kind != "python" and not payload.source.strip():
         raise UnprocessableInputError("Write some SQL first.", code="notebook_invalid")
     kind = "sql" if payload.kind == "trino" else payload.kind  # "trino" is the old name
-    return CellWork(kind, payload.source, payload.name)
+    return CellWork(
+        kind, payload.source, payload.name, payload.query_engine if kind == "sql" else None
+    )
 
 
 @router.post("/notebooks/kernels/{kernel_id}/runs", response_model=RunView, status_code=202)
@@ -1045,11 +1073,13 @@ async def v1_notebook_kernel_run(
     if work.kind == "sql":
         _require_query(request, env)
         try:
-            _, engine, scope = _engine(env)
+            _, engine, scope = _engine(env, work.engine)
             engine.validate(work.source, scope)
         except ReadOnlyQueryUnavailable as exc:
             raise BackendUnavailableError(
-                "The lakehouse query engine is not set up for this environment."
+                str(exc)
+                if work.engine
+                else "The lakehouse query engine is not set up for this environment."
             ) from exc
         except ReadOnlyQueryInvalid as exc:
             raise UnprocessableInputError(str(exc), code="notebook_invalid_query") from exc

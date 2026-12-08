@@ -7,7 +7,7 @@ import {
   Loader2Icon,
   PlayIcon,
 } from 'lucide-react'
-import { useEngineLabel } from './engine-label'
+import { engineLabelFor, useQueryEngines } from './engine-label'
 import type { KernelVariable, NotebookSchedule } from '@/lib/data/api/notebooks'
 import type {
   LineageAsset,
@@ -85,7 +85,7 @@ function VariablesTable({
   variables: Array<KernelVariable>
   producedBy: Map<string, NotebookCell>
 }) {
-  const engine = useEngineLabel()
+  const engines = useQueryEngines()
   if (variables.length === 0)
     return (
       <Empty>
@@ -119,7 +119,9 @@ function VariablesTable({
               </td>
               <td className={cn(td, 'text-text-2')}>{variable.shape ?? '–'}</td>
               <td className={cn(td, 'text-text-2')}>
-                {cell ? cellLabel(cell, engine) : 'Python'}
+                {cell
+                  ? cellLabel(cell, engineLabelFor(engines, cell))
+                  : 'Python'}
               </td>
               <td
                 className={cn(

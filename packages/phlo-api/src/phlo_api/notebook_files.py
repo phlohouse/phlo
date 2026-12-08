@@ -25,10 +25,13 @@ NOTEBOOK_DIR = "notebooks"
 MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024
 MAX_NOTEBOOKS = 500
 CellKind = Literal["markdown", "python", "sql"]
-# "lakehouse" runs on whichever query engine is selected. "trino" is what files saved
-# before engines were selectable say; it is read as it is (a schedule's signature
-# covers it) and means the same thing.
+# "lakehouse" runs on a query engine's read-only path: the cell's ``query_engine``
+# when it names one, else whichever engine the project selects. "trino" is what
+# files saved before engines were selectable say; it is read as it is (a
+# schedule's signature covers it) and means the same as "lakehouse".
+# "duckdb" runs in the kernel on the notebook's own results.
 SqlEngine = Literal["lakehouse", "trino", "duckdb"]
+QUERY_ENGINE_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 _WRITE_LOCK = threading.Lock()
@@ -59,6 +62,8 @@ class NotebookCell:
     source: str
     name: str | None = None
     engine: SqlEngine | None = None
+    # The installed query engine a lakehouse SQL cell runs on; None means the selected one.
+    query_engine: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,7 +182,17 @@ def _cell_from_json(value: object, index: int) -> NotebookCell:
             if phlo.get("engine") in ("lakehouse", "trino", "duckdb")
             else "trino"
         )
-        return NotebookCell(id=cell_id, kind="sql", source=source, name=name, engine=engine)
+        query_engine = phlo.get("query_engine") if engine != "duckdb" else None
+        if not isinstance(query_engine, str) or not QUERY_ENGINE_NAME.fullmatch(query_engine):
+            query_engine = None
+        return NotebookCell(
+            id=cell_id,
+            kind="sql",
+            source=source,
+            name=name,
+            engine=engine,
+            query_engine=query_engine,
+        )
     return NotebookCell(id=cell_id, kind="python", source=source, name=name)
 
 
@@ -297,6 +312,10 @@ def _cell_to_json(cell: NotebookCell) -> dict[str, Any]:
     phlo: dict[str, Any] = {}
     if cell.kind == "sql":
         phlo = {"kind": "sql", "engine": cell.engine or "lakehouse"}
+        if cell.query_engine and cell.engine != "duckdb":
+            if not QUERY_ENGINE_NAME.fullmatch(cell.query_engine):
+                raise NotebookInvalid(f"'{cell.query_engine}' is not a query engine name.")
+            phlo["query_engine"] = cell.query_engine
     if cell.name:
         phlo["name"] = cell.name
     return {
