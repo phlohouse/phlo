@@ -15,6 +15,25 @@ const refsSchema = z.object({
   env: environmentSchema,
   items: z.array(refSchema),
 })
+const wapApprovalSchema = z.object({
+  state: z.enum(['awaiting', 'approved', 'rejected']),
+  candidate: z.string().nullable(),
+  required_by: z.array(z.string()),
+  stale: z.boolean(),
+  requested_at: z.iso.datetime({ offset: true }).nullable(),
+  decided_by: z.string().nullable(),
+  decided_at: z.iso.datetime({ offset: true }).nullable(),
+  reason: z.string().nullable(),
+})
+const wapDecisionSchema = z.object({
+  env: environmentSchema,
+  logical_run_id: z.string(),
+  decision: z.enum(['approved', 'rejected']),
+  candidate: z.string(),
+  decided_by: z.string(),
+  decided_at: z.iso.datetime({ offset: true }),
+  reason: z.string().nullable(),
+})
 export const wapPageSchema = z.object({
   env: environmentSchema,
   items: z.array(
@@ -32,6 +51,8 @@ export const wapPageSchema = z.object({
       report_state: z.enum(['verified', 'missing', 'invalid']),
       lifecycle_status: z.string().nullable(),
       reported_at: z.iso.datetime({ offset: true }).nullable(),
+      failure_reason: z.string().nullable().default(null),
+      approval: wapApprovalSchema.nullable().default(null),
     }),
   ),
   scanned_runs: z.number().int().nonnegative(),
@@ -144,6 +165,32 @@ export const getWapRuns = createServerFn({ method: 'GET' })
   .validator(envInput)
   .handler(({ data: { env } }) =>
     phloApi(`/api/v1/wap/runs?env=${env}`, wapPageSchema, { env }),
+  )
+
+export const decideWapApproval = createServerFn({ method: 'POST' })
+  .validator(
+    mutationInput.extend({
+      logicalRunId: z.string().min(1),
+      decision: z.enum(['approved', 'rejected']),
+      candidate: z.string().min(1),
+      reason: z.string().max(2000).optional(),
+    }),
+  )
+  .handler(({ data }) =>
+    phloApi(
+      `/api/v1/wap/runs/${encodeURIComponent(data.logicalRunId)}/approval?env=${data.env}`,
+      wapDecisionSchema,
+      {
+        env: data.env,
+        method: 'POST',
+        idempotencyKey: data.idempotencyKey,
+        body: {
+          decision: data.decision,
+          candidate: data.candidate,
+          reason: data.reason || null,
+        },
+      },
+    ),
   )
 
 export const getBranchDetail = createServerFn({ method: 'GET' })

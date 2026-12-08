@@ -478,3 +478,106 @@ def test_wap_check_verdict_uses_verified_publication_and_keeps_staging_scope(
         execution, "prod_loc", "repo", "release_test", "readings_valid"
     )
     assert verified and normalized is None
+
+
+def _held(**approval):
+    return {
+        "status": "promotion_blocked",
+        "failure_reason": "approval_required",
+        "approval": {
+            "required": True,
+            "required_by": ["asset:dlt_orders"],
+            "requested_at": "2026-12-08T06:00:00+00:00",
+            "state": "awaiting",
+            "candidate": "p1",
+            **approval,
+        },
+    }
+
+
+def test_held_run_shows_what_it_waits_on(wap_api):
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0], **_held())
+    (item,) = client.get("/api/v1/wap/runs?env=prod").json()["items"]
+    assert item["failure_reason"] == "approval_required"
+    assert item["approval"] == {
+        "state": "awaiting",
+        "candidate": "p1",
+        "required_by": ["asset:dlt_orders"],
+        "stale": False,
+        "requested_at": "2026-12-08T06:00:00Z",
+        "decided_by": None,
+        "decided_at": None,
+        "reason": None,
+    }
+
+
+def test_approval_records_the_signed_in_person_on_the_reviewed_candidate(wap_api, monkeypatch):
+    from phlo.wap_approval import WapApprovals
+
+    client, runs, _, root, _ = wap_api
+    audited = []
+    monkeypatch.setattr(
+        v1_wap,
+        "_audit_callback",
+        lambda actor, **kwargs: lambda result: audited.append((actor.subject, kwargs, result)),
+    )
+    _write_report(root, runs[0], **_held())
+    response = client.post(
+        "/api/v1/wap/runs/prod-one/approval?env=prod",
+        headers={"Idempotency-Key": "approve-prod-one"},
+        json={"decision": "approved", "candidate": "p1", "reason": "totals reconcile"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["decided_by"] == "branch-reviewer"
+    assert body["decision"] == "approved"
+    decision = WapApprovals(root).read("prod-one", "p1")
+    assert decision.actor == "branch-reviewer"
+    assert decision.channel == "api"
+    assert decision.reason == "totals reconcile"
+    ((subject, audit, result),) = audited
+    assert subject == "branch-reviewer"
+    assert audit["operation"] == "v1_wap_approval"
+    assert audit["payload"] == {"decision": "approved", "candidate": "p1"}
+    assert result["status"] == "succeeded"
+    # Replaying the same request returns the same decision without a second write.
+    replay = client.post(
+        "/api/v1/wap/runs/prod-one/approval?env=prod",
+        headers={"Idempotency-Key": "approve-prod-one"},
+        json={"decision": "approved", "candidate": "p1", "reason": "totals reconcile"},
+    )
+    assert replay.json() == body
+
+
+@pytest.mark.parametrize(
+    ("env", "body", "status"),
+    [
+        ("prod", {"decision": "approved", "candidate": "p0"}, 409),
+        ("prod", {"decision": "rejected", "candidate": "p1"}, 422),
+        ("staging", {"decision": "approved", "candidate": "p1"}, 404),
+    ],
+)
+def test_approval_refuses_stale_unexplained_or_foreign_decisions(wap_api, env, body, status):
+    from phlo.wap_approval import WapApprovals
+
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0], **_held())
+    response = client.post(
+        f"/api/v1/wap/runs/prod-one/approval?env={env}",
+        headers={"Idempotency-Key": f"decide-{env}-{body['candidate']}"},
+        json=body,
+    )
+    assert response.status_code == status, response.text
+    assert WapApprovals(root).read("prod-one", "p1") is None
+
+
+def test_approval_refuses_a_run_that_is_not_held(wap_api):
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0], status="promoted")
+    response = client.post(
+        "/api/v1/wap/runs/prod-one/approval?env=prod",
+        headers={"Idempotency-Key": "late"},
+        json={"decision": "approved", "candidate": "p1"},
+    )
+    assert response.status_code == 409

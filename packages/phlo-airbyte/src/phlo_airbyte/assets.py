@@ -115,12 +115,14 @@ def phlo_airbyte_connection(
     on_schema_change: str | None = None,
     pii: Mapping[str, str] | None = None,
     retention: Mapping[str, Any] | None = None,
+    approve: bool = False,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
 
-    ``pii`` and ``on_schema_change`` are shared ingestion policies. Airbyte declares
-    that Phlo never sees its rows (see ``AIRBYTE_INGESTION_SUPPORT``), so the shared
-    resolver refuses them from that declaration. Raises: PhloConfigError when set.
+    ``pii``, ``on_schema_change`` and ``approve`` are shared ingestion policies.
+    Airbyte declares that Phlo never sees its rows (see
+    ``AIRBYTE_INGESTION_SUPPORT``), so the shared resolver refuses them from that
+    declaration. Raises: PhloConfigError when set.
 
     ``retention`` is the opt-in data retention policy, for example
     ``{"column": "event_ts", "keep": "400d"}``. It applies to every landed table in
@@ -137,6 +139,7 @@ def phlo_airbyte_connection(
         support=AIRBYTE_INGESTION_SUPPORT,
         pii=pii,
         on_schema_change=on_schema_change,
+        approve=approve,
     )
     _validate_connection_config(connection_id, tables)
     retention_policy = normalize_retention(retention)

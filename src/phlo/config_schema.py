@@ -123,6 +123,13 @@ class WapConfig(BaseModel):
         default=False,
         description="Require checks bound to the unchanged candidate hash before branch publication.",
     )
+    require_approval: bool = Field(
+        default=False,
+        description=(
+            "Hold every WAP publication until a person approves its candidate. "
+            "Assets can also ask for this one at a time with approve=True."
+        ),
+    )
     strategy: Literal["branch", "snapshot"] = Field(
         default="branch",
         description=(
@@ -153,6 +160,16 @@ class WapConfig(BaseModel):
         """Do not apply branch-hash evidence to snapshot-promotion catalogs."""
         if self.require_candidate_bound_checks and self.strategy != "branch":
             raise ValueError("Candidate-bound checks require branch WAP, not snapshot WAP")
+        return self
+
+    @model_validator(mode="after")
+    def validate_require_approval(self) -> WapConfig:
+        """Approval gates WAP publication, so it means nothing without WAP."""
+        if self.require_approval and not self.enabled:
+            raise ValueError(
+                "wap.require_approval needs wap.enabled: true, because approval holds "
+                "a WAP candidate before it is published"
+            )
         return self
 
     @field_validator("job_name", "repository_location_name", "repository_name")

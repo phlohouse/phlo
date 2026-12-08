@@ -88,6 +88,8 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "migrate.database",
         "migrate.config",
         "migrate.tables",
+        "wap.approve",
+        "wap.reject",
     }
 )
 
@@ -122,6 +124,7 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "secrets.get",
         "secrets.export",
         "secrets.exec",
+        "wap.pending",
     }
 )
 
@@ -167,6 +170,8 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.database": "lakehouse",
     "migrate.config": "project",
     "migrate.tables": "lakehouse",
+    "wap.approve": "lakehouse",
+    "wap.reject": "lakehouse",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -211,6 +216,8 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.database": "lakehouse.migrate",
     "migrate.config": "project.configure",
     "migrate.tables": "lakehouse.migrate",
+    "wap.approve": "lakehouse.approve",
+    "wap.reject": "lakehouse.approve",
 }
 
 

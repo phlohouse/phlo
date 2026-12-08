@@ -778,7 +778,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
     monkeypatch.setattr(
         phlo.infrastructure,
         "load_wap_config",
-        lambda: SimpleNamespace(enabled=True, strategy=strategy),
+        lambda: SimpleNamespace(enabled=True, strategy=strategy, require_approval=False),
     )
     branch = "pipeline-run-one"
     run = SimpleNamespace(

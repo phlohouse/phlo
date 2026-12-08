@@ -10,7 +10,7 @@ The API reports version `0.1.0` in OpenAPI. Phase 1 introduces `/api/v1` alongsi
 
 OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3 removes them in `0.20.0`. [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that are removed without one.
 
-## Endpoints (311)
+## Endpoints (312)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -324,6 +324,7 @@ OpenAPI marks all 67 `/api/observatory` routes as deprecated. [ADR 0053](../arch
 | `POST` | `/api/v1/uploads/csv/{upload_id}/destination` | V1 Csv Destination | `v1 CSV candidate ingestion` |
 | `POST` | `/api/v1/uploads/csv/{upload_id}/reclaim` | V1 Csv Upload Reclaim | `v1 CSV uploads` |
 | `GET` | `/api/v1/wap/runs` | V1 Wap Runs | `v1 WAP` |
+| `POST` | `/api/v1/wap/runs/{logical_run_id}/approval` | V1 Wap Approval | `v1 WAP` |
 | `GET` | `/health` | Health | none |
 
 ## Legacy route replacements

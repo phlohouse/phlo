@@ -121,6 +121,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_branch_checks",
             "v1_branch_trial_merge",
             "v1_branch_merge",
+            "v1_wap_approval",
         ),
         action=CanonicalAction.CATALOG_MANAGE.value,
         resource_type="catalog",

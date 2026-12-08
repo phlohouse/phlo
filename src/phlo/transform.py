@@ -28,6 +28,7 @@ from phlo._flow_authoring import (
 from phlo.capabilities.specs import AssetSpec
 from phlo.contracts import SLA, Consumer
 from phlo.plugins.discovery._plugin_loading import discover_plugins
+from phlo.wap_approval import approval_tags
 
 _TRANSFORM_ASSETS: list[AssetSpec] = []
 
@@ -42,13 +43,17 @@ def sql(
     consumers: list[Consumer | str] | None = None,
     sla: SLA | None = None,
     description: str | None = None,
+    approve: bool = False,
 ) -> Callable[[Callable[..., str]], Callable[..., str]]:
     """Register a SQL transform asset.
 
     Requires the ``transform`` transformation and asset providers. Install
     ``phlo-transform`` or use dbt/provider-specific asset declarations instead.
+    ``approve=True`` holds publication of the table until a person approves the
+    run's audited WAP candidate.
     """
 
+    approval = approval_tags(approve)
     from phlo.plugins.discovery._plugin_lifecycle import register_plugin_with_lifecycle
     from phlo.plugins.discovery.registry import get_global_registry
 
@@ -83,6 +88,7 @@ def sql(
                     "asset_type": "transform",
                     "transform_type": "sql",
                     "materialized": materialized,
+                    **approval,
                 },
                 metadata={
                     "table": table,

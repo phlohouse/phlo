@@ -75,6 +75,7 @@ from phlo.capabilities.specs import (
     RunGroupSpec,
 )
 from phlo.logging import get_logger, setup_logging
+from phlo.wap_approval import requires_approval
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
 from phlo_dagster.wap_launch import bind_wap_audit
@@ -715,14 +716,31 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     )
     from phlo.infrastructure import load_wap_config
 
-    if not _verify_isolated_write(runtime, spec) and (
+    isolated = _verify_isolated_write(runtime, spec)
+    staged = not isolated and bool(
         load_wap_config().enabled
         or runtime.tags.get("phlo/wap_branch")
         or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
-    ):
+    )
+    if staged:
         from phlo_dagster.wap_launch import verify_wap_execution
 
         verify_wap_execution(context.run, capability_overrides=dict(spec.capability_overrides))
+    elif not isolated and requires_approval(spec.tags):
+        # Without a WAP candidate there is nothing to hold for approval: the
+        # write would publish directly. Refuse before the asset runs.
+        from phlo.exceptions import PhloConfigError
+
+        raise PhloConfigError(
+            message=(
+                f"{spec.key} is declared with approve=True, so it can only be published "
+                "after a person approves its WAP candidate, and this run is not a WAP run."
+            ),
+            suggestions=[
+                "Set wap.enabled: true in phlo.yaml and launch with phlo materialize",
+                "Or remove approve=True from this asset",
+            ],
+        )
     return runtime
 
 

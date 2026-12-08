@@ -600,3 +600,36 @@ def test_get_wap_definitions_registers_both_cleanup_sensors() -> None:
     sensors = get_wap_definitions().sensors
     assert wap_candidate_cleanup_sensor in sensors
     assert wap_branch_cleanup_sensor in sensors
+
+
+def test_snapshot_promotion_waits_for_approval_of_the_exact_candidates(
+    monkeypatch, tmp_path
+) -> None:
+    """Approval binds to the candidate snapshot IDs the release pointer would expose."""
+    from phlo.wap_approval import decide
+
+    logical_run_id = "logical-snap"
+    namespace = f"pipeline-run-{logical_run_id}"
+    catalog = _PromotionCatalog(revision=0)
+    instance = _promotion_sensor_env(monkeypatch, tmp_path, catalog)
+    monkeypatch.setattr(
+        phlo.infrastructure,
+        "load_wap_config",
+        lambda *a, **k: WapConfig(enabled=True, strategy="snapshot", require_approval=True),
+    )
+    _write_snapshot_launch(logical_run_id, "run-snap", namespace)
+    instance.get_runs.return_value = [_snap_run("run-snap", logical_run_id, namespace)]
+    context = MagicMock(instance=instance, cursor=None)
+
+    wap_auto_promotion_sensor._raw_fn(context)
+    report = WapEvidence(tmp_path).read_report(logical_run_id)
+    assert report["failure_reason"] == "approval_required"
+    assert report["approval"]["candidate"] == "101"
+    assert catalog.promoted == []
+
+    decide(tmp_path, logical_run_id, decision="approved", actor="alice", expected_candidate="101")
+    wap_auto_promotion_sensor._raw_fn(context)
+    report = WapEvidence(tmp_path).read_report(logical_run_id)
+    assert report["status"] == "promoted"
+    assert report["approval"]["decided_by"] == "alice"
+    assert [item["release_id"] for item in catalog.promoted] == [logical_run_id]

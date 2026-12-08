@@ -30,6 +30,7 @@ from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSp
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import Consumer, SLA, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
+from phlo.wap_approval import approval_tags
 from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
 from phlo.retention import RetentionPolicy, normalize_retention, retention_metadata
@@ -238,6 +239,7 @@ def _register_sling_asset(
     extra_metadata: dict[str, Any] | None = None,
     extra_tags: dict[str, str] | None = None,
     retention: RetentionPolicy | None = None,
+    approve: bool = False,
 ) -> AssetSpec:
     """Create an AssetSpec from the replication config and register it.
 
@@ -258,6 +260,7 @@ def _register_sling_asset(
             "asset_type": "ingestion",
             "source": "sling",
             "mode": repl_config.mode,
+            **approval_tags(approve),
         },
         metadata={
             **(extra_metadata or {}),
@@ -323,6 +326,7 @@ def phlo_sling_replication(
     on_schema_change: str | None = None,
     retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, str] | None = None,
+    approve: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
 
@@ -338,6 +342,10 @@ def phlo_sling_replication(
     ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``. Rows older than
     ``keep`` are deleted from the landed table by the scheduled retention job or
     ``phlo retention run``; omitted, nothing is ever deleted.
+
+    ``approve=True`` holds publication until a person approves the run's audited
+    WAP candidate (``phlo wap approve`` or Observatory). It needs WAP; a non-WAP
+    run of the asset is refused before anything is written.
 
     The decorated function receives a ``RuntimeContext`` and may return a
     dict of Sling overrides such as a dynamically resolved ``src_stream`` or
@@ -360,6 +368,7 @@ def phlo_sling_replication(
 
     """
     retention_policy = normalize_retention(retention)
+    approval_tags(approve)
     repl_config = _build_replication_config(
         stream_name=stream_name,
         table_name=table_name,
@@ -391,6 +400,7 @@ def phlo_sling_replication(
             source_func=func,
             override_resolver=resolve_overrides,
             retention=retention_policy,
+            approve=approve,
             description=func.__doc__,
             owner=owner,
             consumers=consumers,
@@ -489,6 +499,7 @@ def phlo_sling_assets(
                 extra_metadata=replication.metadata,
                 extra_tags=replication.tags,
                 retention=normalize_retention(replication.retention),
+                approve=replication.approve,
             )
 
         return func

@@ -105,4 +105,69 @@ describe('WAP observations', () => {
     )
     expect(html).toContain('No WAP runs observed')
   })
+
+  it('shows what a held run waits on and offers review only when it can be decided', () => {
+    const run = page.items[0]
+    const held = {
+      ...run,
+      report_state: 'verified' as const,
+      lifecycle_status: 'promotion_blocked',
+      failure_reason: 'approval_required',
+      approval: {
+        state: 'awaiting' as const,
+        candidate: 'abc123',
+        required_by: ['asset:dlt_orders', 'wap.require_approval'],
+        stale: false,
+        requested_at: '2026-12-08T06:00:00Z',
+        decided_by: null,
+        decided_at: null,
+        reason: null,
+      },
+    }
+    const reviewable = renderToStaticMarkup(
+      <WapObservations data={{ ...page, items: [held] }} onReview={() => {}} />,
+    )
+    expect(reviewable).toContain('Waiting for approval')
+    expect(reviewable).toContain('Required by dlt_orders, project policy')
+    expect(reviewable).toContain('Review')
+    const readOnly = renderToStaticMarkup(
+      <WapObservations data={{ ...page, items: [held] }} />,
+    )
+    expect(readOnly).toContain('Waiting for approval')
+    expect(readOnly).not.toContain('<button')
+  })
+
+  it('records who decided, when and why', () => {
+    const run = page.items[0]
+    const html = renderToStaticMarkup(
+      <WapObservations
+        data={{
+          ...page,
+          items: [
+            {
+              ...run,
+              report_state: 'verified',
+              lifecycle_status: 'promotion_blocked',
+              failure_reason: 'approval_rejected',
+              approval: {
+                state: 'rejected',
+                candidate: 'abc123',
+                required_by: ['asset:dlt_orders'],
+                stale: false,
+                requested_at: '2026-12-08T06:00:00Z',
+                decided_by: 'alice@example.com',
+                decided_at: '2026-12-08T07:30:00Z',
+                reason: 'Totals do not reconcile',
+              },
+            },
+          ],
+        }}
+        onReview={() => {}}
+      />,
+    )
+    expect(html).toContain('Rejected')
+    expect(html).toContain('by alice@example.com · 8 Dec 2026, 07:30:00 UTC')
+    expect(html).toContain('Totals do not reconcile')
+    expect(html).not.toContain('Review')
+  })
 })

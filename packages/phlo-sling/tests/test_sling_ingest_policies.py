@@ -501,3 +501,44 @@ def test_iceberg_reports_the_column_maximum(lakehouse):
     _run(_register(on_schema_change="evolve"))
     assert ask("raw.customers", "customer_id") == 2
     assert ask("raw.customers", "no_such_column") is None
+
+
+def test_approve_tags_replications_for_the_promotion_gate(lakehouse):
+    from phlo_sling.decorator import phlo_sling_assets
+    from phlo_sling.registry import SlingReplication
+
+    @phlo_sling_replication(
+        stream_name="public.users",
+        table_name="users",
+        source_conn="PG",
+        group="raw",
+        mode="full-refresh",
+        approve=True,
+    )
+    def users(context):
+        return None
+
+    @phlo_sling_assets(group="raw")
+    def discovered():
+        yield SlingReplication(
+            stream_name="public.orders",
+            table_name="orders",
+            source_conn="PG",
+            mode="full-refresh",
+            approve=True,
+        )
+        yield SlingReplication(
+            stream_name="public.items", table_name="items", source_conn="PG", mode="full-refresh"
+        )
+
+    tags = {spec.key: spec.tags.get("phlo/approve") for spec in get_sling_assets()}
+    assert list(tags.values()) == ["required", "required", None]
+    with pytest.raises(PhloConfigError, match="approve must be True or False"):
+        phlo_sling_replication(
+            stream_name="s",
+            table_name="t",
+            source_conn="PG",
+            group="raw",
+            mode="full-refresh",
+            approve="yes",
+        )

@@ -68,6 +68,7 @@ from phlo.capabilities.specs import IsolatedWriteSpec
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
+from phlo.wap_approval import approval_tags
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
@@ -307,6 +308,7 @@ def phlo_ingestion(
     on_schema_change: OnSchemaChange | None = None,
     retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, Literal["hash", "drop", "redact"]] | None = None,
+    approve: bool = False,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
     validation_sample_size: int = 1_000,
@@ -374,6 +376,9 @@ def phlo_ingestion(
           Omitted, nothing changes. It needs the project's ``PHLO_PII_HASH_KEY``
           secret and fails the run before reading the source when it is missing.
           Top-level columns only; the asset metadata lists the policy.
+        - `approve` holds publication until a person approves the run's audited
+          WAP candidate (``phlo wap approve`` or Observatory). It needs WAP;
+          a non-WAP run of the asset is refused before anything is written.
         - `retention` is the opt-in data retention policy, for example
           ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``: rows whose
           `column` is older than `keep` are deleted by the scheduled retention job
@@ -502,6 +507,7 @@ def phlo_ingestion(
         interval_column=interval_column,
         interval_lookback=interval_lookback,
     )
+    approval = approval_tags(approve)
     policies = resolve_ingest_policies(
         provider="dlt",
         support=DLT_INGESTION_SUPPORT,
@@ -510,6 +516,7 @@ def phlo_ingestion(
         schema_policy=schema_policy,
         schemas=(validation_schema, table_schema),
         unique_key=unique_key,
+        approve=approve,
     )
     schema_policy = policies.schema_policy
     pii_policy = policies.pii
@@ -740,7 +747,7 @@ def phlo_ingestion(
             group=group,
             description=func.__doc__ or f"Ingests {table_config.table_name} data to table_store",
             kinds={"dlt", "table_store"},
-            tags={"provider": "dlt", "asset_type": "ingestion", "source": "dlt"},
+            tags={"provider": "dlt", "asset_type": "ingestion", "source": "dlt", **approval},
             metadata={
                 "provider": "dlt",
                 "asset_type": "ingestion",

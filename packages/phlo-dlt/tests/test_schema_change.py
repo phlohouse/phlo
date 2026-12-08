@@ -297,3 +297,12 @@ def test_only_the_destination_resource_is_judged_against_its_columns():
     assert "event_id" not in source.schema.tables.get("other", {}).get("columns", {})
     assert source.resources["watering"].compute_table_schema().get("schema_contract")
     assert not source.resources["other"].compute_table_schema().get("schema_contract")
+
+
+def test_approve_tags_the_asset_for_the_promotion_gate():
+    _ingest([], approve=True)
+    assert get_ingestion_assets()[0].tags["phlo/approve"] == "required"
+    clear_ingestion_assets()
+    _ingest([])
+    assert "phlo/approve" not in get_ingestion_assets()[0].tags
+    clear_ingestion_assets()

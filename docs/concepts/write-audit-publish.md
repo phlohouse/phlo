@@ -145,6 +145,40 @@ A missing binding blocks publication with `audit_candidate_binding_missing`. A d
 
 The policy is part of the immutable launch context. Changing it blocks existing runs through configuration-drift validation; it cannot downgrade a run already launched in strict mode. Deploy launchers, workers and sensors together before enabling it. Snapshot WAP rejects this option because this binding covers Nessie branch identity, not Iceberg snapshot-promotion identity. Leaving the option disabled preserves existing custom-check and no-check behaviour.
 
+### Approve before publish
+
+Phlo can hold a WAP run after its checks pass until a person approves the exact candidate it will publish. Approval is off by default. Turn it on per asset with `approve=True`, or for every WAP run in the project:
+
+```python
+@phlo_ingestion(table_name="orders", unique_key="id", group="sales", approve=True)
+def orders(): ...
+
+@phlo.publish(table="marts.orders", approve=True)
+def orders_mart(): ...
+```
+
+```yaml
+wap:
+  enabled: true
+  require_approval: true
+```
+
+dbt models and phlo-transform models opt in with the `phlo:approve` tag, or with `meta: {phlo: {approve: true}}` in dbt. `wap.require_approval` needs `wap.enabled`; an asset declared with `approve=True` refuses to run outside a WAP run rather than publishing unreviewed. Ingestion engines that publish their own data directly (Airbyte, Kafka) cannot hold a candidate, so they refuse `approve=True`.
+
+When the checks pass, the promotion sensor records `approval_required` and leaves the staged branch or snapshots unpublished. The candidate is the audit branch hash for branch WAP and the candidate snapshot IDs for snapshot WAP. Review and decide from the CLI, the API or the Observatory **Branches** page:
+
+```bash
+phlo wap pending
+phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
+phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
+```
+
+The API route is `POST /api/v1/wap/runs/{logical_run_id}/approval` with `decision`, `candidate` and `reason`. It needs the `lakehouse:operate` scope and an `Idempotency-Key` header. The CLI commands are authorised as `lakehouse.approve`.
+
+Each decision is written once to `.phlo/state/wap-approvals` and cannot be changed afterwards. It records who decided, when, through which channel, and which candidate they saw. Publication only proceeds if the candidate still matches when promotion starts. If the candidate changes after approval, the run is held again with `approval_stale` and needs a fresh decision. A rejection needs a reason; the run stops with `approval_rejected`, nothing is published, and the staged data is retained for review. Published runs carry the approval in their promotion evidence.
+
+Approval is separate from `second_gold_reviewer` and from candidate-bound checks; when several are on, all of them must pass.
+
 ### Review blocked or legacy runs
 
 Existing unbound `main` runs are **not** automatically upgraded or published. They remain blocked with `legacy_launch_context_missing`, and their branches and data are retained rather than expired. Newly launched, bound runs targeting `main` remain supported.

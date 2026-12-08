@@ -387,7 +387,9 @@ def test_canonical_tag_conflict_blocks_public_execution_and_sensors(environment,
             wap_sensors.wap_auto_promotion_sensor,
             wap_sensors.wap_branch_cleanup_sensor,
         ):
-            with dg.build_sensor_context(instance=instance) as context:
+            with dg.build_sensor_context(
+                instance=instance, repository_def=definitions.get_repository_def()
+            ) as context:
                 sensor.evaluate_tick(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "qa-0", launch.branch: "qa-0"}
     assert environment.catalog.merges == environment.catalog.deletes == []
@@ -588,9 +590,8 @@ def test_candidate_bound_checks_gate_publication(environment, monkeypatch, scena
         )
     elif scenario == "no_checks":
         definitions = dg.Definitions()
-    job = dg.Definitions.merge(
-        dg.Definitions(assets=[revenue]), definitions
-    ).resolve_implicit_global_asset_job_def()
+    merged = dg.Definitions.merge(dg.Definitions(assets=[revenue]), definitions)
+    job = merged.resolve_implicit_global_asset_job_def()
     with dg.DagsterInstance.ephemeral() as instance:
         result = job.execute_in_process(instance=instance, tags=launch.tags, raise_on_error=False)
         assert result.success is (
@@ -600,7 +601,9 @@ def test_candidate_bound_checks_gate_publication(environment, monkeypatch, scena
             assert checked == []
         if scenario in {"changed_before_promotion", "legacy"}:
             environment.catalog.refs[launch.branch] = "unreviewed-52"
-        with dg.build_sensor_context(instance=instance) as context:
+        with dg.build_sensor_context(
+            instance=instance, repository_def=merged.get_repository_def()
+        ) as context:
             wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     if reason:
@@ -626,3 +629,156 @@ def test_candidate_bound_policy_rejects_snapshot_launch_before_creating_branch(e
     with pytest.raises(ValueError, match="Invalid phlo.yaml fields: wap"):
         wap_launch.prepare_wap_launch(logical_run_id="snapshot-bound-check")
     assert environment.catalog.refs == {"main": "production-0", "qa": "qa-0"}
+
+
+def _approval_run(environment, monkeypatch, logical_run_id, *, approve=True):
+    """Stage one asset on a real WAP launch; return the launch and its definitions."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id=logical_run_id)
+    monkeypatch.setattr(wap_context, "run_location", lambda run: "warehouse-code")
+
+    @dg.asset(name="orders", tags={"phlo/approve": "required"} if approve else None)
+    def orders(context):
+        launch.record_launch_result(status="launched", dagster_run_id=context.run.run_id)
+        environment.catalog.refs[launch.branch] = "audited-7"
+
+    return launch, dg.Definitions(assets=[orders])
+
+
+def _tick(instance, definitions):
+    with dg.build_sensor_context(
+        instance=instance, repository_def=definitions.get_repository_def()
+    ) as context:
+        wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
+
+
+@pytest.mark.parametrize("decision", ["approved", "rejected", "changed_after_approval"])
+def test_approve_policy_holds_publication_until_a_person_decides(
+    environment, monkeypatch, tmp_path, decision
+):
+    """approve=True audits and stages the run, then publishes only what a person approved."""
+    from phlo.wap_approval import WapApprovals, decide, pending_approvals
+
+    launch, definitions = _approval_run(environment, monkeypatch, "approve-me")
+    job = definitions.resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        assert job.execute_in_process(instance=instance, tags=launch.tags).success
+        _tick(instance, definitions)
+        report = environment.evidence.read_report(launch.logical_run_id)
+        assert report["status"] == "promotion_blocked"
+        assert report["failure_reason"] == "approval_required"
+        assert report["review_required"] is True
+        assert report["approval"]["state"] == "awaiting"
+        assert report["approval"]["candidate"] == "audited-7"
+        assert report["approval"]["required_by"] == ["asset:orders"]
+        assert environment.catalog.refs["qa"] == "qa-0"
+        assert [item["run_id"] for item in pending_approvals(tmp_path)] == ["approve-me"]
+        # A second tick with nothing decided changes nothing.
+        version = report["version"]
+        _tick(instance, definitions)
+        assert environment.evidence.read_report(launch.logical_run_id)["version"] == version
+
+        if decision == "rejected":
+            decide(tmp_path, "approve-me", decision="rejected", actor="bob", reason="bad totals")
+        else:
+            decide(
+                tmp_path,
+                "approve-me",
+                decision="approved",
+                actor="alice",
+                expected_candidate="audited-7",
+            )
+        if decision == "changed_after_approval":
+            environment.catalog.refs[launch.branch] = "unreviewed-8"
+        _tick(instance, definitions)
+
+    report = environment.evidence.read_report(launch.logical_run_id)
+    if decision == "approved":
+        assert report["status"] == "promoted"
+        assert environment.catalog.refs["qa"] == "audited-7"
+        assert report["approval"]["state"] == "approved"
+        assert report["approval"]["decided_by"] == "alice"
+        assert "review_required" not in report
+        promotion = [o for o in environment.observations if o["operation"] == "promotion"]
+        assert promotion[-1]["metadata"]["approval"]["decided_by"] == "alice"
+    elif decision == "rejected":
+        assert report["status"] == "promotion_blocked"
+        assert report["failure_reason"] == "approval_rejected"
+        assert report["approval"]["state"] == "rejected"
+        assert report["approval"]["decision_reason"] == "bad totals"
+        assert report["review_required"] is False
+        assert environment.catalog.refs["qa"] == "qa-0"
+        assert environment.catalog.merges == []
+        assert pending_approvals(tmp_path) == []
+    else:
+        # The approval named audited-7; unreviewed-8 is held for a new decision.
+        assert report["failure_reason"] == "approval_stale"
+        assert report["approval"]["state"] == "awaiting"
+        assert report["approval"]["candidate"] == "unreviewed-8"
+        assert environment.catalog.refs["qa"] == "qa-0"
+        assert environment.catalog.merges == []
+        assert WapApprovals(tmp_path).read("approve-me", "unreviewed-8") is None
+
+
+def test_unapproved_assets_publish_without_waiting(environment, monkeypatch):
+    launch, definitions = _approval_run(environment, monkeypatch, "no-approval", approve=False)
+    job = definitions.resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        assert job.execute_in_process(instance=instance, tags=launch.tags).success
+        _tick(instance, definitions)
+    report = environment.evidence.read_report(launch.logical_run_id)
+    assert report["status"] == "promoted"
+    assert "approval" not in report
+
+
+def test_project_policy_holds_every_publication(environment, monkeypatch):
+    environment.config.write_text(environment.config.read_text() + "  require_approval: true\n")
+    load_project_model.cache_clear()
+    launch, definitions = _approval_run(environment, monkeypatch, "project-wide", approve=False)
+    job = definitions.resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        assert job.execute_in_process(instance=instance, tags=launch.tags).success
+        _tick(instance, definitions)
+    report = environment.evidence.read_report(launch.logical_run_id)
+    assert report["failure_reason"] == "approval_required"
+    assert report["approval"]["required_by"] == ["wap.require_approval"]
+
+
+def test_unknown_asset_policy_fails_closed(environment, monkeypatch):
+    """Without the definitions the sensor cannot prove no approval is needed."""
+    launch, definitions = _approval_run(environment, monkeypatch, "no-repo", approve=False)
+    job = definitions.resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        assert job.execute_in_process(instance=instance, tags=launch.tags).success
+        with dg.build_sensor_context(instance=instance) as context:
+            wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
+    report = environment.evidence.read_report(launch.logical_run_id)
+    assert report["failure_reason"] == "approval_required"
+    assert report["approval"]["required_by"] == ["approval_policy_unavailable"]
+    assert environment.catalog.refs["qa"] == "qa-0"
+
+
+def test_approve_policy_refuses_a_run_that_would_publish_directly(monkeypatch, tmp_path):
+    """Without WAP there is no candidate to hold, so the asset never writes."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: warehouse\n", encoding="utf-8")
+    load_project_model.cache_clear()
+    load_wap_config.cache_clear()
+    writes = []
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[
+            AssetSpec(
+                key="orders",
+                group=None,
+                description=None,
+                tags={"phlo/approve": "required"},
+                run=RunSpec(fn=lambda runtime: writes.append("wrote")),
+            )
+        ],
+        checks=[],
+        resources=[],
+    )
+    with dg.DagsterInstance.ephemeral() as instance:
+        result = dg.materialize(list(definitions.assets), instance=instance, raise_on_error=False)
+    assert not result.success
+    assert "declared with approve=True" in result.failure_data_for_node("orders").error.to_string()
+    assert writes == []

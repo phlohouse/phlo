@@ -133,3 +133,4 @@ class SlingReplication:
     metadata: dict[str, Any] = field(default_factory=dict)
     tags: dict[str, str] = field(default_factory=dict)
     retention: Mapping[str, Any] | None = None
+    approve: bool = False
