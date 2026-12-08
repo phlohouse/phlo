@@ -408,7 +408,9 @@ class Stack:
                 count, distinct, low, high = (int(v) for v in rows["rows"][0])
                 return count, distinct, low, high
             except (CrashRecoveryError, envelope.ScaleBenchmarkError) as exc:
-                if f"raw.{table}' does not exist" in str(exc):
+                if f"raw.{table}' does not exist" in str(exc) or (
+                    "Schema 'raw' does not exist" in str(exc)
+                ):
                     # Nothing ever published this table to main.
                     return 0, 0, -1, -1
                 if _now() > deadline:
