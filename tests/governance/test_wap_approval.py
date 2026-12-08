@@ -52,6 +52,7 @@ def test_approval_tags_are_opt_in_and_strictly_boolean() -> None:
     assert not requires_approval({})
     assert not requires_approval(None)
     with pytest.raises(PhloConfigError, match="approve must be True or False"):
+        # reason: deliberately passes a non-boolean to prove it is refused.
         approval_tags("yes")  # type: ignore[arg-type]
 
 

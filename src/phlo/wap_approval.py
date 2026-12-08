@@ -228,7 +228,8 @@ class WapApprovals:
             os.link(temporary, path)
         except FileExistsError:
             existing = self.read(logical_run_id, candidate)
-            if existing is None:  # pragma: no cover - removed between the two calls
+            # reason: only reachable if the record is deleted between link and read.
+            if existing is None:  # pragma: no cover
                 raise ApprovalError("Approval record changed during the decision.") from None
             raise ApprovalConflict(existing) from None
         finally:
