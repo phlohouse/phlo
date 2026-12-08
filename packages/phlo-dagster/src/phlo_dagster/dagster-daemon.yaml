@@ -24,6 +24,10 @@ depends_on:
 
 compose:
   restart: unless-stopped
+  # Run state lives in PostgreSQL (dumped logically); the project mount holds code
+  # and logs, so an online backup (backup.online) need not stop this service.
+  labels:
+    phlo.backup.online: "true"
   networks: [default, dagster-code]
   environment:
     DAGSTER_HOME: /opt/dagster

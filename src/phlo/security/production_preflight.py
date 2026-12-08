@@ -13,11 +13,18 @@ State vocabulary (ADR 0047, decision 4):
   ``failed`` and ``unavailable`` fail the report; a check is never optimistically
   passed.
 - ``not_applicable``: the selected stack genuinely does not use this component.
+- ``not_enabled``: hardening the project has not turned on (sign-in, TLS,
+  signed audit, an RBAC policy, separate workload identities). Phlo never
+  decides these for the user, so an option left off passes with a warning;
+  once the project turns it on, it is checked and fails closed.
 
-This module implements only facts inspectable from generated files, selected
-services, filesystem metadata, and registered neutral declarations. It never
-imports provider packages, never mutates files or policy, and never contacts a
-container backend or a network service.
+The static stage (``stage="static_preflight"``) implements only facts
+inspectable from generated files, selected services, filesystem metadata, and
+registered neutral declarations; it never contacts a container backend or a
+network service. The live stage (``live=True``, ``stage="runtime_attestation"``)
+adds observations of what the project turned on: the identity provider's JWKS
+and the managed grants on each selected backend. It never imports provider
+packages directly and never mutates files or policy.
 """
 
 from __future__ import annotations
@@ -26,7 +33,8 @@ import hashlib
 import json
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -52,6 +60,7 @@ class ProductionReadinessState(StrEnum):
     FAILED = "failed"
     UNAVAILABLE = "unavailable"
     NOT_APPLICABLE = "not_applicable"
+    NOT_ENABLED = "not_enabled"
 
 
 class ProductionReadinessCheckId(StrEnum):
@@ -82,6 +91,7 @@ class ProductionReadinessReasonCode(StrEnum):
 
     OK = "ok"
     NOT_APPLICABLE = "not_applicable"
+    NOT_ENABLED = "not_enabled"
     EVIDENCE_UNAVAILABLE = "evidence_unavailable"
     NOT_PRODUCTION = "not_production"
     DEV_COMPOSE = "dev_compose"
@@ -126,6 +136,8 @@ _AUTH_JWT_ISSUER_ENV = "PHLO_AUTH_JWT_ISSUER"
 _AUTH_JWT_AUDIENCE_ENV = "PHLO_AUTH_JWT_AUDIENCE"
 _AUTH_JWT_JWKS_URL_ENV = "PHLO_AUTH_JWT_JWKS_URL"
 _AUTH_PROXY_PREFIX = "PHLO_AUTH_PROXY_"
+# The Compose volume TLS certificates are installed into (phlo.plugins.compose.tls).
+_TLS_VOLUME = "phlo-tls"
 _AUTH_STATIC_PREFIX = "PHLO_AUTH_STATIC_"
 
 # Compliance HMAC key environment keys (phlo.compliance).
@@ -161,6 +173,23 @@ def _workload_identity_checks(effective_env: Mapping[str, str]) -> list[Producti
     for evaluation in evaluate_workload_identity_references(effective_env):
         check_id = _WORKLOAD_CHECK_BY_NAME.get(evaluation.name)
         if check_id is None:
+            continue
+        if not evaluation.references_observed:
+            # Separate least-privilege identities are opt-in: the workload uses
+            # the stack's own service credentials until the user sets any of
+            # its references, and from then on every reference is checked.
+            checks.append(
+                ProductionReadinessCheck(
+                    id=check_id,
+                    state=ProductionReadinessState.NOT_ENABLED,
+                    message=(
+                        f"{evaluation.name} workload uses the stack's service credentials "
+                        "(a separate identity is opt-in)"
+                    ),
+                    remediation=evaluation.remediation(),
+                    source="declared credential references",
+                )
+            )
             continue
         if evaluation.passed:
             if unbound is None:
@@ -416,26 +445,114 @@ def _authorization_mode_value(context: _CheckContext) -> str:
 
 
 def _explicit_auth_opt_out(context: _CheckContext) -> str:
-    """Name the explicit choice that opts production out of a verified provider.
+    """Name the explicit choice that turns sign-in off, or ``""``.
 
-    The choice is either the development bypass (``PHLO_AUTH_DEV_MODE``) or an
-    ``optional`` authorization mode. Neither is ever implied: both must be set
-    by the user, so an unconfigured production stack is still refused.
+    The choice is the development bypass (``PHLO_AUTH_DEV_MODE``, from the
+    effective environment or the selected HTTP service's generated environment,
+    which is how ``--no-auth`` records it) or an ``optional`` authorization mode.
+    Neither is ever implied: both are set by the user.
     """
     if _dev_auth_explicit(context["effective_env"]):
         return f"{_AUTH_DEV_MODE_ENV} is enabled"
+    for name, settings in sorted(_http_api_services(context).items()):
+        if _truthy(settings.get(_AUTH_DEV_MODE_ENV, "")):
+            return f"{_AUTH_DEV_MODE_ENV} is enabled for {name} (no sign-in)"
     if _authorization_mode_value(context) == "optional":
         return f"{_AUTHORIZATION_MODE_ENV} is 'optional'"
     return ""
 
 
-def _auth_opt_out_check(
-    check_id: ProductionReadinessCheckId, choice: str, what: str, source: str
+def _truthy(value: str) -> bool:
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _compose_value(value: object, env: Mapping[str, str]) -> str:
+    """Return what Compose resolves for ``${VAR}``, ``${VAR:-default}`` or ``${VAR-default}``.
+
+    The project's effective environment is what Compose interpolates from, so a
+    variable set there wins over the default.
+    """
+    text = "" if value is None else str(value)
+    if not (text.startswith("${") and text.endswith("}")):
+        return text
+    inner = text[2:-1]
+    if ":-" in inner:
+        name, default = inner.split(":-", 1)
+        return env.get(name) or default
+    if "-" in inner:
+        name, default = inner.split("-", 1)
+        return env.get(name, default)
+    return env.get(inner, "")
+
+
+def _service_environment(
+    config: Mapping[str, Any], env: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    env = env or {}
+    environment = config.get("environment") or {}
+    if isinstance(environment, Mapping):
+        return {str(key): _compose_value(value, env) for key, value in environment.items()}
+    values: dict[str, str] = {}
+    if isinstance(environment, list):
+        for item in environment:
+            key, _, value = str(item).partition("=")
+            values[key] = _compose_value(value, env)
+    return values
+
+
+def _compose_services(context: _CheckContext) -> dict[str, Mapping[str, Any]]:
+    """Selected services of the generated compose (all of them when none are named)."""
+    compose = context.get("compose")
+    services = compose.get("services") if isinstance(compose, Mapping) else None
+    if not isinstance(services, Mapping):
+        return {}
+    selected = set(context.get("service_names") or ())
+    return {
+        str(name): config
+        for name, config in services.items()
+        if isinstance(config, Mapping) and (not selected or name in selected)
+    }
+
+
+def _http_api_services(context: _CheckContext) -> dict[str, dict[str, str]]:
+    """Selected services that enforce Phlo HTTP authorization.
+
+    A service is one when its generated environment declares
+    ``PHLO_AUTHORIZATION_MODE``; the service definition, not a name list here,
+    says so.
+    """
+    return {
+        name: environment
+        for name, config in _compose_services(context).items()
+        if _AUTHORIZATION_MODE_ENV
+        in (environment := _service_environment(config, context["effective_env"]))
+    }
+
+
+def _sign_in(context: _CheckContext) -> tuple[str, str]:
+    """Return whether sign-in is ``not_applicable``, ``off`` or ``on``, and why.
+
+    Sign-in is on when a selected service enforces HTTP authorization and the
+    user has not turned it off: production resolves an unset mode to
+    ``required`` (ADR 0047), so those services refuse every request until a
+    verified provider is configured.
+    """
+    services = _http_api_services(context)
+    if not services:
+        return "not_applicable", "no selected service serves the Phlo HTTP API"
+    opt_out = _explicit_auth_opt_out(context)
+    if opt_out:
+        return "off", opt_out
+    return "on", ", ".join(sorted(services))
+
+
+def _sign_in_off_check(
+    check_id: ProductionReadinessCheckId, choice: str, source: str
 ) -> ProductionReadinessCheck:
-    """Build the passing-with-warning result for an explicit authentication opt-out."""
+    """Build the result for sign-in the user turned off."""
     message = (
-        f"WARNING: {what}, but {choice} (explicit opt-out); production HTTP access "
-        "control is not verified and anyone who can reach this stack may be able to use it"
+        f"WARNING: sign-in is off ({choice}); anyone who can reach the Phlo API "
+        "and web UIs uses them with admin rights"
     )
     logger.warning(
         "production_readiness_auth_opted_out",
@@ -445,84 +562,84 @@ def _auth_opt_out_check(
     )
     return ProductionReadinessCheck(
         id=check_id,
-        state=ProductionReadinessState.PASSED,
+        state=ProductionReadinessState.NOT_ENABLED,
         message=message,
         remediation=(
-            "Configure the verified JWT provider (issuer, audience, and JWKS URL) and "
-            f"unset {_AUTH_DEV_MODE_ENV} / set {_AUTHORIZATION_MODE_ENV}=required to enforce it."
+            "To require sign-in, configure your identity provider (PHLO_AUTH_JWT_ISSUER, "
+            f"PHLO_AUTH_JWT_AUDIENCE, PHLO_AUTH_JWT_JWKS_URL) and unset {_AUTH_DEV_MODE_ENV} / "
+            f"set {_AUTHORIZATION_MODE_ENV}=required."
         ),
+        source=source,
+    )
+
+
+def _sign_in_not_applicable(
+    check_id: ProductionReadinessCheckId, reason: str, source: str
+) -> ProductionReadinessCheck:
+    return ProductionReadinessCheck(
+        id=check_id,
+        state=ProductionReadinessState.NOT_APPLICABLE,
+        message=reason,
+        remediation="",
         source=source,
     )
 
 
 def _check_http_authorization_required(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
+    check_id = ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED
     environment = context["environment"]
     effective_env = context["effective_env"]
     if environment != "production":
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
-            state=ProductionReadinessState.NOT_APPLICABLE,
-            message="authorization enforcement is a production requirement only",
-            remediation="",
-            source=source,
+        return _sign_in_not_applicable(
+            check_id, "authorization enforcement is a production requirement only", source
         )
-    if _dev_auth_explicit(effective_env):
-        return _auth_opt_out_check(
-            ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
-            f"{_AUTH_DEV_MODE_ENV} is enabled",
-            "the development authentication bypass is on while the environment is production",
-            source,
-        )
-    issuer_audience_jwks = bool(
+    state, reason = _sign_in(context)
+    if state == "not_applicable":
+        return _sign_in_not_applicable(check_id, reason, source)
+    if state == "off":
+        return _sign_in_off_check(check_id, reason, source)
+    if (
         effective_env.get(_AUTH_JWT_ISSUER_ENV)
         and effective_env.get(_AUTH_JWT_AUDIENCE_ENV)
         and effective_env.get(_AUTH_JWT_JWKS_URL_ENV)
-    )
-    has_verified_path = issuer_audience_jwks
-    if has_verified_path:
+    ):
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
+            id=check_id,
             state=ProductionReadinessState.PASSED,
-            message="a verified authentication path is configured and dev bypass is disabled",
+            message=f"sign-in is required on {reason} and a verified provider is configured",
             remediation="",
             source=source,
         )
-    opt_out = _explicit_auth_opt_out(context)
-    if opt_out:
-        return _auth_opt_out_check(
-            ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
-            opt_out,
-            "HTTP authorization enforcement cannot be verified",
-            source,
-        )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED,
-        state=ProductionReadinessState.UNAVAILABLE,
-        message="HTTP authorization enforcement posture cannot be fully verified from local configuration",
-        remediation="Enforce authentication and authorization on every non-public production route.",
+        id=check_id,
+        state=ProductionReadinessState.FAILED,
+        message=(
+            f"sign-in is required on {reason} (the production default) but no verified "
+            "provider is configured, so every request would be refused"
+        ),
+        remediation=(
+            "Configure your identity provider (PHLO_AUTH_JWT_ISSUER, PHLO_AUTH_JWT_AUDIENCE, "
+            "PHLO_AUTH_JWT_JWKS_URL), or choose no sign-in with "
+            "`phlo services init --production --no-auth --force` "
+            f"(or {_AUTHORIZATION_MODE_ENV}=optional)."
+        ),
         source=source,
     )
 
 
 def _check_authn_provider(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
+    check_id = ProductionReadinessCheckId.AUTHN_PROVIDER
     effective_env = context["effective_env"]
     issuer = effective_env.get(_AUTH_JWT_ISSUER_ENV, "")
     audience = effective_env.get(_AUTH_JWT_AUDIENCE_ENV, "")
     jwks_url = effective_env.get(_AUTH_JWT_JWKS_URL_ENV, "")
     configured = [bool(issuer), bool(audience), bool(jwks_url)]
-    if all(configured):
+    if any(configured) and not all(configured):
+        # A half-configured provider is broken whatever the sign-in choice.
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHN_PROVIDER,
-            state=ProductionReadinessState.PASSED,
-            message="a verified OIDC/JWKS authentication provider is configured",
-            remediation="",
-            source=source,
-        )
-    if any(configured):
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHN_PROVIDER,
+            id=check_id,
             state=ProductionReadinessState.FAILED,
             message=(
                 "the JWT/OIDC authentication provider is partially configured; "
@@ -531,80 +648,93 @@ def _check_authn_provider(context: _CheckContext) -> ProductionReadinessCheck:
             remediation=f"Set {_AUTH_JWT_ISSUER_ENV}, {_AUTH_JWT_AUDIENCE_ENV}, and {_AUTH_JWT_JWKS_URL_ENV} together.",
             source=source,
         )
-    opt_out = _explicit_auth_opt_out(context)
-    if opt_out:
-        return _auth_opt_out_check(
-            ProductionReadinessCheckId.AUTHN_PROVIDER,
-            opt_out,
-            "no verified JWT/OIDC authentication provider is configured",
-            source,
+    state, reason = _sign_in(context)
+    if all(configured):
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.PASSED,
+            message="a verified OIDC/JWKS authentication provider is configured",
+            remediation="",
+            source=source,
         )
+    if state == "not_applicable":
+        return _sign_in_not_applicable(check_id, reason, source)
+    if state == "off":
+        return _sign_in_off_check(check_id, reason, source)
     proxy_only = any(
         key.startswith(_AUTH_PROXY_PREFIX) and bool(value) for key, value in effective_env.items()
     )
     static_only = any(
         key.startswith(_AUTH_STATIC_PREFIX) and bool(value) for key, value in effective_env.items()
     )
-    if proxy_only or static_only:
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHN_PROVIDER,
-            state=ProductionReadinessState.FAILED,
-            message="only development proxy/static authentication is configured",
-            remediation="Configure the verified JWT provider (issuer, audience, and JWKS URL).",
-            source=source,
-        )
+    message = (
+        "only development proxy/static authentication is configured"
+        if proxy_only or static_only
+        else "no production authentication provider is configured"
+    )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.AUTHN_PROVIDER,
+        id=check_id,
         state=ProductionReadinessState.FAILED,
-        message="no production authentication provider is configured",
-        remediation="Configure the verified JWT provider (issuer, audience, and JWKS URL).",
+        message=f"sign-in is required on {reason}, but {message}",
+        remediation=(
+            "Configure the verified JWT provider (issuer, audience, and JWKS URL), or choose "
+            f"no sign-in ({_AUTHORIZATION_MODE_ENV}=optional or `--no-auth`)."
+        ),
         source=source,
     )
 
 
 def _check_authz_backend(context: _CheckContext) -> ProductionReadinessCheck:
     source = "registered authorization configuration"
-    try:
-        from phlo.capabilities.resolver import resolve_capability
-        from phlo.config.project import get_configured_authorization_backend_name
-    except Exception as exc:  # pragma: no cover - defensive
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHZ_BACKEND,
-            state=ProductionReadinessState.UNAVAILABLE,
-            message=f"authorization backend resolution is unavailable: {exc}",
-            remediation="Register backend authorization readiness through provider-owned adapters.",
-            source=source,
-        )
+    check_id = ProductionReadinessCheckId.AUTHZ_BACKEND
+    from phlo.capabilities.resolver import resolve_capability
+    from phlo.config.project import get_configured_authorization_backend_name
+
     try:
         backend_name = get_configured_authorization_backend_name() or ""
     except ValueError as exc:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHZ_BACKEND,
+            id=check_id,
             state=ProductionReadinessState.FAILED,
             message=str(exc),
-            remediation="Configure an authorization backend for production.",
+            remediation="Make PHLO_AUTHORIZATION_BACKEND and phlo.yaml name the same backend.",
             source=source,
         )
-    if not backend_name:
+    if backend_name:
+        # A named backend is the user's choice: it must exist.
+        if resolve_capability("authorization_policy_backend", backend_name) is None:
+            return ProductionReadinessCheck(
+                id=check_id,
+                state=ProductionReadinessState.FAILED,
+                message=f"authorization backend {backend_name!r} is not registered",
+                remediation="Install or enable the configured authorization backend.",
+                source=source,
+            )
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHZ_BACKEND,
-            state=ProductionReadinessState.FAILED,
-            message="no authorization backend is configured",
-            remediation="Configure an authorization backend for production.",
+            id=check_id,
+            state=ProductionReadinessState.PASSED,
+            message=f"authorization backend {backend_name!r} is configured and registered",
+            remediation="",
             source=source,
         )
-    if resolve_capability("authorization_policy_backend", backend_name) is None:
+    state, reason = _sign_in(context)
+    if state == "not_applicable":
+        return _sign_in_not_applicable(check_id, reason, source)
+    if state == "off":
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUTHZ_BACKEND,
-            state=ProductionReadinessState.FAILED,
-            message=f"authorization backend {backend_name!r} is not registered",
-            remediation="Install or enable the configured authorization backend.",
+            id=check_id,
+            state=ProductionReadinessState.NOT_ENABLED,
+            message=f"no authorization backend: sign-in is off ({reason})",
+            remediation="",
             source=source,
         )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.AUTHZ_BACKEND,
+        id=check_id,
         state=ProductionReadinessState.PASSED,
-        message=f"authorization backend {backend_name!r} is configured and registered",
+        message=(
+            "the built-in authorization backend enforces the project RBAC policy "
+            "(checked by policy.compiled_verification)"
+        ),
         remediation="",
         source=source,
     )
@@ -612,30 +742,17 @@ def _check_authz_backend(context: _CheckContext) -> ProductionReadinessCheck:
 
 def _check_tls_external_endpoint(context: _CheckContext) -> ProductionReadinessCheck:
     source = "generated compose"
-    compose_file: Path = context["compose_file"]
-    try:
-        compose = yaml.safe_load(compose_file.read_text()) or {}
-    except (OSError, yaml.YAMLError) as exc:
+    check_id = ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT
+    if context.get("compose") is None:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT,
+            id=check_id,
             state=ProductionReadinessState.UNAVAILABLE,
-            message=f"cannot read {compose_file.name}: {exc}",
+            message=f"cannot read {Path(context['compose_file']).name}: {context.get('compose_error')}",
             remediation="Ensure the compose file is generated and readable.",
             source=source,
         )
-    services = compose.get("services") if isinstance(compose, dict) else None
-    if not isinstance(services, dict):
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT,
-            state=ProductionReadinessState.UNAVAILABLE,
-            message="compose declares no services",
-            remediation="Regenerate the compose file before running preflight.",
-            source=source,
-        )
     tls_evidence: list[str] = []
-    for name, config in services.items():
-        if not isinstance(config, dict):
-            continue
+    for name, config in _compose_services(context).items():
         labels = config.get("labels") or {}
         if isinstance(labels, dict) and any(
             str(key).endswith("tls") or "tls" in str(value) for key, value in labels.items()
@@ -644,9 +761,11 @@ def _check_tls_external_endpoint(context: _CheckContext) -> ProductionReadinessC
         ports = config.get("ports") or []
         if isinstance(ports, list) and any("443" in str(port) for port in ports):
             tls_evidence.append(name)
+    if _internal_tls_enabled(context):
+        return _check_internal_tls_certificates(context, sorted(set(tls_evidence)))
     if tls_evidence:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT,
+            id=check_id,
             state=ProductionReadinessState.PASSED,
             message=f"TLS endpoint represented for: {', '.join(sorted(set(tls_evidence)))}",
             remediation="",
@@ -654,49 +773,143 @@ def _check_tls_external_endpoint(context: _CheckContext) -> ProductionReadinessC
             details={"services": sorted(set(tls_evidence))},
         )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT,
-        state=ProductionReadinessState.UNAVAILABLE,
+        id=check_id,
+        state=ProductionReadinessState.NOT_ENABLED,
         message=(
-            "TLS termination is not represented in generated compose; "
-            "absent and externally terminated TLS cannot be distinguished"
+            "WARNING: TLS is off in the generated stack; terminate TLS at your own ingress, "
+            "or turn it on inside the stack"
         ),
-        remediation="Terminate TLS at the edge and record the termination point in the generated stack.",
+        remediation="Run `phlo services init --production --tls --force`, or put a TLS ingress in front.",
         source=source,
     )
 
 
+def _internal_tls_enabled(context: _CheckContext) -> bool:
+    from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
+
+    return project_tls_enabled(context.get("project_config") or {}) or _truthy(
+        context["effective_env"].get(TLS_ENABLED_ENV, "")
+    )
+
+
+def _check_internal_tls_certificates(
+    context: _CheckContext, edge_services: list[str]
+) -> ProductionReadinessCheck:
+    """Verify the opt-in internal TLS certificates: CA present, leaves signed by it, unexpired."""
+    from cryptography import x509
+
+    check_id = ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT
+    source = "TLS certificates"
+    certs_dir = Path(context["phlo_dir"]) / "certs"
+    now = datetime.now(UTC)
+    remediation = "Reissue the certificates with `phlo services init --production --tls --force`."
+
+    def _failed(message: str) -> ProductionReadinessCheck:
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.FAILED,
+            message=f"TLS is on but {message}",
+            remediation=remediation,
+            source=source,
+        )
+
+    try:
+        ca = x509.load_pem_x509_certificate((certs_dir / "ca.crt").read_bytes())
+    except (OSError, ValueError) as exc:
+        return _failed(f"the stack CA cannot be read from {certs_dir.name}/ca.crt: {exc}")
+    if ca.not_valid_after_utc <= now:
+        return _failed("the stack CA has expired")
+    services = _compose_services(context)
+    selected = set(services)
+    checked: list[str] = []
+    # A service that serves TLS mounts its own certificate directory from the
+    # TLS volume (the client directory is shared, so it never matches a name).
+    missing = sorted(
+        name
+        for name, config in services.items()
+        if _mounts_own_certificate(name, config) and not (certs_dir / name / "server.crt").is_file()
+    )
+    if missing:
+        return _failed(f"certificates are missing under .phlo/certs for: {', '.join(missing)}")
+    for leaf_path in sorted(certs_dir.glob("*/server.crt")):
+        service = leaf_path.parent.name
+        if selected and service not in selected:
+            continue
+        try:
+            leaf = x509.load_pem_x509_certificate(leaf_path.read_bytes())
+            leaf.verify_directly_issued_by(ca)
+        except (OSError, ValueError, TypeError) as exc:
+            return _failed(f"the {service} certificate is not issued by the stack CA: {exc}")
+        except Exception as exc:  # InvalidSignature carries no message
+            return _failed(
+                f"the {service} certificate signature does not verify ({type(exc).__name__})"
+            )
+        if leaf.not_valid_after_utc <= now:
+            return _failed(f"the {service} certificate has expired")
+        checked.append(service)
+    if not checked:
+        return _failed("no selected service has a certificate under .phlo/certs")
+    return ProductionReadinessCheck(
+        id=check_id,
+        state=ProductionReadinessState.PASSED,
+        message=(
+            "TLS is on: certificates for "
+            + ", ".join(checked)
+            + " are issued by the stack CA and unexpired"
+        ),
+        remediation="",
+        source=source,
+        details={"services": checked, "edge": edge_services},
+    )
+
+
+def _mounts_own_certificate(name: str, config: Mapping[str, Any]) -> bool:
+    """True when a Compose service mounts the TLS volume's directory named after it."""
+    volumes = config.get("volumes")
+    if not isinstance(volumes, list):
+        return False
+    for volume in volumes:
+        if not isinstance(volume, Mapping) or volume.get("source") != _TLS_VOLUME:
+            continue
+        options = volume.get("volume")
+        if isinstance(options, Mapping) and options.get("subpath") == name:
+            return True
+    return False
+
+
 def _check_oidc_issuer_audience_jwks(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
+    check_id = ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS
     effective_env = context["effective_env"]
     issuer = effective_env.get(_AUTH_JWT_ISSUER_ENV, "").strip()
     audience = effective_env.get(_AUTH_JWT_AUDIENCE_ENV, "").strip()
     jwks_url = effective_env.get(_AUTH_JWT_JWKS_URL_ENV, "").strip()
     if issuer and audience and jwks_url:
+        if context.get("live"):
+            return _observe_jwks(context, jwks_url)
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+            id=check_id,
             state=ProductionReadinessState.PASSED,
             message="OIDC issuer, audience, and verification material are configured",
             remediation="",
             source=source,
         )
-    opt_out = _explicit_auth_opt_out(context)
-    if opt_out and not (issuer or audience or jwks_url):
-        return _auth_opt_out_check(
-            ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
-            opt_out,
-            "OIDC issuer, audience and JWKS URL are not configured",
-            source,
-        )
+    state, reason = _sign_in(context)
+    if not (issuer or audience or jwks_url):
+        if state == "not_applicable":
+            return _sign_in_not_applicable(check_id, reason, source)
+        if state == "off":
+            return _sign_in_off_check(check_id, reason, source)
     if not issuer or not audience:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+            id=check_id,
             state=ProductionReadinessState.FAILED,
             message="OIDC issuer and audience are not both configured",
             remediation=f"Set {_AUTH_JWT_ISSUER_ENV} and {_AUTH_JWT_AUDIENCE_ENV}.",
             source=source,
         )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS,
+        id=check_id,
         state=ProductionReadinessState.FAILED,
         message="OIDC JWKS verification URL is not configured",
         remediation=f"Set {_AUTH_JWT_JWKS_URL_ENV}.",
@@ -704,17 +917,71 @@ def _check_oidc_issuer_audience_jwks(context: _CheckContext) -> ProductionReadin
     )
 
 
+def _observe_jwks(context: _CheckContext, jwks_url: str) -> ProductionReadinessCheck:
+    """Fetch the identity provider's JWKS and require at least one signing key."""
+    import httpx
+
+    check_id = ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS
+    source = "identity provider JWKS"
+    ca_file = context["effective_env"].get("PHLO_AUTH_JWT_CA_FILE", "").strip()
+    try:
+        response = httpx.get(jwks_url, timeout=10.0, verify=ca_file or True)
+        response.raise_for_status()
+        keys = response.json().get("keys")
+    except (httpx.HTTPError, ValueError, AttributeError, OSError) as exc:
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.UNAVAILABLE,
+            message=f"the identity provider's JWKS could not be fetched ({type(exc).__name__})",
+            remediation=f"Make {_AUTH_JWT_JWKS_URL_ENV} reachable from this host and serve a JSON key set.",
+            source=source,
+        )
+    if not isinstance(keys, list) or not keys:
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.FAILED,
+            message="the identity provider's JWKS has no keys, so no token can be verified",
+            remediation="Point PHLO_AUTH_JWT_JWKS_URL at the provider's signing key set.",
+            source=source,
+        )
+    return ProductionReadinessCheck(
+        id=check_id,
+        state=ProductionReadinessState.PASSED,
+        message=f"the identity provider's JWKS serves {len(keys)} signing key(s)",
+        remediation="",
+        source=source,
+        details={"keys": len(keys)},
+    )
+
+
 def _check_audit_key_backend(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
+    check_id = ProductionReadinessCheckId.AUDIT_KEY_BACKEND
     effective_env = context["effective_env"]
     audit_key = effective_env.get(_AUDIT_HMAC_KEY_ENV, "").strip()
     signature_key = effective_env.get(_SIGNATURE_HMAC_KEY_ENV, "").strip()
     if audit_key and signature_key:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.AUDIT_KEY_BACKEND,
+            id=check_id,
             state=ProductionReadinessState.PASSED,
             message="audit and signature HMAC keys are configured",
             remediation="",
+            source=source,
+        )
+    regulated_env = effective_env.get("PHLO_REGULATED", "").strip()
+    regulated = (
+        _truthy(regulated_env)
+        if regulated_env
+        else (context.get("project_config") or {}).get("regulated") is True
+    )
+    # phlo-api generates its own signature key, so only the audit key or
+    # regulated mode turns signed audit on.
+    if not (regulated or audit_key):
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.NOT_ENABLED,
+            message="signed audit is off (opt-in, and required by regulated mode)",
+            remediation=f"Set {_AUDIT_HMAC_KEY_ENV} and {_SIGNATURE_HMAC_KEY_ENV} to sign privileged-mutation audit.",
             source=source,
         )
     missing = [
@@ -725,54 +992,59 @@ def _check_audit_key_backend(context: _CheckContext) -> ProductionReadinessCheck
         )
         if not value
     ]
+    why = "regulated mode is on" if regulated else f"{_AUDIT_HMAC_KEY_ENV} is set"
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.AUDIT_KEY_BACKEND,
+        id=check_id,
         state=ProductionReadinessState.FAILED,
-        message=f"audit HMAC keys are not configured: {', '.join(missing)}",
+        message=f"{why} but audit HMAC keys are not configured: {', '.join(missing)}",
         remediation="Configure PHLO_AUDIT_HMAC_KEY and PHLO_SIGNATURE_HMAC_KEY for durable privileged-mutation audit.",
         source=source,
     )
 
 
 def _check_policy_compiled_verification(context: _CheckContext) -> ProductionReadinessCheck:
-    """Verify compiled RBAC policy is loadable and consistent, read-only.
+    """Verify the project RBAC policy, when there is one, is loadable; read-only.
 
-    Backend drift verification requires provider-owned read-only adapters and
-    is delivered by provider-owned read-only adapters; this check never contacts a backend or network.
+    An RBAC policy is opt-in, except that sign-in needs one: with sign-in on and
+    no policy, the built-in backend refuses every request.
     """
     source = "local RBAC policy"
-    try:
-        from phlo.security.validation import _project_rbac_loader
-    except Exception as exc:  # pragma: no cover - defensive
-        return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION,
-            state=ProductionReadinessState.UNAVAILABLE,
-            message=f"policy verification is unavailable: {exc}",
-            remediation="Add backend drift verification through provider-owned read-only adapters.",
-            source=source,
-        )
+    check_id = ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION
+    from phlo.security.validation import _project_rbac_loader
+
     try:
         rbac = _project_rbac_loader().load()
+    except FileNotFoundError:
+        rbac = None
     except Exception as exc:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION,
+            id=check_id,
             state=ProductionReadinessState.FAILED,
             message=f"compiled RBAC policy cannot be loaded: {exc}",
             remediation="Repair the RBAC configuration so it loads and compiles.",
             source=source,
         )
-    if not rbac:
+    if rbac:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION,
+            id=check_id,
+            state=ProductionReadinessState.PASSED,
+            message="compiled RBAC policy loads; backend grants are compared by backend.readiness",
+            remediation="",
+            source=source,
+        )
+    state, reason = _sign_in(context)
+    if state == "on":
+        return ProductionReadinessCheck(
+            id=check_id,
             state=ProductionReadinessState.FAILED,
-            message="no RBAC policy is configured for production",
-            remediation="Declare the production RBAC policy before starting the stack.",
+            message=f"sign-in is required on {reason} but there is no RBAC policy, so every request would be refused",
+            remediation="Declare roles and policies in .phlo/authorization/ (roles.yaml, policies.yaml).",
             source=source,
         )
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION,
-        state=ProductionReadinessState.PASSED,
-        message="compiled RBAC policy loads; per-backend drift verification runs in backend.readiness",
+        id=check_id,
+        state=ProductionReadinessState.NOT_ENABLED,
+        message="no RBAC policy (opt-in): .phlo/authorization/roles.yaml is absent",
         remediation="",
         source=source,
     )
@@ -902,49 +1174,133 @@ def _check_secrets_env_local_0600(context: _CheckContext) -> ProductionReadiness
 def _check_backend_readiness(context: _CheckContext) -> ProductionReadinessCheck:
     """Compose provider-owned backend readiness results (ADR 0047 §5, §7.2).
 
-    Discovers only what is already registered; a backend with no adapter, a
-    ``failed`` result, or an ``unavailable`` result blocks production.
+    Managed backend grants are opt-in: with no project RBAC policy there is
+    nothing to compare. With one, every selected service whose provider
+    registers a ``backend_readiness`` adapter is in scope (the adapter is the
+    backend's declaration that it can enforce managed policy). The static
+    stage requires the adapters; the live stage runs them, and a backend phlo
+    has never synced grants to reports ``not_applicable`` rather than drift.
     """
-    from phlo.capabilities.resolver import resolve_capability
-    from phlo.security.backend_readiness import REQUIRED_BACKENDS, BackendReadinessState
+    from phlo.capabilities.resolver import list_capabilities
+    from phlo.security.validation import _project_rbac_loader
 
-    missing: list[str] = []
-    blocked: list[str] = []
-    for name in REQUIRED_BACKENDS:
-        resolution = resolve_capability("backend_readiness", name)
-        if resolution is None:
-            missing.append(name)
-            continue
-        try:
-            result = resolution.provider.inspect()
-        except Exception as exc:  # pragma: no cover - defensive
-            blocked.append(f"{name}: {exc}")
-            continue
-        if result.state in (BackendReadinessState.FAILED, BackendReadinessState.UNAVAILABLE):
-            blocked.append(f"{name}: {result.reason_code}")
-    if missing:
+    source = "backend readiness capability registry"
+    check_id = ProductionReadinessCheckId.BACKEND_READINESS
+    try:
+        rbac = _project_rbac_loader().load()
+    except Exception:
+        rbac = None
+    if not rbac:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.BACKEND_READINESS,
-            state=ProductionReadinessState.FAILED,
-            message="missing required backend readiness adapters: " + ", ".join(sorted(missing)),
-            remediation="Install/enable each blessed backend's readiness inspector.",
-            source="backend readiness capability registry",
+            id=check_id,
+            state=ProductionReadinessState.NOT_ENABLED,
+            message="no RBAC policy, so phlo manages no backend grants (opt-in)",
+            remediation="",
+            source=source,
         )
+    selected = set(_compose_services(context))
+    backends = sorted(
+        name for name in list_capabilities("backend_readiness") if not selected or name in selected
+    )
+    if not backends:
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.NOT_APPLICABLE,
+            message="no selected service declares backend policy readiness",
+            remediation="",
+            source=source,
+        )
+    if not context.get("live"):
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.PASSED,
+            message=(
+                "readiness adapters are registered for "
+                + ", ".join(backends)
+                + "; managed grants are compared with `phlo services preflight --production --live`"
+            ),
+            remediation="",
+            source=source,
+            details={"backends": backends},
+        )
+    return _observe_backend_readiness(context, backends)
+
+
+def _observe_backend_readiness(
+    context: _CheckContext, backends: list[str]
+) -> ProductionReadinessCheck:
+    """Run each selected backend's readiness adapter against the live backend."""
+    from phlo.capabilities.resolver import resolve_capability
+    from phlo.security.backend_readiness import BackendReadinessState
+
+    check_id = ProductionReadinessCheckId.BACKEND_READINESS
+    results: dict[str, Any] = {}
+    with _overlay_environment(context["effective_env"]):
+        for name in backends:
+            resolution = resolve_capability("backend_readiness", name)
+            try:
+                results[name] = resolution.provider.inspect() if resolution else None
+            except Exception as exc:  # a provider defect must not pass
+                results[name] = exc
+    blocked: list[str] = []
+    unavailable: list[str] = []
+    verified: list[str] = []
+    unmanaged: list[str] = []
+    for name, result in results.items():
+        if result is None or isinstance(result, Exception):
+            blocked.append(f"{name}: {result or 'adapter missing'}")
+        elif result.state is BackendReadinessState.PASSED:
+            verified.append(name)
+        elif result.state is BackendReadinessState.NOT_APPLICABLE:
+            unmanaged.append(name)
+        elif result.state is BackendReadinessState.UNAVAILABLE:
+            unavailable.append(f"{name}: {result.message}")
+        else:
+            blocked.append(f"{name}: {result.message}")
+    details = {"verified": verified, "unmanaged": unmanaged}
     if blocked:
         return ProductionReadinessCheck(
-            id=ProductionReadinessCheckId.BACKEND_READINESS,
+            id=check_id,
             state=ProductionReadinessState.FAILED,
-            message="backend readiness blocked: " + "; ".join(sorted(blocked)),
-            remediation="Resolve the reported backend evidence before claiming production readiness.",
-            source="backend readiness capability registry",
+            message="backend readiness blocked: " + "; ".join(sorted(blocked + unavailable)),
+            remediation="Run `phlo authz sync` to converge managed grants, then check again.",
+            source="live backend observation",
+            details=details,
         )
+    if unavailable:
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.UNAVAILABLE,
+            message="backend grants could not be observed: " + "; ".join(sorted(unavailable)),
+            remediation="Run the live check from a host that can reach the backends (inside the stack network).",
+            source="live backend observation",
+            details=details,
+        )
+    parts = []
+    if verified:
+        parts.append("managed grants match the RBAC policy on " + ", ".join(verified))
+    if unmanaged:
+        parts.append("phlo manages no grants on " + ", ".join(unmanaged))
     return ProductionReadinessCheck(
-        id=ProductionReadinessCheckId.BACKEND_READINESS,
+        id=check_id,
         state=ProductionReadinessState.PASSED,
-        message="all required backends report readiness evidence",
+        message="; ".join(parts),
         remediation="",
-        source="backend readiness capability registry",
+        source="live backend observation",
+        details=details,
     )
+
+
+@contextmanager
+def _overlay_environment(values: Mapping[str, str]) -> Iterator[None]:
+    """Expose the project's effective environment to provider adapters, then restore."""
+    saved = dict(os.environ)
+    os.environ.update({key: value for key, value in values.items() if key not in saved})
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def _check_network_protected_ports(context: _CheckContext) -> ProductionReadinessCheck:
@@ -1025,7 +1381,11 @@ _CHECK_BUILDERS: tuple[tuple[ProductionReadinessCheckId, Any], ...] = (
 )
 
 _PASSING_STATES = frozenset(
-    {ProductionReadinessState.PASSED, ProductionReadinessState.NOT_APPLICABLE}
+    {
+        ProductionReadinessState.PASSED,
+        ProductionReadinessState.NOT_APPLICABLE,
+        ProductionReadinessState.NOT_ENABLED,
+    }
 )
 
 # The complete closed check-ID set; every ID must have a runner.
@@ -1041,6 +1401,8 @@ def _derive_reason_code(check: ProductionReadinessCheck) -> str:
         return ProductionReadinessReasonCode.OK.value
     if check.state is ProductionReadinessState.NOT_APPLICABLE:
         return ProductionReadinessReasonCode.NOT_APPLICABLE.value
+    if check.state is ProductionReadinessState.NOT_ENABLED:
+        return ProductionReadinessReasonCode.NOT_ENABLED.value
     if check.state is ProductionReadinessState.UNAVAILABLE:
         return ProductionReadinessReasonCode.EVIDENCE_UNAVAILABLE.value
 
@@ -1139,12 +1501,18 @@ def run_production_readiness(
     plan: Any,
     project_root: Path | str,
     environment: str | None = None,
+    *,
+    live: bool = False,
 ) -> ProductionReadinessReport:
     """Evaluate production readiness for a selected service set.
 
     ``plan`` is any object exposing ``phlo_dir``, ``compose_file``, and
     ``service_names`` (the CLI ``StartPreflightPlan`` satisfies this). The
     evaluation is read-only; the report is deterministic and secret-free.
+    Only hardening the project turned on is checked; the rest is reported
+    ``not_enabled``. ``live`` adds runtime observations of what is on (the
+    identity provider's keys, managed backend grants) and reports the
+    ``runtime_attestation`` stage. Callers discover capabilities first.
     """
     project_root = Path(project_root)
     phlo_dir = Path(plan.phlo_dir)
@@ -1154,12 +1522,22 @@ def run_production_readiness(
     effective_env = load_effective_environment(phlo_dir, project_root)
     environment = _resolve_environment_value(environment, effective_env)
 
+    try:
+        compose: Any = yaml.safe_load(compose_file.read_text()) or {}
+        compose_error = ""
+    except (OSError, yaml.YAMLError) as exc:
+        compose, compose_error = None, str(exc)
+
     context: dict[str, Any] = {
         "environment": environment,
         "effective_env": effective_env,
         "compose_file": compose_file,
+        "compose": compose,
+        "compose_error": compose_error,
+        "service_names": service_names,
         "phlo_dir": phlo_dir,
         "project_config": _project_config(project_root),
+        "live": live,
     }
 
     checks: list[ProductionReadinessCheck] = [builder(context) for _, builder in _CHECK_BUILDERS]
@@ -1178,7 +1556,7 @@ def run_production_readiness(
     passed = all(check.state in _PASSING_STATES for check in checks)
     return ProductionReadinessReport(
         schema_version="1",
-        stage="static_preflight",
+        stage="runtime_attestation" if live else "static_preflight",
         report_id=uuid4().hex,
         environment=environment,
         generated_at=generated_at,

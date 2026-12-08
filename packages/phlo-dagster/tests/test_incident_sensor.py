@@ -52,19 +52,16 @@ def _entry(
     run_id: str = "run-1",
 ) -> SimpleNamespace:
     metadata = {"source": source} if source is not None else {}
-    evaluation = SimpleNamespace(
-        passed=passed,
+    evaluation = dg.AssetCheckEvaluation(
+        asset_key=dg.AssetKey(list(asset)),
         check_name="contract",
-        partition=None,
-        severity=SimpleNamespace(value=severity),
+        passed=passed,
+        severity=dg.AssetCheckSeverity(severity),
         metadata=metadata,
     )
     return SimpleNamespace(
         run_id=run_id,
-        dagster_event=SimpleNamespace(
-            asset_key=SimpleNamespace(path=asset),
-            asset_check_evaluation=evaluation,
-        ),
+        dagster_event=SimpleNamespace(event_specific_data=evaluation),
     )
 
 
@@ -479,3 +476,24 @@ def test_sensor_does_not_advance_cursor_when_delivery_fails(
             )
     finally:
         instance.dispose()
+
+
+def test_failed_check_from_a_real_run_reaches_the_incident_signal() -> None:
+    @dg.asset
+    def orders() -> int:
+        return 1
+
+    @dg.asset_check(asset=orders)
+    def not_empty() -> dg.AssetCheckResult:
+        return dg.AssetCheckResult(passed=False, metadata={"source": "pandera"})
+
+    with dg.instance_for_test() as instance:
+        result = dg.materialize([orders, not_empty], instance=instance, raise_on_error=False)
+        [entry] = instance.all_logs(
+            result.run_id, of_type=dg.DagsterEventType.ASSET_CHECK_EVALUATION
+        )
+
+        failure = incident_sensor._failure(entry)
+
+    assert failure is not None and failure["kind"] == "failed_check"
+    assert failure["asset_id"] == "orders"

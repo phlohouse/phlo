@@ -17,7 +17,7 @@ This deployment model does not provide high availability or multi-region operati
 phlo support status
 ```
 
-The command reads the bundled contract without contacting a registry. Confirm that `Compatible` and `Production ready` are both `True`, then review every package version and release gate in the output.
+The command reads the bundled contract without contacting a registry. Confirm that `Compatible` is `True`, then review every package version and release gate in the output. `Production ready` is a claim about the release: it is `True` only once every release gate has passed on a release candidate (ADR 0053), and the output lists the gates still open. Whether your own deployment is ready is what `phlo services preflight --production` checks (step 2).
 
 A package tier does not promise high availability, multi-region operation, or a working operator restore procedure.
 
@@ -163,6 +163,12 @@ Monitor storage capacity, catalog health, query failures, API authorisation fail
 phlo services preflight --production --json
 phlo doctor
 phlo services status
+```
+
+Preflight checks only the hardening the project turned on (sign-in, TLS, signed audit, managed backend grants, workload identities) and lists the rest as `not_enabled`; see [Secure the stack](secure-the-stack.md#what-production-readiness-checks) for what turns each on. Once the stack is up, run the live stage from a host that can reach the identity provider and the backends:
+
+```bash
+phlo services preflight --production --live --json
 ```
 
 Do not accept traffic until preflight returns `"passed": true`, doctor reports no live service failures, every required service is healthy, and the operator has completed a restore test.

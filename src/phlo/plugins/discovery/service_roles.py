@@ -181,6 +181,9 @@ class RoleBinder:
             tls=_transform_strings(
                 service.tls, lambda text: _PLACEHOLDER.sub(fill_if_declared, text)
             ),
+            backup=_transform_strings(
+                service.backup, lambda text: _PLACEHOLDER.sub(fill_if_declared, text)
+            ),
         )
 
     def _with_client_settings(self, service: ServiceDefinition) -> ServiceDefinition:
@@ -263,6 +266,7 @@ def _drop_role_settings(service: ServiceDefinition, roles: set[str]) -> ServiceD
         # An env var whose default reads the role goes entirely, not just its default.
         env_vars={key: item for key, item in service.env_vars.items() if not reads_role(item)},
         tls=prune(service.tls),
+        backup=prune(service.backup),
     )
 
 
@@ -280,6 +284,7 @@ def _reject_placeholders(service: ServiceDefinition, allowed: set[str]) -> None:
         service.secret_env,
         service.env_vars,
         service.tls,
+        service.backup,
     ):
         _transform_strings(block, collect)
     undeclared = sorted(found - allowed)

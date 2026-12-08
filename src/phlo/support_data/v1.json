@@ -2231,18 +2231,16 @@
   "production": {
     "status": "blocked",
     "requirements": [
-      "Reject default, empty, or shared production credentials.",
-      "Require TLS and an OIDC/JWT authentication path.",
-      "Keep PostgreSQL, MinIO, Nessie, Trino, and Dagster off public host interfaces.",
-      "Use separate least-privilege identities for API, orchestration, query, catalog, and maintenance workloads.",
-      "Enable backend-native authorization and audit facilities and fail readiness on policy drift.",
-      "Render secret files with mode 0600 and retain durable audit evidence for privileged mutations."
+      "Reject default, empty, or shared production credentials; render secret files with mode 0600; keep PostgreSQL, MinIO, Nessie, Trino, and Dagster off public host interfaces.",
+      "Check only the hardening the project turned on (sign-in, TLS, signed audit, managed backend grants, separate workload identities) and fail closed on any that is on but broken; report the rest as not_enabled.",
+      "Where sign-in is on, require a complete OIDC/JWT provider, a registered authorization backend, and a loadable RBAC policy.",
+      "Observe what is on in the running deployment (identity provider keys, managed backend grants) with the runtime attestation, and fail on drift or missing evidence."
     ],
     "development_defaults": [
       "Generated credentials and convenient host ports are for a trusted local development machine only.",
       "Current service images and tags are implementation metadata, not release artifact guarantees."
     ],
-    "reason": "Mandatory HTTP authorization, scoped workload identity references, backend readiness adapter registration, and the Stage A static preflight are implemented. The gate stays open: backend readiness adapters cannot yet observe live grants or audit, Stage B runtime attestation is not implemented, fail-closed durable mutation audit is wired only for regulated mode, and no live deployment has demonstrated converged grant and audit evidence.",
+    "reason": "Production readiness checks the hardening a project turned on (ADR 0047, amended 2026-12-08): a fresh production stack with nothing turned on passes the static preflight, and `phlo services preflight --production --live` adds runtime evidence for what is on. The gate stays open until a release candidate passes the release golden path in production qualification scope, which records the security, run_evidence, maintenance, and golden_path gate evidence (ADR 0053, ADR 0068).",
     "release_cut_note": "production.status is required_before_release because release BOM resolution, supply-chain checks, and final release-cut evidence are outside this support boundary.",
     "evidence": [
       "docs/guides/secure-the-stack.md",

@@ -48,3 +48,29 @@ def test_metadata_schema_gate(
 
 class _NoAuth:
     authentication = None
+
+
+def test_check_that_cannot_run_says_so_and_uses_the_api_process_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str]] = []
+    monkeypatch.setattr(preflight, "compose_base_cmd", lambda **_kw: ["docker", "compose"])
+    monkeypatch.setattr(preflight, "get_project_name", lambda: "demo")
+
+    def run(cmd, **_kw):
+        seen.append(cmd)
+        return CompletedProcess(
+            cmd, 1, stdout="", stderr="/usr/local/bin/python: No module named phlo.metadata_schema"
+        )
+
+    monkeypatch.setattr(preflight, "run_command", run)
+    with pytest.raises(click.ClickException) as raised:
+        preflight.wait_observatory_development(
+            tmp_path / ".phlo", "dev", "http://api", "http://ui", timeout=1
+        )
+    assert "needs a migration" not in raised.value.message
+    assert "No module named phlo.metadata_schema" in raised.value.message
+    # The check runs with PID 1's PYTHONPATH, so dev mode checks the mounted sources.
+    exec_at = seen[0].index("phlo-api") + 1
+    assert seen[0][exec_at : exec_at + 2] == ["sh", "-c"]
+    assert "/proc/1/environ" in seen[0][exec_at + 2]

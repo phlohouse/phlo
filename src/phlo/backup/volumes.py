@@ -10,6 +10,8 @@ backup and after restore proves the bytes came back unchanged.
 
 from __future__ import annotations
 
+import hashlib
+import tarfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,16 @@ _TREE_DIGEST = (
     " | cut -d' ' -f1 && find . -type f | wc -l"
 )
 _ARCHIVE = "tar -C /volume -cf - . | gzip -6"
+# Copying a running service's volume: files may be added or removed while tar
+# reads the tree. A file that vanished or changed is reported by tar and is not
+# an error here (the digest is taken from the archive itself); anything else is.
+_LIVE_ARCHIVE = (
+    "{ tar -C /volume -cf - . 2>/tmp/tar.err; echo $? > /tmp/tar.rc; } | gzip -6; "
+    'rc=$(cat /tmp/tar.rc); if [ "$rc" != 0 ]; then '
+    "if grep -v -e 'No such file or directory' -e 'file changed as we read it' "
+    "-e 'File removed before we read it' -e 'socket ignored' /tmp/tar.err >&2; "
+    'then exit "$rc"; fi; fi'
+)
 _EXTRACT = "find /volume -mindepth 1 -delete && gunzip -c | tar -C /volume -xpf -"
 
 
@@ -61,8 +73,45 @@ def _digest(stack: ComposeStack, name: str, image: str) -> tuple[str, int]:
     return output[0], int(output[1])
 
 
-def backup(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str, Any]:
-    """Archive every copied volume into ``destination``; return the evidence."""
+def archive_digest(path: Path) -> tuple[str, int]:
+    """The tree digest of a volume archive, in the same form ``_TREE_DIGEST`` prints.
+
+    A volume copied while its service runs has no single moment to digest in
+    place, so its evidence is computed from what the archive holds.
+    """
+    digests: dict[str, str] = {}
+    with tarfile.open(path, "r:gz") as tar:
+        for member in tar:
+            name = member.name if member.name.startswith("./") else f"./{member.name}"
+            if member.isreg():
+                handle = tar.extractfile(member)
+                digest = hashlib.sha256()
+                while handle is not None and (block := handle.read(1024 * 1024)):
+                    digest.update(block)
+                digests[name] = digest.hexdigest()
+            elif member.islnk():
+                target = member.linkname
+                target = target if target.startswith("./") else f"./{target}"
+                if target in digests:
+                    digests[name] = digests[target]
+    listing = "".join(
+        f"{digests[name]}  {name}\n" for name in sorted(digests, key=lambda item: item.encode())
+    )
+    return hashlib.sha256(listing.encode()).hexdigest(), len(digests)
+
+
+def backup(
+    stack: ComposeStack,
+    destination: Path,
+    progress: Progress,
+    *,
+    live: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    """Archive every copied volume into ``destination``; return the evidence.
+
+    Volumes named in ``live`` belong to running services that declared their
+    state safe to copy online; their digest comes from the archive.
+    """
     destination.mkdir(parents=True, exist_ok=True)
     image = helper_image(stack)
     records: dict[str, dict[str, Any]] = {}
@@ -70,12 +119,19 @@ def backup(stack: ComposeStack, destination: Path, progress: Progress) -> dict[s
         if not stack.volume_exists(name):
             records[key] = {"name": name, "present": False}
             continue
-        progress(f"Copying volume {key}")
-        digest, files = _digest(stack, name, image)
         archive = destination / f"{key}.tar.gz"
-        with archive.open("wb") as handle:
-            stack.helper(name, _ARCHIVE, image=image, read_only=True, stdout=handle)
+        if key in live:
+            progress(f"Copying volume {key} while its service runs")
+            with archive.open("wb") as handle:
+                stack.helper(name, _LIVE_ARCHIVE, image=image, read_only=True, stdout=handle)
+            digest, files = archive_digest(archive)
+        else:
+            progress(f"Copying volume {key}")
+            digest, files = _digest(stack, name, image)
+            with archive.open("wb") as handle:
+                stack.helper(name, _ARCHIVE, image=image, read_only=True, stdout=handle)
         records[key] = {
+            "online": key in live,
             "name": name,
             "present": True,
             "file": archive.name,

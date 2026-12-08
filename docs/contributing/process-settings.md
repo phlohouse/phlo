@@ -135,7 +135,6 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | `application/observability.py::_service_env_value(key)` | Closed callers use non-PHLO provider URL, path and port keys. Shared PHLO public host and scheme are settings fields. |
 | `helpers/connections.py::resolve_database(env_prefix=...)` | Caller-defined connection namespace, not a finite Phlo setting family. No production caller supplies a PHLO prefix. URL precedes DSN, then capability resolution. |
 | `telemetry.py::_hidden_env(name)` | Internal transport hook; only `OBSERVE_DRAINS` is hidden and restored verbatim. |
-| MinIO, Nessie, Polaris, PostgreSQL and Trino `security_readiness.py` | Closed lists of third-party credential references, none with PHLO prefix. |
 | OpenTelemetry exporter and endpoint selectors | Construct only third-party `OTEL_*` keys. |
 | `infrastructure/container_backend.py::_export_project_secrets` | Project secret names, decrypted from `.phlo/secrets.sops.env` and exported for Compose interpolation. Reads only check whether the shell already set a name, so a shell value keeps winning; none are Phlo settings. |
 | `alerts/core.py::_secret_lookup(name)` | Project secret names written as `${NAME}` in `phlo.yaml`'s `alerts:` URLs. Read from the process environment (inside containers the project's secrets are exported there), then from the project's secrets file; none are Phlo settings. |

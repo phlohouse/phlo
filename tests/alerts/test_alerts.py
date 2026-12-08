@@ -223,6 +223,24 @@ def test_failed_backup_sends_an_alert(tmp_path: Path, monkeypatch, error_type: s
     assert event.kind == "backup_failed" and "disk full" in event.message
 
 
+def test_failed_scheduled_backup_sends_an_alert(tmp_path: Path, monkeypatch) -> None:
+    from phlo.backup import schedule
+    from phlo.cli.commands.backup import backup_group
+
+    recorder = _destination("hook", Recorder("hook"))
+    _project(tmp_path, "alerts: hook://x")
+    monkeypatch.chdir(tmp_path)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("upload refused")
+
+    monkeypatch.setattr(schedule, "run_job", boom)
+    result = CliRunner().invoke(backup_group, ["run"])
+    assert result.exit_code == 1
+    [(_, event)] = recorder.sent
+    assert event.kind == "backup_failed" and "upload refused" in event.message
+
+
 def test_backup_alert_delivery_problem_does_not_hide_the_backup_error(
     tmp_path: Path, monkeypatch
 ) -> None:

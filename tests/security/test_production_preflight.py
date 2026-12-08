@@ -7,6 +7,7 @@ deterministic serialization, secret sanitization, and the read-only contract.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,6 +37,24 @@ def _plan(tmp_path: Path, service_names: list[str] | None = None) -> SimpleNames
         compose_file=phlo_dir / "docker-compose.yml",
         service_names=service_names or [],
     )
+
+
+# A generated production stack: a protected backend and an HTTP API service
+# whose environment declares the authorization mode (which makes it enforce
+# sign-in).
+_COMPOSE = (
+    "# Dev mode: false\n"
+    "services:\n"
+    "  postgres:\n"
+    "    image: x\n"
+    "  phlo-api:\n"
+    "    image: x\n"
+    "    environment:\n"
+    "      PHLO_AUTHORIZATION_MODE: ${PHLO_AUTHORIZATION_MODE:-required}\n"
+)
+
+# Backends that register readiness adapters in these tests.
+_READINESS_BACKENDS = ("postgres", "trino", "minio", "nessie")
 
 
 @pytest.fixture()
@@ -79,7 +98,7 @@ def project(tmp_path: Path) -> Path:
             "PHLO_AUDIT_HMAC_KEY=audit-key-value\n"
             "PHLO_SIGNATURE_HMAC_KEY=signature-key-value\n",
         ),
-        (".phlo/docker-compose.yml", "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"),
+        (".phlo/docker-compose.yml", _COMPOSE),
     )
     (tmp_path / ".phlo" / ".env.local").chmod(0o600)
     return tmp_path
@@ -135,7 +154,6 @@ def isolated_preflight(monkeypatch: pytest.MonkeyPatch, project: Path):
 
     # Register passing backend-readiness inspectors for the blessed backends.
     from phlo.security.backend_readiness import (
-        REQUIRED_BACKENDS,
         BackendReadinessResult,
         BackendReadinessState,
     )
@@ -143,7 +161,7 @@ def isolated_preflight(monkeypatch: pytest.MonkeyPatch, project: Path):
     def _passing_readiness(capability, backend):
         if capability == "authorization_policy_backend":
             return object()
-        if capability == "backend_readiness" and backend in REQUIRED_BACKENDS:
+        if capability == "backend_readiness" and backend in _READINESS_BACKENDS:
             provider = SimpleNamespace(
                 backend_name=backend,
                 inspect=lambda b=backend: BackendReadinessResult(
@@ -157,6 +175,10 @@ def isolated_preflight(monkeypatch: pytest.MonkeyPatch, project: Path):
         return None
 
     monkeypatch.setattr("phlo.capabilities.resolver.resolve_capability", _passing_readiness)
+    monkeypatch.setattr(
+        "phlo.capabilities.resolver.list_capabilities",
+        lambda capability: list(_READINESS_BACKENDS) if capability == "backend_readiness" else [],
+    )
 
     from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 
@@ -198,7 +220,7 @@ def isolated_preflight(monkeypatch: pytest.MonkeyPatch, project: Path):
 
 def _run(project: Path) -> object:
     return run_production_readiness(
-        plan=_plan(project, service_names=["postgres"]),
+        plan=_plan(project, service_names=["postgres", "phlo-api"]),
         project_root=project,
         environment="production",
     )
@@ -225,7 +247,7 @@ def test_report_serializes_stably(isolated_preflight: Path) -> None:
     assert payload["environment"] == "production"
     assert isinstance(payload["generated_at"], str)
     assert isinstance(payload["passed"], bool)
-    assert payload["services"] == ["postgres"]
+    assert payload["services"] == ["phlo-api", "postgres"]
     assert set(payload["digests"]) == {"release", "config", "compose", "policy", "services"}
     assert len(payload["checks"]) == len(ProductionReadinessCheckId)
     for check in payload["checks"]:
@@ -297,12 +319,13 @@ def test_full_production_posture_passes(isolated_preflight: Path) -> None:
             assert check.state is ProductionReadinessState.PASSED
 
 
-def test_missing_workload_identity_references_fail(monkeypatch, tmp_path: Path) -> None:
+def _workload_report(tmp_path: Path, extra_env: str = "") -> list:
     _write(
         tmp_path,
         (
             ".phlo/.env",
-            "PHLO_ENVIRONMENT=production\nPOSTGRES_USER=lakehouse\nMINIO_ROOT_USER=object-admin\n",
+            "PHLO_ENVIRONMENT=production\nPOSTGRES_USER=lakehouse\nMINIO_ROOT_USER=object-admin\n"
+            + extra_env,
         ),
         (".phlo/.env.local", "POSTGRES_PASSWORD=pg-secret-1\nMINIO_ROOT_PASSWORD=minio-secret-1\n"),
     )
@@ -315,13 +338,36 @@ def test_missing_workload_identity_references_fail(monkeypatch, tmp_path: Path) 
         project_root=tmp_path,
         environment="production",
     )
-    identity_checks = [c for c in report.checks if str(c.id).startswith("identity.workload")]
+    return [c for c in report.checks if str(c.id).startswith("identity.workload")]
+
+
+def test_workload_identities_are_off_until_the_project_sets_one(
+    monkeypatch, tmp_path: Path
+) -> None:
+    for key in ("DAGSTER_MINIO_ACCESS_KEY", "PHLO_SERVICE_CREDENTIALS_FILE"):
+        monkeypatch.delenv(key, raising=False)
+    identity_checks = _workload_report(tmp_path)
     assert len(identity_checks) == 5
-    assert all(c.state is ProductionReadinessState.FAILED for c in identity_checks)
+    assert all(c.state is ProductionReadinessState.NOT_ENABLED for c in identity_checks)
     assert all(
-        c.reason_code == ProductionReadinessReasonCode.CREDENTIALS_BUNDLED_OR_SHARED.value
-        for c in identity_checks
+        c.reason_code == ProductionReadinessReasonCode.NOT_ENABLED.value for c in identity_checks
     )
+
+
+def test_a_partly_configured_workload_identity_fails(monkeypatch, tmp_path: Path) -> None:
+    for key in ("DAGSTER_MINIO_ACCESS_KEY", "PHLO_SERVICE_CREDENTIALS_FILE"):
+        monkeypatch.delenv(key, raising=False)
+    checks = {
+        c.id: c for c in _workload_report(tmp_path, "DAGSTER_MINIO_ACCESS_KEY=dagster-minio\n")
+    }
+    orchestration = checks[ProductionReadinessCheckId.IDENTITY_WORKLOAD_ORCHESTRATION]
+    assert orchestration.state is ProductionReadinessState.FAILED
+    assert orchestration.reason_code == (
+        ProductionReadinessReasonCode.CREDENTIALS_BUNDLED_OR_SHARED.value
+    )
+    assert "DAGSTER_MINIO_SECRET_KEY" in orchestration.message
+    query = checks[ProductionReadinessCheckId.IDENTITY_WORKLOAD_QUERY]
+    assert query.state is ProductionReadinessState.NOT_ENABLED
 
 
 def test_non_production_environment_fails_env_check(monkeypatch, tmp_path: Path) -> None:
@@ -351,11 +397,13 @@ def test_dev_mode_compose_fails(monkeypatch, tmp_path: Path) -> None:
     assert check.state is ProductionReadinessState.FAILED
 
 
-def _auth_checks(tmp_path: Path, extra_env: str = "", phlo_yaml: str | None = None) -> dict:
+def _auth_checks(
+    tmp_path: Path, extra_env: str = "", phlo_yaml: str | None = None, compose: str = _COMPOSE
+) -> dict:
     _write(
         tmp_path,
         (".phlo/.env", f"PHLO_ENVIRONMENT=production\n{extra_env}"),
-        (".phlo/docker-compose.yml", "# Dev mode: false\nservices: {}\n"),
+        (".phlo/docker-compose.yml", compose),
     )
     if phlo_yaml is not None:
         (tmp_path / "phlo.yaml").write_text(phlo_yaml)
@@ -375,9 +423,15 @@ _AUTH_CHECKS = (
 
 
 def test_unconfigured_production_auth_still_fails_by_default(monkeypatch, tmp_path: Path) -> None:
+    """The API requires sign-in in production unless turned off, so it must work."""
     monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
     monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
     checks = _auth_checks(tmp_path)
+    assert (
+        checks[ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED].state
+        is ProductionReadinessState.FAILED
+    )
+    assert "--no-auth" in checks[ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED].remediation
     assert (
         checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is ProductionReadinessState.FAILED
     )
@@ -387,15 +441,52 @@ def test_unconfigured_production_auth_still_fails_by_default(monkeypatch, tmp_pa
     )
 
 
-def test_dev_auth_mode_in_production_warns_instead_of_failing(monkeypatch, tmp_path: Path) -> None:
+def test_dev_auth_mode_in_production_turns_sign_in_off_with_a_warning(
+    monkeypatch, tmp_path: Path
+) -> None:
     monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
     monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "1")
     checks = _auth_checks(tmp_path)
     for check_id in _AUTH_CHECKS:
         check = checks[check_id]
-        assert check.state is ProductionReadinessState.PASSED
+        assert check.state is ProductionReadinessState.NOT_ENABLED
         assert check.message.startswith("WARNING:")
         assert "PHLO_AUTH_DEV_MODE is enabled" in check.message
+
+
+def test_no_auth_recorded_on_the_api_service_turns_sign_in_off(monkeypatch, tmp_path: Path) -> None:
+    """`--no-auth` puts the development bypass in the generated service environment."""
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    compose = _COMPOSE + "      PHLO_AUTH_DEV_MODE: ${PHLO_AUTH_DEV_MODE:-true}\n"
+    checks = _auth_checks(tmp_path, compose=compose)
+    for check_id in _AUTH_CHECKS:
+        assert checks[check_id].state is ProductionReadinessState.NOT_ENABLED
+        assert "phlo-api" in checks[check_id].message
+
+
+def test_a_set_variable_wins_over_the_compose_default(monkeypatch, tmp_path: Path) -> None:
+    """Compose interpolates the project's environment, so its value decides, not the default."""
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    compose = _COMPOSE + "      PHLO_AUTH_DEV_MODE: ${PHLO_AUTH_DEV_MODE:-true}\n"
+    checks = _auth_checks(tmp_path, "PHLO_AUTH_DEV_MODE=false\n", compose=compose)
+    # Sign-in stays on and is checked: no provider is configured here.
+    assert checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is (
+        ProductionReadinessState.FAILED
+    )
+
+
+def test_sign_in_checks_do_not_apply_without_an_http_api_service(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    checks = _auth_checks(
+        tmp_path, compose="# Dev mode: false\nservices:\n  postgres:\n    image: x\n"
+    )
+    for check_id in (*_AUTH_CHECKS, ProductionReadinessCheckId.AUTHZ_BACKEND):
+        assert checks[check_id].state is ProductionReadinessState.NOT_APPLICABLE
 
 
 @pytest.mark.parametrize("where", ["env", "phlo.yaml"])
@@ -409,7 +500,7 @@ def test_explicit_optional_authorization_opts_out_of_oidc_with_warning(
     else:
         checks = _auth_checks(tmp_path, phlo_yaml="api:\n  authorization:\n    mode: optional\n")
     for check_id in _AUTH_CHECKS:
-        assert checks[check_id].state is ProductionReadinessState.PASSED
+        assert checks[check_id].state is ProductionReadinessState.NOT_ENABLED
         assert "'optional'" in checks[check_id].message
         assert checks[check_id].message.startswith("WARNING:")
 
@@ -432,10 +523,12 @@ def test_opt_out_does_not_hide_partial_oidc_configuration(monkeypatch, tmp_path:
 def test_missing_or_partial_jwt_provider_fails_authn(
     monkeypatch, tmp_path: Path, extra_env: str
 ) -> None:
+    monkeypatch.delenv("PHLO_AUTH_DEV_MODE", raising=False)
+    monkeypatch.delenv("PHLO_AUTHORIZATION_MODE", raising=False)
     _write(
         tmp_path,
         (".phlo/.env", f"PHLO_ENVIRONMENT=production\n{extra_env}"),
-        (".phlo/docker-compose.yml", "# Dev mode: false\nservices: {}\n"),
+        (".phlo/docker-compose.yml", _COMPOSE),
     )
     report = run_production_readiness(
         plan=_plan(tmp_path, service_names=[]),
@@ -540,37 +633,9 @@ def test_load_effective_environment_precedence(monkeypatch, tmp_path: Path) -> N
     assert env["D"] == "from-process"
 
 
-def test_backend_readiness_missing_adapter_fails(monkeypatch, tmp_path: Path) -> None:
-    _write(
-        tmp_path,
-        (
-            ".phlo/.env",
-            "PHLO_ENVIRONMENT=production\nPOSTGRES_USER=lakehouse\nMINIO_ROOT_USER=object-admin\n",
-        ),
-        (".phlo/.env.local", "POSTGRES_PASSWORD=pg-secret-1\nMINIO_ROOT_PASSWORD=minio-secret-1\n"),
-    )
-    (tmp_path / ".phlo" / ".env.local").chmod(0o600)
-    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
-        "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"
-    )
-
-    # No backend readiness capability registered at all.
-    monkeypatch.setattr(
-        "phlo.capabilities.resolver.resolve_capability", lambda _capability, _backend: None
-    )
-
-    report = run_production_readiness(
-        plan=_plan(tmp_path, service_names=["postgres"]),
-        project_root=tmp_path,
-        environment="production",
-    )
-    check = next(c for c in report.checks if c.id is ProductionReadinessCheckId.BACKEND_READINESS)
-    assert check.state is ProductionReadinessState.FAILED
-    assert "missing required backend readiness adapters" in check.message
-
-
-def test_backend_readiness_unavailable_blocks(monkeypatch, tmp_path: Path) -> None:
-    from types import SimpleNamespace
+def _backend_project(monkeypatch, tmp_path: Path, *, rbac: bool, state=None, live=False):
+    from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
+    from phlo.security.backend_readiness import BackendReadinessResult
 
     _write(
         tmp_path,
@@ -579,40 +644,93 @@ def test_backend_readiness_unavailable_blocks(monkeypatch, tmp_path: Path) -> No
             "PHLO_ENVIRONMENT=production\nPOSTGRES_USER=lakehouse\nMINIO_ROOT_USER=object-admin\n",
         ),
         (".phlo/.env.local", "POSTGRES_PASSWORD=pg-secret-1\nMINIO_ROOT_PASSWORD=minio-secret-1\n"),
+        (".phlo/docker-compose.yml", "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"),
     )
     (tmp_path / ".phlo" / ".env.local").chmod(0o600)
-    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
-        "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"
+    model = CanonicalRBAC.from_configs(
+        RolesConfig.from_dict({"version": 1, "roles": {"analyst": {"inherits": []}}}),
+        PoliciesConfig.from_dict({"version": 1, "policies": []}),
     )
 
-    from phlo.security.backend_readiness import BackendReadinessResult, BackendReadinessState
+    class _Loader:
+        def load(self):
+            if not rbac:
+                raise FileNotFoundError("Roles config not found")
+            return model
+
+    monkeypatch.setattr("phlo.security.validation._project_rbac_loader", lambda: _Loader())
+    seen_env: dict[str, str] = {}
+
+    def _inspect():
+        seen_env["POSTGRES_PASSWORD"] = os.environ.get("POSTGRES_PASSWORD", "")
+        return BackendReadinessResult(
+            backend="postgres", state=state, reason_code="x", message="postgres observed"
+        )
 
     def _resolve(capability, backend):
         if capability != "backend_readiness":
             return None
         return SimpleNamespace(
-            name=backend,
-            provider=SimpleNamespace(
-                backend_name=backend,
-                inspect=lambda b=backend: BackendReadinessResult(
-                    backend=b,
-                    state=BackendReadinessState.UNAVAILABLE,
-                    reason_code="evidence_unavailable",
-                    message=f"{b} live evidence pending",
-                ),
-            ),
-            metadata={},
+            name=backend, provider=SimpleNamespace(inspect=_inspect), metadata={}
         )
 
     monkeypatch.setattr("phlo.capabilities.resolver.resolve_capability", _resolve)
+    # A backend that is registered but not selected is out of scope.
+    monkeypatch.setattr(
+        "phlo.capabilities.resolver.list_capabilities",
+        lambda capability: ["postgres", "trino"] if capability == "backend_readiness" else [],
+    )
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
     report = run_production_readiness(
         plan=_plan(tmp_path, service_names=["postgres"]),
         project_root=tmp_path,
         environment="production",
+        live=live,
     )
     check = next(c for c in report.checks if c.id is ProductionReadinessCheckId.BACKEND_READINESS)
-    assert check.state is ProductionReadinessState.FAILED
-    assert check.reason_code == ProductionReadinessReasonCode.BACKEND_READINESS_BLOCKED.value
+    return report, check, seen_env
+
+
+def test_backend_readiness_is_off_without_an_rbac_policy(monkeypatch, tmp_path: Path) -> None:
+    _, check, _ = _backend_project(monkeypatch, tmp_path, rbac=False)
+    assert check.state is ProductionReadinessState.NOT_ENABLED
+
+
+def test_backend_readiness_static_stage_requires_only_adapters(monkeypatch, tmp_path: Path) -> None:
+    from phlo.security.backend_readiness import BackendReadinessState
+
+    report, check, seen = _backend_project(
+        monkeypatch, tmp_path, rbac=True, state=BackendReadinessState.UNAVAILABLE
+    )
+    assert report.stage == "static_preflight"
+    assert check.state is ProductionReadinessState.PASSED
+    assert check.details["backends"] == ["postgres"]
+    assert seen == {}, "the static stage must not run the live adapters"
+
+
+@pytest.mark.parametrize(
+    ("observed", "expected"),
+    [
+        ("passed", ProductionReadinessState.PASSED),
+        ("not_applicable", ProductionReadinessState.PASSED),
+        ("unavailable", ProductionReadinessState.UNAVAILABLE),
+        ("failed", ProductionReadinessState.FAILED),
+    ],
+)
+def test_backend_readiness_live_stage_fails_closed(
+    monkeypatch, tmp_path: Path, observed: str, expected
+) -> None:
+    from phlo.security.backend_readiness import BackendReadinessState
+
+    report, check, seen = _backend_project(
+        monkeypatch, tmp_path, rbac=True, state=BackendReadinessState(observed), live=True
+    )
+    assert report.stage == "runtime_attestation"
+    assert check.state is expected
+    assert report.passed is (expected is ProductionReadinessState.PASSED)
+    # Adapters see the project's effective environment, then it is removed again.
+    assert seen["POSTGRES_PASSWORD"] == "pg-secret-1"
+    assert "POSTGRES_PASSWORD" not in os.environ
 
 
 def test_jwks_only_verification_material_passes_authorization(monkeypatch, tmp_path: Path) -> None:
@@ -647,12 +765,12 @@ def test_jwks_only_verification_material_passes_authorization(monkeypatch, tmp_p
             "PHLO_AUTH_JWT_AUDIENCE=phlo-api\n"
             "PHLO_AUTH_JWT_JWKS_URL=https://issuer.example/.well-known/jwks.json\n",
         ),
-        (".phlo/docker-compose.yml", "# Dev mode: false\nservices:\n  postgres:\n    image: x\n"),
+        (".phlo/docker-compose.yml", _COMPOSE),
     )
     (tmp_path / ".phlo" / ".env.local").chmod(0o600)
 
     report = run_production_readiness(
-        plan=_plan(tmp_path, service_names=["postgres"]),
+        plan=_plan(tmp_path, service_names=["postgres", "phlo-api"]),
         project_root=tmp_path,
         environment="production",
     )
@@ -664,3 +782,216 @@ def test_jwks_only_verification_material_passes_authorization(monkeypatch, tmp_p
         c for c in report.checks if c.id is ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS
     )
     assert oidc.state is ProductionReadinessState.PASSED
+
+
+def _fresh_stack(tmp_path: Path, extra_env: str = "", phlo_yaml: str = "") -> Path:
+    """A production stack as `phlo services init --production` renders it, nothing opted in."""
+    _write(
+        tmp_path,
+        (".phlo/.env", f"PHLO_ENVIRONMENT=production\nPOSTGRES_USER=phlo\n{extra_env}"),
+        (".phlo/.env.local", "POSTGRES_PASSWORD=pg-secret-1\nMINIO_ROOT_PASSWORD=minio-secret-1\n"),
+        (
+            ".phlo/docker-compose.yml",
+            "# Dev mode: false\nservices:\n  postgres:\n    image: x\n  trino:\n    image: x\n",
+        ),
+        ("phlo.yaml", phlo_yaml or "name: demo\n"),
+    )
+    (tmp_path / ".phlo" / ".env.local").chmod(0o600)
+    return tmp_path
+
+
+def _checks(tmp_path: Path, *, live: bool = False) -> tuple[object, dict]:
+    report = run_production_readiness(
+        plan=_plan(tmp_path, service_names=["postgres", "trino"]),
+        project_root=tmp_path,
+        environment="production",
+        live=live,
+    )
+    return report, {c.id: c for c in report.checks}
+
+
+@pytest.fixture()
+def no_ambient_hardening(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in (
+        "PHLO_AUTH_DEV_MODE",
+        "PHLO_AUTHORIZATION_MODE",
+        "PHLO_AUTH_JWT_ISSUER",
+        "PHLO_AUTH_JWT_AUDIENCE",
+        "PHLO_AUTH_JWT_JWKS_URL",
+        "PHLO_AUDIT_HMAC_KEY",
+        "PHLO_SIGNATURE_HMAC_KEY",
+        "PHLO_REGULATED",
+        "PHLO_TLS_ENABLED",
+        "POSTGRES_PASSWORD",
+        "MINIO_ROOT_PASSWORD",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    class _NoPolicy:
+        def load(self):
+            raise FileNotFoundError("Roles config not found")
+
+    monkeypatch.setattr("phlo.security.validation._project_rbac_loader", lambda: _NoPolicy())
+    monkeypatch.setattr(
+        "phlo.config.project.get_configured_authorization_backend_name", lambda: None
+    )
+
+
+def test_a_fresh_production_stack_passes_with_hardening_off(
+    no_ambient_hardening, tmp_path: Path
+) -> None:
+    report, checks = _checks(_fresh_stack(tmp_path))
+    assert report.passed, [c.to_dict() for c in report.checks if c.state.value == "failed"]
+    off = {c.id for c in checks.values() if c.state is ProductionReadinessState.NOT_ENABLED}
+    assert {
+        ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT,
+        ProductionReadinessCheckId.AUDIT_KEY_BACKEND,
+        ProductionReadinessCheckId.POLICY_COMPILED_VERIFICATION,
+        ProductionReadinessCheckId.BACKEND_READINESS,
+        ProductionReadinessCheckId.IDENTITY_WORKLOAD_QUERY,
+    } <= off
+    assert checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT].message.startswith("WARNING:")
+
+
+@pytest.mark.parametrize(
+    ("extra_env", "phlo_yaml", "expected"),
+    [
+        ("", "", ProductionReadinessState.NOT_ENABLED),
+        # phlo-api generates its own signature key; that alone is not signed audit.
+        ("PHLO_SIGNATURE_HMAC_KEY=sig\n", "", ProductionReadinessState.NOT_ENABLED),
+        ("PHLO_AUDIT_HMAC_KEY=audit\n", "", ProductionReadinessState.FAILED),
+        ("", "name: demo\nregulated: true\n", ProductionReadinessState.FAILED),
+        ("PHLO_REGULATED=true\n", "", ProductionReadinessState.FAILED),
+        (
+            "PHLO_AUDIT_HMAC_KEY=audit\nPHLO_SIGNATURE_HMAC_KEY=sig\n",
+            "",
+            ProductionReadinessState.PASSED,
+        ),
+    ],
+    ids=["off", "signature-only", "audit-key-only", "regulated-yaml", "regulated-env", "on"],
+)
+def test_signed_audit_is_checked_once_turned_on(
+    no_ambient_hardening, tmp_path: Path, extra_env: str, phlo_yaml: str, expected
+) -> None:
+    _, checks = _checks(_fresh_stack(tmp_path, extra_env, phlo_yaml))
+    assert checks[ProductionReadinessCheckId.AUDIT_KEY_BACKEND].state is expected
+
+
+def test_internal_tls_with_valid_certificates_passes(no_ambient_hardening, tmp_path: Path) -> None:
+    from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+    root = _fresh_stack(tmp_path, phlo_yaml="name: demo\ntls:\n  enabled: true\n")
+    ensure_certificates(root / ".phlo" / "certs", ["postgres", "trino"])
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.PASSED, tls.message
+    assert tls.details["services"] == ["postgres", "trino"]
+
+
+def test_internal_tls_without_certificates_fails(no_ambient_hardening, tmp_path: Path) -> None:
+    _, checks = _checks(_fresh_stack(tmp_path, "PHLO_TLS_ENABLED=true\n"))
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.FAILED
+    assert "ca.crt" in tls.message
+
+
+def test_internal_tls_fails_when_a_serving_service_has_no_certificate(
+    no_ambient_hardening, tmp_path: Path
+) -> None:
+    from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+    root = _fresh_stack(tmp_path, phlo_yaml="name: demo\ntls:\n  enabled: true\n")
+    (root / ".phlo" / "docker-compose.yml").write_text(
+        "# Dev mode: false\nservices:\n"
+        + "".join(
+            f"  {name}:\n    image: x\n    volumes:\n"
+            "      - type: volume\n        source: phlo-tls\n"
+            f"        target: /etc/phlo/tls\n        volume:\n          subpath: {name}\n"
+            for name in ("postgres", "trino")
+        )
+    )
+    ensure_certificates(root / ".phlo" / "certs", ["postgres"])
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.FAILED
+    assert "missing" in tls.message and "trino" in tls.message
+
+    ensure_certificates(root / ".phlo" / "certs", ["postgres", "trino"])
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.PASSED, tls.message
+
+
+def test_internal_tls_with_a_certificate_from_another_ca_fails(
+    no_ambient_hardening, tmp_path: Path
+) -> None:
+    from phlo.cli.infrastructure.tls_certs import ensure_certificates
+
+    root = _fresh_stack(tmp_path, phlo_yaml="name: demo\ntls:\n  enabled: true\n")
+    certs = root / ".phlo" / "certs"
+    ensure_certificates(certs, ["postgres"])
+    other = tmp_path / "other-ca"
+    ensure_certificates(other, ["trino"])
+    (certs / "trino").mkdir(exist_ok=True)
+    (certs / "trino" / "server.crt").write_bytes((other / "trino" / "server.crt").read_bytes())
+    _, checks = _checks(root)
+    tls = checks[ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT]
+    assert tls.state is ProductionReadinessState.FAILED
+    assert "trino" in tls.message
+
+
+class _JwksResponse:
+    def __init__(self, payload: object, status: int = 200) -> None:
+        self._payload = payload
+        self.status_code = status
+
+    def raise_for_status(self) -> None:
+        import httpx
+
+        if self.status_code >= 400:
+            request = httpx.Request("GET", "https://issuer.example/jwks")
+            response = httpx.Response(self.status_code, request=request)
+            raise httpx.HTTPStatusError("boom", request=request, response=response)
+
+    def json(self) -> object:
+        return self._payload
+
+
+_OIDC_ENV = (
+    "PHLO_AUTH_JWT_ISSUER=https://issuer.example\n"
+    "PHLO_AUTH_JWT_AUDIENCE=phlo-api\n"
+    "PHLO_AUTH_JWT_JWKS_URL=https://issuer.example/jwks\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (_JwksResponse({"keys": [{"kid": "a"}]}), ProductionReadinessState.PASSED),
+        (_JwksResponse({"keys": []}), ProductionReadinessState.FAILED),
+        (_JwksResponse({}, status=503), ProductionReadinessState.UNAVAILABLE),
+    ],
+    ids=["keys", "empty", "unreachable"],
+)
+def test_live_stage_fetches_the_identity_provider_keys(
+    no_ambient_hardening, monkeypatch, tmp_path: Path, response, expected
+) -> None:
+    import httpx
+
+    fetched: list[str] = []
+
+    def _get(url, **_kwargs):
+        fetched.append(url)
+        return response
+
+    monkeypatch.setattr(httpx, "get", _get)
+    root = _fresh_stack(tmp_path, _OIDC_ENV)
+    _, static = _checks(root)
+    assert fetched == [], "the static stage never contacts the identity provider"
+    assert (
+        static[ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS].state
+        is ProductionReadinessState.PASSED
+    )
+    _, live = _checks(root, live=True)
+    assert fetched == ["https://issuer.example/jwks"]
+    assert live[ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS].state is expected

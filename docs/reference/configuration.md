@@ -44,6 +44,18 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `remote` | `BackupRemoteConfig \| None` | `None` | Optional S3-compatible destination. Off by default. See [Back up and restore](../guides/back-up-and-restore.md#send-sets-to-an-s3-bucket). |
+| `schedule` | `str \| None` | `None` | Five-field cron schedule (host local time) for `phlo backup run`; `phlo backup schedule enable` sets it and installs it. See [Schedule backups](../guides/back-up-and-restore.md#schedule-backups). |
+| `online` | `bool` | `false` | Back up without stopping services that declare `phlo.backup.online`. See [Keep the stack running](../guides/back-up-and-restore.md#keep-the-stack-running). |
+| `retention` | `BackupRetentionConfig \| None` | `None` | Which sets pruning keeps. Absent, nothing is ever deleted. |
+| `pitr` | `bool \| {enabled}` | `false` | Archive PostgreSQL's WAL for `phlo restore --to TIME`. See [Recover to a point in time](../guides/back-up-and-restore.md#recover-to-a-point-in-time). |
+
+### BackupRetentionConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `keep_last` | `int \| None` | `None` | Keep the newest N sets. |
+| `keep_days` | `int \| None` | `None` | Keep every set younger than N days. At least one of `keep_last` and `keep_days` is required; a set is kept when either keeps it. |
+| `remote` | `bool` | `false` | Also prune sets in `backup.remote`; object-locked sets are kept until their retention ends. |
 
 ### RetentionRuleConfig
 
