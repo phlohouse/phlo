@@ -135,6 +135,8 @@ _AUTH_JWT_SECRET_ENV = "PHLO_AUTH_JWT_SECRET"
 _AUTH_JWT_ISSUER_ENV = "PHLO_AUTH_JWT_ISSUER"
 _AUTH_JWT_AUDIENCE_ENV = "PHLO_AUTH_JWT_AUDIENCE"
 _AUTH_JWT_JWKS_URL_ENV = "PHLO_AUTH_JWT_JWKS_URL"
+_AUTHENTICATION_PROVIDER_ENV = "PHLO_AUTHENTICATION_PROVIDER"
+_AUTH_SERVICE_TOKENS_ENV = "PHLO_AUTH_SERVICE_TOKENS"
 _AUTH_PROXY_PREFIX = "PHLO_AUTH_PROXY_"
 # The Compose volume TLS certificates are installed into (phlo.plugins.compose.tls).
 _TLS_VOLUME = "phlo-tls"
@@ -585,6 +587,39 @@ def _sign_in_not_applicable(
     )
 
 
+def _service_token_provider(effective_env: Mapping[str, str]) -> tuple[bool, str]:
+    """Return whether service-token sign-in is chosen, and why it is broken if it is.
+
+    Service tokens are a verified provider for machine clients: phlo-api
+    accepts only tokens listed in PHLO_AUTH_SERVICE_TOKENS, each bound to an
+    explicit subject, and refuses everything else.
+    """
+    provider = effective_env.get(_AUTHENTICATION_PROVIDER_ENV, "").strip().lower()
+    if provider != "service_token":
+        return False, ""
+    raw = effective_env.get(_AUTH_SERVICE_TOKENS_ENV, "").strip()
+    if not raw:
+        return True, f"{_AUTH_SERVICE_TOKENS_ENV} is not set"
+    try:
+        tokens = json.loads(raw)
+    except json.JSONDecodeError:
+        return True, f"{_AUTH_SERVICE_TOKENS_ENV} is not valid JSON"
+    if not isinstance(tokens, dict):
+        return True, f"{_AUTH_SERVICE_TOKENS_ENV} must be a JSON object"
+    for data in tokens.values():
+        subject = data.get("subject") if isinstance(data, dict) else None
+        if not isinstance(subject, str) or not subject.strip():
+            return True, f"every {_AUTH_SERVICE_TOKENS_ENV} entry needs an explicit subject"
+    return True, ""
+
+
+def _oidc_configured(effective_env: Mapping[str, str]) -> bool:
+    return all(
+        effective_env.get(name, "").strip()
+        for name in (_AUTH_JWT_ISSUER_ENV, _AUTH_JWT_AUDIENCE_ENV, _AUTH_JWT_JWKS_URL_ENV)
+    )
+
+
 def _check_http_authorization_required(context: _CheckContext) -> ProductionReadinessCheck:
     source = "effective environment"
     check_id = ProductionReadinessCheckId.HTTP_AUTHORIZATION_REQUIRED
@@ -599,11 +634,8 @@ def _check_http_authorization_required(context: _CheckContext) -> ProductionRead
         return _sign_in_not_applicable(check_id, reason, source)
     if state == "off":
         return _sign_in_off_check(check_id, reason, source)
-    if (
-        effective_env.get(_AUTH_JWT_ISSUER_ENV)
-        and effective_env.get(_AUTH_JWT_AUDIENCE_ENV)
-        and effective_env.get(_AUTH_JWT_JWKS_URL_ENV)
-    ):
+    service_tokens, service_token_error = _service_token_provider(effective_env)
+    if _oidc_configured(effective_env) or (service_tokens and not service_token_error):
         return ProductionReadinessCheck(
             id=check_id,
             state=ProductionReadinessState.PASSED,
@@ -654,6 +686,30 @@ def _check_authn_provider(context: _CheckContext) -> ProductionReadinessCheck:
             id=check_id,
             state=ProductionReadinessState.PASSED,
             message="a verified OIDC/JWKS authentication provider is configured",
+            remediation="",
+            source=source,
+        )
+    service_tokens, service_token_error = _service_token_provider(effective_env)
+    if service_tokens:
+        # The chosen provider is broken whatever the sign-in choice.
+        if service_token_error:
+            return ProductionReadinessCheck(
+                id=check_id,
+                state=ProductionReadinessState.FAILED,
+                message=f"service-token authentication is chosen but {service_token_error}",
+                remediation=(
+                    f"Set {_AUTH_SERVICE_TOKENS_ENV} to a JSON object mapping each token to "
+                    'an explicit subject, e.g. {"<token>": {"subject": "svc:etl"}}.'
+                ),
+                source=source,
+            )
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.PASSED,
+            message=(
+                "service-token authentication is configured: only listed machine "
+                "clients are accepted (no human sign-in)"
+            ),
             remediation="",
             source=source,
         )
@@ -900,6 +956,14 @@ def _check_oidc_issuer_audience_jwks(context: _CheckContext) -> ProductionReadin
             return _sign_in_not_applicable(check_id, reason, source)
         if state == "off":
             return _sign_in_off_check(check_id, reason, source)
+        if _service_token_provider(effective_env)[0]:
+            return ProductionReadinessCheck(
+                id=check_id,
+                state=ProductionReadinessState.NOT_ENABLED,
+                message="sign-in uses service tokens, so no OIDC provider is configured",
+                remediation="",
+                source=source,
+            )
     if not issuer or not audience:
         return ProductionReadinessCheck(
             id=check_id,
@@ -1335,10 +1399,15 @@ def _check_network_protected_ports(context: _CheckContext) -> ProductionReadines
             source=source,
         )
     exposed: list[str] = []
+    loopback: list[str] = []
     for name in selected_protected:
         config = services.get(name)
         ports = config.get("ports") if isinstance(config, dict) else None
-        if isinstance(ports, list) and ports:
+        if not isinstance(ports, list) or not ports:
+            continue
+        if all(_loopback_port(port) for port in ports):
+            loopback.append(name)
+        else:
             exposed.append(name)
     if exposed:
         return ProductionReadinessCheck(
@@ -1349,6 +1418,23 @@ def _check_network_protected_ports(context: _CheckContext) -> ProductionReadines
             source=source,
             details={"services": sorted(exposed)},
         )
+    if loopback:
+        message = (
+            "WARNING: protected services publish host ports on loopback only, so only "
+            f"processes on this host can reach them: {', '.join(sorted(loopback))}"
+        )
+        logger.warning("production_readiness_loopback_ports", services=sorted(loopback))
+        return ProductionReadinessCheck(
+            id=ProductionReadinessCheckId.NETWORK_PROTECTED_PORTS,
+            state=ProductionReadinessState.PASSED,
+            message=message,
+            remediation=(
+                "Regenerate with `phlo services init --production` to keep protected "
+                "backends off the host entirely."
+            ),
+            source=source,
+            details={"loopback_services": sorted(loopback)},
+        )
     return ProductionReadinessCheck(
         id=ProductionReadinessCheckId.NETWORK_PROTECTED_PORTS,
         state=ProductionReadinessState.PASSED,
@@ -1356,6 +1442,18 @@ def _check_network_protected_ports(context: _CheckContext) -> ProductionReadines
         remediation="",
         source=source,
     )
+
+
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def _loopback_port(port: object) -> bool:
+    """True when a Compose port entry binds only a loopback host address."""
+    if isinstance(port, dict):
+        host_ip = next((value for key, value in port.items() if key == "host_ip"), "")
+        return str(host_ip or "").strip() in _LOOPBACK_HOSTS
+    text = str(port).strip()
+    return any(text.startswith(f"{host}:") for host in _LOOPBACK_HOSTS)
 
 
 # ---------------------------------------------------------------------------

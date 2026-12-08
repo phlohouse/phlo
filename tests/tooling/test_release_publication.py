@@ -128,6 +128,7 @@ def test_rehearsal_builds_and_smokes_without_any_publication_authority() -> None
         "rehearsal": True,
         "hosts": "${{ github.event_name == 'pull_request' && '[\"amd64\"]' || '[\"amd64\",\"arm64\"]' }}",
         "upgrade_scope": "${{ github.event_name == 'pull_request' && 'upgrade' || 'full' }}",
+        "qualification": "${{ github.event_name == 'pull_request' && 'auto' || 'production' }}",
     }
     assert jobs["report"]["if"] == "failure() && github.event_name == 'schedule'"
     build = workflow("release-build.yml")["jobs"]
@@ -163,7 +164,9 @@ def test_release_build_hosts_require_amd64_and_both_hosts_for_release(
     guard = step["run"].split('sha="${REQUESTED_SHA', 1)[0]
     result = subprocess.run(
         ["bash", "-c", guard],
-        env=dict(os.environ, HOSTS=hosts, REHEARSAL=rehearsal, UPGRADE_SCOPE="full"),
+        env=dict(
+            os.environ, HOSTS=hosts, REHEARSAL=rehearsal, UPGRADE_SCOPE="full", QUALIFICATION="auto"
+        ),
         capture_output=True,
     )
     assert (result.returncode == 0) == accepted
@@ -189,7 +192,13 @@ def test_release_build_runs_the_full_upgrade_journey_for_release(
     guard = step["run"].split('sha="${REQUESTED_SHA', 1)[0]
     result = subprocess.run(
         ["bash", "-c", guard],
-        env=dict(os.environ, HOSTS='["amd64","arm64"]', REHEARSAL=rehearsal, UPGRADE_SCOPE=scope),
+        env=dict(
+            os.environ,
+            HOSTS='["amd64","arm64"]',
+            REHEARSAL=rehearsal,
+            UPGRADE_SCOPE=scope,
+            QUALIFICATION="auto",
+        ),
         capture_output=True,
     )
     assert (result.returncode == 0) == accepted
