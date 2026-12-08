@@ -910,7 +910,9 @@ class _JwksResponse:
         import httpx
 
         if self.status_code >= 400:
-            raise httpx.HTTPStatusError("boom", request=None, response=None)  # type: ignore[arg-type]
+            request = httpx.Request("GET", "https://issuer.example/jwks")
+            response = httpx.Response(self.status_code, request=request)
+            raise httpx.HTTPStatusError("boom", request=request, response=response)
 
     def json(self) -> object:
         return self._payload
