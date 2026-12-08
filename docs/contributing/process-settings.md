@@ -137,6 +137,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | `telemetry.py::_hidden_env(name)` | Internal transport hook; only `OBSERVE_DRAINS` is hidden and restored verbatim. |
 | OpenTelemetry exporter and endpoint selectors | Construct only third-party `OTEL_*` keys. |
 | `infrastructure/container_backend.py::_export_project_secrets` | Project secret names, decrypted from `.phlo/secrets.sops.env` and exported for Compose interpolation. Reads only check whether the shell already set a name, so a shell value keeps winning; none are Phlo settings. |
+| `alerts/core.py::_secret_lookup(name)` | Project secret names written as `${NAME}` in `phlo.yaml`'s `alerts:` URLs. Read from the process environment (inside containers the project's secrets are exported there), then from the project's secrets file; none are Phlo settings. |
 | `secret_rotation.py::_refusal` | Project secret names a service declares as generated. Reads only check whether the shell set the name, which overrides the project's secrets, so rotating it would change nothing; none are Phlo settings. |
 | `phlo-testing/profile_harness.py` dynamic key snapshots | Internal harness setup/restore; carries test controls and temporary environment updates, not additional supported settings. |
 | `config/env.py`, service init/utils/ports, production preflight | Environment composition and validation. Arbitrary project keys, including nested `PHLO_SETTINGS__*` workflow values, are caller configuration rather than new fixed setting names. Their precedence is unchanged. |

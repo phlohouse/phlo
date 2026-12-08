@@ -83,6 +83,17 @@
     },
     {
       "default": false,
+      "depends_on": [],
+      "name": "alerts-docker",
+      "package": "phlo-alerting",
+      "ports": [],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-alerting/src/phlo_alerting/alerts-docker.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [
         "alloy-docker",
         "loki"

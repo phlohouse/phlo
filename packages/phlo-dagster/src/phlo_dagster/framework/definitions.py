@@ -269,6 +269,12 @@ def build_definitions(
     dagster_defs = assembly.collect_dagster_extension_definitions()
     definitions_to_merge = [user_defs]
     definitions_to_merge.append(dg.Definitions(sensors=[phlo_incident_signal_sensor]))
+    from phlo.alerts import alerts_enabled
+
+    if alerts_enabled():
+        from phlo_dagster.alerts_sensor import phlo_alerts_sensor
+
+        definitions_to_merge.append(dg.Definitions(sensors=[phlo_alerts_sensor]))
     if get_process_settings().phlo_observatory_environment:
         from phlo.plugins.observatory_settings import operational_environment_target
         from phlo_dagster.alerting_sensor import email_digest_sensor

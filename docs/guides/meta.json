@@ -16,6 +16,7 @@
     "secure-the-stack",
     "manage-secrets",
     "monitor-and-debug",
+    "send-alerts",
     "troubleshoot-errors",
     "test-a-project",
     "write-a-plugin",

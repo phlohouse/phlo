@@ -30,6 +30,9 @@ alerting = "phlo_alerting.hooks_plugin:AlertingHookPlugin"
 [project.entry-points."phlo.plugins.resources"]
 alerting = "phlo_alerting.resource_provider:AlertingResourceProvider"
 
+[project.entry-points."phlo.plugins.services"]
+alerts-docker = "phlo_alerting.plugin:AlertsDockerServicePlugin"
+
 [project.license]
 text = "MIT"
 
@@ -49,6 +52,12 @@ target-version = "py312"
 
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_alerting = [
+    "alerts-docker.yaml",
+    "alerts-docker-proxy.cfg",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"

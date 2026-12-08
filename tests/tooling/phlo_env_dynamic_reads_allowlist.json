@@ -19,6 +19,9 @@
   "packages/phlo-testing/src/phlo_testing/profile_harness.py": [
     "key"
   ],
+  "src/phlo/alerts/core.py": [
+    "name"
+  ],
   "src/phlo/secret_rotation.py": [
     "name"
   ]

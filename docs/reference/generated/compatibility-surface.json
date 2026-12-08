@@ -82,6 +82,63 @@
       ]
     },
     {
+      "command": "phlo alerts",
+      "package": "phlo-alerting",
+      "parameters": []
+    },
+    {
+      "command": "phlo alerts list",
+      "package": "phlo-alerting",
+      "parameters": []
+    },
+    {
+      "command": "phlo alerts status",
+      "package": "phlo-alerting",
+      "parameters": []
+    },
+    {
+      "command": "phlo alerts test",
+      "package": "phlo-alerting",
+      "parameters": [
+        {
+          "choices": [
+            "info",
+            "warning",
+            "error",
+            "critical"
+          ],
+          "default": "warning",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "severity",
+          "nargs": 1,
+          "options": [
+            "--severity"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "destination",
+          "nargs": 1,
+          "options": [
+            "--destination"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
       "command": "phlo audit",
       "package": "phlo",
       "parameters": []
@@ -8786,9 +8843,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 173,
+    "cli_commands": 177,
     "entry_point_groups": 14,
-    "entry_points": 55,
+    "entry_points": 59,
     "hook_event_types": 11,
     "http_routes": 242,
     "python_api_names": 59
@@ -8803,6 +8860,7 @@
       "phlo-nessie: iceberg_dev = phlo_nessie.adapters.trino:TrinoNessieIcebergDevCatalogPlugin"
     ],
     "phlo.plugins.cli": [
+      "phlo-alerting: alerts = phlo_alerting.cli_plugin:AlertingCliPlugin",
       "phlo-dagster: dagster = phlo_dagster.cli_plugin:DagsterCliPlugin",
       "phlo-dbt: dbt = phlo_dbt.cli_plugin:DbtCliPlugin",
       "phlo-dlt: dlt = phlo_dlt.cli_plugin:DltCliPlugin",
@@ -8813,6 +8871,7 @@
       "phlo-trino: trino = phlo_trino.cli_plugin:TrinoCliPlugin"
     ],
     "phlo.plugins.hooks": [
+      "phlo-alerting: alerting = phlo_alerting.hooks_plugin:AlertingHookPlugin",
       "phlo-observe-plugin: observe = phlo_observe_plugin.hooks_plugin:ObserveHookPlugin"
     ],
     "phlo.plugins.ingestion_providers": [
@@ -8837,6 +8896,7 @@
       "phlo-pandera: pandera = phlo_pandera.plugin:PanderaQualityProvider"
     ],
     "phlo.plugins.resources": [
+      "phlo-alerting: alerting = phlo_alerting.resource_provider:AlertingResourceProvider",
       "phlo-api: phlo-api = phlo_api.plugin:PhloApiReadOnlyQueryProvider",
       "phlo-dagster: dagster-events = phlo_dagster.event_source:DagsterEventSourceProvider",
       "phlo-iceberg: iceberg = phlo_iceberg.plugin:IcebergResourceProvider",
@@ -8846,6 +8906,7 @@
       "phlo-trino: trino = phlo_trino.plugin:TrinoResourceProvider"
     ],
     "phlo.plugins.services": [
+      "phlo-alerting: alerts-docker = phlo_alerting.plugin:AlertsDockerServicePlugin",
       "phlo-api: phlo-api = phlo_api.plugin:PhloApiServicePlugin",
       "phlo-api: phlo-notebook-kernels = phlo_api.plugin:PhloNotebookKernelsServicePlugin",
       "phlo-dagster: dagster = phlo_dagster.plugin:DagsterServicePlugin",
@@ -9140,6 +9201,7 @@
   ],
   "packages": [
     "phlo",
+    "phlo-alerting",
     "phlo-api",
     "phlo-core-plugins",
     "phlo-dagster",

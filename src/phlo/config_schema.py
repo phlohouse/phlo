@@ -724,6 +724,53 @@ class RetentionRuleConfig(BaseModel):
         return self
 
 
+AlertEventKind = Literal[
+    "run_failed", "check_failed", "approval_waiting", "backup_failed", "service_unhealthy"
+]
+_ALERT_EVENT_KINDS: tuple[AlertEventKind, ...] = (
+    "run_failed",
+    "check_failed",
+    "approval_waiting",
+    "backup_failed",
+    "service_unhealthy",
+)
+
+
+class AlertsConfig(BaseModel):
+    """Opt-in alerting: where alerts go and, optionally, which events raise one.
+
+    ``alerts: <url>`` is the whole setting; a list sends to several places.
+    A URL may hold ``${NAME}`` references to project secrets, so credentials
+    stay out of phlo.yaml.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    to: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = Field(
+        min_length=1,
+        description="Destination URLs, such as a Slack incoming webhook or smtp:// server.",
+    )
+    events: list[AlertEventKind] = Field(
+        default_factory=lambda: list(_ALERT_EVENT_KINDS),
+        min_length=1,
+        description="Events that raise an alert. Default: all of them.",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def shorthand(cls, value: Any) -> Any:
+        """Accept ``alerts: <url>`` and ``alerts: [<url>, ...]`` for ``alerts: {to: ...}``."""
+        if isinstance(value, str | list):
+            return {"to": value}
+        return value
+
+    @field_validator("to", mode="before")
+    @classmethod
+    def one_url(cls, value: Any) -> Any:
+        """Accept a single URL for ``to``."""
+        return [value] if isinstance(value, str) else value
+
+
 class TlsConfig(BaseModel):
     """Opt-in TLS for traffic inside the generated stack (off by default)."""
 
@@ -765,6 +812,8 @@ class ProjectConfig(BaseModel):
     # means no table-level retention is configured here.
     retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)
 
+    # Opt-in alerting; absent means phlo sends no alerts.
+    alerts: AlertsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.

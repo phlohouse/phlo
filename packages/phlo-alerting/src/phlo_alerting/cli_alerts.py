@@ -25,7 +25,7 @@ Examples:
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, cast
 
 import click
 from rich.console import Console
@@ -35,6 +35,27 @@ from phlo_alerting import AlertSeverity
 from phlo_alerting.manager import get_alert_manager
 
 console = Console()
+
+_SETUP_HINT = (
+    "Turn alerts on with one line in phlo.yaml, for example `alerts: ${ALERTS_URL}` after "
+    "`phlo secrets set ALERTS_URL` (a Slack webhook, https:// webhook, smtp:// or "
+    "pagerduty:// URL), then run `phlo services init` and restart the services."
+)
+
+
+def _project_destinations():
+    """The phlo.yaml ``alerts:`` destinations, or None when alerting is off there.
+
+    Raises click.ClickException for a setting that cannot be used.
+    """
+    from phlo.alerts import AlertsConfigError, alerts_enabled, resolve_destinations
+
+    try:
+        if not alerts_enabled():
+            return None
+        return resolve_destinations()
+    except (AlertsConfigError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @click.group(name="alerts")
@@ -89,14 +110,37 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
     """
     from phlo_alerting import Alert
 
+    project_destinations = _project_destinations()
+    if project_destinations is not None:
+        from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError, notify
+        from phlo.capabilities.alerts import AlertSeverityName
+
+        try:
+            notify(
+                [
+                    AlertEvent(
+                        kind="test",
+                        key="test",
+                        title="Phlo test alert",
+                        message="This is a test alert from `phlo alerts test`. Alerts are working.",
+                        severity=cast(AlertSeverityName, severity),
+                    )
+                ],
+                destination=destination,
+            )
+        except (AlertDeliveryError, AlertsConfigError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        for target in project_destinations:
+            if destination is None or target.destination_name == destination:
+                console.print(
+                    f"[green]✓[/green] Test alert sent to {target.label} ({target.destination_name})"
+                )
+        return
+
     manager = get_alert_manager()
 
     if not manager.destinations:
-        console.print(
-            "[red]✗[/red] No alert destinations configured. "
-            "Set PHLO_ALERT_SLACK_WEBHOOK, PHLO_ALERT_PAGERDUTY_KEY, or PHLO_ALERT_EMAIL_* environment variables."
-        )
-        return
+        raise click.ClickException("No alert destinations configured. " + _SETUP_HINT)
 
     # Create test alert
     alert = Alert(
@@ -117,7 +161,7 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
             "Check your configured alert destinations."
         )
     else:
-        console.print("[red]✗[/red] Failed to send test alert.")
+        raise click.ClickException("Failed to send test alert.")
 
 
 @alerts_group.command(name="list")
@@ -143,25 +187,11 @@ def list_destinations() -> None:
                 (shows environment variable setup instructions)
 
     """
+    project_destinations = _project_destinations() or []
     manager = get_alert_manager()
 
-    if not manager.destinations:
-        console.print(
-            "[yellow]⚠[/yellow]  No alert destinations configured.\n"
-            "To enable alerts, set environment variables:"
-        )
-        console.print(
-            """
-  PHLO_ALERT_SLACK_WEBHOOK=https://hooks.slack.com/services/...
-  PHLO_ALERT_SLACK_CHANNEL=#alerts        (optional)
-  PHLO_ALERT_PAGERDUTY_KEY=...
-  PHLO_ALERT_EMAIL_SMTP_HOST=smtp.example.com
-  PHLO_ALERT_EMAIL_SMTP_PORT=587          (optional, default: 587)
-  PHLO_ALERT_EMAIL_SMTP_USER=user@example.com
-  PHLO_ALERT_EMAIL_SMTP_PASSWORD=password
-  PHLO_ALERT_EMAIL_RECIPIENTS=team@example.com,admin@example.com
-        """
-        )
+    if not manager.destinations and not project_destinations:
+        console.print("[yellow]⚠[/yellow]  No alert destinations configured.\n" + _SETUP_HINT)
         return
 
     table = Table(title="Configured Alert Destinations")
@@ -169,6 +199,8 @@ def list_destinations() -> None:
     table.add_column("Type", style="magenta")
     table.add_column("Status", style="green")
 
+    for target in project_destinations:
+        table.add_row(target.label, f"{target.destination_name} (phlo.yaml)", "✓ Ready")
     for name, destination in manager.destinations.items():
         dest_type = destination.__class__.__name__
         status = "✓ Ready"
@@ -200,16 +232,20 @@ def check_status() -> None:
             1. Configure at least one alert destination...
 
     """
+    project_destinations = _project_destinations() or []
     manager = get_alert_manager()
 
     console.print("[bold]Alert System Status[/bold]\n")
 
     # Check destinations
-    console.print(f"Configured Destinations: {len(manager.destinations)}")
+    total = len(manager.destinations) + len(project_destinations)
+    console.print(f"Configured Destinations: {total}")
+    for target in project_destinations:
+        console.print(f"  • {target.label} ({target.destination_name}, phlo.yaml)")
     for name in manager.destinations:
         console.print(f"  • {name}")
 
-    if not manager.destinations:
+    if not total:
         console.print("  [yellow]None configured[/yellow]")
 
     # Show statistics
@@ -217,11 +253,10 @@ def check_status() -> None:
     console.print("Delivery Receipts: process lifetime, reset on restart")
 
     # Show configuration guidance
-    if len(manager.destinations) == 0:
+    if not total:
         console.print("\n[bold]Next Steps[/bold]")
-        console.print("1. Configure at least one alert destination via environment variables")
-        console.print("2. Run [cyan]phlo alerts test[/cyan] to verify configuration")
-        console.print("3. Alerts will automatically trigger on run failures")
+        console.print(_SETUP_HINT)
+        console.print("Then run [cyan]phlo alerts test[/cyan] to verify the configuration.")
 
 
 if __name__ == "__main__":

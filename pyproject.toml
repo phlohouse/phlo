@@ -125,6 +125,7 @@ core-services = [
     "phlo-trino>=0.1.0",
 ]
 defaults = [
+    "phlo-alerting>=0.1.0",
     "phlo-core-plugins>=0.1.0",
     "phlo-api>=0.1.0",
     "phlo-iceberg>=0.3.2",
@@ -143,6 +144,7 @@ defaults = [
 # The local stack: tables as Parquet on disk (DuckLake), queries in-process
 # (DuckDB), so only Dagster and its PostgreSQL run as services.
 ducklake = [
+    "phlo-alerting>=0.1.0",
     "phlo-core-plugins>=0.1.0",
     "phlo-api>=0.1.0",
     "phlo-ducklake>=0.1.0",

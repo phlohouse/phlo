@@ -150,4 +150,4 @@ The stack stops, the current PostgreSQL data is kept as a volume named `<volume>
 
 ## Automate it
 
-`phlo backup schedule enable` covers the usual case. To drive backups from your own scheduler instead, run `phlo backup run --json`: it prints a JSON result with `status` `success` (or `skipped` when another backup is running) and exits non-zero on failure, so the scheduler can alert.
+`phlo backup schedule enable` covers the usual case. To drive backups from your own scheduler instead, run `phlo backup run --json`: it prints a JSON result with `status` `success` (or `skipped` when another backup is running) and exits non-zero on failure, so the scheduler can alert. With [alerts](send-alerts.md) on, a failed backup sends a `backup_failed` alert itself.

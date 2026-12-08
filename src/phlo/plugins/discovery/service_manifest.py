@@ -174,7 +174,9 @@ class ServiceManifestResolver:
         for definitions whose dependencies were already bound when rendered.
         A companion with ``enabled_by`` joins only when that
         ``phlo.yaml`` key is set in ``project_config``; without a config the
-        gate is not applied.
+        gate is not applied. A service with ``enabled_by`` and no
+        ``companion_of`` joins whenever that key is set (and never without a
+        config).
         """
         service_by_name = {
             service.name: service for service in [*(available_services or []), *services]
@@ -219,6 +221,17 @@ class ServiceManifestResolver:
             and (project_config is None or _is_enabled(service, project_config))
             and all(name in selected for name in serves(service))
         ]
+        # A service gated only by ``enabled_by`` (no companion_of) is an opt-in
+        # service: it joins whenever its phlo.yaml key is set.
+        bootstrap_companions.extend(
+            service
+            for service in service_by_name.values()
+            if service.enabled_by is not None
+            and not service.companion_of
+            and service.name not in excluded
+            and project_config is not None
+            and _is_enabled(service, project_config)
+        )
         for companion in bootstrap_companions:
             if companion.name not in selected:
                 selected[companion.name] = roles.bind(companion) if bind_roles else companion

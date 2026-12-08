@@ -119,10 +119,10 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-alerting`
 
-- Target profile: `optional`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `blocked`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
+- Blockers: `security`, `golden_path`, `run_evidence`.
 
 ### `phlo-alloy`
 
@@ -424,6 +424,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 - Target profile: `outside_v1`; target status: `preview`.
 - Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `alerts-docker`
+
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

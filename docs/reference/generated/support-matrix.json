@@ -1,5 +1,5 @@
 {
-  "component_count": 107,
+  "component_count": 108,
   "components": [
     {
       "applicable_gates": [
@@ -215,12 +215,21 @@
       "target_status": "preview"
     },
     {
-      "applicable_gates": [],
-      "blockers": [],
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [
+        "security",
+        "golden_path",
+        "run_evidence"
+      ],
       "component": "package:phlo-alerting",
       "current_maturity": "alpha",
-      "readiness": "not gated",
-      "target_profile": "optional",
+      "readiness": "blocked",
+      "target_profile": "blessed_core",
       "target_status": "supported"
     },
     {
@@ -743,6 +752,15 @@
       "readiness": "not gated",
       "target_profile": "outside_v1",
       "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:alerts-docker",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],

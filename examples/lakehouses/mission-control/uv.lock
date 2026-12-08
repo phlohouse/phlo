@@ -2197,6 +2197,8 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.0" },
     { name = "pandas", marker = "extra == 'runtime'", specifier = ">=2.3.3" },
     { name = "pandera", marker = "extra == 'runtime'", specifier = ">=0.26.1" },
+    { name = "phlo-alerting", marker = "extra == 'defaults'", editable = "../../../packages/phlo-alerting" },
+    { name = "phlo-alerting", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-alerting" },
     { name = "phlo-api", marker = "extra == 'defaults'", editable = "../../../packages/phlo-api" },
     { name = "phlo-api", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-api" },
     { name = "phlo-core-plugins", marker = "extra == 'defaults'", editable = "../../../packages/phlo-core-plugins" },

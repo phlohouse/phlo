@@ -17,7 +17,7 @@ imported directly; registers its alert sink through phlo.capabilities.
 
 from __future__ import annotations
 
-from phlo.capabilities import AlertSinkSpec
+from phlo.capabilities import AlertDestinationSpec, AlertSinkSpec, AlertSourceSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
 from phlo_alerting.alert_sink import AlertManagerSink
@@ -71,6 +71,28 @@ class AlertingResourceProvider(ResourceProviderPlugin):
 
         """
         return []
+
+    def get_alert_destinations(self) -> list[AlertDestinationSpec]:
+        """Destinations for the ``alerts:`` URLs in phlo.yaml, chosen by URL."""
+        from phlo_alerting.url_destinations import (
+            EmailDestination,
+            PagerDutyDestination,
+            SlackDestination,
+            WebhookDestination,
+        )
+
+        return [
+            AlertDestinationSpec(name="webhook", provider=WebhookDestination()),
+            AlertDestinationSpec(name="slack", provider=SlackDestination()),
+            AlertDestinationSpec(name="pagerduty", provider=PagerDutyDestination()),
+            AlertDestinationSpec(name="email", provider=EmailDestination()),
+        ]
+
+    def get_alert_sources(self) -> list[AlertSourceSpec]:
+        """Container health of this stack, read through the alerts Docker proxy."""
+        from phlo_alerting.service_health import ContainerHealthSource
+
+        return [AlertSourceSpec(name="service_health", provider=ContainerHealthSource())]
 
     def get_alert_sinks(self) -> list[AlertSinkSpec]:
         """Expose phlo-alerting as a single AlertSinkSpec other components can send alerts through.

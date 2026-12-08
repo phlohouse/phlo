@@ -26,6 +26,7 @@ Capability Types:
     - ``authorization``: Policy-based access control
     - ``observability``: Metrics and monitoring backends
     - ``alert_sink``: Alert notification destinations
+    - ``alert_destination`` / ``alert_source``: Where opt-in alerts go and what raises them
     - ``quality_backend``: Data quality validation
     - ``schema_migrator``: Schema evolution management
     - ``maintenance_read_model``: Maintenance status tracking
@@ -196,7 +197,9 @@ from phlo.capabilities.runtime import (
 )
 from phlo.capabilities.specs import (
     AccessPolicyEnforcerSpec,
+    AlertDestinationSpec,
     AlertSinkSpec,
+    AlertSourceSpec,
     ApiBackendSpec,
     AssetCheckSpec,
     AssetSpec,
@@ -294,7 +297,9 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "AlertSink",
+    "AlertDestinationSpec",
     "AlertSinkSpec",
+    "AlertSourceSpec",
     "ApiBackendSpec",
     "AssetCheckSpec",
     "AssetSpec",
