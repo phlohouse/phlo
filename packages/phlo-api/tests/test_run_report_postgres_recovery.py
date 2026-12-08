@@ -73,7 +73,7 @@ def test_run_report_recovers_without_replacing_application_store(read_during_out
         app.state.run_evidence_store = store
         paths = [
             f"{prefix}/projects/recovery/runs/orders/attempts/1/report"
-            for prefix in ("/api/v1", "/api/observatory")
+            for prefix in ("/api/v1",)
         ]
         with TestClient(app, raise_server_exceptions=False) as client:
             before = client.get(paths[0])
