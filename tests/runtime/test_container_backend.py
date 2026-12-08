@@ -40,6 +40,53 @@ def test_docker_backend_does_not_probe_compose_version(
     assert backend.check_available() == (True, None)
 
 
+def _fake_podman(*, provider_output: str, socket_exists: str):
+    """Return a subprocess.run stand-in for podman info / compose version calls."""
+
+    def run(args, **_kwargs):
+        if args[:2] == ["podman", "compose"]:
+            return CompletedProcess(args, 0, stdout=provider_output, stderr="")
+        if "{{.Host.RemoteSocket.Exists}}" in args:
+            return CompletedProcess(args, 0, stdout=f"{socket_exists}\n", stderr="")
+        return CompletedProcess(args, 0, stdout="", stderr="")
+
+    return run
+
+
+@pytest.mark.parametrize(
+    ("provider_output", "socket_exists", "available"),
+    [
+        (
+            '>>>> Executing external compose provider "docker-compose"\nDocker Compose version v5',
+            "false",
+            False,
+        ),
+        (
+            '>>>> Executing external compose provider "docker-compose"\nDocker Compose version v5',
+            "true",
+            True,
+        ),
+        ("podman-compose version 1.3.0", "false", True),
+    ],
+)
+def test_podman_backend_requires_api_socket_for_docker_compose(
+    monkeypatch: pytest.MonkeyPatch, provider_output: str, socket_exists: str, available: bool
+) -> None:
+    """docker-compose talks to the Podman API socket; podman-compose does not need it."""
+    monkeypatch.setattr(container_backend.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        container_backend.subprocess,
+        "run",
+        _fake_podman(provider_output=provider_output, socket_exists=socket_exists),
+    )
+
+    ok, fix = PodmanBackend().check_available()
+
+    assert ok is available
+    if not available:
+        assert fix is not None and "podman.socket" in fix
+
+
 def test_docker_backend_compose_base_cmd_includes_env_files(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

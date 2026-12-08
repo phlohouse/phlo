@@ -547,6 +547,24 @@ class DockerBackend:
         return cmd
 
 
+def _uses_docker_compose_provider(version: subprocess.CompletedProcess[str]) -> bool:
+    """True when `podman compose` delegates to docker-compose rather than podman-compose."""
+    output = f"{version.stdout or ''}\n{version.stderr or ''}"
+    return "docker-compose" in output or "Docker Compose" in output
+
+
+def _podman_api_socket_exists() -> bool:
+    """True when the Podman API socket that docker-compose talks to is being served."""
+    result = subprocess.run(
+        ["podman", "info", "--format", "{{.Host.RemoteSocket.Exists}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
 class PodmanBackend:
     """Manage containers through the podman CLI and its compose provider."""
 
@@ -589,6 +607,15 @@ class PodmanBackend:
         )
         if compose.returncode != 0:
             return False, "Install or configure a Podman compose provider."
+        if _uses_docker_compose_provider(compose) and not _podman_api_socket_exists():
+            # `podman compose` hands docker-compose the Podman API socket. On
+            # Linux nothing serves it until the user enables the socket unit, and
+            # docker-compose then fails with an opaque Docker API error.
+            return False, (
+                "docker-compose is Podman's compose provider and needs the Podman API "
+                "socket. Start it with `systemctl --user enable --now podman.socket` "
+                "(or `podman machine start` on macOS and Windows), then retry."
+            )
         return True, None
 
     def list_project_containers(self, project_name: str) -> list[ContainerInfo]:

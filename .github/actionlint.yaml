@@ -1,0 +1,5 @@
+# actionlint 1.7.7 predates GitHub's macos-15-intel hosted label (the x86-64
+# macOS image that replaced macos-13); declare it so the label lints.
+self-hosted-runner:
+  labels:
+    - macos-15-intel

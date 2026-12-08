@@ -33,6 +33,7 @@ from golden_path_common import (  # noqa: E402
     apply_env_updates,
     check_port_in_use,
     cleanup_phlo_containers,
+    container_cli,
     force_remove_directory,
     http_get,
     http_get_basic,
@@ -74,10 +75,10 @@ _COMMON_PORTS = {
 
 def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
     """Report running Phlo containers; stop them when auto-cleanup is enabled."""
-    log_info("Checking for running Docker containers...")
+    log_info(f"Checking for running {container_cli()} containers...")
     try:
         result = subprocess.run(
-            ["docker", "ps", "--format", "{{.Names}}"],
+            [container_cli(), "ps", "--format", "{{.Names}}"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -101,7 +102,7 @@ def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
         removed = cleanup_phlo_containers()
         log_success(f"Stopped and removed {removed} Phlo containers")
     except Exception as e:
-        log_warning(f"Could not check Docker containers: {e}")
+        log_warning(f"Could not check {container_cli()} containers: {e}")
     return True
 
 
@@ -124,20 +125,20 @@ def _check_common_ports(*, auto_cleanup: bool) -> bool:
 
 
 def _check_docker_daemon() -> bool:
-    log_info("Checking Docker daemon...")
+    log_info(f"Checking the {container_cli()} engine...")
     try:
         result = subprocess.run(
-            ["docker", "info"],
+            [container_cli(), "info"],
             capture_output=True,
             timeout=10,
         )
     except Exception as e:
-        log_error(f"Docker check failed: {e}")
+        log_error(f"{container_cli()} check failed: {e}")
         return False
     if result.returncode == 0:
-        log_success("Docker daemon is running")
+        log_success(f"{container_cli()} engine is running")
         return True
-    log_error("Docker daemon is not running")
+    log_error(f"{container_cli()} engine is not running")
     return False
 
 
@@ -1442,7 +1443,7 @@ def _cleanup(run: GoldenPathRun) -> None:
         )
         subprocess.run(
             [
-                "docker",
+                container_cli(),
                 "compose",
                 "-f",
                 str(run.project_dir / ".phlo" / "docker-compose.yml"),

@@ -196,6 +196,10 @@ jobs:
     name: nightly / scale envelope
     uses: ./.github/workflows/scale-benchmark.yml
 
+  platform-support:
+    name: nightly / platform support
+    uses: ./.github/workflows/platform-support.yml
+
   nightly-status:
     name: nightly / status
     if: always()
@@ -209,6 +213,7 @@ jobs:
       - package-tests
       - windows-portability
       - scale-envelope
+      - platform-support
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -224,6 +229,7 @@ jobs:
           PACKAGE_TESTS: ${{ needs.package-tests.result }}
           WINDOWS_PORTABILITY: ${{ needs.windows-portability.result }}
           SCALE_ENVELOPE: ${{ needs.scale-envelope.result }}
+          PLATFORM_SUPPORT: ${{ needs.platform-support.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -232,7 +238,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1
