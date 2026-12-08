@@ -1092,12 +1092,21 @@ def test_picking_an_engine_changes_what_a_schedule_signed_but_old_signatures_hol
 
     from phlo_api import notebook_signing
 
+    import hashlib
+
     document = _parse(tmp_path, json.dumps(SAMPLE), "market/trials.ipynb")
     before = notebook_signing.code_digest(document)
-    # A notebook from before cells could pick an engine hashes as it always did.
-    assert before == notebook_signing.code_digest(
-        replace(document, cells=[replace(c, query_engine=None) for c in document.cells])
-    )
+    # A notebook from before cells could pick an engine hashes exactly as the
+    # old digest did, so schedules signed then keep their signatures.
+    old_payload = {
+        "cells": [
+            [cell.kind, cell.engine, cell.name, cell.source]
+            for cell in document.cells
+            if cell.kind != "markdown"
+        ],
+        "packages": list(document.settings.packages),
+    }
+    assert before == hashlib.sha256(json.dumps(old_payload, sort_keys=True).encode()).hexdigest()
     picked = replace(
         document,
         cells=[
