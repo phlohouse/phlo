@@ -46,6 +46,8 @@ uv run phlo upgrade plan --to '0.19.*'
 
 Apply that, then plan again. `--allow-untested-path` goes straight to the target anyway; the plan records that you chose an untested path. The [stability policy](../reference/stability-policy.md#which-releases-you-can-upgrade-from) has the full rule, including major versions.
 
+Releases before 0.19.0 did not record which service files they generated. For such a project, the plan first has the installed release render its service files again from `phlo.yaml`, then reviews each file against that render, so only files you really edited count as conflicts. A plan can also name a step you must take first, such as `phlo minio migrate-image --apply` for a 0.18.x MinIO image. Take it with the release you have installed, then plan again.
+
 `phlo upgrade` always runs as the target release from an isolated `uv tool run` environment. When you start it from the project's environment it re-runs itself that way, because apply replaces the project's `.venv`. It needs `uv` on `PATH` and a project locked with `uv.lock`; run `uv sync` first if the project has no lock.
 
 ### What apply does

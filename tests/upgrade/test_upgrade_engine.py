@@ -266,6 +266,8 @@ def project(tmp_path: Path) -> Path:
     (root / "pyproject.toml").write_text('[project]\nname = "lakehouse"\n')
     (root / "uv.lock").write_text(_lock(OLD))
     (root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_OLD)
+    # Releases since 0.19.0 record the files they generated.
+    (root / ".phlo" / "upgrade-baseline.json").write_text('{"files": {}}')
     return root
 
 
@@ -1169,3 +1171,31 @@ def test_two_release_lines_ahead_is_a_tested_path(ctx, project, world) -> None:
     (project / "uv.lock").write_text(_lock({"phlo": "0.18.2", "phlo-dagster": "0.18.2"}))
     plan = plan_upgrade(ctx)
     assert plan.blockers == [] and plan.untested_path is None
+
+
+def test_a_project_without_a_generation_record_is_reviewed_against_its_release(
+    ctx, project, world
+) -> None:
+    """Verify a pre-0.19 project's unedited files are not mistaken for operator edits."""
+    (project / ".phlo" / "upgrade-baseline.json").unlink()
+    plan = plan_upgrade(ctx)
+
+    init = next(call for call in world.calls if world._key(call) == "services init")
+    assert init[:6] == ("uv", "run", "--frozen", "--no-sync", "--project", str(project))
+    review = next(c for c in world.calls if world._key(c) == "services upgrade --dry-run")
+    rendered = Path(review[review.index("--previous-generated") + 1])
+    assert rendered.name == "previous-generated"
+    kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
+    assert (kept / "phlo.yaml").read_text() == (project / "phlo.yaml").read_text()
+
+    apply_upgrade(ctx, plan.token)
+    for key in ("services upgrade --dry-run", "services upgrade --apply"):
+        call = [c for c in world.calls if world._key(c) == key][-1]
+        assert call[call.index("--previous-generated") + 1] == str(kept)
+
+
+def test_a_project_with_a_generation_record_is_not_rendered_again(ctx, world) -> None:
+    plan_upgrade(ctx)
+    assert "services init" not in world.call_keys()
+    review = next(c for c in world.calls if world._key(c) == "services upgrade --dry-run")
+    assert "--previous-generated" not in review

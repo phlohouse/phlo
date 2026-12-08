@@ -391,6 +391,42 @@ def _project_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
     return _uv(ctx, "run", "--frozen", "--no-sync", "phlo", *args)
 
 
+PREVIOUS_GENERATED = "previous-generated"
+
+
+def _render_previous_generated(ctx: UpgradeContext, root: Path, directory: Path) -> bool:
+    """Render the installed release's pristine service files when none were recorded.
+
+    Releases before 0.19.0 did not record which files they generated, so the
+    review would call every changed file an operator edit. The installed
+    release renders them again from phlo.yaml in ``directory``; any file the
+    operator did edit still differs from that render and still conflicts.
+    Returns False when the project already records its generated files.
+    """
+    if (root / STACK_RECORDS[0]).exists() or not (root / ".phlo").is_dir():
+        return False
+    directory.mkdir(parents=True, mode=0o700)
+    for name in ("phlo.yaml", *PROJECT_FILES):
+        if (root / name).exists():
+            shutil.copy2(root / name, directory / name)
+    _checked_in(
+        ctx,
+        _uv(
+            ctx, "run", "--frozen", "--no-sync", "--project", str(root), "phlo", "services", "init"
+        ),
+        directory,
+        "rendering the installed release's service files",
+    )
+    return True
+
+
+def _checked_in(ctx: UpgradeContext, argv: Sequence[str], cwd: Path, what: str):
+    result = ctx.run(argv, cwd=cwd, timeout=900)
+    if result.returncode != 0:
+        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.tail()}")
+    return result
+
+
 def _driver_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
     return [ctx.python, "-m", "phlo", *args]
 
@@ -454,12 +490,19 @@ def plan_upgrade(
         stack_path = staging / "stack-plan.json"
         # Review generated files against phlo.yaml as apply will rewrite it.
         preview = ["--read-older-config-format"] if config else []
+        previous = staging / PREVIOUS_GENERATED
+        baseline = (
+            ["--previous-generated", str(previous)]
+            if _render_previous_generated(ctx, root, previous)
+            else []
+        )
         review = [
             "services",
             "upgrade",
             "--dry-run",
             "--major-by-upgrade",
             *preview,
+            *baseline,
             "--output",
             str(stack_path),
         ]
@@ -879,6 +922,8 @@ def _forward(run: _Run, candidate: Path) -> None:
     # project's own, now upgraded, environment. Only files the plan reviewed, in
     # the way it reviewed them, may change; anything else is refused.
     stack_path = run.directory / "stack-apply.json"
+    previous = run.directory / PREVIOUS_GENERATED
+    baseline = ["--previous-generated", str(previous)] if previous.is_dir() else []
     _checked(
         ctx,
         _project_phlo(
@@ -887,6 +932,7 @@ def _forward(run: _Run, candidate: Path) -> None:
             "upgrade",
             "--dry-run",
             "--major-by-upgrade",
+            *baseline,
             "--output",
             str(stack_path),
         ),
@@ -914,6 +960,7 @@ def _forward(run: _Run, candidate: Path) -> None:
                 "--confirm",
                 _stack_token(stack_path),
                 "--major-by-upgrade",
+                *baseline,
             ),
             "updating generated service files",
         )
