@@ -455,12 +455,24 @@ def _rendered_files(render: Path) -> set[str]:
 
 
 def _matching_render(root: Path, renders: list[Path], name: str) -> Path | None:
-    current = root / name
-    if not current.is_file():
+    """Return the render that produced the project's file.
+
+    A file a provider command has since rewritten (and recorded) still matches
+    the render it was rewritten from.
+    """
+    from phlo.operations.generated_stack import apply_rewrites, file_digest
+
+    current = file_digest(root, name)
+    if current is None:
         return None
-    content = current.read_bytes()
     return next(
-        (r for r in renders if (r / name).is_file() and (r / name).read_bytes() == content), None
+        (
+            render
+            for render in renders
+            if (render / name).is_file()
+            and apply_rewrites(root, {name: file_digest(render, name)})[name] == current
+        ),
+        None,
     )
 
 

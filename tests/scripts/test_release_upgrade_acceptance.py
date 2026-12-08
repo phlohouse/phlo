@@ -110,10 +110,9 @@ def test_a_blocked_plan_takes_the_operator_steps_it_names(monkeypatch) -> None:
     ran: list[list[str]] = []
     monkeypatch.setattr(acceptance, "_envelope", lambda args, cwd, env: envelopes.pop(0))
     monkeypatch.setattr(acceptance, "_run", lambda args, cwd, env: ran.append(args) or "")
-    assert acceptance._plan(["plan"], Path(), {}) == {"token": "t"}
-    assert ran == [
-        ["uv", "run", "--frozen", "--no-sync", "phlo", "minio", "migrate-image", "--apply"]
-    ]
+    driver = ["uv", "tool", "run", "--from", "phlo[defaults]==1.0", "phlo", "upgrade"]
+    assert acceptance._plan([*driver, "plan"], Path(), {}) == {"token": "t"}
+    assert ran == [[*driver[:-1], "minio", "migrate-image", "--apply"]]
 
 
 def test_a_plan_blocked_by_anything_else_fails(monkeypatch) -> None:

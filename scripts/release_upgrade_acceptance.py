@@ -170,8 +170,10 @@ def _json(args: list[str], cwd: Path, env: dict[str, str], status: str) -> dict:
 
 # Steps a plan may ask the operator to take before it can proceed, and the
 # command the operator runs for each, with the release the project has now.
+# Each step runs with the target release, which records the files it rewrites
+# so the upgrade still treats them as generated output.
 OPERATOR_STEPS = {
-    "phlo minio migrate-image": ["phlo", "minio", "migrate-image", "--apply"],
+    "phlo minio migrate-image": ["minio", "migrate-image", "--apply"],
 }
 
 
@@ -187,8 +189,9 @@ def _plan(args: list[str], project: Path, env: dict[str, str]) -> dict:
             if str(blocker).startswith(prefix)
         ]
         if len(steps) == len(blockers):
+            target_phlo = args[: args.index("upgrade")]
             for command in steps:
-                _run(["uv", "run", "--frozen", "--no-sync", *command], project, env)
+                _run([*target_phlo, *command], project, env)
             payload = _envelope(args, project, env)
     if payload.get("status") != "planned":
         print(json.dumps(payload, indent=2)[-6000:], flush=True)
