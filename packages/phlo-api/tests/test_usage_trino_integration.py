@@ -379,6 +379,12 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
             }
         ),
     )
+    from phlo_api.trino_read_only import TrinoReadOnlyQuery
+
+    # The Query page uses the selected engine; this project selects Trino.
+    monkeypatch.setattr(
+        v1_query, "resolve_read_only_query", lambda: ("trino", TrinoReadOnlyQuery())
+    )
     actor = "alice"
     monkeypatch.setattr(
         v1_query,
@@ -420,7 +426,7 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
                 assert result["status"] == "completed", json.dumps(result)
                 assert result["evidence_available"] is True
                 assert result["result"]["rows"] == [{"id": expected}]
-                provider_id = v1_query._QUERY_SESSIONS[query_id].trino_query_id
+                provider_id = v1_query._QUERY_SESSIONS[query_id].provider_query_id
                 assert provider_id
                 ids[env] = (query_id, provider_id)
                 for _ in range(100):

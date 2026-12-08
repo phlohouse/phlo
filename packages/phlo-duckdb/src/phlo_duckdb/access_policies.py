@@ -93,6 +93,10 @@ def configured_policies(project_config: Mapping[str, Any] | None = None) -> Acce
     return policies
 
 
+def _quote(identifier: str) -> str:
+    return '"' + identifier.replace('"', '""') + '"'
+
+
 class _Cursor(Protocol):
     def fetchall(self) -> list[Any]: ...
 
@@ -151,14 +155,12 @@ class LakeLayout:
         if key not in self._columns:
             if self._conn is None:
                 raise AccessPolicyViolation(f"The columns of {schema}.{table} are unknown.")
+            # DESCRIBE binds the relation, so a lazily listed catalog (an
+            # attached Iceberg REST catalog shows one placeholder column in
+            # duckdb_columns()) reports its real columns.
+            target = ".".join(_quote(part) for part in (self.catalog, schema, table))
             self._columns[key] = [
-                row[0]
-                for row in self._conn.execute(
-                    "SELECT column_name FROM duckdb_columns() "
-                    "WHERE database_name = ? AND schema_name = ? AND table_name = ? "
-                    "ORDER BY column_index",
-                    [self.catalog, schema, table],
-                ).fetchall()
+                str(row[0]) for row in self._conn.execute(f"DESCRIBE {target}").fetchall()
             ]
         return self._columns[key]
 

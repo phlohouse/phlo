@@ -23,7 +23,7 @@ Observatory notebooks ran SQL cells through the Query page's Trino preview coord
 
 - The notebook list reports the selected engine's name and whether SQL cells can run, and the UI labels cells with it.
 - Promotion of a cell to a dbt model parses with the engine's dialect.
-- The Query page and the catalog browser still use the Trino preview coordinator; moving them onto this contract is follow-up work.
+- The Query page and the catalog browser still used the Trino preview coordinator; ADR 0091 moved them onto this contract.
 
 ## Alternatives considered
 

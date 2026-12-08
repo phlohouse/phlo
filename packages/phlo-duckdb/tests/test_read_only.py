@@ -99,3 +99,62 @@ def test_run_can_be_cancelled(attachment: EngineAttachment) -> None:
         asyncio.run(
             QUERY.run(slow, scope="lake", limit=1, budget=_budget(), should_cancel=lambda: True)
         )
+
+
+def _rows(sql: str, limit: int = 100) -> list[dict]:
+    return asyncio.run(QUERY.run(sql, scope="lake", limit=limit, budget=_budget()))["rows"]
+
+
+def test_catalog_relations_list_only_the_lake(attachment: EngineAttachment) -> None:
+    import duckdb
+
+    with duckdb.connect(attachment.path) as conn:
+        conn.execute("CREATE VIEW raw.recent AS SELECT id FROM raw.events")
+    relations = QUERY.catalog_relations("lake")
+    schemas = _rows(f"SELECT schema_name FROM ({relations.schemas}) AS c ORDER BY 1")
+    assert {row["schema_name"] for row in schemas} >= {"raw"}
+    tables = _rows(
+        f"SELECT table_name, table_type FROM ({relations.tables}) AS c "
+        "WHERE table_schema = 'raw' ORDER BY table_name OFFSET 0 LIMIT 101"
+    )
+    assert tables == [
+        {"table_name": "events", "table_type": "BASE TABLE"},
+        {"table_name": "recent", "table_type": "VIEW"},
+    ]
+    columns = _rows(
+        f"SELECT column_name, data_type, is_nullable FROM ({relations.columns}) AS c "
+        "WHERE table_schema = 'raw' AND table_name = 'events' ORDER BY ordinal_position"
+    )
+    assert [row["column_name"] for row in columns] == ["id", "name", "score"]
+    assert columns[0]["is_nullable"] == "YES"
+
+
+def test_describe_table_reads_definition_comments_and_size(attachment: EngineAttachment) -> None:
+    import duckdb
+
+    with duckdb.connect(attachment.path) as conn:
+        conn.execute("COMMENT ON TABLE raw.events IS 'Events'")
+        conn.execute("COMMENT ON COLUMN raw.events.id IS 'Event id'")
+        conn.execute("CREATE VIEW raw.recent AS SELECT id FROM raw.events")
+    table = asyncio.run(QUERY.describe_table("lake", "raw", "events", "table", []))
+    assert table.ddl is not None and table.ddl.startswith("CREATE TABLE")
+    assert table.comment == "Events"
+    assert table.column_comments == {"id": "Event id"}
+    assert table.row_count == 3
+    view = asyncio.run(QUERY.describe_table("lake", "raw", "recent", "view", []))
+    assert view.ddl is not None and view.ddl.startswith("CREATE VIEW")
+    assert view.row_count is None
+
+
+def test_explain_returns_the_plan(attachment: EngineAttachment) -> None:
+    plan = asyncio.run(QUERY.explain("SELECT id FROM raw.events", scope="lake", budget=_budget()))
+    assert [column["name"] for column in plan["columns"]] == ["explain_key", "explain_value"]
+    assert plan["rows"]
+
+
+def test_explain_stays_read_only(attachment: EngineAttachment) -> None:
+    # EXPLAIN ANALYZE would execute; the connection is still read-only and file-less.
+    with pytest.raises(ReadOnlyQueryRejected):
+        asyncio.run(
+            QUERY.explain("SELECT * FROM read_csv('/etc/passwd')", scope="lake", budget=_budget())
+        )

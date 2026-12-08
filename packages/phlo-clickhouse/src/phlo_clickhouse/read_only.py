@@ -94,10 +94,13 @@ class ClickHouseReadOnlyQuery:
         limit: int,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         if not 1 <= limit <= budget.rows:
             raise ValueError("Query limit is outside the supported range.")
         query_id = f"phlo-notebook-{uuid.uuid4().hex}"
+        if on_query_id is not None:
+            on_query_id(query_id)
         task = asyncio.create_task(
             asyncio.to_thread(self._run, sql, scope, limit, budget, query_id)
         )

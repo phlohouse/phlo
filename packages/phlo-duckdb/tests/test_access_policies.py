@@ -202,3 +202,16 @@ def test_configured_policies_reads_the_project(tmp_path: Path) -> None:
     policies = access_policies.configured_policies(config)
     assert policies is not None and policies.tables[0].table == "sales.customers"
     assert access_policies.configured_policies({}) is None
+
+
+def test_query_page_catalog_and_plans_work_with_policies(lake: EngineAttachment) -> None:
+    budget = ReadOnlyQueryBudget(rows=100, seconds=10, response_bytes=1_000_000)
+    relations = QUERY.catalog_relations("lake")
+    for sql in (relations.schemas, relations.tables, relations.columns):
+        assert asyncio.run(QUERY.run(sql, scope="lake", limit=100, budget=budget))["rows"]
+    plan = asyncio.run(
+        QUERY.explain(
+            QUERY.validate("SELECT * FROM sales.customers", "lake"), scope="lake", budget=budget
+        )
+    )
+    assert "region='EU'" in str(plan["rows"])
