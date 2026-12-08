@@ -144,3 +144,14 @@ def test_family_default_engine_is_the_selected_one(monkeypatch: pytest.MonkeyPat
     )
     assert check_access_policies({"access_policies": [POLICY]}) is not None
     assert seen == ["trino"]
+
+
+def test_policy_for_table_folds_case_for_every_part() -> None:
+    from phlo.security.access_policy import policy_for_table
+
+    policies = parse_access_policies(
+        {"access_policies": [{**POLICY, "catalog": "Lake", "table": "Sales.Customers"}]}
+    )
+    assert policy_for_table(policies, "sales", "customers", "lake") is not None
+    assert policy_for_table(policies, "SALES", "CUSTOMERS", None) is not None
+    assert policy_for_table(policies, "sales", "customers", "iceberg") is None

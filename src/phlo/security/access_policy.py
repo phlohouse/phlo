@@ -181,7 +181,11 @@ def policy_for_table(
     or unknown (``None``), so an unknown catalog errs toward the policy.
     """
     for entry in policies.tables if policies is not None else ():
-        if entry.catalog is not None and catalog is not None and entry.catalog != catalog:
+        if (
+            entry.catalog is not None
+            and catalog is not None
+            and entry.catalog.lower() != catalog.lower()
+        ):
             continue
         if (
             entry.schema_name.lower() == schema.lower()
