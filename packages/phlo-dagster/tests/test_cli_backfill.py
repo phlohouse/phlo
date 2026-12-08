@@ -147,9 +147,10 @@ def test_container_backfill_preserves_command_environment(
     command = argv[argv.index(container_name) + 1 :]
     assert command[: len(wrapper)] == wrapper
     assert command[len(wrapper) :] == [
-        "dagster",
-        "asset",
-        "materialize",
+        "python",
+        "-m",
+        "phlo_dagster.tagged_materialize",
+        "--",
         "-m",
         "phlo_dagster.framework.definitions",
         "--select",
