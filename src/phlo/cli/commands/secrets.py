@@ -305,8 +305,10 @@ def _running_native_services(root: Path) -> list[str]:
             continue
         try:
             os.kill(pid, 0)
-        except (ProcessLookupError, PermissionError):
+        except ProcessLookupError:
             continue
+        except PermissionError:
+            pass  # alive, run by another user
         alive.append(name)
     return sorted(alive)
 
@@ -366,7 +368,7 @@ def secrets_rotate(
     refused_named = [item.name for item in plan.refused if item.name in names]
     stop = plan.blockers or refused_named or not plan.rotating
     if output_json and (dry_run or stop):
-        click.echo(json_envelope(data={"dry_run": True, **plan.as_dict()}))
+        click.echo(json_envelope(data={"dry_run": dry_run, **plan.as_dict()}))
         if plan.blockers or refused_named:
             sys.exit(1)
         return

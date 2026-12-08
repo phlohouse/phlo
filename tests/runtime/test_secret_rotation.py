@@ -246,6 +246,39 @@ def test_when_undo_fails_both_values_are_kept_for_rollback(root, calls):
     assert not (root / rotation.JOURNAL).exists()
 
 
+def test_a_failed_revert_of_the_inflight_step_keeps_both_values(root, calls):
+    write(root, {"PW": "old"})
+    # The apply fails, and so does changing it back: it may hold the new value.
+    calls.module.fail.update({("apply", "PW", "new"), ("apply", "PW", "old")})
+    stack = FakeStack(running=["db"])
+
+    with pytest.raises(rotation.RotationError, match="--rollback"):
+        rotation.rotate(
+            root, plan(root, [service("db", PW=STATEFUL)]), stack=stack, generate=lambda n: "new"
+        )
+
+    assert store.read_project_secrets(root / ".phlo") == {"PW": "new", PREVIOUS + "PW": "old"}
+    assert (root / rotation.JOURNAL).is_file()
+
+
+def test_a_failed_write_of_the_new_values_leaves_no_record(root, calls, monkeypatch):
+    write(root, {"PW": "old"})
+
+    def refuse(*_args, **_kwargs):
+        raise rotation.RotationError("no age key")
+
+    monkeypatch.setattr(rotation, "_write", refuse)
+    with pytest.raises(rotation.RotationError, match="no age key"):
+        rotation.rotate(
+            root,
+            plan(root, [service("db", PW=STATEFUL)]),
+            stack=FakeStack(running=["db"]),
+            generate=lambda n: "new",
+        )
+    assert not (root / rotation.JOURNAL).exists()
+    assert calls == []
+
+
 def test_an_interrupted_rotation_rolls_back_from_its_record(root, calls):
     write(root, {"PW": "old"})
 

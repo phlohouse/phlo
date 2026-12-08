@@ -29,6 +29,7 @@ with app.app_context():
     # Superset's CLI imports every model, which registers their encrypted columns.
     import superset.cli.main  # noqa: F401
     from sqlalchemy_utils import EncryptedType
+    from superset.extensions import db
     from superset.models.core import Database
     from superset.utils.encrypt import SecretsMigrator
 
@@ -44,6 +45,14 @@ with app.app_context():
                             found.setdefault(table_name, {})[column_name] = column.type
             return found
 
+    # Already under the new key (an interrupted run being undone): nothing to do.
+    try:
+        for database in db.session.query(Database).all():
+            database.password, database.encrypted_extra
+    except Exception:
+        db.session.rollback()
+    else:
+        sys.exit(0)
     migrator = Migrator(previous_secret_key=old)
     if "dbs" not in migrator.discover_encrypted_fields():
         sys.exit("found no encrypted columns to re-encrypt")

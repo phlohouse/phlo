@@ -11,3 +11,11 @@ compose:
   entrypoint: /bin/sh
   volumes:
     - postgres-data:/var/lib/postgresql
+
+# Applied only with `backup: {pitr: true}` in phlo.yaml: the WAL archive volume
+# sits inside the data mount, so the ownership fix above covers it as well.
+backup:
+  pitr:
+    compose:
+      volumes:
+        - postgres-wal-archive:/var/lib/postgresql/wal-archive

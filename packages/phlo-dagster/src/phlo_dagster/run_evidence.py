@@ -23,6 +23,7 @@ from phlo.run_evidence import (
     RunStage,
 )
 from phlo.run_evidence.redaction import payload_checksum, redact_payload
+from phlo_dagster.check_events import check_evaluation
 
 
 def _datetime_from_epoch(value: Any) -> datetime | None:
@@ -57,13 +58,26 @@ def _attempt(run: Any) -> int:
 def _asset_name(event: Any) -> str | None:
     dagster_event = getattr(event, "dagster_event", None)
     asset_key = getattr(dagster_event, "asset_key", None)
+    evaluation = check_evaluation(dagster_event)
+    if asset_key is None and evaluation is not None:
+        asset_key = evaluation.asset_key
     path = getattr(asset_key, "path", None)
     return ".".join(str(part) for part in path) if path else None
 
 
+def _event_name(entry: Any) -> str:
+    """Name an event log entry's Dagster event type, e.g. ``RUN_SUCCESS``.
+
+    Dagster's ``EventLogEntry`` exposes it as ``dagster_event_type`` (None for
+    plain log messages); ``event_type`` is kept for record shapes that use it.
+    """
+    event_type = getattr(entry, "event_type", None) or getattr(entry, "dagster_event_type", None)
+    return str(getattr(event_type, "value", event_type) or "UNKNOWN")
+
+
 def _check_identity(event: Any) -> str | None:
     dagster_event = getattr(event, "dagster_event", None)
-    evaluation = getattr(dagster_event, "asset_check_evaluation", None)
+    evaluation = check_evaluation(dagster_event)
     return (
         str(
             getattr(event, "check_name", None)
@@ -235,15 +249,7 @@ class DagsterRunEvidenceSource:
         run_status = _status(getattr(run, "status", None))
         tagged_no_data = str(tags.get("phlo/no_data", "")).lower() in {"1", "true", "yes"}
         successful_event = any(
-            str(
-                getattr(
-                    getattr(entry, "event_type", None),
-                    "value",
-                    getattr(entry, "event_type", ""),
-                )
-            )
-            in {"RUN_SUCCESS", "PIPELINE_SUCCESS"}
-            for entry, _ in entries
+            _event_name(entry) in {"RUN_SUCCESS", "PIPELINE_SUCCESS"} for entry, _ in entries
         )
         successful_terminal = run_status in {"success", "no_data"} or (
             run_status not in {"failed", "error", "cancelled", "canceled", "skipped", "abandoned"}
@@ -354,8 +360,7 @@ def _normalize_event(
     if observed_at is None:
         return None, None
     logical_run_id = resource_ref.resource_id
-    event_type = getattr(entry, "event_type", None)
-    event_name = str(getattr(event_type, "value", event_type) or "UNKNOWN")
+    event_name = _event_name(entry)
     storage_id = record_storage_id or getattr(entry, "storage_id", None)
     dagster_event = getattr(entry, "dagster_event", None)
     step_key = getattr(entry, "step_key", None) or getattr(dagster_event, "step_key", None)
@@ -397,9 +402,7 @@ def _normalize_event(
     elif normalized_type == "stage.check":
         stage_type = "check"
         stage_status = (
-            "success"
-            if getattr(getattr(dagster_event, "asset_check_evaluation", None), "passed", False)
-            else "failed"
+            "success" if getattr(check_evaluation(dagster_event), "passed", False) else "failed"
         )
     elif normalized_type == "stage.step":
         stage_type = "dagster_step"

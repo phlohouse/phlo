@@ -351,12 +351,28 @@ accept the risk, `--allow-default-credentials` renders the profile anyway and
 prints a warning and records `PHLO_ALLOW_DEFAULT_CREDENTIALS=true`, which makes the
 production readiness check report those passwords as a warning instead of a failure.
 
+### What production readiness checks
+
 The production readiness gate (`phlo services preflight --production`, also run by
-`phlo services start` in production) fails a stack without a verified OIDC/JWKS
-provider. An explicit `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`
-turns those checks into warnings: the stack starts, and HTTP access control is not
-verified. If other readiness checks fail (workload identities, audit key, authorization backend,
-backend readiness adapters, TLS evidence), `phlo services start` in production refuses.
+`phlo services start` in production) checks only the hardening the project turned
+on, and fails closed on anything that is on but broken. Hardening that is off is
+reported as `off` (with a `WARNING:` where it matters) and does not fail the gate:
+
+| Hardening | On when | Checked once on |
+| --- | --- | --- |
+| Sign-in | a selected service serves the Phlo API (it declares `PHLO_AUTHORIZATION_MODE`) and the project has not chosen `--no-auth`, `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`; production resolves an unset mode to `required` | a complete OIDC provider (issuer, audience, JWKS URL), a registered authorization backend and a loadable RBAC policy; `--live` fetches the provider's keys |
+| TLS | `tls: {enabled: true}` in phlo.yaml (`--tls`) or `PHLO_TLS_ENABLED` | the stack CA and every selected service's certificate are present, issued by that CA and unexpired |
+| Signed audit | `PHLO_AUDIT_HMAC_KEY` is set or regulated mode is on | both `PHLO_AUDIT_HMAC_KEY` and `PHLO_SIGNATURE_HMAC_KEY` |
+| Managed backend grants | `.phlo/authorization/roles.yaml` exists | every selected backend that registers a readiness adapter; `--live` compares its grants with the policy (a backend phlo never synced to is reported, not failed) |
+| Workload identities | any of a workload's credential references is set | every reference of that workload is present, distinct and not a default |
+
+A fresh `phlo services init --production` stack with nothing turned on passes.
+Generated credentials, secret-file modes and internal-only backend ports are always
+checked, because phlo produces them itself.
+
+`phlo services preflight --production --live` is the runtime attestation: run it
+against the running stack, from a host that can reach the identity provider and
+the backends. If a readiness check fails, `phlo services start` in production refuses.
 `phlo services start --allow-unready-production` (or `PHLO_ALLOW_UNREADY_PRODUCTION=true`)
 starts anyway: every failed check is printed as a `WARNING:` naming what is missing and
 logged as `production_start_unready_allowed`. Production also refuses Compose override layers (`.phlo/overrides/compose.yaml` and
@@ -429,7 +445,7 @@ phlo services preflight --production
 phlo doctor
 ```
 
-Preflight reports authorisation, authentication, secret-file, and protected-port checks. Doctor then checks project discovery and live service health.
+Preflight reports each check as `ok`, `off` (hardening not turned on), `n/a` or failed. Doctor then checks project discovery and live service health. Once the stack is running, `phlo services preflight --production --live` also checks the identity provider's keys and the managed backend grants, where those are turned on.
 
 ## Support boundary
 

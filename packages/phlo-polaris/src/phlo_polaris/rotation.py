@@ -49,6 +49,8 @@ def _token(credentials: str) -> str | None:
 
 def apply_root_credentials(context) -> None:
     """Reset the root principal's credentials from ``context.old`` to ``context.new``."""
+    if _token(context.new) is not None:
+        return  # already changed: an interrupted run being undone
     token = _token(context.old)
     if token is None:
         raise RuntimeError("Polaris does not accept the current root credentials")
@@ -147,6 +149,11 @@ def apply_principal_secret(context) -> None:
     client_id, separator, current = str(saved.get(name, "")).partition(":")
     if not client_id or not separator or not current:
         raise RuntimeError(f"{_saved_path(context)} holds no credentials for {name}")
+    if _token(f"{client_id}:{context.new}") is not None:
+        # Already changed (an interrupted run being undone): just save it.
+        saved[name] = f"{client_id}:{context.new}"
+        _save(context, saved)
+        return
     response = requests.post(
         f"{get_settings().polaris_api_uri()}/api/management/v1/principals/{name}/reset",
         headers={"Authorization": f"Bearer {_root_token(context)}"},

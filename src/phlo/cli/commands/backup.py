@@ -33,6 +33,15 @@ def _size(num: int) -> str:
     return f"{value:.1f} TB"
 
 
+def _backup_config():
+    from phlo.config.project import ProjectConfigError, load_backup_config
+
+    try:
+        return load_backup_config(Path.cwd())
+    except (ProjectConfigError, ValueError) as exc:
+        raise _fail(exc) from exc
+
+
 def _remote_store(output_json: bool):
     from phlo.backup.remote import RemoteError, require_store
 
@@ -76,24 +85,47 @@ def backup_group() -> None:
     is_flag=True,
     help="Do not upload to backup.remote even when it is configured.",
 )
+@click.option(
+    "--online/--offline",
+    "online",
+    default=None,
+    help="Online keeps services running that declare their state can be copied live "
+    "(default: backup.online in phlo.yaml, else offline).",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.create")
-def backup_create(target: Path | None, reason: str, no_upload: bool, output_json: bool) -> None:
+def backup_create(
+    target: Path | None, reason: str, no_upload: bool, online: bool | None, output_json: bool
+) -> None:
     """Back up the lakehouse of the project in the current directory.
 
-    Writers are stopped while the backup runs and started again afterwards.
-    When phlo.yaml has a backup.remote block, the finished set is also uploaded
-    there (encrypted and object-locked if configured).
+    Offline (the default), writers are stopped while the backup runs and
+    started again afterwards. Online, only services that cannot be copied while
+    they run are paused, and only while their state is copied. When phlo.yaml
+    has a backup.remote block, the finished set is also uploaded there
+    (encrypted and object-locked if configured).
     """
     from phlo.backup.engine import BackupError, StackError, create_backup
+    from phlo.backup.pitr import PitrError
 
+    if online is None:
+        online = _backup_config().online
     try:
         result = create_backup(
-            Path.cwd(), reason=reason, target=target, progress=_progress(output_json)
+            Path.cwd(),
+            reason=reason,
+            target=target,
+            progress=_progress(output_json),
+            online=online,
         )
-    except (BackupError, StackError) as exc:
+    except (BackupError, StackError, PitrError) as exc:
         raise _fail(exc) from exc
-    data: dict[str, Any] = {"backup_id": result.backup_id, "path": str(result.path)}
+    data: dict[str, Any] = {
+        "backup_id": result.backup_id,
+        "path": str(result.path),
+        "mode": result.manifest.get("mode"),
+        "paused_services": result.manifest.get("paused_services"),
+    }
     uploaded = False
     if not no_upload:
         uploaded = _upload_if_configured(result.path, data, output_json)
@@ -236,8 +268,370 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
     raise SystemExit(1)
 
 
+@backup_group.command("run", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.run")
+def backup_run(output_json: bool) -> None:
+    """Run one scheduled backup: create, upload, prune, record the outcome.
+
+    This is what `phlo backup schedule enable` installs. It follows phlo.yaml:
+    backup.online picks the mode, backup.remote uploads, backup.retention
+    prunes. The outcome is written to .phlo/backups/last-run.json.
+    """
+    from phlo.backup.schedule import run_job
+
+    try:
+        record = run_job(Path.cwd(), progress=_progress(output_json))
+    except Exception as exc:
+        raise _fail(exc) from exc
+    if output_json:
+        click.echo(json_envelope(data=record, status=record["status"]))
+        return
+    if record["status"] == "skipped":
+        click.echo(f"Skipped: {record.get('error')}")
+        return
+    click.echo(f"Scheduled backup {record['backup_id']} finished ({record.get('mode')}).")
+    pruned = (record.get("prune") or {}).get("local", {}).get("deleted") or []
+    if pruned:
+        click.echo(f"Pruned {len(pruned)} old set(s): {', '.join(pruned)}")
+
+
+@backup_group.command("prune", cls=PhloCommand)
+@click.option("--keep-last", type=click.IntRange(min=1), default=None, help="Keep the newest N.")
+@click.option(
+    "--keep-days", type=click.IntRange(min=1), default=None, help="Keep sets younger than N days."
+)
+@click.option("--remote", is_flag=True, help="Also prune sets in backup.remote.")
+@click.option("--apply", is_flag=True, help="Delete; without it only show what would go.")
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.prune", when=lambda params: bool(params.get("apply")))
+def backup_prune(
+    keep_last: int | None, keep_days: int | None, remote: bool, apply: bool, output_json: bool
+) -> None:
+    """Delete backup sets the retention policy no longer keeps.
+
+    The policy is backup.retention in phlo.yaml, or --keep-last/--keep-days.
+    A set is kept when any rule keeps it. The newest set, sets with an
+    unreadable manifest and sets an upgrade can roll back to are always kept.
+    Archived WAL that no kept base backup needs is removed too.
+    """
+    from phlo.backup import prune as pruning
+    from phlo.backup.pitr import PitrError
+    from phlo.backup.remote import RemoteError
+    from phlo.backup.stack import StackError
+    from phlo.config_schema import BackupRetentionConfig
+
+    config = _backup_config()
+    policy = config.retention
+    if keep_last is not None or keep_days is not None:
+        policy = BackupRetentionConfig(
+            keep_last=keep_last,
+            keep_days=keep_days,
+            remote=remote or bool(policy and policy.remote),
+        )
+    if policy is None:
+        raise click.ClickException(
+            "no retention policy: set backup.retention in phlo.yaml "
+            "(for example {keep_last: 7, keep_days: 30}) or pass --keep-last/--keep-days"
+        )
+    store = _remote_store(output_json) if (remote or policy.remote) else None
+    try:
+        result = pruning.prune(
+            Path.cwd(), policy, apply=apply, store=store, progress=_progress(output_json)
+        )
+    except (RemoteError, StackError, PitrError, OSError) as exc:
+        raise _fail(exc) from exc
+    if output_json:
+        click.echo(json_envelope(data=result, status=None if apply else "planned"))
+        return
+    for scope in ("local", "remote"):
+        section = result.get(scope)
+        if section is None:
+            continue
+        for backup_id, reasons in section["keep"].items():
+            click.echo(f"keep    {scope:6} {backup_id}  ({'; '.join(reasons)})")
+        for backup_id in section["delete"]:
+            verb = "deleted" if apply else "delete"
+            locked = (section.get("locked") or {}).get(backup_id)
+            click.echo(f"{'locked' if locked else verb:7} {scope:6} {backup_id}")
+    for service, outcome in (result.get("wal") or {}).items():
+        click.echo(f"WAL archive of {service}: {outcome}")
+    if not apply:
+        click.echo("Nothing was deleted. Run again with --apply to delete.")
+
+
+@backup_group.group("schedule", cls=PhloGroup)
+def schedule_group() -> None:
+    """Run backups on a schedule with the host's scheduler (cron or Task Scheduler)."""
+
+
+@schedule_group.command("enable", cls=PhloCommand)
+@click.option(
+    "--cron",
+    "expression",
+    default=None,
+    help="Cron schedule in host local time (default: backup.schedule, else '0 2 * * *').",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.schedule")
+def schedule_enable(expression: str | None, output_json: bool) -> None:
+    """Install the schedule and record it as backup.schedule in phlo.yaml."""
+    from phlo.backup import cron, schedule
+
+    config = _backup_config()
+    expression = expression or config.schedule or "0 2 * * *"
+    try:
+        expression = cron.parse(expression).expression
+        _set_backup_setting("schedule", expression)
+        entry = schedule.install(Path.cwd(), expression)
+    except (cron.CronError, schedule.ScheduleError, OSError) as exc:
+        raise _fail(exc) from exc
+    data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"Backups scheduled ({expression}, host local time) with {entry.scheduler}.")
+    if config.retention is None:
+        click.echo(
+            "No backup.retention is set, so every set is kept. Add one to prune, "
+            "for example:\n  backup:\n    retention: {keep_last: 7, keep_days: 30}"
+        )
+    click.echo("Check on it with: phlo backup schedule status")
+
+
+@schedule_group.command("disable", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.schedule")
+def schedule_disable(output_json: bool) -> None:
+    """Remove the schedule from the host and from phlo.yaml. Sets are kept."""
+    from phlo.backup import schedule
+
+    try:
+        removed = schedule.remove(Path.cwd())
+        _set_backup_setting("schedule", None)
+    except (schedule.ScheduleError, OSError) as exc:
+        raise _fail(exc) from exc
+    if output_json:
+        click.echo(json_envelope(data={"removed": removed}))
+        return
+    click.echo("Backup schedule removed." if removed else "No backup schedule was installed.")
+
+
+@schedule_group.command("status", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def schedule_status(output_json: bool) -> None:
+    """Show the schedule, the next run and whether the last run succeeded."""
+    from phlo.backup import schedule
+
+    config = _backup_config()
+    entry = schedule.installed(Path.cwd())
+    report = schedule.health(config.schedule, schedule.read_last_run(Path.cwd()))
+    report["installed"] = entry.entry is not None
+    report["scheduler"] = entry.scheduler
+    installed = schedule.installed_expression(entry.entry) if entry.scheduler == "cron" else None
+    if config.schedule and not entry.entry:
+        report["problem"] = "backup.schedule is set but nothing is installed on this host"
+    elif installed and config.schedule and installed != config.schedule:
+        report["problem"] = (
+            f"the installed schedule ({installed}) differs from backup.schedule; "
+            "run phlo backup schedule enable"
+        )
+    if output_json:
+        click.echo(json_envelope(data=report))
+        return
+    if report["state"] == "off" and not entry.entry:
+        click.echo("No backup schedule. Turn one on with: phlo backup schedule enable")
+        return
+    click.echo(f"Schedule: {report.get('schedule')} ({entry.scheduler}, host local time)")
+    click.echo(f"Next run: {report.get('next_run')}")
+    last = report.get("last_run")
+    if last:
+        click.echo(
+            f"Last run: {last.get('status')} at {last.get('finished_at')}"
+            + (f" ({last.get('backup_id')})" if last.get("backup_id") else "")
+        )
+        if last.get("error"):
+            click.echo(f"  error: {last['error']}")
+    click.echo(f"State: {report['state']}")
+    if report.get("problem"):
+        click.echo(f"Problem: {report['problem']}")
+
+
+def _set_backup_setting(key: str, value: Any) -> None:
+    """Set (or with None remove) ``backup.<key>`` in phlo.yaml, validating the result."""
+    import yaml
+
+    from phlo.config_schema import BackupConfig
+
+    path = Path.cwd() / "phlo.yaml"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    config = yaml.safe_load(text) or {}
+    if not isinstance(config, dict):
+        raise click.ClickException("phlo.yaml is not a mapping")
+    block = dict(config.get("backup") or {})
+    if value is None:
+        block.pop(key, None)
+    else:
+        block[key] = value
+    BackupConfig.model_validate(block)
+    path.write_text(_replace_top_level_block(text, "backup", block), encoding="utf-8")
+
+
+def _replace_top_level_block(text: str, key: str, value: dict[str, Any]) -> str:
+    """Replace (or append, or with an empty value remove) one top-level YAML block.
+
+    Only that block's lines change, so the rest of the file keeps its comments.
+    """
+    import yaml
+
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith(f"{key}:")), None)
+    rendered = (
+        yaml.safe_dump({key: value}, sort_keys=False).rstrip("\n").splitlines() if value else []
+    )
+    if start is None:
+        if not rendered:
+            return text
+        return f"{text.rstrip()}\n\n" + "\n".join(rendered) + "\n"
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end][:1] in (" ", "\t")):
+        end += 1
+    # Leave trailing blank lines to the next block.
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    merged = [*lines[:start], *rendered, *lines[end:]]
+    return "\n".join(merged).rstrip("\n") + "\n"
+
+
+@backup_group.group("pitr", cls=PhloGroup)
+def pitr_group() -> None:
+    """Point-in-time recovery for PostgreSQL (WAL archiving); off by default."""
+
+
+def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
+    import yaml
+
+    from phlo.backup.stack import ComposeStack, StackError
+    from phlo.cli.commands.services.utils import _regenerate_compose
+    from phlo.plugins.compose.backup import pitr_capable
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    discovery = ServiceDiscovery()
+    capable = pitr_capable(list(discovery.discover().values()))
+    if enabled and not capable:
+        raise click.ClickException(
+            "no installed service can archive its write-ahead log for point-in-time recovery"
+        )
+    _set_backup_setting("pitr", True if enabled else None)
+    config = yaml.safe_load((Path.cwd() / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    phlo_dir = Path.cwd() / ".phlo"
+    _regenerate_compose(discovery, config, phlo_dir)
+    stack = ComposeStack(Path.cwd())
+    running = stack.running_services()
+    recreated = [name for name in capable if name in running]
+    try:
+        if recreated:
+            _progress(output_json)(f"Recreating {', '.join(recreated)} with the new settings")
+            stack.up(recreated)
+    except StackError as exc:
+        raise _fail(exc) from exc
+    return {"enabled": enabled, "services": capable, "recreated": recreated}
+
+
+@pitr_group.command("enable", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.pitr")
+def pitr_enable(output_json: bool) -> None:
+    """Archive PostgreSQL's WAL so `phlo restore --to TIME` can recover to a moment.
+
+    Sets backup.pitr in phlo.yaml, renders the archive settings and recreates
+    PostgreSQL if it is running. Recovery reaches back to the oldest backup set
+    taken while archiving is on, so take one after enabling it.
+    """
+    data = _apply_pitr(True, output_json)
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo(f"WAL archiving is on for {', '.join(data['services'])}.")
+    if not data["recreated"]:
+        click.echo("It starts with the next `phlo services start`.")
+    click.echo("Take a base backup now so recovery has a starting point: phlo backup create")
+
+
+@pitr_group.command("disable", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@require_mutation_authorization("backup.pitr")
+def pitr_disable(output_json: bool) -> None:
+    """Stop archiving WAL. The archive volume and base backups are left in place."""
+    data = _apply_pitr(False, output_json)
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    click.echo("WAL archiving is off. Existing archives and backup sets were not removed.")
+
+
+@pitr_group.command("status", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def pitr_status(output_json: bool) -> None:
+    """Show each archiving service's archive and the window recovery can reach."""
+    from phlo.backup import capabilities, pitr
+    from phlo.backup.engine import list_backups
+    from phlo.backup.stack import ComposeStack, StackError
+
+    try:
+        stack = ComposeStack(Path.cwd())
+        declared = capabilities.pitr_services(stack)
+        running = set(stack.running_services())
+        rows = []
+        bases = [row for row in list_backups(Path.cwd()) if row.get("readable")]
+        for service, archive in declared.items():
+            row: dict[str, Any] = {"service": service, "archive": archive}
+            if service in running:
+                row.update(pitr.archive_status(stack, service, archive))
+            else:
+                row["state"] = "not running"
+            with_base = [b for b in bases if service in (b.get("pitr_base") or [])]
+            row["oldest_base"] = with_base[-1]["created_at"] if with_base else None
+            row["base_backups"] = len(with_base)
+            rows.append(row)
+    except (StackError, RuntimeError) as exc:
+        raise _fail(exc) from exc
+    data = {"enabled": _backup_config().pitr.enabled, "services": rows}
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    if not rows:
+        click.echo("Point-in-time recovery is off. Turn it on with: phlo backup pitr enable")
+        return
+    for row in rows:
+        click.echo(f"{row['service']}: archive {row['archive']}")
+        if row.get("state") == "not running":
+            click.echo("  not running")
+            continue
+        click.echo(
+            f"  {row['segments']} segments ({row['size_kb']} KB), last archived "
+            f"{row.get('last_archived_wal') or 'none'} at {row.get('last_archived_time') or '-'}"
+        )
+        if row.get("failed_count"):
+            click.echo(f"  {row['failed_count']} archive failures, last {row['last_failed_wal']}")
+        if row["oldest_base"]:
+            click.echo(
+                f"  recoverable from {row['oldest_base']} ({row['base_backups']} base backups)"
+            )
+        else:
+            click.echo("  no base backup yet: run phlo backup create")
+
+
 @click.command("restore", cls=PhloCommand)
-@click.argument("backup")
+@click.argument("backup", required=False)
+@click.option(
+    "--to",
+    "to_time",
+    default=None,
+    help="Recover PostgreSQL's databases to this moment (ISO 8601; UTC if no offset) "
+    "from the archived WAL instead of restoring a whole set.",
+)
+@click.option("--service", default=None, help="With --to: the WAL-archiving service to recover.")
 @click.option(
     "--confirm",
     default=None,
@@ -256,14 +650,32 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("restore", when=lambda params: bool(params.get("confirm")))
 def restore_cmd(
-    backup: str, confirm: str | None, no_restart: bool, remote: bool, output_json: bool
+    backup: str | None,
+    to_time: str | None,
+    service: str | None,
+    confirm: str | None,
+    no_restart: bool,
+    remote: bool,
+    output_json: bool,
 ) -> None:
     """Restore a backup into this project's stack, replacing its current data.
 
     BACKUP is a backup id from `phlo backup list` or a backup directory.
     Without --confirm the command only verifies the backup and says what a
     restore would replace.
+
+    With --to TIME (and backup.pitr on) PostgreSQL's databases are recovered to
+    that moment instead: the newest base backup taken before it is unpacked and
+    the archived WAL replayed up to TIME. Only PostgreSQL changes. --confirm
+    takes the id of the base backup the preview names.
     """
+    if to_time is not None:
+        if backup or remote:
+            raise click.ClickException("--to picks its own base backup; do not name BACKUP")
+        _restore_to_time(to_time, service, confirm, not no_restart, output_json)
+        return
+    if not backup:
+        raise click.ClickException("name the BACKUP to restore, or pass --to TIME")
     from phlo.backup.engine import (
         BackupError,
         StackError,
@@ -324,5 +736,65 @@ def restore_cmd(
         click.echo(json_envelope(data=data))
         return
     click.echo(f"Restored backup {result.backup_id}; row counts and content digests match.")
+    if not result.restarted:
+        click.echo("Services are stopped. Start them with: phlo services start")
+
+
+def _restore_to_time(
+    to_time: str, service: str | None, confirm: str | None, restart: bool, output_json: bool
+) -> None:
+    from phlo.backup import pitr, recovery
+    from phlo.backup.engine import BackupError
+    from phlo.backup.stack import StackError
+
+    try:
+        plan = recovery.plan_recovery(Path.cwd(), to_time, service=service)
+    except (pitr.PitrError, BackupError, StackError) as exc:
+        raise _fail(exc) from exc
+    summary = plan.to_dict()
+    summary["confirm_with"] = (
+        f"phlo restore --to {plan.target.isoformat()} --confirm {plan.backup_id}"
+    )
+    if not confirm:
+        if output_json:
+            click.echo(json_envelope(data=summary, status="planned"))
+            return
+        click.echo(
+            f"Recover {plan.service} to {plan.target.isoformat()} from base backup "
+            f"{plan.backup_id} (taken {summary['base_finished_at']}) plus archived WAL."
+        )
+        click.echo(
+            f"This stops every service and replaces {plan.service}'s databases; the current "
+            f"data volume is kept as a copy. Other volumes are not changed."
+        )
+        click.echo(f"To go ahead, run: {summary['confirm_with']}")
+        return
+    if confirm != plan.backup_id:
+        raise click.ClickException(
+            f"confirm with the base backup id {plan.backup_id}: {summary['confirm_with']}"
+        )
+    try:
+        result = recovery.restore_to_time(
+            Path.cwd(), plan, restart=restart, progress=_progress(output_json)
+        )
+    except (pitr.PitrError, BackupError, StackError) as exc:
+        raise _fail(exc) from exc
+    data = {
+        "service": result.service,
+        "target_time": result.target_time,
+        "base_backup": result.backup_id,
+        "kept_volumes": list(result.kept_volumes),
+        "restarted": list(result.restarted),
+        "evidence": result.evidence,
+    }
+    if output_json:
+        click.echo(json_envelope(data=data))
+        return
+    last = result.evidence.get("last_transaction")
+    click.echo(
+        f"Recovered {result.service} to {result.target_time}"
+        + (f"; last replayed transaction at {last}." if last else ".")
+    )
+    click.echo(f"The previous data is kept in volume {', '.join(result.kept_volumes)}.")
     if not result.restarted:
         click.echo("Services are stopped. Start them with: phlo services start")

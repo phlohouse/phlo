@@ -42,6 +42,11 @@ public class SecureAdmin {
             if (current == null || next == null || next.isEmpty() || next.equals(BUILT_IN)) {
                 fail("rotate needs the current and a new admin password on standard input");
             }
+            // Already changed (an interrupted run being undone): nothing to do.
+            if (login(base, email, next) != null && login(base, email, current) == null) {
+                System.out.println("OpenMetadata admin already uses the new password");
+                return;
+            }
             change(base, email, name, current, next);
             System.out.println("OpenMetadata admin now uses the new password");
             return;
