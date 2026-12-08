@@ -2659,7 +2659,7 @@ dev = [
     { name = "phlo-trino", editable = "../../../packages/phlo-trino" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
     { name = "pyiceberg", specifier = ">=0.10.0,<0.12" },
-    { name = "pymdx", specifier = ">=0.1.1" },
+    { name = "pymdx", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'", specifier = ">=0.1.1" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pytest-cov", specifier = ">=6.0" },
     { name = "pytest-timeout", specifier = ">=2.4" },
