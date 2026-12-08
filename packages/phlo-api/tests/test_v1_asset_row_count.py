@@ -15,7 +15,9 @@ from types import SimpleNamespace
 
 from phlo.capabilities import AuthPrincipal
 from phlo_api import security_manifest
+from phlo_api import trino_read_only
 from phlo_api.api import v1_assets, v1_query
+from phlo_api.observatory_api.v1_preview import PreviewLimitExceeded
 from phlo_api.errors import PhloApiError, error_envelope
 from phlo_api.errors import BackendUnavailableError
 
@@ -73,7 +75,12 @@ def test_explicit_count_is_snapshot_pinned_bounded_and_zero_is_real(monkeypatch,
             "has_more": False,
         }
 
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
+    monkeypatch.setattr(
+        v1_query,
+        "resolve_read_only_query",
+        lambda: ("trino", trino_read_only.TrinoReadOnlyQuery()),
+    )
     v1_query._QUERY_SESSIONS.clear()
     app = FastAPI()
     app.include_router(v1_assets.router, prefix="/api/v1")
@@ -126,16 +133,18 @@ def test_exact_count_route_is_authorized_as_an_asset_query():
 
 def test_exact_count_budget_failure_is_not_a_zero_total(monkeypatch):
     async def over_budget(*_args, **_kwargs):
-        raise v1_query.PreviewLimitExceeded("budget exceeded")
+        raise PreviewLimitExceeded("budget exceeded")
 
-    monkeypatch.setattr(v1_query, "execute_preview", over_budget)
+    monkeypatch.setattr(trino_read_only, "execute_preview", over_budget)
     session = v1_query.QuerySession(
         query_id="count-budget-test",
         actor="analyst",
         env="prod",
         nessie_ref="main",
         sql="SELECT CAST(COUNT(*) AS VARCHAR) AS row_count",
-        catalog="warehouse_prod",
+        workspace=v1_query.Workspace(
+            "trino", trino_read_only.TrinoReadOnlyQuery(), "warehouse_prod", "main"
+        ),
         row_limit=1,
     )
 

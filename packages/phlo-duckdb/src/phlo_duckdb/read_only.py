@@ -1,4 +1,4 @@
-"""DuckDB's read-only query path for Observatory notebooks.
+"""DuckDB's read-only query path for the Observatory Query page and notebooks.
 
 Each statement runs on a fresh connection that attaches the table store read
 only, then turns off file-system access and locks the configuration, so a
@@ -6,6 +6,9 @@ query can read the lake's tables and nothing else: no files, no other
 databases, no settings changes. SQL is also checked before it runs: one query,
 no mutations, no table functions, and only the lake's catalog. The lake has no
 refs, so it serves a single environment: the project's default one.
+
+It also lists and describes the attached catalog (``ReadOnlyCatalog``) and
+explains plans (``ReadOnlyExplain``), on the same locked connection.
 """
 
 from __future__ import annotations
@@ -20,14 +23,16 @@ from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 
 from phlo.capabilities.read_only_query import (
+    ReadOnlyCatalogRelations,
     ReadOnlyQueryBudget,
     ReadOnlyQueryInvalid,
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
+    TableDescription,
 )
 from phlo.config.project import get_default_environment
-from phlo_duckdb.engine import open_connection, table_store_attachment
+from phlo_duckdb.engine import open_connection, quote_literal, table_store_attachment
 
 _MAX_SQL_BYTES = 64 * 1024
 
@@ -101,12 +106,89 @@ class DuckDBReadOnlyQuery:
         limit: int,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
+    ) -> dict[str, Any]:
+        return await self._bounded(
+            f"SELECT * FROM ({sql}) AS phlo_query LIMIT {limit + 1}", limit, budget, should_cancel
+        )
+
+    async def explain(
+        self,
+        sql: str,
+        *,
+        scope: str,
+        budget: ReadOnlyQueryBudget,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> dict[str, Any]:
+        return await self._bounded(f"EXPLAIN {sql}", budget.rows, budget, should_cancel)
+
+    def catalog_relations(self, scope: str) -> ReadOnlyCatalogRelations:
+        catalog = quote_literal(scope)
+        return ReadOnlyCatalogRelations(
+            schemas=(
+                "SELECT schema_name FROM information_schema.schemata "
+                f"WHERE catalog_name = {catalog}"
+            ),
+            tables=(
+                "SELECT table_schema, table_name, table_type FROM information_schema.tables "
+                f"WHERE table_catalog = {catalog}"
+            ),
+            columns=(
+                "SELECT table_schema, table_name, column_name, data_type, is_nullable, "
+                f"ordinal_position FROM information_schema.columns WHERE table_catalog = {catalog}"
+            ),
+        )
+
+    async def describe_table(
+        self, scope: str, schema: str, table: str, kind: str, columns: list[tuple[str, str | None]]
+    ) -> TableDescription:
+        budget = ReadOnlyQueryBudget(rows=100, seconds=10)
+        where = f"database_name = {quote_literal(scope)} AND schema_name = {quote_literal(schema)}"
+        name = quote_literal(table)
+        if kind == "view":
+            source = (
+                "SELECT sql, comment, NULL AS estimated_size FROM duckdb_views() "
+                f"WHERE {where} AND view_name = {name}"
+            )
+        else:
+            source = (
+                "SELECT sql, comment, estimated_size FROM duckdb_tables() "
+                f"WHERE {where} AND table_name = {name}"
+            )
+        found = (await self._bounded(source, 1, budget, None))["rows"]
+        described = (
+            await self._bounded(
+                "SELECT column_name, comment FROM duckdb_columns() WHERE "
+                f"{where} AND table_name = {quote_literal(table)} AND comment IS NOT NULL",
+                budget.rows,
+                budget,
+                None,
+            )
+        )["rows"]
+        row = found[0] if found else {}
+        ddl = row.get("sql")
+        if ddl and not str(ddl).lstrip().upper().startswith("CREATE"):
+            ddl = None
+        size = row.get("estimated_size")
+        return TableDescription(
+            ddl=str(ddl).strip() if ddl else None,
+            comment=str(row["comment"]) if row.get("comment") else None,
+            column_comments={str(item["column_name"]): str(item["comment"]) for item in described},
+            row_count=int(size) if isinstance(size, int) and kind == "table" else None,
+        )
+
+    async def _bounded(
+        self,
+        statement: str,
+        limit: int,
+        budget: ReadOnlyQueryBudget,
+        should_cancel: Callable[[], bool] | None,
     ) -> dict[str, Any]:
         if not 1 <= limit <= budget.rows:
             raise ValueError("Query limit is outside the supported range.")
         holder: dict[str, Any] = {}
         ready = threading.Event()
-        task = asyncio.create_task(asyncio.to_thread(self._run, sql, limit, holder, ready))
+        task = asyncio.create_task(asyncio.to_thread(self._run, statement, limit, holder, ready))
         deadline = time.monotonic() + budget.seconds
         try:
             while not task.done():
@@ -137,7 +219,7 @@ class DuckDBReadOnlyQuery:
 
     @staticmethod
     def _run(
-        sql: str, limit: int, holder: dict[str, Any], ready: threading.Event
+        statement: str, limit: int, holder: dict[str, Any], ready: threading.Event
     ) -> dict[str, Any]:
         try:
             conn = open_connection(table_store_attachment(read_only=True))
@@ -150,7 +232,7 @@ class DuckDBReadOnlyQuery:
             conn.execute("SET enable_external_access = false")
             conn.execute("SET lock_configuration = true")
             try:
-                cursor = conn.execute(f"SELECT * FROM ({sql}) AS phlo_query LIMIT {limit + 1}")
+                cursor = conn.execute(statement)
                 description = cursor.description or []
                 rows = cursor.fetchall()
             except Exception as exc:  # the driver raises its own error types

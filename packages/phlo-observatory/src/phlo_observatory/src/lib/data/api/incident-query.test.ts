@@ -72,7 +72,7 @@ describe('Incident query parity contracts', () => {
     )
   })
 
-  it('preserves exact submitted SQL and never relabels Trino as DuckDB', async () => {
+  it('preserves exact submitted SQL and leaves the engine to the server', async () => {
     const sql =
       'SELECT *\nFROM bronze.orders WHERE amount > 81.5 -- supplied preview SQL'
     vi.mocked(phloApi).mockResolvedValue({})
@@ -81,13 +81,17 @@ describe('Incident query parity contracts', () => {
       '/api/v1/queries?env=staging',
       expect.anything(),
       expect.objectContaining({
-        body: { sql, row_limit: 100, engine: 'trino' },
+        body: { sql, row_limit: 100, engine: undefined },
       }),
     )
-    expect(() =>
-      submitQuery({ data: { env: 'staging', sql, engine: 'duckdb' } } as never),
-    ).toThrow()
-    expect(phloApi).toHaveBeenCalledTimes(1)
+    await submitQuery({ data: { env: 'staging', sql, engine: 'duckdb' } })
+    expect(phloApi).toHaveBeenLastCalledWith(
+      '/api/v1/queries?env=staging',
+      expect.anything(),
+      expect.objectContaining({
+        body: { sql, row_limit: 100, engine: 'duckdb' },
+      }),
+    )
   })
 
   it('loads specialised schema investigation and related runs through the scoped asset route', async () => {

@@ -76,14 +76,18 @@ def validate_workspace_query(sql: str, catalog: str) -> str:
     return statements[0].sql(dialect="trino")
 
 
-def bound_workspace_query(sql: str, row_limit: int) -> str:
-    """Bound validated output without making top-level ordering redundant."""
+def bound_workspace_query(sql: str, row_limit: int, dialect: str = "trino") -> str:
+    """Bound validated output without making top-level ordering redundant.
+
+    ``dialect`` is the engine's declared SQL dialect, so the LIMIT is written
+    the way that engine reads it.
+    """
     if not 1 <= row_limit <= 100:
         raise ValueError("Query row limit is outside the supported range.")
-    statement = parse(sql, read="trino")[0]
+    statement = parse(sql, read=dialect)[0]
     if not isinstance(statement, exp.Query):
         raise InvalidWorkspaceQuery("Only one read-only SQL query is allowed.")
     statement = _unparenthesized(statement)
     count = _limit_count(statement)
     maximum = row_limit + 1
-    return statement.limit(maximum if count is None else min(maximum, count)).sql(dialect="trino")
+    return statement.limit(maximum if count is None else min(maximum, count)).sql(dialect=dialect)

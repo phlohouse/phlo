@@ -462,18 +462,20 @@ def persist_query_execution(
     executed_statement: str,
     result: dict[str, Any],
     provider_query_id: str | None,
+    engine: str = "trino",
 ) -> None:
     """Record server-produced execution identity, never a browser result snapshot."""
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
             """INSERT INTO phlo.query_execution(query_id,env,actor,nessie_ref,engine,statement,
                statement_sha256,executed_statement,result,result_sha256,provider_query_id,completed_at)
-               VALUES (%s,%s,%s,%s,'trino',%s,%s,%s,%s,%s,%s,now())""",
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())""",
             (
                 query_id,
                 env,
                 actor,
                 nessie_ref,
+                engine,
                 statement,
                 hashlib.sha256(statement.encode()).hexdigest(),
                 executed_statement,
@@ -509,13 +511,13 @@ def load_query_execution(query_id: str, env: Environment, actor: str) -> dict[st
     """Return confidential evidence only to its initiating actor in the same environment."""
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            """SELECT nessie_ref,statement,result,completed_at FROM phlo.query_execution
+            """SELECT nessie_ref,statement,result,completed_at,engine FROM phlo.query_execution
                WHERE query_id=%s AND env=%s AND actor=%s""",
             (query_id, env, actor),
         )
         row = cur.fetchone()
     return (
-        dict(zip(("nessie_ref", "statement", "result", "completed_at"), row, strict=True))
+        dict(zip(("nessie_ref", "statement", "result", "completed_at", "engine"), row, strict=True))
         if row
         else None
     )

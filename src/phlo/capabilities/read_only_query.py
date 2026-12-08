@@ -1,6 +1,6 @@
 """Contract for read-only, environment-scoped SQL on whichever query engine is selected.
 
-Observatory notebooks (and any other caller that runs a person's SQL) must not
+The Observatory Query page, notebooks (and any other caller that runs a person's SQL) must not
 know which engine answers. An engine plugin that can offer a read-only path
 registers a :class:`ReadOnlyQueryEngine` under the ``read_only_query`` family
 with the same name as its ``query_engine``;
@@ -12,7 +12,7 @@ that engine has none.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -79,16 +79,110 @@ class ReadOnlyQueryEngine(Protocol):
         limit: int,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
-        """Run validated SQL read-only and return bounded columns and rows."""
+        """Run validated SQL read-only and return bounded columns and rows.
+
+        ``on_query_id`` receives the engine's own id for the statement, when it
+        has one, so query evidence can point at the engine's records.
+        """
+        ...
+
+
+@dataclass(frozen=True)
+class ReadOnlyCatalogRelations:
+    """SQL for what an engine holds in one scope, each readable with its own ``run``.
+
+    The Query page builds its catalog browser and search on these, filtering
+    and paging them as subqueries, so every engine answers with the same
+    columns:
+
+    - ``schemas``: ``schema_name``
+    - ``tables``: ``table_schema``, ``table_name``, ``table_type`` (``VIEW`` for views)
+    - ``columns``: ``table_schema``, ``table_name``, ``column_name``,
+      ``data_type``, ``is_nullable`` (``YES``/``NO``), ``ordinal_position``
+    """
+
+    schemas: str
+    tables: str
+    columns: str
+
+
+@dataclass(frozen=True)
+class TableDescription:
+    """What an engine can say about a table or view beyond its columns."""
+
+    ddl: str | None = None
+    comment: str | None = None
+    column_comments: dict[str, str] = field(default_factory=dict)
+    row_count: int | None = None
+    snapshot_id: str | None = None
+    committed_at: str | None = None
+
+
+@runtime_checkable
+class ReadOnlyCatalog(Protocol):
+    """Optional: a read-only engine that can list and describe what it holds.
+
+    An engine that implements this gets the Query page's catalog browser,
+    search, table details and data preview; one that does not still runs
+    queries there.
+    """
+
+    def catalog_relations(self, scope: str) -> ReadOnlyCatalogRelations:
+        """Return the metadata relations for ``scope``."""
+        ...
+
+    async def describe_table(
+        self, scope: str, schema: str, table: str, kind: str, columns: list[tuple[str, str | None]]
+    ) -> TableDescription:
+        """Return the definition, comments and size the engine knows for one table or view.
+
+        ``kind`` is ``table`` or ``view``; ``columns`` are its (name, type) pairs.
+        Anything the engine cannot answer stays ``None``.
+        """
+        ...
+
+
+@runtime_checkable
+class ReadOnlyExplain(Protocol):
+    """Optional: a read-only engine that can show the plan for a validated query."""
+
+    async def explain(
+        self,
+        sql: str,
+        *,
+        scope: str,
+        budget: ReadOnlyQueryBudget,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> dict[str, Any]:
+        """Return the plan for validated SQL in the same shape as ``run``."""
+        ...
+
+
+@runtime_checkable
+class ReadOnlyQueryPreflight(Protocol):
+    """Optional: local setup checks an engine's read-only path needs before it is used.
+
+    Each check is ``{"state", "reason_code", "message", "remediation"}`` with
+    ``state`` one of ``configured``, ``disabled`` or ``unavailable``.
+    """
+
+    def preflight(self, env: str) -> list[dict[str, str]]:
+        """Return the checks for ``env``; any state but ``configured`` blocks queries."""
         ...
 
 
 __all__ = [
+    "ReadOnlyCatalog",
+    "ReadOnlyCatalogRelations",
+    "ReadOnlyExplain",
     "ReadOnlyQueryBudget",
     "ReadOnlyQueryEngine",
     "ReadOnlyQueryInvalid",
     "ReadOnlyQueryLimitExceeded",
+    "ReadOnlyQueryPreflight",
     "ReadOnlyQueryRejected",
     "ReadOnlyQueryUnavailable",
+    "TableDescription",
 ]

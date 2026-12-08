@@ -48,7 +48,7 @@ phlo duckdb tables
 phlo duckdb query "select * from raw.events limit 10"
 ```
 
-Observatory shows row counts, schemas, snapshots and previews for DuckLake tables, and notebook SQL cells run on DuckDB, read only, with no file access.
+Observatory shows row counts, schemas, snapshots and previews for DuckLake tables. The Query page and notebook SQL cells run on DuckDB, read only, with no file access: the Query page lists schemas, tables, views and columns, shows table definitions and comments, and explains plans.
 
 ## Where things live
 
@@ -64,7 +64,6 @@ Back these up together. For a lake shared by several machines, set `DUCKLAKE_CAT
 
 - No branches: writes go to `main` and Write-Audit-Publish is off.
 - One snapshot history for the whole lake: `vacuum` and `expire_history` apply to every table.
-- The Query page and catalog browser need Trino; use notebooks or `phlo duckdb query`.
 
 ## Move to the lakehouse stack later
 

@@ -410,7 +410,7 @@ type QueryToolbarProps = {
   setRenameValue: (value: string) => void
   finishRename: (save: boolean) => void
   refName?: string
-  engineId?: string
+  engine?: QueryEngineInfo
   env: string
   isSubmitting: boolean
   running: boolean | undefined
@@ -436,7 +436,7 @@ function QueryToolbar(props: QueryToolbarProps) {
     setRenameValue,
     finishRename,
     refName,
-    engineId,
+    engine,
     env,
     isSubmitting,
     running,
@@ -530,26 +530,7 @@ function QueryToolbar(props: QueryToolbarProps) {
           <GitBranchIcon className="text-branch" />
           <Mono>{refName ?? env}</Mono>
         </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Engine: ${engineId ?? 'none'}`}
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              'inline-flex',
-            )}
-          >
-            {engineId === 'trino' ? 'Trino' : 'No engine'}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem disabled>Trino · configured</DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              DuckDB · no scoped provider
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              Spark SQL · not configured
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <EngineMenu engine={engine} />
         <div className="flex items-center gap-2">
           {tab.saved ? (
             <Button
@@ -574,15 +555,11 @@ function QueryToolbar(props: QueryToolbarProps) {
           >
             Save
           </Button>
-          <Button
-            operation="v1_query_explain"
-            variant="outline"
-            size="sm"
-            onClick={() => start('plan')}
-            disabled={Boolean(running) || isSubmitting}
-          >
-            Explain
-          </Button>
+          <ExplainButton
+            engine={engine}
+            busy={Boolean(running) || isSubmitting}
+            onExplain={() => start('plan')}
+          />
           {running ? (
             <Button
               operation="v1_query_cancel"
@@ -737,6 +714,74 @@ function changeQueryView(
   else setChart(view === 'results' ? false : view)
 }
 
+type QueryEngineInfo = {
+  id: string
+  display_name?: string | null
+  sql_dialect?: string | null
+  can_explain: boolean
+  can_browse: boolean
+}
+
+function engineLabel(engine: QueryEngineInfo) {
+  return engine.display_name || engine.id
+}
+
+function EngineMenu({ engine }: { engine?: QueryEngineInfo }) {
+  const label = engine ? engineLabel(engine) : 'No engine'
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Engine: ${engine ? label : 'none'}`}
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'sm' }),
+          'inline-flex',
+        )}
+      >
+        {label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {engine ? (
+          <DropdownMenuItem disabled>
+            {label} · read-only
+            {engine.sql_dialect ? ` · ${engine.sql_dialect} SQL` : ''}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem disabled>
+          Set capabilities.defaults.query_engine in phlo.yaml to change it
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function ExplainButton({
+  engine,
+  busy,
+  onExplain,
+}: {
+  engine?: QueryEngineInfo
+  busy: boolean
+  onExplain: () => void
+}) {
+  const unsupported = engine?.can_explain === false
+  return (
+    <Button
+      operation="v1_query_explain"
+      variant="outline"
+      size="sm"
+      onClick={onExplain}
+      disabled={busy || unsupported}
+      title={
+        unsupported
+          ? `${engineLabel(engine)} cannot explain queries`
+          : undefined
+      }
+    >
+      Explain
+    </Button>
+  )
+}
+
 function queryDisplayState(tab: Tab, pending: Array<string>) {
   return {
     running: tab.session && !terminal.has(tab.session.status),
@@ -761,16 +806,9 @@ function QueryPage() {
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
         <h1 className="mb-4 text-xl font-semibold">Query setup</h1>
         <p className="mb-4 text-sm text-muted-foreground">
-          Preview is optional; the dashboard does not require it. Follow the{' '}
-          <a
-            href="https://github.com/phlohouse/phlo/tree/main/packages/phlo-trino/src/phlo_trino/preview"
-            className="underline underline-offset-2"
-            target="_blank"
-            rel="noreferrer"
-          >
-            dedicated preview setup guide
-          </a>{' '}
-          to configure its deployment, trust and credentials, then check again.
+          The Query page runs read-only SQL on the lakehouse&apos;s selected
+          query engine. It is optional; the dashboard does not require it. Fix
+          the checks below, then check again.
         </p>
         <QueryPreviewStatus checks={checks} />
         <QueryHistory key={env} env={env} />
@@ -1252,6 +1290,12 @@ function QueryWorkspace({
         onOpenSaved={openSaved}
         activeSaved={tab.saved?.id}
       />
+      {data.engines[0] && !data.engines[0].can_browse ? (
+        <p className="px-2 pt-2 text-xs text-muted-foreground">
+          {engineLabel(data.engines[0])} cannot list its tables here; queries
+          still run.
+        </p>
+      ) : null}
       <details className="mt-3 border-t border-line pt-3">
         <summary className="cursor-pointer px-2 text-xs text-primary">
           All query history
@@ -1279,7 +1323,7 @@ function QueryWorkspace({
         setRenameValue={setRenameValue}
         finishRename={finishRename}
         refName={data.refs[0]?.name}
-        engineId={data.engines[0]?.id}
+        engine={data.engines[0]}
         env={env}
         isSubmitting={isSubmitting}
         running={running}

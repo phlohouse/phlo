@@ -93,36 +93,59 @@ def test_readiness_distinguishes_missing_configuration_location_and_outage(
     assert recovered.json()["capabilities"]["orchestration"][0]["state"] == "ready"
 
 
+class _Engine:
+    """A read-only query path standing in for whichever engine the project selects."""
+
+    sql_dialect = "ansi"
+    display_name = "Example"
+
+    def __init__(self, result=None, checks=None):
+        self.result = result if result is not None else {"rows": []}
+        self.checks = checks
+        self.probed: list[str] = []
+
+    def scope(self, env, ref):
+        return "lake"
+
+    def validate(self, sql, scope):
+        return sql
+
+    async def run(self, sql, *, scope, limit, budget, should_cancel=None, on_query_id=None):
+        self.probed.append(sql)
+        return self.result
+
+
+class _PreflightEngine(_Engine):
+    def preflight(self, env):
+        return self.checks
+
+
+def _select(monkeypatch, engine):
+    monkeypatch.setattr(v1_readiness, "resolve_read_only_query", lambda: ("example", engine))
+
+
 def test_preview_probe_never_promotes_configuration_to_ready(readiness_client, monkeypatch):
-    monkeypatch.setattr(
-        v1_readiness,
-        "preview_preflight",
-        lambda env: [
+    engine = _PreflightEngine(
+        checks=[
             {
                 "state": "configured",
                 "reason_code": "enforcement_unverified",
                 "message": "Local configuration is not proof of enforcement.",
                 "remediation": "Verify the deployment.",
             }
-        ],
+        ]
     )
-    monkeypatch.setattr(v1_readiness, "preview_catalog", lambda env, ref: "preview")
-    result = {"rows": []}
-
-    async def execute(*args, **kwargs):
-        return result
-
-    monkeypatch.setattr(v1_readiness, "execute_preview", execute)
+    _select(monkeypatch, engine)
     path = "/api/v1/readiness?env=prod"
     unavailable = readiness_client.get(path).json()["capabilities"]["query_preview"]
     assert len(unavailable) == 1
     assert unavailable[-1]["reason_code"] == "backend_unavailable"
-    result["rows"] = [{"phlo_readiness": 1}]
+    engine.result["rows"] = [{"phlo_readiness": 1}]
     reachable = readiness_client.get(path).json()["capabilities"]["query_preview"]
     assert len(reachable) == 1
     assert reachable[-1]["reason_code"] == "backend_reachable"
     assert all(check["state"] == "configured" for check in reachable)
-    assert "connection verified" in reachable[0]["message"]
+    assert reachable[0]["message"] == "Example read-only query connection verified."
 
 
 def test_preview_prerequisite_failure_does_not_probe_or_claim_connection(
@@ -134,16 +157,44 @@ def test_preview_prerequisite_failure_does_not_probe_or_claim_connection(
         "message": "Preview trusted CA is invalid or unavailable.",
         "remediation": "Review the trusted CA.",
     }
-    monkeypatch.setattr(v1_readiness, "preview_preflight", lambda env: [prerequisite])
-
-    async def unexpected_probe(*args, **kwargs):
-        pytest.fail("Invalid prerequisites must not trigger a backend probe")
-
-    monkeypatch.setattr(v1_readiness, "execute_preview", unexpected_probe)
+    engine = _PreflightEngine(checks=[prerequisite])
+    _select(monkeypatch, engine)
     checks = readiness_client.get("/api/v1/readiness?env=prod").json()["capabilities"][
         "query_preview"
     ]
     assert checks == [prerequisite]
+    assert engine.probed == []
+
+
+def test_engine_without_preflight_needs_only_the_single_process_assertions(
+    readiness_client, monkeypatch
+):
+    engine = _Engine(result={"rows": [{"phlo_readiness": 1}]})
+    _select(monkeypatch, engine)
+    path = "/api/v1/readiness?env=prod"
+    monkeypatch.delenv("PHLO_V1_QUERY_SINGLE_REPLICA", raising=False)
+    blocked = readiness_client.get(path).json()["capabilities"]["query_preview"]
+    assert [check["reason_code"] for check in blocked] == ["enforcement_unverified"] * len(blocked)
+    assert engine.probed == []
+    monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_REPLICA", "1")
+    monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_PROCESS", "1")
+    ready = readiness_client.get(path).json()["capabilities"]["query_preview"]
+    assert [check["reason_code"] for check in ready] == ["backend_reachable"]
+    assert engine.probed == ["SELECT 1 AS phlo_readiness"]
+
+
+def test_no_read_only_engine_disables_the_query_page(readiness_client, monkeypatch):
+    from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
+
+    def missing():
+        raise ReadOnlyQueryUnavailable("The query engine 'spark' has no read-only query path.")
+
+    monkeypatch.setattr(v1_readiness, "resolve_read_only_query", missing)
+    checks = readiness_client.get("/api/v1/readiness?env=prod").json()["capabilities"][
+        "query_preview"
+    ]
+    assert [check["state"] for check in checks] == ["disabled"]
+    assert "spark" in checks[0]["message"]
 
 
 @pytest.mark.integration

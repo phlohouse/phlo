@@ -97,7 +97,12 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 
 ## Query page
 
-The Query page and notebook SQL cells never use the Trino that ingestion
+The Query page and notebook SQL cells run read-only on the project's selected
+query engine (`capabilities.defaults.query_engine`). On a project made with
+`phlo init --stack ducklake` that is DuckDB, inside the API, with nothing to
+set up. The rest of this section is about the default Trino stack.
+
+On Trino, the Query page and notebook SQL cells never use the Trino that ingestion
 writes through. They use a separate read-only Trino, `trino-preview`, which
 `phlo services init` adds whenever `phlo-api` and `trino` are both installed.
 There is nothing to configure:
