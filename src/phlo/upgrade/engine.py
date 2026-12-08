@@ -41,7 +41,6 @@ from packaging.version import InvalidVersion, Version
 from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
-from phlo.upgrade.paths import untested_upgrade_path
 from phlo.upgrade.migrations import (
     DataAdoption,
     DataReload,
@@ -50,6 +49,7 @@ from phlo.upgrade.migrations import (
     discover_migrations,
     discover_reloads,
 )
+from phlo.upgrade.paths import untested_upgrade_path
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
