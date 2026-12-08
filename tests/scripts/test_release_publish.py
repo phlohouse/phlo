@@ -79,6 +79,11 @@ def candidate(tmp_path: Path, *, rehearsal: bool = False) -> Path:
     return root
 
 
+@pytest.fixture(autouse=True)
+def known_pypi_projects(monkeypatch) -> None:
+    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: True)
+
+
 class Recorder:
     """Fake command runner: records commands and answers the reads publishing makes."""
 
@@ -307,9 +312,93 @@ def test_dry_run_reads_public_state_and_changes_nothing(
         "uvx --from pypi-attestations==0.0.31 pypi-attestations sign",
         "uv publish",
         "docker buildx imagetools create",
+        "cosign sign --yes",
         "gh release create",
     ):
         assert f"would run: {action}" in planned
+    assert "pending trusted publisher" not in planned
+
+
+def test_dry_run_plans_a_rehearsal_set_but_publishing_refuses_it(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    root = candidate(tmp_path, rehearsal=True)
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("## [phlo 0.19.1] - 2026-12-08\n\n- fix\n")
+    monkeypatch.setattr(publish, "run", lambda command: "[[]]" if command[0] == "gh" else "")
+    publish.publish(root, changelog, dry_run=True)
+    assert "would run: uv publish" in capsys.readouterr().out
+    with pytest.raises(publish.PublishError, match="rehearsal"):
+        publish.publish(root, changelog)
+
+
+def test_dry_run_names_projects_that_need_a_pending_publisher(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
+    monkeypatch.setattr(publish, "run", lambda command: "")
+    publish.publish_pypi(publish.Release(candidate(tmp_path)), publish.DryRun(), lambda *_: {})
+    assert "needs a pending trusted publisher (see RELEASING.md) before release: phlo" in (
+        capsys.readouterr().out
+    )
+
+
+REHEARSAL_IDENTITY = (
+    "https://github.com/phlohouse/phlo/.github/workflows/release-rehearsal.yml@refs/heads/main"
+)
+
+
+def test_signing_rehearsal_signs_every_file_and_image_as_the_rehearsal(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token")
+    runner = Recorder()
+    signed: set[str] = set()
+
+    def run(command: list[str]) -> str:
+        runner(command)
+        if command[:2] == ["cosign", "sign"]:
+            signed.add(command[-1])
+        if command[:2] == ["cosign", "verify"] and command[-1] not in signed:
+            raise publish.PublishError("no signatures found")
+        return ""
+
+    publish.rehearse_signing(candidate(tmp_path, rehearsal=True), REHEARSAL_IDENTITY, run)
+    sign = runner.ran(*publish.PYPI_ATTESTATIONS, "sign")
+    assert sorted(Path(path).name for path in sign[0][len(publish.PYPI_ATTESTATIONS) + 1 :]) == (
+        sorted(FILES)
+    )
+    verify = runner.ran(*publish.PYPI_ATTESTATIONS, "verify", "attestation")
+    assert verify[0][verify[0].index("--identity") + 1] == REHEARSAL_IDENTITY
+    assert runner.ran("cosign", "sign") == [["cosign", "sign", "--yes", f"{IMAGE}@{IMAGE_DIGEST}"]]
+    assert REHEARSAL_IDENTITY in runner.ran("cosign", "verify")[-1]
+    assert not runner.ran("uv", "publish")
+    assert not runner.ran("docker")
+
+
+@pytest.mark.parametrize(
+    ("rehearsal", "identity", "message"),
+    [
+        (True, publish.SIGNING_IDENTITY, "must run as release-rehearsal.yml"),
+        (False, REHEARSAL_IDENTITY, "needs a rehearsal BOM"),
+    ],
+)
+def test_signing_rehearsal_never_signs_as_or_for_a_release(
+    tmp_path: Path, monkeypatch, rehearsal: bool, identity: str, message: str
+) -> None:
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token")
+    runner = Recorder()
+    with pytest.raises(publish.PublishError, match=message):
+        publish.rehearse_signing(candidate(tmp_path, rehearsal=rehearsal), identity, runner)
+    assert not runner.commands
+
+
+def test_signing_rehearsal_needs_the_workflow_oidc_token(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    with pytest.raises(publish.PublishError, match="OIDC"):
+        publish.rehearse_signing(
+            candidate(tmp_path, rehearsal=True), REHEARSAL_IDENTITY, Recorder()
+        )
 
 
 def test_an_image_tag_with_another_digest_stops_the_release(tmp_path: Path) -> None:
