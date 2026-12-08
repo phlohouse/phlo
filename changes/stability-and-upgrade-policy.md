@@ -8,6 +8,7 @@
 ### Changed
 - phlo: `phlo upgrade plan` blocks an upgrade more than two release lines ahead and names the release to step through
 - phlo-mcp: calls only `/api/v1` routes
+- phlo: the local Observatory development identity may read services, observability, maintenance metrics and logs through `/api/v1` (`phlo services upgrade` adds the grants to existing development stacks)
 
 ### Deprecated
 - phlo-api: `/api/authoring`, `/api/backends`, `/api/config`, `/api/continuity`, `/api/contracts`, `/api/loki`, `/api/maintenance`, `/api/observability`, `/api/plugins`, `/api/registry` and `/api/services`, removed in 0.21.0; responses carry `Deprecation`, `Link` and `Phlo-Removed-In` headers
