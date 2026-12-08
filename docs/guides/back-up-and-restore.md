@@ -6,7 +6,7 @@ Use this runbook to back up a whole Phlo lakehouse and restore it in place. It w
 
 - Run the commands from the project root.
 - Docker (or Podman) must be running. The stack itself can be running or stopped.
-- Expect the stack to pause while the backup runs: every service except PostgreSQL is stopped and then started again.
+- By default the stack pauses while the backup runs: every service except PostgreSQL is stopped and then started again. To keep it serving, see [Keep the stack running](#keep-the-stack-running).
 
 ## 1. Create a backup
 
@@ -79,13 +79,75 @@ Things to know:
 
 - Object lock can only be enabled when a bucket is created. If `bucket` already exists without it, Phlo warns and uploads without retention; create a new bucket with object lock enabled and point `bucket` at it. Governance retention can be bypassed by an account with the right permission; compliance cannot, even by the root user.
 - Pointing the endpoint at this project's own MinIO is allowed, but the backup then shares the machine with the data it protects. Phlo warns.
-- Phlo does not delete remote sets. After the retention period you can remove old ones yourself.
+- Phlo deletes remote sets only if you ask it to prune them (see [Prune old sets](#prune-old-sets)); object-locked sets stay until their retention ends.
 - `phlo doctor --security` reports whether a remote, encryption and object lock are configured.
 
 ## If a restore fails
 
 The services stay stopped and the error names the step that failed. Fix the cause, for example free disk space, and run the same restore command again. Each run replaces everything from the backup, so a repeated run is safe.
 
+## Keep the stack running
+
+Off by default. Add to `phlo.yaml`:
+
+```yaml
+backup:
+  online: true
+```
+
+or pass `--online` once. PostgreSQL is dumped while everything runs, then the object store is copied while it keeps serving queries. Only services that cannot be copied live (the API and Observatory) pause, for the few seconds their files take. Don't run table maintenance (snapshot expiry, orphan-file removal) during an online backup.
+
+## Schedule backups
+
+Off by default. One command installs a nightly backup in your machine's scheduler (cron on Linux and macOS, Task Scheduler on Windows) and records it in `phlo.yaml`:
+
+```bash
+phlo backup schedule enable                 # 02:00 every night, host local time
+phlo backup schedule enable --cron "0 */6 * * *"
+phlo backup schedule status                 # next run, last run, any problem
+phlo backup schedule disable
+```
+
+Each run is `phlo backup run`: create a set (online if `backup.online` is set), upload it if `backup.remote` is set, and prune if `backup.retention` is set. Output goes to `.phlo/logs/backup-schedule.log`. `phlo doctor` reports a failed or missed run. The machine must be on and Docker running at the scheduled time. On macOS, a project under `~/Documents`, `~/Desktop` or `~/Downloads` needs Full Disk Access for `cron`; elsewhere it works as is.
+
+## Prune old sets
+
+Off by default: nothing is deleted until you set a policy.
+
+```yaml
+backup:
+  retention:
+    keep_last: 7
+    keep_days: 30
+    remote: true      # also prune backup.remote
+```
+
+```bash
+phlo backup prune           # what would be deleted
+phlo backup prune --apply   # delete it
+```
+
+A set is kept if any rule keeps it. The newest set and any set an upgrade can roll back to are always kept. Scheduled runs prune automatically.
+
+## Recover to a point in time
+
+Off by default. Point-in-time recovery takes PostgreSQL's databases (the Nessie catalogue, Dagster and the API) back to any moment, for example just before a bad deploy dropped a table.
+
+```bash
+phlo backup pitr enable     # archive PostgreSQL's WAL; recreates PostgreSQL
+phlo backup create          # a base backup to recover from
+phlo backup pitr status     # how far back you can go
+```
+
+To recover:
+
+```bash
+phlo restore --to 2026-12-08T14:30:00Z                # shows the base backup it will use
+phlo restore --to 2026-12-08T14:30:00Z --confirm <base-backup-id>
+```
+
+The stack stops, the current PostgreSQL data is kept as a volume named `<volume>-before-pitr-<time>`, and PostgreSQL replays its archive up to that time. Only PostgreSQL changes: the object store keeps its files, so an Iceberg table comes back to the snapshot it had at that time. Recover to a moment within your snapshot retention window, since files that snapshot expiry removed later cannot come back. Keep scheduled backups running: recovery reaches back only to the oldest kept base backup.
+
 ## Automate it
 
-`phlo backup create --json` and `phlo restore ... --json` print a JSON result with `status` `success`, so a scheduler can run nightly backups and alert on failure. Prune old sets under `.phlo/backups/` after their off-host copies are verified.
+`phlo backup schedule enable` covers the usual case. To drive backups from your own scheduler instead, run `phlo backup run --json`: it prints a JSON result with `status` `success` (or `skipped` when another backup is running) and exits non-zero on failure, so the scheduler can alert.

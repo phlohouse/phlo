@@ -588,12 +588,74 @@ class BackupRemoteConfig(BaseModel):
     object_lock: BackupObjectLockConfig | None = None
 
 
+class BackupRetentionConfig(BaseModel):
+    """Which backup sets pruning keeps. A set is kept when any rule keeps it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    keep_last: int | None = Field(
+        default=None, ge=1, strict=True, description="Keep the newest N sets."
+    )
+    keep_days: int | None = Field(
+        default=None, ge=1, strict=True, description="Keep every set younger than N days."
+    )
+    remote: bool = Field(
+        default=False,
+        strict=True,
+        description="Also prune sets in backup.remote (object-locked sets stay until unlocked).",
+    )
+
+    @model_validator(mode="after")
+    def require_a_rule(self) -> BackupRetentionConfig:
+        if self.keep_last is None and self.keep_days is None:
+            raise ValueError("backup.retention needs keep_last, keep_days or both")
+        return self
+
+
+class BackupPitrConfig(BaseModel):
+    """Point-in-time recovery for databases whose service declares WAL archiving."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_bare_bool(cls, value: Any) -> Any:
+        """Allow ``pitr: true`` as shorthand for ``pitr: {enabled: true}``."""
+        return {"enabled": value} if isinstance(value, bool) else value
+
+
 class BackupConfig(BaseModel):
     """Backup settings. Absent means backups stay in ``.phlo/backups``."""
 
     model_config = ConfigDict(extra="forbid")
 
     remote: BackupRemoteConfig | None = None
+    schedule: str | None = Field(
+        default=None,
+        description="Cron schedule (host local time) for `phlo backup run`; "
+        "installed with `phlo backup schedule enable`.",
+    )
+    online: bool = Field(
+        default=False,
+        strict=True,
+        description="Keep services running when they declare their state can be copied live.",
+    )
+    retention: BackupRetentionConfig | None = None
+    pitr: BackupPitrConfig = Field(default_factory=BackupPitrConfig)
+
+    @field_validator("schedule")
+    @classmethod
+    def validate_schedule(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from phlo.backup.cron import CronError, parse
+
+        try:
+            return parse(value).expression
+        except CronError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class RetentionRuleConfig(BaseModel):

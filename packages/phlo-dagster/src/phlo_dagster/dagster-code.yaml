@@ -27,6 +27,10 @@ networks:
     internal: true
 compose:
   restart: unless-stopped
+  # Run state lives in PostgreSQL (dumped logically); the project mount holds code
+  # and logs, so an online backup (backup.online) need not stop this service.
+  labels:
+    phlo.backup.online: "true"
   entrypoint: ["/usr/local/bin/phlo-dagster-entrypoint.sh"]
   # Bind gRPC only to this network's interface, not the shared data network.
   networks:

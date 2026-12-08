@@ -1,5 +1,5 @@
 {
-  "command_count": 226,
+  "command_count": 236,
   "commands": [
     {
       "capabilities": {
@@ -1249,6 +1249,24 @@
           "type": "boolean"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "Online keeps services running that declare their state can be copied live (default: backup.online in phlo.yaml, else offline).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "online",
+          "nargs": 1,
+          "options": [
+            "--online"
+          ],
+          "required": false,
+          "secondary_options": [
+            "--offline"
+          ],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Emit a structured result.",
@@ -1315,6 +1333,231 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": false
+      },
+      "command": "phlo backup pitr",
+      "description": "Point-in-time recovery for PostgreSQL (WAL archiving); off by default.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup pitr disable",
+      "description": "Stop archiving WAL.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup pitr enable",
+      "description": "Archive PostgreSQL's WAL so `phlo restore --to TIME` can recover to a moment.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup pitr status",
+      "description": "Show each archiving service's archive and the window recovery can reach.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup prune",
+      "description": "Delete backup sets the retention policy no longer keeps.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Keep the newest N.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_last",
+          "nargs": 1,
+          "options": [
+            "--keep-last"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Keep sets younger than N days.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_days",
+          "nargs": 1,
+          "options": [
+            "--keep-days"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Also prune sets in backup.remote.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "remote",
+          "nargs": 1,
+          "options": [
+            "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Delete; without it only show what would go.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "apply",
+          "nargs": 1,
+          "options": [
+            "--apply"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": true
       },
       "command": "phlo backup push",
@@ -1332,6 +1575,183 @@
           "required": true,
           "type": "text"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup run",
+      "description": "Run one scheduled backup: create, upload, prune, record the outcome.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo backup schedule",
+      "description": "Run backups on a schedule with the host's scheduler (cron or Task Scheduler).",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup schedule disable",
+      "description": "Remove the schedule from the host and from phlo.yaml.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup schedule enable",
+      "description": "Install the schedule and record it as backup.schedule in phlo.yaml.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Cron schedule in host local time (default: backup.schedule, else '0 2 * * *').",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "expression",
+          "nargs": 1,
+          "options": [
+            "--cron"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup schedule status",
+      "description": "Show the schedule, the next run and whether the last run succeeded.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
         {
           "default": false,
           "envvar": null,
@@ -7336,7 +7756,39 @@
           "name": "backup",
           "nargs": 1,
           "options": [],
-          "required": true,
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Recover PostgreSQL's databases to this moment (ISO 8601; UTC if no offset) from the archived WAL instead of restoring a whole set.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "to_time",
+          "nargs": 1,
+          "options": [
+            "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "With --to: the WAL-archiving service to recover.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "service",
+          "nargs": 1,
+          "options": [
+            "--service"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "text"
         },
         {
@@ -9657,6 +10109,22 @@
           "nargs": 1,
           "options": [
             "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Also observe the running deployment: the identity provider's keys and the managed grants on each backend, for the hardening the project turned on.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "live",
+          "nargs": 1,
+          "options": [
+            "--live"
           ],
           "required": false,
           "secondary_options": [],

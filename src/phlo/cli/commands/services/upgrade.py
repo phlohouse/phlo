@@ -60,6 +60,7 @@ from phlo.operations.generated_stack import (
     plan_generated_stack,
 )
 from phlo.plugins.compose.artifacts import split_host_compose
+from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
 from phlo.plugins.compose.service_files import prepare_service_files
@@ -251,6 +252,7 @@ def _candidate(
         discovery, selected, excluded=disabled, project_config=config
     )
     services = apply_project_tls(services, config, state, issue=False)
+    services = apply_backup_overlays(services, config)
     # The same derived settings `phlo services init` writes, so a service the
     # upgrade brings in (such as trino-preview) is switched on, not left idle.
     configured_env = _get_env_overrides(config)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import dagster as dg
 import pytest
 
 from phlo.run_evidence import (
@@ -171,11 +172,11 @@ def test_dagster_source_consumes_all_event_log_pages() -> None:
 def test_dagster_stage_identity_includes_distinct_asset_checks() -> None:
     first = _record(10, "ASSET_CHECK_EVALUATION", asset="raw/orders")
     second = _record(11, "ASSET_CHECK_EVALUATION", asset="raw/orders")
-    first.event_log_entry.dagster_event.asset_check_evaluation = SimpleNamespace(
-        check_name="freshness", passed=True
+    first.event_log_entry.dagster_event.event_specific_data = dg.AssetCheckEvaluation(
+        asset_key=dg.AssetKey(["raw", "orders"]), check_name="freshness", passed=True
     )
-    second.event_log_entry.dagster_event.asset_check_evaluation = SimpleNamespace(
-        check_name="volume", passed=True
+    second.event_log_entry.dagster_event.event_specific_data = dg.AssetCheckEvaluation(
+        asset_key=dg.AssetKey(["raw", "orders"]), check_name="volume", passed=True
     )
 
     observation = DagsterRunEvidenceSource(
@@ -463,3 +464,30 @@ def test_legacy_bare_event_replay_preserves_stage_and_terminal_report():
             if row["event_id"] in {legacy_id, f"dagster-run:{legacy_id}"}
         }
         assert len(checksums) == 1
+
+
+@pytest.mark.parametrize("passed", [True, False])
+def test_check_stage_from_a_real_run_has_its_asset_name_and_result(passed: bool) -> None:
+    @dg.asset
+    def orders() -> int:
+        return 1
+
+    @dg.asset_check(asset=orders)
+    def not_empty() -> dg.AssetCheckResult:
+        return dg.AssetCheckResult(passed=passed)
+
+    with dg.instance_for_test() as instance:
+        result = dg.materialize([orders, not_empty], instance=instance, raise_on_error=False)
+
+        observation = DagsterRunEvidenceSource(instance, project_id="project").observe_run(
+            "project", result.run_id
+        )
+
+        [check] = [event for event in observation.events if event.payload.get("check_identity")]
+        [stage] = [stage for stage in observation.stages if stage.stage_type == "check"]
+        assert check.event_type == "stage.check"
+        assert check.payload["check_identity"] == "not_empty"
+        assert check.payload["asset"] == "orders"
+        assert stage.asset == "orders"
+        assert stage.status == ("success" if passed else "failed")
+        assert observation.events[-1].event_type == "run.terminal"
