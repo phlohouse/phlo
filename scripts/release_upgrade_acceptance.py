@@ -149,15 +149,49 @@ def _run(args: list[str], cwd: Path, env: dict[str, str]) -> str:
     return result.stdout
 
 
-def _json(args: list[str], cwd: Path, env: dict[str, str], status: str) -> dict:
+def _envelope(args: list[str], cwd: Path, env: dict[str, str]) -> dict:
     output = _run(args, cwd, env)
     # The envelope is indented JSON; anything printed before it is progress.
     lines = output.splitlines()
     start = max((i for i, line in enumerate(lines) if line == "{"), default=None)
     if start is None:
         raise golden.CandidateError(f"{' '.join(args[:7])} printed no JSON result")
-    payload = json.loads("\n".join(lines[start:]))
+    return json.loads("\n".join(lines[start:]))
+
+
+def _json(args: list[str], cwd: Path, env: dict[str, str], status: str) -> dict:
+    payload = _envelope(args, cwd, env)
     if payload.get("status") != status:
+        # The envelope names what blocked it (plan blockers, errors).
+        print(json.dumps(payload, indent=2)[-6000:], flush=True)
+        raise golden.CandidateError(f"{' '.join(args[:7])} reported {payload.get('status')!r}")
+    return payload.get("data") or {}
+
+
+# Steps a plan may ask the operator to take before it can proceed, and the
+# command the operator runs for each, with the release the project has now.
+OPERATOR_STEPS = {
+    "phlo minio migrate-image": ["phlo", "minio", "migrate-image", "--apply"],
+}
+
+
+def _plan(args: list[str], project: Path, env: dict[str, str]) -> dict:
+    """Plan the upgrade, taking each operator step a blocked plan names, as users do."""
+    payload = _envelope(args, project, env)
+    if payload.get("status") == "blocked":
+        blockers = (payload.get("data") or {}).get("blockers") or []
+        steps = [
+            command
+            for blocker in blockers
+            for prefix, command in OPERATOR_STEPS.items()
+            if str(blocker).startswith(prefix)
+        ]
+        if len(steps) == len(blockers):
+            for command in steps:
+                _run(["uv", "run", "--frozen", "--no-sync", *command], project, env)
+            payload = _envelope(args, project, env)
+    if payload.get("status") != "planned":
+        print(json.dumps(payload, indent=2)[-6000:], flush=True)
         raise golden.CandidateError(f"{' '.join(args[:7])} reported {payload.get('status')!r}")
     return payload.get("data") or {}
 
@@ -433,8 +467,7 @@ def run_lakehouse_upgrade(
             raise golden.CandidateError("the previous stack runs no image this release builds")
 
         plan = timed(
-            "plan",
-            lambda: _json([*driver, "plan", "--to", target, "--json"], project, env, "planned"),
+            "plan", lambda: _plan([*driver, "plan", "--to", target, "--json"], project, env)
         )
         token = str(plan["token"])
         applied = timed(

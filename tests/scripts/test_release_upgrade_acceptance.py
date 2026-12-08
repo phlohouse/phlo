@@ -9,6 +9,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -96,3 +98,27 @@ def test_constraints_join_an_existing_uv_table() -> None:
     assert acceptance.with_constraints('[project]\nname = "x"\n', ["phlo==0.18.0"]).endswith(
         '\n\n[tool.uv]\nconstraint-dependencies = ["phlo==0.18.0"]\n'
     )
+
+
+def test_a_blocked_plan_takes_the_operator_steps_it_names(monkeypatch) -> None:
+    """Verify the harness runs what the plan tells the operator, then plans again."""
+    blocked = {
+        "status": "blocked",
+        "data": {"blockers": ["phlo minio migrate-image (preview), then --apply after backup"]},
+    }
+    envelopes = [blocked, {"status": "planned", "data": {"token": "t"}}]
+    ran: list[list[str]] = []
+    monkeypatch.setattr(acceptance, "_envelope", lambda args, cwd, env: envelopes.pop(0))
+    monkeypatch.setattr(acceptance, "_run", lambda args, cwd, env: ran.append(args) or "")
+    assert acceptance._plan(["plan"], Path(), {}) == {"token": "t"}
+    assert ran == [
+        ["uv", "run", "--frozen", "--no-sync", "phlo", "minio", "migrate-image", "--apply"]
+    ]
+
+
+def test_a_plan_blocked_by_anything_else_fails(monkeypatch) -> None:
+    blocked = {"status": "blocked", "data": {"blockers": ["docker-compose.yml: edited"]}}
+    monkeypatch.setattr(acceptance, "_envelope", lambda args, cwd, env: blocked)
+    monkeypatch.setattr(acceptance, "_run", lambda args, cwd, env: pytest.fail("ran a step"))
+    with pytest.raises(acceptance.golden.CandidateError, match="blocked"):
+        acceptance._plan(["plan"], Path(), {})
