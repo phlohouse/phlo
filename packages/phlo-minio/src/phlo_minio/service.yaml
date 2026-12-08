@@ -39,6 +39,9 @@ compose:
   entrypoint: ["minio"]
   restart: unless-stopped
   labels:
+    # MinIO writes each object to a temporary path and renames it into place, so
+    # an online backup (backup.online) can copy its volume while it serves.
+    phlo.backup.online: "true"
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "minio:9000"
     phlo.metrics.path: "/minio/v2/metrics/cluster"

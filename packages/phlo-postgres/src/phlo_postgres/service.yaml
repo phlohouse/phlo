@@ -80,6 +80,29 @@ env_vars:
     default: ""
     description: "Path to SSL CA certificate file"
 
+# Applied only with `backup: {pitr: true}` in phlo.yaml (phlo backup pitr enable).
+# Every finished WAL segment is gzipped into its own volume, so `phlo restore --to`
+# can replay the metadata databases to any moment after a kept base backup.
+# archive_timeout bounds how much recent history can be lost (5 minutes).
+backup:
+  pitr:
+    command_default: [postgres]
+    command_args:
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - "archive_command=test ! -f /var/lib/postgresql/wal-archive/%f.gz && gzip -c %p > /var/lib/postgresql/wal-archive/%f.gz.tmp && mv /var/lib/postgresql/wal-archive/%f.gz.tmp /var/lib/postgresql/wal-archive/%f.gz"
+    compose:
+      labels:
+        phlo.backup.pitr: postgres-wal
+        phlo.backup.pitr.archive: /var/lib/postgresql/wal-archive
+      volumes:
+        - postgres-wal-archive:/var/lib/postgresql/wal-archive
+
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
 # Plain connections stay accepted so clients that predate TLS keep working;
 # the stack's own clients connect with sslmode=verify-full.

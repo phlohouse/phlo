@@ -32,7 +32,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from phlo.backup import postgres, project_files, volumes
+from phlo.backup import capabilities, pitr, postgres, project_files, volumes
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError
 
 FORMAT = "phlo-backup"
@@ -48,6 +48,10 @@ Progress = Callable[[str], None]
 
 class BackupError(RuntimeError):
     """A backup or restore could not be completed; the message says what to do."""
+
+
+class BackupBusy(BackupError):
+    """Another backup or restore holds the project lock."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +117,7 @@ def _project_lock(project_dir: Path) -> Iterator[None]:
         try:
             _lock(handle.fileno())
         except _LockBusy as exc:
-            raise BackupError(
+            raise BackupBusy(
                 "another backup or restore is running for this project; wait for it to finish"
             ) from exc
         try:
@@ -199,12 +203,21 @@ def create_backup(
     target: Path | None = None,
     progress: Progress = _noop,
     stack: ComposeStack | None = None,
+    online: bool = False,
 ) -> BackupResult:
     """Back up the project's whole lakehouse and return the finished set.
 
-    Every running service except PostgreSQL is stopped for the duration so the
-    databases, volumes and files describe one instant; exactly those services
-    are started again afterwards, also when the backup fails.
+    By default every running service except PostgreSQL is stopped for the
+    duration so the databases, volumes and files describe one instant; exactly
+    those services are started again afterwards, also when the backup fails.
+
+    ``online`` keeps the stack serving: PostgreSQL is dumped first (each
+    database is a consistent snapshot, and the catalogue fixes which table
+    versions exist), then volumes and project files are copied. Only services
+    that write copied state without declaring ``phlo.backup.online`` (and the
+    services that depend on them) are stopped, and only while it is copied.
+    Because data files are written before a catalogue commit refers to them,
+    every table version in the dumped catalogue is in the copied object store.
     """
     project_dir = Path(project_dir).resolve()
     stack = stack or ComposeStack(project_dir)
@@ -218,30 +231,56 @@ def create_backup(
         if POSTGRES_SERVICE not in model.services:
             raise BackupError("the project's Compose files define no postgres service")
         running = stack.running_services()
-        stopped = _writers(running)
         started_postgres = POSTGRES_SERVICE not in running
+        if online:
+            stopped = capabilities.services_to_pause(
+                stack,
+                running,
+                set(volumes.volumes_to_copy(stack)),
+                project_files.state_paths(stack),
+            )
+        else:
+            stopped = _writers(running)
         root.mkdir(parents=True, exist_ok=True)
         root.chmod(0o700)
         staging.mkdir(mode=0o700)
+        paused = False
         try:
-            if stopped:
+            if stopped and not online:
                 progress(f"Stopping writers: {', '.join(stopped)}")
                 stack.stop(stopped)
+                paused = True
             if started_postgres:
                 progress("Starting postgres to dump it")
                 stack.up([POSTGRES_SERVICE])
             parts: dict[str, Any] = {}
             parts["postgres"] = postgres.dump(stack, staging / "postgres", progress)
+            pitr_part = pitr.base_backups(stack, staging / "pitr", progress)
+            if pitr_part:
+                parts["pitr"] = pitr_part
             if started_postgres:
                 stack.stop([POSTGRES_SERVICE])
-            parts["volumes"] = volumes.backup(stack, staging / "volumes", progress)
+            if stopped and online:
+                progress(f"Stopping while their state is copied: {', '.join(stopped)}")
+                stack.stop(stopped)
+                paused = True
+            live = (
+                frozenset(
+                    key
+                    for key in volumes.volumes_to_copy(stack)
+                    if not _volume_writers(stack, key) & set(stopped)
+                )
+                if online
+                else frozenset()
+            )
+            parts["volumes"] = volumes.backup(stack, staging / "volumes", progress, live=live)
             progress("Copying secrets and project state")
             parts["project"] = project_files.backup(stack, staging / "project")
         except Exception:
             shutil.rmtree(staging, ignore_errors=True)
             raise
         finally:
-            _restart_after_backup(stack, stopped, started_postgres, progress)
+            _restart_after_backup(stack, stopped if paused else [], started_postgres, progress)
 
         manifest: dict[str, Any] = {
             "format": FORMAT,
@@ -249,6 +288,8 @@ def create_backup(
             "backup_id": backup_id,
             "created_at": datetime.now(UTC).isoformat(),
             "reason": reason,
+            "mode": "online" if online else "offline",
+            "paused_services": stopped,
             "project": stack.project_name,
             "phlo_versions": _versions(),
             "images": {
@@ -265,6 +306,14 @@ def create_backup(
         staging.rename(set_dir)
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest)
+
+
+def _volume_writers(stack: ComposeStack, key: str) -> set[str]:
+    return {
+        name
+        for name, spec in stack.model().services.items()
+        if any(m.type == "volume" and m.source == key and not m.read_only for m in spec.mounts)
+    }
 
 
 def _restart_after_backup(
@@ -389,6 +438,9 @@ def _referenced_files(parts: dict[str, Any]) -> dict[str, list[str]]:
         if record.get("present")
     ]
     needed["project"] = [f"project/{(parts.get('project') or {}).get('file', '')}"]
+    pitr_services = ((parts.get("pitr") or {}).get("services") or {}).values()
+    if pitr_services:
+        needed["pitr"] = [f"pitr/{record.get('file')}" for record in pitr_services]
     return needed
 
 
@@ -414,6 +466,10 @@ def list_backups(project_dir: Path) -> list[dict[str, Any]]:
                 "path": str(set_dir),
                 "created_at": manifest.get("created_at"),
                 "reason": manifest.get("reason"),
+                "mode": manifest.get("mode", "offline"),
+                "pitr_base": sorted(
+                    ((manifest.get("parts") or {}).get("pitr") or {}).get("services") or {}
+                ),
                 "phlo_version": (manifest.get("phlo_versions") or {}).get("phlo"),
                 "size_bytes": size,
                 "readable": True,

@@ -40,6 +40,7 @@ from phlo.infrastructure.sign_in import (
     local_sign_in_issuer,
 )
 from phlo.logging import get_logger
+from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceDefinition
@@ -1305,6 +1306,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         discovery, services_to_install, excluded=disabled_names, project_config=config
     )
     services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
+    services_to_install = apply_backup_overlays(services_to_install, config)
 
     # Get user service overrides from config
     user_overrides = _get_service_overrides(config)
