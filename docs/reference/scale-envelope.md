@@ -29,11 +29,11 @@ Each step must finish within its budget on the documented host. A run over any b
 | `definitions_peak_rss_mib` | 512 | Peak memory of that process |
 | `ingest_seconds` | 90 | `phlo materialize` of one 1,000,000-row partition, including validation and the merge |
 | `reingest_seconds` | 90 | Materializing the same partition again; the row count must not change |
-| `small_assets_seconds` | 480 | One run that materializes all 100 small ingestion assets |
+| `small_assets_seconds` | 600 | One run that materializes all 100 small ingestion assets |
 | `dbt_build_seconds` | 150 | One run that builds all 200 dbt models |
 | `aggregate_query_seconds` | 5 | A grouped aggregate over the large table through the project's query engine |
 
-Budgets are about twice the time measured on a 4 vCPU, 16 GiB host when they were set, so ordinary runner variation passes and a real regression does not. The result also records ingestion rows per second, the observed host and the setup time, without budgets.
+When the budgets were set, GitHub's runners measured at least 1.7 times under each of them (for example 352 seconds for the small assets and 56 seconds for the dbt build), so ordinary runner variation passes and a real regression does not. A full run takes about 12 minutes there. The result also records ingestion rows per second, the observed host and the setup time, without budgets.
 
 The benchmark checks output as well as time: the definitions must declare exactly 301 assets, both ingestions must leave exactly 1,000,000 rows, every dbt model must exist afterwards, and the aggregate must cover every row.
 

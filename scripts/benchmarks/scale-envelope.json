@@ -18,7 +18,7 @@
     "definitions_peak_rss_mib": 512,
     "ingest_seconds": 90,
     "reingest_seconds": 90,
-    "small_assets_seconds": 480,
+    "small_assets_seconds": 600,
     "dbt_build_seconds": 150,
     "aggregate_query_seconds": 5
   }
