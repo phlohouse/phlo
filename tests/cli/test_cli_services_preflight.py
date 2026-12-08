@@ -34,6 +34,11 @@ def _setup_project(tmp_path: Path, *, environment: str = "production", api: bool
 @pytest.fixture()
 def isolated_config(monkeypatch: pytest.MonkeyPatch):
     """Make config-dependent checks deterministic regardless of ambient setup."""
+    # Real plugin discovery would instantiate every installed provider (and
+    # cache their settings) from this temporary project.
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.preflight.discover_readiness_capabilities", lambda: None
+    )
     monkeypatch.setattr(
         "phlo.config.project.get_configured_authorization_backend_name",
         lambda: "canonical",

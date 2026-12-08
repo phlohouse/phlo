@@ -2362,6 +2362,9 @@ def test_production_start_refuses_failed_readiness_unless_explicitly_allowed(
         checks=(check,),
     )
     monkeypatch.setattr(pp, "run_production_readiness", lambda **_kwargs: report)
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.preflight.discover_readiness_capabilities", lambda: None
+    )
 
     if opt_out == "default":
         with pytest.raises(click.ClickException, match="--allow-unready-production"):

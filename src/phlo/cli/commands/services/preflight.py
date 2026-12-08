@@ -91,10 +91,14 @@ def _render_report(report) -> None:
 
 
 def discover_readiness_capabilities() -> None:
-    """Load provider plugins so backend and authorization adapters are visible."""
+    """Load provider plugins so backend and authorization adapters are visible.
+
+    Authentication providers are left out: the report checks the sign-in
+    configuration itself, and the OIDC provider would fetch keys on load.
+    """
     from phlo.application.discovery import discover_capabilities
 
-    discover_capabilities()
+    discover_capabilities(authentication=False)
 
 
 @click.command("preflight", cls=PhloCommand)

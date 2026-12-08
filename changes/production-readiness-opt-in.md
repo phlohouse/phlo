@@ -9,3 +9,6 @@
 ### Fixed
 - phlo: `phlo services preflight` and the production start load provider plugins first, so the backend readiness check no longer reports every adapter missing
 - phlo-trino: backend readiness compares managed Trino grants like the other backends, and no longer needs `TRINO_ROLE`
+- phlo: the static readiness stage no longer contacts the identity provider while loading plugins, so an unreachable JWKS is reported by the live stage instead of crashing the preflight
+- phlo: backend readiness adapters (Postgres, MinIO, Nessie, Trino, Polaris) report a backend phlo has never synced grants to as `not_applicable` instead of drift, and no longer require container-only credential variables on the operator host
+- phlo-nessie: the live Nessie check honours `NESSIE_HOST` instead of always calling localhost

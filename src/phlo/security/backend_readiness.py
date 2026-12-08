@@ -77,11 +77,8 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
                 evidence_source="governance backend",
             )
     context = CompilerContext(environment="production", backend_name=backend_name)
-    try:
-        desired = compiler.compile(rbac, context)
-        current = compiler.read_current_state(context)
-        verified = compiler.verify(rbac, context)
-    except Exception as exc:
+
+    def _unobservable(exc: Exception) -> BackendReadinessResult:
         return BackendReadinessResult(
             backend=backend_name,
             state=BackendReadinessState.UNAVAILABLE,
@@ -89,11 +86,15 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
             message=f"{backend_name} policy state could not be observed: {exc}",
             evidence_source="governance backend",
         )
-    desired_digest = _sha256_hex("\n".join(sorted(a.name for a in desired)).encode("utf-8"))
+
+    try:
+        current = compiler.read_current_state(context)
+    except Exception as exc:
+        return _unobservable(exc)
     observed_digest = _sha256_hex("\n".join(sorted(a.name for a in current)).encode("utf-8"))
     if not current:
         # Managed grants are opt-in: a backend phlo has never synced to has
-        # nothing to drift from, so it is not reported as failing.
+        # nothing to drift from (and may not be able to express the policy).
         return BackendReadinessResult(
             backend=backend_name,
             state=BackendReadinessState.NOT_APPLICABLE,
@@ -102,10 +103,15 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
                 f"phlo manages no grants on {backend_name}; "
                 f"`phlo authz sync --backend {backend_name}` turns it on"
             ),
-            desired_policy_digest=desired_digest,
             observed_policy_digest=observed_digest,
             evidence_source="governance backend",
         )
+    try:
+        desired = compiler.compile(rbac, context)
+        verified = compiler.verify(rbac, context)
+    except Exception as exc:
+        return _unobservable(exc)
+    desired_digest = _sha256_hex("\n".join(sorted(a.name for a in desired)).encode("utf-8"))
     if not verified.in_sync:
         drift = tuple(
             {"direction": direction, "artifact": artifact.name}

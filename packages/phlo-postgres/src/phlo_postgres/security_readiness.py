@@ -1,16 +1,13 @@
 """Provider-owned postgres security readiness (read-only).
 
-Runs when the project has an RBAC policy (managed grants are opt-in). Checks
-that the credential references are present, then compares the managed grants
-on the live backend with the canonical RBAC model through the postgres governance
-backend. A backend phlo has never synced to, or one with no managed-policy
-path, is ``not_applicable``; drift is ``failed`` and an unreachable backend is
-``unavailable``, and both block production readiness.
+Runs when the project has an RBAC policy (managed grants are opt-in). Compares
+the managed grants on the live backend with the canonical RBAC model through
+the postgres governance backend. A backend phlo has never synced to, or one
+with no managed-policy path, is ``not_applicable``; drift is ``failed`` and an
+unreachable backend is ``unavailable``, and both block production readiness.
 """
 
 from __future__ import annotations
-
-import os
 
 from phlo.security.backend_readiness import (
     BackendReadinessResult,
@@ -19,8 +16,6 @@ from phlo.security.backend_readiness import (
     stamp,
 )
 
-REQUIRED_REFERENCES = ["POSTGRES_USER", "POSTGRES_PASSWORD"]
-
 
 class PostgresReadinessProvider:
     """Read-only readiness inspector for postgres."""
@@ -28,16 +23,6 @@ class PostgresReadinessProvider:
     backend_name = "postgres"
 
     def inspect(self) -> BackendReadinessResult:
-        missing = [ref for ref in REQUIRED_REFERENCES if not os.environ.get(ref, "").strip()]
-        if missing:
-            return BackendReadinessResult(
-                backend="postgres",
-                state=BackendReadinessState.FAILED,
-                reason_code="config_missing",
-                message="postgres readiness: required credential references missing: "
-                + ", ".join(sorted(missing)),
-                evidence_source="declared configuration",
-            )
         observed = observe_policy_convergence("postgres")
         if observed is not None:
             return stamp(observed)
