@@ -460,6 +460,21 @@ def report_observatory_start(
         )
 
 
+# `exec` starts a fresh process with the image's environment. In dev mode the
+# API's entrypoint puts the mounted phlo sources on PYTHONPATH before it starts
+# the server, so read that path from the server process (PID 1) and run the
+# check against the same code; outside dev mode PID 1 has no such path.
+_API_PROCESS_PATH = (
+    'p="$(tr "\\000" "\\n" </proc/1/environ 2>/dev/null | sed -n "s/^PYTHONPATH=//p")"; '
+    '[ -n "$p" ] && export PYTHONPATH="$p"; exec "$@"'
+)
+
+
+def _with_api_process_path(command: list[str]) -> list[str]:
+    """Run ``command`` in the API container with the server process's PYTHONPATH."""
+    return ["sh", "-c", _API_PROCESS_PATH, "sh", *command]
+
+
 def wait_observatory_development(
     phlo_dir: Path,
     env: str,
@@ -482,20 +497,27 @@ def wait_observatory_development(
             "exec",
             "-T",
             "phlo-api",
-            *with_secret_env(["python", "-m", "phlo.metadata_schema", "--check", "--json"]),
+            *_with_api_process_path(
+                with_secret_env(["python", "-m", "phlo.metadata_schema", "--check", "--json"])
+            ),
         ],
         check=False,
     )
     try:
-        # Additive steps ("pending") are applied by each store when it first
-        # connects; only a step that needs writers stopped blocks the stack.
-        compatible = result.returncode in (0, 1) and json.loads(result.stdout).get("state") in {
-            "current",
-            "pending",
-        }
+        state = json.loads(result.stdout).get("state")
     except (ValueError, TypeError, AttributeError):
-        compatible = False
-    if not compatible:
+        state = None
+    if state is None:
+        # The check itself did not run: say why instead of claiming a migration.
+        detail = (getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+        raise click.ClickException(
+            "Could not check the metadata database schema from the phlo-api container"
+            + (f": {detail.splitlines()[-1]}" if detail else ".")
+            + " Run `phlo services logs phlo-api` to see why the API cannot run it."
+        )
+    # Additive steps ("pending") are applied by each store when it first
+    # connects; only a step that needs writers stopped blocks the stack.
+    if not (result.returncode in (0, 1) and state in {"current", "pending"}):
         raise click.ClickException(
             "The metadata database schema needs a migration with writers stopped for this release. Run `phlo migrate database status` to see what is pending, then `phlo migrate database apply`, which backs up and stops writers first. No migration was applied."
         )
