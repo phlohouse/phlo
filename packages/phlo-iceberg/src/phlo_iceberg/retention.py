@@ -107,8 +107,8 @@ def expire_history(
         "max_affected_bytes": DEFAULT_MAX_AFFECTED_BYTES,
     }
     snapshots = _expire_snapshots(resource, common=common, dry_run=dry_run, ref=ref)
-    if snapshots["status"] in ("blocked", "failed"):
-        return {**snapshots, "files_removed": 0}
+    # File cleanup re-plans from the table's fresh state, so it is safe (and
+    # still frees storage) even when snapshot expiry was blocked or failed.
     files = _remove_unreferenced_files(resource, common=common, dry_run=dry_run)
     statuses = {snapshots["status"], files["status"]}
     status = next(
@@ -118,7 +118,7 @@ def expire_history(
         "status": status,
         "snapshots_expired": snapshots["snapshots_expired"],
         "files_removed": files["files_removed"],
-        "detail": files.get("detail") or snapshots.get("detail"),
+        "detail": "; ".join(d for d in (snapshots.get("detail"), files.get("detail")) if d) or None,
     }
 
 

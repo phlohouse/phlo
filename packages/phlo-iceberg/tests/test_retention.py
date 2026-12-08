@@ -328,7 +328,21 @@ def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
         "files_removed": 0,
         "detail": "catalog unreachable",
     }
-    assert len(resource.calls) == 1
+    assert all(call["dry_run"] for call in resource.calls)
+
+
+def test_blocked_snapshot_expiry_still_removes_unreferenced_files(catalog) -> None:
+    from phlo.capabilities.registry import get_capability_registry
+    from phlo_iceberg import retention
+
+    get_capability_registry().clear("maintenance_executor")
+    stub = _StubResource(candidates=1, orphans=3)
+    result = retention.expire_history(
+        stub, table_name="raw.events", older_than_hours=720, dry_run=False, ref="main"
+    )
+    assert result["status"] == "blocked"
+    assert result["files_removed"] == 3
+    assert "maintenance_executor" in result["detail"]
 
 
 def test_unreferenced_files_are_removed_with_their_own_confirmed_plan(catalog) -> None:
