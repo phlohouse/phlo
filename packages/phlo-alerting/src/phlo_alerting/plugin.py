@@ -16,4 +16,5 @@ AlertsDockerServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["observability", "alerting"],
     service_definition_file="alerts-docker.yaml",
+    plugin_api=">=1.0,<2",
 )

@@ -15,6 +15,7 @@ project_code_networks: [alerts-docker]
 image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
 compose:
   restart: unless-stopped
+  mem_limit: 64m
   user: "0:0" # Host socket ownership requires root; bounded by the registered waiver.
   read_only: true
   cap_drop: [ALL]
