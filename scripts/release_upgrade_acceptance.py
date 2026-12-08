@@ -473,6 +473,9 @@ def run_lakehouse_upgrade(
             "plan", lambda: _plan([*driver, "plan", "--to", target, "--json"], project, env)
         )
         token = str(plan["token"])
+        # Operator steps the plan named (such as the MinIO image move) may
+        # already run candidate images; rollback returns to this state.
+        prepared = _built(_containers(project), built)
         applied = timed(
             "apply", lambda: _json([*driver, "apply", token, "--json"], project, env, "applied")
         )
@@ -488,7 +491,7 @@ def run_lakehouse_upgrade(
         }
         if (
             upgraded_images != expected
-            or upgraded_images.keys() != previous_images.keys()
+            or upgraded_images.keys() != prepared.keys()
             or any(upgraded_images[s] == previous_images[s] for s in previous_images)
         ):
             raise golden.CandidateError(
@@ -522,7 +525,7 @@ def run_lakehouse_upgrade(
         )
         if _installed(project, env) != previous_version:
             raise golden.CandidateError("rollback did not reinstall the previous release")
-        if _built(_containers(project), built) != previous_images:
+        if _built(_containers(project), built) != prepared:
             raise golden.CandidateError("rollback did not restore the previous images")
         _expect_rows(project, env, before, "after rollback")
         _materialize(project, env, SECOND_PARTITION)
@@ -530,16 +533,7 @@ def run_lakehouse_upgrade(
         succeeded = True
     finally:
         if (project / ".phlo" / "docker-compose.yml").exists():
-            subprocess.run(
-                golden.compose_command(
-                    replace(config, project_dir=project, project_name=_compose_project(project)),
-                    "down",
-                    "--volumes",
-                    "--remove-orphans",
-                ),
-                cwd=project,
-                check=False,
-            )
+            subprocess.run(_teardown(config, project), cwd=project, check=False)
         if succeeded:
             golden.remove_tree(temporary)
         else:
@@ -556,6 +550,24 @@ def run_lakehouse_upgrade(
         "pinned_image_references": staged["pinned_image_references"],
         "seconds": timings,
     }, []
+
+
+def _teardown(config: golden.RunConfig, project: Path) -> list[str]:
+    """Return the command that removes the project's stack.
+
+    This part never builds the operator environment, so a candidate Compose
+    file that needs ``phlo secrets exec`` gets the project's own phlo.
+    """
+    down = golden.compose_command(
+        replace(config, project_dir=project, project_name=_compose_project(project)),
+        "down",
+        "--volumes",
+        "--remove-orphans",
+    )
+    operator = str(config.operator_bin)
+    if down[0] == operator:
+        return ["uv", "run", "--frozen", "--no-sync", "phlo", *down[1:]]
+    return down
 
 
 def _compose_project(project: Path) -> str:

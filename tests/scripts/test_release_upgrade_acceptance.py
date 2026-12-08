@@ -121,3 +121,38 @@ def test_a_plan_blocked_by_anything_else_fails(monkeypatch) -> None:
     monkeypatch.setattr(acceptance, "_run", lambda args, cwd, env: pytest.fail("ran a step"))
     with pytest.raises(acceptance.golden.CandidateError, match="blocked"):
         acceptance._plan(["plan"], Path(), {})
+
+
+def test_teardown_runs_secrets_exec_with_the_projects_own_phlo(monkeypatch) -> None:
+    """Verify teardown never needs the operator environment this part does not build."""
+
+    class Config:
+        operator_bin = Path("/missing/operator-env/bin/phlo")
+
+    monkeypatch.setattr(acceptance, "replace", lambda config, **changes: config)
+    monkeypatch.setattr(acceptance, "_compose_project", lambda project: "demo")
+    monkeypatch.setattr(
+        acceptance.golden,
+        "compose_command",
+        lambda config, *parts: [
+            str(config.operator_bin),
+            "secrets",
+            "exec",
+            "--",
+            "docker",
+            *parts,
+        ],
+    )
+    assert acceptance._teardown(Config(), Path()) == [
+        *["uv", "run", "--frozen", "--no-sync", "phlo"],
+        *["secrets", "exec", "--", "docker", "down", "--volumes", "--remove-orphans"],
+    ]
+    monkeypatch.setattr(
+        acceptance.golden, "compose_command", lambda config, *parts: ["docker", *parts]
+    )
+    assert acceptance._teardown(Config(), Path()) == [
+        "docker",
+        "down",
+        "--volumes",
+        "--remove-orphans",
+    ]
