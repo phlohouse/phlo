@@ -52,6 +52,8 @@ env_vars:
   RUSTFS_SECRET_KEY:
     description: RustFS secret key (password)
     secret: true
+    # RustFS reads its credentials when it starts.
+    rotate: restart
   RUSTFS_API_PORT:
     default: 9000
     description: RustFS S3 API host port

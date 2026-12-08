@@ -8,6 +8,10 @@
 //
 // Reads OPENMETADATA_URL (the API base), OPENMETADATA_USERNAME and
 // OPENMETADATA_ADMIN_PASSWORD from its environment.
+//
+// With the argument "rotate" (phlo secrets rotate), it reads the admin's
+// current password and a new one from two lines of standard input instead,
+// and changes the first to the second.
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -30,6 +34,18 @@ public class SecureAdmin {
         String username = env("OPENMETADATA_USERNAME", "admin");
         String email = username.contains("@") ? username : username + "@open-metadata.org";
         String name = email.substring(0, email.indexOf('@'));
+        if (args.length > 0 && args[0].equals("rotate")) {
+            java.io.BufferedReader input = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8));
+            String current = input.readLine();
+            String next = input.readLine();
+            if (current == null || next == null || next.isEmpty() || next.equals(BUILT_IN)) {
+                fail("rotate needs the current and a new admin password on standard input");
+            }
+            change(base, email, name, current, next);
+            System.out.println("OpenMetadata admin now uses the new password");
+            return;
+        }
         String password = env("OPENMETADATA_ADMIN_PASSWORD", "");
         if (password.isEmpty() || password.equals(BUILT_IN)) {
             fail("OPENMETADATA_PASSWORD is missing or is OpenMetadata's built-in password. "
@@ -41,12 +57,21 @@ public class SecureAdmin {
             System.out.println("OpenMetadata admin already uses the generated password");
             return;
         }
-        String token = login(base, email, BUILT_IN);
-        if (token == null) {
+        if (login(base, email, BUILT_IN) == null) {
             fail("OpenMetadata accepts neither the generated nor the built-in admin password for "
                     + email + "; set OPENMETADATA_PASSWORD to the admin's current password");
         }
-        String body = "{\"username\":" + json(name) + ",\"oldPassword\":" + json(BUILT_IN)
+        change(base, email, name, BUILT_IN, password);
+        System.out.println("OpenMetadata admin now uses the generated password");
+    }
+
+    private static void change(String base, String email, String name, String current, String password)
+            throws Exception {
+        String token = login(base, email, current);
+        if (token == null) {
+            fail("OpenMetadata does not accept the admin's current password for " + email);
+        }
+        String body = "{\"username\":" + json(name) + ",\"oldPassword\":" + json(current)
                 + ",\"newPassword\":" + json(password) + ",\"confirmPassword\":" + json(password)
                 + ",\"requestType\":\"SELF\"}";
         HttpResponse<String> changed = send(HttpRequest.newBuilder(URI.create(base + "/users/changePassword"))
@@ -58,10 +83,9 @@ public class SecureAdmin {
             fail("OpenMetadata refused the new admin password (HTTP " + changed.statusCode() + "): "
                     + changed.body());
         }
-        if (login(base, email, password) == null || login(base, email, BUILT_IN) != null) {
-            fail("OpenMetadata did not switch the admin to the generated password");
+        if (login(base, email, password) == null || login(base, email, current) != null) {
+            fail("OpenMetadata did not switch the admin to the new password");
         }
-        System.out.println("OpenMetadata admin now uses the generated password");
     }
 
     private static String login(String base, String email, String password) throws Exception {

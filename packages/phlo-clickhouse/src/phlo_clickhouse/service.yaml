@@ -68,6 +68,8 @@ env_vars:
     default: ""
     description: ClickHouse default user password
     secret: true
+    # The image writes the default user's password from it at every start.
+    rotate: restart
   CLICKHOUSE_DB:
     default: "default"
     description: Default ClickHouse database

@@ -192,6 +192,8 @@ env_vars:
       HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion
       decorator). Generated per project and never given a default.
     secret: true
+    rotate:
+      refuse: rows hashed with the old key would no longer join to new ones; set a new key with phlo secrets set and re-ingest the tables
   PHLO_SERVICE_SECRET:
     default: ""
     description: Development-only HMAC secret for trusted local service calls

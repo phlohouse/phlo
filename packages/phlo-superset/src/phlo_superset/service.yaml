@@ -54,12 +54,22 @@ env_vars:
   SUPERSET_SECRET_KEY:
     description: Superset secret key for session encryption
     secret: true
+    # Superset encrypts stored connection secrets with it: re-encrypt them first.
+    rotate:
+      apply: phlo_superset.rotation:reencrypt_secrets
+      verify: phlo_superset.rotation:verify_secret_key
+      impact: Signs everyone out of Superset.
   SUPERSET_ADMIN_USER:
     default: admin
     description: Superset admin username
   SUPERSET_ADMIN_PASSWORD:
     description: Superset admin password
     secret: true
+    # Superset keeps the admin password in its database after the first start.
+    rotate:
+      apply: phlo_superset.rotation:reset_admin_password
+      verify: phlo_superset.rotation:verify_admin_password
+      impact: "Sign in to Superset with the new password: phlo secrets get SUPERSET_ADMIN_PASSWORD"
   SUPERSET_ADMIN_EMAIL:
     default: admin@example.com
     description: Superset admin email

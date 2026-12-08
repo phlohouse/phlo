@@ -43,6 +43,8 @@ env_vars:
   HASURA_ADMIN_SECRET:
     description: Hasura admin secret for console access
     secret: true
+    rotate:
+      impact: "Clients that send the admin secret need the new one: phlo secrets get HASURA_ADMIN_SECRET"
 
 hooks:
   post_start:

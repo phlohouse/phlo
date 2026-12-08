@@ -59,6 +59,10 @@ env_vars:
   POSTGRES_PASSWORD:
     description: PostgreSQL password
     secret: true
+    # PostgreSQL keeps the password in its data: change the role, then restart clients.
+    rotate:
+      apply: phlo_postgres.rotation:apply_password
+      verify: phlo_postgres.rotation:verify_password
   POSTGRES_DB:
     default: phlo
     description: PostgreSQL database name

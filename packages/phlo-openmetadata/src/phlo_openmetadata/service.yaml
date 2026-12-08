@@ -76,6 +76,9 @@ env_vars:
     # openmetadata-admin-setup replaces the image's built-in "admin" with it.
     description: OpenMetadata admin password
     secret: true
+    rotate:
+      apply: phlo_openmetadata.rotation:apply_admin_password
+      impact: "Sign in to OpenMetadata with the new password: phlo secrets get OPENMETADATA_PASSWORD"
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).

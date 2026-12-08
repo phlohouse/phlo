@@ -61,7 +61,30 @@ To take access away:
 phlo secrets recipients remove age1...
 ```
 
-The file is re-encrypted under a new key, so the removed key cannot open new versions. It may still hold an older copy, so rotate the credentials it could read: set new values with `phlo secrets set`, then change them in the services too (for example the PostgreSQL role password) before you run `phlo services start`.
+The file is re-encrypted under a new key, so the removed key cannot open new versions. It may still hold an older copy, so rotate the credentials it could read with `phlo secrets rotate` (below).
+
+## Rotate credentials
+
+`phlo secrets rotate` replaces the generated credentials with new ones, in the project's secrets and in the services:
+
+```bash
+phlo secrets rotate --dry-run            # what would change, and what it does to users
+phlo secrets rotate                      # every generated credential
+phlo secrets rotate POSTGRES_PASSWORD    # or only some
+```
+
+Each service says how it takes a new value. Some keep the credential in their own data, so phlo changes it there first: the PostgreSQL role, the Superset and Grafana admin users, Superset's stored connection secrets, OpenMetadata's MySQL accounts and admin user, and the Polaris root principal. Then the running services are recreated with the new values, phlo waits until they are healthy and checks the new credentials work and the old ones do not. Expect a short outage while the services restart. Encrypted secrets are re-encrypted under a new data key.
+
+If any step fails, phlo changes every credential back, puts the old values back in the secrets and restarts the services again. If even that cannot finish, it keeps both values and tells you; fix the cause and run `phlo secrets rotate --rollback`.
+
+Some credentials are not rotated, and the dry run says why:
+
+- A key that data depends on, such as `PHLO_PII_HASH_KEY` (hashed rows would no longer join) and `PHLO_SIGNATURE_HMAC_KEY` (recorded signatures would no longer verify). Change them deliberately with `phlo secrets set`.
+- A credential issued elsewhere: your identity provider's client secret, or a keystore password you supplied. Change it there, then set it with `phlo secrets set`.
+- A credential kept by a service that is not running: start it first.
+- A value set in your shell, which overrides the project's secrets.
+
+Rotating `SUPERSET_SECRET_KEY` or `OAUTH2_PROXY_COOKIE_SECRET` signs people out. Admin passwords change too: read them with `phlo secrets get`.
 
 ## Turn encryption on
 
