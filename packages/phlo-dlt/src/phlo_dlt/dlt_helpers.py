@@ -493,8 +493,21 @@ def extract_to_parquet(
     return stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
 
 
+def _require_arrow_load_columns() -> None:
+    """Make DLT add its load and row identifiers to Arrow and pandas items too.
+
+    DLT adds ``_dlt_load_id`` and ``_dlt_id`` to Python records but, by
+    default, not to Arrow tables or DataFrames, its fast path for large
+    sources. Every table store requires both columns, so without this an
+    Arrow source stages fine and then fails at the merge.
+    """
+    dlt.config["normalize.parquet_normalizer.add_dlt_load_id"] = True
+    dlt.config["normalize.parquet_normalizer.add_dlt_id"] = True
+
+
 def _run_pipeline(pipeline: Any, dlt_source: Any) -> LoadInfo:
     """Run the staging pipeline, clearing a package that a schema contract rejected."""
+    _require_arrow_load_columns()
     try:
         return pipeline.run(dlt_source, loader_file_format="parquet")
     except Exception as exc:

@@ -35,6 +35,7 @@ building on phlo.cli.commands.schema_migrate, with no other module importing it.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,10 @@ def maybe_refresh_contracts(workflows_path: Path, logger: Any) -> None:
         return
 
     selection = get_process_settings().phlo_contract_refresh_selection
+    # Refresh once per materialization command: the step processes the run
+    # spawns rebuild these definitions and would otherwise refresh every
+    # contract again, each before it starts its own step.
+    os.environ["PHLO_AUTO_REFRESH_CONTRACTS"] = "0"
 
     try:
         from phlo.cli.commands.schema_migrate import refresh_contracts_for_selection

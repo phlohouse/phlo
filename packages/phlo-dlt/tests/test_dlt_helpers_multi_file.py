@@ -282,3 +282,33 @@ def test_explicit_load_evidence_preserves_identity_precedence(parameters, source
     )
     assert dlt_execution_identity(load_info, source, parameters, []) == (expected, True)
     assert dlt_observed_metrics(load_info) == {"records_read": 17, "bytes_read": 281}
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        pa.table({"id": [1, 2]}),
+        pd.DataFrame({"id": [1, 2]}),
+        [{"id": 1}, {"id": 2}],
+    ],
+    ids=["arrow", "pandas", "records"],
+)
+def test_every_item_type_stages_the_load_columns_table_stores_require(tmp_path, monkeypatch, item):
+    create_pipeline = dlt.pipeline
+
+    def local_pipeline(**kwargs):
+        kwargs["pipelines_dir"] = str(tmp_path / "pipelines")
+        kwargs["destination"] = dlt.destinations.filesystem(bucket_url=str(tmp_path / "bucket"))
+        return create_pipeline(**kwargs)
+
+    monkeypatch.setattr(dlt, "pipeline", local_pipeline)
+    staged = extract_to_parquet(
+        dlt.resource([item], name="records"),
+        pipeline_name="arrow_items",
+        log=get_logger("test-arrow-load-columns"),
+    )
+
+    rows = pq.read_table(staged.parquet_paths[0]).to_pylist()
+    assert [row["id"] for row in rows] == [1, 2]
+    assert {row["_dlt_load_id"] for row in rows} <= set(staged.load_info.loads_ids)
+    assert len({row["_dlt_id"] for row in rows}) == 2

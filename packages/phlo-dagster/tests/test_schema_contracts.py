@@ -7,6 +7,7 @@ is enabled, and no refresh events are emitted otherwise.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from phlo_dagster.framework import schema_contracts
@@ -44,6 +45,8 @@ def test_maybe_refresh_contracts_runs_when_enabled(monkeypatch) -> None:
     schema_contracts.maybe_refresh_contracts(Path("workflows"), logger)
     assert calls == ["dlt_orders"]
     assert any(name == "schema_contract_refresh_completed" for name, _ in logger.events)
+    # Step processes spawned by this run inherit the environment and skip it.
+    assert os.environ["PHLO_AUTO_REFRESH_CONTRACTS"] == "0"
 
 
 def test_maybe_refresh_contracts_skips_when_disabled(monkeypatch) -> None:

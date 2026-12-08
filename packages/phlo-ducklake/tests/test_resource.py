@@ -92,6 +92,24 @@ def test_merge_replaces_matching_keys_in_one_snapshot(
     assert _rows(store, f"SELECT count(*) FROM lake.raw.events AT (VERSION => {before})") == [(2,)]
 
 
+def test_merge_accepts_dictionary_encoded_strings(store: DuckLakeResource, tmp_path: Path) -> None:
+    # DLT stages its load id dictionary-encoded for Arrow sources.
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    path = tmp_path / "dictionary.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "id": pa.array([1, 2], type=SCHEMA.field("id").type),
+                "name": pa.array(["a", "a"]).dictionary_encode(),
+                "ts": pa.array([NOW, NOW], type=SCHEMA.field("ts").type),
+            }
+        ),
+        path,
+    )
+    store.merge_parquet(table_name="raw.events", data_path=str(path), unique_key="id")
+    assert _rows(store, "SELECT id, name FROM lake.raw.events ORDER BY id") == [(1, "a"), (2, "a")]
+
+
 def test_merge_refuses_duplicate_keys_unless_deduplication_is_asked_for(
     store: DuckLakeResource, tmp_path: Path
 ) -> None:

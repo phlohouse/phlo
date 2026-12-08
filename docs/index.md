@@ -81,6 +81,7 @@ Reference pages describe what exists. They do not teach:
 - [Quality checks](reference/quality-checks.md): every built-in check and its parameters.
 - [Packages](reference/packages.md): what each `phlo-*` package adds and its target status.
 - [Support matrix](reference/support-matrix.md): generated target profiles, current maturity, gates, and blockers.
+- [Scale envelope](reference/scale-envelope.md): the workload and host size tested every night, and the budgets each step must meet.
 - [HTTP API](reference/http-api.md): generated FastAPI endpoint inventory and security boundary.
 - [Auth and access](reference/auth-and-access.md): principals, roles, and route guards.
 - [Backup and restore](reference/backup-and-restore.md): what a lakehouse backup captures, how it is verified, and how restore puts it back.

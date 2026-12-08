@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,12 +47,25 @@ from phlo.schema_migration.planning import (
 console = Console()
 logger = get_logger(__name__)
 
+# Set while one contract refresh runs: capabilities were discovered once at its
+# start, so each table must not rediscover every plugin (and rebuild every dbt
+# model spec) again.
+_CAPABILITIES_DISCOVERED: ContextVar[bool] = ContextVar(
+    "schema_migrate_capabilities_discovered", default=False
+)
+
+
+def _discover(discover: Callable[[], None]) -> None:
+    """Discover capabilities unless the enclosing refresh already did."""
+    if not _CAPABILITIES_DISCOVERED.get():
+        discover()
+
 
 def _resolve_migrator() -> SchemaMigrationSpec:
     """Select a schema migrator while retaining its registered name and provider."""
     from phlo.application.discovery import discover_capabilities
 
-    discover_capabilities()
+    _discover(discover_capabilities)
 
     registry = get_capability_registry()
     migrators = registry.list("schema_migrator")
@@ -98,7 +113,7 @@ def _resolve_migrator() -> SchemaMigrationSpec:
 
 def _resolve_extractor() -> Any:
     """Resolve the installed schema discovery capability."""
-    discover_capabilities()
+    _discover(discover_capabilities)
     resolution = resolve_capability("schema_discovery")
     return resolution.provider if resolution is not None else None
 
@@ -331,21 +346,46 @@ def _is_missing_table_error(exc: BaseException) -> bool:
     )
 
 
+def _selected_asset_keys(selection: str) -> set[str] | None:
+    """Return the asset keys a plain key selection names, or None for an expression.
+
+    ``a,b`` and ``group/name`` name assets; a selection with ``:``, ``*``,
+    ``+`` or spaces (``group:x``, ``a*``) is an expression only Dagster resolves.
+    """
+    parts = [part.strip() for part in selection.split(",")]
+    if not selection or any(not part or any(char in part for char in ":*+ ()") for part in parts):
+        return None
+    return {part.replace("/", ".") for part in parts}
+
+
 def refresh_contracts_for_selection(
     *,
     selection: str | None = None,
     force: bool = True,
 ) -> int:
     """Refresh contracts for a materialization selection. Returns write count."""
+    discover_capabilities()
+    discovered = _CAPABILITIES_DISCOVERED.set(True)
+    try:
+        return _refresh_contracts(selection=selection, force=force)
+    finally:
+        _CAPABILITIES_DISCOVERED.reset(discovered)
+
+
+def _refresh_contracts(*, selection: str | None, force: bool) -> int:
     registry = get_capability_registry()
     selection_value = (selection or "").strip()
     ingestion_assets = [asset for asset in registry.list("asset") if is_ingestion(asset)]
-    # A selection naming an ingestion asset refreshes only that asset's tables;
-    # anything else refreshes every table an ingestion asset declares.
-    selected = [asset for asset in ingestion_assets if asset.key == selection_value]
-    candidate_tables = {
-        table for asset in (selected or ingestion_assets) for table in landed_tables(asset)
-    }
+    # A selection naming assets refreshes only the tables those of them that
+    # are ingestion assets land (none for a transform-only selection); an
+    # expression refreshes every table an ingestion asset declares.
+    keys = _selected_asset_keys(selection_value)
+    selected = (
+        ingestion_assets
+        if keys is None
+        else [asset for asset in ingestion_assets if asset.key in keys]
+    )
+    candidate_tables = {table for asset in selected for table in landed_tables(asset)}
 
     refreshed_count = 0
     for table in sorted(candidate_tables):
@@ -809,7 +849,7 @@ def _find_native_schema(table_name: str, schema_class: str | None) -> Any:
 
 def _resolve_namespace_resolver() -> Any:
     """Resolve the installed namespace resolution capability."""
-    discover_capabilities()
+    _discover(discover_capabilities)
     resolution = resolve_capability("namespace_resolver")
     return resolution.provider if resolution is not None else None
 
