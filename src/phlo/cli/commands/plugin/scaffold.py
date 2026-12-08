@@ -138,7 +138,7 @@ __version__ = version("{plugin_name}")
 
 def _plugin_api_range() -> str:
     """Return the plugin API range a new plugin accepts: this major version onwards."""
-    from phlo.plugins.base import PLUGIN_API_VERSION
+    from phlo.plugins.base.plugin_api import PLUGIN_API_VERSION
 
     major = int(PLUGIN_API_VERSION.split(".", 1)[0])
     return f">={PLUGIN_API_VERSION},<{major + 1}"
