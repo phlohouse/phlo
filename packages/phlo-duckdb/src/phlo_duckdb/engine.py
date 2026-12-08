@@ -17,6 +17,7 @@ import duckdb
 from phlo.capabilities.interfaces import (
     EngineAttachableTableStore,
     EngineAttachment,
+    EngineSecret,
     QueryPreviewResult,
     QueryRows,
 )
@@ -56,6 +57,25 @@ def attach_sql(attachment: EngineAttachment) -> str:
     )
 
 
+def _secret_value_sql(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    return quote_literal(str(value))
+
+
+def secret_sql(name: str, secret: EngineSecret) -> str:
+    """Return the statement that registers ``secret`` for this connection only."""
+    parts = [f"TYPE {secret.kind}"]
+    parts.extend(
+        f"{key.upper()} {_secret_value_sql(value)}"
+        for key, value in secret.options.items()
+        if value is not None
+    )
+    return f"CREATE OR REPLACE TEMPORARY SECRET {quote_identifier(name)} ({', '.join(parts)})"
+
+
 def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAttachment:
     """Return how DuckDB attaches the selected table store, or raise PhloConfigError."""
     from phlo.capabilities import resolve_capability
@@ -78,6 +98,16 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
         if isinstance(provider, EngineAttachableTableStore)
         else None
     )
+    if attachment is None and not read_only and isinstance(provider, EngineAttachableTableStore):
+        if provider.engine_attachment(ENGINE_NAME, read_only=True) is not None:
+            raise PhloConfigError(
+                message=(f"DuckDB reads the {resolution.name!r} table store but cannot write it"),
+                suggestions=[
+                    "Query it from notebooks, the Query page or previews with DuckDB",
+                    "Build pipelines and dbt models with a query engine that writes it "
+                    "(for example trino)",
+                ],
+            )
     if attachment is None:
         raise PhloConfigError(
             message=f"The {resolution.name!r} table store cannot be attached to DuckDB",
@@ -98,6 +128,33 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> 
             conn.load_extension(name)
 
 
+def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    """Make the attached catalog the default, so ``raw.events`` needs no catalog name.
+
+    A catalog without a ``main`` schema (an Iceberg REST catalog, say) is selected
+    through the attachment's ``schema``, or any schema it has; one with no schemas
+    yet is left unselected, and its tables are named in full.
+    """
+    alias = quote_identifier(attachment.alias)
+    if attachment.schema is None:
+        try:
+            conn.execute(f"USE {alias}")
+            return
+        except duckdb.CatalogException:
+            pass
+    schemas = [
+        row[0]
+        for row in conn.execute(
+            "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ? ORDER BY schema_name",
+            [attachment.alias],
+        ).fetchall()
+    ]
+    preferred = [name for name in (attachment.schema, "main") if name in schemas]
+    chosen = (preferred or schemas or [None])[0]
+    if chosen is not None:
+        conn.execute(f"USE {alias}.{quote_identifier(chosen)}")
+
+
 def open_connection(
     attachment: EngineAttachment, *, extension_directory: str | None = None
 ) -> duckdb.DuckDBPyConnection:
@@ -114,8 +171,10 @@ def open_connection(
     conn = duckdb.connect(config=config)
     try:
         load_extensions(conn, attachment.extensions)
+        for index, secret in enumerate(attachment.secrets):
+            conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
         conn.execute(attach_sql(attachment))
-        conn.execute(f"USE {quote_identifier(attachment.alias)}")
+        use_attachment(conn, attachment)
     except Exception:
         conn.close()
         raise
@@ -226,6 +285,16 @@ class DuckDBEngine:
             "schema": schema,
             "threads": threads or settings.duckdb_dbt_threads,
             "extensions": list(attachment.extensions),
+            **(
+                {
+                    "secrets": [
+                        {"type": secret.kind, **dict(secret.options)}
+                        for secret in attachment.secrets
+                    ]
+                }
+                if attachment.secrets
+                else {}
+            ),
             "settings": {
                 "extension_directory": settings.extension_directory(),
                 "TimeZone": "UTC",

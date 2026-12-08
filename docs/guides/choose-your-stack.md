@@ -54,6 +54,17 @@ export PHLO_DEFAULT_CAPABILITIES='{"table_store":"iceberg","catalog":"nessie","q
 
 The value is a JSON mapping from capability type to provider name. Asset-level `capabilities={...}` overrides can narrow the choice for one ingestion asset.
 
+### Query Iceberg tables with DuckDB as well
+
+A stack can run more than one query engine over the same tables. Add DuckDB to the default stack and it reads the Iceberg tables in-process, through the same REST catalog and object store that PyIceberg uses, with no extra settings:
+
+```bash
+uv add phlo-duckdb
+phlo duckdb query "SELECT count(*) FROM iceberg.raw.events"
+```
+
+DuckDB names the catalog `iceberg`, as Trino does, so a fully qualified name reads the same table on both engines, and `raw.events` resolves too. It reads the catalog's default branch and only reads: pipelines and dbt keep writing with Trino and PyIceberg, so `query_engine` stays `trino`. Notebook SQL and previews that run on DuckDB apply `access_policies` to everyone, as on the DuckLake stack.
+
 ## 5. Regenerate infrastructure
 
 Declare service overrides in `phlo.yaml`, then regenerate `.phlo/`:

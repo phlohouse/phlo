@@ -130,19 +130,40 @@ class ColumnBoundTableStore(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class EngineSecret:
+    """A credential an embedded engine registers for its session before attaching.
+
+    ``kind`` names the engine's credential type (for DuckDB, a secret ``TYPE``
+    such as ``s3``) and ``options`` its parameters. Secrets live only as long as
+    the engine's connection; nothing is written to disk.
+    """
+
+    kind: str
+    options: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class EngineAttachment:
     """How an embedded query engine opens a table store's tables in its own process.
 
     ``path`` is what the engine attaches (for DuckDB, an ``ATTACH`` target such as
     ``ducklake:sqlite:/lake/catalog.sqlite``), ``alias`` the catalog name the tables
-    then live under, ``options`` the attach options, and ``extensions`` the engine
-    extensions to load first.
+    then live under, ``options`` the attach options, ``extensions`` the engine
+    extensions to load first, and ``secrets`` the credentials the engine needs to
+    reach the store's catalog and files (for example object storage).
+    ``schema`` is the schema unqualified names resolve in, for a catalog that
+    has no default schema of its own. ``locations`` are the remote URL prefixes
+    the engine reads while querying (the catalog's endpoint, the table files),
+    so a connection locked away from every other file or URL can still reach them.
     """
 
     alias: str
     path: str
     options: Mapping[str, Any] = field(default_factory=dict)
     extensions: tuple[str, ...] = ()
+    secrets: tuple[EngineSecret, ...] = ()
+    schema: str | None = None
+    locations: tuple[str, ...] = ()
 
 
 @runtime_checkable

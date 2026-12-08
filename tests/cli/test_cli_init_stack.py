@@ -9,7 +9,11 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from phlo.cli.commands.services.utils import DEFAULT_API_EXTRAS, api_provider_extras
+from phlo.cli.commands.services.utils import (
+    DEFAULT_API_EXTRAS,
+    api_provider_extras,
+    installed_query_engines,
+)
 from phlo.cli.main import cli
 
 
@@ -66,3 +70,16 @@ def test_api_provider_extras(config: dict | None, expected: str | None) -> None:
         assert extras.split(",")[:2] == ["dagster", "dlt"]
         assert "clickhouse" in extras.split(",")
         assert "trino" not in extras.split(",")
+
+
+def test_api_provider_extras_add_installed_query_engines() -> None:
+    config = {"capabilities": {"defaults": {"table_store": "iceberg", "query_engine": "trino"}}}
+    extras = api_provider_extras(config, ("duckdb", "trino", "unknown")).split(",")
+    assert extras[-1] == "duckdb"
+    assert extras.count("trino") == 1
+    assert "unknown" not in extras
+
+
+def test_installed_query_engines_asks_each_plugin() -> None:
+    # The development environment installs these engine plugins.
+    assert {"duckdb", "trino"} <= set(installed_query_engines())
