@@ -81,9 +81,44 @@ jobs:
       # upgraded stack, as Release does.
       upgrade_scope: ${{ github.event_name == 'pull_request' && 'upgrade' || 'full' }}
 
+  # Sign and verify the rehearsal set with the same commands and tool versions
+  # Release uses, so keyless signing and PEP 740 attestations are proven before
+  # release day. Signatures name release-rehearsal.yml, which release
+  # verification never accepts; nothing is uploaded to PyPI or tagged.
+  signing:
+    name: rehearsal / sign and verify
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+      - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22
+        with:
+          cosign-release: v3.0.5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: release-set-${{ needs.build.outputs.sha }}
+          path: candidate
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Sign and verify every distribution and image as the rehearsal
+        run: python3 scripts/release_publish.py rehearse-signing --candidate candidate
+
   report:
     name: rehearsal / report red schedule
-    needs: [select, build]
+    needs: [select, build, signing]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
