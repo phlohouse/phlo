@@ -29,6 +29,14 @@ on:
           proves the rest). Nightly and Release run "full".
         type: string
         default: full
+      qualification:
+        description: >-
+          "auto" runs what the candidate's support manifest requires (an alpha
+          candidate skips the production readiness preflight). "production" runs
+          every demonstration, so the evidence can move the manifest's release
+          gates. Nightly and manual rehearsals run "production".
+        type: string
+        default: auto
     outputs:
       sha:
         description: The commit that was built.
@@ -61,12 +69,14 @@ jobs:
           REHEARSAL: ${{ inputs.rehearsal }}
           HOSTS: ${{ inputs.hosts }}
           UPGRADE_SCOPE: ${{ inputs.upgrade_scope }}
+          QUALIFICATION: ${{ inputs.qualification }}
         run: |
           set -euo pipefail
           # Release always proves both hosts and the full upgrade journey; a
           # rehearsal may drop arm64 and shorten the upgrade journey only.
           jq -e 'type == "array" and index("amd64") != null and all(.[]; . == "amd64" or . == "arm64") and length == (unique | length)' <<< "$HOSTS"
           case "$UPGRADE_SCOPE" in full|upgrade) ;; *) echo "unknown upgrade scope"; exit 1 ;; esac
+          case "$QUALIFICATION" in auto|production) ;; *) echo "unknown qualification"; exit 1 ;; esac
           if [ "$REHEARSAL" != true ]; then
             jq -e 'sort == ["amd64","arm64"]' <<< "$HOSTS"
             test "$UPGRADE_SCOPE" = full
@@ -246,12 +256,14 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           UPGRADE_SCOPE: ${{ inputs.upgrade_scope }}
+          QUALIFICATION: ${{ inputs.qualification }}
         run: >-
           python3 scripts/release_golden_path.py
           --candidate-bom candidate/bom.json
           --previous-candidate-bom previous/bom.json
           --part "$PART"
           --upgrade-scope "$UPGRADE_SCOPE"
+          --qualification "$QUALIFICATION"
           --evidence-output "$RUNNER_TEMP/evidence-$PART.json"
       - name: Mark a part that produced no evidence as failed
         # Part artifacts are named per run, not per attempt, so re-running only

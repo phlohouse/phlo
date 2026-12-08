@@ -360,7 +360,7 @@ reported as `off` (with a `WARNING:` where it matters) and does not fail the gat
 
 | Hardening | On when | Checked once on |
 | --- | --- | --- |
-| Sign-in | a selected service serves the Phlo API (it declares `PHLO_AUTHORIZATION_MODE`) and the project has not chosen `--no-auth`, `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`; production resolves an unset mode to `required` | a complete OIDC provider (issuer, audience, JWKS URL), a registered authorization backend and a loadable RBAC policy; `--live` fetches the provider's keys |
+| Sign-in | a selected service serves the Phlo API (it declares `PHLO_AUTHORIZATION_MODE`) and the project has not chosen `--no-auth`, `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`; production resolves an unset mode to `required` | a verified provider, either a complete OIDC provider (issuer, audience, JWKS URL) or service tokens for machine clients (`PHLO_AUTHENTICATION_PROVIDER=service_token` with `PHLO_AUTH_SERVICE_TOKENS` mapping each token to a subject), plus a registered authorization backend and a loadable RBAC policy; `--live` fetches an OIDC provider's keys |
 | TLS | `tls: {enabled: true}` in phlo.yaml (`--tls`) or `PHLO_TLS_ENABLED` | the stack CA and every selected service's certificate are present, issued by that CA and unexpired |
 | Signed audit | `PHLO_AUDIT_HMAC_KEY` is set or regulated mode is on | both `PHLO_AUDIT_HMAC_KEY` and `PHLO_SIGNATURE_HMAC_KEY` |
 | Managed backend grants | `.phlo/authorization/roles.yaml` exists | every selected backend that registers a readiness adapter; `--live` compares its grants with the policy (a backend phlo never synced to is reported, not failed) |
@@ -368,7 +368,10 @@ reported as `off` (with a `WARNING:` where it matters) and does not fail the gat
 
 A fresh `phlo services init --production` stack with nothing turned on passes.
 Generated credentials, secret-file modes and internal-only backend ports are always
-checked, because phlo produces them itself.
+checked, because phlo produces them itself. A protected backend (Postgres, MinIO,
+Nessie, Trino) that publishes a host port fails the gate, unless every port it
+publishes is bound to loopback (`127.0.0.1` or `::1`): that passes with a warning,
+because only processes on the host can reach it.
 
 `phlo services preflight --production --live` is the runtime attestation: run it
 against the running stack, from a host that can reach the identity provider and

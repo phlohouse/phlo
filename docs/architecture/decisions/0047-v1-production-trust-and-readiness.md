@@ -481,8 +481,13 @@ report, could not pass either.
      every request until a provider exists: the report says so and fails. When
      on, `http.authorization_required`, `authn.provider`,
      `oidc.issuer_audience_jwks`, `authz.backend` and
-     `policy.compiled_verification` require a complete OIDC provider, a
-     registered authorization backend and a loadable RBAC policy. Without such a
+     `policy.compiled_verification` require a verified provider, a registered
+     authorization backend and a loadable RBAC policy. A verified provider is a
+     complete OIDC provider, or service tokens for machine clients
+     (`PHLO_AUTHENTICATION_PROVIDER=service_token`, with `PHLO_AUTH_SERVICE_TOKENS`
+     a JSON object whose every entry names a subject), the provider regulated
+     startup already accepts; with service tokens the OIDC check is
+     `not_enabled`. Without such a
      service they are `not_applicable`. A half-configured provider or a named but
      unregistered authorization backend fails whatever the choice.
    - TLS (`tls.external_endpoint`): on with `tls: {enabled: true}` or
@@ -501,7 +506,9 @@ report, could not pass either.
      and non-default.
    Generated credentials, secret-file modes, internal-only protected ports, the
    production environment and a non-development Compose file are always
-   checked, because phlo produces them.
+   checked, because phlo produces them. A protected backend whose every
+   published port is bound to loopback passes with a warning: only processes
+   on the host reach it. Any other published port fails.
 3. **Stage B is `phlo services preflight --production --live`.** It emits the
    same report with `stage: runtime_attestation` and adds observations for what
    is on: it fetches the identity provider's JWKS and requires at least one key,
@@ -523,7 +530,12 @@ static preflight, with every option it left off listed. `--allow-unready-product
 stays for a stack whose enabled hardening is broken. The release gates are
 unchanged: they pass when a release candidate passes the release golden path in
 production qualification scope (ADR 0053, ADR 0068), whose
-`production_preflight` step is this report.
+`production_preflight` step is this report, run live against the candidate's
+stack. An alpha manifest requires only artifact scope, which skips that step,
+so `scripts/release_golden_path.py --qualification production` runs every
+demonstration anyway. The nightly and manual release rehearsals use it (PR
+rehearsals keep the manifest's scope), and evidence validation accepts
+production-scope evidence for an artifact-scope candidate, never the reverse.
 
 ## Related
 
