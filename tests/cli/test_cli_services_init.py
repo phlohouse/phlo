@@ -1883,7 +1883,7 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
         ),
         ("service.read", ResourceRef(resource_type="service", resource_id="env=other"), False),
         ("service.manage", ResourceRef(resource_type="service", resource_id="env=sandbox"), False),
-        # The /api/v1 routes that replaced the unversioned families (ADR 0096).
+        # The /api/v1 routes that replaced the unversioned families (ADR 0100).
         ("service.read", ResourceRef(resource_type="service", resource_id="project"), True),
         ("service.read", ResourceRef(resource_type="service", resource_id="name=trino"), True),
         ("audit.read", ResourceRef(resource_type="audit", resource_id="run_id=r1"), True),

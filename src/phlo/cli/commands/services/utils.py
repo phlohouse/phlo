@@ -1165,7 +1165,7 @@ _OPERATE_ACTIONS = (
 
 
 # Platform-wide reads behind the /api/v1 routes that replaced the unversioned
-# families (ADR 0096). Those families never applied RBAC in local development,
+# families (ADR 0100). Those families never applied RBAC in local development,
 # while every /api/v1 route does, so the development identity keeps them here.
 # Each read names the resource ids it covers: the project itself (the API's
 # resource id when a route names no resource) and the route's own selectors,

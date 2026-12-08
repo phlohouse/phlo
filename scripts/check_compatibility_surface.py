@@ -4,7 +4,7 @@ Compares the generated compatibility surface
 (``docs/reference/generated/compatibility-surface.json``) with the same file
 at the last release tag, and checks every removal or incompatible change
 against ``registry/compatibility/register.json``. Additions are always
-allowed. The rules are the stability policy's (ADR 0096):
+allowed. The rules are the stability policy's (ADR 0100):
 
 - A removed or incompatibly changed command, option, route, public name,
   entry point, hook event type or schema version needs a register entry.

@@ -810,7 +810,7 @@ def get_contract(table_name: str) -> dict[str, Any]:
     return contract
 
 
-# Every unversioned route family is also served under /api/v1 (ADR 0096); the
+# Every unversioned route family is also served under /api/v1 (ADR 0100); the
 # unversioned paths stay until their removal release with deprecation headers.
 install_v1_aliases(app)
 install_deprecation_headers(app)

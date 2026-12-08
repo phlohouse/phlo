@@ -3,7 +3,7 @@
 - phlo: `phlo.deprecation` helpers name the removal release and replacement, and count each use
 - phlo: `phlo upgrade plan --allow-untested-path` accepts an upgrade of more than two release lines
 - phlo-api: every unversioned route family is also served under `/api/v1` (`/api/v1/config`, `/api/v1/plugins`, `/api/v1/logs`, `/api/v1/service-definitions` and the rest)
-- docs: stability and upgrade policy (ADR 0096)
+- docs: stability and upgrade policy (ADR 0100)
 
 ### Changed
 - phlo: `phlo upgrade plan` blocks an upgrade more than two release lines ahead and names the release to step through

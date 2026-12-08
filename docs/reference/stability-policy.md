@@ -1,6 +1,6 @@
 # Stability and upgrade policy
 
-This page says what Phlo keeps stable between releases, how a name is retired, and which releases you can upgrade from in one step. It applies to the Python API, the `phlo` CLI, `phlo.yaml`, the HTTP API and the plugin API. The decisions are in [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) (what 1.0 covers) and [ADR 0096](../architecture/decisions/0096-stability-deprecation-and-upgrade-paths.md) (how it is enforced).
+This page says what Phlo keeps stable between releases, how a name is retired, and which releases you can upgrade from in one step. It applies to the Python API, the `phlo` CLI, `phlo.yaml`, the HTTP API and the plugin API. The decisions are in [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) (what 1.0 covers) and [ADR 0100](../architecture/decisions/0100-stability-deprecation-and-upgrade-paths.md) (how it is enforced).
 
 ## What is covered
 

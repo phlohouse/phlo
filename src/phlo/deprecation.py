@@ -3,7 +3,7 @@
 Every deprecation names the release that removes the name and its replacement
 (ADR 0065), counts each use through canonical telemetry so a removal can cite
 usage evidence, and is recorded in ``registry/compatibility/register.json``
-under the stability policy (ADR 0096). A test cross-checks every call site of
+under the stability policy (ADR 0100). A test cross-checks every call site of
 these helpers against that register, so a deprecation cannot ship without an
 entry.
 

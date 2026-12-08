@@ -1,4 +1,4 @@
-# ADR 0096: Stability, deprecation and upgrade paths are checked, not promised
+# ADR 0100: Stability, deprecation and upgrade paths are checked, not promised
 
 ## Status
 

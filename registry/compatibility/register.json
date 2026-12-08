@@ -71,7 +71,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/authoring",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -80,7 +80,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/backends",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -89,7 +89,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/config",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -98,7 +98,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/continuity",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -107,7 +107,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/contracts",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -116,7 +116,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/logs",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -125,7 +125,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/maintenance",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -134,7 +134,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/observability",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -143,7 +143,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/plugins",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -152,7 +152,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/plugin-registry",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     },
     {
       "surface": "http",
@@ -161,7 +161,7 @@
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "/api/v1/service-definitions",
-      "decision": "ADR 0096: every capability lives under /api/v1."
+      "decision": "ADR 0100: every capability lives under /api/v1."
     }
   ]
 }
