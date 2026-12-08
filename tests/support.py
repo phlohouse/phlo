@@ -107,7 +107,11 @@ class DummySourcePlugin(SourceConnectorPlugin):
 
     def __init__(self, name: str = "dummy_source", description: str = "", author: str = "") -> None:
         self._metadata = PluginMetadata(
-            name=name, version="1.0.0", description=description, author=author
+            name=name,
+            version="1.0.0",
+            plugin_api=">=1.0,<2",
+            description=description,
+            author=author,
         )
 
     @property
@@ -125,7 +129,11 @@ class DummyQualityPlugin(QualityCheckPlugin):
         self, name: str = "dummy_quality", description: str = "", author: str = ""
     ) -> None:
         self._metadata = PluginMetadata(
-            name=name, version="1.0.0", description=description, author=author
+            name=name,
+            version="1.0.0",
+            plugin_api=">=1.0,<2",
+            description=description,
+            author=author,
         )
 
     @property
@@ -147,7 +155,11 @@ class DummyServicePlugin(ServicePlugin):
         service_definition: dict[str, Any] | None = None,
     ) -> None:
         self._metadata = PluginMetadata(
-            name=name, version="1.0.0", description=description, author=author
+            name=name,
+            version="1.0.0",
+            plugin_api=">=1.0,<2",
+            description=description,
+            author=author,
         )
         self._service_definition = service_definition or {
             "category": "core",

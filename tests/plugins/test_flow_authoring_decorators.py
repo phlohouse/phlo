@@ -40,7 +40,9 @@ def sql_provider(monkeypatch: pytest.MonkeyPatch) -> PluginRegistry:
     class TransformProvider(TransformationProviderPlugin):
         @property
         def metadata(self):
-            return PluginMetadata(name="transform", version="0.1.0", description="SQL")
+            return PluginMetadata(
+                name="transform", version="0.1.0", plugin_api=">=1.0,<2", description="SQL"
+            )
 
         def get_asset_retriever(self):
             return get_transform_assets
@@ -48,7 +50,9 @@ def sql_provider(monkeypatch: pytest.MonkeyPatch) -> PluginRegistry:
     class TransformAssetProvider(AssetProviderPlugin):
         @property
         def metadata(self):
-            return PluginMetadata(name="transform", version="0.1.0", description="SQL")
+            return PluginMetadata(
+                name="transform", version="0.1.0", plugin_api=">=1.0,<2", description="SQL"
+            )
 
         def get_assets(self):
             return get_transform_assets()
@@ -449,7 +453,7 @@ def test_sql_declarations_do_not_replace_existing_providers(
     class OtherProvider(AssetProviderPlugin):
         @property
         def metadata(self):
-            return PluginMetadata(name="other", version="0.1.0")
+            return PluginMetadata(name="other", version="0.1.0", plugin_api=">=1.0,<2")
 
         def initialize(self, config):
             events.append("initialize")

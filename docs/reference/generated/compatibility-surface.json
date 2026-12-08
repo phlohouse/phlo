@@ -2499,7 +2499,7 @@
           "is_flag": false,
           "kind": "option",
           "multiple": false,
-          "name": "physical_schema",
+          "name": "iceberg_schema",
           "nargs": 1,
           "options": [
             "--iceberg-schema"
@@ -8634,6 +8634,7 @@
     "phlo-postgres",
     "phlo-trino"
   ],
+  "plugin_api": "1.0",
   "profile": "blessed_core",
   "python_api": [
     "AggregateConsistencyCheck",

@@ -16,6 +16,7 @@ def _metadata() -> PluginMetadata:
     return PluginMetadata(
         name="transform",
         version=__version__,
+        plugin_api=">=1.0,<2",
         description="SQL transforms from phlo.transform.sql and Phlo Transform workspaces",
         homepage="https://github.com/phlohouse/phlo-transform",
     )

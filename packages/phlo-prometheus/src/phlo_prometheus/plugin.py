@@ -15,6 +15,7 @@ PrometheusServicePlugin = service_plugin_class(
     "PrometheusServicePlugin",
     name="prometheus",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Metrics collection and monitoring",
     author="Phlo Team",
     tags=["observability", "metrics"],

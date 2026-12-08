@@ -14,6 +14,7 @@ from __future__ import annotations
 from phlo.config.settings import get_settings
 from phlo.logging_context import get_logger, suppress_log_routing
 from phlo.plugins.base.plugin import Plugin
+from phlo.plugins.base.plugin_api import plugin_api_mismatch
 from phlo.plugins.discovery._entry_points import entry_points_for_group
 from phlo.plugins.discovery._plugin_constants import ENTRY_POINT_GROUPS, PLUGIN_EXPECTED_TYPES
 from phlo.plugins.discovery._plugin_lifecycle import register_plugin_with_lifecycle
@@ -218,6 +219,36 @@ def _load_plugins(
                                 entry_point=entry_point.value,
                                 plugin_type=current_type,
                                 reason="incorrect_type",
+                            )
+                        continue
+
+                    mismatch = plugin_api_mismatch(entry_point.name, plugin.metadata.plugin_api)
+                    if mismatch is not None:
+                        # Fail closed: a plugin built for another plugin API is never loaded.
+                        logger.error(
+                            "plugin_api_mismatch",
+                            plugin_name=entry_point.name,
+                            entry_point=entry_point.value,
+                            plugin_type=current_type,
+                            reason=mismatch.reason,
+                            declared=plugin.metadata.plugin_api,
+                        )
+                        if failure_sink is not None:
+                            failure_sink.append(
+                                {
+                                    "plugin_name": entry_point.name,
+                                    "entry_point": entry_point.value,
+                                    "plugin_type": current_type,
+                                    "error": mismatch.message,
+                                    "error_type": mismatch.reason,
+                                }
+                            )
+                        if strict:
+                            raise PluginDiscoveryError(
+                                plugin_name=entry_point.name,
+                                entry_point=entry_point.value,
+                                plugin_type=current_type,
+                                reason=mismatch.reason,
                             )
                         continue
 

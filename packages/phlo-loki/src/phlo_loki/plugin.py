@@ -15,6 +15,7 @@ LokiServicePlugin = service_plugin_class(
     "LokiServicePlugin",
     name="loki",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Log aggregation and querying",
     author="Phlo Team",
     tags=["observability", "logs"],

@@ -718,6 +718,7 @@ def compatibility_surface(
     prepare_imports(root)
     import phlo
     from phlo.hooks import events
+    from phlo.plugins.base import PLUGIN_API_VERSION
     from phlo.plugins.discovery import PLUGIN_FAMILIES
 
     manifest = json.loads((root / "registry/support/v1.json").read_text(encoding="utf-8"))
@@ -784,6 +785,7 @@ def compatibility_surface(
             "types": event_types,
         },
         "schemas": {name: schemas[name]["version"] for name in ("configuration", "database")},
+        "plugin_api": PLUGIN_API_VERSION,
     }
 
 

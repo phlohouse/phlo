@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "surface": "http",
+      "subject": "/api/observatory",
+      "change": "deprecated",
+      "deprecated_in": "0.19.0",
+      "removed_in": "0.20.0",
+      "replacement": "/api/v1 (see the legacy route replacements table in the HTTP API reference)",
+      "decision": "ADR 0053 decision 3"
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations backup",
+      "change": "removed",
+      "removed_in": "0.20.0",
+      "replacement": "phlo backup",
+      "decision": "ADR 0069 decision 6: the fixture continuity commands were retired without a deprecation release, before this policy.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations restore",
+      "change": "removed",
+      "removed_in": "0.20.0",
+      "replacement": "phlo restore",
+      "decision": "ADR 0069 decision 6: the fixture continuity commands were retired without a deprecation release, before this policy.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations upgrade",
+      "change": "removed",
+      "removed_in": "0.20.0",
+      "replacement": "phlo upgrade",
+      "decision": "ADR 0070: the fixture upgrade command was retired without a deprecation release, before this policy.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo services init --observatory-dev",
+      "change": "changed",
+      "replacement": "Pass --no-observatory-dev to keep the old default.",
+      "decision": "Plug-and-play audit (#1307): a local development stack sets up Observatory sign-in automatically.",
+      "changed_in": "0.20.0",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo services upgrade --observatory-dev",
+      "change": "changed",
+      "replacement": "Pass --no-observatory-dev to keep the old default.",
+      "decision": "Plug-and-play audit (#1307): a local development stack sets up Observatory sign-in automatically.",
+      "changed_in": "0.20.0",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dbt publishing scaffold --iceberg-schema",
+      "change": "deprecated",
+      "deprecated_in": "0.20.0",
+      "removed_in": "0.21.0",
+      "replacement": "--physical-schema",
+      "decision": "Capability-based naming (ADR 0082): the schema option is not Iceberg specific."
+    }
+  ]
+}

@@ -17,6 +17,7 @@ KafkaServicePlugin = service_plugin_class(
     "KafkaServicePlugin",
     name="kafka",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="KRaft-mode Kafka broker for streaming ingestion into Iceberg",
     author="Phlo Team",
     tags=["ingestion", "kafka", "streaming"],
@@ -32,6 +33,7 @@ class KafkaAssetProvider(AssetProviderPlugin):
         return PluginMetadata(
             name="kafka",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Kafka consumer assets for Phlo",
         )
 
@@ -61,6 +63,7 @@ class KafkaIngestionProvider(IngestionProviderPlugin):
         return PluginMetadata(
             name="kafka",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Kafka streaming ingestion provider",
         )
 

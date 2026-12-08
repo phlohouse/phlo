@@ -3301,7 +3301,7 @@
           "is_flag": false,
           "kind": "option",
           "multiple": false,
-          "name": "physical_schema",
+          "name": "iceberg_schema",
           "nargs": 1,
           "options": [
             "--iceberg-schema"

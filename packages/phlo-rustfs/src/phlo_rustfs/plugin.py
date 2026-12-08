@@ -31,6 +31,7 @@ RustfsServicePlugin = service_plugin_class(
     "RustfsServicePlugin",
     name="rustfs",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="S3-compatible object storage for data lake (RustFS)",
     author="Phlo Team",
     tags=["core", "storage", "s3"],
@@ -41,6 +42,7 @@ RustfsSetupServicePlugin = service_plugin_class(
     "RustfsSetupServicePlugin",
     name="rustfs-setup",
     version="0.1.0",
+    plugin_api=">=1.0,<2",
     description="Initialize RustFS buckets for data lake",
     author="Phlo Team",
     tags=["core", "storage", "bootstrap"],
@@ -100,6 +102,7 @@ class RustfsResourceProvider(ResourceProviderPlugin):
         return PluginMetadata(
             name="rustfs",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="RustFS object-store capability for Phlo",
             tags=["core", "storage", "s3"],
         )
