@@ -99,11 +99,29 @@ def test_development_images_cannot_rebuild_release_images() -> None:
 def test_rehearsal_builds_and_smokes_without_any_publication_authority() -> None:
     rehearsal = workflow("release-rehearsal.yml")
     jobs = rehearsal["jobs"]
-    for job in jobs.values():
+    for name, job in jobs.items():
         permissions = job.get("permissions", {})
-        assert "id-token" not in permissions
+        # Only the signing rehearsal holds an OIDC token, and no PyPI environment.
+        assert ("id-token" in permissions) is (name == "signing")
         assert permissions.get("contents", "read") == "read"
         assert "environment" not in job
+    signing = jobs["signing"]
+    assert signing["permissions"] == {
+        "contents": "read",
+        "id-token": "write",
+        "packages": "write",
+    }
+    assert signing["steps"][-1]["run"] == (
+        "python3 scripts/release_publish.py rehearse-signing --candidate candidate"
+    )
+    release_tools = {
+        step["uses"]: step.get("with")
+        for step in workflow("release-promotion.yml")["jobs"]["publish"]["steps"]
+        if "uses" in step
+    }
+    for step in signing["steps"]:
+        if step.get("uses", "").startswith(("sigstore/", "astral-sh/")):
+            assert release_tools[step["uses"]] == step["with"], step["uses"]
     assert rehearsal["permissions"] == {"contents": "read"}
     assert jobs["build"]["uses"] == "./.github/workflows/release-build.yml"
     assert jobs["build"]["with"] == {

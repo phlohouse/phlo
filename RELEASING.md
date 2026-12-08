@@ -9,7 +9,18 @@ release publishes exactly the bytes its own smoke tested.
 **Merge the ReleaseX release PR. Nothing else is required.**
 
 Before merging, check that the PR's **Release Rehearsal** is green. It runs the
-same build and artifact golden path as the release, on the release PR itself.
+same build and artifact golden path as the release, on the release PR itself,
+then signs and verifies every distribution (PEP 740) and image (keyless cosign)
+with the release's commands, under the `release-rehearsal.yml` identity.
+Nothing is uploaded or tagged, and release verification never accepts that
+identity.
+
+To see exactly what a release would publish, without publishing, download the
+rehearsal's `release-set-<sha>` artifact and run
+`python3 scripts/release_publish.py publish --candidate <dir> --dry-run`. It
+reads the tag, PyPI, the registry and GitHub releases, prints every command a
+release would run, and names any project that is new to PyPI and so needs a
+pending trusted publisher first.
 
 Merging the PR from `relx/release/monorepo/main-release-set` into `main` starts
 **Release** (`release-promotion.yml`). It runs on every push to `main` and

@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
@@ -96,6 +98,22 @@ def pypi_files(project: str, version: str) -> dict[str, tuple[str, str]]:
     return bom_module._pypi_release_files(project, version, allow_missing=True)
 
 
+def pypi_project_exists(project: str) -> bool:
+    """True when PyPI has the project at all, whatever its versions."""
+    request = urllib.request.Request(  # noqa: S310
+        f"https://pypi.org/pypi/{project}/json", method="HEAD"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30):  # noqa: S310
+            return True
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return False
+        raise PublishError(f"could not query PyPI for {project}: HTTP {exc.code}") from exc
+    except urllib.error.URLError as exc:
+        raise PublishError(f"could not query PyPI for {project}: {exc.reason}") from exc
+
+
 def is_release_merge(sha: str) -> bool:
     """True only for the exact merge commit of the ReleaseX release PR into main."""
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -106,10 +124,15 @@ def is_release_merge(sha: str) -> bool:
 class Release:
     """One pinned release set: the BOM and the staged distribution files."""
 
-    def __init__(self, candidate: Path) -> None:
+    def __init__(self, candidate: Path, *, rehearsal: bool | None = False) -> None:
+        """Load a release BOM; ``rehearsal=True`` needs a rehearsal BOM, ``None`` takes either."""
         provenance = json.loads((candidate / "provenance.json").read_text(encoding="utf-8"))
-        if provenance.get("rehearsal", False) is not False:
-            raise PublishError("refusing to publish a rehearsal BOM")
+        if rehearsal is not None and provenance.get("rehearsal", False) is not rehearsal:
+            raise PublishError(
+                "signing rehearsal needs a rehearsal BOM"
+                if rehearsal
+                else "refusing to publish a rehearsal BOM"
+            )
         self.bom = bom_module.load_bom(candidate / "bom.json")
         self.bom_path = candidate / "bom.json"
         self.upload_dir = candidate.parent / "pypi-upload"
@@ -208,6 +231,24 @@ def stage_uploads(release: Release, paths: list[Path]) -> list[Path]:
     return staged
 
 
+def new_pypi_projects(release: Release, files: PypiFiles) -> list[str]:
+    """Return release-set projects PyPI has never seen, so no publisher can be registered yet."""
+    return sorted(
+        {
+            str(artifact["name"])
+            for artifact in release.distributions
+            if not pypi_project_exists(str(artifact["name"]))
+        }
+    )
+
+
+def sign_distributions(runner: Runner, uploads: list[Path], identity: str) -> None:
+    """Write a PEP 740 attestation beside each upload, then check it names ``identity``."""
+    paths = list(map(str, uploads))
+    runner([*PYPI_ATTESTATIONS, "sign", *paths])
+    runner([*PYPI_ATTESTATIONS, "verify", "attestation", "--identity", identity, *paths])
+
+
 def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
     """Upload only the files PyPI lacks, attested and through trusted publishing, then verify."""
     if any(os.environ.get(name) for name in TOKEN_VARIABLES):
@@ -217,11 +258,15 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
         # Without it, signing would fall back to an interactive browser sign-in.
         raise PublishError("PyPI publication needs the workflow's OIDC token (id-token: write)")
     if missing:
-        uploads = list(map(str, stage_uploads(release, missing)))
-        runner([*PYPI_ATTESTATIONS, "sign", *uploads])
-        runner(
-            [*PYPI_ATTESTATIONS, "verify", "attestation", "--identity", SIGNING_IDENTITY, *uploads]
-        )
+        new = new_pypi_projects(release, files)
+        if new and _dry(runner):
+            print(
+                "first upload to PyPI, so each needs a pending trusted publisher "
+                f"(see RELEASING.md) before release: {', '.join(new)}",
+                flush=True,
+            )
+        uploads = stage_uploads(release, missing)
+        sign_distributions(runner, uploads, SIGNING_IDENTITY)
         runner(
             [
                 "uv",
@@ -230,7 +275,7 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
                 "always",
                 "--check-url",
                 PYPI_SIMPLE,
-                *uploads,
+                *map(str, uploads),
                 *(f"{upload}.publish.attestation" for upload in uploads),
             ]
         )
@@ -285,25 +330,52 @@ def publish_images(
                 ]
             )
             if _dry(runner):
+                runner(["cosign", "sign", "--yes", f"{name}@{digest}"])
                 continue
             existing = resolve(target)
         if existing != digest:
             raise PublishError(f"{target} resolves to {existing}, not the tested {digest}")
-        verify = [
-            "cosign",
-            "verify",
-            "--certificate-identity",
-            SIGNING_IDENTITY,
-            "--certificate-oidc-issuer",
-            SIGNING_ISSUER,
-            f"{name}@{digest}",
-        ]
-        try:
-            runner(verify)
-            print(f"{name}@{digest} is already signed by this workflow")
-        except PublishError:
-            runner(["cosign", "sign", "--yes", f"{name}@{digest}"])
-            runner(verify)
+        sign_image(runner, f"{name}@{digest}", SIGNING_IDENTITY)
+
+
+def sign_image(runner: Runner, reference: str, identity: str) -> None:
+    """Keyless-sign one image digest unless ``identity`` already signed it, then verify."""
+    verify = [
+        "cosign",
+        "verify",
+        "--certificate-identity",
+        identity,
+        "--certificate-oidc-issuer",
+        SIGNING_ISSUER,
+        reference,
+    ]
+    try:
+        runner(verify)
+        print(f"{reference} is already signed by this workflow")
+    except PublishError:
+        runner(["cosign", "sign", "--yes", reference])
+        runner(verify)
+
+
+def rehearse_signing(candidate: Path, identity: str, runner: Runner = run) -> None:
+    """Sign and verify a rehearsal set exactly as publishing does, under the rehearsal identity.
+
+    Nothing is uploaded to PyPI and no image is tagged; the signatures name the
+    rehearsal workflow, which release verification never accepts.
+    """
+    if not identity.startswith(f"{REPOSITORY_URL}/.github/workflows/release-rehearsal.yml@"):
+        raise PublishError(f"signing rehearsal must run as release-rehearsal.yml, not {identity}")
+    if not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
+        raise PublishError("signing rehearsal needs the workflow's OIDC token (id-token: write)")
+    release = Release(candidate, rehearsal=True)
+    sign_distributions(runner, stage_uploads(release, list(release.files.values())), identity)
+    for image in release.images:
+        sign_image(runner, f"{image['name']}@{image['digest']}", identity)
+    print(
+        f"Rehearsed signing {len(release.files)} distributions and "
+        f"{len(release.images)} images as {identity}",
+        flush=True,
+    )
 
 
 def _github_release(release: Release, runner: Runner) -> dict[str, object] | None:
@@ -381,7 +453,8 @@ def release_notes(release: Release, changelog: Path, output: Path) -> Path:
 
 def publish(candidate: Path, changelog: Path, *, dry_run: bool = False) -> None:
     """Run every publish step in order; each one is safe to repeat."""
-    release = Release(candidate)
+    # A dry run changes nothing, so it may plan a rehearsal set as if it were the release.
+    release = Release(candidate, rehearsal=None if dry_run else False)
     notes = release_notes(release, changelog, candidate.parent / "release-notes.md")
     runner: Runner = DryRun() if dry_run else run
     print(
@@ -420,9 +493,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Read public state and print what a (re)run would publish; change nothing.",
     )
+    rehearse = commands.add_parser(
+        "rehearse-signing",
+        help="Sign and verify a rehearsal BOM under the rehearsal workflow identity.",
+    )
+    rehearse.add_argument("--candidate", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "select":
+        if args.command == "rehearse-signing":
+            workflow_ref = os.environ.get("GITHUB_WORKFLOW_REF", "")
+            rehearse_signing(args.candidate, f"https://github.com/{workflow_ref}")
+        elif args.command == "select":
             selected = is_release_merge(args.sha)
             if args.require and not selected:
                 raise PublishError(f"{args.sha} is not the merge commit of a ReleaseX release PR")
