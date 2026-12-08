@@ -361,6 +361,28 @@ class RemoteStore:
                 response.release_conn()
 
     @_unreachable
+    def delete(self, backup_id: str) -> str | None:
+        """Delete one set, manifest first so it never lists as complete while half gone.
+
+        Returns None when deleted, or the reason it was kept (object-lock retention
+        not yet expired), so pruning reports a locked set instead of failing.
+        """
+        from minio.error import S3Error
+
+        if not _ID_PATTERN.match(backup_id):
+            raise RemoteError(f"{backup_id!r} is not a backup id like 20261203T120000Z-abcdef")
+        manifest = self._manifest(backup_id) or {}
+        relatives = [str(r["path"]) for r in manifest.get("files") or []]
+        try:
+            for relative in [MANIFEST_NAME, *relatives]:
+                self.client.remove_object(self.config.bucket, self._key(backup_id, relative))
+        except S3Error as exc:
+            if exc.code in ("AccessDenied", "ObjectLocked", "InvalidRequest"):
+                return f"kept by the bucket: {exc.code}: {exc.message}"
+            raise RemoteError(f"deleting {backup_id} failed: {exc.code}: {exc.message}") from exc
+        return None
+
+    @_unreachable
     def download(self, backup_id: str, destination: Path) -> Path:
         """Download a set into ``destination/<id>``; the caller verifies digests."""
         from minio.error import S3Error
