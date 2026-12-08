@@ -8,6 +8,7 @@ networks:
   prometheus-docker:
     internal: true
 compose:
+  mem_limit: 128m
   restart: unless-stopped
   user: "0:0" # Host socket ownership requires root; bounded by the registered waiver.
   read_only: true

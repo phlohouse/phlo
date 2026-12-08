@@ -16,6 +16,7 @@ depends_on:
 sign_in: [3000]
 
 compose:
+  mem_limit: 512m
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/run.sh"]
   restart: unless-stopped

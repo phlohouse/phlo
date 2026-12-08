@@ -12,6 +12,7 @@ depends_on:
   - polaris-bootstrap
 
 compose:
+  mem_limit: 1g
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
   restart: unless-stopped

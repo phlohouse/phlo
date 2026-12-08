@@ -34,6 +34,7 @@ depends_on:
 sign_in: [3000]
 
 compose:
+  mem_limit: 4g
   restart: unless-stopped
   networks: [default, dagster-code]
   # Keep the image entrypoint outside the bind-mounted DAGSTER_HOME directory.
