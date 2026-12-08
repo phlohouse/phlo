@@ -83,3 +83,16 @@ def test_an_unpinned_older_scaffold_stays_on_its_own_release() -> None:
     )
     assert scaffold == text.replace('"phlo",', '"phlo[defaults]",')
     assert constraints == ["phlo==0.18.0", "phlo-dlt==0.17.0"]
+
+
+def test_constraints_join_an_existing_uv_table() -> None:
+    """Verify a scaffold with its own [tool.uv] table still gets the release constraints."""
+    text = '[project]\nname = "x"\n\n[tool.uv]\npackage = false\n'
+    merged = acceptance.with_constraints(text, ["phlo==0.18.0"])
+    assert merged == (
+        '[project]\nname = "x"\n\n[tool.uv]\n'
+        'constraint-dependencies = ["phlo==0.18.0"]\npackage = false\n'
+    )
+    assert acceptance.with_constraints('[project]\nname = "x"\n', ["phlo==0.18.0"]).endswith(
+        '\n\n[tool.uv]\nconstraint-dependencies = ["phlo==0.18.0"]\n'
+    )

@@ -315,6 +315,24 @@ def release_constraints(text: str, pins: dict[str, str]) -> tuple[str, list[str]
     return "".join(lines), constraints
 
 
+def with_constraints(text: str, constraints: list[str]) -> str:
+    """Add ``constraint-dependencies`` to the scaffold's ``[tool.uv]`` table."""
+    if not constraints:
+        return text
+    if "constraint-dependencies" in text:
+        raise golden.CandidateError("the previous scaffold already sets uv constraints")
+    line = f"constraint-dependencies = [{', '.join(json.dumps(c) for c in constraints)}]\n"
+    if re.search(r"^\[tool\.uv\]\s*$", text, flags=re.MULTILINE):
+        return re.sub(
+            r"^\[tool\.uv\]\s*$\n?",
+            lambda m: f"[tool.uv]\n{line}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    return f"{text.rstrip()}\n\n[tool.uv]\n{line}"
+
+
 def create_previous_project(
     project: Path,
     previous_version: str,
@@ -354,14 +372,7 @@ def create_previous_project(
     # Some releases scaffold plain, unpinned "phlo"; their users add the
     # service plugins and lock the release they installed.
     text, constraints = release_constraints(text, {"phlo": previous_version, **(pins or {})})
-    if constraints and "[tool.uv]" not in text:
-        listed = ", ".join(json.dumps(item) for item in constraints)
-        pyproject.write_text(
-            f"{text.rstrip()}\n\n[tool.uv]\nconstraint-dependencies = [{listed}]\n",
-            encoding="utf-8",
-        )
-    else:
-        pyproject.write_text(text, encoding="utf-8")
+    pyproject.write_text(with_constraints(text, constraints), encoding="utf-8")
     _run(["uv", "lock", "-q"], project, env)
     pyproject.write_text(text, encoding="utf-8")
     _run(["uv", "sync", "-q", "--frozen"], project, env)
