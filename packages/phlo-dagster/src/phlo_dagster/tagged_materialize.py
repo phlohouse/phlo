@@ -5,7 +5,9 @@ container. That CLI accepts no run tags and records no code location, so its
 runs carried neither ``phlo/ref`` nor a location identity, and phlo-api, which
 attributes runs to environments by both, could not show them. This entry point
 adds the tags and records the workspace's code location as the run's origin,
-the same origin the webserver gives runs it launches.
+the same origin the webserver gives runs it launches. It also tags the run with
+the process executing it and, first, fails earlier runs on this host whose
+process died (see ``phlo_dagster.run_worker_health``).
 
 ``--default-partition KEY`` is the partition ``phlo materialize`` picks when the
 user names none. It applies only when the selected assets are partitioned, so an
@@ -116,6 +118,17 @@ def _selection_is_partitioned(asset_cli: Any, select: str, python_pointer_opts: 
     return any(job_def.asset_layer.get(key).partitions_def is not None for key in asset_keys)
 
 
+def _fail_orphaned_runs(fail: Any) -> None:
+    """Fail earlier in-process runs on this host whose process died, before a new one."""
+    from dagster import DagsterInstance
+
+    try:
+        with DagsterInstance.get() as instance:
+            fail(instance)
+    except Exception:
+        return
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Start the Dagster materialize command as a tagged run of the workspace location."""
     options, tags, rest = _split(sys.argv[1:] if argv is None else argv)
@@ -130,10 +143,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     from dagster import DagsterInstance
     from dagster._cli import main as dagster_main
 
+    from phlo_dagster.run_worker_health import (
+        RUN_WORKER_TAG,
+        cli_worker_id,
+        fail_orphaned_cli_runs,
+    )
+
     execute_job = asset_cli.execute_job
     execute_materialize = asset_cli.execute_materialize_command
     create_run_for_job = DagsterInstance.create_run_for_job
-    extra = tags
+    extra = {RUN_WORKER_TAG: cli_worker_id(), **tags}
+    _fail_orphaned_runs(fail_orphaned_cli_runs)
 
     def tagged_execute_job(*args: Any, tags: dict[str, str] | None = None, **kwargs: Any) -> Any:
         # Tags the CLI computed itself, such as the partition, win.
@@ -151,9 +171,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return execute_materialize(**kwargs)
 
     # The Dagster CLI calls these by name, so replace them where they are looked up.
-    replacements: list[tuple[Any, str, Any]] = []
-    if tags:
-        replacements.append((asset_cli, "execute_job", tagged_execute_job))
+    replacements: list[tuple[Any, str, Any]] = [(asset_cli, "execute_job", tagged_execute_job)]
     if server is not None:
         located = server
 

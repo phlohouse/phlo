@@ -17,8 +17,15 @@ run_coordinator:
   class: PhloQueuedRunCoordinator
 
 run_launcher:
-  module: dagster.core.launcher
-  class: DefaultRunLauncher
+  module: phlo_dagster.run_worker_health
+  class: PhloRunLauncher
+
+# Fail runs whose worker process died (for example when the code server
+# restarted) instead of leaving them running forever.
+run_monitoring:
+  enabled: true
+  poll_interval_seconds: 30
+  max_resume_run_attempts: 0
 
 sensors:
   use_threads: true

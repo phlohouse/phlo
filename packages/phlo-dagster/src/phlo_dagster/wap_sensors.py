@@ -141,6 +141,55 @@ def _branch_hash(catalog: VersionedCatalog, branch: str) -> str | None:
     return str(value) if value else None
 
 
+def _publication_settled(
+    prior_report: dict[str, Any] | None, target_hash: str | None, source_hash: str | None
+) -> bool:
+    """Return whether the catalog proves what an unacknowledged publication did.
+
+    Branch publication is a conditional assignment of the target to the
+    pinned source hash, made only while the target is at the pinned
+    ``target_hash_before``. So the target being at the pinned source hash
+    proves it published, and the target still at its pinned hash, with the
+    source branch unchanged, proves it did not. Any other target means
+    someone else moved it, which the catalog alone cannot settle.
+    """
+    if not prior_report or not target_hash:
+        return False
+    pinned_source = prior_report.get("source_hash")
+    pinned_target = prior_report.get("target_hash_before")
+    if not pinned_source or not pinned_target:
+        return False
+    if target_hash == pinned_source:
+        return True
+    return target_hash == pinned_target and source_hash == pinned_source
+
+
+def _publish_pinned(
+    catalog: VersionedCatalog,
+    branch_name: str,
+    target_ref: str,
+    *,
+    message: str | None,
+    source_hash: str,
+    target_hash: str,
+) -> bool:
+    """Assign the target to the pinned source hash, conditional on its pinned hash.
+
+    A refused assignment whose target now is the pinned source hash means an
+    earlier attempt, whose answer was lost, already published it.
+    """
+    merged = catalog.merge_branch(
+        source=branch_name,
+        target=target_ref,
+        message=message,
+        expected_target_hash=target_hash,
+        expected_source_hash=source_hash,
+    )
+    if not merged and _branch_hash(catalog, target_ref) == source_hash:
+        return True
+    return bool(merged)
+
+
 def _load_versioned_catalog() -> VersionedCatalog:
     """Resolve the active versioned catalog capability for WAP flows.
 
@@ -2111,6 +2160,72 @@ def _promote_validated_run(
     )
 
 
+def _resume_unacknowledged_publication(
+    run,
+    catalog,
+    branch_name: str,
+    target_ref: str,
+    logical_run_id: str,
+    prior_report: dict[str, Any] | None,
+    *,
+    source_hash: str | None,
+    target_hash: str | None,
+    message: str | None,
+) -> tuple[bool, str, str] | None:
+    """Settle a publication whose intent was recorded but whose outcome was not.
+
+    Returns ``(merged, source_hash, target_hash_before)`` once the catalog
+    proves the outcome, publishing the pinned candidate if it never landed;
+    None, after recording why, while it cannot.
+    """
+    if _publication_settled(prior_report, target_hash, source_hash):
+        # The pinned fast-forward makes the outcome provable: the target is
+        # either the pinned source hash (published) or still the hash it was
+        # assigned from (never published: repeat the same conditional
+        # assignment). Every gate passed before the intent was recorded.
+        assert prior_report is not None
+        pinned_source = str(prior_report["source_hash"])
+        pinned_target = str(prior_report["target_hash_before"])
+        logger.info(
+            "wap_promotion_merge_outcome_recovered",
+            run_id=run.run_id,
+            branch_name=branch_name,
+            published=target_hash == pinned_source,
+        )
+        merged = target_hash == pinned_source or _publish_pinned(
+            catalog,
+            branch_name,
+            target_ref,
+            message=message,
+            source_hash=pinned_source,
+            target_hash=pinned_target,
+        )
+        return merged, pinned_source, pinned_target
+    if not target_hash:
+        # The catalog is unreachable, not ambiguous: settle it next tick.
+        write_wap_report(
+            logical_run_id,
+            status="promotion_pending",
+            failure_reason="catalog_hash_unavailable",
+        )
+        return None
+    # Intent alone cannot distinguish a rejected merge from a committed merge
+    # whose acknowledgement was lost when the target moved somewhere else:
+    # that may belong to another writer, so retain the source until a
+    # receipt is available.
+    write_wap_report(
+        logical_run_id,
+        status="promotion_pending",
+        failure_reason="merge_outcome_unknown",
+    )
+    logger.warning(
+        "wap_promotion_merge_recovery_required",
+        run_id=run.run_id,
+        branch_name=branch_name,
+    )
+    return None
+
+
 def _promote_branch(
     run,
     instance,
@@ -2136,20 +2251,20 @@ def _promote_branch(
         target_hash_before = prior_report.get("target_hash_before") or target_hash_before
         merged = True
     elif merge_started:
-        # Intent alone cannot distinguish a rejected merge from a committed
-        # merge whose acknowledgement was lost. Target movement may belong
-        # to another writer; retain the source until a receipt is available.
-        write_wap_report(
+        resumed = _resume_unacknowledged_publication(
+            run,
+            catalog,
+            branch_name,
+            target_ref,
             logical_run_id,
-            status="promotion_pending",
-            failure_reason="merge_outcome_unknown",
+            prior_report,
+            source_hash=source_hash,
+            target_hash=target_hash_before,
+            message=merge_message,
         )
-        logger.warning(
-            "wap_promotion_merge_recovery_required",
-            run_id=run.run_id,
-            branch_name=branch_name,
-        )
-        return (promoted, blocked)
+        if resumed is None:
+            return (promoted, blocked)
+        merged, source_hash, target_hash_before = resumed
     else:
         if not source_hash or not target_hash_before:
             write_wap_report(

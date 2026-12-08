@@ -1865,9 +1865,9 @@ def test_quality_check_records_normalizes_severity_enum():
     assert checks[0]["severity"] == "warn"
 
 
-@pytest.mark.parametrize("target_hash", ["main-before", "main-after"])
+@pytest.mark.parametrize("target_hash", ["main-after"])
 def test_wap_unacknowledged_merge_retains_branch_without_replay(monkeypatch, tmp_path, target_hash):
-    """Neither unchanged main nor unrelated commits prove an intent completed."""
+    """Unrelated target commits do not prove an intent completed or failed."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     run_id = "run-ambiguous-merge"
     branch = _wap_branch_name(run_id)

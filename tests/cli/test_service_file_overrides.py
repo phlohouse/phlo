@@ -68,8 +68,8 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
         "config": {"tag_concurrency_limits": limits, "max_concurrent_runs": {"env": "QUEUE_LIMIT"}},
     }
     assert config["run_launcher"] == {
-        "module": "dagster.core.launcher",
-        "class": "DefaultRunLauncher",
+        "module": "phlo_dagster.run_worker_health",
+        "class": "PhloRunLauncher",
     }
     assert config["storage"]["postgres"]["postgres_db"]["password"] == {"env": "POSTGRES_PASSWORD"}
     assert config["sensors"] == {"use_threads": True, "num_workers": 7}
@@ -221,7 +221,7 @@ def test_explicit_class_replacement_drops_old_config_only_at_that_node(tmp_path)
         "config": {"max_concurrent_runs": 2},
     }
     assert config["storage"]["postgres"]["postgres_db"]["password"] == {"env": "POSTGRES_PASSWORD"}
-    assert config["run_launcher"]["class"] == "DefaultRunLauncher"
+    assert config["run_launcher"]["class"] == "PhloRunLauncher"
 
 
 @pytest.mark.parametrize(

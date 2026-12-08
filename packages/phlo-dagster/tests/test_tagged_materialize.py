@@ -64,16 +64,16 @@ def test_command_passes_a_chosen_partition_as_a_default(
     assert "--partition" not in argv
 
 
-def test_command_without_environments_uses_the_plain_cli(
+def test_command_without_environments_still_tags_the_run_worker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify a project without environments keeps the plain Dagster command."""
+    """Verify a project without environments runs untagged apart from its worker."""
     monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
     monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", None
     )
-    assert argv[3:6] == ["dagster", "asset", "materialize"]
+    assert argv[3:7] == ["python", "-m", "phlo_dagster.tagged_materialize", "--"]
 
 
 def _workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -124,6 +124,7 @@ def test_entry_point_records_tags_and_the_code_location(
     argv = ["--location", "defs", "phlo/ref=main", "extra=1", "--", "--select", "orders"]
     assert tagged_materialize.main(argv) == 0
     assert seen["argv"] == ["dagster", "asset", "materialize", "--select", "orders"]
+    assert seen["tags"].pop("phlo/run_worker").startswith("cli:")
     assert seen["tags"] == {"phlo/ref": "cli", "extra": "1", "dagster/partition": "2026-02-03"}
     assert seen["origin"].location_name == "defs"
     assert seen["origin"].repository_origin.repository_name == "__repository__"
