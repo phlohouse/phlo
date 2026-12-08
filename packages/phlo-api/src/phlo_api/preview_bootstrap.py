@@ -5,8 +5,11 @@ API and Trino are installed, and points the API at it. On each start the API
 runs this module (``python -m phlo_api.preview_bootstrap``) to make, in a
 private folder it owns:
 
-* ``api/password-<env>``: one random password per environment, kept across
-  restarts and readable only by the API user;
+* ``api/password-<env>``: one password per environment, kept across restarts
+  and readable only by the API user. A new one is derived from
+  ``PHLO_V1_PREVIEW_PASSWORD_KEY`` (random when that is unset);
+  ``phlo secrets rotate PHLO_V1_PREVIEW_PASSWORD_KEY`` re-derives them all from
+  the new key (``--rotate``, key on standard input) before the stack restarts;
 * ``api/ca.pem`` and ``server/ca.pem``: a local CA the API trusts;
 * ``server/server.pem``: the server key and certificate for ``trino-preview``,
   signed by that CA (the CA key is thrown away once it has signed);
@@ -20,7 +23,10 @@ made unless ``PHLO_V1_PREVIEW_STATE_DIR`` and the catalog map are set.
 
 from __future__ import annotations
 
+import argparse
+import base64
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -82,14 +88,35 @@ def _private_dir(path: Path) -> Path:
     return path
 
 
-def _passwords(api: Path, envs: list[str]) -> dict[str, str]:
+_MIN_KEY = 32
+
+
+def derive_password(key: str, env: str) -> str:
+    """The preview password of ``env`` under ``key`` (43 URL-safe characters)."""
+    digest = hmac.new(key.encode(), f"phlo-query-preview/{env}".encode(), hashlib.sha256)
+    return base64.urlsafe_b64encode(digest.digest()).decode("ascii").rstrip("=")
+
+
+def _passwords(
+    api: Path, envs: list[str], key: str | None = None, *, rotate: bool = False
+) -> dict[str, str]:
+    """Each environment's password: kept when present, else made (from ``key``).
+
+    ``rotate`` replaces every password with the one derived from ``key``.
+    Otherwise an existing password is never changed, because the preview
+    server may copy the old hashes before this runs on a restart.
+    """
+    if key is not None and len(key) < _MIN_KEY:
+        raise ValueError(f"the preview password key must be at least {_MIN_KEY} characters")
     passwords: dict[str, str] = {}
     for env in envs:
         path = api / f"password-{env}"
         value = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
-        if len(value) < 32:
-            value = secrets.token_urlsafe(32)
-            _write(path, value + "\n")
+        if rotate or len(value) < 32:
+            fresh = derive_password(key, env) if key else secrets.token_urlsafe(32)
+            if fresh != value:
+                value = fresh
+                _write(path, value + "\n")
         passwords[env] = value
     for stale in api.glob("password-*"):
         if stale.name.removeprefix("password-") not in passwords:
@@ -217,13 +244,15 @@ def _access_control(mapping: dict[str, dict[str, str]]) -> str:
     return json.dumps(access, indent=2)
 
 
-def bootstrap(state_dir: Path, raw_mapping: str) -> None:
+def bootstrap(
+    state_dir: Path, raw_mapping: str, key: str | None = None, *, rotate: bool = False
+) -> None:
     """Make or refresh every file the preview server and the API need."""
     mapping = _mapping(raw_mapping)
     root = _private_dir(state_dir)
     api = _private_dir(root / "api")
     server = _private_dir(root / "server")
-    passwords = _passwords(api, list(mapping))
+    passwords = _passwords(api, list(mapping), key, rotate=rotate)
     if not _certificate_is_current(server, api):
         _make_certificate(server, api)
     _write(server / "password.db", _password_db(passwords))
@@ -234,15 +263,35 @@ def bootstrap(state_dir: Path, raw_mapping: str) -> None:
     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="phlo_api.preview_bootstrap")
+    parser.add_argument(
+        "--rotate",
+        action="store_true",
+        help="re-derive every password from the key read on standard input",
+    )
+    args = parser.parse_args([] if argv is None else argv)
     settings = get_process_settings()
     if not settings.phlo_v1_preview_state_dir or not settings.phlo_v1_preview_catalogs:
+        if args.rotate:
+            print("No generated query preview is configured here.", file=sys.stderr)
         return 0
+    key = settings.phlo_v1_preview_password_key or None
+    if args.rotate:
+        key = sys.stdin.readline().strip()
+        if not key:
+            print("--rotate reads the new key on standard input.", file=sys.stderr)
+            return 1
     if shutil.which("openssl") is None:
         print("Query preview setup needs openssl in the API image.", file=sys.stderr)
         return 1
     try:
-        bootstrap(Path(settings.phlo_v1_preview_state_dir), settings.phlo_v1_preview_catalogs)
+        bootstrap(
+            Path(settings.phlo_v1_preview_state_dir),
+            settings.phlo_v1_preview_catalogs,
+            key,
+            rotate=args.rotate,
+        )
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"Query preview setup failed: {exc}", file=sys.stderr)
         return 1
@@ -252,4 +301,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

@@ -73,14 +73,14 @@ phlo secrets rotate                      # every generated credential
 phlo secrets rotate POSTGRES_PASSWORD    # or only some
 ```
 
-Each service says how it takes a new value. Some keep the credential in their own data, so phlo changes it there first: the PostgreSQL role, the Superset and Grafana admin users, Superset's stored connection secrets, OpenMetadata's MySQL accounts and admin user, and the Polaris root principal. Then the running services are recreated with the new values, phlo waits until they are healthy and checks the new credentials work and the old ones do not. Expect a short outage while the services restart. Encrypted secrets are re-encrypted under a new data key.
+Each service says how it takes a new value. Some keep the credential in their own data, so phlo changes it there first: the PostgreSQL role, the Superset and Grafana admin users, Superset's stored connection secrets, OpenMetadata's MySQL accounts and admin user, the Polaris root, writer and reader principals (saved for the catalog clients in `.phlo/polaris-principals.json`), and the Query page's preview Trino passwords (derived from `PHLO_V1_PREVIEW_PASSWORD_KEY`). Then the running services are recreated with the new values, phlo waits until they are healthy and checks the new credentials work and the old ones do not. Expect a short outage while the services restart. Encrypted secrets are re-encrypted under a new data key.
 
 If any step fails, phlo changes every credential back, puts the old values back in the secrets and restarts the services again. If even that cannot finish, it keeps both values and tells you; fix the cause and run `phlo secrets rotate --rollback`.
 
 Some credentials are not rotated, and the dry run says why:
 
 - A key that data depends on, such as `PHLO_PII_HASH_KEY` (hashed rows would no longer join) and `PHLO_SIGNATURE_HMAC_KEY` (recorded signatures would no longer verify). Change them deliberately with `phlo secrets set`.
-- A credential issued elsewhere: your identity provider's client secret, or a keystore password you supplied. Change it there, then set it with `phlo secrets set`.
+- A credential issued elsewhere: your identity provider's client secret, a keystore password you supplied, or the password of a preview Trino you provisioned yourself. Change it there, then set it with `phlo secrets set`.
 - A credential kept by a service that is not running: start it first.
 - A value set in your shell, which overrides the project's secrets.
 

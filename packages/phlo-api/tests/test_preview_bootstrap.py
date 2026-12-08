@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo_api.preview_bootstrap import bootstrap
+from phlo_api.preview_bootstrap import bootstrap, derive_password
 
 pytestmark = pytest.mark.skipif(shutil.which("openssl") is None, reason="needs openssl")
 
@@ -82,6 +82,60 @@ def test_restart_keeps_passwords_and_certificate(tmp_path: Path) -> None:
     assert not (tmp_path / "api/password-pre-prod").exists()
 
 
+KEY = "k" * 40
+NEW_KEY = "n" * 40
+
+
+def _password(state: Path, env: str) -> str:
+    return (state / f"api/password-{env}").read_text(encoding="utf-8").strip()
+
+
+def _hash_matches(state: Path, env: str, password: str) -> bool:
+    entries = dict(
+        line.split(":", 1) for line in (state / "server/password.db").read_text().splitlines()
+    )
+    iterations, salt, digest = entries[f"phlo_api_preview_{env}"].split(":")
+    return (
+        hashlib.pbkdf2_hmac(
+            "sha1", password.encode(), bytes.fromhex(salt), int(iterations), 32
+        ).hex()
+        == digest
+    )
+
+
+def test_new_passwords_derive_from_the_key(tmp_path: Path) -> None:
+    """Verify a key makes each environment's password, distinct per environment."""
+    bootstrap(tmp_path, MAPPING, KEY)
+    assert _password(tmp_path, "sandbox") == derive_password(KEY, "sandbox")
+    assert _password(tmp_path, "pre-prod") == derive_password(KEY, "pre-prod")
+    assert derive_password(KEY, "sandbox") != derive_password(KEY, "pre-prod")
+    assert len(derive_password(KEY, "sandbox")) >= 32
+
+
+def test_a_restart_never_changes_an_existing_password(tmp_path: Path) -> None:
+    """Verify a new key alone keeps the passwords the running server already has."""
+    bootstrap(tmp_path, MAPPING)
+    random_password = _password(tmp_path, "sandbox")
+    bootstrap(tmp_path, MAPPING, KEY)
+    assert _password(tmp_path, "sandbox") == random_password
+
+
+def test_rotate_rederives_every_password_and_hash(tmp_path: Path) -> None:
+    """Verify rotation replaces each password and the server's hash with the new key's."""
+    bootstrap(tmp_path, MAPPING, KEY)
+    bootstrap(tmp_path, MAPPING, NEW_KEY, rotate=True)
+    for env in ("sandbox", "pre-prod"):
+        assert _password(tmp_path, env) == derive_password(NEW_KEY, env)
+        assert _hash_matches(tmp_path, env, derive_password(NEW_KEY, env))
+        assert not _hash_matches(tmp_path, env, derive_password(KEY, env))
+
+
+def test_rotate_refuses_a_short_key(tmp_path: Path) -> None:
+    """Verify a key too short to derive passwords from fails closed."""
+    with pytest.raises(ValueError, match="at least 32"):
+        bootstrap(tmp_path, MAPPING, "short", rotate=True)
+
+
 @pytest.mark.parametrize(
     "mapping",
     [
@@ -113,10 +167,14 @@ def test_entrypoint_status_stays_off_stdout(
     settings = type(
         "Settings",
         (),
-        {"phlo_v1_preview_state_dir": str(tmp_path), "phlo_v1_preview_catalogs": "{}"},
+        {
+            "phlo_v1_preview_state_dir": str(tmp_path),
+            "phlo_v1_preview_catalogs": "{}",
+            "phlo_v1_preview_password_key": None,
+        },
     )()
     monkeypatch.setattr(module, "get_process_settings", lambda: settings)
-    monkeypatch.setattr(module, "bootstrap", lambda *_args: None)
+    monkeypatch.setattr(module, "bootstrap", lambda *_args, **_kwargs: None)
 
     assert module.main() == 0
     captured = capsys.readouterr()

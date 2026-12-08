@@ -411,6 +411,11 @@ class ApiProcessSettings(ProcessOverrides):
         validation_alias="PHLO_V1_PREVIEW_STATE_DIR",
         description="Private folder where the API makes the generated local preview Trino's TLS and passwords.",
     )
+    phlo_v1_preview_password_key: str | None = Field(
+        None,
+        validation_alias="PHLO_V1_PREVIEW_PASSWORD_KEY",
+        description="Key the generated preview Trino's per-environment passwords are derived from.",
+    )
     phlo_v1_preview_trino_password_prod: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD",

@@ -286,13 +286,21 @@ env_vars:
         description: Password for the prod-only Trino preview identity phlo_api_preview_prod
         secret: true
         rotate:
-          refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set
+          refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set (the generated preview rotates with PHLO_V1_PREVIEW_PASSWORD_KEY)
     PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:
         default: ""
         description: Password for the staging-only Trino preview identity phlo_api_preview_staging
         secret: true
         rotate:
-          refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set
+          refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set (the generated preview rotates with PHLO_V1_PREVIEW_PASSWORD_KEY)
+    PHLO_V1_PREVIEW_PASSWORD_KEY:
+        default: ""
+        description: Key the generated preview Trino's per-environment passwords are derived from
+        secret: true
+        # Re-derives the password files and the preview server's hashes before the restart.
+        rotate:
+          apply: phlo_api.rotation:rederive_query_preview_passwords
+          verify: phlo_api.rotation:verify_query_preview_passwords
     PHLO_V1_PREVIEW_CATALOGS:
         default: ""
         description: JSON allowlist mapping prod and staging to distinct pre-provisioned Nessie-ref-pinned Trino catalogs
@@ -452,6 +460,7 @@ secret_env:
         PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
         PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
         PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}
+        PHLO_V1_PREVIEW_PASSWORD_KEY: ${PHLO_V1_PREVIEW_PASSWORD_KEY:-}
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
 # the API trusts the stack CA and reaches Trino, Nessie and PostgreSQL over TLS.

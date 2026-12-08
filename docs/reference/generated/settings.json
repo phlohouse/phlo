@@ -1,5 +1,5 @@
 {
-  "field_count": 360,
+  "field_count": 361,
   "model_count": 54,
   "models": [
     {
@@ -1888,6 +1888,17 @@
             "PHLO_V1_PREVIEW_CATALOGS"
           ],
           "name": "phlo_v1_preview_catalogs",
+          "required": false
+        },
+        {
+          "alias": "PHLO_V1_PREVIEW_PASSWORD_KEY",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Key the generated preview Trino's per-environment passwords are derived from.",
+          "environment_names": [
+            "PHLO_V1_PREVIEW_PASSWORD_KEY"
+          ],
+          "name": "phlo_v1_preview_password_key",
           "required": false
         },
         {

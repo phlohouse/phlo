@@ -28,5 +28,5 @@ Accepted (2026-12-08).
 
 - Rotating the default stack recreates its running services: a short outage, which `--dry-run` describes first.
 - Credentials issued elsewhere (`generate: false`, or an identity provider's client secret) are changed where they are issued and set with `phlo secrets set`.
-- The Polaris writer and reader principals keep credentials Polaris issued in `.phlo/polaris-principals.json`; their generated fallbacks are declared not rotatable.
+- Credentials a service issued itself are rotated to the project's generated value. The Polaris writer and reader principals are reset through Polaris's management API and saved to `.phlo/polaris-principals.json` for the catalog clients. The generated preview Trino's per-environment passwords are derived from `PHLO_V1_PREVIEW_PASSWORD_KEY`, and rotation re-derives the API's password files and the server's hashes before the restart. Existing passwords are kept until the first rotation, so a restart never changes them under a running server.
 - Native development processes must be stopped first, since a rotation cannot restart them.
