@@ -101,9 +101,7 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
     if attachment is None and not read_only and isinstance(provider, EngineAttachableTableStore):
         if provider.engine_attachment(ENGINE_NAME, read_only=True) is not None:
             raise PhloConfigError(
-                message=(
-                    f"DuckDB reads the {resolution.name!r} table store but cannot write it"
-                ),
+                message=(f"DuckDB reads the {resolution.name!r} table store but cannot write it"),
                 suggestions=[
                     "Query it from notebooks, the Query page or previews with DuckDB",
                     "Build pipelines and dbt models with a query engine that writes it "
@@ -147,8 +145,7 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
     schemas = [
         row[0]
         for row in conn.execute(
-            "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ? "
-            "ORDER BY schema_name",
+            "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ? ORDER BY schema_name",
             [attachment.alias],
         ).fetchall()
     ]
