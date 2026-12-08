@@ -18,6 +18,7 @@ networks:
 sign_in: [12345]
 
 compose:
+  mem_limit: 512m
   restart: unless-stopped
   user: "473:473"
   networks: [default, alloy-docker]

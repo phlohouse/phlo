@@ -10,6 +10,7 @@ depends_on:
   - postgres
 
 compose:
+  mem_limit: 128m
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["/bin/postgres_exporter"]
   restart: unless-stopped
