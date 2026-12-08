@@ -968,9 +968,10 @@ async def v1_notebook_promote(
         raise BackendUnavailableError(str(exc)) from exc
     if cell.query_engine and cell.query_engine != selected:
         # dbt models run on the selected engine; another engine's tables and SQL are not theirs.
+        other = _engine_info(env, cell.query_engine).label or cell.query_engine
         raise UnprocessableInputError(
             f"dbt models run on {engine.display_name}, and this cell runs on "
-            f"{cell.query_engine}. Run the cell on {engine.display_name} to promote it.",
+            f"{other}. Run the cell on {engine.display_name} to promote it.",
             code="notebook_invalid",
         )
     try:
