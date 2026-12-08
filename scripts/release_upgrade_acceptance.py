@@ -294,24 +294,43 @@ def _built(running: dict[str, tuple[str, str]], built: dict[str, str]) -> dict[s
     return {service: image for service, (name, image) in running.items() if name in built}
 
 
-def pin_release_dependencies(text: str, pins: dict[str, str]) -> str:
-    """Pin the unpinned phlo packages a scaffold lists to the release it came from.
+def release_constraints(text: str, pins: dict[str, str]) -> tuple[str, list[str]]:
+    """Return the scaffold with service plugins added, and constraints for its release.
 
-    Older releases scaffold bare names such as ``"phlo-dlt"``, which would
-    otherwise resolve to the newest release instead of the one being upgraded.
+    Older releases scaffold bare names such as ``"phlo-dlt"``. Their users locked
+    the release they installed and kept the names unpinned (``phlo upgrade``
+    refuses a pinned phlo), so the constraints only shape the first lock.
     """
     lines = []
+    constraints = []
     for line in text.splitlines(keepends=True):
         match = re.fullmatch(r'(\s*)"([A-Za-z0-9_.-]+)(\[[^\]]*\])?",(\s*)', line)
         if match is not None:
             indent, name, extras, rest = match.groups()
             if name == "phlo" and not extras:
-                extras = "[defaults]"
-            version = pins.get(name)
-            if version is not None:
-                line = f'{indent}"{name}{extras or ""}=={version}",{rest}'
+                line = f'{indent}"phlo[defaults]",{rest}'
+            if name in pins:
+                constraints.append(f"{name}=={pins[name]}")
         lines.append(line)
-    return "".join(lines)
+    return "".join(lines), constraints
+
+
+def with_constraints(text: str, constraints: list[str]) -> str:
+    """Add ``constraint-dependencies`` to the scaffold's ``[tool.uv]`` table."""
+    if not constraints:
+        return text
+    if "constraint-dependencies" in text:
+        raise golden.CandidateError("the previous scaffold already sets uv constraints")
+    line = f"constraint-dependencies = [{', '.join(json.dumps(c) for c in constraints)}]\n"
+    if re.search(r"^\[tool\.uv\]\s*$", text, flags=re.MULTILINE):
+        return re.sub(
+            r"^\[tool\.uv\]\s*$\n?",
+            lambda m: f"[tool.uv]\n{line}",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    return f"{text.rstrip()}\n\n[tool.uv]\n{line}"
 
 
 def create_previous_project(
@@ -351,11 +370,11 @@ def create_previous_project(
     pyproject = project / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
     # Some releases scaffold plain, unpinned "phlo"; their users add the
-    # service plugins and stay on the release they installed.
-    pinned = pin_release_dependencies(text, {"phlo": previous_version, **(pins or {})})
-    if pinned != text:
-        pyproject.write_text(pinned, encoding="utf-8")
+    # service plugins and lock the release they installed.
+    text, constraints = release_constraints(text, {"phlo": previous_version, **(pins or {})})
+    pyproject.write_text(with_constraints(text, constraints), encoding="utf-8")
     _run(["uv", "lock", "-q"], project, env)
+    pyproject.write_text(text, encoding="utf-8")
     _run(["uv", "sync", "-q", "--frozen"], project, env)
     if _installed(project, env) != previous_version:
         raise golden.CandidateError("the previous project did not install the previous release")
