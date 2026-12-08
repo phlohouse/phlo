@@ -77,3 +77,70 @@ def test_every_declared_enforcer_validates(monkeypatch: pytest.MonkeyPatch) -> N
 def test_invalid_policies_name_the_key(config: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         parse_access_policies(config)
+
+
+class _Registry:
+    def __init__(self, families: dict[str, list[str]], seen: list[str]) -> None:
+        self.families = families
+        self.seen = seen
+
+    def list(self, family: str) -> list[SimpleNamespace]:
+        seen = self.seen
+
+        class Enforcer:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def validate(self, policies) -> None:
+                seen.append(self.name)
+
+        return [
+            SimpleNamespace(name=name, provider=Enforcer(name))
+            for name in self.families.get(family, [])
+        ]
+
+
+def _registry(monkeypatch: pytest.MonkeyPatch, families: dict[str, list[str]]) -> list[str]:
+    seen: list[str] = []
+    registry = _Registry(families, seen)
+    monkeypatch.setattr("phlo.application.access_policies.discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        "phlo.application.access_policies.get_capability_registry", lambda: registry
+    )
+    monkeypatch.delenv("PHLO_DEFAULT_CAPABILITIES", raising=False)
+    return seen
+
+
+def test_selected_engine_without_the_capability_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    _registry(
+        monkeypatch,
+        {"query_engine": ["clickhouse", "trino"], "access_policy_enforcer": ["trino"]},
+    )
+    config = {
+        "access_policies": [POLICY],
+        "capabilities": {"defaults": {"query_engine": "clickhouse"}},
+    }
+    with pytest.raises(ValueError, match="selected query engine 'clickhouse' does not declare"):
+        check_access_policies(config)
+
+
+def test_only_the_selected_engine_validates_its_dialect(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _registry(
+        monkeypatch,
+        {"query_engine": ["duckdb", "trino"], "access_policy_enforcer": ["duckdb", "trino"]},
+    )
+    config = {
+        "access_policies": [POLICY],
+        "capabilities": {"defaults": {"query_engine": "duckdb"}},
+    }
+    assert check_access_policies(config) is not None
+    assert seen == ["duckdb"]
+
+
+def test_family_default_engine_is_the_selected_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _registry(
+        monkeypatch,
+        {"query_engine": ["duckdb", "trino"], "access_policy_enforcer": ["trino"]},
+    )
+    assert check_access_policies({"access_policies": [POLICY]}) is not None
+    assert seen == ["trino"]

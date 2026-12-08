@@ -1,0 +1,327 @@
+"""DuckDB enforcement of the engine-agnostic ``access_policies`` (column masks, row filters).
+
+DuckDB runs in-process and has no users, so it cannot restrict one person and
+not another. It enforces the policies where Phlo serves the lake to people:
+the read-only path behind notebook SQL cells and asset previews, and the
+engine's ``preview`` behind Observatory's table pages. There every policy
+applies to everyone, whatever ``users`` or ``except_users`` say, as on Trino's
+preview server. Pipelines, quality checks and ``phlo duckdb query`` keep
+reading the raw tables, as Trino's pipeline identities do.
+
+A query is rewritten before it runs: every reference to a protected table,
+directly or through a lake view, becomes a subquery that applies the row
+filter to the raw rows and shows each masked column's expression instead.
+Names resolve the way DuckDB resolves them, so ``customers``,
+``sales.customers`` and ``lake.sales.customers`` are all caught; a name this
+module cannot place in the lake is refused rather than read unmasked.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+
+from phlo.security.access_policy import (
+    KEY,
+    AccessPolicies,
+    TableAccessPolicy,
+    parse_access_policies,
+    policy_for_table,
+)
+
+DIALECT = "duckdb"
+_MAX_VIEW_DEPTH = 16
+# Catalogue schemas DuckDB resolves outside the lake; they describe, not hold, data.
+_SYSTEM_SCHEMAS = frozenset({"information_schema", "pg_catalog"})
+
+
+class AccessPolicyViolation(ValueError):
+    """The query cannot be run with the configured policies applied."""
+
+
+def _check_expression(text: str, what: str) -> None:
+    try:
+        parsed = sqlglot.parse(f"SELECT {text}", read=DIALECT)
+    except SqlglotError as exc:
+        first = str(exc).splitlines()[0]
+        raise ValueError(f"{what} {text!r} is not valid DuckDB SQL: {first}") from None
+    select = parsed[0] if len(parsed) == 1 else None
+    if (
+        not isinstance(select, exp.Select)
+        or len(select.expressions) != 1
+        or any(select.args.get(key) for key in ("from_", "from", "where", "group", "limit"))
+    ):
+        raise ValueError(f"{what} {text!r} must be a single SQL expression")
+
+
+def check_duckdb_sql(policies: AccessPolicies) -> None:
+    """Check each mask and filter parses as one DuckDB SQL expression."""
+    for index, entry in enumerate(policies.tables):
+        for column, expression in entry.column_masks.items():
+            try:
+                _check_expression(expression, f"the mask for {column}")
+            except ValueError as exc:
+                raise ValueError(f"{KEY}.{index}.column_masks.{column}: {exc}") from None
+        if entry.row_filter is not None:
+            try:
+                _check_expression(entry.row_filter, "row_filter")
+            except ValueError as exc:
+                raise ValueError(f"{KEY}.{index}.row_filter: {exc}") from None
+
+
+class DuckDBAccessPolicyEnforcer:
+    """The ``access_policy_enforcer`` capability for DuckDB."""
+
+    def validate(self, policies: AccessPolicies) -> None:
+        check_duckdb_sql(policies)
+
+
+def configured_policies(project_config: Mapping[str, Any] | None = None) -> AccessPolicies | None:
+    """Return the project's policies; invalid ones raise, so reads fail closed."""
+    if project_config is None:
+        from phlo.config.project import load_project_config
+
+        project_config = load_project_config()
+    policies = parse_access_policies(project_config)
+    if policies is not None:
+        check_duckdb_sql(policies)
+    return policies
+
+
+class _Cursor(Protocol):
+    def fetchall(self) -> list[Any]: ...
+
+
+class _Connection(Protocol):
+    def execute(self, query: str, parameters: Any = ...) -> _Cursor: ...
+
+
+@dataclass
+class LakeLayout:
+    """What a connection can see, read once per query, to resolve names like DuckDB."""
+
+    catalog: str
+    current_schema: str
+    schemas: frozenset[str]
+    views: dict[tuple[str, str], str]
+    relations: frozenset[tuple[str, str]]
+    _conn: _Connection | None = None
+    _columns: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+
+    @classmethod
+    def read(cls, conn: _Connection, catalog: str) -> LakeLayout:
+        current_schema = conn.execute("SELECT current_schema()").fetchall()[0][0]
+        schemas = frozenset(
+            row[0]
+            for row in conn.execute(
+                "SELECT schema_name FROM duckdb_schemas() WHERE database_name = ?", [catalog]
+            ).fetchall()
+        )
+        views = {
+            (row[0], row[1]): row[2]
+            for row in conn.execute(
+                "SELECT schema_name, view_name, sql FROM duckdb_views() "
+                "WHERE database_name = ? AND NOT internal",
+                [catalog],
+            ).fetchall()
+        }
+        tables = {
+            (row[0], row[1])
+            for row in conn.execute(
+                "SELECT schema_name, table_name FROM duckdb_tables() WHERE database_name = ?",
+                [catalog],
+            ).fetchall()
+        }
+        return cls(
+            catalog=catalog,
+            current_schema=str(current_schema),
+            schemas=schemas,
+            views=views,
+            relations=frozenset(tables | set(views)),
+            _conn=conn,
+        )
+
+    def columns(self, schema: str, table: str) -> list[str]:
+        key = (schema, table)
+        if key not in self._columns:
+            if self._conn is None:
+                raise AccessPolicyViolation(f"The columns of {schema}.{table} are unknown.")
+            self._columns[key] = [
+                row[0]
+                for row in self._conn.execute(
+                    "SELECT column_name FROM duckdb_columns() "
+                    "WHERE database_name = ? AND schema_name = ? AND table_name = ? "
+                    "ORDER BY column_index",
+                    [self.catalog, schema, table],
+                ).fetchall()
+            ]
+        return self._columns[key]
+
+
+def _cte_names_in_scope(node: exp.Expr) -> set[str]:
+    names: set[str] = set()
+    parent = node.parent
+    while parent is not None:
+        with_ = parent.args.get("with_") or parent.args.get("with")
+        if isinstance(with_, exp.With):
+            names.update(cte.alias_or_name.lower() for cte in with_.expressions)
+        parent = parent.parent
+    return names
+
+
+def _find(layout: LakeLayout, schema: str, name: str) -> tuple[str, str] | None:
+    for candidate in layout.relations:
+        if candidate[0].lower() == schema.lower() and candidate[1].lower() == name.lower():
+            return candidate
+    return None
+
+
+def _resolve(table: exp.Table, layout: LakeLayout, default_schema: str) -> tuple[str, str] | None:
+    """Return the lake (schema, name) ``table`` reads, ``None`` when it is not in the lake."""
+    catalog, schema, name = table.catalog, table.db, table.name
+    if catalog:
+        if catalog.lower() != layout.catalog.lower():
+            raise AccessPolicyViolation(f"Query references catalog {catalog!r}, outside the lake.")
+        return _find(layout, schema, name)
+    if schema:
+        lowered = schema.lower()
+        if lowered == layout.catalog.lower():
+            return _find(layout, "main", name)
+        if lowered in {item.lower() for item in layout.schemas}:
+            return _find(layout, schema, name)
+        if lowered in _SYSTEM_SCHEMAS:
+            return None
+        # Anything else is another database: duckdb_databases() does not list
+        # them all (DuckLake's catalogue, __ducklake_metadata_<alias>, is hidden).
+        raise AccessPolicyViolation(
+            f"Query references {schema!r}, which is not a schema of the lake."
+        )
+    for candidate_schema in (default_schema, layout.current_schema):
+        found = _find(layout, candidate_schema, name)
+        if found is not None:
+            return found
+    return None
+
+
+def _masked_relation(
+    table: exp.Table,
+    entry: TableAccessPolicy,
+    resolved: tuple[str, str],
+    layout: LakeLayout,
+) -> exp.Expr:
+    raw = table.copy()
+    alias = raw.args.get("alias")
+    raw.set("alias", None)
+    raw.set("catalog", exp.to_identifier(layout.catalog, quoted=True))
+    raw.set("db", exp.to_identifier(resolved[0], quoted=True))
+    raw.set("this", exp.to_identifier(resolved[1], quoted=True))
+    masks = {column.lower(): text for column, text in entry.column_masks.items()}
+    projections: list[exp.Expr] = []
+    for column in layout.columns(*resolved):
+        mask = masks.get(column.lower())
+        if mask is None:
+            projections.append(exp.column(column, quoted=True))
+        else:
+            projections.append(
+                exp.alias_(sqlglot.parse_one(mask, read=DIALECT), column, quoted=True)
+            )
+    if not projections:
+        raise AccessPolicyViolation(f"{resolved[0]}.{resolved[1]} has no readable columns.")
+    select = exp.select(*projections).from_(raw)
+    if entry.row_filter is not None:
+        select = select.where(sqlglot.parse_one(entry.row_filter, read=DIALECT))
+    return select.subquery(
+        alias
+        if alias is not None
+        else exp.TableAlias(this=exp.to_identifier(table.name, quoted=True))
+    )
+
+
+def _view_query(sql: str, schema: str, name: str) -> exp.Query:
+    try:
+        statement = sqlglot.parse_one(sql, read=DIALECT)
+    except SqlglotError as exc:
+        raise AccessPolicyViolation(f"The view {schema}.{name} could not be read.") from exc
+    query = statement.expression if isinstance(statement, exp.Create) else None
+    if not isinstance(query, exp.Query):
+        raise AccessPolicyViolation(f"The view {schema}.{name} could not be read.")
+    columns = statement.this.expressions if isinstance(statement.this, exp.Schema) else []
+    if columns:
+        raise AccessPolicyViolation(
+            f"The view {schema}.{name} renames its columns, so its masks cannot be applied."
+        )
+    return query
+
+
+def _rewrite(
+    statement: exp.Expr,
+    policies: AccessPolicies | None,
+    layout: LakeLayout,
+    default_schema: str,
+    depth: int,
+) -> tuple[exp.Expr, bool]:
+    """Rewrite ``statement`` in place; return it and whether a policy applied."""
+    if depth > _MAX_VIEW_DEPTH:
+        raise AccessPolicyViolation("Views nest too deeply to apply access policies.")
+    protected_names = {entry.table_name.lower() for entry in policies.tables} if policies else set()
+    applied = False
+    replacements: list[tuple[exp.Table, exp.Expr]] = []
+    for table in list(statement.find_all(exp.Table)):
+        if not isinstance(table.this, exp.Identifier):
+            if policies is None:
+                continue  # the connection itself has file access off
+            raise AccessPolicyViolation("Table functions cannot be read with access policies.")
+        if not table.db and not table.catalog and table.name.lower() in _cte_names_in_scope(table):
+            if table.name.lower() in protected_names:
+                raise AccessPolicyViolation(
+                    f"The query names a CTE {table.name!r} like a protected table; rename it."
+                )
+            continue
+        resolved = _resolve(table, layout, default_schema)
+        if resolved is None:
+            continue
+        entry = policy_for_table(policies, *resolved, catalog=layout.catalog)
+        if entry is not None:
+            replacements.append((table, _masked_relation(table, entry, resolved, layout)))
+            continue
+        view_sql = layout.views.get(resolved)
+        if view_sql is None or policies is None:
+            continue
+        body, touched = _rewrite(
+            _view_query(view_sql, *resolved), policies, layout, resolved[0], depth + 1
+        )
+        if touched:
+            alias = table.args.get("alias") or exp.TableAlias(
+                this=exp.to_identifier(table.name, quoted=True)
+            )
+            replacements.append((table, exp.Subquery(this=body, alias=alias)))
+    for table, replacement in replacements:
+        applied = True
+        if table is statement:
+            statement = replacement
+        else:
+            table.replace(replacement)
+    return statement, applied
+
+
+def apply_access_policies(sql: str, policies: AccessPolicies | None, layout: LakeLayout) -> str:
+    """Return ``sql`` with every protected table read through its masks and filter.
+
+    Without policies the SQL is returned unchanged, but every table name must
+    still resolve inside the lake: a two-part name such as
+    ``__ducklake_metadata_lake.ducklake_inlined_data_1`` would otherwise read
+    another attached database, such as the DuckLake catalogue itself.
+    """
+    try:
+        statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
+    except SqlglotError as exc:
+        raise AccessPolicyViolation("SQL could not be parsed.") from exc
+    if len(statements) != 1:
+        raise AccessPolicyViolation("Only one query can be read with access policies.")
+    statement, applied = _rewrite(statements[0], policies, layout, layout.current_schema, 0)
+    return statement.sql(dialect=DIALECT) if applied else sql

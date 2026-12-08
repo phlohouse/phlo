@@ -14,6 +14,7 @@ Select it with `capabilities.defaults.query_engine: duckdb`. A table store that 
 
 - `query_engine`: `query`, `execute`, `preview` and pandera quality checks on the lake.
 - `read_only_query`: notebook SQL cells and Observatory asset previews, one validated read-only statement with file access off and the configuration locked.
+- `access_policy_enforcer`: `access_policies` column masks and row filters in `phlo.yaml` apply to everyone reading through notebooks, asset previews and Observatory table previews (DuckDB has no users). Pipelines and `phlo duckdb query` read the raw tables. See [Column masks and row filters](../../docs/reference/configuration.md#column-masks-and-row-filters-access_policies).
 - dbt: the engine writes the dbt-duckdb output (lake attached, extensions, settings), so `profiles.yml` needs no edits.
 - CLI: `phlo duckdb query "<sql>"`, `phlo duckdb tables`, and `phlo duckdb portability [paths]`, which reports SQL that would not run unchanged on Trino.
 

@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities import ResourceRef
 from phlo.capabilities.authentication import ServiceTokenAuthenticationProvider
@@ -4357,6 +4358,61 @@ def test_preview_uses_one_bounded_neutral_query_without_a_count(monkeypatch) -> 
     assert preview.row_count is None
     assert preview.has_more is True
     assert calls == [('"hive"."raw"."orders"', 10, 20, "raw")]
+
+
+@pytest.mark.parametrize("masks_previews", [False, True])
+def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
+    monkeypatch, masks_previews: bool
+) -> None:
+    """A table access_policies protect is only previewed by an engine that masks previews."""
+    from phlo.capabilities import QueryPreviewResult
+
+    class FakeQueryEngine:
+        previews_apply_access_policies = masks_previews
+
+        def preview(self, relation, *, limit, offset=0, schema=None):
+            return QueryPreviewResult(
+                columns=["email"],
+                column_types=["varchar"],
+                rows=[{"email": "***"}],
+                has_more=False,
+            )
+
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        "phlo.capabilities.resolve_capability",
+        lambda *_: SimpleNamespace(provider=FakeQueryEngine()),
+    )
+    monkeypatch.setattr(
+        "phlo.config.project.load_project_config",
+        lambda *_: {
+            "access_policies": [
+                {"table": "Sales.Customers", "users": ["a"], "column_masks": {"email": "'***'"}}
+            ]
+        },
+    )
+    protected = ObservatoryTable(
+        id="sales.customers",
+        name="customers",
+        namespace="sales",
+        metadata={"catalog": "iceberg", "schema": "sales", "table": "customers"},
+    )
+    other = ObservatoryTable(
+        id="sales.orders",
+        name="orders",
+        namespace="sales",
+        metadata={"catalog": "iceberg", "schema": "sales", "table": "orders"},
+    )
+
+    assert observatory._preview_from_query_engine(other, limit=5, offset=0) is not None
+    if masks_previews:
+        preview = observatory._preview_from_query_engine(protected, limit=5, offset=0)
+        assert preview is not None and preview.rows == [{"email": "***"}]
+    else:
+        with pytest.raises(HTTPException) as error:
+            observatory._preview_from_query_engine(protected, limit=5, offset=0)
+        assert error.value.status_code == 403
+        assert "access_policies" in error.value.detail
 
 
 def test_preview_with_missing_relation_does_not_discover_catalog(monkeypatch) -> None:

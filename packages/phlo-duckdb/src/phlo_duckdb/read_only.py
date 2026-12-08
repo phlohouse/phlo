@@ -6,6 +6,10 @@ query can read the lake's tables and nothing else: no files, no other
 databases, no settings changes. SQL is also checked before it runs: one query,
 no mutations, no table functions, and only the lake's catalog. The lake has no
 refs, so it serves a single environment: the project's default one.
+
+``access_policies`` in ``phlo.yaml`` apply to every query here, whoever runs
+it (see ``phlo_duckdb.access_policies``); a two-part name that reaches another
+attached database, such as the DuckLake catalogue, is refused.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.config.project import get_default_environment
+from phlo_duckdb import access_policies
+from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
 from phlo_duckdb.engine import open_connection, table_store_attachment
 
 _MAX_SQL_BYTES = 64 * 1024
@@ -140,7 +146,15 @@ class DuckDBReadOnlyQuery:
         sql: str, limit: int, holder: dict[str, Any], ready: threading.Event
     ) -> dict[str, Any]:
         try:
-            conn = open_connection(table_store_attachment(read_only=True))
+            policies = access_policies.configured_policies()
+        except ValueError as exc:
+            ready.set()
+            raise ReadOnlyQueryUnavailable(
+                f"access_policies in phlo.yaml are invalid, so nothing is served: {exc}"
+            ) from exc
+        try:
+            attachment = table_store_attachment(read_only=True)
+            conn = open_connection(attachment)
         except Exception as exc:
             ready.set()
             raise ReadOnlyQueryUnavailable("The DuckDB lake could not be opened.") from exc
@@ -149,6 +163,10 @@ class DuckDBReadOnlyQuery:
         try:
             conn.execute("SET enable_external_access = false")
             conn.execute("SET lock_configuration = true")
+            try:
+                sql = apply_access_policies(sql, policies, LakeLayout.read(conn, attachment.alias))
+            except AccessPolicyViolation as exc:
+                raise ReadOnlyQueryInvalid(str(exc)) from exc
             try:
                 cursor = conn.execute(f"SELECT * FROM ({sql}) AS phlo_query LIMIT {limit + 1}")
                 description = cursor.description or []

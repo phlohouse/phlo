@@ -296,7 +296,7 @@ Invalid values stop `phlo services init` with the key and the reason, for exampl
 
 ### Column masks and row filters (`access_policies`)
 
-Every user of a query engine reads every column and row by default. To hide personal data from some users, opt in with a top-level `access_policies` list and run `phlo services init`. Without the key nothing is generated and the engine behaves as before. The policy is engine-agnostic: any installed engine that declares the `access_policy_enforcer` capability enforces it. `phlo-trino` does, for both the main Trino and the read-only preview Trino.
+Every user of a query engine reads every column and row by default. To hide personal data from some users, opt in with a top-level `access_policies` list and run `phlo services init`. Without the key nothing is generated and the engine behaves as before. The policy is engine-agnostic: the selected query engine (`capabilities.defaults.query_engine`) must declare the `access_policy_enforcer` capability, and enforces it. `phlo-trino` does, for both the main Trino and the read-only preview Trino; `phlo-duckdb` does on the DuckLake stack.
 
 ```yaml
 access_policies:
@@ -319,7 +319,7 @@ access_policies:
 | `column_masks` | Column name to a SQL expression shown in its place, such as `'***'` or `to_hex(sha256(to_utf8(email)))`. It may use the table's other columns and must keep the column's type. The engine's SQL dialect applies. |
 | `row_filter` | A SQL predicate. Restricted users only see rows for which it is true. |
 
-Each entry needs `column_masks` and/or `row_filter`. Two entries that could match the same user on one table are rejected, because engines apply the first matching rule only. If `access_policies` is set and no installed component declares the `access_policy_enforcer` capability, `phlo services init` stops with an error saying so. Invalid values stop it with the key and the reason, for example ``access_policies.0.row_filter: 'region =' is not valid Trino SQL``. `phlo doctor --security` reports `data.access_policies` at `info` level while the key is missing.
+Each entry needs `column_masks` and/or `row_filter`. Two entries that could match the same user on one table are rejected, because engines apply the first matching rule only. If `access_policies` is set and no installed component declares the `access_policy_enforcer` capability, or the selected query engine is not one that does, `phlo services init` stops with an error saying so. Only the selected engine checks the masks and filters in its dialect. Invalid values stop it with the key and the reason, for example ``access_policies.0.row_filter: 'region =' is not valid Trino SQL``. `phlo doctor --security` reports `data.access_policies` at `info` level while the key is missing.
 
 With Trino, Phlo renders Trino's file-based access control (`trino/access-control.properties` and `trino/access-control.json`, with `tables[].columns[].mask` and `tables[].filter`). A restricted user gets `SELECT` only on the table and none of its `$` metadata tables (`customers$files` holds raw column bounds); every other user keeps every privilege. Removing the key and running `phlo services init` deletes the generated files.
 
@@ -330,6 +330,9 @@ Things to know:
 - Without `TRINO_AUTH_TYPE` a Trino user name is whatever the client says, so `users` stops nobody who picks another name. Set authentication, or use `except_users`.
 - Policies apply in the query engine only. They do not cover object storage, Nessie or tools that read files directly.
 - Observatory's Query page and notebook SQL cells run on the read-only `trino-preview` server as service identities, so there every identity is restricted by every entry, whatever `users` or `except_users` says. The preview entrypoint merges the generated rules (`trino-preview/table-rules.json`) ahead of its own.
+- Observatory's legacy table-preview endpoint reads as the API's own identity, so with an engine that masks per user it refuses a protected table (HTTP 403) and points to the asset page or a notebook, where the masks apply.
+
+With DuckDB (`phlo init --stack ducklake`), nothing is generated: DuckDB runs in-process and has no users, so it applies every entry to everyone where Phlo serves the lake to people, whatever `users` or `except_users` says. That covers notebook SQL cells, asset previews and Observatory table previews. Each query is rewritten before it runs so that every reference to a protected table, by any spelling (`customers`, `sales.customers`, `lake.sales.customers`) or through lake views that read it, becomes a subquery that applies `row_filter` to the raw rows and shows each mask in place of its column. Masks and filters are DuckDB SQL; `'***'`, `left(name, 1) || '.'` and `md5(email)` work on both engines. The read path also refuses table functions, a CTE named like a protected table, and any two-part name whose first part is not a schema of the lake (or `information_schema`, `pg_catalog`), such as the DuckLake catalogue `__ducklake_metadata_lake` (which holds inlined rows and column bounds). Pipelines, quality checks and `phlo duckdb query` read the raw tables, as Trino's pipeline identities do, and so does anyone who can open the lake's files. Changes take effect when the API process restarts (`phlo services restart phlo-api`).
 
 ### Validation and secrets
 
