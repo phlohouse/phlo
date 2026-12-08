@@ -569,6 +569,63 @@ def test_services_start_times_out_when_backend_status_call_hangs(
     assert "Containers were left running for inspection" in result.output
 
 
+def test_services_start_timed_out_poll_keeps_the_last_observed_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """A slow host can time out the final inspection; that is not "not created"."""
+    from phlo.cli.commands.services import start as start_module
+
+    class SlowHostBackend:
+        def __init__(self) -> None:
+            self.inspections = 0
+
+        def list_project_containers(self, _project_name: str) -> list[ContainerInfo]:
+            return []
+
+        def project_service_statuses(
+            self, _project_name: str, *, deadline: float
+        ) -> list[ServiceStatus]:
+            del deadline
+            self.inspections += 1
+            if self.inspections == 1:
+                return [ServiceStatus(service="database", state="running", health="starting")]
+            raise subprocess.TimeoutExpired(["docker", "ps"], timeout=1)
+
+    moments = iter([0.0, 30.0, 60.0])
+    monkeypatch.setattr(start_module, "_readiness_monotonic", lambda: next(moments))
+    monkeypatch.setattr(start_module, "_readiness_sleep", lambda _seconds: None)
+    result = _invoke_services_start_with_statuses(
+        monkeypatch,
+        tmp_path,
+        compose="services:\n  database:\n    healthcheck:\n      test: ['CMD', 'true']\n",
+        snapshots=[],
+        backend=SlowHostBackend(),
+    )
+
+    assert result.exit_code == 1
+    assert "database (state=running, health=starting)" in result.output
+    assert "not created" not in result.output
+
+
+def test_services_start_ready_timeout_sets_the_readiness_deadline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from phlo.cli.commands.services import start as start_module
+
+    moments = iter([0.0, 600.0])
+    monkeypatch.setattr(start_module, "_readiness_monotonic", lambda: next(moments))
+    result = _invoke_services_start_with_statuses(
+        monkeypatch,
+        tmp_path,
+        compose="services:\n  database: {}\n",
+        snapshots=[[ServiceStatus(service="database", state="created", health=None)]],
+        args=["--ready-timeout", "600"],
+    )
+
+    assert result.exit_code == 1
+    assert "services did not become ready within 600s" in result.output
+
+
 def test_get_profile_service_names_returns_profile_services() -> None:
     """Keep the exact bundled profile inventory, including required companions."""
     result = get_profile_service_names(("observability",))

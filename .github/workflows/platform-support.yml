@@ -1,0 +1,205 @@
+name: Platform support
+
+# Proves the platforms the support manifest lists beyond Docker on x86-64
+# Linux: every image ships amd64 and arm64, the golden path runs on arm64
+# Linux and on rootless Podman, the services start on macOS through Colima,
+# and the CLI and workspace tests run natively on macOS (Apple Silicon). Nightly calls it; it
+# also runs on demand and on pull requests that change the lanes themselves,
+# never on every PR.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/platform-support.yml
+      - scripts/check_image_platforms.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-support-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image-architectures:
+    name: platforms / every image ships amd64 and arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+      - name: Inspect every vendor runtime and base image
+        run: >-
+          uv run --no-project --with pyyaml python scripts/check_image_platforms.py
+          --output "$RUNNER_TEMP/image-architectures.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: image-architectures
+          path: ${{ runner.temp }}/image-architectures.json
+          if-no-files-found: warn
+
+  golden-path-linux:
+    name: platforms / golden path (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: arm64 Linux, Docker
+            runner: ubuntu-24.04-arm
+            backend: docker
+          - name: x86-64 Linux, rootless Podman
+            runner: ubuntu-latest
+            backend: podman
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      PHLO_CONTAINER_BACKEND: ${{ matrix.backend }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - if: matrix.backend == 'docker'
+        uses: ./.github/actions/docker-mirror
+
+      - name: Start rootless Podman with Docker Compose as its compose provider
+        if: matrix.backend == 'podman'
+        run: |
+          set -euo pipefail
+          # Only Podman serves this lane: a stray Docker call must fail, not
+          # quietly succeed against the runner's Docker daemon.
+          sudo systemctl stop docker.service docker.socket
+          systemctl --user start podman.socket
+          podman info --format 'rootless={{.Host.Security.Rootless}} cgroups={{.Host.CgroupsVersion}} network={{.Host.NetworkBackend}}'
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
+          # Read Docker Hub through its mirror, as the Docker lanes do.
+          mkdir -p ~/.config/containers
+          printf '[[registry]]\nprefix = "docker.io"\nlocation = "docker.io"\n[[registry.mirror]]\nlocation = "mirror.gcr.io"\n' \
+            > ~/.config/containers/registries.conf
+          podman compose version
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Run the golden path from a fresh project
+        run: >-
+          uv run --locked python scripts/run_golden_path.py
+          --mode dev --auto-cleanup
+          --project-dir "$RUNNER_TEMP/phlo-golden-path"
+
+  colima-smoke-macos:
+    name: platforms / services smoke (macOS, Colima)
+    # Hosted Apple Silicon runners cannot start a VM, so Colima runs on the
+    # Intel image; Apple Silicon hosts run the arm64 Linux images proved
+    # above. A nested VM here is too slow to build the Dagster image and
+    # install the source tree into it, so this lane proves the macOS host
+    # path (project creation, Compose layers, bind mounts, published images,
+    # health) on the prebuilt storage, catalogue and query services; the
+    # golden path itself runs on the Linux lanes.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Start Colima with Docker and Compose
+        run: |
+          set -euo pipefail
+          brew install colima docker docker-compose
+          mkdir -p ~/.docker/cli-plugins
+          ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
+          colima start --cpu 4 --memory 12 --disk 60
+          docker info --format 'os={{.OperatingSystem}} arch={{.Architecture}}'
+          docker compose version
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Create a project and start its storage, catalogue and query services
+        run: |
+          set -euo pipefail
+          phlo() { uv --project "$GITHUB_WORKSPACE" run --locked phlo "$@"; }
+          cd "$HOME"
+          phlo init colima-smoke --template csv-batch
+          cd colima-smoke
+          phlo services init --no-dev
+          # The nested VM is slow: Trino alone needs a few minutes to turn healthy.
+          phlo services start --ready-timeout 600 --service postgres --service minio --service minio-setup --service nessie --service trino
+          phlo services status
+          # init picks free host ports, so read the one Trino was given.
+          trino_port="$(grep -E '^TRINO_PORT=' .phlo/overrides/.env | cut -d= -f2)"
+          curl --fail --silent --show-error --retry 20 --retry-delay 6 --retry-all-errors \
+            "http://127.0.0.1:${trino_port}/v1/info"
+
+      - name: Show container state and logs
+        if: failure()
+        run: |
+          docker ps -a
+          for name in $(docker ps -a --format '{{.Names}}'); do
+            echo "::group::$name"
+            docker logs --tail 120 "$name" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+      - name: Stop the services
+        if: always()
+        run: |
+          if [ -d "$HOME/colima-smoke" ]; then
+            cd "$HOME/colima-smoke"
+            uv --project "$GITHUB_WORKSPACE" run --locked phlo services stop --volumes || true
+          fi
+
+  macos-native:
+    name: platforms / CLI and workspace tests (macOS, Apple Silicon)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/python-workspace
+
+      - name: Create and render fresh projects for both stacks
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/projects"
+          mkdir -p "$workdir"
+          cd "$workdir"
+          phlo() { uv --project "$GITHUB_WORKSPACE" run --locked phlo "$@"; }
+          phlo init lakehouse --template csv-batch
+          (cd lakehouse && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
+          phlo init local --stack ducklake --template csv-batch
+          (cd local && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
+
+      # tests/tooling and tests/scripts cover the repository's CI and release
+      # scripts, which run only on Linux runners (GNU bash 5, OpenSSL, Docker).
+      - name: Run the non-integration workspace suite
+        run: >-
+          uv run --locked python -m pytest -m "not integration"
+          -n 3 --dist worksteal --timeout=300 --tb=short
+          --ignore=tests/tooling --ignore=tests/scripts

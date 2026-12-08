@@ -10667,6 +10667,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Seconds to wait for every started service to report ready (default 60, or 180 with Observatory). Raise it on slow hosts, such as a small container VM.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ready_timeout",
+          "nargs": 1,
+          "options": [
+            "--ready-timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },

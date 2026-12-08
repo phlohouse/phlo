@@ -6,7 +6,7 @@ This page gets the `phlo` command working on your machine. When you finish, cont
 
 - Python 3.12 or newer. Python 3.12 and 3.13 are tested in CI.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
-- Docker with Compose v2. Podman with a Compose provider works in experiments but is not tested in CI.
+- Docker with Compose v2, or Podman (see [Use Podman instead of Docker](#use-podman-instead-of-docker)). Linux on x86-64 and arm64 and macOS are tested nightly. On macOS, Colima, Docker Desktop and Podman machines all work; every image ships for both `linux/amd64` and `linux/arm64`, so Apple Silicon runs them natively.
 - 8 GB of RAM and 20 GB of disk for the local stack.
 
 On Windows, run Phlo inside a WSL 2 distribution and keep your project under the Linux filesystem, for example `~/projects`. Paths under `/mnt/c` make container bind mounts slow and unreliable.
@@ -57,14 +57,25 @@ uv pip install phlo phlo-dagster phlo-dlt phlo-pandera phlo-iceberg phlo-nessie 
 
 ## Use Podman instead of Docker
 
-Podman is not tested in CI. If you want to try it, start the Podman machine and tell Phlo which backend to use:
+Tell Phlo to use Podman:
 
 ```bash
-podman machine start
 export PHLO_CONTAINER_BACKEND=podman
 ```
 
-On Linux, `podman machine start` is not needed.
+Or set it for one project in `phlo.yaml`:
+
+```yaml
+infrastructure:
+  container_backend: podman
+```
+
+`phlo services` runs `podman compose`, which hands the work to a compose provider. With `docker-compose` as the provider (the tested setup), it talks to the Podman API socket, so start that first:
+
+- Linux, rootless: `systemctl --user enable --now podman.socket`
+- macOS and Windows: `podman machine start`
+
+`phlo services start` stops with this hint when the socket is not running. Rootless Podman with `docker-compose` on Linux is tested nightly; `podman-compose` as the provider is not.
 
 ## Uninstall
 

@@ -87,7 +87,12 @@ def test_webserver_and_daemon_share_the_postgres_run_evidence_store() -> None:
             assert placeholder in dsn, f"{filename}: {placeholder} missing from DSN"
 
 
-def test_generated_code_service_is_private_and_uses_the_orchestration_identity(tmp_path):
+def test_generated_code_service_is_private_and_uses_the_orchestration_identity(
+    tmp_path, monkeypatch
+):
+    # Host identities are rendered only for Linux hosts; macOS and Windows
+    # container VMs map file ownership themselves.
+    monkeypatch.setattr("phlo.plugins.compose.generator.platform.system", lambda: "Linux")
     discovery = ServiceDiscovery()
     discovery.discover()
     service = discovery.get_service("dagster")

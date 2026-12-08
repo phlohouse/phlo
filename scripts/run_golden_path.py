@@ -33,6 +33,7 @@ from golden_path_common import (  # noqa: E402
     apply_env_updates,
     check_port_in_use,
     cleanup_phlo_containers,
+    container_cli,
     force_remove_directory,
     http_get,
     http_get_basic,
@@ -74,10 +75,10 @@ _COMMON_PORTS = {
 
 def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
     """Report running Phlo containers; stop them when auto-cleanup is enabled."""
-    log_info("Checking for running Docker containers...")
+    log_info(f"Checking for running {container_cli()} containers...")
     try:
         result = subprocess.run(
-            ["docker", "ps", "--format", "{{.Names}}"],
+            [container_cli(), "ps", "--format", "{{.Names}}"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -101,7 +102,7 @@ def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
         removed = cleanup_phlo_containers()
         log_success(f"Stopped and removed {removed} Phlo containers")
     except Exception as e:
-        log_warning(f"Could not check Docker containers: {e}")
+        log_warning(f"Could not check {container_cli()} containers: {e}")
     return True
 
 
@@ -124,20 +125,20 @@ def _check_common_ports(*, auto_cleanup: bool) -> bool:
 
 
 def _check_docker_daemon() -> bool:
-    log_info("Checking Docker daemon...")
+    log_info(f"Checking the {container_cli()} engine...")
     try:
         result = subprocess.run(
-            ["docker", "info"],
+            [container_cli(), "info"],
             capture_output=True,
             timeout=10,
         )
     except Exception as e:
-        log_error(f"Docker check failed: {e}")
+        log_error(f"{container_cli()} check failed: {e}")
         return False
     if result.returncode == 0:
-        log_success("Docker daemon is running")
+        log_success(f"{container_cli()} engine is running")
         return True
-    log_error("Docker daemon is not running")
+    log_error(f"{container_cli()} engine is not running")
     return False
 
 
@@ -1442,7 +1443,7 @@ def _cleanup(run: GoldenPathRun) -> None:
         )
         subprocess.run(
             [
-                "docker",
+                container_cli(),
                 "compose",
                 "-f",
                 str(run.project_dir / ".phlo" / "docker-compose.yml"),
@@ -1478,6 +1479,44 @@ def _run_phases(run: GoldenPathRun) -> None:
         _wait_until_interrupted()
 
 
+def _report_container_state(run: GoldenPathRun, *, tail: int = 120) -> None:
+    """Print the project's container states and the logs of any that are not running healthily.
+
+    Cleanup removes the containers, so a failed run reports them first; without
+    this a CI failure only says that a dependency "failed to start".
+    """
+    cli = container_cli()
+    label = f"label=com.docker.compose.project={run.project_name}"
+    try:
+        listing = subprocess.run(
+            [cli, "ps", "-a", "--filter", label, "--format", "{{.Names}}\t{{.Status}}"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log_warning(f"Could not list containers: {exc}")
+        return
+    log_step("Container state at failure")
+    print(listing.stdout or listing.stderr, flush=True)
+    for line in listing.stdout.splitlines():
+        name, _, status = line.partition("\t")
+        if status.startswith("Up") and "unhealthy" not in status:
+            continue
+        if status.startswith("Exited (0)"):
+            continue
+        log_info(f"Last {tail} log lines of {name} ({status}):")
+        logs = subprocess.run(
+            [cli, "logs", "--tail", str(tail), name],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        print(logs.stdout + logs.stderr, flush=True)
+
+
 def main() -> int:
     """Run the full golden path workflow and return its exit code."""
     run = _new_run(parse_args())
@@ -1491,12 +1530,14 @@ def main() -> int:
         _run_phases(run)
         return 0
     except GoldenPathFailure:
+        _report_container_state(run)
         return 1
     except Exception as e:
         log_error(f"Failed: {e}")
         import traceback
 
         traceback.print_exc()
+        _report_container_state(run)
         return 1
     finally:
         if not run.args.keep_running:

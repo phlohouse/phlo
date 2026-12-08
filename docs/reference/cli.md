@@ -2265,6 +2265,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `observatory_dev` | option | `--observatory-dev` | `boolean` | false | `false` | flag |
 | `allow_unready_production` | option | `--allow-unready-production` | `boolean` | false | `false` | flag |
 | `allow_compose_layers` | option | `--allow-compose-layers` | `boolean` | false | `false` | flag |
+| `ready_timeout` | option | `--ready-timeout` | `float range` | false | `none` | none |
 
 ## `phlo services status`
 

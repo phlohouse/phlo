@@ -1301,6 +1301,8 @@ def test_observatory_docker_statuses_match_services_without_provider_imports(mon
         )
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    # The CLI path is under test, so it must not depend on a docker binary on this host.
+    monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "/usr/bin/docker")
     monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "phlo")
 
     statuses = _load_docker_service_statuses({"trino", "dagster"})

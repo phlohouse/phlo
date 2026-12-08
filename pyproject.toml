@@ -67,7 +67,8 @@ dev = [
     "testcontainers>=4.13.3",
     "pyiceberg>=0.10.0,<0.12",
     "s3fs>=2026.6.0",
-    "pymdx>=0.1.1",
+    # No linux/aarch64 wheel exists; docs builds install pymdx as a tool.
+    "pymdx>=0.1.1; sys_platform != 'linux' or platform_machine != 'aarch64'",
     "minio>=7.2.20",
     "pytest-xdist>=3.8",
     "pytest-timeout>=2.4",

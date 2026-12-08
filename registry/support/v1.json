@@ -2167,38 +2167,47 @@
     },
     "os": {
       "supported": [
-        "Linux"
+        "Linux",
+        "macOS"
       ],
       "tested": [
-        "ubuntu-latest"
+        "ubuntu-latest (x86-64)",
+        "ubuntu-24.04-arm (arm64)",
+        "macos-latest (Apple Silicon): native CLI, project creation and workspace tests",
+        "macos-15-intel: project creation and the storage, catalogue and query services through Colima"
       ],
       "unverified": [
-        "native macOS",
         "native Windows",
-        "other Linux distributions",
-        "non-x86 Linux architectures"
+        "other Linux distributions"
       ],
-      "reason": "Required CI runs on ubuntu-latest; platform tests and documentation do not establish native OS compatibility.",
+      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, start a fresh project's storage, catalogue and query services on macOS through Colima, and run project creation and the non-integration workspace suite natively on Apple Silicon macOS. Hosted Apple Silicon runners cannot start a VM, so containers on Apple Silicon are covered by the arm64 Linux lane, which runs the same linux/arm64 images Colima, Docker Desktop and Podman machines run there.",
       "evidence": [
         ".github/workflows/ci.yml",
+        ".github/workflows/platform-support.yml",
+        ".github/workflows/release-build.yml",
         "docs/getting-started/install.md",
         "tests/runtime/test_definitions.py"
       ]
     },
     "containers": {
       "supported": [
-        "Docker Compose v2 on the CI-tested Linux path"
+        "Docker Compose v2 on Linux (amd64 and arm64)",
+        "Rootless Podman on Linux, with docker-compose as its compose provider",
+        "Colima (Docker runtime) on macOS",
+        "linux/amd64 and linux/arm64 images for every service"
       ],
       "unverified": [
-        "Podman execution",
-        "native macOS/Windows container paths",
-        "non-x86 image architectures"
+        "podman-compose as the Podman compose provider",
+        "Podman machine and Docker Desktop on macOS or Windows",
+        "native Windows container paths"
       ],
-      "reason": "Docker and Podman are documented, but the backend tests mock subprocesses and CI has no Podman lane.",
+      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, start a fresh project's services on macOS through Colima, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64.",
       "evidence": [
         "docs/getting-started/install.md",
         "tests/runtime/test_container_backend.py",
-        ".github/workflows/ci.yml"
+        ".github/workflows/platform-support.yml",
+        ".github/workflows/build-service-images.yml",
+        "scripts/check_image_platforms.py"
       ]
     }
   },

@@ -12,6 +12,7 @@ on a bare interpreter live in this file.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 import time
@@ -71,10 +72,20 @@ upsert_env_file = _core.upsert_env_file
 write_file = _core.write_file
 
 
+def container_cli() -> str:
+    """Return the container CLI the run uses: PHLO_CONTAINER_BACKEND, else docker.
+
+    The harness follows the same environment override as `phlo`, so a Podman
+    run never touches a Docker daemon that happens to be on the host.
+    """
+    selected = os.environ.get("PHLO_CONTAINER_BACKEND", "").strip()
+    return selected if selected in {"docker", "podman"} else "docker"
+
+
 def cleanup_phlo_containers() -> int:
-    """Stop and remove Docker containers whose names match Phlo."""
+    """Stop and remove containers whose names match Phlo."""
     result = subprocess.run(
-        ["docker", "ps", "-aq", "--filter", "name=phlo"],
+        [container_cli(), "ps", "-aq", "--filter", "name=phlo"],
         capture_output=True,
         text=True,
         timeout=30,
@@ -85,13 +96,13 @@ def cleanup_phlo_containers() -> int:
         return 0
 
     subprocess.run(
-        ["docker", "stop", *container_ids],
+        [container_cli(), "stop", *container_ids],
         capture_output=True,
         timeout=60,
         check=True,
     )
     subprocess.run(
-        ["docker", "rm", *container_ids],
+        [container_cli(), "rm", *container_ids],
         capture_output=True,
         timeout=60,
         check=True,
@@ -110,12 +121,14 @@ def verify_bind_mount_visibility(path: Path) -> tuple[bool, str]:
         marker_path.write_text("ok\n")
         result = subprocess.run(
             [
-                "docker",
+                container_cli(),
                 "run",
                 "--rm",
                 "-v",
                 f"{target_path}:/mnt:ro",
-                "alpine:3.20",
+                # Fully qualified: Podman refuses unqualified short names
+                # unless the host configures a search registry.
+                "docker.io/library/alpine:3.24.1",
                 "sh",
                 "-lc",
                 f"test -f /mnt/{marker}",
