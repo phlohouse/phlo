@@ -507,9 +507,8 @@ def unversioned_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, 
             }
         )
     families = {family.prefix for family in LEGACY_FAMILIES if family.successor is not None}
-    if {
-        legacy_family_for_path(str(row["route"]).split(" ", 1)[1]).prefix for row in rows
-    } != families:  # type: ignore[union-attr]
+    mounted = {legacy_family_for_path(str(row["route"]).split(" ", 1)[1]) for row in rows}
+    if {family.prefix for family in mounted if family is not None} != families:
         raise RuntimeError("Every unversioned route family must have mounted routes")
     return rows
 

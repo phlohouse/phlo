@@ -61,6 +61,7 @@ def test_module_aliases_warn_and_resolve_and_unknown_names_raise(uses: list) -> 
         "phlo.mod", {"old": deprecation.DeprecatedAlias(lambda: 42, "0.21.0", "phlo.mod.new")}
     )
     module = types.ModuleType("phlo.mod")
+    # reason: a module-level __getattr__ (PEP 562) is how deprecated_attributes is installed
     module.__getattr__ = getattr_  # type: ignore[method-assign]
     with pytest.warns(DeprecationWarning, match="phlo.mod.old"):
         assert getattr_("old") == 42

@@ -91,6 +91,7 @@ def deprecated(
                 warn_deprecated(subject, removed_in=removed_in, replacement=replacement)
                 original_init(self, *args, **kwargs)
 
+            # reason: wrapping a class constructor in place is the point of this helper
             target.__init__ = __init__  # type: ignore[method-assign]
             return target
 
