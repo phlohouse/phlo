@@ -1479,6 +1479,44 @@ def _run_phases(run: GoldenPathRun) -> None:
         _wait_until_interrupted()
 
 
+def _report_container_state(run: GoldenPathRun, *, tail: int = 120) -> None:
+    """Print the project's container states and the logs of any that are not running healthily.
+
+    Cleanup removes the containers, so a failed run reports them first; without
+    this a CI failure only says that a dependency "failed to start".
+    """
+    cli = container_cli()
+    label = f"label=com.docker.compose.project={run.project_name}"
+    try:
+        listing = subprocess.run(
+            [cli, "ps", "-a", "--filter", label, "--format", "{{.Names}}\t{{.Status}}"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        log_warning(f"Could not list containers: {exc}")
+        return
+    log_step("Container state at failure")
+    print(listing.stdout or listing.stderr, flush=True)
+    for line in listing.stdout.splitlines():
+        name, _, status = line.partition("\t")
+        if status.startswith("Up") and "unhealthy" not in status:
+            continue
+        if status.startswith("Exited (0)"):
+            continue
+        log_info(f"Last {tail} log lines of {name} ({status}):")
+        logs = subprocess.run(
+            [cli, "logs", "--tail", str(tail), name],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        print(logs.stdout + logs.stderr, flush=True)
+
+
 def main() -> int:
     """Run the full golden path workflow and return its exit code."""
     run = _new_run(parse_args())
@@ -1492,12 +1530,14 @@ def main() -> int:
         _run_phases(run)
         return 0
     except GoldenPathFailure:
+        _report_container_state(run)
         return 1
     except Exception as e:
         log_error(f"Failed: {e}")
         import traceback
 
         traceback.print_exc()
+        _report_container_state(run)
         return 1
     finally:
         if not run.args.keep_running:
