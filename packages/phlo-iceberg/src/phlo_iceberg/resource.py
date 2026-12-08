@@ -77,6 +77,7 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.history import HistoryPolicy, HistoryWriteError
 from phlo.capabilities.interfaces import (
+    EngineAttachment,
     MaintenanceExecutor,
     TableExport,
     TableStateObservation,
@@ -738,6 +739,16 @@ class IcebergResource:
             raise tables.StaleTableRevision(
                 "Table revision changed during rollback; refresh snapshot history."
             ) from exc
+
+    # -- Engine attachment (EngineAttachableTableStore) --------------------
+
+    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
+        """Let DuckDB read the tables through the REST catalog; writes stay with PyIceberg."""
+        if engine != "duckdb" or not read_only:
+            return None
+        from phlo_iceberg.engine_attachment import duckdb_attachment
+
+        return duckdb_attachment(get_settings(), ref=self.ref)
 
     def list_tables(self, *, namespace: str, ref: str) -> list[str]:
         """List fully qualified tables through the provider's catalog."""

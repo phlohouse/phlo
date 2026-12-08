@@ -27,7 +27,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.config.project import get_default_environment
-from phlo_duckdb.engine import open_connection, table_store_attachment
+from phlo_duckdb.engine import open_connection, quote_literal, table_store_attachment
 
 _MAX_SQL_BYTES = 64 * 1024
 
@@ -140,13 +140,19 @@ class DuckDBReadOnlyQuery:
         sql: str, limit: int, holder: dict[str, Any], ready: threading.Event
     ) -> dict[str, Any]:
         try:
-            conn = open_connection(table_store_attachment(read_only=True))
+            attachment = table_store_attachment(read_only=True)
+            conn = open_connection(attachment)
         except Exception as exc:
             ready.set()
             raise ReadOnlyQueryUnavailable("The DuckDB lake could not be opened.") from exc
         holder["conn"] = conn
         ready.set()
         try:
+            if attachment.locations:
+                # The store's own remote locations (catalog, table files) stay
+                # readable; every other file and URL is closed below.
+                listed = ", ".join(quote_literal(location) for location in attachment.locations)
+                conn.execute(f"SET allowed_directories = [{listed}]")
             conn.execute("SET enable_external_access = false")
             conn.execute("SET lock_configuration = true")
             try:
