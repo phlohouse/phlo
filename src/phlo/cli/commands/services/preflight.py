@@ -65,16 +65,40 @@ def _resolve_environment(phlo_dir: Path, production: bool) -> str:
     return value or "dev"
 
 
+_MARKERS = {
+    ProductionReadinessState.PASSED: "ok",
+    ProductionReadinessState.NOT_ENABLED: "off",
+    ProductionReadinessState.NOT_APPLICABLE: "n/a",
+}
+
+
 def _render_report(report) -> None:
     """Render a concise human table for the readiness report."""
     click.echo(f"Production readiness: {'PASS' if report.passed else 'FAIL'}")
     click.echo(f"Environment: {report.environment}")
+    click.echo(f"Stage: {report.stage.replace('_', ' ')}")
     click.echo(f"Services: {', '.join(report.services) or '(none)'}")
     for check in report.checks:
-        marker = "ok" if check.state in (ProductionReadinessState.PASSED,) else check.state.value
-        if check.state is ProductionReadinessState.PASSED and check.message.startswith("WARNING:"):
+        marker = _MARKERS.get(check.state, check.state.value)
+        if check.message.startswith("WARNING:"):
             marker = "warning"
         click.echo(f"  [{marker:>12}] {check.id.value}: {check.message}")
+    if any(check.state is ProductionReadinessState.NOT_ENABLED for check in report.checks):
+        click.echo(
+            "Checks marked off are hardening this project has not turned on; "
+            "each is checked once it is on."
+        )
+
+
+def discover_readiness_capabilities() -> None:
+    """Load provider plugins so backend and authorization adapters are visible.
+
+    Authentication providers are left out: the report checks the sign-in
+    configuration itself, and the OIDC provider would fetch keys on load.
+    """
+    from phlo.application.discovery import discover_capabilities
+
+    discover_capabilities(authentication=False)
 
 
 @click.command("preflight", cls=PhloCommand)
@@ -84,6 +108,14 @@ def _render_report(report) -> None:
     help="Evaluate the production readiness posture (defaults from project env files).",
 )
 @click.option("--json", "as_json", is_flag=True, help="Emit the stable JSON report.")
+@click.option(
+    "--live",
+    is_flag=True,
+    help=(
+        "Also observe the running deployment: the identity provider's keys and the "
+        "managed grants on each backend, for the hardening the project turned on."
+    ),
+)
 @click.option(
     "--observatory-dev",
     is_flag=True,
@@ -96,12 +128,21 @@ def _render_report(report) -> None:
     help="Persist the JSON report atomically at mode 0600.",
 )
 def preflight_cmd(
-    production: bool, as_json: bool, output_path: Path | None, observatory_dev: bool
+    production: bool,
+    as_json: bool,
+    output_path: Path | None,
+    observatory_dev: bool,
+    live: bool,
 ) -> None:
     """Evaluate production readiness for the generated stack.
 
+    Only hardening the project turned on (sign-in, TLS, signed audit, an RBAC
+    policy, separate workload identities) is checked; the rest is reported as
+    off. Anything that is on and broken fails.
+
     Examples:
         phlo services preflight --production
+        phlo services preflight --production --live
         phlo services preflight --production --json
         phlo services preflight --production --json --output .phlo/preflight.json
     """
@@ -127,10 +168,12 @@ def preflight_cmd(
         compose_file=compose_file,
         service_names=service_names,
     )
+    discover_readiness_capabilities()
     report = run_production_readiness(
         plan=plan,
         project_root=project_root,
         environment=environment,
+        live=live,
     )
 
     if output_path is not None:

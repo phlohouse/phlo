@@ -780,19 +780,22 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
     ``--allow-unready-production`` (or ``PHLO_ALLOW_UNREADY_PRODUCTION=true``):
     each failed check is then reported as a warning and the start proceeds.
     """
+    # Reuse the discovery and human rendering owned by `phlo services preflight`.
+    from phlo.cli.commands.services.preflight import (
+        _render_report,
+        discover_readiness_capabilities,
+    )
     from phlo.security.production_preflight import (
         ProductionReadinessState,
         run_production_readiness,
     )
 
+    discover_readiness_capabilities()
     report = run_production_readiness(
         plan=plan,
         project_root=plan.project_root,
         environment=plan.environment or "production",
     )
-
-    # Reuse the human rendering owned by `phlo services preflight`.
-    from phlo.cli.commands.services.preflight import _render_report
 
     _render_report(report)
 

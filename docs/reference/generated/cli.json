@@ -10117,6 +10117,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Also observe the running deployment: the identity provider's keys and the managed grants on each backend, for the hardening the project turned on.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "live",
+          "nargs": 1,
+          "options": [
+            "--live"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Check the local Observatory identity, policy and environment contract.",
           "is_flag": true,
           "kind": "option",

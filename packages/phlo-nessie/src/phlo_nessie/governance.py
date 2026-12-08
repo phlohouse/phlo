@@ -81,10 +81,11 @@ def _evaluate_rule(expression: str, *, role: str, op: str, ref: str, path: str) 
 
 def _default_live_check() -> bool:
     """Return whether Nessie answers its config endpoint over HTTP."""
+    host = os.environ.get("NESSIE_HOST", "").strip() or "localhost"
     port = os.environ.get("NESSIE_PORT", "10003")
     try:
         with urllib.request.urlopen(
-            f"{http_scheme()}://localhost:{port}/api/v1/config",
+            f"{http_scheme()}://{host}:{port}/api/v1/config",
             timeout=3,
             context=ssl_context(),
         ) as response:

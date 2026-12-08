@@ -456,6 +456,75 @@ explicitly; the local SQLite file is then used with the warning
 `run_evidence_sqlite_in_production` (not shared between replicas, not durable
 unless the path is on a persistent volume).
 
+## Amendment 2026-12-08: readiness checks the hardening a project turned on
+
+Phlo is a framework: sign-in, TLS, signed audit, managed backend grants and
+separate workload identities are choices the operator makes, off by default for a
+plain `phlo init`. Before this amendment the readiness report required all of
+them, and the backend check could never pass because `phlo services preflight`
+did not load provider plugins, so no production start passed without
+`--allow-unready-production`. The `security`, `run_evidence`, `maintenance` and
+`golden_path` release gates, whose production-scope evidence includes this
+report, could not pass either.
+
+1. **A new state, `not_enabled`.** It joins the closed vocabulary (with the
+   reason code `not_enabled`) and passes the report. It means the project has
+   not turned this hardening on. Messages that matter (sign-in off, TLS off)
+   still start with `WARNING:`. `passed` keeps its meaning: what is on was
+   verified.
+2. **What turns each item on, and what is then required.**
+   - Sign-in: on when a selected service serves the Phlo API (its generated
+     environment declares `PHLO_AUTHORIZATION_MODE`; no service names are listed
+     in core) and the project has not turned it off with `PHLO_AUTH_DEV_MODE`
+     (which `--no-auth` records on the service) or `PHLO_AUTHORIZATION_MODE=optional`.
+     Production resolves an unset mode to `required`, so such a service refuses
+     every request until a provider exists: the report says so and fails. When
+     on, `http.authorization_required`, `authn.provider`,
+     `oidc.issuer_audience_jwks`, `authz.backend` and
+     `policy.compiled_verification` require a complete OIDC provider, a
+     registered authorization backend and a loadable RBAC policy. Without such a
+     service they are `not_applicable`. A half-configured provider or a named but
+     unregistered authorization backend fails whatever the choice.
+   - TLS (`tls.external_endpoint`): on with `tls: {enabled: true}` or
+     `PHLO_TLS_ENABLED`; the stack CA and every selected service's certificate
+     must then be present, issued by that CA and unexpired. A TLS edge declared
+     in Compose still passes as before. Otherwise `not_enabled` with a warning.
+   - Signed audit (`audit.key_backend`): on when `PHLO_AUDIT_HMAC_KEY` is set or
+     regulated mode is on; both HMAC keys are then required. The signature key
+     phlo-api generates for itself does not turn it on.
+   - Managed backend grants (`backend.readiness`): on when the project has an
+     RBAC policy. The backends are the selected services whose providers
+     register a `backend_readiness` adapter (no hard-coded backend list). The
+     static stage requires the adapters; the live stage runs them.
+   - Workload identities (`identity.workload.*`): on per workload once any of
+     its credential references is set; all of them are then required, distinct
+     and non-default.
+   Generated credentials, secret-file modes, internal-only protected ports, the
+   production environment and a non-development Compose file are always
+   checked, because phlo produces them.
+3. **Stage B is `phlo services preflight --production --live`.** It emits the
+   same report with `stage: runtime_attestation` and adds observations for what
+   is on: it fetches the identity provider's JWKS and requires at least one key,
+   and it runs each selected backend's readiness adapter with the project's
+   effective environment, which compares phlo-managed grants with the canonical
+   policy. A backend phlo has never synced grants to, or one with no
+   managed-policy path, reports `not_applicable` instead of drift; drift fails;
+   an unreachable backend is `unavailable` and fails, so the live stage runs
+   from a host that can reach the backends. `phlo services start` in production
+   runs Stage A before contacting the container backend, as before; Stage B is
+   run on demand against the running stack and by the release golden path. This
+   replaces decision 7.2's requirement that `services start` run Stage B.
+4. **The CLI loads provider plugins before evaluating.** Both `phlo services
+   preflight` and the production start discover capabilities first, so
+   provider-owned adapters and authorization backends are visible.
+
+A fresh `phlo services init --production` stack with nothing turned on passes the
+static preflight, with every option it left off listed. `--allow-unready-production`
+stays for a stack whose enabled hardening is broken. The release gates are
+unchanged: they pass when a release candidate passes the release golden path in
+production qualification scope (ADR 0053, ADR 0068), whose
+`production_preflight` step is this report.
+
 ## Related
 
 - ADR 0041: Capability Primitives and Orchestrator Adapters
