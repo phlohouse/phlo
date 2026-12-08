@@ -4,7 +4,7 @@ category: observability
 default: false
 profile: observability
 
-image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.2.3@sha256:951d86983db108f7c853ae9f2152577153ee36a868ac75d40aed82de4407ed35
+image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.2.3@sha256:14f0dbd17a78228232e38552ea089908c52e121cb7c31eb081be6eb29b1653d5
 
 depends_on:
   - postgres
