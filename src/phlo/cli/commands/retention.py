@@ -20,6 +20,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -108,7 +109,23 @@ def run_local(dry_run: bool, output_json: bool) -> int:
         for item in policies
         if (warning := snapshot_floor_warning(item.policy.snapshots))
     ]
-    report = run_retention(policies, dry_run=dry_run).to_dict()
+    try:
+        report = run_retention(policies, dry_run=dry_run).to_dict()
+    except PhloConfigError as exc:
+        # A store that cannot enforce a policy fails the whole run before any
+        # table is touched; report it as a configuration error, not a crash.
+        if output_json:
+            click.echo(
+                json_envelope(
+                    errors=[str(exc)],
+                    warnings=warnings,
+                    status="error",
+                    reason_code="configuration_error",
+                )
+            )
+        else:
+            click.echo(f"Error: {exc}", err=True)
+        return 1
     failed = any(table["status"] == "error" for table in report["tables"])
     if output_json:
         click.echo(

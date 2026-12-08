@@ -41,12 +41,15 @@ def _declares(spec: Any, flag: str) -> bool:
     return bool(getattr(getattr(spec, "support", None), flag, False))
 
 
-def resolve_enforcer(*, need_snapshot_expiry: bool = False) -> Enforcer:
+def resolve_enforcer(*, need_snapshot_expiry: bool = False, name: str | None = None) -> Enforcer:
     """Find the installed table store that declares retention enforcement.
 
+    ``name`` picks a specific table store (a policy's ``store``); otherwise the
+    only capable store, or the configured default among several, is used.
     Raises: PhloConfigError, with an error built from what is installed, when no
     table store declares ``supports_row_delete`` (and ``supports_snapshot_expiry``
-    when a policy asks for history expiry).
+    when a policy asks for history expiry), or the named store is missing or
+    does not declare it.
     """
     specs = get_capability_registry().list("table_store")
     flag = "supports_snapshot_expiry" if need_snapshot_expiry else "supports_row_delete"
@@ -57,12 +60,35 @@ def resolve_enforcer(*, need_snapshot_expiry: bool = False) -> Enforcer:
         and (not need_snapshot_expiry or _declares(spec, "supports_snapshot_expiry"))
         and isinstance(spec.provider, RetentionTableStore)
     ]
-    if not capable:
-        installed = ", ".join(
-            f"{spec.name} (row delete: {'yes' if _declares(spec, 'supports_row_delete') else 'no'}, "
-            f"snapshot expiry: {'yes' if _declares(spec, 'supports_snapshot_expiry') else 'no'})"
-            for spec in specs
-        )
+    installed = ", ".join(
+        f"{spec.name} (row delete: {'yes' if _declares(spec, 'supports_row_delete') else 'no'}, "
+        f"snapshot expiry: {'yes' if _declares(spec, 'supports_snapshot_expiry') else 'no'})"
+        for spec in specs
+    )
+    if name is not None:
+        by_name = {spec.name: spec for spec in capable}
+        if name not in by_name:
+            raise PhloConfigError(
+                message=(
+                    f"retention names table store {name!r}, which "
+                    + (
+                        f"does not declare {flag}"
+                        if any(spec.name == name for spec in specs)
+                        else "is not installed"
+                    )
+                    + (
+                        f"; installed: {installed}"
+                        if installed
+                        else "; no table store is installed"
+                    )
+                ),
+                suggestions=[
+                    "Name an installed table store that declares retention support",
+                    "Leave store out to use the project's configured table store",
+                ],
+            )
+        chosen = by_name[name]
+    elif not capable:
         raise PhloConfigError(
             message=(
                 f"retention is configured but no installed table store declares {flag}"
@@ -73,19 +99,23 @@ def resolve_enforcer(*, need_snapshot_expiry: bool = False) -> Enforcer:
                 "Remove the retention policy so nothing is deleted",
             ],
         )
-    chosen = capable[0]
-    if len(capable) > 1:
-        default = resolve_capability("table_store")
-        by_name = {spec.name: spec for spec in capable}
-        if default is None or default.name not in by_name:
-            raise PhloConfigError(
-                message=(
-                    "several table stores declare retention support "
-                    f"({', '.join(sorted(by_name))}) and none is the configured default"
-                ),
-                suggestions=["Set PHLO_DEFAULT_CAPABILITIES=table_store:<name>"],
-            )
-        chosen = by_name[default.name]
+    else:
+        chosen = capable[0]
+        if len(capable) > 1:
+            default = resolve_capability("table_store")
+            by_name = {spec.name: spec for spec in capable}
+            if default is None or default.name not in by_name:
+                raise PhloConfigError(
+                    message=(
+                        "several table stores declare retention support "
+                        f"({', '.join(sorted(by_name))}) and none is the configured default"
+                    ),
+                    suggestions=[
+                        "Set PHLO_DEFAULT_CAPABILITIES=table_store:<name>",
+                        "Or name the table store with the policy's store key",
+                    ],
+                )
+            chosen = by_name[default.name]
     return Enforcer(
         name=chosen.name,
         provider=chosen.provider,
@@ -107,6 +137,7 @@ class TableOutcome:
     detail: str | None = None
     asset_key: str | None = None
     source: str = ""
+    store: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return the serialisable record used for CLI output and run metadata."""
@@ -122,6 +153,7 @@ class TableOutcome:
                 "snapshot_status": self.snapshot_status,
                 "detail": self.detail,
                 "source": self.source,
+                "store": self.store,
             }.items()
             if value is not None
         }
@@ -169,6 +201,58 @@ def _expire(
         outcome.status = ERROR
 
 
+def _enforcers(policies: list[TablePolicy], given: Enforcer | None) -> dict[str | None, Enforcer]:
+    """Resolve one enforcer per distinct ``store`` named by the policies, before touching any table.
+
+    Every store is resolved up front, so a misconfigured store fails the run
+    before any row is deleted anywhere.
+    """
+    stores: dict[str | None, bool] = {}
+    for item in policies:
+        stores[item.policy.store] = stores.get(item.policy.store, False) or (
+            item.policy.snapshots is not None
+        )
+    if given is not None:
+        return dict.fromkeys(stores, given)
+    return {
+        store: resolve_enforcer(need_snapshot_expiry=needs_expiry, name=store)
+        for store, needs_expiry in stores.items()
+    }
+
+
+def _one_policy_per_table(
+    policies: list[TablePolicy], enforcers: dict[str | None, Enforcer]
+) -> list[TablePolicy]:
+    """Drop repeats of a table once each policy's store is resolved.
+
+    A policy that leaves ``store`` unset and one that names the default store
+    point at the same table: identical ones run once, different ones are refused
+    rather than both deleting.
+    Raises: PhloConfigError when one table resolves to two different policies.
+    """
+    seen: dict[tuple[str, str], TablePolicy] = {}
+    for item in policies:
+        key = (enforcers[item.policy.store].name, item.table)
+        existing = seen.get(key)
+        if existing is None:
+            seen[key] = item
+            continue
+        same = (existing.policy.column, existing.policy.keep, existing.policy.snapshots) == (
+            item.policy.column,
+            item.policy.keep,
+            item.policy.snapshots,
+        )
+        if not same:
+            raise PhloConfigError(
+                message=(
+                    f"table {item.table} in table store {key[0]} has two different retention "
+                    f"policies ({existing.source} and {item.source})"
+                ),
+                suggestions=["Keep a single retention policy per table"],
+            )
+    return list(seen.values())
+
+
 def run_retention(
     policies: list[TablePolicy],
     *,
@@ -185,9 +269,9 @@ def run_retention(
     report = RetentionReport(dry_run=dry_run)
     if not policies:
         return report
-    needs_expiry = any(item.policy.snapshots is not None for item in policies)
-    enforcer = enforcer or resolve_enforcer(need_snapshot_expiry=needs_expiry)
-    report.enforcer = enforcer.name
+    enforcers = _enforcers(policies, enforcer)
+    policies = _one_policy_per_table(policies, enforcers)
+    report.enforcer = ", ".join(sorted({found.name for found in enforcers.values()}))
     now = now or datetime.now(UTC)
     for item in policies:
         cutoff = now - item.policy.keep
@@ -200,21 +284,23 @@ def run_retention(
             source=item.source,
         )
         report.outcomes.append(outcome)
+        store_enforcer = enforcers[item.policy.store]
+        outcome.store = store_enforcer.name
         try:
-            matched = enforcer.provider.count_rows_older_than(
+            matched = store_enforcer.provider.count_rows_older_than(
                 table_name=item.table, column=item.policy.column, cutoff=cutoff
             )
             outcome.rows = matched
             if matched:
                 outcome.status = WOULD_DELETE
                 if not dry_run:
-                    enforcer.provider.delete_rows_older_than(
+                    store_enforcer.provider.delete_rows_older_than(
                         table_name=item.table, column=item.policy.column, cutoff=cutoff
                     )
                     outcome.status = DELETED
             if item.policy.snapshots is not None:
                 _expire(
-                    enforcer,
+                    store_enforcer,
                     outcome,
                     item.table,
                     # Whole hours, rounded up so expiry never removes more than asked.

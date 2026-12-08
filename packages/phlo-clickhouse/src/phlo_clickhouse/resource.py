@@ -20,6 +20,7 @@ on the capability contracts in phlo.capabilities.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 import time
 from typing import TYPE_CHECKING, Any, Iterable
@@ -30,6 +31,7 @@ import pyarrow as pa
 
 from phlo.capabilities import CapabilitySupport
 from phlo.capabilities.interfaces import QueryPreviewResult, QueryRows, TableStore
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
@@ -38,6 +40,11 @@ if TYPE_CHECKING:
     from pandera.pandas import DataFrameModel
 
 logger = get_logger(__name__)
+
+_TYPE_WRAPPERS = ("Nullable(", "LowCardinality(")
+_RETENTION_HISTORY_DETAIL = (
+    "ClickHouse keeps no table history: the retention delete already removed the rows from disk"
+)
 
 CLICKHOUSE_QUERY_ENGINE_SUPPORT = CapabilitySupport(
     supports_snapshots=False,
@@ -539,3 +546,94 @@ class ClickHouseResource(TableStore):
             bool: "UInt8",
         }
         return type_map.get(py_type, "String")
+
+    # -- Retention (RetentionTableStore) ------------------------------------
+
+    def _retention_predicate(
+        self, table_name: str, column: str, cutoff: datetime, override_ref: str | None
+    ) -> tuple[str, str]:
+        """Return ``(qualified table, predicate)`` for rows of ``column`` before ``cutoff``.
+
+        The cutoff literal is formatted for the column's own type. Raises:
+        LookupError when the table does not exist, PhloConfigError for a missing
+        or non-date column or a branch ref, ValueError for a naive cutoff.
+        """
+        if override_ref not in (None, "", "main"):
+            raise PhloConfigError(
+                message=f"ClickHouse table_store does not support refs; got override_ref={override_ref!r}"
+            )
+        if cutoff.tzinfo is None:
+            raise ValueError("Retention cutoff must be timezone-aware")
+        namespace, _, bare = table_name.partition(".")
+        if not bare:
+            namespace, bare = "", namespace
+        database = namespace or self._settings().clickhouse_db
+        rows = self.execute(
+            "SELECT name, type FROM system.columns WHERE database = %s AND table = %s",
+            [database, bare],
+        )
+        if not rows:
+            raise LookupError(f"table {table_name} does not exist yet")
+        types = {str(name): str(kind) for name, kind in rows}
+        if column not in types:
+            raise PhloConfigError(
+                message=f"retention column {column!r} is not in the table",
+                suggestions=["Name an existing date or timestamp column"],
+            )
+        column_type = types[column]
+        while column_type.startswith(_TYPE_WRAPPERS):
+            column_type = column_type.split("(", 1)[1][:-1]
+        moment = cutoff.astimezone(UTC)
+        if column_type.startswith("DateTime"):
+            literal = f"toDateTime64('{moment.replace(tzinfo=None).isoformat(sep=' ')}', 6, 'UTC')"
+        elif column_type in ("Date", "Date32"):
+            # A date compares with the cutoff's date, as on every other store:
+            # rows dated on the cutoff day are kept.
+            literal = f"toDate('{moment.date().isoformat()}')"
+        elif column_type in ("String", "FixedString"):
+            # ISO-8601 text sorts chronologically (for example _phlo_partition_date).
+            literal = f"'{moment.date().isoformat()}'"
+        else:
+            raise PhloConfigError(
+                message=f"retention column {column!r} is {types[column]}, not a date or timestamp",
+                suggestions=["Age rows by a Date, DateTime or ISO date String column"],
+            )
+        qualified = f"{self._escape_identifier(database)}.{self._escape_identifier(bare)}"
+        return qualified, f"{self._escape_identifier(column)} < {literal}"
+
+    def count_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> int:
+        """Return how many rows have ``column`` before the timezone-aware ``cutoff``."""
+        qualified, predicate = self._retention_predicate(table_name, column, cutoff, override_ref)
+        rows = self.execute(f"SELECT count() FROM {qualified} WHERE {predicate}")
+        return int(rows[0][0]) if rows else 0
+
+    def delete_rows_older_than(
+        self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None
+    ) -> dict[str, int]:
+        """Delete rows with ``column`` before ``cutoff`` and wait until the parts are rewritten.
+
+        A synchronous mutation (``mutations_sync = 2``) rewrites the affected
+        parts on every replica before returning, so the rows are gone from disk.
+        """
+        qualified, predicate = self._retention_predicate(table_name, column, cutoff, override_ref)
+        rows = self.execute(f"SELECT count() FROM {qualified} WHERE {predicate}")
+        matched = int(rows[0][0]) if rows else 0
+        if matched:
+            self.command(
+                f"ALTER TABLE {qualified} DELETE WHERE {predicate} SETTINGS mutations_sync = 2"
+            )
+        logger.info("clickhouse_retention_delete_completed", table_name=table_name, rows=matched)
+        return {"rows_deleted": matched}
+
+    def expire_history(
+        self,
+        *,
+        table_name: str,
+        older_than_hours: int,
+        dry_run: bool = True,
+        override_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Report that there is no history to expire: ClickHouse keeps none."""
+        return {"status": "noop", "snapshots_expired": 0, "detail": _RETENTION_HISTORY_DETAIL}

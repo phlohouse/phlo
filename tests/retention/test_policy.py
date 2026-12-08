@@ -70,6 +70,8 @@ def test_policy_with_snapshots() -> None:
         ({"column": "ts; drop", "keep": "30d"}, "column"),
         ({"column": "ts", "keep": "30d", "extra": 1}, "unknown"),
         ("event_ts", "mapping"),
+        ({"column": "ts", "keep": "30d", "store": "ice berg"}, "store"),
+        ({"column": "ts", "keep": "30d", "store": 3}, "store"),
     ],
 )
 def test_invalid_policies_fail_at_declaration(value: object, message: str) -> None:
@@ -83,3 +85,9 @@ def test_snapshots_below_the_recommended_floor_is_kept_with_a_warning(caplog) ->
     assert policy is not None
     assert policy.snapshots == timedelta(days=1)
     assert "retention_snapshots_below_recommended_floor" in caplog.text
+
+
+def test_store_is_kept_and_recorded() -> None:
+    policy = normalize_retention({"column": "ts", "keep": "30d", "store": "clickhouse"})
+    assert policy is not None and policy.store == "clickhouse"
+    assert policy.to_metadata() == {"column": "ts", "keep": "30d", "store": "clickhouse"}

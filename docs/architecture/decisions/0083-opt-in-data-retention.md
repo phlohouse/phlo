@@ -29,3 +29,8 @@ A lakehouse table grows forever unless someone deletes from it, and deleting row
 - Deletion rewrites data files (copy-on-write), so a large first run on an old table is costly.
 - A table store without the capability cannot enforce retention; installing or writing a plugin that declares it is the whole integration.
 - Dbt models and tables outside Phlo are covered, but the policy column must exist and be a date or timestamp.
+
+## Amendment (2026-12-08): every table store, and a store per policy
+
+- DuckLake, Delta and ClickHouse table stores declare and implement `RetentionTableStore`, so retention is not tied to Iceberg. ClickHouse keeps no table history: its delete is a synchronous mutation that rewrites parts, so it declares `supports_snapshot_expiry` with an `expire_history` that reports there is nothing to expire. Delta expiry is a vacuum of files only older versions reference; DuckLake's expiry is lake-wide.
+- A policy takes an optional `store` key naming the table store that holds the table. Unset, the configured default table store is used, as before. Policies are grouped by store and every named store is resolved before any row is deleted, so a mixed project (lake plus serving store) retains each table where it lives and a wrong store fails closed instead of skipping the table as missing.

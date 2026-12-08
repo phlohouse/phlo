@@ -37,7 +37,7 @@ def policies_from_assets(assets: Iterable[Any]) -> list[TablePolicy]:
         if not isinstance(entry, Mapping):
             continue
         policy = normalize_retention(
-            {key: entry[key] for key in ("column", "keep", "snapshots") if key in entry}
+            {key: entry[key] for key in ("column", "keep", "snapshots", "store") if key in entry}
         )
         if policy is None:
             continue
@@ -61,15 +61,16 @@ def policies_from_project(project_root: Path | None = None) -> list[TablePolicy]
 
 
 def merge_policies(*groups: Iterable[TablePolicy]) -> list[TablePolicy]:
-    """Combine policy lists, keeping the first entry per table.
+    """Combine policy lists, keeping the first entry per table (and named store).
 
     Raises: PhloConfigError when one table has two different policies, rather
     than guessing which one is meant.
     """
-    merged: dict[str, TablePolicy] = {}
+    merged: dict[tuple[str | None, str], TablePolicy] = {}
     for group in groups:
         for item in group:
-            existing = merged.get(item.table)
+            key = (item.policy.store, item.table)
+            existing = merged.get(key)
             if existing is not None and existing.policy != item.policy:
                 raise PhloConfigError(
                     message=(
@@ -78,7 +79,7 @@ def merge_policies(*groups: Iterable[TablePolicy]) -> list[TablePolicy]:
                     ),
                     suggestions=["Keep a single retention policy per table"],
                 )
-            merged.setdefault(item.table, item)
+            merged.setdefault(key, item)
     return list(merged.values())
 
 

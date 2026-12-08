@@ -120,3 +120,28 @@ def test_a_snapshots_window_under_the_recommended_floor_runs_with_a_warning(
     assert envelope["status"] == "success"
     assert envelope["warnings"] and "raw.events: retention snapshots 1d" in envelope["warnings"][0]
     assert fakes.runs == [False]
+
+
+@pytest.mark.parametrize("output_json", [False, True])
+def test_a_store_that_cannot_enforce_is_a_clean_error(
+    fakes: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, output_json: bool
+) -> None:
+    from phlo.exceptions import PhloConfigError
+
+    fakes.policies = [_policy()]
+
+    def refuse(policies: list[TablePolicy], *, dry_run: bool) -> RetentionReport:
+        raise PhloConfigError(
+            message="retention names table store 'nowhere', which is not installed"
+        )
+
+    monkeypatch.setattr("phlo.retention.enforce.run_retention", refuse)
+    args = ["run", "--local", "--dry-run", *(["--json"] if output_json else [])]
+    result = CliRunner().invoke(retention_group, args)
+    assert result.exit_code == 1
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "'nowhere', which is not installed" in result.output
+    if output_json:
+        body = json.loads(result.output)
+        assert body["status"] == "error"
+        assert body["reason_code"] == "configuration_error"
