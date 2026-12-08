@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from phlo.capabilities.interfaces import EngineAttachment
+from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
 from phlo.exceptions import PhloConfigError
 from phlo_duckdb import engine
 from phlo_duckdb.engine import DuckDBEngine, attach_sql
@@ -98,3 +98,51 @@ def test_missing_table_store_is_refused(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(discovery, "discover_capabilities", lambda *a, **k: None)
     with pytest.raises(PhloConfigError, match="no table store"):
         engine.table_store_attachment(read_only=True)
+
+
+def test_read_only_store_explains_it_cannot_be_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    import phlo.capabilities as capabilities
+
+    class ReadOnlyStore:
+        def engine_attachment(self, engine: str, *, read_only: bool = False) -> Any:
+            return EngineAttachment(alias="iceberg", path="warehouse") if read_only else None
+
+    monkeypatch.setattr(
+        capabilities, "resolve_capability", lambda *a, **k: _Resolution(ReadOnlyStore(), "iceberg")
+    )
+    assert engine.table_store_attachment(read_only=True).alias == "iceberg"
+    with pytest.raises(PhloConfigError, match="reads the 'iceberg' table store but cannot write"):
+        engine.table_store_attachment(read_only=False)
+
+
+def test_secret_sql_registers_a_temporary_secret() -> None:
+    sql = engine.secret_sql(
+        "phlo_iceberg_0",
+        EngineSecret(
+            kind="s3",
+            options={"key_id": "k", "secret": "it's", "use_ssl": False, "region": None},
+        ),
+    )
+    assert sql == (
+        'CREATE OR REPLACE TEMPORARY SECRET "phlo_iceberg_0" '
+        "(TYPE s3, KEY_ID 'k', SECRET 'it''s', USE_SSL false)"
+    )
+
+
+def test_connection_registers_secrets_before_attaching(tmp_path: Any) -> None:
+    import duckdb
+
+    path = tmp_path / "store.duckdb"
+    duckdb.connect(str(path)).close()
+    attachment = EngineAttachment(
+        alias="store",
+        path=str(path),
+        secrets=(EngineSecret(kind="s3", options={"key_id": "k", "secret": "s"}),),
+    )
+    conn = engine.open_connection(attachment, extension_directory=str(tmp_path / "ext"))
+    try:
+        names = [row[0] for row in conn.execute("SELECT name FROM duckdb_secrets()").fetchall()]
+        assert names == ["phlo_store_0"]
+        assert conn.execute("SELECT current_database()").fetchall() == [("store",)]
+    finally:
+        conn.close()

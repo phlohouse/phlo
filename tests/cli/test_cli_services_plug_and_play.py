@@ -12,6 +12,7 @@ import yaml
 
 from phlo.cli.commands.services import init as init_module
 from phlo.cli.commands.services import start as start_module
+from phlo.cli.commands.services import utils as utils_module
 from phlo.cli.commands.services.upgrade import _bake_derived_defaults
 from phlo.cli.commands.services.utils import (
     DEFAULT_API_EXTRAS,
@@ -58,10 +59,18 @@ def test_without_the_api_nothing_is_asserted() -> None:
     assert apply_action_defaults([DAGSTER, DAEMON], {}) == {}
 
 
-def test_notebooks_keep_the_default_providers() -> None:
+def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify adding notebooks does not drop the default API providers."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     result = apply_notebook_defaults([API, KERNELS], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
+
+
+def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify a second installed engine (DuckDB next to Trino) gets its API extra."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ("duckdb", "trino"))
+    result = apply_notebook_defaults([API], {})
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
 
 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:

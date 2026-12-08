@@ -1,6 +1,6 @@
 # phlo-duckdb
 
-DuckDB as Phlo's query engine. Queries run in-process against the selected table store, which DuckDB attaches (DuckLake today).
+DuckDB as Phlo's query engine. Queries run in-process against the selected table store, which DuckDB attaches: DuckLake (read and write) or Iceberg through its REST catalog (read only).
 
 ## Installation
 
@@ -9,6 +9,8 @@ uv add "phlo-duckdb[dbt]"
 ```
 
 Select it with `capabilities.defaults.query_engine: duckdb`. A table store that cannot be attached to DuckDB is refused with a message naming it.
+
+On the default Iceberg stack, install it next to Trino and leave `query_engine: trino`: DuckDB then reads the same tables under the catalog name `iceberg` (for example `iceberg.raw.events`), from the catalog's default branch, with the object-store credentials PyIceberg already uses. It does not write Iceberg tables.
 
 ## What it provides
 
