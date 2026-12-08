@@ -7,7 +7,8 @@ project that a service mounts read-write (Observatory settings, API state,
 uploads, notebooks and their runs, and so on), found from the resolved Compose
 model rather than a fixed list so optional services are covered too.
 Generated configuration (files recorded in ``.phlo/upgrade-baseline.json``),
-logs and the backups themselves are left out.
+logs, tool caches (``.cache`` directories) and the backups themselves are left
+out.
 """
 
 from __future__ import annotations
@@ -30,6 +31,14 @@ _EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
 _SECRETS_DIR = Path(".phlo/secrets")
 _ENCRYPTED_SECRETS = Path(".phlo") / ENCRYPTED_SECRETS_FILE
 _PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
+# Tool caches inside a mounted directory are not state. Releases before 0.19
+# left a root-owned uv cache in .phlo/dagster that the operator cannot remove,
+# so restore leaves caches where they are instead of failing on them.
+_CACHE = ".cache"
+
+
+def _not_cache(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
+    return None if _CACHE in Path(member.name).parts else member
 
 
 def _generated_files(project_dir: Path) -> set[Path]:
@@ -97,7 +106,7 @@ def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
                 recorded.append({"path": relative.as_posix(), "kind": "absent"})
                 continue
             kind = "dir" if absolute.is_dir() else "file"
-            tar.add(absolute, arcname=relative.as_posix(), recursive=True)
+            tar.add(absolute, arcname=relative.as_posix(), recursive=True, filter=_not_cache)
             recorded.append({"path": relative.as_posix(), "kind": kind})
     return {"file": ARCHIVE_NAME, "paths": recorded}
 
@@ -107,10 +116,20 @@ def _clear(path: Path) -> None:
         path.unlink()
     elif path.is_dir():
         for child in path.iterdir():
-            if child.is_dir() and not child.is_symlink():
-                shutil.rmtree(child)
-            else:
+            if not (child.is_dir() and not child.is_symlink()):
                 child.unlink()
+            elif child.name == _CACHE:
+                continue
+            elif _contains_cache(child):
+                _clear(child)
+                if not any(child.iterdir()):
+                    child.rmdir()
+            else:
+                shutil.rmtree(child)
+
+
+def _contains_cache(path: Path) -> bool:
+    return any(found.is_dir() for found in path.rglob(_CACHE))
 
 
 def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
