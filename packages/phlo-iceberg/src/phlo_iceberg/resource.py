@@ -2186,7 +2186,7 @@ class IcebergResource:
                 continue
             try:
                 table.io.delete(path)
-            except Exception as exc:  # noqa: BLE001 - report each file's outcome
+            except Exception as exc:  # noqa: BLE001  # reason: report each file's outcome
                 failed.append({"path": path, "error": str(exc)})
                 continue
             deleted.append(path)

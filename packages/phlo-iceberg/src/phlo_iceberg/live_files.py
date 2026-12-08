@@ -121,7 +121,7 @@ def live_file_keys(table: Any, *, since: datetime) -> LiveFiles:
             live.keys.add(storage_path_key(location))
             metadata = FromInputFile.table_metadata(io.new_input(location))
             live.keys |= metadata_file_keys(io, metadata, cache)
-    except Exception as exc:  # noqa: BLE001 - any gap must refuse deletion
+    except Exception as exc:  # noqa: BLE001  # reason: any gap must refuse deletion
         logger.warning("iceberg_live_metadata_unavailable", error=str(exc))
         live.catalog_evidence = "unavailable"
         live.failure = f"live metadata listing failed: {exc}"
