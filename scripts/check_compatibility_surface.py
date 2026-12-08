@@ -40,7 +40,9 @@ CLI_INVENTORY = "docs/reference/generated/cli.json"
 REGISTER = "registry/compatibility/register.json"
 CHANGES = frozenset({"deprecated", "removed", "changed"})
 SURFACES = frozenset({"cli", "http", "python", "entry_point", "hook_event", "schema", "plugin_api"})
-_ADDITIVE_LIST_KEYS = ("options", "secondary_options")
+# Lists that only grow compatibly: a new flag alias or a new allowed value
+# breaks no existing command line. Dropping an entry is still a change.
+_ADDITIVE_LIST_KEYS = ("options", "secondary_options", "choices")
 
 
 @dataclass(frozen=True)
