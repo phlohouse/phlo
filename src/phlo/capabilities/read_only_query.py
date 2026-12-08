@@ -155,6 +155,7 @@ class ReadOnlyExplain(Protocol):
         scope: str,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         """Return the plan for validated SQL in the same shape as ``run``."""
         ...

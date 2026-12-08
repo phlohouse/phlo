@@ -119,6 +119,7 @@ class DuckDBReadOnlyQuery:
         scope: str,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         return await self._bounded(f"EXPLAIN {sql}", budget.rows, budget, should_cancel)
 

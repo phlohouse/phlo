@@ -60,8 +60,10 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
     v1_query._QUERY_SESSIONS.clear()
     calls: list[tuple[str, str, int]] = []
 
-    async def execute(sql, *, catalog, disconnected, limit, **_kwargs):
+    async def execute(sql, *, catalog, disconnected, limit, on_progress=None, **_kwargs):
         calls.append((sql, catalog, limit))
+        if on_progress is not None:
+            on_progress("trino-1", None)
         if sql.startswith("EXPLAIN"):
             return {
                 "columns": [{"name": "Query Plan", "type": "varchar"}],
@@ -409,6 +411,7 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
     )
     assert explained.status_code == 202
     assert _wait_for_result(client, explained.json()["id"], "staging")["status"] == "completed"
+    assert v1_query._QUERY_SESSIONS[explained.json()["id"]].provider_query_id == "trino-1"
     assert calls[-1][1] == "warehouse_staging"
 
     created = client.post(

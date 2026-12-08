@@ -29,6 +29,7 @@ from trino.exceptions import TrinoQueryError
 
 from phlo_api import incidents
 from phlo_api.api import v1_query
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 from phlo_api.observatory_api.v1_preview import execute_preview
 from phlo_trino.cli import trino_group
 
@@ -447,6 +448,12 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(tmp_path, m
                     monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_REPLICA", "1")
                     monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_PROCESS", "1")
                     incidents.initialize_incidents()
+                    # The Query page uses the selected engine; this project selects Trino.
+                    monkeypatch.setattr(
+                        v1_query,
+                        "resolve_read_only_query",
+                        lambda: ("trino", TrinoReadOnlyQuery()),
+                    )
                     # Exercise public query contracts with the real executor and evidence store.
                     # This isolated router does not assert production API authentication readiness.
                     app = FastAPI()

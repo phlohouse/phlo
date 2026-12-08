@@ -92,6 +92,7 @@ class TrinoReadOnlyQuery:
         scope: str,
         budget: ReadOnlyQueryBudget,
         should_cancel: Callable[[], bool] | None = None,
+        on_query_id: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         return await self.run(
             f"EXPLAIN {sql}",
@@ -99,6 +100,7 @@ class TrinoReadOnlyQuery:
             limit=budget.rows,
             budget=budget,
             should_cancel=should_cancel,
+            on_query_id=on_query_id,
         )
 
     def catalog_relations(self, scope: str) -> ReadOnlyCatalogRelations:

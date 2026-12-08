@@ -493,7 +493,11 @@ async def _execute_session(session: QuerySession) -> None:
                 )
             executed = f"EXPLAIN {statement}"
             session.result = await engine.explain(
-                statement, scope=workspace.scope, budget=budget, should_cancel=cancelled
+                statement,
+                scope=workspace.scope,
+                budget=budget,
+                should_cancel=cancelled,
+                on_query_id=query_id,
             )
         else:
             executed = statement
