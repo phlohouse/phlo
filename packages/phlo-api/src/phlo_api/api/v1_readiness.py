@@ -11,16 +11,18 @@ import psycopg2
 from fastapi import APIRouter, Query, Request
 from pydantic import Field
 
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryPreflight,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.config.process import get_process_settings
 from phlo_api.api.v1 import _locations, _target
 from phlo_api.errors import BadGatewayError, BackendUnavailableError
-from phlo_api.observatory_api.v1_preview import (
-    PreviewLimitExceeded,
-    PreviewUnavailable,
-    execute_preview,
-    preview_catalog,
-    preview_preflight,
-)
+from phlo_api.settings import get_deployment_settings
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
@@ -153,37 +155,90 @@ async def _orchestration_readiness(location: str) -> ReadinessCheck:
     return orchestration
 
 
+def _deployment_checks() -> list[ReadinessCheck]:
+    """The process assertions every query engine's sessions rely on."""
+    try:
+        deployment = get_deployment_settings()
+    except ValueError:
+        return [
+            ReadinessCheck(
+                state="unavailable",
+                reason_code="configuration_invalid",
+                message="Deployment process settings are invalid.",
+                remediation="Review process-only assertions and require WEB_CONCURRENCY=1.",
+            )
+        ]
+    return [
+        ReadinessCheck(
+            state="unavailable",
+            reason_code="enforcement_unverified",
+            message=f"Deployment assertion is absent or contradicted: {name}.",
+            remediation=f"Verify {name} in the actual runtime before asserting it. Active sessions are process-local and do not survive restart.",
+        )
+        for name, asserted in (
+            ("single API replica", deployment.query_single_replica),
+            (
+                "single API process",
+                deployment.query_single_process and deployment.web_concurrency == 1,
+            ),
+        )
+        if not asserted
+    ]
+
+
 async def _preview_readiness(request: Request, env: str, ref: str) -> list[ReadinessCheck]:
-    checks = [ReadinessCheck.model_validate(check) for check in preview_preflight(env)]
+    """Readiness of the selected query engine's read-only path for the Query page."""
+    try:
+        _, engine = resolve_read_only_query()
+    except ReadOnlyQueryUnavailable as exc:
+        return [
+            ReadinessCheck(
+                state="disabled",
+                reason_code="intentionally_disabled",
+                message=str(exc),
+                remediation="Install a query engine that offers a read-only path, or select one with capabilities.defaults.query_engine in phlo.yaml.",
+            )
+        ]
+    if isinstance(engine, ReadOnlyQueryPreflight):
+        checks = [ReadinessCheck.model_validate(check) for check in engine.preflight(env)]
+    else:
+        checks = _deployment_checks()
     if any(check.state != "configured" for check in checks):
         return checks
     try:
+        scope = engine.scope(env, ref)
         result = await asyncio.wait_for(
-            execute_preview(
-                "SELECT 1 AS phlo_readiness",
-                catalog=preview_catalog(env, ref),
-                disconnected=request.is_disconnected,
+            engine.run(
+                engine.validate("SELECT 1 AS phlo_readiness", scope),
+                scope=scope,
                 limit=1,
+                budget=ReadOnlyQueryBudget(rows=1, seconds=4),
             ),
             timeout=4,
         )
         if result.get("rows") != [{"phlo_readiness": 1}]:
-            raise PreviewUnavailable("Readiness probe returned an invalid result.")
+            raise ReadOnlyQueryUnavailable("Readiness probe returned an invalid result.")
         checks = [
             ReadinessCheck(
                 state="configured",
                 reason_code="backend_reachable",
-                message="Authenticated query preview connection verified.",
+                message=f"{engine.display_name} read-only query connection verified.",
                 remediation="Connection verification does not verify read-only enforcement, query limits or recovery. These controls also apply during local development; complete the deployment checklist before sharing a deployment.",
             )
         ]
-    except (PreviewUnavailable, PreviewLimitExceeded, TimeoutError):
+    except (
+        ReadOnlyQueryUnavailable,
+        ReadOnlyQueryLimitExceeded,
+        ReadOnlyQueryInvalid,
+        TimeoutError,
+    ) as exc:
+        detail = f" {exc}" if isinstance(exc, ReadOnlyQueryUnavailable) else ""
         checks = [
             ReadinessCheck(
                 state="unavailable",
                 reason_code="backend_unavailable",
-                message="Authenticated preview probe failed or timed out.",
-                remediation="Check preview service reachability, TLS trust and credentials, then check again.",
+                message=f"{engine.display_name} read-only query probe failed or timed out.{detail}",
+                remediation="Check the query engine's reachability, trust and credentials, then check again.",
             )
         ]
     return checks

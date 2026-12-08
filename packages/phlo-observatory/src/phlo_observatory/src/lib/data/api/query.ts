@@ -16,7 +16,7 @@ const sessionSchema = z.object({
   id: z.string(),
   env: environmentSchema,
   nessie_ref: z.string(),
-  engine: z.literal('trino'),
+  engine: z.string(),
   evidence_available: z.boolean(),
   status: z.enum([
     'queued',
@@ -53,7 +53,7 @@ const historySchema = z.object({
       id: z.string(),
       env: environmentSchema,
       nessie_ref: z.string(),
-      engine: z.literal('trino'),
+      engine: z.string(),
       sql_hash: z.string(),
       completed_at: z.string(),
     }),
@@ -70,7 +70,7 @@ export const getQueryHistory = createServerFn({ method: 'GET' })
   )
 
 const queryInputSchema = inputSchema.extend({
-  engine: z.literal('trino').default('trino'),
+  engine: z.string().optional(),
   sql: z
     .string()
     .min(1)
@@ -104,25 +104,52 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
       checks.some((check) => ['disabled', 'unavailable'].includes(check.state))
     )
       return { state: 'unavailable' as const, readiness }
-    const [catalog, refs, engines, saved] = await Promise.all([
-      phloApi(
-        `/api/v1/query/catalog?env=${env}`,
-        z.object({
-          env: environmentSchema,
-          nessie_ref: z.string(),
-          engine: z.string(),
-          catalogs: z.array(
+    // Engines that cannot list their tables still run queries; their catalog is empty.
+    const engines = await phloApi(
+      `/api/v1/query/engines?env=${env}`,
+      z.object({
+        env: environmentSchema,
+        items: z.array(
+          z.object({
+            id: z.string(),
+            status: z.enum(['configured', 'unavailable']),
+            display_name: z.string().nullable().optional(),
+            sql_dialect: z.string().nullable().optional(),
+            can_explain: z.boolean().default(false),
+            can_browse: z.boolean().default(false),
+          }),
+        ),
+      }),
+      { env },
+    )
+    const browsable = engines.items.some((engine) => engine.can_browse)
+    const emptyCatalog = {
+      env,
+      nessie_ref: '',
+      engine: engines.items[0]?.id ?? '',
+      catalogs: [],
+    }
+    const [catalog, refs, saved] = await Promise.all([
+      browsable
+        ? phloApi(
+            `/api/v1/query/catalog?env=${env}`,
             z.object({
-              name: z.string(),
-              truncated: z.boolean(),
-              schemas: z.array(
-                z.object({ name: z.string(), tables: z.array(z.string()) }),
+              env: environmentSchema,
+              nessie_ref: z.string(),
+              engine: z.string(),
+              catalogs: z.array(
+                z.object({
+                  name: z.string(),
+                  truncated: z.boolean(),
+                  schemas: z.array(
+                    z.object({ name: z.string(), tables: z.array(z.string()) }),
+                  ),
+                }),
               ),
             }),
-          ),
-        }),
-        { env },
-      ),
+            { env },
+          )
+        : Promise.resolve(emptyCatalog),
       phloApi(
         `/api/v1/query/refs?env=${env}`,
         z.object({
@@ -132,19 +159,6 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
               env: environmentSchema,
               name: z.string(),
               catalog: z.string(),
-            }),
-          ),
-        }),
-        { env },
-      ),
-      phloApi(
-        `/api/v1/query/engines?env=${env}`,
-        z.object({
-          env: environmentSchema,
-          items: z.array(
-            z.object({
-              id: z.string(),
-              status: z.enum(['configured', 'unavailable']),
             }),
           ),
         }),

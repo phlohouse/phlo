@@ -8,7 +8,7 @@ import hashlib
 import io
 import json
 import re
-from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import uuid4
@@ -16,24 +16,24 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import Field
 
+from phlo.capabilities.read_only_query import (
+    ReadOnlyCatalog,
+    ReadOnlyExplain,
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.config.process import get_process_settings
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_query_sql import (
-    InvalidWorkspaceQuery,
-    bound_workspace_query,
-    validate_workspace_query,
-)
+from phlo_api.api.v1_query_sql import bound_workspace_query
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
-from phlo_api.observatory_api.v1_preview import (
-    PreviewLimitExceeded,
-    PreviewQueryRejected,
-    PreviewUnavailable,
-    execute_preview,
-    preview_catalog,
-)
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
@@ -151,8 +151,14 @@ class QueryRefs(WireModel):
 
 
 class QueryEngine(WireModel):
+    """The selected query engine and what its read-only path can do on the Query page."""
+
     id: str
     status: Literal["configured", "unavailable"]
+    display_name: str | None = None
+    sql_dialect: str | None = None
+    can_explain: bool = False
+    can_browse: bool = False
 
 
 class QueryEngines(WireModel):
@@ -163,7 +169,11 @@ class QueryEngines(WireModel):
 class QueryRequest(WireModel):
     sql: str = Field(min_length=1, max_length=64 * 1024)
     row_limit: int = Field(default=100, ge=1, le=100)
-    engine: Literal["trino"] = "trino"
+    engine: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Must name the selected query engine when given; queries never pick another.",
+    )
 
 
 class QueryColumn(WireModel):
@@ -181,7 +191,7 @@ class QuerySessionView(WireModel):
     id: str
     env: Environment
     nessie_ref: str
-    engine: Literal["trino"] = "trino"
+    engine: str
     evidence_available: bool = False
     status: Literal["queued", "running", "cancelling", "completed", "failed", "cancelled"]
     sql_hash: str
@@ -195,7 +205,7 @@ class QueryHistoryItem(WireModel):
     id: str
     env: Environment
     nessie_ref: str
-    engine: Literal["trino"] = "trino"
+    engine: str = "trino"
     sql_hash: str
     completed_at: datetime
 
@@ -245,6 +255,16 @@ class SavedQueryPage(WireModel):
     items: list[SavedQuery]
 
 
+@dataclass(frozen=True)
+class Workspace:
+    """The selected query engine's read-only path, scoped to one environment and ref."""
+
+    engine_name: str
+    engine: ReadOnlyQueryEngine
+    scope: str
+    nessie_ref: str
+
+
 class QuerySession:
     def __init__(
         self,
@@ -254,16 +274,18 @@ class QuerySession:
         env: Environment,
         nessie_ref: str,
         sql: str,
-        catalog: str,
+        workspace: Workspace | None,
         row_limit: int,
         explain: bool = False,
+        engine_name: str | None = None,
     ) -> None:
         self.id = query_id
         self.actor = actor
         self.env = env
         self.nessie_ref = nessie_ref
         self.sql = sql
-        self.catalog = catalog
+        self.workspace = workspace
+        self.engine_name = engine_name or (workspace.engine_name if workspace else "trino")
         self.row_limit = row_limit
         self.explain = explain
         self.status: Literal[
@@ -274,8 +296,7 @@ class QuerySession:
         self.result: dict[str, Any] | None = None
         self.error: str | None = None
         self.cancel_requested = False
-        self.trino_query_id: str | None = None
-        self.active_uri: str | None = None
+        self.provider_query_id: str | None = None
         self.task: asyncio.Task[None] | None = None
         self.evidence_available = False
 
@@ -306,15 +327,18 @@ def _remember_session(session: QuerySession) -> None:
     session.task = asyncio.create_task(_execute_session(session))
 
 
-def _mapped_catalog(
+def _workspace(
     request: Request,
     env: Environment,
     allowed_query: frozenset[str] = frozenset({"env"}),
     *,
     sessions: bool = True,
-) -> tuple[str, str]:
-    """Resolve the env's catalog. ``sessions=False`` serves one-shot reads that keep no state,
-    so they do not need the single-process assertion that query sessions do."""
+) -> Workspace:
+    """Resolve the selected engine's read-only path and its scope for ``env``.
+
+    ``sessions=False`` serves one-shot reads that keep no state, so they do not
+    need the single-process assertion that query sessions do.
+    """
     target = _target(request, env, allowed_query=allowed_query)
     try:
         deployment = get_deployment_settings()
@@ -329,10 +353,20 @@ def _mapped_catalog(
             "Query workspace requires one explicitly asserted API process; active sessions are process-local."
         )
     try:
-        catalog = preview_catalog(env, target.nessie_ref)
-    except PreviewUnavailable as exc:
+        name, engine = resolve_read_only_query()
+        scope = engine.scope(env, target.nessie_ref)
+    except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(str(exc)) from exc
-    return catalog, target.nessie_ref
+    return Workspace(name, engine, scope, target.nessie_ref)
+
+
+def _catalog_engine(workspace: Workspace) -> ReadOnlyCatalog:
+    if not isinstance(workspace.engine, ReadOnlyCatalog):
+        raise BackendUnavailableError(
+            f"The {workspace.engine.display_name} query engine cannot list its tables; "
+            "queries still run."
+        )
+    return workspace.engine
 
 
 def _query_view(session: QuerySession) -> QuerySessionView:
@@ -340,6 +374,7 @@ def _query_view(session: QuerySession) -> QuerySessionView:
         id=session.id,
         env=session.env,
         nessie_ref=session.nessie_ref,
+        engine=session.engine_name,
         evidence_available=session.evidence_available,
         status=session.status,
         sql_hash=hashlib.sha256(session.sql.encode()).hexdigest(),
@@ -371,9 +406,9 @@ def _audit_query(
 
 def _prepare_query_attempt(
     request: Request, env: Environment, *, operation: str, sql: str
-) -> tuple[str, str]:
+) -> Workspace:
     try:
-        catalog, nessie_ref = _mapped_catalog(request, env)
+        workspace = _workspace(request, env)
     except Exception:
         _audit_query(
             request,
@@ -386,11 +421,11 @@ def _prepare_query_attempt(
     _audit_query(
         request,
         operation=operation,
-        target=f"{env}:{nessie_ref}",
+        target=f"{env}:{workspace.nessie_ref}",
         sql=sql,
         outcome="received",
     )
-    return catalog, nessie_ref
+    return workspace
 
 
 def start_exact_asset_count(
@@ -400,12 +435,12 @@ def start_exact_asset_count(
     table_name: str,
     snapshot_id: str,
 ) -> QuerySessionView:
-    """Start a one-row count pinned to a server-selected table snapshot."""
+    """Start a one-row count pinned to a server-selected Iceberg table snapshot."""
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*", table_name):
         raise HTTPException(status_code=400, detail={"error": "invalid_asset_relation"})
     if not re.fullmatch(r"[0-9]{1,19}", snapshot_id):
         raise HTTPException(status_code=503, detail={"error": "snapshot_identity_unavailable"})
-    catalog, nessie_ref = _prepare_query_attempt(
+    workspace = _prepare_query_attempt(
         request,
         env,
         operation="asset.exact_row_count",
@@ -414,11 +449,11 @@ def start_exact_asset_count(
     schema, table = table_name.split(".")
     sql = (
         "SELECT CAST(COUNT(*) AS VARCHAR) AS row_count FROM "
-        f'"{catalog}"."{schema}"."{table}" FOR VERSION AS OF {snapshot_id}'
+        f'"{workspace.scope}"."{schema}"."{table}" FOR VERSION AS OF {snapshot_id}'
     )
     try:
-        sql = validate_workspace_query(sql, catalog)
-    except InvalidWorkspaceQuery as exc:
+        sql = workspace.engine.validate(sql, workspace.scope)
+    except ReadOnlyQueryInvalid as exc:
         raise BackendUnavailableError(
             "The query engine cannot safely count this Iceberg snapshot."
         ) from exc
@@ -426,9 +461,9 @@ def start_exact_asset_count(
         query_id=uuid4().hex,
         actor=_actor(request),
         env=env,
-        nessie_ref=nessie_ref,
+        nessie_ref=workspace.nessie_ref,
         sql=sql,
-        catalog=catalog,
+        workspace=workspace,
         row_limit=1,
     )
     _remember_session(session)
@@ -438,24 +473,44 @@ def start_exact_asset_count(
 async def _execute_session(session: QuerySession) -> None:
     session.status = "running"
     session.updated_at = datetime.now(UTC)
+    workspace = session.workspace
+    assert workspace is not None
+    engine = workspace.engine
 
-    def progress(query_id: str | None, next_uri: str | None) -> None:
-        if query_id is not None:
-            session.trino_query_id = query_id
-        session.active_uri = next_uri
+    def query_id(value: str) -> None:
+        session.provider_query_id = value
 
+    def cancelled() -> bool:
+        return session.cancel_requested
+
+    budget = ReadOnlyQueryBudget()
     try:
-        statement = bound_workspace_query(session.sql, session.row_limit)
+        statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
         if session.explain:
-            statement = f"EXPLAIN {statement}"
-        session.result = await execute_preview(
-            statement,
-            catalog=session.catalog,
-            disconnected=lambda: asyncio.sleep(0, result=False),
-            limit=session.row_limit,
-            on_progress=progress,
-            should_cancel=lambda: session.cancel_requested,
-        )
+            if not isinstance(engine, ReadOnlyExplain):
+                raise ReadOnlyQueryRejected(
+                    f"The {engine.display_name} query engine cannot explain queries."
+                )
+            executed = f"EXPLAIN {statement}"
+            session.result = await engine.explain(
+                statement,
+                scope=workspace.scope,
+                budget=budget,
+                should_cancel=cancelled,
+                on_query_id=query_id,
+            )
+        else:
+            executed = statement
+            session.result = await engine.run(
+                statement,
+                scope=workspace.scope,
+                limit=session.row_limit,
+                budget=budget,
+                should_cancel=cancelled,
+                on_query_id=query_id,
+            )
+        if session.cancel_requested:
+            raise asyncio.CancelledError
         if get_process_settings().phlo_run_evidence_db_url:
             from phlo_api.incidents import persist_query_execution
 
@@ -466,23 +521,29 @@ async def _execute_session(session: QuerySession) -> None:
                 actor=session.actor,
                 nessie_ref=session.nessie_ref,
                 statement=session.sql,
-                executed_statement=statement,
+                executed_statement=executed,
                 result=session.result,
-                provider_query_id=session.trino_query_id,
+                provider_query_id=session.provider_query_id,
+                engine=workspace.engine_name,
             )
             session.evidence_available = True
         session.status = "completed"
     except asyncio.CancelledError:
+        session.result = None
         session.status = "cancelled"
-    except PreviewLimitExceeded:
+    except ReadOnlyQueryLimitExceeded:
         session.status = "failed"
         session.error = "Query exceeded the configured row, time, or response limit."
-    except PreviewQueryRejected as exc:
+    except ReadOnlyQueryRejected as exc:
+        session.status = "cancelled" if session.cancel_requested else "failed"
+        session.error = None if session.cancel_requested else str(exc)
+    except ReadOnlyQueryUnavailable:
+        session.status = "cancelled" if session.cancel_requested else "failed"
+        if not session.cancel_requested:
+            session.error = "Query engine is unavailable or rejected the query."
+    except ReadOnlyQueryInvalid as exc:
         session.status = "failed"
         session.error = str(exc)
-    except PreviewUnavailable:
-        session.status = "failed"
-        session.error = "Query engine is unavailable or rejected the query."
     except Exception:
         session.status = "failed"
         session.error = "Query could not be completed."
@@ -500,13 +561,28 @@ def _load_saved() -> list[SavedQuery]:
         raise StorageCorruptionError("Query workspace durable state is unavailable") from exc
 
 
-def _validate_saved_sql(sql: str, catalog: str) -> str:
+def _validate_saved_sql(sql: str, workspace: Workspace) -> str:
     try:
-        return validate_workspace_query(sql, catalog)
-    except InvalidWorkspaceQuery as exc:
+        return workspace.engine.validate(sql, workspace.scope)
+    except ReadOnlyQueryInvalid as exc:
         raise HTTPException(
             status_code=422, detail={"error": "invalid_query", "message": str(exc)}
         ) from exc
+
+
+def _check_engine(workspace: Workspace, payload: QueryRequest) -> None:
+    if payload.engine is not None and payload.engine != workspace.engine_name:
+        raise ReadOnlyQueryInvalid(
+            f"Queries here run on the selected {workspace.engine.display_name} engine, "
+            f"not {payload.engine!r}."
+        )
+
+
+def _check_explain(workspace: Workspace) -> None:
+    if not isinstance(workspace.engine, ReadOnlyExplain):
+        raise ReadOnlyQueryInvalid(
+            f"The {workspace.engine.display_name} query engine cannot explain queries."
+        )
 
 
 def _idempotency_key(request: Request) -> str:
@@ -541,65 +617,46 @@ def _saved_name(value: str) -> str:
     return name
 
 
-async def _unsupported_role_tables(catalog: str, tables: list[str]) -> set[str]:
-    """Probe only connector-dependent role tables, under one five-second budget."""
-    unsupported: set[str] = set()
+_DISCONNECTED_BUDGET = ReadOnlyQueryBudget()
 
-    async def probe(table: str) -> None:
-        quoted = catalog.replace('"', '""')
-        try:
-            await execute_preview(
-                f'SELECT * FROM "{quoted}".information_schema."{table}" LIMIT 1',
-                catalog=catalog,
-                disconnected=lambda: asyncio.sleep(0, result=False),
-                limit=1,
-            )
-        except PreviewQueryRejected as exc:
-            if exc.error_name == "NOT_SUPPORTED":
-                unsupported.add(table)
-        except (PreviewLimitExceeded, PreviewUnavailable):
-            pass  # An outage or denied permission is not proof of unsupported metadata.
 
+async def _catalog_read(workspace: Workspace, sql: str, limit: int) -> dict[str, Any]:
+    """One bounded metadata read through the engine's own read-only path."""
     try:
-        async with asyncio.timeout(5):
-            for table in set(tables) & {"roles", "applicable_roles", "enabled_roles"}:
-                await probe(table)
-    except TimeoutError:
-        pass
-    return unsupported
+        return await workspace.engine.run(
+            sql, scope=workspace.scope, limit=limit, budget=_DISCONNECTED_BUDGET
+        )
+    except ReadOnlyQueryRejected as exc:
+        raise BackendUnavailableError("The engine refused to list this catalog level.") from exc
+    except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+        raise BackendUnavailableError("Query catalog is unavailable.") from exc
+
+
+def _relation(sql: str) -> str:
+    return f"({sql}) AS phlo_catalog"
 
 
 @router.get("/query/catalog", response_model=QueryCatalog)
 async def v1_query_catalog(request: Request, env: Environment) -> QueryCatalog:
-    catalog, nessie_ref = _mapped_catalog(request, env)
-    quoted = catalog.replace('"', '""')
-    try:
-        result = await execute_preview(
-            f'SELECT table_schema, table_name FROM "{quoted}".information_schema.tables '
-            "ORDER BY table_schema, table_name LIMIT 101",
-            catalog=catalog,
-            disconnected=lambda: asyncio.sleep(0, result=False),
-            limit=100,
-        )
-    except (PreviewLimitExceeded, PreviewUnavailable) as exc:
-        raise BackendUnavailableError("Query catalog is unavailable.") from exc
+    workspace = _workspace(request, env)
+    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
+    result = await _catalog_read(
+        workspace,
+        f"SELECT table_schema, table_name FROM {_relation(relations.tables)} "
+        "ORDER BY table_schema, table_name LIMIT 101",
+        100,
+    )
     schemas_by_name: dict[str, list[str]] = {}
     for row in result["rows"]:
         schema_name = str(row["table_schema"])
         schemas_by_name.setdefault(schema_name, []).append(str(row["table_name"]))
-    system_tables = schemas_by_name.get("information_schema", [])
-    unsupported = await _unsupported_role_tables(catalog, system_tables)
-    if unsupported:
-        schemas_by_name["information_schema"] = [
-            table for table in system_tables if table not in unsupported
-        ]
     return QueryCatalog(
         env=env,
-        nessie_ref=nessie_ref,
-        engine="trino",
+        nessie_ref=workspace.nessie_ref,
+        engine=workspace.engine_name,
         catalogs=[
             CatalogItem(
-                name=catalog,
+                name=workspace.scope,
                 schemas=[
                     CatalogSchema(name=name, tables=tables)
                     for name, tables in schemas_by_name.items()
@@ -616,28 +673,26 @@ _BROWSE_QUERY = frozenset({"env", "schema", "table", "offset"})
 
 
 def _name_literal(value: str, label: str) -> str:
-    """Quote a catalog object name as a SQL string literal for information_schema filters."""
+    """Quote a catalog object name as a SQL string literal for metadata filters."""
     if not value or len(value) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise BadInputError(f"Give a valid {label} name.")
     return "'" + value.replace("'", "''") + "'"
 
 
-async def _browse(catalog: str, sql: str, offset: int) -> tuple[list[dict[str, Any]], int | None]:
+async def _browse(
+    workspace: Workspace, sql: str, offset: int
+) -> tuple[list[dict[str, Any]], int | None]:
     if not 0 <= offset <= _BROWSE_MAX_OFFSET:
         raise BadInputError("The offset is outside the supported range.")
-    try:
-        result = await execute_preview(
-            f"{sql} OFFSET {offset} LIMIT {_BROWSE_PAGE + 1}",
-            catalog=catalog,
-            disconnected=lambda: asyncio.sleep(0, result=False),
-            limit=_BROWSE_PAGE,
-        )
-    except (PreviewLimitExceeded, PreviewUnavailable) as exc:
-        raise BackendUnavailableError("Query catalog is unavailable.") from exc
-    except PreviewQueryRejected as exc:
-        raise BackendUnavailableError("The engine refused to list this catalog level.") from exc
+    result = await _catalog_read(
+        workspace, f"{sql} OFFSET {offset} LIMIT {_BROWSE_PAGE + 1}", _BROWSE_PAGE
+    )
     rows = list(result["rows"])[:_BROWSE_PAGE]
     return rows, offset + _BROWSE_PAGE if result["has_more"] else None
+
+
+def _kind(row: dict[str, Any]) -> Literal["table", "view"]:
+    return "view" if str(row.get("table_type", "")).upper() == "VIEW" else "table"
 
 
 @router.get("/query/catalog/objects", response_model=CatalogObjects)
@@ -649,33 +704,29 @@ async def v1_query_catalog_objects(
     offset: int = Query(default=0, ge=0, le=_BROWSE_MAX_OFFSET),
 ) -> CatalogObjects:
     """Browse the lakehouse one level at a time, like a database explorer."""
-    catalog, nessie_ref = _mapped_catalog(request, env, _BROWSE_QUERY, sessions=False)
-    meta = '"' + catalog.replace('"', '""') + '".information_schema'
+    workspace = _workspace(request, env, _BROWSE_QUERY, sessions=False)
+    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
     if schema is None and table is not None:
         raise BadInputError("Give the schema that holds the table.")
     if schema is None:
         rows, next_offset = await _browse(
-            catalog, f"SELECT schema_name FROM {meta}.schemata ORDER BY schema_name", offset
+            workspace,
+            f"SELECT schema_name FROM {_relation(relations.schemas)} ORDER BY schema_name",
+            offset,
         )
         items = [CatalogObject(name=str(row["schema_name"]), kind="schema") for row in rows]
     elif table is None:
         rows, next_offset = await _browse(
-            catalog,
-            f"SELECT table_name, table_type FROM {meta}.tables "
+            workspace,
+            f"SELECT table_name, table_type FROM {_relation(relations.tables)} "
             f"WHERE table_schema = {_name_literal(schema, 'schema')} ORDER BY table_name",
             offset,
         )
-        items = [
-            CatalogObject(
-                name=str(row["table_name"]),
-                kind="view" if str(row.get("table_type", "")).upper() == "VIEW" else "table",
-            )
-            for row in rows
-        ]
+        items = [CatalogObject(name=str(row["table_name"]), kind=_kind(row)) for row in rows]
     else:
         rows, next_offset = await _browse(
-            catalog,
-            f"SELECT column_name, data_type, is_nullable FROM {meta}.columns "
+            workspace,
+            f"SELECT column_name, data_type, is_nullable FROM {_relation(relations.columns)} "
             f"WHERE table_schema = {_name_literal(schema, 'schema')} "
             f"AND table_name = {_name_literal(table, 'table')} ORDER BY ordinal_position",
             offset,
@@ -691,8 +742,8 @@ async def v1_query_catalog_objects(
         ]
     return CatalogObjects(
         env=env,
-        nessie_ref=nessie_ref,
-        catalog=catalog,
+        nessie_ref=workspace.nessie_ref,
+        catalog=workspace.scope,
         schema_name=schema,
         table=table,
         items=items,
@@ -711,101 +762,6 @@ def _quoted(catalog: str, schema: str, table: str) -> str:
     return ".".join('"' + part.replace('"', '""') + '"' for part in (catalog, schema, table))
 
 
-async def _catalog_read(catalog: str, sql: str, limit: int) -> dict[str, Any] | None:
-    """One bounded metadata read; ``None`` when the engine cannot answer it."""
-    try:
-        return await execute_preview(
-            sql,
-            catalog=catalog,
-            disconnected=lambda: asyncio.sleep(0, result=False),
-            limit=limit,
-        )
-    except (PreviewLimitExceeded, PreviewUnavailable, PreviewQueryRejected):
-        return None
-
-
-def _sql_text(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
-
-
-async def _rebuilt_ddl(
-    catalog: str,
-    schema: str,
-    table: str,
-    kind: Literal["table", "view"],
-    columns: list[CatalogColumn],
-) -> str | None:
-    """A definition from catalog metadata, for engines that refuse SHOW CREATE.
-
-    Read-only preview identities are not owners, and Trino only shows a
-    definition to an owner. The view text and the table's columns and storage
-    properties are still readable, which is what someone opening the
-    Definition tab wants to see.
-    """
-    name = _quoted(catalog, schema, table)
-    if kind == "view":
-        meta = '"' + catalog.replace('"', '""') + '".information_schema'
-        view = _first(
-            await _catalog_read(
-                catalog,
-                f"SELECT view_definition FROM {meta}.views WHERE table_schema = "
-                f"{_name_literal(schema, 'schema')} AND table_name = {_name_literal(table, 'table')}",
-                1,
-            )
-        )
-        body = view.get("view_definition")
-        if not body:
-            return None
-        return f"-- Rebuilt from information_schema\nCREATE VIEW {name} AS\n{str(body).rstrip()}"
-    if not columns:
-        return None
-    lines = []
-    for column in columns:
-        line = '   "' + column.name.replace('"', '""') + '" ' + (column.data_type or "unknown")
-        if column.comment:
-            line += " COMMENT " + _sql_text(column.comment)
-        lines.append(line)
-    ddl = f"CREATE TABLE {name} (\n" + ",\n".join(lines) + "\n)"
-    properties = '"' + f"{table}$properties".replace('"', '""') + '"'
-    found = await _catalog_read(
-        catalog,
-        f'SELECT key, value FROM "{catalog.replace(chr(34), chr(34) * 2)}".'
-        f'"{schema.replace(chr(34), chr(34) * 2)}".{properties}',
-        50,
-    )
-    values = {str(row.get("key")): str(row.get("value")) for row in (found or {}).get("rows", [])}
-    storage = []
-    if values.get("format"):
-        storage.append("format = " + _sql_text(values["format"].split("/")[-1]))
-    if values.get("format-version", "").isdigit():
-        storage.append("format_version = " + values["format-version"])
-    if values.get("location"):
-        storage.append("location = " + _sql_text(values["location"]))
-    if storage:
-        ddl += "\nWITH (\n   " + ",\n   ".join(storage) + "\n)"
-    return "-- Rebuilt from the catalog; partitioning and sort order are not shown\n" + ddl
-
-
-def _first(result: dict[str, Any] | None) -> dict[str, Any]:
-    rows = (result or {}).get("rows") or []
-    return rows[0] if rows else {}
-
-
-async def _table_kind(catalog: str, schema: str, table: str) -> Literal["table", "view"]:
-    meta = '"' + catalog.replace('"', '""') + '".information_schema'
-    found = await _catalog_read(
-        catalog,
-        f"SELECT table_type FROM {meta}.tables WHERE table_schema = "
-        f"{_name_literal(schema, 'schema')} AND table_name = {_name_literal(table, 'table')}",
-        1,
-    )
-    if found is None:
-        raise BackendUnavailableError("Query catalog is unavailable.")
-    if not found["rows"]:
-        raise NotFoundError("No table or view with that name in this environment.")
-    return "view" if str(found["rows"][0].get("table_type", "")).upper() == "VIEW" else "table"
-
-
 @router.get("/query/catalog/details", response_model=CatalogTableDetails)
 async def v1_query_catalog_details(
     request: Request,
@@ -813,66 +769,53 @@ async def v1_query_catalog_details(
     schema: str = Query(max_length=256),
     table: str = Query(max_length=256),
 ) -> CatalogTableDetails:
-    """Columns with comments, the definition, and (for Iceberg tables) rows and snapshot."""
-    catalog, nessie_ref = _mapped_catalog(request, env, _TABLE_QUERY, sessions=False)
-    name = _quoted(catalog, schema, table)
-    kind = await _table_kind(catalog, schema, table)
-    described = await _catalog_read(catalog, f"SHOW COLUMNS FROM {name}", 100)
-    columns = [
-        CatalogColumn(
-            name=str(row.get("Column")),
-            data_type=str(row["Type"]) if row.get("Type") is not None else None,
-            comment=str(row["Comment"]) if row.get("Comment") else None,
-        )
-        for row in (described or {}).get("rows", [])
+    """Columns with comments, the definition, and the size and snapshot the engine knows."""
+    workspace = _workspace(request, env, _TABLE_QUERY, sessions=False)
+    browser = _catalog_engine(workspace)
+    relations = browser.catalog_relations(workspace.scope)
+    where = (
+        f"WHERE table_schema = {_name_literal(schema, 'schema')} "
+        f"AND table_name = {_name_literal(table, 'table')}"
+    )
+    found = await _catalog_read(
+        workspace, f"SELECT table_type FROM {_relation(relations.tables)} {where}", 1
+    )
+    if not found["rows"]:
+        raise NotFoundError("No table or view with that name in this environment.")
+    kind = _kind(found["rows"][0])
+    listed = await _catalog_read(
+        workspace,
+        f"SELECT column_name, data_type FROM {_relation(relations.columns)} {where} "
+        "ORDER BY ordinal_position",
+        100,
+    )
+    pairs = [
+        (str(row["column_name"]), str(row["data_type"]) if row.get("data_type") else None)
+        for row in listed["rows"]
     ]
-    shown = _first(
-        await _catalog_read(
-            catalog, f"SHOW CREATE {'VIEW' if kind == 'view' else 'TABLE'} {name}", 1
-        )
-    )
-    ddl = next((str(value) for value in shown.values() if value), None) or await _rebuilt_ddl(
-        catalog, schema, table, kind, columns
-    )
-    details = CatalogTableDetails(
+    try:
+        described = await browser.describe_table(workspace.scope, schema, table, kind, pairs)
+    except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+        raise BackendUnavailableError("Query catalog is unavailable.") from exc
+    return CatalogTableDetails(
         env=env,
-        nessie_ref=nessie_ref,
-        catalog=catalog,
+        nessie_ref=workspace.nessie_ref,
+        catalog=workspace.scope,
         schema_name=schema,
         table=table,
         kind=kind,
-        columns=columns,
-        ddl=ddl,
-    )
-    if kind == "table":
-        snapshots = '"' + f"{table}$snapshots".replace('"', '""') + '"'
-        latest = _first(
-            await _catalog_read(
-                catalog,
-                "SELECT CAST(snapshot_id AS VARCHAR) AS snapshot_id, "
-                "CAST(committed_at AS VARCHAR) AS committed_at, "
-                "summary['total-records'] AS total_records "
-                f'FROM "{catalog.replace(chr(34), chr(34) * 2)}"."{schema.replace(chr(34), chr(34) * 2)}".{snapshots} '
-                "ORDER BY committed_at DESC LIMIT 1",
-                1,
+        comment=described.comment,
+        columns=[
+            CatalogColumn(
+                name=name, data_type=data_type, comment=described.column_comments.get(name)
             )
-        )
-        if latest:
-            details.snapshot_id = latest.get("snapshot_id")
-            details.committed_at = latest.get("committed_at")
-            with suppress(TypeError, ValueError):
-                details.row_count = int(latest["total_records"])
-    comment = _first(
-        await _catalog_read(
-            catalog,
-            "SELECT comment FROM system.metadata.table_comments WHERE catalog_name = "
-            f"{_name_literal(catalog, 'catalog')} AND schema_name = {_name_literal(schema, 'schema')} "
-            f"AND table_name = {_name_literal(table, 'table')}",
-            1,
-        )
+            for name, data_type in pairs
+        ],
+        ddl=described.ddl,
+        row_count=described.row_count,
+        snapshot_id=described.snapshot_id,
+        committed_at=described.committed_at,
     )
-    details.comment = str(comment["comment"]) if comment.get("comment") else None
-    return details
 
 
 @router.get("/query/catalog/sample", response_model=CatalogSample)
@@ -883,18 +826,18 @@ async def v1_query_catalog_sample(
     table: str = Query(max_length=256),
 ) -> CatalogSample:
     """The first rows of a table or view, like Snowsight's data preview."""
-    catalog, _ = _mapped_catalog(request, env, _TABLE_QUERY, sessions=False)
-    name = _quoted(catalog, schema, table)
+    workspace = _workspace(request, env, _TABLE_QUERY, sessions=False)
+    name = _quoted(workspace.scope, schema, table)
     try:
-        result = await execute_preview(
-            f"SELECT * FROM {name} LIMIT {_SAMPLE_ROWS + 1}",
-            catalog=catalog,
-            disconnected=lambda: asyncio.sleep(0, result=False),
-            limit=_SAMPLE_ROWS,
+        sql = workspace.engine.validate(
+            f"SELECT * FROM {name} LIMIT {_SAMPLE_ROWS + 1}", workspace.scope
         )
-    except PreviewQueryRejected as exc:
+        result = await workspace.engine.run(
+            sql, scope=workspace.scope, limit=_SAMPLE_ROWS, budget=_DISCONNECTED_BUDGET
+        )
+    except (ReadOnlyQueryRejected, ReadOnlyQueryInvalid) as exc:
         raise UnprocessableInputError(str(exc)) from exc
-    except (PreviewLimitExceeded, PreviewUnavailable) as exc:
+    except (ReadOnlyQueryLimitExceeded, ReadOnlyQueryUnavailable) as exc:
         raise BackendUnavailableError("The data preview is unavailable.") from exc
     return CatalogSample(
         env=env,
@@ -916,31 +859,31 @@ async def v1_query_catalog_search(
     request: Request, env: Environment, q: str = Query(min_length=2, max_length=64)
 ) -> CatalogSearch:
     """Find schemas, tables, views and columns by name across the whole catalog."""
-    catalog, _ = _mapped_catalog(request, env, _SEARCH_QUERY, sessions=False)
-    meta = '"' + catalog.replace('"', '""') + '".information_schema'
+    workspace = _workspace(request, env, _SEARCH_QUERY, sessions=False)
+    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
     pattern = _like(q.strip())
     hidden = "table_schema <> 'information_schema'"
     tables = await _catalog_read(
-        catalog,
-        f"SELECT table_schema, table_name, table_type FROM {meta}.tables WHERE {hidden} AND "
-        f"(lower(table_name) LIKE {pattern} ESCAPE '!' OR lower(table_schema) LIKE {pattern} ESCAPE '!') "
+        workspace,
+        f"SELECT table_schema, table_name, table_type FROM {_relation(relations.tables)} "
+        f"WHERE {hidden} AND (lower(table_name) LIKE {pattern} ESCAPE '!' "
+        f"OR lower(table_schema) LIKE {pattern} ESCAPE '!') "
         "ORDER BY table_schema, table_name LIMIT 51",
         50,
     )
     columns = await _catalog_read(
-        catalog,
-        f"SELECT table_schema, table_name, column_name, data_type FROM {meta}.columns "
+        workspace,
+        "SELECT table_schema, table_name, column_name, data_type "
+        f"FROM {_relation(relations.columns)} "
         f"WHERE {hidden} AND lower(column_name) LIKE {pattern} ESCAPE '!' "
         "ORDER BY table_schema, table_name, ordinal_position LIMIT 51",
         50,
     )
-    if tables is None or columns is None:
-        raise BackendUnavailableError("Query catalog is unavailable.")
     items = [
         CatalogHit(
             schema_name=str(row["table_schema"]),
             table=str(row["table_name"]),
-            kind="view" if str(row.get("table_type", "")).upper() == "VIEW" else "table",
+            kind=_kind(row),
         )
         for row in tables["rows"]
     ] + [
@@ -955,7 +898,7 @@ async def v1_query_catalog_search(
     ]
     return CatalogSearch(
         env=env,
-        catalog=catalog,
+        catalog=workspace.scope,
         q=q,
         items=items,
         truncated=bool(tables["has_more"] or columns["has_more"]),
@@ -964,14 +907,29 @@ async def v1_query_catalog_search(
 
 @router.get("/query/refs", response_model=QueryRefs)
 async def v1_query_refs(request: Request, env: Environment) -> QueryRefs:
-    catalog, nessie_ref = _mapped_catalog(request, env)
-    return QueryRefs(env=env, items=[QueryRef(env=env, name=nessie_ref, catalog=catalog)])
+    workspace = _workspace(request, env)
+    return QueryRefs(
+        env=env, items=[QueryRef(env=env, name=workspace.nessie_ref, catalog=workspace.scope)]
+    )
 
 
 @router.get("/query/engines", response_model=QueryEngines)
 async def v1_query_engines(request: Request, env: Environment) -> QueryEngines:
-    _mapped_catalog(request, env)
-    return QueryEngines(env=env, items=[QueryEngine(id="trino", status="configured")])
+    workspace = _workspace(request, env)
+    engine = workspace.engine
+    return QueryEngines(
+        env=env,
+        items=[
+            QueryEngine(
+                id=workspace.engine_name,
+                status="configured",
+                display_name=engine.display_name,
+                sql_dialect=engine.sql_dialect,
+                can_explain=isinstance(engine, ReadOnlyExplain),
+                can_browse=isinstance(engine, ReadOnlyCatalog),
+            )
+        ],
+    )
 
 
 @router.get("/queries/history", response_model=QueryHistoryPage)
@@ -1006,12 +964,12 @@ async def v1_query_history(
 async def v1_query_submit(
     request: Request, env: Environment, payload: QueryRequest
 ) -> QuerySessionView:
-    catalog, nessie_ref = _prepare_query_attempt(
-        request, env, operation="query.attempt", sql=payload.sql
-    )
+    workspace = _prepare_query_attempt(request, env, operation="query.attempt", sql=payload.sql)
+    nessie_ref = workspace.nessie_ref
     try:
-        sql = validate_workspace_query(payload.sql, catalog)
-    except InvalidWorkspaceQuery as exc:
+        _check_engine(workspace, payload)
+        sql = workspace.engine.validate(payload.sql, workspace.scope)
+    except ReadOnlyQueryInvalid as exc:
         _audit_query(
             request,
             operation="query.attempt",
@@ -1029,7 +987,7 @@ async def v1_query_submit(
         env=env,
         nessie_ref=nessie_ref,
         sql=sql,
-        catalog=catalog,
+        workspace=workspace,
         row_limit=payload.row_limit,
     )
     _remember_session(session)
@@ -1040,12 +998,13 @@ async def v1_query_submit(
 async def v1_query_explain(
     request: Request, env: Environment, payload: QueryRequest
 ) -> QuerySessionView:
-    catalog, nessie_ref = _prepare_query_attempt(
-        request, env, operation="query.explain", sql=payload.sql
-    )
+    workspace = _prepare_query_attempt(request, env, operation="query.explain", sql=payload.sql)
+    nessie_ref = workspace.nessie_ref
     try:
-        sql = validate_workspace_query(payload.sql, catalog)
-    except InvalidWorkspaceQuery as exc:
+        _check_engine(workspace, payload)
+        _check_explain(workspace)
+        sql = workspace.engine.validate(payload.sql, workspace.scope)
+    except ReadOnlyQueryInvalid as exc:
         _audit_query(
             request,
             operation="query.explain",
@@ -1063,7 +1022,7 @@ async def v1_query_explain(
         env=env,
         nessie_ref=nessie_ref,
         sql=sql,
-        catalog=catalog,
+        workspace=workspace,
         row_limit=payload.row_limit,
         explain=True,
     )
@@ -1084,8 +1043,9 @@ def _session_for_actor(query_id: str, request: Request, env: Environment) -> Que
                 env=env,
                 nessie_ref=record["nessie_ref"],
                 sql=record["statement"],
-                catalog="",
+                workspace=None,
                 row_limit=100,
+                engine_name=record.get("engine"),
             )
             session.status = "completed"
             session.result = record["result"]
@@ -1110,8 +1070,6 @@ async def v1_query_cancel(query_id: str, request: Request, env: Environment) -> 
         session.cancel_requested = True
         session.status = "cancelling"
         session.updated_at = datetime.now(UTC)
-        if session.active_uri is not None and session.task is not None:
-            session.task.cancel()
     return _query_view(session)
 
 
@@ -1141,7 +1099,7 @@ async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Res
 
 @router.get("/queries/saved", response_model=SavedQueryPage)
 async def v1_saved_queries(request: Request, env: Environment) -> SavedQueryPage:
-    _, nessie_ref = _mapped_catalog(request, env)
+    nessie_ref = _workspace(request, env).nessie_ref
     return SavedQueryPage(
         env=env,
         items=[item for item in _load_saved() if item.env == env and item.nessie_ref == nessie_ref],
@@ -1154,8 +1112,9 @@ async def v1_saved_query_create(
 ) -> SavedQuery:
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
-    catalog, nessie_ref = _mapped_catalog(request, env)
-    sql = _validate_saved_sql(payload.sql, catalog)
+    workspace = _workspace(request, env)
+    nessie_ref = workspace.nessie_ref
+    sql = _validate_saved_sql(payload.sql, workspace)
     now = datetime.now(UTC)
     item = SavedQuery(
         id=uuid4().hex,
@@ -1201,8 +1160,9 @@ async def v1_saved_query_update(
 ) -> SavedQuery:
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
-    catalog, nessie_ref = _mapped_catalog(request, env)
-    sql = _validate_saved_sql(payload.sql, catalog)
+    workspace = _workspace(request, env)
+    nessie_ref = workspace.nessie_ref
+    sql = _validate_saved_sql(payload.sql, workspace)
 
     def update(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]
@@ -1253,7 +1213,7 @@ async def v1_saved_query_delete(
 ) -> Response:
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
-    _, nessie_ref = _mapped_catalog(request, env)
+    nessie_ref = _workspace(request, env).nessie_ref
 
     def delete(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]

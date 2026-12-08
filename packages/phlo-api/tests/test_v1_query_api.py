@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 
 from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
 from phlo_api.api import v1_query
+from phlo_api import trino_read_only
+from phlo_api.observatory_api.v1_preview import PreviewQueryRejected, PreviewUnavailable
 from phlo_api import security_manifest
 from phlo_api.errors import PhloApiError, error_envelope
 from phlo_api.main import app as full_app
@@ -49,11 +51,19 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
         "get_request_principal",
         lambda _request: AuthPrincipal(subject="analyst", principal_type="user", groups=()),
     )
+    # The selected engine is Trino, whatever other engine plugins this test run has installed.
+    monkeypatch.setattr(
+        v1_query,
+        "resolve_read_only_query",
+        lambda: ("trino", trino_read_only.TrinoReadOnlyQuery()),
+    )
     v1_query._QUERY_SESSIONS.clear()
     calls: list[tuple[str, str, int]] = []
 
-    async def execute(sql, *, catalog, disconnected, limit, on_progress=None, should_cancel=None):
+    async def execute(sql, *, catalog, disconnected, limit, on_progress=None, **_kwargs):
         calls.append((sql, catalog, limit))
+        if on_progress is not None:
+            on_progress("trino-1", None)
         if sql.startswith("EXPLAIN"):
             return {
                 "columns": [{"name": "Query Plan", "type": "varchar"}],
@@ -76,7 +86,7 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
             "has_more": False,
         }
 
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
     app = FastAPI()
     app.include_router(v1_query.router, prefix="/api/v1")
 
@@ -191,7 +201,14 @@ def test_catalog_refs_and_engines_are_resolved_from_each_environment(query_api):
     ]
     assert client.get("/api/v1/query/refs?env=staging").json()["items"][0]["name"] == "candidate"
     assert client.get("/api/v1/query/engines?env=prod").json()["items"] == [
-        {"id": "trino", "status": "configured"}
+        {
+            "id": "trino",
+            "status": "configured",
+            "display_name": "Trino",
+            "sql_dialect": "trino",
+            "can_explain": True,
+            "can_browse": True,
+        }
     ]
     assert client.get("/api/v1/query/catalog?env=invalid").status_code == 422
 
@@ -229,61 +246,30 @@ def test_query_rejects_multiple_workers_even_with_process_assertion(query_api, m
     assert calls == []
 
 
-@pytest.mark.parametrize("supported", [False, True])
-def test_catalog_probes_only_role_tables_and_retains_supported_metadata(
-    query_api, monkeypatch, supported
-):
+def test_catalog_hides_trino_role_tables_without_probing(query_api, monkeypatch):
     client, calls = query_api
-    tables = ["roles", "applicable_roles", "enabled_roles", "columns", "tables"]
 
-    async def execute(sql, *, catalog, disconnected, limit):
+    async def execute(sql, *, catalog, disconnected, limit, **_kwargs):
         calls.append((sql, catalog, limit))
-        if "SELECT table_schema" in sql:
-            return {
-                "rows": [{"table_schema": "information_schema", "table_name": t} for t in tables]
-                + [{"table_schema": "raw", "table_name": "roles"}],
-                "has_more": False,
-            }
-        if sql.endswith('."roles" LIMIT 1') and not supported:
-            raise v1_query.PreviewQueryRejected("unsupported", error_name="NOT_SUPPORTED")
-        if sql.endswith('."applicable_roles" LIMIT 1'):
-            raise v1_query.PreviewQueryRejected("denied", error_name="PERMISSION_DENIED")
-        if sql.endswith('."enabled_roles" LIMIT 1'):
-            raise v1_query.PreviewUnavailable("outage")
-        return {"rows": [], "has_more": False}
+        return {
+            "rows": [
+                {"table_schema": "information_schema", "table_name": "tables"},
+                {"table_schema": "raw", "table_name": "roles"},
+            ],
+            "has_more": False,
+        }
 
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
     response = client.get("/api/v1/query/catalog?env=staging")
     assert response.status_code == 200
-    schemas = response.json()["catalogs"][0]["schemas"]
-    assert schemas == [
-        {"name": "information_schema", "tables": tables if supported else tables[1:]},
-        {"name": "raw", "tables": ["roles"]},
+    assert [s["name"] for s in response.json()["catalogs"][0]["schemas"]] == [
+        "information_schema",
+        "raw",
     ]
-    assert len(calls) == 4
-    assert all(catalog == "warehouse_staging" for _, catalog, _ in calls)
-    assert all(limit == 1 and "LIMIT 1" in sql for sql, _, limit in calls[1:])
-
-
-def test_catalog_role_probe_timeout_cancels_pending_work_without_hiding_tables(monkeypatch):
-    cancelled: list[str] = []
-
-    async def execute(sql, **kwargs):
-        try:
-            await asyncio.Future()
-        finally:
-            cancelled.append(sql)
-
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
-    started = time.monotonic()
-    assert (
-        asyncio.run(
-            v1_query._unsupported_role_tables("warehouse_prod", ["roles", "roles", "orders"])
-        )
-        == set()
-    )
-    assert time.monotonic() - started < 7
-    assert len(cancelled) == 1
+    assert len(calls) == 1
+    sql, catalog, _ = calls[0]
+    assert catalog == "warehouse_staging"
+    assert "table_name IN ('roles', 'applicable_roles', 'enabled_roles')" in sql
 
 
 def test_query_result_is_bounded_owner_scoped_exportable_and_audited(
@@ -320,9 +306,9 @@ def test_catalog_outage_is_not_reported_as_an_empty_catalog(query_api, monkeypat
     client, _ = query_api
 
     async def unavailable(*_args, **_kwargs):
-        raise v1_query.PreviewUnavailable("offline")
+        raise PreviewUnavailable("offline")
 
-    monkeypatch.setattr(v1_query, "execute_preview", unavailable)
+    monkeypatch.setattr(trino_read_only, "execute_preview", unavailable)
     response = client.get("/api/v1/query/catalog?env=prod")
 
     assert response.status_code == 503
@@ -346,15 +332,17 @@ def test_query_rejects_writes_and_staging_catalog_qualification(query_api, tmp_p
 def test_query_cancel_stops_the_active_execution(query_api, monkeypatch):
     client, _ = query_api
 
-    async def waiting_query(sql, *, catalog, disconnected, limit, on_progress, should_cancel):
+    async def waiting_query(sql, *, catalog, disconnected, limit, on_progress, should_cancel, **_):
         on_progress("trino-query-1", "https://trino.example/v1/next/query-1")
-        await asyncio.Event().wait()
+        while not should_cancel():
+            await asyncio.sleep(0.01)
+        raise asyncio.CancelledError
 
-    monkeypatch.setattr(v1_query, "execute_preview", waiting_query)
+    monkeypatch.setattr(trino_read_only, "execute_preview", waiting_query)
     response = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT 1"})
     query_id = response.json()["id"]
     for _ in range(20):
-        if v1_query._QUERY_SESSIONS[query_id].active_uri is not None:
+        if v1_query._QUERY_SESSIONS[query_id].provider_query_id is not None:
             break
         time.sleep(0.01)
     cancelled = client.post(f"/api/v1/queries/{query_id}/cancel?env=prod")
@@ -367,9 +355,9 @@ def test_query_execution_outage_returns_a_terminal_unavailable_state(query_api, 
     client, _ = query_api
 
     async def unavailable(*_args, **_kwargs):
-        raise v1_query.PreviewUnavailable("backend internals must not be exposed")
+        raise PreviewUnavailable("backend internals must not be exposed")
 
-    monkeypatch.setattr(v1_query, "execute_preview", unavailable)
+    monkeypatch.setattr(trino_read_only, "execute_preview", unavailable)
     submitted = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT 1"})
     result = _wait_for_result(client, submitted.json()["id"])
 
@@ -397,7 +385,7 @@ def test_query_policy_denials_are_audited_before_sql_reaches_trino(monkeypatch, 
     monkeypatch.setattr(security_manifest, "is_regulated", lambda: False)
     monkeypatch.setattr(v1_query, "get_request_principal", lambda _request: actor)
     monkeypatch.setattr(
-        v1_query,
+        trino_read_only,
         "execute_preview",
         lambda *_args, **_kwargs: pytest.fail("denied SQL must not reach Trino"),
     )
@@ -423,6 +411,7 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
     )
     assert explained.status_code == 202
     assert _wait_for_result(client, explained.json()["id"], "staging")["status"] == "completed"
+    assert v1_query._QUERY_SESSIONS[explained.json()["id"]].provider_query_id == "trino-1"
     assert calls[-1][1] == "warehouse_staging"
 
     created = client.post(
@@ -474,7 +463,7 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
 def test_catalog_objects_browse_schemas_tables_views_and_columns(query_api, monkeypatch):
     client, calls = query_api
 
-    async def execute(sql, *, catalog, disconnected, limit):
+    async def execute(sql, *, catalog, disconnected, limit, **_kwargs):
         calls.append(sql)
         if ".schemata" in sql:
             return {"rows": [{"schema_name": "gold"}, {"schema_name": "silver"}], "has_more": True}
@@ -494,7 +483,7 @@ def test_catalog_objects_browse_schemas_tables_views_and_columns(query_api, monk
             "has_more": False,
         }
 
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
     url = "/api/v1/query/catalog/objects"
     schemas = client.get(url, params={"env": "prod"}).json()
     assert [(i["name"], i["kind"]) for i in schemas["items"]] == [
@@ -533,10 +522,18 @@ def test_catalog_details_rebuild_a_definition_the_engine_will_not_show(query_api
     async def execute(sql, *, catalog, disconnected, limit, **_kwargs):
         calls.append(sql)
         if sql.startswith("SHOW CREATE"):
-            raise v1_query.PreviewQueryRejected("denied", error_name="PERMISSION_DENIED")
+            raise PreviewQueryRejected("denied", error_name="PERMISSION_DENIED")
         if "table_type" in sql:
             kind = "VIEW" if "'trial_summary'" in sql else "BASE TABLE"
             return {"rows": [{"table_type": kind}], "has_more": False}
+        if sql.startswith("SELECT column_name, data_type FROM"):
+            return {
+                "rows": [
+                    {"column_name": "modality", "data_type": "varchar"},
+                    {"column_name": "starts", "data_type": "bigint"},
+                ],
+                "has_more": False,
+            }
         if sql.startswith("SHOW COLUMNS"):
             return {
                 "rows": [
@@ -559,7 +556,7 @@ def test_catalog_details_rebuild_a_definition_the_engine_will_not_show(query_api
         return {"rows": [], "has_more": False}
 
     calls: list[str] = []
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
     params = {"env": "prod", "schema": "gold", "table": "trials"}
     table = client.get("/api/v1/query/catalog/details", params=params).json()
     assert table["ddl"] == (
@@ -584,8 +581,16 @@ def test_catalog_details_sample_and_search(query_api, monkeypatch):
 
     async def execute(sql, *, catalog, disconnected, limit, **_kwargs):
         calls.append(sql)
-        if "information_schema.tables WHERE table_schema" in sql and "table_name =" in sql:
+        if sql.startswith("SELECT table_type FROM"):
             return {"rows": [{"table_type": "BASE TABLE"}], "has_more": False}
+        if sql.startswith("SELECT column_name, data_type FROM"):
+            return {
+                "rows": [
+                    {"column_name": "modality", "data_type": "varchar"},
+                    {"column_name": "starts", "data_type": "bigint"},
+                ],
+                "has_more": False,
+            }
         if sql.startswith("SHOW COLUMNS"):
             return {
                 "rows": [
@@ -637,7 +642,7 @@ def test_catalog_details_sample_and_search(query_api, monkeypatch):
             "has_more": False,
         }
 
-    monkeypatch.setattr(v1_query, "execute_preview", execute)
+    monkeypatch.setattr(trino_read_only, "execute_preview", execute)
     params = {"env": "prod", "schema": "gold", "table": "trials"}
     details = client.get("/api/v1/query/catalog/details", params=params).json()
     assert details["kind"] == "table"
@@ -671,3 +676,69 @@ def test_catalog_details_sample_and_search(query_api, monkeypatch):
         client.get("/api/v1/query/catalog/details", params={**params, "table": "a\nb"}).status_code
         == 400
     )
+
+
+class _QueryOnlyEngine:
+    """A selected engine with a read-only path but no catalog listing or plans."""
+
+    sql_dialect = "duckdb"
+    display_name = "Example"
+
+    def __init__(self) -> None:
+        self.ran: list[tuple[str, str, int]] = []
+
+    def scope(self, env, ref):
+        return f"lake_{env}"
+
+    def validate(self, sql, scope):
+        from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+
+        if "DELETE" in sql.upper():
+            raise ReadOnlyQueryInvalid("Only one read-only SQL query is allowed.")
+        return sql
+
+    async def run(self, sql, *, scope, limit, budget, should_cancel=None, on_query_id=None):
+        self.ran.append((sql, scope, limit))
+        if on_query_id is not None:
+            on_query_id("example-1")
+        return {
+            "columns": [{"name": "n", "type": "integer"}],
+            "rows": [{"n": 1}],
+            "has_more": False,
+        }
+
+
+def test_query_page_runs_on_any_selected_engine(query_api, monkeypatch):
+    client, calls = query_api
+    engine = _QueryOnlyEngine()
+    monkeypatch.setattr(v1_query, "resolve_read_only_query", lambda: ("example", engine))
+
+    engines = client.get("/api/v1/query/engines?env=prod").json()["items"]
+    assert engines == [
+        {
+            "id": "example",
+            "status": "configured",
+            "display_name": "Example",
+            "sql_dialect": "duckdb",
+            "can_explain": False,
+            "can_browse": False,
+        }
+    ]
+    submitted = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT 1 AS n"})
+    assert submitted.status_code == 202, submitted.text
+    assert submitted.json()["engine"] == "example"
+    result = _wait_for_result(client, submitted.json()["id"])
+    assert result["status"] == "completed" and result["result"]["rows"] == [{"n": 1}]
+    assert engine.ran == [("SELECT 1 AS n LIMIT 101", "lake_prod", 100)]
+    assert v1_query._QUERY_SESSIONS[submitted.json()["id"]].provider_query_id == "example-1"
+
+    assert client.post("/api/v1/queries?env=prod", json={"sql": "DELETE FROM t"}).status_code == 422
+    other = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT 1", "engine": "trino"})
+    assert other.status_code == 422
+    assert (
+        client.post("/api/v1/queries/explain?env=prod", json={"sql": "SELECT 1"}).status_code == 422
+    )
+    catalog = client.get("/api/v1/query/catalog?env=prod")
+    assert catalog.status_code == 503
+    assert "cannot list its tables" in catalog.json()["error"]["message"]
+    assert calls == []

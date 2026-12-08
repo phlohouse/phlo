@@ -18,7 +18,7 @@ from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_actions
 from phlo_api.api.v1_jobs import _require_single_replica_actions
-from phlo_api.api.v1_query import _mapped_catalog
+from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.observatory_api.v1_preview import preview_catalog, resolve_trino_url
@@ -166,7 +166,7 @@ def _local_prerequisites(
 ) -> None:
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:
-        _mapped_catalog(request, env)
+        _workspace(request, env)
     if operation in _JOBS | _BRANCHES | _WAP:
         require_scope(request, "lakehouse:operate")
     if operation in _JOBS:

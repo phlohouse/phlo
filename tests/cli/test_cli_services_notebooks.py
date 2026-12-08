@@ -155,13 +155,15 @@ def test_no_preview_defaults_without_server_or_environments() -> None:
     assert apply_preview_defaults([API, TRINO, PREVIEW], {}, clash) == {}
 
 
-def test_dev_identity_may_query_once_the_preview_is_added(tmp_path: Path) -> None:
-    """Verify dev_user can run and save queries without notebooks, and nothing more."""
+def test_dev_identity_may_query_with_the_api_on_any_engine(tmp_path: Path) -> None:
+    """Verify dev_user can run and save queries without notebooks or a preview Trino."""
     path = _write_policies(tmp_path, ["observatory-dev-discovery"])
-    assert grant_dev_access(tmp_path, [PREVIEW], ["sandbox"]) is True
+    assert grant_dev_access(tmp_path, [PREVIEW], ["sandbox"]) is False
+    assert grant_dev_access(tmp_path, [API], ["sandbox"]) is True
     policies = yaml.safe_load(path.read_text(encoding="utf-8"))["policies"][1:]
-    assert {p["action"] for p in policies} == {"dataset.query", "object.write"}
-    assert {p["resource"]["id_pattern"] for p in policies} == {"env=sandbox", "env=sandbox|*"}
+    query = [p for p in policies if p["policy_id"].startswith("observatory-dev-query-")]
+    assert {p["action"] for p in query} == {"dataset.query", "object.write"}
+    assert {p["resource"]["id_pattern"] for p in query} == {"env=sandbox", "env=sandbox|*"}
 
 
 def test_a_disabled_companion_stays_out() -> None:
