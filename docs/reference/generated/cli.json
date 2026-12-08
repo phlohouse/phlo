@@ -11892,6 +11892,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Upgrade more than two release lines at once, which releases are not tested for.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_untested_path",
+          "nargs": 1,
+          "options": [
+            "--allow-untested-path"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Emit a structured command result.",
           "is_flag": true,
           "kind": "option",

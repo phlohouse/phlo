@@ -2478,6 +2478,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `to_version` | option | `--to` | `text` | false | `Sentinel.UNSET` | none |
+| `allow_untested_path` | option | `--allow-untested-path` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo upgrade rollback`
