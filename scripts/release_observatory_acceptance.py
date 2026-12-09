@@ -736,17 +736,23 @@ try:
 finally:
     store.close()
 """
+    # The API's entrypoint resolves the run-evidence database URL from its
+    # secret file, so an exec inherits it from the server process.
     compose(
         config,
         "exec",
         "-T",
-        "dagster",
-        *SECRET_ENV_EXEC,
+        "phlo-api",
+        "/bin/sh",
+        "-c",
+        'export "$(tr "\\0" "\\n" < /proc/1/environ | grep ^PHLO_RUN_EVIDENCE_DB_URL=)"; exec "$@"',
+        "phlo-seed",
         "python",
         "-c",
         source,
         config.project_name,
         REPORT_RUN,
+        capture=False,
     )
     return {"project": config.project_name, "run": REPORT_RUN, "attempt": 1}
 
