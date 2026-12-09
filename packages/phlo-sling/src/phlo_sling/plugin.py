@@ -63,14 +63,14 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Stream, table, or file path to replicate.",
                 ),
                 WorkflowWizardField(
-                    name="target_table",
-                    label="Target table",
+                    name="table_name",
+                    label="Table name",
                     required=True,
                     description="Destination table and generated asset name.",
                 ),
                 WorkflowWizardField(
-                    name="primary_key",
-                    label="Primary key",
+                    name="unique_key",
+                    label="Unique key",
                     required=True,
                     default="id",
                     description="Column used for incremental replication and deduplication.",
@@ -229,12 +229,18 @@ class SlingWorkflowAuthoringProvider:
 
         domain = _slug(str(values.get("domain") or request.get("domain") or ""))
         table = _slug(
-            str(values.get("target_table") or values.get("table") or request.get("table") or "")
+            str(
+                values.get("table_name")
+                or values.get("target_table")
+                or values.get("table")
+                or request.get("table")
+                or ""
+            )
         )
         source_name = str(values.get("source_name") or "")
         source_stream = str(values.get("source_stream") or table)
         primary_key = str(
-            values.get("primary_key") or values.get("unique_key") or request.get("unique_key") or ""
+            values.get("unique_key") or values.get("primary_key") or request.get("unique_key") or ""
         )
         replication_mode = str(values.get("replication_mode") or "incremental")
         update_key = str(values.get("update_key") or "")
@@ -242,7 +248,7 @@ class SlingWorkflowAuthoringProvider:
 
         if not domain or not table or not source_name or not source_stream or not primary_key:
             raise ValueError(
-                "Sling workflow creation requires domain, target_table, source_name, source_stream, and primary_key."
+                "Sling workflow creation requires domain, table_name, source_name, source_stream, and unique_key."
             )
 
         asset_path = project_root / "workflows" / "ingestion" / domain / f"{table}_sling.py"

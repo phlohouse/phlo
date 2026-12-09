@@ -8895,7 +8895,7 @@
     "entry_point_groups": 14,
     "entry_points": 60,
     "hook_event_types": 11,
-    "http_routes": 243,
+    "http_routes": 244,
     "python_api_names": 59
   },
   "entry_points": {
@@ -9047,6 +9047,7 @@
     "GET /api/v1/authoring/doctor",
     "POST /api/v1/authoring/project/lint",
     "POST /api/v1/authoring/schemas/validate",
+    "GET /api/v1/authoring/source-kinds",
     "GET /api/v1/authoring/templates",
     "GET /api/v1/authoring/workflows",
     "POST /api/v1/authoring/workflows",

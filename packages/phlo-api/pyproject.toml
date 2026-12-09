@@ -70,6 +70,8 @@ notebook-host = [
     "matplotlib>=3.9",
     "pandas>=2.2",
 ]
+# Ingestion providers whose source kinds the Sources page offers.
+sling = ["phlo-sling>=0.16.2,<0.17"]
 transform = ["phlo-transform>=0.2.0,<0.3"]
 trino = ["phlo-trino>=0.18.0,<0.19"]
 

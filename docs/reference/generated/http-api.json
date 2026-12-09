@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 243,
+  "endpoint_count": 244,
   "endpoints": [
     {
       "deprecated": false,
@@ -422,6 +422,16 @@
       "operation_id": "v1_validate_schema_api_v1_authoring_schemas_validate_post",
       "path": "/api/v1/authoring/schemas/validate",
       "summary": "V1 Validate Schema",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_source_kinds_api_v1_authoring_source_kinds_get",
+      "path": "/api/v1/authoring/source-kinds",
+      "summary": "V1 Source Kinds",
       "tags": [
         "v1 authoring"
       ]

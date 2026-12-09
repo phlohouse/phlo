@@ -149,6 +149,10 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
         (".phlo/transform-editor", 0o700),
         ("contracts/uploads", 0o700),
         ("workflows/uploads", 0o700),
+        # Source workflow files written from the Sources page. Project source, so readable.
+        ("workflows/ingestion", 0o755),
+        ("workflows/schemas", 0o755),
+        ("tests", 0o755),
         # Observatory notebooks: the files, their saved outputs and run history,
         # and the dbt models promoted from them. Project source, so readable.
         (".phlo/notebook-outputs", 0o700),
@@ -888,6 +892,9 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
 API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
+# phlo-api extras named like the ingestion providers they install, so the source
+# kinds an installed ingestion package declares reach the Sources page.
+API_INGESTION_EXTRAS = frozenset({"dlt", "sling"})
 # Capabilities whose selected provider the API reads tables through.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
 
@@ -914,6 +921,26 @@ def installed_query_engines() -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
+def installed_ingestion_providers() -> tuple[str, ...]:
+    """Return the installed ingestion providers that phlo-api has extras for."""
+    from importlib.metadata import entry_points
+
+    return tuple(
+        sorted(
+            {
+                entry_point.name
+                for entry_point in entry_points(group="phlo.plugins.ingestion_providers")
+                if entry_point.name in API_INGESTION_EXTRAS
+            }
+        )
+    )
+
+
+def installed_api_extras() -> tuple[str, ...]:
+    """Return every installed provider that phlo-api has an extra for."""
+    return (*installed_query_engines(), *installed_ingestion_providers())
+
+
 def api_provider_extras(
     config: Mapping[str, object] | None, installed_engines: Sequence[str] = ()
 ) -> str:
@@ -923,14 +950,14 @@ def api_provider_extras(
     table store, catalog and query engine that phlo-api has an extra for is
     added; with nothing selected the default stack's extras are used, so a
     project that picks DuckLake and DuckDB gets an API image without Iceberg,
-    Nessie or Trino. ``installed_engines`` adds every other query engine the
-    project has installed, so notebooks and the Query page can run on each.
+    Nessie or Trino. ``installed_engines`` adds every other query engine and
+    ingestion provider the project has installed, so notebooks and the Query
+    page can run on each engine and the Sources page offers each provider.
     """
     selected = _selected_api_extras(config)
     extras = selected.split(",")
-    extras.extend(
-        name for name in installed_engines if name in API_PROVIDER_EXTRAS and name not in extras
-    )
+    known = API_PROVIDER_EXTRAS | API_INGESTION_EXTRAS
+    extras.extend(name for name in installed_engines if name in known and name not in extras)
     return ",".join(extras)
 
 
@@ -1009,7 +1036,7 @@ def apply_notebook_defaults(
     kernel_network = notebook_kernel_network(config, env_overrides)
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
-        selected = api_provider_extras(config, installed_query_engines())
+        selected = api_provider_extras(config, installed_api_extras())
         if selected != DEFAULT_API_EXTRAS:
             result["PHLO_API_EXTRAS"] = selected
     if not any(service.name == "phlo-notebook-kernels" for service in services):
@@ -1027,7 +1054,7 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = api_provider_extras(config, installed_query_engines())
+        configured = api_provider_extras(config, installed_api_extras())
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])
@@ -1179,7 +1206,7 @@ _OPERATE_ACTIONS = (
 )
 
 
-# Platform-wide reads behind the /api/v1 routes that replaced the unversioned
+# Platform-wide reads (and local project file writes) behind the /api/v1 routes that replaced the unversioned
 # families (ADR 0100). Those families never applied RBAC in local development,
 # while every /api/v1 route does, so the development identity keeps them here.
 # Each read names the resource ids it covers: the project itself (the API's
@@ -1192,11 +1219,13 @@ DEV_PLATFORM_READS = (
     ("audit.read", "audit", ("project", "run_id=*", "asset_key=*")),
     # Durable run reports (Observatory /reports), keyed by project, run and attempt.
     ("run.read", "run", ("project_id=*",)),
+    # Writing reviewed source workflow files into the local project (Sources page).
+    ("object.write", "project", ("project",)),
 )
 
 
 def dev_platform_read_policies() -> list[dict]:
-    """Return the development identity's platform-wide read policies."""
+    """Return the development identity's platform-wide policies (reads and project writes)."""
     return [
         {
             "policy_id": f"observatory-dev-platform-{action.replace('.', '-')}-{index}",

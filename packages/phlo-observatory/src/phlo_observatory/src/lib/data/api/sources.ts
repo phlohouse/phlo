@@ -22,29 +22,46 @@ const sourcePageSchema = z.object({
   next_cursor: z.string().nullable(),
 })
 export type Source = z.infer<typeof sourceSchema>
+const identifier = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/)
+const sourceKindFieldSchema = z.object({
+  name: z.string(),
+  label: z.string(),
+  field_type: z.enum(['text', 'textarea', 'select', 'checkbox', 'fields']),
+  required: z.boolean(),
+  description: z.string().nullable().optional(),
+  default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+  options: z.array(z.string()),
+  secret: z.boolean(),
+})
+const sourceKindSchema = z.object({
+  id: z.string(),
+  package: z.string(),
+  label: z.string(),
+  description: z.string(),
+  flow: z.enum(['fields', 'file-upload']),
+  provider: z.string().nullable(),
+  fields: z.array(sourceKindFieldSchema),
+})
+const sourceKindPageSchema = z.object({ items: z.array(sourceKindSchema) })
+export type SourceKind = z.infer<typeof sourceKindSchema>
+export type SourceKindField = z.infer<typeof sourceKindFieldSchema>
+const sourceValueSchema = z.union([
+  z.string().max(2000),
+  z.boolean(),
+  z.array(z.string().max(200)).max(100),
+])
+/** Values for one installed source kind; the provider validates the rest. */
 export const sourceWorkflowInputSchema = z
   .object({
-    domain: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    table: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    unique_key: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    api_base_url: z.url().refine((value) => {
-      const url = new URL(value)
-      return (
-        ['http:', 'https:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash
-      )
-    }, 'Use an HTTP URL without credentials, query parameters or fragments.'),
-    fields: z
-      .array(
-        z
-          .string()
-          .regex(/^[a-z][a-z0-9_]*:(str|int|float|bool|datetime|date)\??$/),
-      )
-      .min(1)
-      .max(100),
+    contribution_id: z.string().min(1).max(200),
+    provider: z.string().min(1).max(100),
+    values: z
+      .object({
+        domain: identifier,
+        table_name: identifier,
+        unique_key: identifier,
+      })
+      .catchall(sourceValueSchema),
   })
   .strict()
 export type SourceWorkflowInput = z.infer<typeof sourceWorkflowInputSchema>
@@ -81,6 +98,11 @@ export const getSources = createServerFn({ method: 'GET' })
     return { ...sources, jobs }
   })
 
+/** Source kinds declared by the installed ingestion packages. */
+export const getSourceKinds = createServerFn({ method: 'GET' }).handler(
+  async () => phloApi('api/v1/authoring/source-kinds', sourceKindPageSchema),
+)
+
 export const createSourceWorkflow = createServerFn({ method: 'POST' })
   .inputValidator(sourceWorkflowInputSchema)
   .handler(async ({ data }) => {
@@ -90,10 +112,13 @@ export const createSourceWorkflow = createServerFn({ method: 'POST' })
       {
         method: 'POST',
         body: {
-          ...data,
           workflow_type: 'ingestion',
-          provider: 'dlt',
-          contribution_id: 'dlt.rest-api-source',
+          provider: data.provider,
+          contribution_id: data.contribution_id,
+          domain: data.values.domain,
+          table: data.values.table_name,
+          unique_key: data.values.unique_key,
+          values: data.values,
         },
       },
     )

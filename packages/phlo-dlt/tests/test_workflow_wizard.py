@@ -29,3 +29,38 @@ def test_dlt_contributes_rest_api_source_wizard() -> None:
         "cron",
         "fields",
     ]
+
+
+def test_dlt_contributes_csv_upload_source_with_upload_flow() -> None:
+    upload = get_workflow_wizard_contributions()[1].to_browser_dict()
+
+    assert upload["id"] == "dlt.reviewed-csv-upload"
+    assert upload["stage"] == "source"
+    assert upload["metadata"] == {"browser_flow": "file-upload"}
+
+
+def test_dlt_authoring_declares_both_source_contributions() -> None:
+    from phlo_dlt.plugin import DLTIngestionProvider
+
+    (spec,) = DLTIngestionProvider().get_workflow_authoring_providers()
+    assert spec.metadata["contribution_ids"] == ["dlt.rest-api-source", "dlt.reviewed-csv-upload"]
+
+
+def test_dlt_authoring_refuses_urls_with_credentials_or_query(tmp_path) -> None:
+    import pytest
+    from phlo_dlt.plugin import DltWorkflowAuthoringProvider
+
+    for url in ("https://user:pw@example.org", "https://example.org/?token=x", "ftp://example.org"):
+        with pytest.raises(ValueError, match="API base URL"):
+            DltWorkflowAuthoringProvider().create_workflow(
+                project_root=tmp_path,
+                request={
+                    "values": {
+                        "domain": "lab",
+                        "table_name": "samples",
+                        "unique_key": "id",
+                        "api_base_url": url,
+                    }
+                },
+            )
+    assert list(tmp_path.iterdir()) == []

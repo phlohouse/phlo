@@ -49,6 +49,7 @@ from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
@@ -138,7 +139,18 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             ],
             modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
             metadata={"generator": "phlo_dlt.scaffold.create_ingestion_workflow"},
-        )
+        ),
+        WorkflowWizardContribution(
+            id="dlt.reviewed-csv-upload",
+            package="phlo-dlt",
+            stage="source",
+            label="Upload a CSV file",
+            description="UTF-8 CSV, up to 10 MiB. Review columns and load a separate candidate.",
+            required_capabilities=["table_store"],
+            modes={WorkflowContributionMode.APPLY},
+            # Observatory runs its upload and review flow instead of a field form.
+            metadata={"browser_flow": "file-upload"},
+        ),
     ]
 
 
@@ -262,7 +274,10 @@ class DLTIngestionProvider(IngestionProviderPlugin):
             WorkflowAuthoringSpec(
                 name="dlt",
                 provider=DltWorkflowAuthoringProvider(),
-                metadata={"contribution_id": "dlt.rest-api-source"},
+                metadata={
+                    "contribution_id": "dlt.rest-api-source",
+                    "contribution_ids": ["dlt.rest-api-source", "dlt.reviewed-csv-upload"],
+                },
             )
         ]
 
@@ -305,6 +320,8 @@ class DltWorkflowAuthoringProvider:
 
         if not domain or not table or not unique_key:
             raise ValueError("DLT workflow creation requires domain, table, and unique_key.")
+        if api_base_url:
+            _require_plain_http_url(str(api_base_url))
 
         project_root.mkdir(parents=True, exist_ok=True)
         with _cwd(project_root):
@@ -336,6 +353,22 @@ class DltNamespaceResolver:
         from phlo_dlt.settings import get_settings
 
         return f"{get_settings().dlt_default_namespace}.{table_name}"
+
+
+def _require_plain_http_url(value: str) -> None:
+    """Refuse URLs that would write credentials or request state into project files."""
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "API base URL must be an http(s) URL without credentials, query parameters or fragments."
+        )
 
 
 @contextmanager

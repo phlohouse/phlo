@@ -62,6 +62,7 @@ def test_without_the_api_nothing_is_asserted() -> None:
 def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify adding notebooks does not drop the default API providers."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ())
     result = apply_notebook_defaults([API, KERNELS], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
 
@@ -69,8 +70,22 @@ def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -
 def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify a second installed engine (DuckDB next to Trino) gets its API extra."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ("duckdb", "trino"))
+    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ())
     result = apply_notebook_defaults([API], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
+
+
+def test_installed_ingestion_providers_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An installed ingestion package's source kinds reach the Sources page."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ("dlt", "sling"))
+    result = apply_notebook_defaults([API], {})
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},sling"
+
+
+def test_workspace_ingestion_providers_are_discovered() -> None:
+    """The workspace installs phlo-dlt and phlo-sling; both have API extras."""
+    assert {"dlt", "sling"} <= set(utils_module.installed_ingestion_providers())
 
 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
@@ -89,6 +104,22 @@ def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
     assert {"asset.execute", "asset.manage", "catalog.manage", "run.manage"} <= actions
     assert "admin.manage" not in actions
     assert "settings.manage" not in actions
+
+
+def test_dev_identity_can_write_source_workflows_into_its_project(tmp_path: Path) -> None:
+    """The Sources page writes reviewed workflow files; only the project resource opens."""
+    path = tmp_path / "authorization" / "policies.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        yaml.safe_dump({"policies": [{"policy_id": "observatory-dev-discovery"}]}),
+        encoding="utf-8",
+    )
+    assert grant_dev_access(tmp_path, [API], ["sandbox"]) is True
+    policies = yaml.safe_load(path.read_text(encoding="utf-8"))["policies"]
+    assert {
+        "action": "object.write",
+        "resource": {"type": "project", "id_pattern": "project"},
+    } in [{"action": p.get("action"), "resource": p.get("resource")} for p in policies]
 
 
 def test_upgrade_carries_derived_settings_in_compose_not_env_files() -> None:
