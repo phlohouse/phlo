@@ -1,9 +1,12 @@
-"""Look up the installed enforcers of ``access_policies`` through the capability registry."""
+"""Look up the installed enforcers of ``access_policies`` through the capability registry,
+and describe what they mean for one table."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.registry import get_capability_registry
@@ -13,7 +16,10 @@ from phlo.security.access_policy import (
     CAPABILITY,
     KEY,
     AccessPolicies,
+    AccessPolicySurface,
+    AppliesTo,
     parse_access_policies,
+    policy_for_table,
 )
 
 QUERY_ENGINE = "query_engine"
@@ -73,3 +79,133 @@ def check_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
         if engine is None or spec.name == engine:
             spec.provider.validate(policies)
     return policies
+
+
+TableAccessStatus = Literal["not_configured", "open", "protected", "invalid", "unenforced"]
+
+
+class AccessSurfaceView(BaseModel):
+    """One place an engine applies the policies, and to whom."""
+
+    name: str
+    description: str
+    applies_to: AppliesTo
+
+
+class AccessEnforcerView(BaseModel):
+    """An installed engine that enforces the policies."""
+
+    engine: str
+    selected: bool = Field(description="Whether this is the project's selected query engine.")
+    surfaces: list[AccessSurfaceView]
+
+
+class ColumnMaskView(BaseModel):
+    column: str
+    mask: str
+
+
+class TablePolicyView(BaseModel):
+    """The ``access_policies`` entry protecting the table."""
+
+    table: str
+    catalog: str | None
+    users: list[str] | None = Field(description="Restricted users; None when except_users is set.")
+    except_users: list[str] | None = Field(
+        description="Users who see raw data; everyone else is restricted."
+    )
+    column_masks: list[ColumnMaskView]
+    row_filter: str | None
+
+
+class TableAccessView(BaseModel):
+    """Who sees which columns of one table under ``access_policies``.
+
+    Built from the policy model and the ``access_policy_enforcer`` and
+    ``query_engine`` capabilities only, so it describes any engine that
+    declares them.
+    """
+
+    status: TableAccessStatus
+    message: str | None = None
+    policy: TablePolicyView | None = None
+    enforcers: list[AccessEnforcerView] = Field(default_factory=list)
+    unenforced_engines: list[str] = Field(
+        default_factory=list,
+        description="Installed query engines that do not apply access_policies.",
+    )
+
+
+def _surfaces(spec: Any) -> list[AccessSurfaceView]:
+    declared = getattr(spec, "surfaces", ()) or (
+        AccessPolicySurface(
+            name=spec.name, description=f"Queries on {spec.name}", applies_to="listed_users"
+        ),
+    )
+    return [
+        AccessSurfaceView(
+            name=surface.name, description=surface.description, applies_to=surface.applies_to
+        )
+        for surface in declared
+    ]
+
+
+def describe_table_access(
+    project_config: Mapping[str, Any], schema: str, table: str, catalog: str | None = None
+) -> TableAccessView:
+    """Describe who sees ``schema.table`` masked, filtered or raw, and on which engines.
+
+    Never raises for a bad configuration: an invalid or unenforceable
+    ``access_policies`` block is reported as such, with the check's own message.
+    """
+    discover_capabilities()
+    registry = get_capability_registry()
+    engine = selected_query_engine(project_config)
+    enforcer_specs = sorted(registry.list(CAPABILITY), key=lambda spec: spec.name)
+    enforcers = [
+        AccessEnforcerView(engine=spec.name, selected=spec.name == engine, surfaces=_surfaces(spec))
+        for spec in enforcer_specs
+    ]
+    enforcing = {spec.name for spec in enforcer_specs}
+    unenforced = sorted(
+        spec.name for spec in registry.list(QUERY_ENGINE) if spec.name not in enforcing
+    )
+
+    def view(
+        status: TableAccessStatus,
+        message: str | None = None,
+        policy: TablePolicyView | None = None,
+    ) -> TableAccessView:
+        return TableAccessView(
+            status=status,
+            message=message,
+            policy=policy,
+            enforcers=enforcers,
+            unenforced_engines=unenforced,
+        )
+
+    try:
+        policies = parse_access_policies(project_config)
+    except ValueError as exc:
+        return view("invalid", str(exc))
+    if policies is None:
+        return view("not_configured")
+    try:
+        check_access_policies(project_config)
+    except ValueError as exc:
+        enforced = bool(enforcer_specs) and (engine is None or engine in enforcing)
+        return view("invalid" if enforced else "unenforced", str(exc))
+    entry = policy_for_table(policies, schema, table, catalog)
+    if entry is None:
+        return view("open")
+    policy = TablePolicyView(
+        table=entry.table,
+        catalog=entry.catalog,
+        users=entry.users,
+        except_users=entry.except_users,
+        column_masks=[
+            ColumnMaskView(column=column, mask=mask) for column, mask in entry.column_masks.items()
+        ],
+        row_filter=entry.row_filter,
+    )
+    return view("protected", policy=policy)

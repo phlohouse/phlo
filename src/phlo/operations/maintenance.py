@@ -7,8 +7,11 @@ binding and dispatch, while keeping authorization and presentation outside.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from phlo.application.discovery import discover_capabilities
@@ -30,6 +33,26 @@ class MaintenanceError(ValueError):
         self.code = code
         self.identifiers = identifiers
         super().__init__(f"{code}: {', '.join(identifiers)}")
+
+
+#: How long a maintenance plan may be applied after it was made (ADR 0049:
+#: plans expire and stale plans are rejected). Re-plan after it lapses.
+MAINTENANCE_PLAN_TTL = timedelta(hours=1)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def maintenance_plan_digest(plan: Mapping[str, Any]) -> str:
+    """Digest of every plan field but the token itself.
+
+    The confirmation token is this digest, so editing any part of a saved plan,
+    its expiry included, makes the token stop matching.
+    """
+    body = {key: value for key, value in plan.items() if key != "plan_token"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def maintenance_store() -> Any:
@@ -93,8 +116,17 @@ def plan_maintenance(
         # MaintenancePreconditionError subtype. Result conversion is separate.
         raise MaintenanceError("invalid_maintenance_input", operation, str(exc)) from exc
     plan = result.to_dict() if hasattr(result, "to_dict") else dict(result)
-    if token := maintenance_plan_token(plan):
-        plan["plan_token"] = token
+    # The store's own guard (a retention plan token or the compaction revision)
+    # stays in the plan for apply; the confirmation token becomes a digest of
+    # the whole plan, which also binds its expiry.
+    provider_token = maintenance_plan_token(plan)
+    if not provider_token:
+        return plan
+    planned_at = _now()
+    plan["provider_token"] = provider_token
+    plan["planned_at"] = planned_at.isoformat()
+    plan["expires_at"] = (planned_at + MAINTENANCE_PLAN_TTL).isoformat()
+    plan["plan_token"] = maintenance_plan_digest(plan)
     return plan
 
 
@@ -106,6 +138,7 @@ class MaintenancePlan:
     table: str
     ref: str
     plan_token: str
+    provider_token: str
     before_revision: str | int | None
     planned: Mapping[str, Any]
 
@@ -131,9 +164,23 @@ class MaintenancePlan:
             raise MaintenanceError("table_mismatch", table, bound_table)
         if ref is not None and ref != bound_ref:
             raise MaintenanceError("ref_mismatch", ref, bound_ref)
-        token = maintenance_plan_token(data)
-        if not confirmation_token or confirmation_token != token:
+        token = maintenance_plan_digest(data)
+        if not confirmation_token or confirmation_token != token or data.get("plan_token") != token:
             raise MaintenanceError("token_mismatch", token)
+        expires_at = data.get("expires_at")
+        try:
+            expiry = datetime.fromisoformat(str(expires_at))
+        except ValueError:
+            expiry = None
+        if expiry is None or expiry.tzinfo is None:
+            raise MaintenanceError("plan_expired", "plan has no expiry; plan again")
+        if _now() >= expiry:
+            raise MaintenanceError(
+                "plan_expired", f"plan expired at {expiry.isoformat()}; plan again"
+            )
+        provider_token = str(data.get("provider_token") or "")
+        if not provider_token:
+            raise MaintenanceError("invalid_plan", "missing provider_token")
         planned = data.get("planned") or {}
         if not isinstance(planned, Mapping):
             raise MaintenanceError("invalid_plan", "planned must be an object")
@@ -142,7 +189,9 @@ class MaintenancePlan:
             revision = planned.get("before_snapshot_id")
         if operation == "compact" and revision is None:
             raise MaintenanceError("invalid_plan", "missing before_revision")
-        return cls(operation, bound_table, bound_ref, token, revision, dict(planned))
+        return cls(
+            operation, bound_table, bound_ref, token, provider_token, revision, dict(planned)
+        )
 
     @property
     def operation_id(self) -> str:
@@ -167,7 +216,7 @@ class MaintenancePlan:
         else:
             kwargs.update(
                 expected_snapshot_id=self.before_revision,
-                confirmation_token=self.plan_token,
+                confirmation_token=self.provider_token,
                 retention_hours=self.planned.get("retention_hours", SAFE_MIN_RETENTION_HOURS),
                 catalog=self.planned.get("catalog"),
                 max_affected_objects=self.planned.get("max_affected_objects"),

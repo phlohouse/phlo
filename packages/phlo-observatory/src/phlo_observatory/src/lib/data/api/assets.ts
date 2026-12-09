@@ -125,8 +125,46 @@ export const assetTabSchema = z.enum([
   'lineage',
   'snapshots',
   'audits',
+  'access',
   'usage',
 ])
+const tableAccessSchema = z.object({
+  env: environmentSchema,
+  table_name: z.string(),
+  status: z.enum([
+    'not_configured',
+    'open',
+    'protected',
+    'invalid',
+    'unenforced',
+  ]),
+  message: z.string().nullable(),
+  policy: z
+    .object({
+      table: z.string(),
+      catalog: z.string().nullable(),
+      users: z.array(z.string()).nullable(),
+      except_users: z.array(z.string()).nullable(),
+      column_masks: z.array(z.object({ column: z.string(), mask: z.string() })),
+      row_filter: z.string().nullable(),
+    })
+    .nullable(),
+  enforcers: z.array(
+    z.object({
+      engine: z.string(),
+      selected: z.boolean(),
+      surfaces: z.array(
+        z.object({
+          name: z.string(),
+          description: z.string(),
+          applies_to: z.enum(['listed_users', 'everyone', 'nobody']),
+        }),
+      ),
+    }),
+  ),
+  unenforced_engines: z.array(z.string()),
+})
+export type TableAccess = z.infer<typeof tableAccessSchema>
 const usageSchema = z.object({
   env: environmentSchema,
   asset_id: z.string(),
@@ -570,6 +608,23 @@ export const getAssetDetail = createServerFn({ method: 'GET' })
             data: await phloApi(
               `api/v1/tables/${encodeURIComponent(asset.relation)}/snapshots?env=${env}`,
               snapshotsSchema,
+              { env },
+            ),
+          }
+        case 'access':
+          if (!asset.relation)
+            return {
+              ...base,
+              kind: 'unavailable' as const,
+              message:
+                'No table relation has been observed for this asset, so no access policy can be matched to it.',
+            }
+          return {
+            ...base,
+            kind: 'access' as const,
+            data: await phloApi(
+              `api/v1/tables/${encodeURIComponent(asset.relation)}/access?env=${env}`,
+              tableAccessSchema,
               { env },
             ),
           }

@@ -266,6 +266,8 @@ def project(tmp_path: Path) -> Path:
     (root / "pyproject.toml").write_text('[project]\nname = "lakehouse"\n')
     (root / "uv.lock").write_text(_lock(OLD))
     (root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_OLD)
+    # Releases since 0.19.0 record the files they generated.
+    (root / ".phlo" / "upgrade-baseline.json").write_text('{"files": {}}')
     return root
 
 
@@ -1169,3 +1171,100 @@ def test_two_release_lines_ahead_is_a_tested_path(ctx, project, world) -> None:
     (project / "uv.lock").write_text(_lock({"phlo": "0.18.2", "phlo-dagster": "0.18.2"}))
     plan = plan_upgrade(ctx)
     assert plan.blockers == [] and plan.untested_path is None
+
+
+def test_a_project_without_a_generation_record_is_reviewed_against_its_release(
+    ctx, project, world
+) -> None:
+    """Verify a pre-0.19 project's unedited files are not mistaken for operator edits."""
+    (project / ".phlo" / "upgrade-baseline.json").unlink()
+    plan = plan_upgrade(ctx)
+
+    init = next(call for call in world.calls if world._key(call) == "services init")
+    assert init[:6] == ("uv", "run", "--frozen", "--no-sync", "--project", str(project))
+    review = next(c for c in world.calls if world._key(c) == "services upgrade --dry-run")
+    rendered = Path(review[review.index("--previous-generated") + 1])
+    assert rendered.name == "previous-generated"
+    kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
+    assert (kept / "phlo.yaml").read_text() == (project / "phlo.yaml").read_text()
+
+    apply_upgrade(ctx, plan.token)
+    for key in ("services upgrade --dry-run", "services upgrade --apply"):
+        call = [c for c in world.calls if world._key(c) == key][-1]
+        assert call[call.index("--previous-generated") + 1] == str(kept)
+
+
+def test_a_project_with_a_generation_record_is_not_rendered_again(ctx, world) -> None:
+    plan_upgrade(ctx)
+    assert "services init" not in world.call_keys()
+    review = next(c for c in world.calls if world._key(c) == "services upgrade --dry-run")
+    assert "--previous-generated" not in review
+
+
+def test_each_file_is_reviewed_against_the_render_that_produced_it(
+    ctx, project, world, monkeypatch
+) -> None:
+    """Verify a release that rendered in hash order is matched by one of its seeds."""
+    (project / ".phlo" / "upgrade-baseline.json").unlink()
+    seeds: list[str] = []
+    inner = world.__call__
+
+    def run(argv, *, cwd, timeout=None):
+        if "init" in argv:
+            seed = Path(argv[argv.index("--env-file") + 1]).read_text().strip()
+            seeds.append(seed)
+            compose = COMPOSE_OLD if seed == "PYTHONHASHSEED=2" else "other\n"
+            (cwd / ".phlo").mkdir()
+            (cwd / ".phlo" / "docker-compose.yml").write_text(compose)
+        return inner(argv, cwd=cwd, timeout=timeout)
+
+    monkeypatch.setattr(ctx, "run", run)
+    plan = plan_upgrade(ctx)
+
+    assert seeds == ["PYTHONHASHSEED=0", "PYTHONHASHSEED=1", "PYTHONHASHSEED=2"]
+    kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
+    assert (kept / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD
+    assert not list(kept.glob("render-*"))
+
+
+def test_a_recorded_provider_rewrite_still_matches_its_render(
+    ctx, project, world, monkeypatch
+) -> None:
+    """Verify a compose file a provider command rewrote is reviewed against its source render."""
+    (project / ".phlo" / "upgrade-baseline.json").unlink()
+    compose = project / ".phlo" / "docker-compose.yml"
+    rewritten = COMPOSE_OLD + "  minio:\n    image: phlo-minio\n"
+    compose.write_text(rewritten)
+    (project / ".phlo" / "upgrade-rewrites.json").write_text(
+        json.dumps(
+            {
+                "rewrites": [
+                    {
+                        "path": ".phlo/docker-compose.yml",
+                        "from": digest(COMPOSE_OLD.encode()),
+                        "to": digest(rewritten.encode()),
+                        "by": "phlo minio migrate-image",
+                    }
+                ]
+            }
+        )
+    )
+    seeds: list[str] = []
+    inner = world.__call__
+
+    def run(argv, *, cwd, timeout=None):
+        if "init" in argv:
+            seed = Path(argv[argv.index("--env-file") + 1]).read_text().strip()
+            seeds.append(seed)
+            (cwd / ".phlo").mkdir()
+            (cwd / ".phlo" / "docker-compose.yml").write_text(
+                COMPOSE_OLD if seed == "PYTHONHASHSEED=1" else "other\n"
+            )
+        return inner(argv, cwd=cwd, timeout=timeout)
+
+    monkeypatch.setattr(ctx, "run", run)
+    plan = plan_upgrade(ctx)
+
+    assert seeds == ["PYTHONHASHSEED=0", "PYTHONHASHSEED=1"]
+    kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
+    assert (kept / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD

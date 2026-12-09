@@ -91,6 +91,19 @@ api:
     mode: required
 ```
 
+## Durable API audit (opt-in)
+
+API audit is off by default in every mode. Turn it on with one line in `phlo.yaml`:
+
+```yaml
+api:
+  audit: true
+```
+
+With audit on, `phlo-api` seals every access denial and every permitted change into the tamper-evident `compliance_audit_log` table in the metadata Postgres database, keyed with `PHLO_AUDIT_HMAC_KEY` (`phlo services init` generates it). Permitted reads are not recorded, so a polling Observatory does not flood the log. A permitted change whose audit record cannot be written does not run: the API answers `503` with `audit_unavailable`. Regulated mode turns audit on as well. Read the log in Observatory under audit, or from `GET /api/v1/admin/audit`.
+
+`phlo services preflight --production` checks the audit keys only once audit is on; otherwise it reports the check as `not_enabled`.
+
 Built-in authentication provider names include `static`, `proxy`, and `service_token`. Their built-in config blocks live under the same root `authentication` section in `phlo.yaml`.
 
 ## Agent and MCP token scopes

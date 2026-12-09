@@ -41,6 +41,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+from phlo.security.access_policy import AccessPolicySurface
 from phlo_trino import access_control, guardrails
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
@@ -138,6 +139,24 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                 name="trino",
                 provider=access_control.TrinoAccessPolicyEnforcer(),
                 metadata={"services": ["trino", "trino-preview"]},
+                surfaces=(
+                    AccessPolicySurface(
+                        name="trino",
+                        description=(
+                            "SQL clients, dashboards and pipelines connecting to Trino as "
+                            "their own user"
+                        ),
+                        applies_to="listed_users",
+                    ),
+                    AccessPolicySurface(
+                        name="trino-preview",
+                        description=(
+                            "Observatory's Query page, asset data previews and notebook SQL "
+                            "cells, which run as a service identity"
+                        ),
+                        applies_to="everyone",
+                    ),
+                ),
             )
         ]
 

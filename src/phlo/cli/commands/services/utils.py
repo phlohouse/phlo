@@ -76,6 +76,7 @@ description: "{description}"
 #   authorization:
 #     backend: opa
 #     mode: required
+#   audit: true  # opt in to durable, signed audit of API access decisions
 #
 # services:
 #   phlo-api:

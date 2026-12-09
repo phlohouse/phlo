@@ -107,6 +107,34 @@ async def test_run_log_regex_preserves_documented_filtering(monkeypatch) -> None
 
 
 @pytest.mark.anyio
+async def test_run_log_regex_budget_excludes_worker_startup(monkeypatch, tmp_path) -> None:
+    """A slow interpreter start must not read as a regex evaluation timeout."""
+    slow_worker = tmp_path / "slow_worker.py"
+    slow_worker.write_text(
+        "import runpy, time\n"
+        f"time.sleep({loki.REGEX_EVALUATION_TIMEOUT_SECONDS * 5})\n"
+        f"runpy.run_path({str(loki._REGEX_WORKER_PATH)!r}, run_name='__main__')\n"
+    )
+    entries = [
+        LogEntry(timestamp="1", level="info", message="Started job 42", metadata={}),
+        LogEntry(timestamp="2", level="info", message="Completed job 42", metadata={}),
+    ]
+
+    async def fetch_entries(**_: object) -> LogQueryResult:
+        return LogQueryResult(entries=entries, has_more=False)
+
+    monkeypatch.setattr(loki, "fetch_log_entries", fetch_entries)
+    loki._drop_regex_filter_worker()
+    monkeypatch.setattr(loki, "_REGEX_WORKER_PATH", slow_worker)
+    try:
+        result = await fetch_run_log_entries("run-1", regex=r"^Started\s+job\s+\d+$")
+    finally:
+        loki._drop_regex_filter_worker()
+
+    assert [entry.message for entry in result.entries] == ["Started job 42"]
+
+
+@pytest.mark.anyio
 async def test_run_log_regex_rejects_oversized_pattern_before_fetch(monkeypatch) -> None:
     async def fetch_entries(**_: object) -> LogQueryResult:
         raise AssertionError(
@@ -156,7 +184,7 @@ async def test_run_log_regex_timeout_does_not_stall_heartbeat_request(monkeypatc
 
     monkeypatch.setattr(loki, "fetch_log_entries", fetch_entries)
     app = FastAPI()
-    app.include_router(loki.router, prefix="/api/loki")
+    app.include_router(loki.router, prefix="/api/v1/logs")
 
     @app.get("/heartbeat")
     async def heartbeat() -> dict[str, bool]:
@@ -165,7 +193,7 @@ async def test_run_log_regex_timeout_does_not_stall_heartbeat_request(monkeypatc
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         filter_request = asyncio.create_task(
-            client.get("/api/loki/runs/run-1", params={"regex": r"(a+)+$"})
+            client.get("/api/v1/logs/runs/run-1", params={"regex": r"(a+)+$"})
         )
         await asyncio.wait_for(fetched.wait(), timeout=5)
         heartbeat_started = monotonic()

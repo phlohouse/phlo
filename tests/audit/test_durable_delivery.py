@@ -112,3 +112,39 @@ def test_required_audit_failure_fails_closed_for_allowed_mutation() -> None:
 
     assert result.variant == "error"
     assert result.reason_code == "audit_persistence_failed"
+
+
+def test_postgres_audit_sink_refuses_to_seal_without_a_key() -> None:
+    from phlo.compliance.audit.store import PostgresAuditSink
+
+    with pytest.raises(RuntimeError, match="PHLO_AUDIT_HMAC_KEY"):
+        PostgresAuditSink("postgresql://unused", None).write(_event())
+
+
+def test_opt_in_audit_adds_the_durable_sink(monkeypatch) -> None:
+    from phlo.compliance.audit import store
+    from phlo.security import enforcement, mode
+
+    sink = DurableSink()
+    monkeypatch.setattr(store, "durable_audit_sink", lambda: sink)
+    monkeypatch.setattr(mode, "audit_enabled", lambda: True)
+    enforcement.EnforcementContext.reset_instance()
+    try:
+        emitter = enforcement.EnforcementContext.get_instance().audit_emitter
+        emitter.emit(_event(), require_durable=True)
+    finally:
+        enforcement.EnforcementContext.reset_instance()
+    assert len(sink.events) == 1
+
+
+def test_audit_off_keeps_logging_only(monkeypatch) -> None:
+    from phlo.security import enforcement, mode
+
+    monkeypatch.setattr(mode, "audit_enabled", lambda: False)
+    enforcement.EnforcementContext.reset_instance()
+    try:
+        emitter = enforcement.EnforcementContext.get_instance().audit_emitter
+        with pytest.raises(AuditPersistenceError, match="no durable audit sink"):
+            emitter.emit(_event(), require_durable=True)
+    finally:
+        enforcement.EnforcementContext.reset_instance()

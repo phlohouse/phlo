@@ -32,9 +32,9 @@ def test_authoring_workflow_list_returns_next_cursor(monkeypatch, tmp_path) -> N
         (workflows / f"{name}.py").write_text("# workflow\n", encoding="utf-8")
 
     client = authenticated_client("analyst")
-    first = client.get("/api/authoring/workflows?limit=2")
+    first = client.get("/api/v1/authoring/workflows?limit=2")
     second = client.get(
-        "/api/authoring/workflows",
+        "/api/v1/authoring/workflows",
         params={"limit": 2, "cursor": first.json()["next_cursor"]},
     )
 

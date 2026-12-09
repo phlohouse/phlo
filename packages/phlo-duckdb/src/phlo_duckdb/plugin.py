@@ -12,6 +12,7 @@ from __future__ import annotations
 from phlo.capabilities import CapabilitySupport, ResourceSpec
 from phlo.capabilities.specs import AccessPolicyEnforcerSpec, QueryEngineSpec, ReadOnlyQuerySpec
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
+from phlo.security.access_policy import AccessPolicySurface
 from phlo_duckdb.engine import DuckDBEngine
 
 # Runs in-process, so there is no host or port to publish; no refs either.
@@ -58,5 +59,20 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
                 name="duckdb",
                 provider=DuckDBAccessPolicyEnforcer(),
                 metadata={"applies_to": "everyone on the read-only path and previews"},
+                surfaces=(
+                    AccessPolicySurface(
+                        name="duckdb",
+                        description=(
+                            "Observatory's Query page, asset data previews and notebook SQL "
+                            "cells; DuckDB has no users, so every reader is restricted"
+                        ),
+                        applies_to="everyone",
+                    ),
+                    AccessPolicySurface(
+                        name="duckdb-pipelines",
+                        description="Pipelines, quality checks and phlo duckdb query read raw tables",
+                        applies_to="nobody",
+                    ),
+                ),
             )
         ]

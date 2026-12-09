@@ -118,7 +118,7 @@ def test_regulated_surface_adapter_is_derived_from_http_manifest() -> None:
 
 
 def test_read_surfaces_use_their_specific_canonical_actions() -> None:
-    assert HTTP_ROUTE_MANIFEST["check_connection"].action == "observability.read"
+    assert HTTP_ROUTE_MANIFEST["v1_check_connection"].action == "observability.read"
     assert HTTP_ROUTE_MANIFEST["v1_run_report"].action == "run.read"
     assert HTTP_ROUTE_MANIFEST["v1_run_report"].resource_keys == (
         "project_id",
@@ -131,22 +131,27 @@ def test_loki_routes_keep_auth_and_reject_override_parameter() -> None:
     """Loki routes remain classified; request loki_url is not part of auth identity."""
     resolved = {spec.operation_name: spec for spec in validate_manifest(app)}
     for name in (
-        "check_connection",
-        "query_logs",
-        "query_run_logs",
-        "stream_run_logs",
-        "query_asset_logs",
-        "get_log_labels",
+        "v1_check_connection",
+        "v1_query_logs",
+        "v1_query_run_logs",
+        "v1_stream_run_logs",
+        "v1_query_asset_logs",
+        "v1_get_log_labels",
     ):
         spec = resolved[name]
         assert "loki_url" not in spec.resource_keys
         assert spec.action in {"observability.read", "audit.read"}
         assert spec.path is not None
-        assert spec.path.startswith("/api/loki")
+        assert spec.path.startswith("/api/v1/logs")
 
 
 def test_authoring_writes_are_honestly_project_scoped() -> None:
-    for name in ("create_workflow", "validate_workflow", "validate_schema", "lint_project"):
+    for name in (
+        "v1_create_workflow",
+        "v1_validate_workflow",
+        "v1_validate_schema",
+        "v1_lint_project",
+    ):
         spec = HTTP_ROUTE_MANIFEST[name]
         assert spec.resource_type == "project"
         assert spec.resource_keys == ()
@@ -258,30 +263,16 @@ def test_anonymous_protected_request_is_401_before_handler(monkeypatch, tmp_path
     monkeypatch.setattr(main, "load_phlo_config", load_config)
     monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
 
-    response = TestClient(app).get("/api/config")
+    response = TestClient(app).get("/api/v1/config")
 
     assert response.status_code == 401
     assert called is False
 
 
-def test_unregulated_anonymous_non_public_request_reaches_handler(monkeypatch, tmp_path) -> None:
-    from phlo_api import main
-
-    monkeypatch.setattr("phlo_api.security_manifest.is_regulated", lambda: False)
-    monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
-
-    response = TestClient(app).get("/api/config")
-
-    assert response.status_code == 200
-    assert response.json() == {"name": "development"}
-
-
 def test_detailed_health_summary_is_protected(monkeypatch) -> None:
     monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
 
-    response = TestClient(app).get("/api/observability/health")
+    response = TestClient(app).get("/api/v1/observability/health")
 
     assert response.status_code == 401
 
@@ -306,10 +297,10 @@ def test_authenticated_principal_without_permission_is_403(monkeypatch, tmp_path
     monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
     monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "should-not-run"})
 
-    response = TestClient(app).get("/api/config", headers={"Authorization": "Bearer viewer"})
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
 
     assert response.status_code == 403
-    assert response.json() == {"error": "forbidden", "reason": "access_denied"}
+    assert response.json()["error"] == {"code": "forbidden", "message": "access_denied"}
     assert backend.calls and backend.calls[0][1] == "platform_metadata.read"
 
 
@@ -358,7 +349,7 @@ def test_scoped_principal_is_allowed_and_resource_is_checked(monkeypatch, tmp_pa
     monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
     monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "allowed"})
 
-    response = TestClient(app).get("/api/config", headers={"Authorization": "Bearer operator"})
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer operator"})
 
     assert response.status_code == 200
     assert response.json() == {"name": "allowed"}
@@ -378,7 +369,7 @@ def test_authorization_receives_request_correlation_before_handler(monkeypatch, 
     monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
 
     response = TestClient(app).get(
-        "/api/config",
+        "/api/v1/config",
         headers={"Authorization": "Bearer operator", "X-Request-Id": "corr-123"},
     )
 
@@ -396,13 +387,11 @@ def test_authenticated_request_without_backend_is_503(monkeypatch) -> None:
     )
     monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: None)
 
-    response = TestClient(app).get("/api/config", headers={"Authorization": "Bearer operator"})
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer operator"})
 
     assert response.status_code == 503
-    assert response.json() == {
-        "error": "service_unavailable",
-        "reason": "authorization_unavailable",
-    }
+    assert response.json()["error"]["code"] == "service_unavailable"
+    assert response.json()["error"]["message"] == "authorization_unavailable"
 
 
 @pytest.mark.parametrize(
@@ -436,7 +425,7 @@ def test_regulated_route_uses_auth_principal_and_actual_policy_target(
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "regulated"})
 
-    response = TestClient(app).get("/api/config", headers={"Authorization": "Bearer operator"})
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer operator"})
 
     assert response.status_code == expected_status
     assert calls == [(auth, "platform_metadata.read", "platform_metadata", "project")]
@@ -448,7 +437,7 @@ def test_regulated_anonymous_route_is_401_before_policy(monkeypatch) -> None:
     monkeypatch.setattr("phlo_api.security_manifest.is_regulated", lambda: True)
     monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
 
-    response = TestClient(app).get("/api/config")
+    response = TestClient(app).get("/api/v1/config")
 
     assert response.status_code == 401
 
@@ -456,8 +445,8 @@ def test_regulated_anonymous_route_is_401_before_policy(monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("path", "action", "resource_type"),
     [
-        ("/api/services?name=allowed", "service.read", "service"),
-        ("/api/config?name=allowed", "platform_metadata.read", "platform_metadata"),
+        ("/api/v1/service-definitions?name=allowed", "service.read", "service"),
+        ("/api/v1/config?name=allowed", "platform_metadata.read", "platform_metadata"),
     ],
 )
 def test_collection_query_keys_cannot_shrink_authorization_scope(
@@ -561,7 +550,7 @@ def test_production_anonymous_non_public_request_is_401_before_handler(
     monkeypatch.setattr(main, "load_phlo_config", load_config)
     _production_enforcement(monkeypatch, principal=None)
 
-    response = TestClient(app).get("/api/config")
+    response = TestClient(app).get("/api/v1/config")
     assert response.status_code == 401
     assert called is False
 
@@ -574,9 +563,9 @@ def test_production_authenticated_without_backend_is_503(monkeypatch, tmp_path) 
     monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
     _production_enforcement(monkeypatch, principal=auth, canonical=canonical, backend=None)
 
-    response = TestClient(app).get("/api/config", headers={})
+    response = TestClient(app).get("/api/v1/config", headers={})
     assert response.status_code == 503
-    assert response.json()["reason"] == "authorization_unavailable"
+    assert response.json()["error"]["message"] == "authorization_unavailable"
 
 
 def test_production_denied_principal_is_403(monkeypatch, tmp_path) -> None:
@@ -589,7 +578,7 @@ def test_production_denied_principal_is_403(monkeypatch, tmp_path) -> None:
         monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=False)
     )
 
-    response = TestClient(app).get("/api/config", headers={})
+    response = TestClient(app).get("/api/v1/config", headers={})
     assert response.status_code == 403
 
 
@@ -603,7 +592,7 @@ def test_production_allowed_principal_reaches_handler(monkeypatch, tmp_path) -> 
         monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=True)
     )
 
-    response = TestClient(app).get("/api/config", headers={})
+    response = TestClient(app).get("/api/v1/config", headers={})
     assert response.status_code == 200
     assert response.json() == {"name": "development"}
 
@@ -635,3 +624,111 @@ def test_production_unset_mode_still_requires_authorization(monkeypatch) -> None
 
     assert security_manifest._warn_explicit_optional_in_production() is None
     assert security_manifest.requires_http_authorization() is True
+
+
+class _RecordingEmitter:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.events: list[dict] = []
+
+    def emit_authorization(self, **event):  # noqa: ANN003  # reason: records whatever the emitter is given
+        if self.fail:
+            raise RuntimeError("audit store unavailable")
+        self.events.append(event)
+
+
+def _audited(monkeypatch, emitter: _RecordingEmitter) -> None:
+    monkeypatch.setattr("phlo_api.security_manifest.audit_enabled", lambda: True)
+    monkeypatch.setattr(
+        "phlo.security.enforcement.EnforcementContext.get_instance",
+        classmethod(lambda cls: SimpleNamespace(audit_emitter=emitter)),
+    )
+
+
+def test_opt_in_audit_records_denials_without_regulated_mode(monkeypatch, tmp_path) -> None:
+    from phlo_api import main
+
+    auth, canonical = _principal()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=False)
+    )
+    emitter = _RecordingEmitter()
+    _audited(monkeypatch, emitter)
+
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
+
+    assert response.status_code == 403
+    assert [(e["decision"], e["action"], e["require_durable"]) for e in emitter.events] == [
+        ("deny", "platform_metadata.read", False)
+    ]
+    assert emitter.events[0]["actor_subject"] == "viewer"
+
+
+def test_opt_in_audit_skips_permitted_reads(monkeypatch, tmp_path) -> None:
+    from phlo_api import main
+
+    auth, canonical = _principal()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=True)
+    )
+    emitter = _RecordingEmitter()
+    _audited(monkeypatch, emitter)
+
+    assert (
+        TestClient(app)
+        .get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
+        .status_code
+        == 200
+    )
+    assert emitter.events == []
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
+    monkeypatch, tmp_path, fail
+) -> None:
+    from phlo_api.api import v1_admin_identity
+
+    auth, canonical = _principal("admin")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=True)
+    )
+    emitter = _RecordingEmitter(fail=fail)
+    _audited(monkeypatch, emitter)
+    reached = []
+    monkeypatch.setattr(
+        v1_admin_identity, "_identity_call", lambda operation: reached.append(True) or {}
+    )
+
+    response = TestClient(app).patch(
+        "/api/v1/admin/members/alice/roles", json={"roles": ["viewer"]}
+    )
+
+    if fail:
+        assert response.status_code == 503, response.text
+        assert response.json()["error"]["message"] == "audit_unavailable"
+        assert reached == []
+    else:
+        assert [(e["decision"], e["require_durable"]) for e in emitter.events] == [("allow", True)]
+
+
+def test_audit_is_off_unless_turned_on(monkeypatch, tmp_path) -> None:
+    from phlo.config.project import clear_config_cache
+    from phlo.security.mode import audit_enabled
+
+    monkeypatch.delenv("PHLO_REGULATED", raising=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: demo\n")
+    clear_config_cache()
+    assert audit_enabled() is False
+    (tmp_path / "phlo.yaml").write_text("name: demo\napi:\n  audit: true\n")
+    clear_config_cache()
+    try:
+        assert audit_enabled() is True
+    finally:
+        clear_config_cache()

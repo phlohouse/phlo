@@ -49,15 +49,15 @@ def test_no_mounted_route_response_model_unions_in_a_bare_dict() -> None:
 
 
 _OBSERVABILITY_PATHS = [
-    "/api/observability/health",
-    "/api/observability/services",
-    "/api/observability/metrics",
-    "/api/observability/alerts",
-    "/api/observability/dashboards",
-    "/api/observability/links/logs",
-    "/api/observability/links/metrics",
-    "/api/observability/traces/runs/run-1",
-    "/api/observability/traces",
+    "/api/v1/observability/health",
+    "/api/v1/observability/services",
+    "/api/v1/observability/metrics",
+    "/api/v1/observability/alerts",
+    "/api/v1/observability/dashboards",
+    "/api/v1/observability/links/logs",
+    "/api/v1/observability/links/metrics",
+    "/api/v1/observability/traces/runs/run-1",
+    "/api/v1/observability/traces",
 ]
 
 
@@ -75,7 +75,7 @@ def test_observability_backend_failure_returns_typed_503(path: str, monkeypatch)
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/maintenance/status", "/api/maintenance/metrics"],
+    ["/api/v1/maintenance/status", "/api/v1/maintenance/metrics"],
 )
 def test_maintenance_backend_failure_returns_typed_503(path: str, monkeypatch) -> None:
     monkeypatch.setattr(maintenance, "_resolve_maintenance_read_model", _raises_runtime)
@@ -88,10 +88,10 @@ def test_maintenance_backend_failure_returns_typed_503(path: str, monkeypatch) -
 
 
 _LOKI_PATHS = [
-    "/api/loki/query?start=2024-01-01T00:00:00Z&end=2024-01-01T01:00:00Z",
-    "/api/loki/runs/run-1",
-    "/api/loki/assets/raw/orders",
-    "/api/loki/labels",
+    "/api/v1/logs/query?start=2024-01-01T00:00:00Z&end=2024-01-01T01:00:00Z",
+    "/api/v1/logs/runs/run-1",
+    "/api/v1/logs/assets/raw/orders",
+    "/api/v1/logs/labels",
 ]
 
 
@@ -110,7 +110,7 @@ def test_loki_backend_failure_returns_typed_503(path: str, monkeypatch) -> None:
 def test_loki_connection_failure_returns_typed_503(monkeypatch) -> None:
     monkeypatch.setattr(loki, "resolve_loki_url", _raises_runtime)
 
-    response = authenticated_client("admin").get("/api/loki/connection")
+    response = authenticated_client("admin").get("/api/v1/logs/connection")
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "backend_unavailable"
@@ -131,7 +131,7 @@ def test_loki_connection_upstream_error_returns_typed_502(monkeypatch) -> None:
         ),
     )
 
-    response = authenticated_client("admin").get("/api/loki/connection")
+    response = authenticated_client("admin").get("/api/v1/logs/connection")
 
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "bad_gateway"
@@ -144,7 +144,7 @@ def test_loki_stream_initial_failure_returns_typed_503(monkeypatch) -> None:
 
     monkeypatch.setattr(loki, "fetch_run_log_entries", fail_query)
 
-    response = authenticated_client("admin").get("/api/loki/runs/run-1/stream")
+    response = authenticated_client("admin").get("/api/v1/logs/runs/run-1/stream")
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "backend_unavailable"
@@ -166,7 +166,7 @@ def test_loki_stream_later_failure_uses_safe_sse_error(monkeypatch) -> None:
     monkeypatch.setattr(loki, "fetch_run_log_entries", query)
 
     response = authenticated_client("admin").get(
-        "/api/loki/runs/run-1/stream", params={"interval_seconds": "0.25"}
+        "/api/v1/logs/runs/run-1/stream", params={"interval_seconds": "0.25"}
     )
 
     assert response.status_code == 200

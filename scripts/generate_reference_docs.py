@@ -8,6 +8,7 @@ import ast
 import importlib
 import json
 import os
+import re
 import sys
 import tempfile
 import tomllib
@@ -478,31 +479,44 @@ def legacy_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, objec
 
 
 def unversioned_replacements(endpoints: list[dict[str, Any]]) -> list[dict[str, object]]:
-    """Return each deprecated unversioned route with the /api/v1 route that serves it now."""
-    from phlo_api.legacy_routes import LEGACY_FAMILIES, legacy_family_for_path
+    """Return each removed unversioned route with the /api/v1 route that serves it now."""
+    from phlo_api.legacy_routes import LEGACY_FAMILIES, MOVED_ROUTES, REMOVED_IN
 
-    live = {f"{item['method']} {item['path']}" for item in endpoints if not item["deprecated"]}
-    rows = []
-    for item in endpoints:
-        family = legacy_family_for_path(item["path"])
-        if family is None or family.successor is None:
-            continue
-        if not item["deprecated"]:
-            raise RuntimeError(f"{item['method']} {item['path']} must be deprecated in OpenAPI")
-        successor = f"{item['method']} {family.successor}{item['path'][len(family.prefix) :]}"
-        if successor not in live:
-            raise RuntimeError(f"{item['method']} {item['path']} has no live successor {successor}")
-        rows.append(
-            {
-                "route": f"{item['method']} {item['path']}",
-                "replacement": successor,
-                "removed_in": family.removed_in,
-            }
+    live = {f"{item['method']} {item['path']}" for item in endpoints}
+    still_mounted = sorted(
+        route
+        for route in live
+        if any(
+            route.split(" ", 1)[1] == family.prefix
+            or route.split(" ", 1)[1].startswith(family.prefix + "/")
+            for family in LEGACY_FAMILIES
         )
-    families = {family.prefix for family in LEGACY_FAMILIES if family.successor is not None}
-    mounted = {legacy_family_for_path(str(row["route"]).split(" ", 1)[1]) for row in rows}
-    if {family.prefix for family in mounted if family is not None} != families:
-        raise RuntimeError("Every unversioned route family must have mounted routes")
+    )
+    if still_mounted:
+        raise RuntimeError(
+            f"Unversioned routes removed in {REMOVED_IN} are mounted: {still_mounted}"
+        )
+    rows = []
+
+    def openapi_path(route: str) -> str:
+        # Starlette converters (``{name:path}``) are not part of OpenAPI paths.
+        return re.sub(r"\{(\w+):\w+\}", r"{\1}", route)
+
+    moved = {
+        openapi_path(route): openapi_path(successor) for route, successor in MOVED_ROUTES.items()
+    }
+    for route, successor in sorted(moved.items(), key=_route_key):
+        if successor not in live:
+            raise RuntimeError(f"{route} has no live successor {successor}")
+        rows.append({"route": route, "replacement": successor, "removed_in": REMOVED_IN})
+    moved_families = {
+        family.prefix
+        for family in LEGACY_FAMILIES
+        for route in moved
+        if route.split(" ", 1)[1].startswith(family.prefix)
+    }
+    if moved_families != {family.prefix for family in LEGACY_FAMILIES}:
+        raise RuntimeError("Every unversioned route family must have moved routes")
     return rows
 
 
@@ -552,13 +566,13 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         "",
         "## Contract",
         "",
-        "The API reports version `0.1.0` in OpenAPI. Phase 1 introduces `/api/v1` alongside unchanged legacy paths. Treat the API as alpha because the support manifest marks the current release as alpha.",
+        "The API reports version `0.1.0` in OpenAPI. Every route other than `/health` lives under `/api/v1`. Treat the API as alpha because the support manifest marks the current release as alpha.",
         "",
-        "`/health` is public. The security manifest classifies every other route as protected. `/api/v1` always requires identity and authorization; legacy authorization can be optional outside regulated and production modes. See [Authentication and access](auth-and-access.md) for configuration.",
+        "`/health` is public. The security manifest classifies every other route as protected, and `/api/v1` always requires identity and authorization. See [Authentication and access](auth-and-access.md) for configuration.",
         "",
         f"The {len(replacements)} `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3). [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that were removed without one.",
         "",
-        f"The {len(unversioned)} routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.",
+        f"The {len(unversioned)} routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.",
         "",
         f"## Endpoints ({len(endpoints)})",
         "",
@@ -586,9 +600,9 @@ def http_docs(root: Path) -> tuple[dict[str, object], str]:
         "",
         "## Unversioned route replacements",
         "",
-        "Each deprecated unversioned route, the `/api/v1` route that serves the same capability, and the release that removes the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.",
+        "Each removed unversioned route, the `/api/v1` route that serves the same capability, and the release that removed the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.",
         "",
-        "| Deprecated route | Replacement | Removed in |",
+        "| Removed route | Replacement | Removed in |",
         "| --- | --- | --- |",
     ]
     for row in unversioned:

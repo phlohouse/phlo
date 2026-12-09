@@ -4,57 +4,18 @@
 
 ## Contract
 
-The API reports version `0.1.0` in OpenAPI. Phase 1 introduces `/api/v1` alongside unchanged legacy paths. Treat the API as alpha because the support manifest marks the current release as alpha.
+The API reports version `0.1.0` in OpenAPI. Every route other than `/health` lives under `/api/v1`. Treat the API as alpha because the support manifest marks the current release as alpha.
 
-`/health` is public. The security manifest classifies every other route as protected. `/api/v1` always requires identity and authorization; legacy authorization can be optional outside regulated and production modes. See [Authentication and access](auth-and-access.md) for configuration.
+`/health` is public. The security manifest classifies every other route as protected, and `/api/v1` always requires identity and authorization. See [Authentication and access](auth-and-access.md) for configuration.
 
 The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 3). [Legacy route replacements](#legacy-route-replacements) lists each one with its `/api/v1` replacement, or `None` for the routes that were removed without one.
 
-The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.
+The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (281)
+## Endpoints (243)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
-| `GET` | `/api/authoring/doctor` | Run Doctor | `authoring` |
-| `POST` | `/api/authoring/project/lint` | Lint Project | `authoring` |
-| `POST` | `/api/authoring/schemas/validate` | Validate Schema | `authoring` |
-| `GET` | `/api/authoring/templates` | List Templates | `authoring` |
-| `GET` | `/api/authoring/workflows` | List Workflows | `authoring` |
-| `POST` | `/api/authoring/workflows` | Create Workflow | `authoring` |
-| `POST` | `/api/authoring/workflows/validate` | Validate Workflow | `authoring` |
-| `GET` | `/api/backends` | Get Api Backends | none |
-| `GET` | `/api/backends/{name}` | Get Api Backend Info | none |
-| `GET` | `/api/config` | Get Config | none |
-| `POST` | `/api/continuity/apply` | Post Continuity Apply | `continuity` |
-| `GET` | `/api/continuity/operations` | List Continuity Operations | `continuity` |
-| `POST` | `/api/continuity/plan` | Post Continuity Plan | `continuity` |
-| `GET` | `/api/continuity/verifications/{operation_id}` | Get Continuity Verification | `continuity` |
-| `GET` | `/api/contracts` | Get Contracts | none |
-| `GET` | `/api/contracts/{table_name}` | Get Contract | none |
-| `GET` | `/api/loki/assets/{asset_key}` | Query Asset Logs | `loki` |
-| `GET` | `/api/loki/connection` | Check Connection | `loki` |
-| `GET` | `/api/loki/labels` | Get Log Labels | `loki` |
-| `GET` | `/api/loki/query` | Query Logs | `loki` |
-| `GET` | `/api/loki/runs/{run_id}` | Query Run Logs | `loki` |
-| `GET` | `/api/loki/runs/{run_id}/stream` | Stream Run Logs | `loki` |
-| `GET` | `/api/maintenance/metrics` | Get Maintenance Metrics | `maintenance` |
-| `GET` | `/api/maintenance/status` | Get Maintenance Status | `maintenance` |
-| `GET` | `/api/observability/alerts` | Get Recent Alerts | `observability` |
-| `GET` | `/api/observability/dashboards` | Get Dashboard Links | `observability` |
-| `GET` | `/api/observability/health` | Get Health Summary | `observability` |
-| `GET` | `/api/observability/links/logs` | Get Logs Query Link | `observability` |
-| `GET` | `/api/observability/links/metrics` | Get Metrics Query Link | `observability` |
-| `GET` | `/api/observability/metrics` | Get Platform Metrics | `observability` |
-| `GET` | `/api/observability/services` | Get Service Status | `observability` |
-| `GET` | `/api/observability/traces` | Get Trace Spans | `observability` |
-| `GET` | `/api/observability/traces/runs/{run_id}` | Get Run Trace Spans | `observability` |
-| `GET` | `/api/plugins` | Get Plugins | none |
-| `GET` | `/api/plugins/{plugin_type}` | Get Plugins By Type | none |
-| `GET` | `/api/plugins/{plugin_type}/{name}` | Get Plugin Info | none |
-| `GET` | `/api/registry` | Get Registry | none |
-| `GET` | `/api/services` | Get Services | none |
-| `GET` | `/api/services/{name}` | Get Service Info | none |
 | `GET` | `/api/v1/action-availability` | V1 Action Availability | `v1 readiness` |
 | `GET` | `/api/v1/activity` | Activity | `v1 incidents` |
 | `GET` | `/api/v1/admin/audit/export` | V1 Admin Audit Export | `v1 admin audit` |
@@ -259,6 +220,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/staging/promotions/candidate` | V1 Staging Candidate | `v1 staging` |
 | `POST` | `/api/v1/staging/promotions/candidate/checks` | V1 Staging Checks | `v1 staging` |
 | `POST` | `/api/v1/staging/resync` | V1 Staging Resync | `v1 staging` |
+| `GET` | `/api/v1/tables/{table_name}/access` | V1 Table Access | `v1 assets` |
 | `POST` | `/api/v1/tables/{table_name}/rollback` | V1 Table Rollback | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/schema-history` | V1 Table Schema History | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/snapshots` | V1 Table Snapshots | `v1 assets` |
@@ -374,46 +336,46 @@ Each `/api/observatory` route removed in `0.20.0` and the `/api/v1` route that r
 
 ## Unversioned route replacements
 
-Each deprecated unversioned route, the `/api/v1` route that serves the same capability, and the release that removes the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.
+Each removed unversioned route, the `/api/v1` route that serves the same capability, and the release that removed the unversioned path. The `/api/v1` route always requires identity and returns the v1 error envelope.
 
-| Deprecated route | Replacement | Removed in |
+| Removed route | Replacement | Removed in |
 | --- | --- | --- |
-| `GET /api/authoring/doctor` | `GET /api/v1/authoring/doctor` | `0.21.0` |
-| `POST /api/authoring/project/lint` | `POST /api/v1/authoring/project/lint` | `0.21.0` |
-| `POST /api/authoring/schemas/validate` | `POST /api/v1/authoring/schemas/validate` | `0.21.0` |
-| `GET /api/authoring/templates` | `GET /api/v1/authoring/templates` | `0.21.0` |
-| `GET /api/authoring/workflows` | `GET /api/v1/authoring/workflows` | `0.21.0` |
-| `POST /api/authoring/workflows` | `POST /api/v1/authoring/workflows` | `0.21.0` |
-| `POST /api/authoring/workflows/validate` | `POST /api/v1/authoring/workflows/validate` | `0.21.0` |
-| `GET /api/backends` | `GET /api/v1/backends` | `0.21.0` |
-| `GET /api/backends/{name}` | `GET /api/v1/backends/{name}` | `0.21.0` |
-| `GET /api/config` | `GET /api/v1/config` | `0.21.0` |
-| `POST /api/continuity/apply` | `POST /api/v1/continuity/apply` | `0.21.0` |
-| `GET /api/continuity/operations` | `GET /api/v1/continuity/operations` | `0.21.0` |
-| `POST /api/continuity/plan` | `POST /api/v1/continuity/plan` | `0.21.0` |
-| `GET /api/continuity/verifications/{operation_id}` | `GET /api/v1/continuity/verifications/{operation_id}` | `0.21.0` |
-| `GET /api/contracts` | `GET /api/v1/contracts` | `0.21.0` |
-| `GET /api/contracts/{table_name}` | `GET /api/v1/contracts/{table_name}` | `0.21.0` |
-| `GET /api/loki/assets/{asset_key}` | `GET /api/v1/logs/assets/{asset_key}` | `0.21.0` |
-| `GET /api/loki/connection` | `GET /api/v1/logs/connection` | `0.21.0` |
-| `GET /api/loki/labels` | `GET /api/v1/logs/labels` | `0.21.0` |
-| `GET /api/loki/query` | `GET /api/v1/logs/query` | `0.21.0` |
-| `GET /api/loki/runs/{run_id}` | `GET /api/v1/logs/runs/{run_id}` | `0.21.0` |
-| `GET /api/loki/runs/{run_id}/stream` | `GET /api/v1/logs/runs/{run_id}/stream` | `0.21.0` |
-| `GET /api/maintenance/metrics` | `GET /api/v1/maintenance/metrics` | `0.21.0` |
-| `GET /api/maintenance/status` | `GET /api/v1/maintenance/status` | `0.21.0` |
-| `GET /api/observability/alerts` | `GET /api/v1/observability/alerts` | `0.21.0` |
-| `GET /api/observability/dashboards` | `GET /api/v1/observability/dashboards` | `0.21.0` |
-| `GET /api/observability/health` | `GET /api/v1/observability/health` | `0.21.0` |
-| `GET /api/observability/links/logs` | `GET /api/v1/observability/links/logs` | `0.21.0` |
-| `GET /api/observability/links/metrics` | `GET /api/v1/observability/links/metrics` | `0.21.0` |
-| `GET /api/observability/metrics` | `GET /api/v1/observability/metrics` | `0.21.0` |
-| `GET /api/observability/services` | `GET /api/v1/observability/services` | `0.21.0` |
-| `GET /api/observability/traces` | `GET /api/v1/observability/traces` | `0.21.0` |
-| `GET /api/observability/traces/runs/{run_id}` | `GET /api/v1/observability/traces/runs/{run_id}` | `0.21.0` |
-| `GET /api/plugins` | `GET /api/v1/plugins` | `0.21.0` |
-| `GET /api/plugins/{plugin_type}` | `GET /api/v1/plugins/{plugin_type}` | `0.21.0` |
-| `GET /api/plugins/{plugin_type}/{name}` | `GET /api/v1/plugins/{plugin_type}/{name}` | `0.21.0` |
-| `GET /api/registry` | `GET /api/v1/plugin-registry` | `0.21.0` |
-| `GET /api/services` | `GET /api/v1/service-definitions` | `0.21.0` |
-| `GET /api/services/{name}` | `GET /api/v1/service-definitions/{name}` | `0.21.0` |
+| `GET /api/authoring/doctor` | `GET /api/v1/authoring/doctor` | `0.20.0` |
+| `POST /api/authoring/project/lint` | `POST /api/v1/authoring/project/lint` | `0.20.0` |
+| `POST /api/authoring/schemas/validate` | `POST /api/v1/authoring/schemas/validate` | `0.20.0` |
+| `GET /api/authoring/templates` | `GET /api/v1/authoring/templates` | `0.20.0` |
+| `GET /api/authoring/workflows` | `GET /api/v1/authoring/workflows` | `0.20.0` |
+| `POST /api/authoring/workflows` | `POST /api/v1/authoring/workflows` | `0.20.0` |
+| `POST /api/authoring/workflows/validate` | `POST /api/v1/authoring/workflows/validate` | `0.20.0` |
+| `GET /api/backends` | `GET /api/v1/backends` | `0.20.0` |
+| `GET /api/backends/{name}` | `GET /api/v1/backends/{name}` | `0.20.0` |
+| `GET /api/config` | `GET /api/v1/config` | `0.20.0` |
+| `POST /api/continuity/apply` | `POST /api/v1/continuity/apply` | `0.20.0` |
+| `GET /api/continuity/operations` | `GET /api/v1/continuity/operations` | `0.20.0` |
+| `POST /api/continuity/plan` | `POST /api/v1/continuity/plan` | `0.20.0` |
+| `GET /api/continuity/verifications/{operation_id}` | `GET /api/v1/continuity/verifications/{operation_id}` | `0.20.0` |
+| `GET /api/contracts` | `GET /api/v1/contracts` | `0.20.0` |
+| `GET /api/contracts/{table_name}` | `GET /api/v1/contracts/{table_name}` | `0.20.0` |
+| `GET /api/loki/assets/{asset_key}` | `GET /api/v1/logs/assets/{asset_key}` | `0.20.0` |
+| `GET /api/loki/connection` | `GET /api/v1/logs/connection` | `0.20.0` |
+| `GET /api/loki/labels` | `GET /api/v1/logs/labels` | `0.20.0` |
+| `GET /api/loki/query` | `GET /api/v1/logs/query` | `0.20.0` |
+| `GET /api/loki/runs/{run_id}` | `GET /api/v1/logs/runs/{run_id}` | `0.20.0` |
+| `GET /api/loki/runs/{run_id}/stream` | `GET /api/v1/logs/runs/{run_id}/stream` | `0.20.0` |
+| `GET /api/maintenance/metrics` | `GET /api/v1/maintenance/metrics` | `0.20.0` |
+| `GET /api/maintenance/status` | `GET /api/v1/maintenance/status` | `0.20.0` |
+| `GET /api/observability/alerts` | `GET /api/v1/observability/alerts` | `0.20.0` |
+| `GET /api/observability/dashboards` | `GET /api/v1/observability/dashboards` | `0.20.0` |
+| `GET /api/observability/health` | `GET /api/v1/observability/health` | `0.20.0` |
+| `GET /api/observability/links/logs` | `GET /api/v1/observability/links/logs` | `0.20.0` |
+| `GET /api/observability/links/metrics` | `GET /api/v1/observability/links/metrics` | `0.20.0` |
+| `GET /api/observability/metrics` | `GET /api/v1/observability/metrics` | `0.20.0` |
+| `GET /api/observability/services` | `GET /api/v1/observability/services` | `0.20.0` |
+| `GET /api/observability/traces` | `GET /api/v1/observability/traces` | `0.20.0` |
+| `GET /api/observability/traces/runs/{run_id}` | `GET /api/v1/observability/traces/runs/{run_id}` | `0.20.0` |
+| `GET /api/plugins` | `GET /api/v1/plugins` | `0.20.0` |
+| `GET /api/plugins/{plugin_type}` | `GET /api/v1/plugins/{plugin_type}` | `0.20.0` |
+| `GET /api/plugins/{plugin_type}/{name}` | `GET /api/v1/plugins/{plugin_type}/{name}` | `0.20.0` |
+| `GET /api/registry` | `GET /api/v1/plugin-registry` | `0.20.0` |
+| `GET /api/services` | `GET /api/v1/service-definitions` | `0.20.0` |
+| `GET /api/services/{name}` | `GET /api/v1/service-definitions/{name}` | `0.20.0` |

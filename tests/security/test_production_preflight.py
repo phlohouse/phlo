@@ -932,16 +932,34 @@ def test_a_fresh_production_stack_passes_with_hardening_off(
         ("", "", ProductionReadinessState.NOT_ENABLED),
         # phlo-api generates its own signature key; that alone is not signed audit.
         ("PHLO_SIGNATURE_HMAC_KEY=sig\n", "", ProductionReadinessState.NOT_ENABLED),
-        ("PHLO_AUDIT_HMAC_KEY=audit\n", "", ProductionReadinessState.FAILED),
-        ("", "name: demo\nregulated: true\n", ProductionReadinessState.FAILED),
-        ("PHLO_REGULATED=true\n", "", ProductionReadinessState.FAILED),
+        # init generates both keys for every project; keys alone are not audit.
         (
             "PHLO_AUDIT_HMAC_KEY=audit\nPHLO_SIGNATURE_HMAC_KEY=sig\n",
             "",
+            ProductionReadinessState.NOT_ENABLED,
+        ),
+        ("", "name: demo\nregulated: true\n", ProductionReadinessState.FAILED),
+        ("PHLO_REGULATED=true\n", "", ProductionReadinessState.FAILED),
+        (
+            "PHLO_SIGNATURE_HMAC_KEY=sig\n",
+            "name: demo\napi:\n  audit: true\n",
+            ProductionReadinessState.FAILED,
+        ),
+        (
+            "PHLO_AUDIT_HMAC_KEY=audit\nPHLO_SIGNATURE_HMAC_KEY=sig\n",
+            "name: demo\napi:\n  audit: true\n",
             ProductionReadinessState.PASSED,
         ),
     ],
-    ids=["off", "signature-only", "audit-key-only", "regulated-yaml", "regulated-env", "on"],
+    ids=[
+        "off",
+        "signature-only",
+        "keys-without-opt-in",
+        "regulated-yaml",
+        "regulated-env",
+        "audit-yaml-missing-key",
+        "on",
+    ],
 )
 def test_signed_audit_is_checked_once_turned_on(
     no_ambient_hardening, tmp_path: Path, extra_env: str, phlo_yaml: str, expected

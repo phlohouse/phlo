@@ -24,7 +24,11 @@ from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.rbac.models import CanonicalAction
 from phlo.security import enforce, is_regulated
-from phlo.security.mode import explicit_authorization_opt_out, requires_http_authorization
+from phlo.security.mode import (
+    audit_enabled,
+    explicit_authorization_opt_out,
+    requires_http_authorization,
+)
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -285,7 +289,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"), ("asset_id", "path")),
     ),
     *_specs(
-        ("v1_table_snapshots", "v1_table_schema_history"),
+        ("v1_table_snapshots", "v1_table_schema_history", "v1_table_access"),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env", "table_name"),
@@ -749,9 +753,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         (
-            "create_workflow",
-            "validate_workflow",
-            "validate_schema",
             "lint_project",
             "v1_create_workflow",
             "v1_validate_workflow",
@@ -867,9 +868,9 @@ def _build_http_manifest(declarations: tuple[OperationSpec, ...]) -> dict[str, O
     return manifest
 
 
-# The unversioned route families are also served under /api/v1 (phlo_api.legacy_routes).
-# Each alias keeps its legacy route's action and resource, under the v1 contract:
-# a ``v1_`` operation always requires identity.
+# The unversioned route families are served under /api/v1 only (phlo_api.legacy_routes).
+# Each moved route keeps its old declaration's action and resource, under the v1
+# contract: a ``v1_`` operation always requires identity.
 _V1_ALIASED_LEGACY_OPERATIONS = frozenset(
     {
         "check_connection",
@@ -910,13 +911,11 @@ _V1_ALIASED_LEGACY_OPERATIONS = frozenset(
         "stream_run_logs",
     }
 )
-HTTP_ROUTE_DECLARATIONS = (
-    *HTTP_ROUTE_DECLARATIONS,
-    *(
-        replace(spec, operation_name=f"v1_{spec.operation_name}")
-        for spec in HTTP_ROUTE_DECLARATIONS
-        if spec.operation_name in _V1_ALIASED_LEGACY_OPERATIONS
-    ),
+HTTP_ROUTE_DECLARATIONS = tuple(
+    replace(spec, operation_name=f"v1_{spec.operation_name}")
+    if spec.operation_name in _V1_ALIASED_LEGACY_OPERATIONS
+    else spec
+    for spec in HTTP_ROUTE_DECLARATIONS
 )
 HTTP_ROUTE_MANIFEST = _build_http_manifest(HTTP_ROUTE_DECLARATIONS)
 
@@ -1226,6 +1225,53 @@ def _validate_v1_principal_and_selection(
             )
 
 
+def _audit_decision(
+    principal: Any,
+    spec: OperationSpec,
+    resource: ResourceRef,
+    *,
+    allowed: bool,
+    reason_code: str | None,
+    policy_id: str | None,
+    correlation_id: str | None,
+) -> None:
+    """Record one access decision in the durable audit log (opt-in audit).
+
+    Denials and permitted changes are recorded; permitted reads are not, so a
+    polling UI does not flood the log. A permitted change whose record cannot
+    be persisted does not run (ADR 0047: no unaudited mutation).
+    """
+    required = allowed and _requires_durable_audit(spec.action)
+    if allowed and not required:
+        return
+    from phlo.security.enforcement import EnforcementContext
+
+    try:
+        EnforcementContext.get_instance().audit_emitter.emit_authorization(
+            surface="phlo-api",
+            actor_subject=principal.subject,
+            actor_type=principal.principal_type,
+            actor_roles=tuple(principal.roles),
+            authentication_source=principal.attributes.get("authentication_source", "unknown"),
+            action=spec.action,
+            resource_type=resource.resource_type,
+            resource_id=resource.resource_id,
+            decision="allow" if allowed else "deny",
+            reason_code=reason_code or "",
+            policy_id=policy_id,
+            request_id=correlation_id,
+            correlation_id=correlation_id,
+            require_durable=required,
+        )
+    except Exception as exc:
+        logger.exception("phlo_api_audit_unavailable")
+        if required:
+            raise HTTPException(
+                status_code=503,
+                detail={"error": "service_unavailable", "reason": "audit_unavailable"},
+            ) from exc
+
+
 async def enforce_http_operation(
     request: Request,
     spec: OperationSpec,
@@ -1235,17 +1281,9 @@ async def enforce_http_operation(
     if spec.public:
         return
 
-    # Access control runs when regulated mode is active OR production HTTP
-    # authorization is required (ADR 0047). Otherwise unregulated development
-    # keeps the historical behavior: RBAC is skipped. The run report is a v1
-    # operation, so run-scoped service tokens stay confined to their report.
-    if (
-        not _is_v1_operation(spec.operation_name)
-        and not is_regulated()
-        and not requires_http_authorization()
-    ):
-        return
-
+    # Every protected route is a v1 operation since 0.20.0, so identity and
+    # authorization always apply (the unversioned routes that skipped RBAC in
+    # unregulated development were removed).
     auth_principal = get_request_principal(request)
     if auth_principal is None:
         _raise_unauthorized()
@@ -1299,6 +1337,16 @@ async def enforce_http_operation(
         raise HTTPException(
             status_code=503,
             detail={"error": "service_unavailable", "reason": "authorization_unavailable"},
+        )
+    if audit_enabled():
+        _audit_decision(
+            principal,
+            spec,
+            resource,
+            allowed=decision.allowed,
+            reason_code=decision.reason_code,
+            policy_id=decision.policy_id,
+            correlation_id=correlation_id,
         )
     if not decision.allowed:
         raise HTTPException(

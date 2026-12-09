@@ -306,6 +306,20 @@ def get_regulated_config(project_root: Path | None = None) -> bool | None:
     return load_project_model(project_root).regulated
 
 
+def get_api_audit_config(project_root: Path | None = None) -> bool:
+    """Return whether phlo.yaml opts in to durable API audit.
+
+    Expected shape:
+
+        api:
+          audit: true
+    """
+    if project_root is None:
+        project_root = _default_project_root()
+    project = load_project_model(project_root)
+    return bool(project.api is not None and project.api.audit)
+
+
 def get_authentication_provider_config(project_root: Path | None = None) -> str | None:
     """Return the configured authentication provider name from phlo.yaml.
 

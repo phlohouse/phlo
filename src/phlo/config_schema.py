@@ -105,6 +105,14 @@ class ApiConfig(BaseModel):
         default=None,
         description="Authorization settings for phlo-api.",
     )
+    audit: bool = Field(
+        default=False,
+        description=(
+            "Opt in to durable, tamper-evident audit of the API's access decisions "
+            "(every denial and every permitted change) in any mode. Off by default; "
+            "regulated mode turns it on too."
+        ),
+    )
 
 
 class WapConfig(BaseModel):

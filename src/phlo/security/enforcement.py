@@ -138,10 +138,23 @@ class EnforcementContext:
         self._authorization_backend = result.provider
 
     def _init_audit_emitter(self) -> None:
-        """Initialize the audit emitter."""
-        from phlo.audit.events import create_default_emitter
+        """Initialize the audit emitter.
 
-        self._audit_emitter = create_default_emitter(surface="core")
+        With audit on (``api.audit`` in phlo.yaml, or regulated mode) the
+        emitter also seals events into the durable metadata audit log. Without
+        a metadata database there is no durable sink, so an emit that requires
+        durability fails closed.
+        """
+        from phlo.audit.events import create_default_emitter
+        from phlo.security.mode import audit_enabled
+
+        emitter = create_default_emitter(surface="core")
+        if audit_enabled():
+            from phlo.compliance.audit.store import durable_audit_sink
+
+            if (sink := durable_audit_sink()) is not None:
+                emitter.add_sink(sink)
+        self._audit_emitter = emitter
 
     @property
     def identity_bridge(self) -> IdentityBridge:
