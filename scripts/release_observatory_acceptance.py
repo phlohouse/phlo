@@ -717,14 +717,29 @@ REPORT_RUN = "acceptance-report"
 
 
 def seed_run_report(config: golden.RunConfig) -> dict:
-    """Record one finished run through phlo's own run-evidence store."""
-    source = """
+    """Record one finished run through phlo's own run-evidence store.
+
+    Runs from the installed operator against the stack's published Postgres,
+    with the project's own credentials, like the database snapshots.
+    """
+    address = urllib.parse.urlsplit(golden.service_url(config, "postgres", 5432))
+    installed(
+        config,
+        """
 import json, sys
 from datetime import UTC, datetime
-from phlo.run_evidence import PipelineRun, RunEvent, default_run_evidence_store
-project, run = sys.argv[1], sys.argv[2]
+from pathlib import Path
+from urllib.parse import quote
+from phlo.config.project_secrets import project_env_values
+from phlo.run_evidence import PipelineRun, PostgresRunEvidenceStore, RunEvent
+host, port, project, run = sys.argv[1:5]
+values = project_env_values(Path.cwd() / '.phlo')
+dsn = 'postgresql://{}:{}@{}:{}/{}'.format(
+    quote(values.get('POSTGRES_USER', 'phlo'), safe=''),
+    quote(values['POSTGRES_PASSWORD'], safe=''),
+    host, port, quote(values.get('POSTGRES_DB', 'phlo'), safe=''))
 now = datetime.now(UTC)
-store = default_run_evidence_store()
+store = PostgresRunEvidenceStore(dsn)
 store.initialize()
 try:
     store.append_event(
@@ -735,24 +750,12 @@ try:
                         status='success', started_at=now, finished_at=now))
 finally:
     store.close()
-"""
-    # The API's entrypoint resolves the run-evidence database URL from its
-    # secret file, so an exec inherits it from the server process.
-    compose(
-        config,
-        "exec",
-        "-T",
-        "phlo-api",
-        "/bin/sh",
-        "-c",
-        'export "$(tr "\\0" "\\n" < /proc/1/environ | grep ^PHLO_RUN_EVIDENCE_DB_URL=)"; exec "$@"',
-        "phlo-seed",
-        "python",
-        "-c",
-        source,
+print(json.dumps({'seeded': run}))
+""",
+        address.hostname or "127.0.0.1",
+        str(address.port),
         config.project_name,
         REPORT_RUN,
-        capture=False,
     )
     return {"project": config.project_name, "run": REPORT_RUN, "attempt": 1}
 

@@ -242,6 +242,7 @@ def run(
     cwd: Path,
     env: dict[str, str] | None = None,
     capture_output: bool = False,
+    timeout: float | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run one command and stream its output."""
     print(f"+ {' '.join(args)}", flush=True)
@@ -252,6 +253,7 @@ def run(
         check=True,
         capture_output=capture_output,
         text=True,
+        timeout=timeout,
     )
 
 
@@ -855,6 +857,10 @@ def dagster_runtime_user(config: RunConfig) -> str:
     return f"{uid}:{gid}"
 
 
+#: A healthy launch returns in about a minute; the part's job timeout is 25.
+WAP_LAUNCH_TIMEOUT_SECONDS = 600
+
+
 def materialize_wap(config: RunConfig) -> WapRun:
     """Launch the generated ingestion asset through the public WAP CLI path."""
     token = service_token("phlo-api", wap_service_secret(config))
@@ -894,9 +900,17 @@ def materialize_wap(config: RunConfig) -> WapRun:
             cwd=config.project_dir,
             env=environment,
             capture_output=True,
+            timeout=WAP_LAUNCH_TIMEOUT_SECONDS,
         )
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(f"WAP materialization failed: {exc.stdout}\n{exc.stderr}") from exc
+    except subprocess.TimeoutExpired as exc:
+        # A launch that never returns would otherwise run into the job timeout
+        # with its output captured and lost.
+        raise RuntimeError(
+            f"WAP materialization did not finish in {WAP_LAUNCH_TIMEOUT_SECONDS}s: "
+            f"{exc.stdout!r}\n{exc.stderr!r}"
+        ) from exc
     match = re.search(r"logical run ([0-9a-z]+), Dagster run ([0-9a-z-]+)", result.stdout)
     if match is None:
         raise RuntimeError(f"WAP launch did not return a Dagster run ID: {result.stdout!r}")

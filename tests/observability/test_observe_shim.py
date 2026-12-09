@@ -425,3 +425,38 @@ def test_worker_threads_never_configure_the_process(monkeypatch: pytest.MonkeyPa
     _on_worker_thread(phlo_observe.enabled)
 
     assert phlo_observe._configured is False
+
+
+def test_configure_survives_the_sdk_logging_while_it_builds_its_runtime(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """The SDK logs a warning while holding its runtime lock when it cannot
+    create its spool (a root-owned home in a container). Phlo routes that log
+    back into telemetry, which must not wait on the lock the build holds."""
+    import logging
+    import threading
+
+    pytest.importorskip("observe_core", reason="SDK not installed")
+    from phlo.logging import LogRouterHandler
+
+    blocker = tmp_path / "not-a-directory"
+    blocker.write_text("", encoding="utf-8")
+    monkeypatch.setenv("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010")
+    monkeypatch.setenv("OBSERVE_SPOOL_DIR", str(blocker / "spool"))
+    handler = LogRouterHandler(service_name="phlo")
+    root = logging.getLogger()
+    root.addHandler(handler)
+    result: list[bool] = []
+    try:
+        worker = threading.Thread(
+            target=lambda: result.append(phlo_observe.configure()), daemon=True
+        )
+        # configure() only builds the runtime on the main thread in production;
+        # here the main thread watches for the deadlock instead.
+        monkeypatch.setattr(threading, "main_thread", lambda: worker)
+        worker.start()
+        worker.join(timeout=30)
+        assert not worker.is_alive(), "configure() deadlocked on the SDK's runtime lock"
+    finally:
+        root.removeHandler(handler)
+    assert result == [True]
