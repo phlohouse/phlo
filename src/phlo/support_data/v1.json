@@ -144,31 +144,37 @@
         "package:phlo-traefik",
         "package:phlo-duckdb",
         "package:phlo-ducklake",
+        "package:phlo-clickhouse",
+        "package:phlo-mcp",
+        "package:phlo-rustfs",
+        "package:phlo-superset",
         "service:hasura",
         "service:postgrest",
         "service:alerts-docker",
         "service:traefik",
-        "service:traefik-docker"
+        "service:traefik-docker",
+        "service:clickhouse",
+        "service:clickhouse-setup",
+        "service:rustfs",
+        "service:rustfs-setup",
+        "service:rustfs-volume-setup",
+        "service:superset"
       ],
-      "reason": "These optional packages have current code and focused tests, but identity, ingress, or production gates still apply."
+      "reason": "These optional packages are proven by a nightly live run in a fresh project (phlo-otel by focused tests until its live run lands); identity, ingress, or production gates still apply."
     },
     "preview": {
       "status": "available_without_v1_guarantee",
       "components": [
         "package:phlo-airbyte",
         "package:phlo-alloy",
-        "package:phlo-clickhouse",
         "package:phlo-clickstack",
         "package:phlo-delta",
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
-        "package:phlo-mcp",
         "package:phlo-openmetadata",
         "package:phlo-polaris",
         "package:phlo-prometheus",
-        "package:phlo-rustfs",
-        "package:phlo-superset",
         "service:polaris",
         "service:polaris-bootstrap",
         "service:airbyte",
@@ -189,17 +195,11 @@
         "service:prometheus",
         "service:prometheus-docker",
         "service:prometheus-setup",
-        "service:clickhouse",
-        "service:clickhouse-setup",
-        "service:rustfs",
-        "service:rustfs-setup",
-        "service:rustfs-volume-setup",
         "service:openmetadata",
         "service:openmetadata-setup",
         "service:openmetadata-admin-setup",
         "service:openmetadata-mysql",
         "service:openmetadata-elasticsearch",
-        "service:superset",
         "service:clickstack",
         "service:phlo-observer",
         "service:phlo-observer-db-setup"
@@ -387,10 +387,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run starts it in a fresh project and reads a published table through GraphQL. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-hasura/pyproject.toml",
-        "packages/phlo-hasura/tests"
+        "packages/phlo-hasura/tests/test_live_hasura.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -398,10 +399,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run captures lineage from a pipeline in a fresh project and reads it back with no lineage settings. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-lineage/pyproject.toml",
-        "packages/phlo-lineage/tests"
+        "packages/phlo-lineage/tests/test_live_lineage.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -464,10 +466,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run starts it in a fresh project and reads a published table over REST as the anonymous role. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-postgrest/pyproject.toml",
-        "packages/phlo-postgrest/tests"
+        "packages/phlo-postgrest/tests/test_live_postgrest.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -475,10 +478,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run replicates PostgreSQL into the lakehouse and the object store from a fresh project. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-sling/pyproject.toml",
-        "packages/phlo-sling/tests"
+        "packages/phlo-sling/tests/test_live_sling.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -486,10 +490,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run routes service hostnames through it in a fresh project, with and without sign-in. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-traefik/pyproject.toml",
-        "packages/phlo-traefik/tests"
+        "packages/phlo-traefik/tests/test_live_traefik.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -505,13 +510,14 @@
     },
     {
       "name": "phlo-clickhouse",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run lands the template pipeline in ClickHouse as the table store and query engine of a fresh project. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-clickhouse/pyproject.toml",
-        "packages/phlo-clickhouse/tests"
+        "packages/phlo-clickhouse/tests/test_live_clickhouse.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -599,13 +605,14 @@
     },
     {
       "name": "phlo-mcp",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run serves a fresh project over MCP and reads the pipeline it just ran. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-mcp/pyproject.toml",
-        "packages/phlo-mcp/tests"
+        "packages/phlo-mcp/tests/test_live_mcp.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -643,24 +650,26 @@
     },
     {
       "name": "phlo-rustfs",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run runs the default pipeline in a fresh project with RustFS in place of MinIO. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-rustfs/pyproject.toml",
-        "packages/phlo-rustfs/tests"
+        "packages/phlo-rustfs/tests/test_live_rustfs.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
       "name": "phlo-superset",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts it in a fresh project and queries a lakehouse table through its registered connection. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-superset/pyproject.toml",
-        "packages/phlo-superset/tests"
+        "packages/phlo-superset/tests/test_live_superset.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -1011,60 +1020,65 @@
       "name": "clickhouse",
       "package": "phlo-clickhouse",
       "source": "packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml"
+        "packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml",
+        "packages/phlo-clickhouse/tests/test_live_clickhouse.py"
       ]
     },
     {
       "name": "clickhouse-setup",
       "package": "phlo-clickhouse",
       "source": "packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml"
+        "packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml",
+        "packages/phlo-clickhouse/tests/test_live_clickhouse.py"
       ]
     },
     {
       "name": "rustfs",
       "package": "phlo-rustfs",
       "source": "packages/phlo-rustfs/src/phlo_rustfs/service.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-rustfs/src/phlo_rustfs/service.yaml"
+        "packages/phlo-rustfs/src/phlo_rustfs/service.yaml",
+        "packages/phlo-rustfs/tests/test_live_rustfs.py"
       ]
     },
     {
       "name": "rustfs-setup",
       "package": "phlo-rustfs",
       "source": "packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml"
+        "packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml",
+        "packages/phlo-rustfs/tests/test_live_rustfs.py"
       ]
     },
     {
       "name": "rustfs-volume-setup",
       "package": "phlo-rustfs",
       "source": "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml"
+        "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml",
+        "packages/phlo-rustfs/tests/test_live_rustfs.py"
       ]
     },
     {
@@ -1225,12 +1239,13 @@
       "name": "superset",
       "package": "phlo-superset",
       "source": "packages/phlo-superset/src/phlo_superset/service.yaml",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-superset/src/phlo_superset/service.yaml"
+        "packages/phlo-superset/src/phlo_superset/service.yaml",
+        "packages/phlo-superset/tests/test_live_superset.py"
       ]
     },
     {

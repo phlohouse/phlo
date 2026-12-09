@@ -443,6 +443,7 @@ filterwarnings = [
 ]
 markers = [
     "integration: marks tests that need external services, subprocess tooling, or a full stack (default runs exclude them)",
+    "live: marks tests that start a package in a fresh lakehouse project with real containers (run with '-m live')",
     "core_regression: marks high-signal core runtime regression checks (run with '-m core_regression')",
 ]
 norecursedirs = [

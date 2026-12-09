@@ -137,43 +137,19 @@ def test_authentication_method_and_provider_must_match(monkeypatch) -> None:
         get_authentication_provider()
 
 
-def test_phlo_api_has_forward_auth_middleware() -> None:
-    """Verify the generated API service owns a routed oauth2-proxy chain."""
-    auth_labels = _load_packaged_definition("service.yaml")["compose"]["labels"]
+def test_phlo_api_route_takes_sign_in_from_the_stack() -> None:
+    """The API's ingress route names no sign-in middleware of its own.
 
-    assert auth_labels["traefik.enable"] == "true"
-    assert auth_labels["traefik.http.routers.phlo-api.rule"] == (
+    Sign-in is the project's choice: the generator attaches the sign-in
+    service's middlewares to every ingress route of a stack that has it.
+    """
+    labels = _load_packaged_definition("service.yaml")["compose"]["labels"]
+
+    assert labels["traefik.enable"] == "true"
+    assert labels["traefik.http.routers.phlo-api.rule"] == (
         "Host(`${PHLO_API_HOST:-api.${TRAEFIK_DOMAIN:-phlo.localhost}}`) && !PathPrefix(`/oauth2/`)"
     )
-    assert auth_labels["traefik.http.routers.phlo-api.middlewares"] == (
-        "phlo-api-login,phlo-api-auth"
-    )
-    assert (
-        auth_labels["traefik.http.middlewares.phlo-api-auth.forwardauth.address"]
-        == "http://oauth2-proxy:4180/oauth2/auth"
-    )
-    assert (
-        auth_labels["traefik.http.middlewares.phlo-api-auth.forwardauth.trustForwardHeader"]
-        == "false"
-    )
-    response_headers = auth_labels[
-        "traefik.http.middlewares.phlo-api-auth.forwardauth.authResponseHeaders"
-    ].split(",")
-    assert response_headers == ["X-Auth-Request-Access-Token"]
-    assert (
-        auth_labels["traefik.http.middlewares.phlo-api-auth.forwardauth.addAuthCookiesToResponse"]
-        == "${OAUTH2_PROXY_AUTH_COOKIES:-_oauth2_proxy}"
-    )
-    assert auth_labels["traefik.http.middlewares.phlo-api-login.errors.status"] == "401"
-    assert auth_labels["traefik.http.middlewares.phlo-api-login.errors.statusRewrites.401"] == (
-        "302"
-    )
-    assert auth_labels["traefik.http.middlewares.phlo-api-login.errors.service"] == (
-        "oauth2-proxy@docker"
-    )
-    assert auth_labels["traefik.http.middlewares.phlo-api-login.errors.query"] == (
-        "${OAUTH2_PROXY_SIGN_IN_QUERY:-/oauth2/sign_in?rd={url}}"
-    )
+    assert not [key for key in labels if "middlewares" in key]
 
 
 def test_oauth2_proxy_access_token_is_forwarded_as_bearer_without_trusting_identity_headers(

@@ -81,8 +81,9 @@ asset whose function may return runtime Sling overrides such as a dynamic
 # Run replication from YAML
 phlo sling run --replication replications/pg_to_lake.yaml
 
-# Run ad-hoc replication
-phlo sling run --source PHLO_POSTGRES --stream public.users --target PHLO_S3 --object raw/users.parquet
+# Run ad-hoc replication (the default mode is incremental, which needs a
+# primary key or update key; a one-off copy asks for a full refresh)
+phlo sling run --source PHLO_POSTGRES --stream public.users --target PHLO_S3 --object raw/users.parquet --mode full-refresh
 
 # Override the inferred destination object when needed
 phlo sling run --source PHLO_POSTGRES --stream public.users --target WAREHOUSE --object raw.users

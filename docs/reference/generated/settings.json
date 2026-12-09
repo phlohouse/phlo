@@ -1,6 +1,6 @@
 {
-  "field_count": 361,
-  "model_count": 54,
+  "field_count": 370,
+  "model_count": 56,
   "models": [
     {
       "class": "BaseConfig",
@@ -3361,6 +3361,71 @@
       "status": "introspected"
     },
     {
+      "class": "_ProjectDatabaseSettings",
+      "fields": [
+        {
+          "alias": "postgres_db",
+          "annotation": "<class 'str'>",
+          "default": "phlo",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_DB"
+          ],
+          "name": "postgres_db",
+          "required": false
+        },
+        {
+          "alias": "postgres_host",
+          "annotation": "<class 'str'>",
+          "default": "postgres",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_HOST"
+          ],
+          "name": "postgres_host",
+          "required": false
+        },
+        {
+          "alias": "postgres_password",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_PASSWORD"
+          ],
+          "name": "postgres_password",
+          "required": false
+        },
+        {
+          "alias": "postgres_port",
+          "annotation": "<class 'int'>",
+          "default": 5432,
+          "description": null,
+          "environment_names": [
+            "POSTGRES_PORT"
+          ],
+          "name": "postgres_port",
+          "required": false
+        },
+        {
+          "alias": "postgres_user",
+          "annotation": "<class 'str'>",
+          "default": "phlo",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_USER"
+          ],
+          "name": "postgres_user",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_lineage.store",
+      "package": "phlo-lineage",
+      "source": "packages/phlo-lineage/src/phlo_lineage/store.py",
+      "status": "introspected"
+    },
+    {
       "class": "McpSettings",
       "fields": [
         {
@@ -4302,6 +4367,60 @@
       "module": "phlo_superset.settings",
       "package": "phlo-superset",
       "source": "packages/phlo-superset/src/phlo_superset/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "LiveSettings",
+      "fields": [
+        {
+          "alias": "ca_certs",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Directory of extra CA certificates copied into each live project.",
+          "environment_names": [
+            "PHLO_LIVE_CA_CERTS"
+          ],
+          "name": "ca_certs",
+          "required": false
+        },
+        {
+          "alias": "compose_overrides",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Compose file layered over the services a live project has.",
+          "environment_names": [
+            "PHLO_LIVE_COMPOSE_OVERRIDES"
+          ],
+          "name": "compose_overrides",
+          "required": false
+        },
+        {
+          "alias": "keep",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Leave the project and its containers in place after a run.",
+          "environment_names": [
+            "PHLO_LIVE_KEEP"
+          ],
+          "name": "keep",
+          "required": false
+        },
+        {
+          "alias": "root",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Directory live projects are created in.",
+          "environment_names": [
+            "PHLO_LIVE_ROOT"
+          ],
+          "name": "root",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_testing.live",
+      "package": "phlo-testing",
+      "source": "packages/phlo-testing/src/phlo_testing/live.py",
       "status": "introspected"
     },
     {

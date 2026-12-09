@@ -28,7 +28,7 @@ API_SERVICE = "phlo-api"
 ROUTES_CONFIG = "phlo-gateway-routes"
 ROUTES_TARGET = "/etc/phlo-gateway/routes.yaml"
 CALLBACK_PATH = "/oauth2/callback"
-# Defined by the phlo-api service's labels for the Traefik ingress.
+# Defined by the sign-in service's labels for the Traefik ingress.
 INGRESS_MIDDLEWARES = ("phlo-api-login@docker", "phlo-api-auth@docker")
 
 _PORT = re.compile(
@@ -218,7 +218,17 @@ def _identity_consumers(rendered: dict[str, Any]) -> list[str]:
 
 
 def _protect_ingress_routes(rendered: dict[str, Any]) -> None:
-    """Require sign-in on every router the Traefik ingress builds from labels."""
+    """Require sign-in on every router the Traefik ingress builds from labels.
+
+    The ingress also waits for the sign-in service, so a stack with sign-in
+    never serves a route before it can be protected.
+    """
+    ingress = rendered["traefik"]
+    depends_on = ingress.get("depends_on") or {}
+    if isinstance(depends_on, list):
+        depends_on = {item: {"condition": "service_started"} for item in depends_on}
+    depends_on.setdefault(SIGN_IN_SERVICE, {"condition": "service_started"})
+    ingress["depends_on"] = depends_on
     for name, config in rendered.items():
         if name == SIGN_IN_SERVICE:
             continue

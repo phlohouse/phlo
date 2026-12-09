@@ -79,6 +79,10 @@ MinioSetupServicePlugin = service_plugin_class(
 )
 
 
+#: The bucket the setup service creates for table data and staged files.
+LAKE_BUCKET = "lake"
+
+
 class MinioObjectStoreProvider:
     """Capability provider for MinIO-backed S3-compatible object storage.
 
@@ -177,6 +181,9 @@ class MinioObjectStoreProvider:
         settings = get_settings()
         config = {
             "type": "s3",
+            # Sling refuses an S3 connection without a bucket; the setup
+            # service creates this one for the lake.
+            "bucket": LAKE_BUCKET,
             "endpoint": settings.minio_url(),
             "access_key_id": settings.minio_root_user,
             "secret_access_key": require_secret(

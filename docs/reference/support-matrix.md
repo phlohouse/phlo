@@ -140,8 +140,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-clickhouse`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -245,8 +245,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-mcp`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -357,8 +357,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-rustfs`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -371,8 +371,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-superset`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -457,15 +457,15 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `clickhouse`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
 ### `clickhouse-setup`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -730,29 +730,29 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `rustfs`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
 ### `rustfs-setup`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
 ### `rustfs-volume-setup`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
 ### `superset`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

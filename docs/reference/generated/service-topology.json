@@ -906,7 +906,6 @@
     {
       "default": false,
       "depends_on": [
-        "oauth2-proxy",
         "traefik-docker"
       ],
       "name": "traefik",

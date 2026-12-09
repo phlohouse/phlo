@@ -230,7 +230,7 @@ def test_unapproved_production_ready_profile_is_rejected() -> None:
     manifest = _manifest()
     manifest["profiles"]["production_ready"] = {
         "status": "supported",
-        "components": ["package:phlo-rustfs"],
+        "components": ["package:phlo-kafka"],
         "reason": "An invented production profile must not expand the frozen scope.",
     }
 
@@ -255,7 +255,7 @@ def test_profile_status_must_match_its_classification() -> None:
 
 def test_preview_component_cannot_join_supported_optional_profile() -> None:
     manifest = _manifest()
-    manifest["profiles"]["supported_optional"]["components"].append("package:phlo-rustfs")
+    manifest["profiles"]["supported_optional"]["components"].append("package:phlo-kafka")
 
     errors = validate_manifest(manifest)
 
@@ -947,3 +947,65 @@ def test_supported_component_maturity_requires_production_ready_blessed_core() -
         f"service {optional['name']!r}: current_maturity contradicts target_status"
     ]
     assert "package 'phlo': current_maturity contradicts target_status" in validate_manifest(alpha)
+
+
+# Supported optional packages that have no live proof yet. Each entry is a
+# debt with a reason; the list only shrinks.
+LIVE_PROOF_PENDING = {
+    # The ClickStack all-in-one image accepts no telemetry until a team is
+    # registered, so there is nothing for an out-of-the-box run to assert yet.
+    "phlo-otel",
+}
+
+
+def test_supported_optional_packages_carry_live_proof() -> None:
+    """A supported optional package must be proved in a running lakehouse.
+
+    The proof is either a `pytest.mark.live` module the live-packages lane
+    runs, or a workflow of its own that the manifest names as evidence.
+    """
+    manifest = _manifest()
+    packages = manifest["packages"]
+    assert isinstance(packages, list)
+    supported = [
+        package
+        for package in packages
+        if package["scope"] == "optional" and package["target_status"] == "supported"
+    ]
+    assert supported
+
+    missing: list[str] = []
+    for package in supported:
+        evidence = [ROOT / path for path in package["evidence"]]
+        live_tests = [
+            path
+            for path in evidence
+            if path.name.startswith("test_live_")
+            and "pytest.mark.live" in path.read_text(encoding="utf-8")
+        ]
+        workflows = [path for path in evidence if path.parent == ROOT / ".github/workflows"]
+        lane = ROOT / ".github/workflows/live-packages.yml"
+        in_live_lane = bool(live_tests) and lane in workflows
+        own_workflow = any(path != lane for path in workflows)
+        if not (in_live_lane or own_workflow):
+            missing.append(package["name"])
+
+    assert set(missing) == LIVE_PROOF_PENDING
+
+
+def test_nightly_runs_every_live_proof_workflow() -> None:
+    """Evidence workflows only count while the nightly still calls them."""
+    manifest = _manifest()
+    packages = manifest["packages"]
+    assert isinstance(packages, list)
+    nightly = (ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+    workflows = {
+        path
+        for package in packages
+        if package["scope"] == "optional" and package["target_status"] == "supported"
+        for path in package["evidence"]
+        if path.startswith(".github/workflows/")
+    }
+    assert workflows
+    for workflow in sorted(workflows):
+        assert f"uses: ./{workflow}" in nightly, workflow

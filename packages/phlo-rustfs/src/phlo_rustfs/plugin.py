@@ -50,6 +50,10 @@ RustfsSetupServicePlugin = service_plugin_class(
 )
 
 
+#: The bucket the setup service creates for table data and staged files.
+LAKE_BUCKET = "lake"
+
+
 class RustfsObjectStoreProvider:
     """Capability provider for RustFS-backed object storage.
 
@@ -78,6 +82,9 @@ class RustfsObjectStoreProvider:
         settings = get_settings()
         return {
             "type": "s3",
+            # Sling refuses an S3 connection without a bucket; the setup
+            # service creates this one for the lake.
+            "bucket": LAKE_BUCKET,
             "endpoint": f"http://{settings.rustfs_endpoint()}",
             "access_key_id": settings.rustfs_access_key,
             "secret_access_key": require_secret(settings.rustfs_secret_key, "RUSTFS_SECRET_KEY"),

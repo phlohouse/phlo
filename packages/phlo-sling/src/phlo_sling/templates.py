@@ -29,7 +29,7 @@ class SlingReplicationTemplate:
         )
         _write_text(
             context.project_dir / "replication" / "sling.yaml",
-            "source: LOCAL\ntarget: POSTGRES\nstreams:\n  file://data/events.csv:\n    object: public.events\n",
+            "source: LOCAL\ntarget: PHLO_POSTGRES\nstreams:\n  file://data/events.csv:\n    object: public.events\n",
         )
         _write_text(context.project_dir / "data" / "events.csv", "id,name\n1,alpha\n")
 
