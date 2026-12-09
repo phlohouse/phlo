@@ -563,8 +563,8 @@ def configure_non_dev_compose(
         stream.write("PHLO_AUTHORIZATION_BACKEND=default\n")
         stream.write("PHLO_AUTHORIZATION_MODE=required\n")
         stream.write("PHLO_AUTH_SERVICE_TOKENS={}\n")
-        # The operator runs regulated, so the stack signs its audit trail too.
-        stream.write(f"PHLO_AUDIT_HMAC_KEY={secrets.token_hex(32)}\n")
+        # The audit key the regulated operator and api.audit need is one
+        # `services init` generates for every project.
         stream.writelines(f"{name}=0\n" for name in PORT_NAMES)
 
 
