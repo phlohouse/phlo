@@ -593,12 +593,25 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_catalog_status", "v1_catalog_proxy_read"),
+        (
+            "v1_catalog_status",
+            "v1_catalog_search_assets",
+            "v1_catalog_get_asset",
+            "v1_catalog_get_lineage",
+            "v1_catalog_list_changes",
+            "v1_catalog_term_tree",
+            "v1_catalog_proxy_read",
+        ),
         action=CanonicalAction.CATALOG_READ.value,
         resource_type="catalog",
     ),
     *_specs(
-        ("v1_catalog_proxy_post", "v1_catalog_proxy_patch", "v1_catalog_proxy_delete"),
+        (
+            "v1_catalog_patch_asset",
+            "v1_catalog_proxy_post",
+            "v1_catalog_proxy_patch",
+            "v1_catalog_proxy_delete",
+        ),
         action=CanonicalAction.CATALOG_MANAGE.value,
         resource_type="catalog",
     ),

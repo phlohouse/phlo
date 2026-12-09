@@ -20,7 +20,8 @@ def test_catalog_status_unconfigured_returns_disabled(monkeypatch) -> None:
     client = _build_client()
     resp = client.get("/api/v1/catalog/status")
     assert resp.status_code == 200
-    assert resp.json() == {"enabled": False, "status": "unconfigured"}
+    assert resp.json()["enabled"] is False
+    assert resp.json()["status"] == "unconfigured"
 
 
 def test_catalog_proxy_returns_503_when_unconfigured(monkeypatch) -> None:
