@@ -737,7 +737,7 @@ values = project_env_values(Path.cwd() / '.phlo')
 dsn = 'postgresql://{}:{}@{}:{}/{}'.format(
     quote(values.get('POSTGRES_USER', 'phlo'), safe=''),
     quote(values['POSTGRES_PASSWORD'], safe=''),
-    host, port, values.get('POSTGRES_DB', 'phlo'))
+    host, port, quote(values.get('POSTGRES_DB', 'phlo'), safe=''))
 now = datetime.now(UTC)
 store = PostgresRunEvidenceStore(dsn)
 store.initialize()
