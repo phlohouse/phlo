@@ -23,12 +23,6 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # dispatch path. ``require_scope`` and the ``check_*`` helpers in
 # ``phlo_api.api.authorization`` both count as explicit guards.
 _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
-    ("POST", "/api/authoring/workflows"): "project:write",
-    ("POST", "/api/authoring/workflows/validate"): "project:write",
-    ("POST", "/api/authoring/schemas/validate"): "project:write",
-    ("POST", "/api/authoring/project/lint"): "project:write",
-    ("POST", "/api/continuity/plan"): "lakehouse:read",
-    ("POST", "/api/continuity/apply"): "lakehouse:operate",
     # /api/v1 aliases of the deprecated families run the same handler guard.
     ("POST", "/api/v1/authoring/project/lint"): "project:write",
     ("POST", "/api/v1/continuity/plan"): "lakehouse:read",

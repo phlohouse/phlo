@@ -184,7 +184,7 @@ async def test_run_log_regex_timeout_does_not_stall_heartbeat_request(monkeypatc
 
     monkeypatch.setattr(loki, "fetch_log_entries", fetch_entries)
     app = FastAPI()
-    app.include_router(loki.router, prefix="/api/loki")
+    app.include_router(loki.router, prefix="/api/v1/logs")
 
     @app.get("/heartbeat")
     async def heartbeat() -> dict[str, bool]:
@@ -193,7 +193,7 @@ async def test_run_log_regex_timeout_does_not_stall_heartbeat_request(monkeypatc
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         filter_request = asyncio.create_task(
-            client.get("/api/loki/runs/run-1", params={"regex": r"(a+)+$"})
+            client.get("/api/v1/logs/runs/run-1", params={"regex": r"(a+)+$"})
         )
         await asyncio.wait_for(fetched.wait(), timeout=5)
         heartbeat_started = monotonic()

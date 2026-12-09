@@ -4,376 +4,8 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 281,
+  "endpoint_count": 242,
   "endpoints": [
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "run_doctor_api_authoring_doctor_get",
-      "path": "/api/authoring/doctor",
-      "summary": "Run Doctor",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "lint_project_api_authoring_project_lint_post",
-      "path": "/api/authoring/project/lint",
-      "summary": "Lint Project",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "validate_schema_api_authoring_schemas_validate_post",
-      "path": "/api/authoring/schemas/validate",
-      "summary": "Validate Schema",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "list_templates_api_authoring_templates_get",
-      "path": "/api/authoring/templates",
-      "summary": "List Templates",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "list_workflows_api_authoring_workflows_get",
-      "path": "/api/authoring/workflows",
-      "summary": "List Workflows",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "create_workflow_api_authoring_workflows_post",
-      "path": "/api/authoring/workflows",
-      "summary": "Create Workflow",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "validate_workflow_api_authoring_workflows_validate_post",
-      "path": "/api/authoring/workflows/validate",
-      "summary": "Validate Workflow",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_api_backends_api_backends_get",
-      "path": "/api/backends",
-      "summary": "Get Api Backends",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_api_backend_info_api_backends__name__get",
-      "path": "/api/backends/{name}",
-      "summary": "Get Api Backend Info",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_config_api_config_get",
-      "path": "/api/config",
-      "summary": "Get Config",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "post_continuity_apply_api_continuity_apply_post",
-      "path": "/api/continuity/apply",
-      "summary": "Post Continuity Apply",
-      "tags": [
-        "continuity"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "list_continuity_operations_api_continuity_operations_get",
-      "path": "/api/continuity/operations",
-      "summary": "List Continuity Operations",
-      "tags": [
-        "continuity"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "POST",
-      "operation_id": "post_continuity_plan_api_continuity_plan_post",
-      "path": "/api/continuity/plan",
-      "summary": "Post Continuity Plan",
-      "tags": [
-        "continuity"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_continuity_verification_api_continuity_verifications__operation_id__get",
-      "path": "/api/continuity/verifications/{operation_id}",
-      "summary": "Get Continuity Verification",
-      "tags": [
-        "continuity"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_contracts_api_contracts_get",
-      "path": "/api/contracts",
-      "summary": "Get Contracts",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_contract_api_contracts__table_name__get",
-      "path": "/api/contracts/{table_name}",
-      "summary": "Get Contract",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "query_asset_logs_api_loki_assets__asset_key__get",
-      "path": "/api/loki/assets/{asset_key}",
-      "summary": "Query Asset Logs",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "check_connection_api_loki_connection_get",
-      "path": "/api/loki/connection",
-      "summary": "Check Connection",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_log_labels_api_loki_labels_get",
-      "path": "/api/loki/labels",
-      "summary": "Get Log Labels",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "query_logs_api_loki_query_get",
-      "path": "/api/loki/query",
-      "summary": "Query Logs",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "query_run_logs_api_loki_runs__run_id__get",
-      "path": "/api/loki/runs/{run_id}",
-      "summary": "Query Run Logs",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "stream_run_logs_api_loki_runs__run_id__stream_get",
-      "path": "/api/loki/runs/{run_id}/stream",
-      "summary": "Stream Run Logs",
-      "tags": [
-        "loki"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_maintenance_metrics_api_maintenance_metrics_get",
-      "path": "/api/maintenance/metrics",
-      "summary": "Get Maintenance Metrics",
-      "tags": [
-        "maintenance"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_maintenance_status_api_maintenance_status_get",
-      "path": "/api/maintenance/status",
-      "summary": "Get Maintenance Status",
-      "tags": [
-        "maintenance"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_recent_alerts_api_observability_alerts_get",
-      "path": "/api/observability/alerts",
-      "summary": "Get Recent Alerts",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_dashboard_links_api_observability_dashboards_get",
-      "path": "/api/observability/dashboards",
-      "summary": "Get Dashboard Links",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_health_summary_api_observability_health_get",
-      "path": "/api/observability/health",
-      "summary": "Get Health Summary",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_logs_query_link_api_observability_links_logs_get",
-      "path": "/api/observability/links/logs",
-      "summary": "Get Logs Query Link",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_metrics_query_link_api_observability_links_metrics_get",
-      "path": "/api/observability/links/metrics",
-      "summary": "Get Metrics Query Link",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_platform_metrics_api_observability_metrics_get",
-      "path": "/api/observability/metrics",
-      "summary": "Get Platform Metrics",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_service_status_api_observability_services_get",
-      "path": "/api/observability/services",
-      "summary": "Get Service Status",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_trace_spans_api_observability_traces_get",
-      "path": "/api/observability/traces",
-      "summary": "Get Trace Spans",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_run_trace_spans_api_observability_traces_runs__run_id__get",
-      "path": "/api/observability/traces/runs/{run_id}",
-      "summary": "Get Run Trace Spans",
-      "tags": [
-        "observability"
-      ]
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_plugins_api_plugins_get",
-      "path": "/api/plugins",
-      "summary": "Get Plugins",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_plugins_by_type_api_plugins__plugin_type__get",
-      "path": "/api/plugins/{plugin_type}",
-      "summary": "Get Plugins By Type",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_plugin_info_api_plugins__plugin_type___name__get",
-      "path": "/api/plugins/{plugin_type}/{name}",
-      "summary": "Get Plugin Info",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_registry_api_registry_get",
-      "path": "/api/registry",
-      "summary": "Get Registry",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_services_api_services_get",
-      "path": "/api/services",
-      "summary": "Get Services",
-      "tags": []
-    },
-    {
-      "deprecated": true,
-      "method": "GET",
-      "operation_id": "get_service_info_api_services__name__get",
-      "path": "/api/services/{name}",
-      "summary": "Get Service Info",
-      "tags": []
-    },
     {
       "deprecated": false,
       "method": "GET",
@@ -3178,197 +2810,197 @@
   "schema_version": 1,
   "unversioned_replacements": [
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/authoring/doctor",
       "route": "GET /api/authoring/doctor"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/authoring/project/lint",
       "route": "POST /api/authoring/project/lint"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/authoring/schemas/validate",
       "route": "POST /api/authoring/schemas/validate"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/authoring/templates",
       "route": "GET /api/authoring/templates"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/authoring/workflows",
       "route": "GET /api/authoring/workflows"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/authoring/workflows",
       "route": "POST /api/authoring/workflows"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/authoring/workflows/validate",
       "route": "POST /api/authoring/workflows/validate"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/backends",
       "route": "GET /api/backends"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/backends/{name}",
       "route": "GET /api/backends/{name}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/config",
       "route": "GET /api/config"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/continuity/apply",
       "route": "POST /api/continuity/apply"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/continuity/operations",
       "route": "GET /api/continuity/operations"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/continuity/plan",
       "route": "POST /api/continuity/plan"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/continuity/verifications/{operation_id}",
       "route": "GET /api/continuity/verifications/{operation_id}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/contracts",
       "route": "GET /api/contracts"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/contracts/{table_name}",
       "route": "GET /api/contracts/{table_name}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/assets/{asset_key}",
       "route": "GET /api/loki/assets/{asset_key}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/connection",
       "route": "GET /api/loki/connection"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/labels",
       "route": "GET /api/loki/labels"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/query",
       "route": "GET /api/loki/query"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/runs/{run_id}",
       "route": "GET /api/loki/runs/{run_id}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/logs/runs/{run_id}/stream",
       "route": "GET /api/loki/runs/{run_id}/stream"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/maintenance/metrics",
       "route": "GET /api/maintenance/metrics"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/maintenance/status",
       "route": "GET /api/maintenance/status"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/alerts",
       "route": "GET /api/observability/alerts"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/dashboards",
       "route": "GET /api/observability/dashboards"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/health",
       "route": "GET /api/observability/health"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/links/logs",
       "route": "GET /api/observability/links/logs"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/links/metrics",
       "route": "GET /api/observability/links/metrics"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/metrics",
       "route": "GET /api/observability/metrics"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/services",
       "route": "GET /api/observability/services"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/traces",
       "route": "GET /api/observability/traces"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/observability/traces/runs/{run_id}",
       "route": "GET /api/observability/traces/runs/{run_id}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/plugins",
       "route": "GET /api/plugins"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/plugins/{plugin_type}",
       "route": "GET /api/plugins/{plugin_type}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/plugins/{plugin_type}/{name}",
       "route": "GET /api/plugins/{plugin_type}/{name}"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/plugin-registry",
       "route": "GET /api/registry"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/service-definitions",
       "route": "GET /api/services"
     },
     {
-      "removed_in": "0.21.0",
+      "removed_in": "0.20.0",
       "replacement": "GET /api/v1/service-definitions/{name}",
       "route": "GET /api/services/{name}"
     }
