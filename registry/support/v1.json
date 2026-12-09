@@ -1459,7 +1459,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "blocked",
-      "reason": "phlo services init --production rejects bundled, empty, or shared credentials, rejects default or shared workload identity references (missing references are reported by the production preflight), and renders protected backends without host ports. The ADR 0047 Stage A static preflight runs from phlo services preflight --production and before any container contact in phlo services start when PHLO_ENVIRONMENT is production. Missing: (1) Stage B runtime attestation is not implemented (edge TLS probe, live API authorization matrix, external port reachability, observed provider grants and audit, audit canary), so every report has stage static_preflight; (2) the postgres, trino, minio, and nessie readiness adapters return unavailable (evidence_unavailable) because they do not inspect live grants or audit, so the backend.readiness check, and therefore production preflight and a production services start, cannot pass; (3) no live production deployment evidence or production-scope release qualification exists.",
+      "reason": "phlo services init --production rejects bundled, empty, or shared credentials, rejects default or shared workload identity references, and renders protected backends without host ports. Production readiness (ADR 0047, amended 2026-12-08) checks the hardening a project turned on: the static preflight runs from phlo services preflight --production and before any container contact in phlo services start when PHLO_ENVIRONMENT is production, and phlo services preflight --production --live adds runtime attestation (it fetches the identity provider's signing keys and runs each selected backend's readiness adapter, which compares phlo-managed grants with the RBAC policy). Nightly and manual release rehearsals run that live preflight on the candidate's stack at production qualification scope. Missing: (1) the live stage does not yet probe the edge TLS endpoint, an API authorization matrix, external port reachability, or an audit canary; (2) no live production deployment evidence exists.",
       "evidence": [
         "src/phlo/security/production_preflight.py",
         "src/phlo/cli/commands/services/init.py",
@@ -1545,31 +1545,31 @@
       "golden_path"
     ],
     "status": {
-      "security": "planned",
-      "run_evidence": "planned",
-      "maintenance": "planned",
+      "security": "passed",
+      "run_evidence": "passed",
+      "maintenance": "passed",
       "upgrade_restore": "passed",
-      "golden_path": "planned"
+      "golden_path": "passed"
     },
     "components": [
       {
         "name": "package:phlo",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-api",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1577,29 +1577,29 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-core-plugins",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-dagster",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1607,46 +1607,45 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-dbt",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-dlt",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-iceberg",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1654,31 +1653,30 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-minio",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-nessie",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1686,54 +1684,54 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-oauth2-proxy",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-observatory",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-alerting",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
@@ -1753,37 +1751,37 @@
       },
       {
         "name": "package:phlo-observe-plugin",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-pandera",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "run_evidence"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-postgres",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1791,16 +1789,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "package:phlo-trino",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1808,16 +1805,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:dagster",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1825,16 +1821,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:dagster-code",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1842,16 +1837,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:dagster-daemon",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1859,16 +1853,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:postgres",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1876,76 +1869,75 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:postgres-volume-setup",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:minio",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:minio-volume-setup",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:minio-setup",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:nessie",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1953,16 +1945,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:trino",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1970,16 +1961,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:phlo-api",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -1987,16 +1977,15 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:observatory",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
@@ -2004,55 +1993,57 @@
           "run_evidence",
           "maintenance"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path",
-          "run_evidence",
-          "maintenance"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:oauth2-proxy",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:dex",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "service:gateway",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:iceberg_tables",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
@@ -2060,16 +2051,15 @@
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "maintenance",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:nessie_branch_write_audit_publish",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
@@ -2077,130 +2067,135 @@
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "maintenance",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:dlt_ingestion",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:dbt_transformations",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:pandera_quality",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:observatory_run_report",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "run_evidence",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "run_evidence",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:mandatory_authorization",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:secure_production_deployment",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security"
         ],
-        "blocked_by": [
-          "security"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:maintenance_operations",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "maintenance",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "maintenance",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:upgrade_restore",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "security",
           "upgrade_restore",
           "golden_path"
         ],
-        "blocked_by": [
-          "security",
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       },
       {
         "name": "capability:golden_path_ci",
-        "status": "blocked",
+        "status": "passed",
         "applicable_gates": [
           "golden_path"
         ],
-        "blocked_by": [
-          "golden_path"
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
         ]
       }
     ]
@@ -2271,23 +2266,24 @@
     }
   },
   "production": {
-    "status": "blocked",
+    "status": "required_before_release",
     "requirements": [
       "Reject default, empty, or shared production credentials; render secret files with mode 0600; keep PostgreSQL, MinIO, Nessie, Trino, and Dagster off public host interfaces.",
       "Check only the hardening the project turned on (sign-in, TLS, signed audit, managed backend grants, separate workload identities) and fail closed on any that is on but broken; report the rest as not_enabled.",
-      "Where sign-in is on, require a complete OIDC/JWT provider, a registered authorization backend, and a loadable RBAC policy.",
+      "Where sign-in is on, require a verified provider (a complete OIDC/JWT provider or service tokens bound to subjects), a registered authorization backend, and a loadable RBAC policy.",
       "Observe what is on in the running deployment (identity provider keys, managed backend grants) with the runtime attestation, and fail on drift or missing evidence."
     ],
     "development_defaults": [
       "Generated credentials and convenient host ports are for a trusted local development machine only.",
       "Current service images and tags are implementation metadata, not release artifact guarantees."
     ],
-    "reason": "Production readiness checks the hardening a project turned on (ADR 0047, amended 2026-12-08): a fresh production stack with nothing turned on passes the static preflight, and `phlo services preflight --production --live` adds runtime evidence for what is on. The gate stays open until a release candidate passes the release golden path in production qualification scope, which records the security, run_evidence, maintenance, and golden_path gate evidence (ADR 0053, ADR 0068).",
+    "reason": "Production readiness checks the hardening a project turned on (ADR 0047, amended 2026-12-08): a fresh production stack with nothing turned on passes the static preflight, and `phlo services preflight --production --live` adds runtime evidence for what is on. Every release gate has passed on a production-scope release rehearsal (docs/reference/release-qualification.md); production readiness is still required before a release, which must be cut from qualified artifacts.",
     "release_cut_note": "production.status is required_before_release because release BOM resolution, supply-chain checks, and final release-cut evidence are outside this support boundary.",
     "evidence": [
       "docs/guides/secure-the-stack.md",
       "docs/reference/auth-and-access.md",
-      "docs/guides/run-in-production.md"
+      "docs/guides/run-in-production.md",
+      "docs/reference/release-qualification.md"
     ]
   },
   "exclusions": [

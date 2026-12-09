@@ -1,0 +1,3 @@
+### Changed
+- release: the support manifest's `security`, `run_evidence`, `maintenance` and `golden_path` release gates are passed, on a production-scope release rehearsal of `main` on amd64 and arm64 that ran every golden-path demonstration, including the live production readiness preflight (recorded in `docs/reference/release-qualification.md`). Production readiness stays `false` until a release is cut from qualified artifacts, so `production.status` is `required_before_release`
+- release: the `secure_production_deployment` entry no longer says the live readiness stage is unimplemented; it lists what the live stage does not probe yet

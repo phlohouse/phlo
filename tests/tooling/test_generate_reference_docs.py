@@ -40,9 +40,9 @@ def test_support_docs_distinguishes_target_and_current_state() -> None:
     assert (item["target_profile"], item["current_maturity"], item["readiness"]) == (
         "blessed_core",
         "alpha",
-        "blocked",
+        "passed",
     )
-    assert "security" in item["blockers"]
+    assert item["blockers"] == []
     assert "Target profile" in markdown
 
 

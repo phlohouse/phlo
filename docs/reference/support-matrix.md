@@ -18,7 +18,7 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 - Release maturity: `alpha`. The schema permits `alpha` and `supported`. `supported` is permitted only together with production readiness `true`. In a production-ready release, `blessed_core` components with target status `supported` may also report current maturity `supported`.
 - Production readiness: `false`. `true` is permitted only when every required gate (`security`, `run_evidence`, `maintenance`, `upgrade_restore`, `golden_path`) is `passed` and every `blessed_core` gate component is `passed` or `not_required` (ADR 0053). A gate component is `not_required` only when no gate applies to it, and it still needs checked evidence.
-- Production status: `blocked`. It is `blocked` until those gates pass, then `required_before_release` while production readiness is `false`, and `passed` once production readiness is `true`.
+- Production status: `required_before_release`. It is `blocked` until those gates pass, then `required_before_release` while production readiness is `false`, and `passed` once production readiness is `true`.
 - Artifact pinning: `not_yet_published`. The schema permits `not_yet_published` and `published`; `published` records that the release set's artifacts are published and pinned by the release BOM (ADR 0050).
 - Release version: a `current_release.version` at or above `1.0.0` is rejected unless production readiness is `true`. Following PEP 440 ordering, pre-releases and dev releases of 1.0.0, such as `1.0.0rc1`, sort below `1.0.0` and are permitted. `1.0.0.post1` and pre-releases of later versions, such as `1.1.0rc1`, are not.
 
@@ -27,88 +27,88 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `dbt_transformations`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `golden_path`.
+- Blockers: none.
 
 ### `dlt_ingestion`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `golden_path`.
+- Blockers: none.
 
 ### `golden_path_ci`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `planned`; readiness: `blocked`.
+- Current maturity: `planned`; readiness: `passed`.
 - Applicable gates: `golden_path`.
-- Blockers: `golden_path`.
+- Blockers: none.
 
 ### `iceberg_tables`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `maintenance`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `maintenance`, `golden_path`.
+- Blockers: none.
 
 ### `maintenance_operations`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `planned`; readiness: `blocked`.
+- Current maturity: `planned`; readiness: `passed`.
 - Applicable gates: `security`, `maintenance`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `maintenance`, `golden_path`.
+- Blockers: none.
 
 ### `mandatory_authorization`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `blocked`; readiness: `blocked`.
+- Current maturity: `blocked`; readiness: `passed`.
 - Applicable gates: `security`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `nessie_branch_write_audit_publish`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `maintenance`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `maintenance`, `golden_path`.
+- Blockers: none.
 
 ### `observatory_run_report`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `planned`; readiness: `blocked`.
+- Current maturity: `planned`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `golden_path`.
+- Blockers: none.
 
 ### `pandera_quality`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `run_evidence`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `run_evidence`, `golden_path`.
+- Blockers: none.
 
 ### `secure_production_deployment`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `blocked`; readiness: `blocked`.
+- Current maturity: `blocked`; readiness: `passed`.
 - Applicable gates: `security`.
-- Blockers: `security`.
+- Blockers: none.
 
 ### `upgrade_restore`
 
 - Target profile: `blessed_core`; target status: `required`.
-- Current maturity: `planned`; readiness: `blocked`.
+- Current maturity: `planned`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ## Packages
 
 ### `phlo`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-airbyte`
 
@@ -120,9 +120,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-alerting`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-alloy`
 
@@ -134,9 +134,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-api`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-clickhouse`
 
@@ -155,23 +155,23 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-core-plugins`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `phlo-dagster`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-dbt`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-delta`
 
@@ -183,9 +183,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-dlt`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-duckdb`
 
@@ -218,9 +218,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-iceberg`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-kafka`
 
@@ -253,30 +253,30 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-minio`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-nessie`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-oauth2-proxy`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `phlo-observatory`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-observatory-example`
 
@@ -288,9 +288,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-observe-plugin`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-openbao`
 
@@ -316,9 +316,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-pandera`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-pgweb`
 
@@ -337,9 +337,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-postgres`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-postgrest`
 
@@ -400,9 +400,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-trino`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ## Services
 
@@ -479,37 +479,37 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `dagster`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `dagster-code`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `dagster-daemon`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `dex`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `gateway`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `grafana`
 
@@ -549,44 +549,44 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `minio`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `minio-setup`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `minio-volume-setup`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `nessie`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `oauth2-proxy`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
-- Blockers: `security`, `golden_path`.
+- Blockers: none.
 
 ### `observatory`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `openmetadata`
 
@@ -633,9 +633,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-api`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `phlo-notebook-kernels`
 
@@ -682,9 +682,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `postgres`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `postgres-exporter`
 
@@ -696,9 +696,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `postgres-volume-setup`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
-- Blockers: `security`, `golden_path`, `maintenance`.
+- Blockers: none.
 
 ### `postgrest`
 
@@ -773,9 +773,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `trino`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
-- Blockers: `security`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
 
 ### `trino-audit`
 
