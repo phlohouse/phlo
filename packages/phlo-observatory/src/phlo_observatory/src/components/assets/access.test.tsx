@@ -9,6 +9,7 @@ import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
 import {
   columnAccess,
   isRestricted,
+  restrictedLabel,
   restrictedReaders,
 } from '@/lib/table-access'
 
@@ -68,6 +69,12 @@ describe('table access helpers', () => {
       { name: 'email', type: 'varchar', mask: "'***'", observed: true },
       { name: 'ssn', type: null, mask: 'NULL', observed: false },
     ])
+  })
+
+  it('names what a restricted reader gets', () => {
+    expect(restrictedLabel(policy)).toBe('Masked and filtered')
+    expect(restrictedLabel({ ...policy, row_filter: null })).toBe('Masked')
+    expect(restrictedLabel({ ...policy, column_masks: [] })).toBe('Filtered')
   })
 
   it('applies users, except_users and surface scope', () => {

@@ -6,6 +6,7 @@ import {
   appliesToLabel,
   columnAccess,
   isRestricted,
+  restrictedLabel,
   restrictedReaders,
 } from '@/lib/table-access'
 import { Eyebrow } from '@/components/phlo/page'
@@ -133,11 +134,7 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
                 </Mono>
                 <span role="cell">
                   <Badge variant={restricted ? 'ok' : 'warn'}>
-                    {restricted
-                      ? policy.row_filter
-                        ? 'Masked and filtered'
-                        : 'Masked'
-                      : 'Raw data'}
+                    {restricted ? restrictedLabel(policy) : 'Raw data'}
                   </Badge>
                 </span>
               </div>

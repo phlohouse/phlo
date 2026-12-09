@@ -69,3 +69,11 @@ export const appliesToLabel: Record<AppliesTo, string> = {
   everyone: 'Everyone',
   nobody: 'Nobody (raw)',
 }
+
+/** What a restricted reader gets: masked columns, filtered rows, or both. */
+export function restrictedLabel(policy: Policy): string {
+  const masked = policy.column_masks.length > 0
+  const filtered = policy.row_filter !== null
+  if (masked && filtered) return 'Masked and filtered'
+  return filtered ? 'Filtered' : 'Masked'
+}
