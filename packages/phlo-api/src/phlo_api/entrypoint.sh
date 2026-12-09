@@ -36,6 +36,9 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
     mkdir -p "$DEV_INSTALL_ROOT/site-packages"
     # phlo-api's own provider dependencies, so they match the workspace phlo.
     packages="phlo-postgres phlo-pandera phlo-api"
+    if [ -n "${PHLO_CATALOG_URL:-}" ] && [ -f "$PHLO_DEV_ROOT/packages/phlo-catalog-plugin/pyproject.toml" ]; then
+        packages="$packages phlo-catalog-plugin"
+    fi
     # Extras of phlo-api itself, as opposed to provider packages.
     api_extras=""
     for extra in $(printf '%s' "${PHLO_API_EXTRAS:-}" | tr ',' ' '); do
