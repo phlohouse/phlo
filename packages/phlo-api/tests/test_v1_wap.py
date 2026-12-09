@@ -299,7 +299,16 @@ def _context(**overrides):
 
 def _custom_targets(monkeypatch):
     from phlo_api.api import v1
+    from phlo_api.event_sources import DeclaredSource
     from phlo_api.v1_contract import EnvironmentTarget
+
+    # Read runs from Dagster alone, whatever event sources earlier tests left
+    # in the process-wide capability registry.
+    monkeypatch.setattr(
+        v1,
+        "run_sources",
+        lambda: [DeclaredSource("dagster", "dagster", dagster_events.DagsterEventSource())],
+    )
 
     monkeypatch.setattr(
         v1,
