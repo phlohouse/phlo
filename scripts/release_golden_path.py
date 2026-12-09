@@ -1060,7 +1060,7 @@ def api_response(url: str, token: str | None = None) -> tuple[int, object]:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310  # reason: URL is the local stack API
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as exc:

@@ -631,7 +631,7 @@ class _RecordingEmitter:
         self.fail = fail
         self.events: list[dict] = []
 
-    def emit_authorization(self, **event):  # noqa: ANN003
+    def emit_authorization(self, **event):  # noqa: ANN003  # reason: records whatever the emitter is given
         if self.fail:
             raise RuntimeError("audit store unavailable")
         self.events.append(event)
