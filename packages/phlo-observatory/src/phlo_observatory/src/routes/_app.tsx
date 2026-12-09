@@ -51,8 +51,16 @@ export const Route = createFileRoute('/_app')({
 })
 
 function AppLayout() {
-  const { env, overview, services, me, incidents, panelErrors, availability } =
-    Route.useLoaderData()
+  const {
+    env,
+    overview,
+    services,
+    me,
+    incidents,
+    panelErrors,
+    availability,
+    extensions,
+  } = Route.useLoaderData()
   const actor = JSON.stringify([me.principal_type, me.subject])
   React.useEffect(() => {
     clearQueryWorkspacesForOtherActors(actor)
@@ -92,6 +100,7 @@ function AppLayout() {
               openIncidentCount={openIncidentCount}
               incidents={incidents ?? []}
               services={services}
+              extensions={extensions}
               identity={me}
             />
           </div>

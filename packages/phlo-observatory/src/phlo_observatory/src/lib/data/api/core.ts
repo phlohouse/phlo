@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { incidentSchema } from './incidents'
 import { runSchema } from './pipelines'
 import { getActionAvailability } from './action-availability'
+import { extensionListSchema } from './extensions'
 import {
   environmentSchema,
   optionalRead,
@@ -68,7 +69,7 @@ export const getEnvironments = createServerFn({ method: 'GET' })
 export const getShell = createServerFn({ method: 'GET' })
   .inputValidator(environmentSchema)
   .handler(async ({ data: env }) => {
-    const [overview, serviceList, me, incidents, availability] =
+    const [overview, serviceList, me, incidents, availability, extensions] =
       await Promise.all([
         optionalRead(
           phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
@@ -96,11 +97,13 @@ export const getShell = createServerFn({ method: 'GET' })
           ),
         ),
         optionalRead(getActionAvailability({ data: { env } })),
+        optionalRead(phloApi('/api/v1/extensions', extensionListSchema)),
       ])
     return {
       env,
       availability:
         availability.state === 'available' ? availability.data : null,
+      extensions: extensions.state === 'available' ? extensions.data.items : [],
       overview: overview.state === 'available' ? overview.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,

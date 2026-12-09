@@ -1,7 +1,6 @@
 /** Defines the primary Observatory navigation destinations and icons. */
 import {
   BarChart3Icon,
-  BookOpenIcon,
   BoxIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -21,7 +20,6 @@ type NavItem = {
     | '/'
     | '/incidents'
     | '/assets'
-    | '/catalog'
     | '/sources'
     | '/data-products'
     | '/metrics'
@@ -36,8 +34,6 @@ type NavItem = {
   exact: boolean
   /** Shown in the phone tab bar */
   mobile: boolean
-  /** Optional Phlo service id that must be enabled for this destination to appear */
-  requiresService?: string
 }
 
 export const navItems: Array<NavItem> = [
@@ -61,14 +57,6 @@ export const navItems: Array<NavItem> = [
     Icon: DatabaseIcon,
     exact: false,
     mobile: true,
-  },
-  {
-    to: '/catalog',
-    label: 'Catalogue',
-    Icon: BookOpenIcon,
-    exact: false,
-    mobile: false,
-    requiresService: 'catalog',
   },
   {
     to: '/sources',
