@@ -41,10 +41,52 @@ def _split_namespace_name(asset_key: str) -> tuple[str, str]:
     return "", normalized
 
 
+def _observe_table_columns(
+    table_name: str,
+    branch_name: str | None = None,
+) -> list[dict[str, Any]]:
+    """Best-effort column schema introspection via the active ``table_store`` capability."""
+    try:
+        from phlo.capabilities import resolve_capability
+
+        cap = resolve_capability("table_store")
+        if cap is None:
+            return []
+        provider = cap.provider
+        observer = getattr(provider, "observe_table_schema", None)
+        if not callable(observer):
+            return []
+        schema = observer(table_name=table_name, override_ref=branch_name)
+        if schema is None:
+            return []
+        columns: list[dict[str, Any]] = []
+        for idx, field in enumerate(schema, start=1):
+            raw_meta = getattr(field, "metadata", None) or {}
+            raw_doc = raw_meta.get(b"doc") or raw_meta.get("doc")
+            doc: str | None = None
+            if isinstance(raw_doc, bytes):
+                doc = raw_doc.decode("utf-8", errors="replace")
+            elif isinstance(raw_doc, str):
+                doc = raw_doc
+            columns.append(
+                {
+                    "name": str(field.name),
+                    "data_type": str(field.type),
+                    "nullable": bool(getattr(field, "nullable", True)),
+                    "ordinal_position": idx,
+                    "description": doc,
+                }
+            )
+        return columns
+    except Exception:
+        return []
+
+
 def translate_hook_event(
     event: HookEvent,
     *,
     project: str | None = None,
+    columns: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Translate one Phlo hook event into zero or more phlo-catalog push events."""
     corr = getattr(event, "correlation", None)
@@ -72,6 +114,7 @@ def translate_hook_event(
                     "engine": "dlt",
                     "store": "iceberg",
                     "metadata": {"group_name": event.group_name, "branch_name": event.branch_name},
+                    "columns": list(columns) if columns else [],
                 },
             },
             {
@@ -133,9 +176,13 @@ def translate_hook_event(
         return out
 
     if isinstance(event, QualityResultEvent):
-        if not asset_key or str(asset_key) == "__pipeline__":
+        meta_table = (
+            (event.metadata or {}).get("table") if isinstance(event.metadata, dict) else None
+        )
+        target = meta_table or asset_key
+        if not target or str(target) == "__pipeline__":
             return []
-        urn = build_asset_urn(str(asset_key), project=project)
+        urn = build_asset_urn(str(target), project=project)
         return [
             {
                 "event_type": "catalog.signal.recorded",
@@ -226,6 +273,13 @@ class CatalogHookPlugin(HookPlugin):
         client = self._resolve_client()
         if client is None:
             return
-        payloads = translate_hook_event(event)
+        observed_columns: list[dict[str, Any]] | None = None
+        if (
+            isinstance(event, IngestionEvent)
+            and event.event_type == "ingestion.end"
+            and event.table_name
+        ):
+            observed_columns = _observe_table_columns(event.table_name, event.branch_name)
+        payloads = translate_hook_event(event, columns=observed_columns)
         if payloads:
             client.push_events(payloads)
