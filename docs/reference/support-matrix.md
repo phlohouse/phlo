@@ -295,9 +295,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 ### `phlo-openbao`
 
 - Target profile: `blessed_core`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `blocked`.
+- Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
-- Blockers: `security`, `golden_path`, `run_evidence`.
+- Blockers: none.
 
 ### `phlo-openmetadata`
 

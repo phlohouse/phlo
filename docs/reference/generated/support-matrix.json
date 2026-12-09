@@ -464,14 +464,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-openbao",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
