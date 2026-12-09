@@ -9,6 +9,7 @@ Protocol over stdin/stdout: length-prefixed pickle frames matching
 ``multiprocessing.connection`` (a big-endian ``!i`` length header), so the
 parent can use ``Connection`` objects for framing and ``poll`` timeouts.
 
+    startup:  ``("ready", [])`` once, before the first request is read
     request:  ``(pattern_text, messages)``
     response: ``("matches", [indexes])`` | ``("invalid", [])`` | ``("error", [])``
 
@@ -46,6 +47,9 @@ def _write_frame(stream, payload: object) -> None:
 def main() -> None:
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
+    # Tell the parent the interpreter is up, so its evaluation deadline never
+    # has to cover interpreter start-up.
+    _write_frame(stdout, ("ready", []))
     while True:
         job = _read_frame(stdin)
         if job is None:
