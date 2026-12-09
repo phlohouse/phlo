@@ -152,7 +152,7 @@ def maintenance_backend(monkeypatch):
 
 
 def test_inventory_lists_every_supported_operation_and_family(client: TestClient) -> None:
-    response = client.get("/api/continuity/operations")
+    response = client.get("/api/v1/continuity/operations")
 
     assert response.status_code == 200
     payload = response.json()
@@ -170,27 +170,27 @@ def test_inventory_lists_every_supported_operation_and_family(client: TestClient
 
 def test_plan_rejects_unknown_and_orphan_operations(client) -> None:
     orphan = client.post(
-        "/api/continuity/plan", json={"operation": "orphan_delete", "table": "lake.t"}
+        "/api/v1/continuity/plan", json={"operation": "orphan_delete", "table": "lake.t"}
     )
-    unknown = client.post("/api/continuity/plan", json={"operation": "catalog.rewind"})
-    retired = client.post("/api/continuity/plan", json={"operation": "restore.plan"})
+    unknown = client.post("/api/v1/continuity/plan", json={"operation": "catalog.rewind"})
+    retired = client.post("/api/v1/continuity/plan", json={"operation": "restore.plan"})
 
     assert orphan.status_code == 400
-    assert orphan.json()["detail"]["error"] == "unsupported_operation"
+    assert orphan.json()["error"]["code"] == "unsupported_operation"
     assert unknown.status_code == 400
-    assert unknown.json()["detail"]["error"] == "unsupported_operation"
+    assert unknown.json()["error"]["code"] == "unsupported_operation"
     assert retired.status_code == 400
-    assert retired.json()["detail"]["error"] == "unsupported_operation"
+    assert retired.json()["error"]["code"] == "unsupported_operation"
 
 
 @pytest.mark.parametrize("operation", ["backup.create", "restore.apply", "upgrade.apply"])
 def test_apply_refuses_retired_continuity_operations(client, operation) -> None:
     response = client.post(
-        "/api/continuity/apply", json={"operation": operation, "idempotency_key": "retired"}
+        "/api/v1/continuity/apply", json={"operation": operation, "idempotency_key": "retired"}
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"]["error"] == "unsupported_operation"
+    assert response.json()["error"]["code"] == "unsupported_operation"
 
 
 # --- guarded apply ----------------------------------------------------------
@@ -198,7 +198,7 @@ def test_apply_refuses_retired_continuity_operations(client, operation) -> None:
 
 def _maintenance_plan(client, operation="compact", **options):
     response = client.post(
-        "/api/continuity/plan",
+        "/api/v1/continuity/plan",
         json={
             "operation": "maintenance.plan",
             "maintenance_operation": operation,
@@ -212,7 +212,7 @@ def _maintenance_plan(client, operation="compact", **options):
 
 def _maintenance_apply(client, plan, key="first", **options):
     return client.post(
-        "/api/continuity/apply",
+        "/api/v1/continuity/apply",
         json={
             "operation": "maintenance.apply",
             "plan": plan["plan"],
@@ -244,7 +244,7 @@ def test_apply_fails_closed_without_durable_journal(
     response = _maintenance_apply(client, planned, "nojournal")
 
     assert response.status_code == 503
-    assert response.json()["detail"]["error"] == "journal_unconfigured"
+    assert response.json()["error"]["code"] == "journal_unconfigured"
     assert maintenance_backend.sql == []
 
 
@@ -274,14 +274,14 @@ def test_active_journal_blocks_new_key_replay(
     if state == "unknown":
         owner.unknown(operation_id)
 
-    verified = client.get(f"/api/continuity/verifications/{operation_id}")
+    verified = client.get(f"/api/v1/continuity/verifications/{operation_id}")
     assert verified.status_code == 200
     assert verified.json()["replay_blocked"] is True
 
     response = _maintenance_apply(client, planned, "new-key")
 
     assert response.status_code == 409
-    assert response.json()["detail"]["error"] == error
+    assert response.json()["error"]["code"] == error
     assert not [sql for _ref, sql in maintenance_backend.sql if "EXECUTE" in sql]
 
 
@@ -293,7 +293,7 @@ def test_verification_is_canonical_and_restart_safe(
     assert applied.status_code == 200, applied.text
     operation_id = applied.json()["operation_id"]
 
-    resolved = client.get(f"/api/continuity/verifications/{operation_id}")
+    resolved = client.get(f"/api/v1/continuity/verifications/{operation_id}")
     assert resolved.status_code == 200
     payload = resolved.json()
     assert payload["operation_id"] == operation_id
@@ -307,9 +307,9 @@ def test_verification_is_canonical_and_restart_safe(
         payload["result"], sort_keys=True
     )
 
-    missing = client.get("/api/continuity/verifications/compact:nowhere:main:0")
+    missing = client.get("/api/v1/continuity/verifications/compact:nowhere:main:0")
     assert missing.status_code == 404
-    assert missing.json()["detail"]["error"] == "unknown_operation"
+    assert missing.json()["error"]["code"] == "unknown_operation"
 
 
 @pytest.mark.parametrize("operation", ["compact", "snapshot_expiry"])
@@ -327,7 +327,7 @@ def test_maintenance_planning_rejects_bad_identifiers_before_metadata(
         guarded.setattr(IcebergResource, "_compaction_metadata", unexpected_metadata)
         guarded.setattr(IcebergResource, "get_catalog", unexpected_metadata)
         rejected = client.post(
-            "/api/continuity/plan",
+            "/api/v1/continuity/plan",
             json={
                 "operation": "maintenance.plan",
                 "maintenance_operation": operation,
@@ -335,8 +335,8 @@ def test_maintenance_planning_rejects_bad_identifiers_before_metadata(
             },
         )
     assert rejected.status_code == 400, rejected.text
-    assert rejected.json()["detail"]["error"] == "invalid_maintenance_input"
-    assert rejected.json()["detail"]["identifiers"][0] == operation
+    assert rejected.json()["error"]["code"] == "invalid_maintenance_input"
+    assert rejected.json()["error"]["details"]["identifiers"][0] == operation
     valid = _maintenance_plan(client, operation)
     assert valid["plan"]["accepted"] is True
     assert valid["plan"]["dry_run"] is True
@@ -368,7 +368,7 @@ def test_maintenance_planning_distinguishes_precondition_rejection_from_server_f
 
     monkeypatch.setattr(IcebergResource, "compact", broken_plan)
     response = client.post(
-        "/api/continuity/plan",
+        "/api/v1/continuity/plan",
         json={
             "operation": "maintenance.plan",
             "maintenance_operation": "compact",
@@ -377,7 +377,7 @@ def test_maintenance_planning_distinguishes_precondition_rejection_from_server_f
     )
     assert response.status_code == status, response.text
     if status == 400:
-        assert response.json()["detail"]["error"] == "invalid_maintenance_input"
+        assert response.json()["error"]["code"] == "invalid_maintenance_input"
     assert maintenance_backend.sql == []
     assert not journal_dir.exists()
 
@@ -398,7 +398,7 @@ def test_maintenance_compact_uses_shipped_providers_and_plan_owned_target(
     ]:
         refused = _maintenance_apply(client, planned, **options)
         assert refused.status_code == 400, refused.text
-        assert refused.json()["detail"]["error"] == error
+        assert refused.json()["error"]["code"] == error
     assert backend.sql == []
 
     applied = _maintenance_apply(client, planned)
@@ -440,7 +440,7 @@ def test_maintenance_http_key_binds_equal_revisions_to_the_exact_ref(
     with closing(authenticated_client("admin")) as reopened:
         conflict = _maintenance_apply(reopened, branch_b, "shared-key")
         assert conflict.status_code == 409, conflict.text
-        assert conflict.json()["detail"]["error"] == "idempotency_key_conflict"
+        assert conflict.json()["error"]["code"] == "idempotency_key_conflict"
         assert _maintenance_apply(reopened, branch_a, "shared-key").json() == applied.json()
     assert len(backend.sql) == count
     assert audit_path.read_bytes() == audit
@@ -500,11 +500,11 @@ def test_maintenance_claim_refusal_keeps_bound_key_retryable(
             assert entered.wait(15), "First operation did not enter provider execution"
             refused = _maintenance_apply(client, second_plan, "branch-b-key")
             assert refused.status_code == 409, refused.text
-            assert refused.json()["detail"]["error"] == "conflicting_claim"
+            assert refused.json()["error"]["code"] == "conflicting_claim"
             assert backend.sql == []
             again = _maintenance_apply(client, second_plan, "branch-b-key")
             assert again.status_code == 409, again.text
-            assert again.json()["detail"]["error"] == "conflicting_claim"
+            assert again.json()["error"]["code"] == "conflicting_claim"
         finally:
             release.set()
         applied = first.result()
@@ -517,7 +517,7 @@ def test_maintenance_claim_refusal_keeps_bound_key_retryable(
     with closing(authenticated_client("admin")) as reopened:
         rebound = _maintenance_apply(reopened, first_plan, "branch-b-key")
         assert rebound.status_code == 409, rebound.text
-        assert rebound.json()["detail"]["error"] == "idempotency_key_conflict"
+        assert rebound.json()["error"]["code"] == "idempotency_key_conflict"
         retried = _maintenance_apply(reopened, second_plan, "branch-b-key")
         assert retried.status_code == 200, retried.text
         assert retried.json()["status"] == "succeeded"
@@ -549,13 +549,13 @@ def test_maintenance_uncertain_failures_do_not_authorize_same_key_retry(
         monkeypatch.setattr(continuity, "audit_operation", unavailable)
     first = _maintenance_apply(client, planned)
     assert first.status_code == (502 if failure == "provider" else 500), first.text
-    assert first.json()["detail"]["error"] == (
+    assert first.json()["error"]["code"] == (
         "apply_outcome_unknown" if failure == "provider" else "mutation_succeeded_audit_failed"
     )
     count = len(maintenance_backend.sql)
     retried = _maintenance_apply(client, planned)
     assert retried.status_code == 409, retried.text
-    assert retried.json()["detail"]["error"] == "idempotency_outcome_unknown"
+    assert retried.json()["error"]["code"] == "idempotency_outcome_unknown"
     assert len(maintenance_backend.sql) == count
 
 
@@ -584,7 +584,7 @@ def test_maintenance_legacy_token_only_key_fails_closed_without_rebinding(
     with closing(authenticated_client("admin")) as reopened:
         refused = _maintenance_apply(reopened, planned, "legacy-key")
     assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"]["error"] == "idempotency_key_conflict"
+    assert refused.json()["error"]["code"] == "idempotency_key_conflict"
     assert len(maintenance_backend.sql) == count
     assert audit_path.read_bytes() == audit
     with closing(sqlite3.connect(database)) as conn:
@@ -609,7 +609,7 @@ def test_maintenance_real_provider_failure_evidence_owns_replay_fence(
     entry = FileOperationJournalStore(journal_dir).read(planned["operation_id"])
     assert entry.state == state
     assert entry.result["failure"] == first.json()["failure"]
-    verified = client.get(f"/api/continuity/verifications/{planned['operation_id']}")
+    verified = client.get(f"/api/v1/continuity/verifications/{planned['operation_id']}")
     assert verified.json()["replay_blocked"] is (state == "unknown")
     count = len(backend.sql)
     assert _maintenance_apply(client, planned).json() == first.json()
@@ -703,7 +703,7 @@ def test_verification_reports_expired_claim_receipt_as_replay_blocked(
     owner.claim(operation_id="expired-claim", claim_expiry="2000-01-01T00:00:00+00:00", **binding)
     owner.claim(operation_id="replacement", **binding)
 
-    response = client.get("/api/continuity/verifications/expired-claim")
+    response = client.get("/api/v1/continuity/verifications/expired-claim")
 
     assert response.status_code == 200
     assert response.json()["state"] == "failed"

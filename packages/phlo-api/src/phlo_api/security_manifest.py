@@ -749,9 +749,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         (
-            "create_workflow",
-            "validate_workflow",
-            "validate_schema",
             "lint_project",
             "v1_create_workflow",
             "v1_validate_workflow",
@@ -867,9 +864,9 @@ def _build_http_manifest(declarations: tuple[OperationSpec, ...]) -> dict[str, O
     return manifest
 
 
-# The unversioned route families are also served under /api/v1 (phlo_api.legacy_routes).
-# Each alias keeps its legacy route's action and resource, under the v1 contract:
-# a ``v1_`` operation always requires identity.
+# The unversioned route families are served under /api/v1 only (phlo_api.legacy_routes).
+# Each moved route keeps its old declaration's action and resource, under the v1
+# contract: a ``v1_`` operation always requires identity.
 _V1_ALIASED_LEGACY_OPERATIONS = frozenset(
     {
         "check_connection",
@@ -910,13 +907,11 @@ _V1_ALIASED_LEGACY_OPERATIONS = frozenset(
         "stream_run_logs",
     }
 )
-HTTP_ROUTE_DECLARATIONS = (
-    *HTTP_ROUTE_DECLARATIONS,
-    *(
-        replace(spec, operation_name=f"v1_{spec.operation_name}")
-        for spec in HTTP_ROUTE_DECLARATIONS
-        if spec.operation_name in _V1_ALIASED_LEGACY_OPERATIONS
-    ),
+HTTP_ROUTE_DECLARATIONS = tuple(
+    replace(spec, operation_name=f"v1_{spec.operation_name}")
+    if spec.operation_name in _V1_ALIASED_LEGACY_OPERATIONS
+    else spec
+    for spec in HTTP_ROUTE_DECLARATIONS
 )
 HTTP_ROUTE_MANIFEST = _build_http_manifest(HTTP_ROUTE_DECLARATIONS)
 
@@ -1235,17 +1230,9 @@ async def enforce_http_operation(
     if spec.public:
         return
 
-    # Access control runs when regulated mode is active OR production HTTP
-    # authorization is required (ADR 0047). Otherwise unregulated development
-    # keeps the historical behavior: RBAC is skipped. The run report is a v1
-    # operation, so run-scoped service tokens stay confined to their report.
-    if (
-        not _is_v1_operation(spec.operation_name)
-        and not is_regulated()
-        and not requires_http_authorization()
-    ):
-        return
-
+    # Every protected route is a v1 operation since 0.20.0, so identity and
+    # authorization always apply (the unversioned routes that skipped RBAC in
+    # unregulated development were removed).
     auth_principal = get_request_principal(request)
     if auth_principal is None:
         _raise_unauthorized()

@@ -149,15 +149,52 @@ def _run(args: list[str], cwd: Path, env: dict[str, str]) -> str:
     return result.stdout
 
 
-def _json(args: list[str], cwd: Path, env: dict[str, str], status: str) -> dict:
+def _envelope(args: list[str], cwd: Path, env: dict[str, str]) -> dict:
     output = _run(args, cwd, env)
     # The envelope is indented JSON; anything printed before it is progress.
     lines = output.splitlines()
     start = max((i for i, line in enumerate(lines) if line == "{"), default=None)
     if start is None:
         raise golden.CandidateError(f"{' '.join(args[:7])} printed no JSON result")
-    payload = json.loads("\n".join(lines[start:]))
+    return json.loads("\n".join(lines[start:]))
+
+
+def _json(args: list[str], cwd: Path, env: dict[str, str], status: str) -> dict:
+    payload = _envelope(args, cwd, env)
     if payload.get("status") != status:
+        # The envelope names what blocked it (plan blockers, errors).
+        print(json.dumps(payload, indent=2)[-6000:], flush=True)
+        raise golden.CandidateError(f"{' '.join(args[:7])} reported {payload.get('status')!r}")
+    return payload.get("data") or {}
+
+
+# Steps a plan may ask the operator to take before it can proceed, and the
+# command the operator runs for each, with the release the project has now.
+# Each step runs with the target release, which records the files it rewrites
+# so the upgrade still treats them as generated output.
+OPERATOR_STEPS = {
+    "phlo minio migrate-image": ["minio", "migrate-image", "--apply"],
+}
+
+
+def _plan(args: list[str], project: Path, env: dict[str, str]) -> dict:
+    """Plan the upgrade, taking each operator step a blocked plan names, as users do."""
+    payload = _envelope(args, project, env)
+    if payload.get("status") == "blocked":
+        blockers = (payload.get("data") or {}).get("blockers") or []
+        steps = [
+            command
+            for blocker in blockers
+            for prefix, command in OPERATOR_STEPS.items()
+            if str(blocker).startswith(prefix)
+        ]
+        if len(steps) == len(blockers):
+            target_phlo = args[: args.index("upgrade")]
+            for command in steps:
+                _run([*target_phlo, *command], project, env)
+            payload = _envelope(args, project, env)
+    if payload.get("status") != "planned":
+        print(json.dumps(payload, indent=2)[-6000:], flush=True)
         raise golden.CandidateError(f"{' '.join(args[:7])} reported {payload.get('status')!r}")
     return payload.get("data") or {}
 
@@ -433,10 +470,12 @@ def run_lakehouse_upgrade(
             raise golden.CandidateError("the previous stack runs no image this release builds")
 
         plan = timed(
-            "plan",
-            lambda: _json([*driver, "plan", "--to", target, "--json"], project, env, "planned"),
+            "plan", lambda: _plan([*driver, "plan", "--to", target, "--json"], project, env)
         )
         token = str(plan["token"])
+        # Operator steps the plan named (such as the MinIO image move) may
+        # already run candidate images; rollback returns to this state.
+        prepared = _built(_containers(project), built)
         applied = timed(
             "apply", lambda: _json([*driver, "apply", token, "--json"], project, env, "applied")
         )
@@ -452,7 +491,8 @@ def run_lakehouse_upgrade(
         }
         if (
             upgraded_images != expected
-            or upgraded_images.keys() != previous_images.keys()
+            # A release may add services (0.19 split out dagster-code).
+            or not prepared.keys() <= upgraded_images.keys()
             or any(upgraded_images[s] == previous_images[s] for s in previous_images)
         ):
             raise golden.CandidateError(
@@ -486,7 +526,7 @@ def run_lakehouse_upgrade(
         )
         if _installed(project, env) != previous_version:
             raise golden.CandidateError("rollback did not reinstall the previous release")
-        if _built(_containers(project), built) != previous_images:
+        if _built(_containers(project), built) != prepared:
             raise golden.CandidateError("rollback did not restore the previous images")
         _expect_rows(project, env, before, "after rollback")
         _materialize(project, env, SECOND_PARTITION)
@@ -494,16 +534,7 @@ def run_lakehouse_upgrade(
         succeeded = True
     finally:
         if (project / ".phlo" / "docker-compose.yml").exists():
-            subprocess.run(
-                golden.compose_command(
-                    replace(config, project_dir=project, project_name=_compose_project(project)),
-                    "down",
-                    "--volumes",
-                    "--remove-orphans",
-                ),
-                cwd=project,
-                check=False,
-            )
+            subprocess.run(_teardown(config, project), cwd=project, check=False)
         if succeeded:
             golden.remove_tree(temporary)
         else:
@@ -520,6 +551,24 @@ def run_lakehouse_upgrade(
         "pinned_image_references": staged["pinned_image_references"],
         "seconds": timings,
     }, []
+
+
+def _teardown(config: golden.RunConfig, project: Path) -> list[str]:
+    """Return the command that removes the project's stack.
+
+    This part never builds the operator environment, so a candidate Compose
+    file that needs ``phlo secrets exec`` gets the project's own phlo.
+    """
+    down = golden.compose_command(
+        replace(config, project_dir=project, project_name=_compose_project(project)),
+        "down",
+        "--volumes",
+        "--remove-orphans",
+    )
+    operator = str(config.operator_bin)
+    if down[0] == operator:
+        return ["uv", "run", "--frozen", "--no-sync", "phlo", *down[1:]]
+    return down
 
 
 def _compose_project(project: Path) -> str:

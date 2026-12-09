@@ -7,6 +7,7 @@ scripts/recovery_drill.py in integration CI and by the release golden path.
 from __future__ import annotations
 
 import json
+import tarfile
 from pathlib import Path
 from typing import Any
 
@@ -293,6 +294,40 @@ def test_project_files_restore_replaces_exactly(tmp_path) -> None:
     assert not (project / ".phlo" / "secrets" / "extra").exists()
     assert (project / "notebooks" / "a.ipynb").is_file()
     assert not (project / ".phlo" / ".env.local").exists()
+    assert project_files.reconcile(project, evidence) == []
+
+
+def test_project_files_leave_tool_caches_out_and_in_place(tmp_path, monkeypatch) -> None:
+    """Verify a cache a container left (0.18's root-owned uv cache) never blocks restore."""
+    project = _project(tmp_path)
+    state = project / ".phlo" / "state"
+    (state / ".cache" / "uv").mkdir(parents=True)
+    (state / ".cache" / "uv" / "wheel").write_text("cached")
+    (state / "runs" / ".cache").mkdir(parents=True)
+    (state / "runs" / ".cache" / "x").write_text("cached")
+    (state / "runs" / "kept").write_text("state")
+    stack = FakeStack(project, running=[], model=_model(project))
+    evidence = project_files.backup(stack, tmp_path / "out")
+    with tarfile.open(tmp_path / "out" / project_files.ARCHIVE_NAME) as tar:
+        assert not [name for name in tar.getnames() if ".cache" in name]
+
+    (state / "runs" / "kept").write_text("changed")
+    (state / "runs" / "stale").write_text("stale")
+    removed = []
+    real_rmtree = project_files.shutil.rmtree
+
+    def rmtree(path, *args, **kwargs):
+        removed.append(Path(path).name)
+        real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(project_files.shutil, "rmtree", rmtree)
+    project_files.restore(project, tmp_path / "out", evidence)
+
+    assert ".cache" not in removed
+    assert (state / ".cache" / "uv" / "wheel").read_text() == "cached"
+    assert (state / "runs" / ".cache" / "x").read_text() == "cached"
+    assert (state / "runs" / "kept").read_text() == "state"
+    assert not (state / "runs" / "stale").exists()
     assert project_files.reconcile(project, evidence) == []
 
 
