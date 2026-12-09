@@ -173,12 +173,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "ClickHouse service and resource plugin for Phlo",
       "name": "phlo-clickhouse",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.16.2"
     },
     {
@@ -263,12 +263,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "MCP server for Phlo observability and lakehouse operations",
       "name": "phlo-mcp",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.17.0"
     },
     {
@@ -335,12 +335,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "RustFS service plugin for Phlo",
       "name": "phlo-rustfs",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.16.2"
     },
     {
@@ -353,12 +353,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "superset service plugin for Phlo",
       "name": "phlo-superset",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.16.2"
     },
     {

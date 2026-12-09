@@ -48,9 +48,9 @@ def test_discovery_finds_traefik_and_its_docker_proxy_in_the_proxy_profile(servi
     assert proxy.files == [{"source": "docker-proxy.cfg", "dest": "traefik/docker-proxy.cfg"}]
 
 
-def test_traefik_never_runs_without_sign_in(services) -> None:
-    """Every route sits behind oauth2-proxy, so the ingress depends on it."""
-    assert set(services["traefik"].depends_on) == {"traefik-docker", "oauth2-proxy"}
+def test_traefik_does_not_require_sign_in(services) -> None:
+    """Sign-in is the project's choice; the stack adds the dependency when it is on."""
+    assert set(services["traefik"].depends_on) == {"traefik-docker"}
 
 
 def test_traefik_reads_docker_only_through_the_proxy(services) -> None:
