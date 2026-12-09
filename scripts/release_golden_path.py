@@ -1081,13 +1081,8 @@ def enable_api_audit(config: RunConfig) -> None:
     config_file.write_text(text.rstrip("\n") + "\napi:\n  audit: true\n", encoding="utf-8")
 
 
-def audited_denials(config: RunConfig, subject: str) -> int:
-    """Count sealed API denial records for one caller in the durable audit log."""
-    query = (
-        "SELECT count(*) FROM compliance_audit_log WHERE surface = 'phlo-api' "
-        f"AND event_data->>'actor_subject' = '{subject}' "
-        "AND event_data->>'decision' = 'deny'"
-    )
+def _stack_psql(config: RunConfig, query: str) -> str:
+    """Run one query in the stack's metadata database and return its bare output."""
     result = run(
         compose_command(
             config,
@@ -1103,7 +1098,23 @@ def audited_denials(config: RunConfig, subject: str) -> int:
         cwd=config.project_dir,
         capture_output=True,
     )
-    return int(result.stdout.strip() or 0)
+    return result.stdout.strip()
+
+
+def audited_denials(config: RunConfig, subject: str) -> int:
+    """Count sealed API denial records for one caller in the durable audit log.
+
+    The audit table is created with the first sealed record, so a stack that
+    has not audited anything yet has none: that counts as zero records.
+    """
+    if _stack_psql(config, "SELECT to_regclass('compliance_audit_log') IS NOT NULL") != "t":
+        return 0
+    query = (
+        "SELECT count(*) FROM compliance_audit_log WHERE surface = 'phlo-api' "
+        f"AND event_data->>'actor_subject' = '{subject}' "
+        "AND event_data->>'decision' = 'deny'"
+    )
+    return int(_stack_psql(config, query) or 0)
 
 
 def verify_api_access_matrix(config: RunConfig, wap_run: WapRun) -> dict[str, object]:

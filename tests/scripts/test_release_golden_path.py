@@ -1933,6 +1933,28 @@ def test_api_audit_is_turned_on_with_one_phlo_yaml_line(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("outputs", "expected", "queries"),
+    [(["f"], 0, 1), (["t", "3"], 3, 2)],
+    ids=["no-audit-table-yet", "counted"],
+)
+def test_audited_denials_counts_zero_before_the_first_sealed_record(
+    tmp_path: Path, monkeypatch, outputs: list[str], expected: int, queries: int
+) -> None:
+    config = _config(tmp_path)
+    replies = iter(outputs)
+    seen: list[str] = []
+
+    def fake_run(command, **_kwargs):
+        seen.append(command[-1])
+        return subprocess.CompletedProcess(command, 0, stdout=next(replies) + "\n", stderr="")
+
+    monkeypatch.setattr(release_golden_path, "run", fake_run)
+    assert release_golden_path.audited_denials(config, "someone") == expected
+    assert len(seen) == queries
+    assert "to_regclass('compliance_audit_log')" in seen[0]
+
+
+@pytest.mark.parametrize(
     ("responses", "denials", "error"),
     [
         (
