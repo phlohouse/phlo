@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
 from phlo.application.access_policies import check_access_policies
 from phlo.security import access_policy
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.access_policy import AppliesTo, parse_access_policies
 
 POLICY = {
     "table": "sales.customers",
@@ -264,17 +265,17 @@ def test_an_enforcer_without_surfaces_applies_to_listed_users(
         ({"users": ["analyst"]}, "analyst", "nobody", False),
     ],
 )
-def test_is_restricted(entry: dict, user: str, applies_to: str, restricted: bool) -> None:
+def test_is_restricted(entry: dict, user: str, applies_to: AppliesTo, restricted: bool) -> None:
     from phlo.security.access_policy import TableAccessPolicy, is_restricted
 
     policy = TableAccessPolicy.model_validate(
         {"table": "sales.customers", "column_masks": {"email": "'x'"}, **entry}
     )
-    assert is_restricted(policy, user, applies_to) is restricted  # type: ignore[arg-type]
+    assert is_restricted(policy, user, applies_to) is restricted
 
 
 def test_a_surface_must_say_who_it_restricts() -> None:
     from phlo.security.access_policy import AccessPolicySurface
 
     with pytest.raises(ValueError, match="applies_to must be"):
-        AccessPolicySurface("engine", "Somewhere", "some")  # type: ignore[arg-type]
+        AccessPolicySurface("engine", "Somewhere", cast(Any, "some"))
