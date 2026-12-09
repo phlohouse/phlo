@@ -692,6 +692,116 @@ def support_docs(root: Path) -> tuple[dict[str, object], str]:
     return data, "\n".join(lines).rstrip() + "\n"
 
 
+PACKAGE_STATUSES = (
+    (
+        "supported",
+        "Supported",
+        "Phlo intends to keep these working across 1.x releases. The release gates, golden path, "
+        "and upgrade checks cover them. While Phlo is alpha they can still change before 1.0.",
+    ),
+    (
+        "preview",
+        "Preview",
+        "These work and have tests, but sit outside the v1 guarantee. Their behaviour, settings, "
+        "or services can change in any release, and the release gates do not cover them.",
+    ),
+    (
+        "development_only",
+        "Development only",
+        "These are for local development, examples, and tests. Do not deploy them.",
+    ),
+)
+PACKAGE_SCOPES = {
+    "blessed_core": "core",
+    "optional": "optional",
+    "outside_v1": "outside v1",
+}
+
+
+def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
+    """Project the support manifest into a per-package status table for users."""
+    manifest = json.loads((root / "registry/support/v1.json").read_text(encoding="utf-8"))
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = pyproject["project"].get("optional-dependencies", {})
+
+    def requirement_names(requirements: Sequence[str]) -> set[str]:
+        return {re.split(r"[\s\[<>=!~;]", item, maxsplit=1)[0] for item in requirements}
+
+    defaults = requirement_names(extras.get("defaults", []))
+    versions = {item["name"]: item["version"] for item in manifest["release_set"]["packages"]}
+    descriptions: dict[str, str] = {"phlo": "Core CLI, configuration, capabilities, and runtime"}
+    for path in sorted((root / "packages").glob("*/pyproject.toml")):
+        project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+        descriptions[project["name"]] = project.get("description", "")
+    known = {status for status, _, _ in PACKAGE_STATUSES}
+    packages = []
+    for item in manifest["packages"]:
+        status = item["target_status"]
+        if status not in known:
+            raise ValueError(f"{item['name']}: unknown package target status {status!r}")
+        packages.append(
+            {
+                "name": item["name"],
+                "status": status,
+                "scope": item["scope"],
+                "current_maturity": item["current_maturity"],
+                "version": versions.get(item["name"]),
+                "default_install": item["name"] == "phlo" or item["name"] in defaults,
+                "description": descriptions.get(item["name"], ""),
+            }
+        )
+    packages.sort(key=lambda entry: (not entry["default_install"], entry["name"]))
+    release = manifest["current_release"]
+    data: dict[str, object] = {
+        "schema_version": 1,
+        "release": release,
+        "package_count": len(packages),
+        "packages": packages,
+    }
+    lines = [
+        "# Package support",
+        "",
+        "> Generated from `registry/support/v1.json` by `scripts/generate_reference_docs.py`. Do not edit this page directly.",
+        "",
+        "Every `phlo-*` package has one of three support statuses. Use this page to decide which packages to rely on.",
+        "",
+        f"Phlo `{release['version']}` is `{release['maturity']}` and production readiness is "
+        f"`{str(release['production_ready']).lower()}`, so a supported package is the v1 target, not yet a 1.0 promise. "
+        "The [support matrix](support-matrix.md) has the gates and blockers behind each status, and the "
+        "[package reference](packages.md) explains what each package does and how to enable it.",
+        "",
+        "**Default install** means `phlo[defaults]` installs the package, which is what `phlo init` uses. "
+        "**Part of** is the v1 scope: `core` packages are in the v1 core profile, `optional` packages are opt-in, "
+        "and `outside v1` packages are not part of the v1 boundary. **Version** is the version in the current release set.",
+        "",
+        "| Status | Packages |",
+        "| --- | --- |",
+    ]
+    for status, heading, _ in PACKAGE_STATUSES:
+        count = sum(1 for entry in packages if entry["status"] == status)
+        anchor = heading.lower().replace(" ", "-")
+        lines.append(f"| [{heading}](#{anchor}) | {count} |")
+    lines.append("")
+    for status, heading, meaning in PACKAGE_STATUSES:
+        lines += [
+            f"## {heading}",
+            "",
+            meaning,
+            "",
+            "| Package | What it provides | Default install | Part of | Version |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for entry in (entry for entry in packages if entry["status"] == status):
+            lines.append(
+                f"| `{entry['name']}` | {cell(entry['description'])} | "
+                f"{'yes' if entry['default_install'] else 'no'} | "
+                f"{PACKAGE_SCOPES.get(entry['scope'], entry['scope'])} | "
+                f"{cell(entry['version'] or 'unreleased')} |"
+            )
+        lines.append("")
+    return data, "\n".join(lines).rstrip() + "\n"
+
+
 def topology_docs(root: Path) -> tuple[dict[str, object], str]:
     """Project the existing typed service definitions, including package companions."""
     prepare_imports(root)
@@ -854,6 +964,7 @@ def outputs(root: Path) -> dict[Path, str]:
         ("settings", settings_docs),
         ("http-api", http_docs),
         ("support-matrix", support_docs),
+        ("package-support", package_support_docs),
         ("service-topology", topology_docs),
     )
     for name, builder in builders:

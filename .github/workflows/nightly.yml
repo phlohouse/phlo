@@ -232,7 +232,44 @@ jobs:
       - live-packages
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
+      # Hosted macOS Apple Silicon runners are often short of capacity, and
+      # GitHub cancels a job that no runner picks up. That says nothing about
+      # phlo, so it warns instead of turning the nightly red. A platform job
+      # that started and then failed or was cancelled still fails the nightly.
+      - name: Tell a missing hosted runner apart from a platform failure
+        id: platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.platform-support.result }}
+        run: |
+          set -euo pipefail
+          if [ "$RESULT" = success ]; then
+            echo "result=success" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jobs='[]'
+          page=1
+          while :; do
+            batch="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100&page=$page" --jq '.jobs')"
+            jobs="$(jq -c --argjson more "$batch" '. + $more' <<< "$jobs")"
+            [ "$(jq 'length' <<< "$batch")" -eq 100 ] || break
+            page=$((page + 1))
+          done
+          # Jobs of the platform lanes that did not succeed, and the ones of
+          # those that no runner ever picked up.
+          bad="$(jq -c '[.[] | select(.name | startswith("nightly / platform support /"))
+            | select(.conclusion != "success" and .conclusion != "skipped")]' <<< "$jobs")"
+          unacquired="$(jq -c '[.[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))]' <<< "$bad")"
+          jq -r '.[] | "- \(.name): \(.conclusion) (runner: \(if (.runner_name // "") == "" then "none" else .runner_name end))"' <<< "$bad" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq 'length' <<< "$bad")" -gt 0 ] && [ "$(jq 'length' <<< "$bad")" -eq "$(jq 'length' <<< "$unacquired")" ]; then
+            jq -r '.[] | "::warning::No hosted runner picked up \(.name); it did not run tonight."' <<< "$unacquired"
+            echo "result=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+          fi
       - name: Require every nightly check to succeed
         env:
           MINIO_CACHE: ${{ needs.minio-cache.outputs.result || needs.minio-cache.result }}
@@ -245,7 +282,7 @@ jobs:
           PACKAGE_TESTS: ${{ needs.package-tests.result }}
           WINDOWS_PORTABILITY: ${{ needs.windows-portability.result }}
           SCALE_ENVELOPE: ${{ needs.scale-envelope.result }}
-          PLATFORM_SUPPORT: ${{ needs.platform-support.result }}
+          PLATFORM_SUPPORT: ${{ steps.platform.outputs.result }}
           CRASH_RECOVERY: ${{ needs.crash-recovery.result }}
           DUCKLAKE_STACK: ${{ needs.ducklake-stack.result }}
           LIVE_PACKAGES: ${{ needs.live-packages.result }}
