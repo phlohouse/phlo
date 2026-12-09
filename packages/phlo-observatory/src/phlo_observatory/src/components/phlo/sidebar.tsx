@@ -15,6 +15,7 @@ import { KeyboardShortcuts } from './keyboard-shortcuts'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
+import type { WorkspaceFeatures } from '@/lib/data/api/settings'
 import type { Env } from '@/lib/data/types'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
@@ -132,8 +133,16 @@ export function QuickActionsButton() {
 }
 
 const itemCls =
-  'flex h-[34px] items-center gap-2.5 rounded-[7px] px-2.5 text-sm text-text-2 hover:bg-nav-hover hover:text-foreground'
+  'flex h-[31px] items-center gap-2.5 rounded-[7px] px-2.5 text-sm text-text-2 hover:bg-nav-hover hover:text-foreground'
 const activeCls = 'bg-nav-on text-foreground hover:bg-nav-on'
+
+const featureGateByRoute: Partial<Record<string, keyof WorkspaceFeatures>> = {
+  '/notebooks': 'notebooks',
+  '/data-products': 'dataProducts',
+  '/metrics': 'metrics',
+  '/query': 'query',
+  '/transform': 'transform',
+}
 
 export function Sidebar({
   env,
@@ -141,6 +150,7 @@ export function Sidebar({
   incidents,
   services,
   extensions = [],
+  workspaceFeatures,
   identity,
 }: {
   env: Env
@@ -148,10 +158,16 @@ export function Sidebar({
   incidents: Array<IncidentRecord>
   services: ObservatoryServiceList['items'] | null
   extensions?: Array<InstalledExtension>
+  workspaceFeatures?: WorkspaceFeatures
   identity: { subject: string; email: string | null; roles: Array<string> }
 }) {
   const calm = openIncidentCount === 0
   const visibleServices = environmentServices(services ?? [])
+  const visibleNavItems = navItems.filter((item) => {
+    const featureKey = featureGateByRoute[item.to]
+    if (!featureKey || !workspaceFeatures) return true
+    return workspaceFeatures[featureKey]
+  })
   const extensionNavItems = extensions
     .filter((ext) =>
       (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
@@ -181,7 +197,7 @@ export function Sidebar({
         className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:outline-ring"
       >
         <div className="flex flex-col gap-0.5 pb-4">
-          {navItems.map(({ to, label, Icon, exact }) => {
+          {visibleNavItems.map(({ to, label, Icon, exact }) => {
             return (
               <Link
                 key={to}

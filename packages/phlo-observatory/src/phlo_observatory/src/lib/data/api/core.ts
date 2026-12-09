@@ -6,6 +6,11 @@ import { runSchema } from './pipelines'
 import { getActionAvailability } from './action-availability'
 import { extensionListSchema } from './extensions'
 import {
+  adminSettingsSchema,
+  decodeWorkspaceFeatureState,
+  defaultWorkspaceFeatures,
+} from './settings'
+import {
   environmentSchema,
   optionalRead,
   overviewSchema,
@@ -69,41 +74,51 @@ export const getEnvironments = createServerFn({ method: 'GET' })
 export const getShell = createServerFn({ method: 'GET' })
   .inputValidator(environmentSchema)
   .handler(async ({ data: env }) => {
-    const [overview, serviceList, me, incidents, availability, extensions] =
-      await Promise.all([
-        optionalRead(
-          phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
-        ),
-        optionalRead(
-          phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
-        ),
-        phloApi(
-          'api/v1/me',
-          z.object({
-            subject: z.string(),
-            email: z.string().nullable(),
-            principal_type: z.string(),
-            roles: z.array(z.string()),
-            permissions: z.record(z.string(), z.array(z.string())),
-          }),
-        ),
-        optionalRead(
-          phloApi(
-            `api/v1/incidents?env=${env}&limit=100`,
-            incidentsPageSchema,
-            {
-              env,
-            },
-          ),
-        ),
-        optionalRead(getActionAvailability({ data: { env } })),
-        optionalRead(phloApi('/api/v1/extensions', extensionListSchema)),
-      ])
+    const [
+      overview,
+      serviceList,
+      me,
+      incidents,
+      availability,
+      extensions,
+      adminSettings,
+    ] = await Promise.all([
+      optionalRead(
+        phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
+      ),
+      optionalRead(
+        phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
+      ),
+      phloApi(
+        'api/v1/me',
+        z.object({
+          subject: z.string(),
+          email: z.string().nullable(),
+          principal_type: z.string(),
+          roles: z.array(z.string()),
+          permissions: z.record(z.string(), z.array(z.string())),
+        }),
+      ),
+      optionalRead(
+        phloApi(`api/v1/incidents?env=${env}&limit=100`, incidentsPageSchema, {
+          env,
+        }),
+      ),
+      optionalRead(getActionAvailability({ data: { env } })),
+      optionalRead(phloApi('/api/v1/extensions', extensionListSchema)),
+      optionalRead(phloApi('api/v1/admin/settings', adminSettingsSchema)),
+    ])
+    const featureState =
+      adminSettings.state === 'available'
+        ? decodeWorkspaceFeatureState(adminSettings.data.values)
+        : { features: defaultWorkspaceFeatures, disabledExtensions: [] }
     return {
       env,
       availability:
         availability.state === 'available' ? availability.data : null,
       extensions: extensions.state === 'available' ? extensions.data.items : [],
+      workspaceFeatures: featureState.features,
+      disabledExtensions: featureState.disabledExtensions,
       overview: overview.state === 'available' ? overview.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,

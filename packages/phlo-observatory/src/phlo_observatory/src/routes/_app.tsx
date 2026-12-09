@@ -60,7 +60,12 @@ function AppLayout() {
     panelErrors,
     availability,
     extensions,
+    workspaceFeatures,
+    disabledExtensions,
   } = Route.useLoaderData()
+  const enabledExtensions = extensions.filter(
+    (ext) => !disabledExtensions.includes(ext.name),
+  )
   const actor = JSON.stringify([me.principal_type, me.subject])
   React.useEffect(() => {
     clearQueryWorkspacesForOtherActors(actor)
@@ -86,7 +91,7 @@ function AppLayout() {
       env={env}
       initial={availability}
     >
-      <CommandPaletteProvider env={env}>
+      <CommandPaletteProvider env={env} extensions={enabledExtensions}>
         <div className="flex h-dvh overflow-hidden bg-background">
           <a
             href="#main-content"
@@ -100,7 +105,8 @@ function AppLayout() {
               openIncidentCount={openIncidentCount}
               incidents={incidents ?? []}
               services={services}
-              extensions={extensions}
+              extensions={enabledExtensions}
+              workspaceFeatures={workspaceFeatures}
               identity={me}
             />
           </div>

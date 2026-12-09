@@ -1,9 +1,23 @@
-/** Defines the form for viewing and updating Observatory settings. */
+/** Defines the tabbed Settings workspace for features, extensions, policies, and health. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { Loader2Icon } from 'lucide-react'
+import {
+  ActivityIcon,
+  BoxIcon,
+  CheckCircle2Icon,
+  DatabaseIcon,
+  Loader2Icon,
+  NotebookIcon,
+  PuzzleIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  SquareTerminalIcon,
+  BarChart3Icon,
+} from 'lucide-react'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { Settings } from '@/lib/data/api/settings'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
+import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import {
   PhloApiError,
   environmentServices,
@@ -23,7 +37,6 @@ import { Dot, LayerSwatch, Mono } from '@/components/phlo/status'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Button } from '@/components/ui/button'
 import { CardDescription, CardTitle } from '@/components/ui/card'
-import { CheckLine } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -60,6 +73,8 @@ export const Route = createFileRoute('/_app/settings/')({
   component: SettingsPage,
 })
 
+type SettingsTab = 'features' | 'policies' | 'health'
+
 const connectionNames: Record<string, string> = {
   nessie: 'Nessie catalog',
   dagster: 'Dagster',
@@ -68,6 +83,51 @@ const connectionNames: Record<string, string> = {
   trino: 'Trino',
   'phlo-api': 'Phlo API',
 }
+
+const featureDefinitions: Array<{
+  key: keyof WorkspaceFeatures
+  title: string
+  description: string
+  hint?: string
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
+}> = [
+  {
+    key: 'notebooks',
+    title: 'Notebooks',
+    description:
+      'Interactive SQL and Python notebook workspace backed by lakehouse tables.',
+    hint: 'Kernel execution requires PHLO_NOTEBOOK_KERNELS=1 on the stack.',
+    Icon: NotebookIcon,
+  },
+  {
+    key: 'query',
+    title: 'Query workbench',
+    description:
+      'Ad-hoc Trino SQL editor, schema browser, EXPLAIN plans, and saved queries.',
+    Icon: SquareTerminalIcon,
+  },
+  {
+    key: 'transform',
+    title: 'Transform workspace',
+    description:
+      'Draft, compile, preview, and execute SQL transformation models.',
+    Icon: SparklesIcon,
+  },
+  {
+    key: 'dataProducts',
+    title: 'Data products',
+    description:
+      'Curated collections of governed datasets with owners and consumers.',
+    Icon: BoxIcon,
+  },
+  {
+    key: 'metrics',
+    title: 'Metrics',
+    description:
+      'Semantic business metric definitions layered over observed lakehouse assets.',
+    Icon: BarChart3Icon,
+  },
+]
 
 function saveStatus(
   pending: boolean,
@@ -79,15 +139,132 @@ function saveStatus(
   if (pending) return 'Saving…'
   if (dirty) return 'Unsaved changes'
   if (saved) return 'Saved'
-  return loaded
-    ? `Saved configuration · version ${version}`
-    : 'Configuration unavailable'
+  return loaded ? `Version ${version}` : 'Unavailable'
+}
+
+function ToggleSwitch({
+  checked,
+  onCheckedChange,
+  disabled,
+  label,
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  disabled?: boolean
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onCheckedChange(!checked)}
+      className={cn(
+        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        checked
+          ? 'border-foreground bg-foreground'
+          : 'border-border-strong bg-soft',
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'pointer-events-none block size-4 rounded-full shadow-xs transition-transform',
+          checked
+            ? 'translate-x-[22px] bg-background'
+            : 'translate-x-[3px] bg-muted-foreground/70',
+        )}
+      />
+    </button>
+  )
+}
+
+function ToggleRow({
+  title,
+  description,
+  checked,
+  onCheckedChange,
+  disabled,
+  badge,
+  icon,
+}: {
+  title: React.ReactNode
+  description?: React.ReactNode
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  disabled?: boolean
+  badge?: React.ReactNode
+  icon?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-t border-line-soft py-3 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 items-start gap-3">
+        {icon ? (
+          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-soft text-text-2">
+            {icon}
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-foreground">{title}</span>
+            {badge}
+          </div>
+          {description ? (
+            <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="pt-0.5">
+        <ToggleSwitch
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          disabled={disabled}
+          label={typeof title === 'string' ? title : 'Toggle setting'}
+        />
+      </div>
+    </div>
+  )
+}
+
+function StatusPill({
+  tone,
+  children,
+}: {
+  tone: 'ok' | 'neutral' | 'warn' | 'bad'
+  children: React.ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium',
+        tone === 'ok' && 'border-ok/30 bg-ok/10 text-ok-text',
+        tone === 'warn' && 'border-warn/40 bg-warn-soft text-warn-text',
+        tone === 'bad' && 'border-bad/40 bg-bad/10 text-bad-text',
+        tone === 'neutral' && 'border-border bg-soft text-muted-foreground',
+      )}
+    >
+      <Dot tone={tone} />
+      {children}
+    </span>
+  )
 }
 
 function SettingsPage() {
-  const { env, services, environmentBinding, configuration, readiness } =
-    Route.useLoaderData()
+  const router = useRouter()
+  const {
+    env,
+    services,
+    environmentBinding,
+    configuration,
+    readiness,
+    extensions,
+  } = Route.useLoaderData()
   const loaded = configuration.value
+  const [tab, setTab] = React.useState<SettingsTab>('features')
   const [s, setS] = React.useState<Settings>(loaded?.settings ?? emptySettings)
   const [savedS, setSavedS] = React.useState<Settings>(
     loaded?.settings ?? emptySettings,
@@ -97,8 +274,24 @@ function SettingsPage() {
   const [error, setError] = React.useState<string | null>(configuration.error)
   const [saved, setSaved] = React.useState(false)
   const dirty = JSON.stringify(s) !== JSON.stringify(savedS)
-  const set = <TKey extends keyof Settings>(key: TKey, value: Settings[TKey]) =>
+  const set = <TKey extends keyof Settings>(
+    key: TKey,
+    value: Settings[TKey],
+  ) => {
+    setSaved(false)
     setS((previous) => ({ ...previous, [key]: value }))
+  }
+
+  const toggleFeature = (key: keyof WorkspaceFeatures, enabled: boolean) => {
+    set('features', { ...s.features, [key]: enabled })
+  }
+
+  const toggleExtension = (name: string, enabled: boolean) => {
+    const next = enabled
+      ? s.disabledExtensions.filter((item) => item !== name)
+      : Array.from(new Set([...s.disabledExtensions, name]))
+    set('disabledExtensions', next)
+  }
 
   React.useEffect(() => {
     if (!loaded || loaded.version <= version) return
@@ -134,6 +327,7 @@ function SettingsPage() {
       setSavedS(result.settings)
       setVersion(result.version)
       setSaved(true)
+      await router.invalidate()
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : 'Settings could not be saved.',
@@ -142,6 +336,48 @@ function SettingsPage() {
       setPending(false)
     }
   }
+
+  const uiExtensions = extensions.filter((ext) =>
+    (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
+  )
+  const backendExtensions = extensions.filter(
+    (ext) =>
+      !(ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
+  )
+  const enabledFeatureCount = Object.values(s.features).filter(Boolean).length
+  const enabledExtensionCount = uiExtensions.filter(
+    (ext) => !s.disabledExtensions.includes(ext.name),
+  ).length
+  const healthyServices = environmentServices(services ?? []).filter(
+    (svc) => serviceHealthTone(svc) === 'ok',
+  ).length
+  const totalServices = environmentServices(services ?? []).length
+
+  const tabs: Array<{
+    id: SettingsTab
+    label: string
+    meta: string
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
+  }> = [
+    {
+      id: 'features',
+      label: 'Features & extensions',
+      meta: `${enabledFeatureCount + enabledExtensionCount} active`,
+      Icon: PuzzleIcon,
+    },
+    {
+      id: 'policies',
+      label: 'Governance & alerts',
+      meta: 'SLAs · maintenance · audit',
+      Icon: ShieldCheckIcon,
+    },
+    {
+      id: 'health',
+      label: 'Connections & health',
+      meta: totalServices ? `${healthyServices}/${totalServices} healthy` : env,
+      Icon: ActivityIcon,
+    },
+  ]
 
   return (
     <SettingsFrame
@@ -156,9 +392,19 @@ function SettingsPage() {
           actions={
             <>
               <span
-                className="hidden text-[13px] text-muted-foreground sm:inline"
+                className={cn(
+                  'hidden items-center gap-1.5 text-[13px] sm:inline-flex',
+                  dirty
+                    ? 'font-medium text-warn-text'
+                    : saved
+                      ? 'text-ok-text'
+                      : 'text-muted-foreground',
+                )}
                 aria-live="polite"
               >
+                {saved && !dirty ? (
+                  <CheckCircle2Icon className="size-3.5" />
+                ) : null}
                 {saveStatus(pending, dirty, saved, loaded?.settings, version)}
               </span>
               <Button
@@ -185,176 +431,385 @@ function SettingsPage() {
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-6 lg:py-5">
-        {error ? (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line bg-card/60 px-4 py-2.5 lg:px-6">
           <div
-            role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+            role="tablist"
+            aria-label="Lakehouse settings categories"
+            className="flex flex-wrap gap-1.5"
           >
-            {error}
-          </div>
-        ) : null}
-        <EnvironmentBindingCard env={env} binding={environmentBinding} />
-        <FeatureReadinessCard readiness={readiness} />
-        <ServiceHealthCard services={services} />
-
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <SettingsCard
-            title="Freshness targets"
-            description="Layer defaults apply when an asset has no declared SLA or incident-policy override. Missing observations remain unknown."
-          >
-            {(['bronze', 'silver', 'gold'] as const).map((l) => (
-              <NumberRow
-                key={l}
-                label={
-                  <span className="flex items-center gap-2.5">
-                    <LayerSwatch layer={l} size="lg" />
-                    {l[0].toUpperCase() + l.slice(1)}
+            {tabs.map(({ id, label, meta, Icon }) => {
+              const active = tab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors',
+                    active
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-border bg-card text-text-2 hover:bg-soft hover:text-foreground',
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
+                  <span className="font-medium">{label}</span>
+                  <span
+                    className={cn(
+                      'hidden text-[11.5px] 2xl:inline',
+                      active ? 'opacity-80' : 'text-muted-foreground',
+                    )}
+                  >
+                    {meta}
                   </span>
-                }
-                labelWidth="w-[100px]"
-                value={s.sla[l]}
-                onChange={(v) => set('sla', { ...s.sla, [l]: v })}
-                unit="min"
-              />
-            ))}
-            <Split>
-              <CheckLine
-                checked={s.openIncidentOnBreach}
-                onCheckedChange={(v) => set('openIncidentOnBreach', v)}
-              >
-                Open an incident when a table breaches its SLA
-              </CheckLine>
-              <CheckLine
-                checked={s.holdDownstream}
-                onCheckedChange={(v) => set('holdDownstream', v)}
-              >
-                Hold downstream jobs while an upstream table is stale
-              </CheckLine>
-            </Split>
-          </SettingsCard>
+                </button>
+              )
+            })}
+          </div>
+          {dirty ? (
+            <span className="text-xs font-medium text-warn-text">
+              Changes apply workspace-wide after saving
+            </span>
+          ) : null}
+        </div>
 
-          <SettingsCard
-            title="Alerts"
-            description="Uses configured alert providers. Digests run through the Dagster sensor in UTC; owner and consumer delivery require operator-configured recipients."
-          >
-            <TextRow
-              label="Chat channel"
-              labelWidth="w-[110px]"
-              value={s.chat}
-              onChange={(v) => set('chat', v)}
-            />
-            <TextRow
-              label="Email digest"
-              labelWidth="w-[110px]"
-              value={s.digest}
-              onChange={(v) => set('digest', v)}
-            />
-            <Split>
-              <CheckLine
-                checked={s.notifyOwners}
-                onCheckedChange={(v) => set('notifyOwners', v)}
-              >
-                Notify asset owners directly
-              </CheckLine>
-              <CheckLine
-                checked={s.notifyConsumers}
-                onCheckedChange={(v) => set('notifyConsumers', v)}
-              >
-                Tell downstream consumers when their data is stale
-              </CheckLine>
-            </Split>
-          </SettingsCard>
-
-          <SettingsCard
-            title="Table maintenance"
-            description="The bound Dagster policy sensor evaluates nightly at 02:00 UTC. File size is the small-file threshold. Retention and orphan cleanup produce protected plans; execution requires operator approval."
-          >
-            <NumberRow
-              label="Target file size"
-              labelWidth="w-[150px]"
-              value={s.fileSize}
-              onChange={(v) => set('fileSize', v)}
-              unit="MB"
-            />
-            <NumberRow
-              label="Expire snapshots after"
-              labelWidth="w-[150px]"
-              value={s.expireDays}
-              onChange={(v) => set('expireDays', v)}
-              unit="days"
-            />
-            <TextRow
-              label="Orphan file cleanup"
-              labelWidth="w-[150px]"
-              value={s.orphan}
-              onChange={(v) => set('orphan', v)}
-            />
-            <Split>
-              <CheckLine
-                checked={s.keepTagged}
-                onCheckedChange={(v) => set('keepTagged', v)}
-              >
-                Keep snapshots that a release tag points to
-              </CheckLine>
-              <p className="m-0 text-xs text-muted-foreground">
-                The table provider always protects referenced snapshots, even
-                when this preference is off.
-              </p>
-              <CheckLine
-                checked={s.compactNightly}
-                onCheckedChange={(v) => set('compactNightly', v)}
-              >
-                Compact nightly when a table has 200+ small files
-              </CheckLine>
-            </Split>
-          </SettingsCard>
-
-          <SettingsCard
-            title="Audit & data integrity"
-            description={
-              <>
-                Saved preferences only; branch protection and audit enforcement
-                are configured by their owning services.
-              </>
-            }
-          >
-            <CheckLine
-              checked={s.protectMain}
-              onCheckedChange={(v) => set('protectMain', v)}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-6 lg:py-5">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
             >
-              Protect <Mono>main</Mono> from direct writes
-            </CheckLine>
-            <CheckLine
-              checked={s.requireReason}
-              onCheckedChange={(v) => set('requireReason', v)}
-            >
-              Require a reason on every merge into <Mono>main</Mono>
-            </CheckLine>
-            <CheckLine
-              checked={s.signTags}
-              onCheckedChange={(v) => set('signTags', v)}
-            >
-              Require an e-signature to create a release tag
-            </CheckLine>
-            <CheckLine
-              checked={s.secondReviewer}
-              onCheckedChange={(v) => set('secondReviewer', v)}
-            >
-              Require a second reviewer for gold-layer merges
-            </CheckLine>
-            <div className="border-t border-line-soft pt-3">
-              <TextRow
-                label="Keep audit log for"
-                labelWidth="w-[150px]"
-                value={s.retention}
-                onChange={(v) => set('retention', v)}
-                unit="years"
-                narrow
-                mono
-              />
+              {error}
             </div>
-          </SettingsCard>
+          ) : null}
+
+          {tab === 'features' ? (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <SettingsCard
+                title="Workspace features"
+                description="Turn optional Observatory surfaces on or off for this workspace. Disabled features are hidden from navigation until re-enabled."
+              >
+                <div className="flex flex-col">
+                  {featureDefinitions.map(
+                    ({ key, title, description, hint, Icon }) => {
+                      const enabled = s.features[key]
+                      return (
+                        <ToggleRow
+                          key={key}
+                          icon={<Icon className="size-4" strokeWidth={1.7} />}
+                          title={title}
+                          badge={
+                            <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                              {enabled ? 'Enabled' : 'Hidden'}
+                            </StatusPill>
+                          }
+                          description={
+                            <>
+                              {description}
+                              {hint ? (
+                                <span className="mt-1 block text-xs text-text-3">
+                                  {hint}
+                                </span>
+                              ) : null}
+                            </>
+                          }
+                          checked={enabled}
+                          disabled={!loaded}
+                          onCheckedChange={(v) => toggleFeature(key, v)}
+                        />
+                      )
+                    },
+                  )}
+                </div>
+              </SettingsCard>
+
+              <div className="flex flex-col gap-4">
+                <SettingsCard
+                  title="Installed extensions"
+                  description="Packaged UI plugins discovered from phlo-api. Toggle an extension off to remove it from the sidebar and Quick Actions."
+                >
+                  {uiExtensions.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                      No packaged UI extensions are installed in this stack.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col">
+                      {uiExtensions.map((ext: InstalledExtension) => {
+                        const enabled = !s.disabledExtensions.includes(ext.name)
+                        const navTitle =
+                          ext.manifest.ui?.nav?.[0]?.title ?? ext.name
+                        const routePath =
+                          ext.manifest.ui?.routes?.[0]?.path ??
+                          `/extensions/${ext.name}`
+                        return (
+                          <ToggleRow
+                            key={ext.name}
+                            icon={
+                              <PuzzleIcon
+                                className="size-4"
+                                strokeWidth={1.7}
+                              />
+                            }
+                            title={navTitle}
+                            badge={
+                              <>
+                                <Mono className="rounded border border-border bg-soft px-1.5 py-px text-[11px] text-muted-foreground">
+                                  v{ext.manifest.version}
+                                </Mono>
+                                <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                                  {enabled ? 'Active' : 'Disabled'}
+                                </StatusPill>
+                              </>
+                            }
+                            description={
+                              <>
+                                Extension <Mono>{ext.name}</Mono> mounted at{' '}
+                                <Mono>{routePath}</Mono>.
+                              </>
+                            }
+                            checked={enabled}
+                            disabled={!loaded}
+                            onCheckedChange={(v) =>
+                              toggleExtension(ext.name, v)
+                            }
+                          />
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {backendExtensions.length > 0 ? (
+                    <details className="border-t border-line-soft pt-3 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer hover:text-foreground">
+                        {backendExtensions.length} service extensions without UI
+                        modules
+                      </summary>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {backendExtensions.map((ext) => (
+                          <span
+                            key={ext.name}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-[11.5px]"
+                          >
+                            {ext.name}
+                            <span className="text-text-3">
+                              v{ext.manifest.version}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </details>
+                  ) : null}
+                </SettingsCard>
+
+                <SettingsCard
+                  title="Environment summary"
+                  description="Quick snapshot of the active environment binding and health."
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
+                      <div className="text-xs text-muted-foreground">
+                        Nessie branch
+                      </div>
+                      <div className="mt-0.5 font-mono text-sm font-medium text-foreground">
+                        {environmentBinding.nessieRef ?? '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
+                      <div className="text-xs text-muted-foreground">
+                        Services healthy
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+                        <Dot
+                          tone={
+                            totalServices > 0 &&
+                            healthyServices === totalServices
+                              ? 'ok'
+                              : 'warn'
+                          }
+                        />
+                        {totalServices
+                          ? `${healthyServices} of ${totalServices}`
+                          : 'Unavailable'}
+                      </div>
+                    </div>
+                  </div>
+                </SettingsCard>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'policies' ? (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <SettingsCard
+                title="Freshness targets"
+                description="Layer defaults apply when an asset has no declared SLA or incident-policy override. Missing observations remain unknown."
+              >
+                {(['bronze', 'silver', 'gold'] as const).map((l) => (
+                  <NumberRow
+                    key={l}
+                    label={
+                      <span className="flex items-center gap-2.5">
+                        <LayerSwatch layer={l} size="lg" />
+                        {l[0].toUpperCase() + l.slice(1)}
+                      </span>
+                    }
+                    labelWidth="w-[100px]"
+                    value={s.sla[l]}
+                    onChange={(v) => set('sla', { ...s.sla, [l]: v })}
+                    unit="min"
+                    placeholder="e.g. 60"
+                  />
+                ))}
+                <Split>
+                  <ToggleRow
+                    title="Open incident on SLA breach"
+                    description="Automatically create an incident when a table exceeds its freshness target."
+                    checked={s.openIncidentOnBreach}
+                    onCheckedChange={(v) => set('openIncidentOnBreach', v)}
+                  />
+                  <ToggleRow
+                    title="Hold downstream jobs"
+                    description="Pause downstream runs while an upstream dependency is stale."
+                    checked={s.holdDownstream}
+                    onCheckedChange={(v) => set('holdDownstream', v)}
+                  />
+                </Split>
+              </SettingsCard>
+
+              <SettingsCard
+                title="Alerts"
+                description="Uses configured alert providers. Digests run through the Dagster sensor in UTC; owner and consumer delivery require configured recipients."
+              >
+                <TextRow
+                  label="Chat channel"
+                  labelWidth="w-[110px]"
+                  value={s.chat}
+                  onChange={(v) => set('chat', v)}
+                  placeholder="#data-platform"
+                />
+                <TextRow
+                  label="Email digest"
+                  labelWidth="w-[110px]"
+                  value={s.digest}
+                  onChange={(v) => set('digest', v)}
+                  placeholder="Daily at 08:00"
+                />
+                <Split>
+                  <ToggleRow
+                    title="Notify asset owners"
+                    description="Send direct alerts to declared owners on failures or breaches."
+                    checked={s.notifyOwners}
+                    onCheckedChange={(v) => set('notifyOwners', v)}
+                  />
+                  <ToggleRow
+                    title="Notify downstream consumers"
+                    description="Alert consumers when upstream tables they depend on become stale."
+                    checked={s.notifyConsumers}
+                    onCheckedChange={(v) => set('notifyConsumers', v)}
+                  />
+                </Split>
+              </SettingsCard>
+
+              <SettingsCard
+                title="Table maintenance"
+                description="Evaluated nightly at 02:00 UTC by the bound Dagster policy sensor. Retention and orphan cleanup produce protected plans."
+              >
+                <NumberRow
+                  label="Target file size"
+                  labelWidth="w-[150px]"
+                  value={s.fileSize}
+                  onChange={(v) => set('fileSize', v)}
+                  unit="MB"
+                  placeholder="256"
+                />
+                <NumberRow
+                  label="Expire snapshots after"
+                  labelWidth="w-[150px]"
+                  value={s.expireDays}
+                  onChange={(v) => set('expireDays', v)}
+                  unit="days"
+                  placeholder="30"
+                />
+                <TextRow
+                  label="Orphan file cleanup"
+                  labelWidth="w-[150px]"
+                  value={s.orphan}
+                  onChange={(v) => set('orphan', v)}
+                  placeholder="Sundays 03:00"
+                />
+                <Split>
+                  <ToggleRow
+                    title="Keep tagged snapshots"
+                    description="Retain snapshots referenced by release tags (always protected by the table provider)."
+                    checked={s.keepTagged}
+                    onCheckedChange={(v) => set('keepTagged', v)}
+                  />
+                  <ToggleRow
+                    title="Compact nightly"
+                    description="Trigger compaction when a table accumulates 200+ small files."
+                    checked={s.compactNightly}
+                    onCheckedChange={(v) => set('compactNightly', v)}
+                  />
+                </Split>
+              </SettingsCard>
+
+              <SettingsCard
+                title="Audit & data integrity"
+                description="Saved preferences only; branch protection and audit enforcement are configured by their owning services."
+              >
+                <ToggleRow
+                  title={
+                    <>
+                      Protect <Mono>main</Mono> from direct writes
+                    </>
+                  }
+                  checked={s.protectMain}
+                  onCheckedChange={(v) => set('protectMain', v)}
+                />
+                <ToggleRow
+                  title={
+                    <>
+                      Require merge reason on <Mono>main</Mono>
+                    </>
+                  }
+                  checked={s.requireReason}
+                  onCheckedChange={(v) => set('requireReason', v)}
+                />
+                <ToggleRow
+                  title="Require e-signature for release tags"
+                  checked={s.signTags}
+                  onCheckedChange={(v) => set('signTags', v)}
+                />
+                <ToggleRow
+                  title="Require second reviewer for gold merges"
+                  checked={s.secondReviewer}
+                  onCheckedChange={(v) => set('secondReviewer', v)}
+                />
+                <div className="border-t border-line-soft pt-3">
+                  <TextRow
+                    label="Keep audit log for"
+                    labelWidth="w-[150px]"
+                    value={s.retention}
+                    onChange={(v) => set('retention', v)}
+                    unit="years"
+                    placeholder="7"
+                    narrow
+                    mono
+                  />
+                </div>
+              </SettingsCard>
+            </div>
+          ) : null}
+
+          {tab === 'health' ? (
+            <div className="flex flex-col gap-4">
+              <EnvironmentBindingCard env={env} binding={environmentBinding} />
+              <ServiceHealthCard services={services} />
+              <FeatureReadinessCard readiness={readiness} />
+            </div>
+          ) : null}
         </div>
       </div>
     </SettingsFrame>
@@ -408,43 +863,66 @@ function FeatureReadinessCard({
   return (
     <SettingsCard
       title="Feature readiness"
-      description="Read-only dependency observations. This is not production deployment attestation or proof that mutations are authorised."
+      description="Read-only dependency observations across orchestration, incidents, query preview, and storage."
     >
       {readiness.state === 'unavailable' ? (
         <PanelUnavailable title="Feature readiness" message={readiness.error} />
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">
-            Observed {readiness.data.observed_at} · Reference:{' '}
-            {readiness.data.correlation_id}
+          <p className="m-0 text-xs text-muted-foreground">
+            Observed <Mono>{readiness.data.observed_at}</Mono> · Reference:{' '}
+            <Mono>{readiness.data.correlation_id}</Mono>
           </p>
-          {Object.entries(readiness.data.capabilities).map(([name, checks]) => (
-            <div key={name} className="border-t border-border py-3">
-              {name === 'query_preview' ? (
-                <QueryPreviewStatus checks={checks} />
-              ) : (
-                <>
-                  <h3 className="text-sm font-medium">
-                    {name.replaceAll('_', ' ')}
-                  </h3>
-                  {checks.map((check, index) =>
-                    check.state === 'ready' ? (
-                      <p key={index} className="text-xs">
-                        {check.message} Reason: {check.reason_code}.
-                      </p>
-                    ) : (
-                      <PanelUnavailable
-                        key={index}
-                        title={name.replaceAll('_', ' ')}
-                        status={check.state}
-                        message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-                      />
-                    ),
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {Object.entries(readiness.data.capabilities).map(
+              ([name, checks]) => (
+                <div
+                  key={name}
+                  className="rounded-lg border border-line-soft bg-soft/40 p-3"
+                >
+                  {name === 'query_preview' ? (
+                    <QueryPreviewStatus checks={checks} />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="m-0 text-sm font-medium capitalize">
+                          {name.replaceAll('_', ' ')}
+                        </h3>
+                        <StatusPill
+                          tone={
+                            checks.every((c) => c.state === 'ready')
+                              ? 'ok'
+                              : 'warn'
+                          }
+                        >
+                          {checks.every((c) => c.state === 'ready')
+                            ? 'Ready'
+                            : 'Attention'}
+                        </StatusPill>
+                      </div>
+                      {checks.map((check, index) =>
+                        check.state === 'ready' ? (
+                          <p
+                            key={index}
+                            className="m-0 text-xs text-muted-foreground"
+                          >
+                            {check.message}
+                          </p>
+                        ) : (
+                          <PanelUnavailable
+                            key={index}
+                            title={name.replaceAll('_', ' ')}
+                            status={check.state}
+                            message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
+                          />
+                        ),
+                      )}
+                    </div>
                   )}
-                </>
-              )}
-            </div>
-          ))}
+                </div>
+              ),
+            )}
+          </div>
         </>
       )}
     </SettingsCard>
@@ -464,40 +942,32 @@ function EnvironmentBindingCard({
       description="The job definitions and table reference used in this environment."
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <dl className="m-0 flex min-w-0 flex-col gap-1">
-          <dt className="text-sm text-muted-foreground">Jobs</dt>
-          <dd className="m-0 break-all font-mono text-sm">
+        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
+          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <SlidersHorizontalIcon className="size-3.5" /> Dagster code location
+          </dt>
+          <dd className="m-0 break-all font-mono text-sm font-medium">
             {binding.dagsterLocation ?? 'Not reported by the API'}
           </dd>
-          <dd className="m-0 text-sm text-muted-foreground">
-            Dagster code location
-          </dd>
         </dl>
-        <dl className="m-0 flex min-w-0 flex-col gap-1">
-          <dt className="text-sm text-muted-foreground">Tables</dt>
-          <dd className="m-0 break-all font-mono text-sm">
+        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
+          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <DatabaseIcon className="size-3.5" /> Nessie reference
+          </dt>
+          <dd className="m-0 break-all font-mono text-sm font-medium">
             {binding.nessieRef ?? 'Not reported by the API'}
-          </dd>
-          <dd className="m-0 text-sm text-muted-foreground">
-            Nessie reference
           </dd>
         </dl>
       </div>
-      <p className="m-0 text-sm text-muted-foreground">
-        These connections are read-only here. Save changes applies to the
-        preferences below, not to these connections.
-      </p>
       <details className="border-t border-line-soft pt-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
           Deployment details
         </summary>
         <p className="mt-2 mb-0 text-muted-foreground">
           Environments and their default selection come from{' '}
-          <code>environments</code> and
-          <code> default_environment</code> in the project's{' '}
-          <code>phlo.yaml</code>. This page cannot create environments or
-          provision services.
-          <code> PHLO_ENVIRONMENT</code> only labels a Phlo runtime.
+          <code>environments</code> and <code>default_environment</code> in the
+          project&apos;s <code>phlo.yaml</code>. This page cannot create
+          environments or provision containers.
         </p>
       </details>
     </SettingsCard>
@@ -540,7 +1010,7 @@ function SettingsCard({
 
 function Split({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2.5 border-t border-line-soft pt-3">
+    <div className="flex flex-col gap-1 border-t border-line-soft pt-3">
       {children}
     </div>
   )
@@ -552,6 +1022,7 @@ function NumberRow(props: {
   value: string
   onChange: (v: string) => void
   unit: string
+  placeholder?: string
 }) {
   return <TextRow {...props} narrow mono inputMode="numeric" />
 }
@@ -562,6 +1033,7 @@ function TextRow({
   value,
   onChange,
   unit,
+  placeholder,
   narrow,
   mono,
   inputMode,
@@ -571,6 +1043,7 @@ function TextRow({
   value: string
   onChange: (v: string) => void
   unit?: string
+  placeholder?: string
   narrow?: boolean
   mono?: boolean
   inputMode?: 'numeric'
@@ -584,6 +1057,7 @@ function TextRow({
       </FieldLabel>
       <Input
         value={value}
+        placeholder={placeholder}
         inputMode={inputMode}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
@@ -618,7 +1092,7 @@ function ConnectionRow({
       : 'Environment health check'
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-line-soft py-2.5 md:h-11 md:grid-cols-[150px_minmax(0,1fr)_190px_64px] md:py-0">
-      <span className="text-sm">{name}</span>
+      <span className="text-sm font-medium">{name}</span>
       <span
         className="col-start-1 row-start-2 truncate text-[13px] text-muted-foreground md:col-start-auto md:row-start-auto"
         title={source}
