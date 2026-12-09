@@ -35,7 +35,7 @@ def test_receiver_records_posted_alerts(integrations):
             data=json.dumps({"kind": "check_failed", "run_id": "r1"}).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=5) as response:
             assert response.status == 204
         event = receiver.wait_for(lambda item: item.get("run_id") == "r1", 5, "check_failed")
     assert event == {"kind": "check_failed", "run_id": "r1"}

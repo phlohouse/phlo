@@ -65,7 +65,7 @@ def _http_json(
         method=method,
         headers={"X-Vault-Token": token, "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+    with urllib.request.urlopen(request, timeout=10) as response:
         body = response.read()
     return json.loads(body) if body else {}
 
@@ -168,7 +168,7 @@ class AlertReceiver:
         lock = threading.Lock()
 
         class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:  # noqa: N802 (http.server API)
+            def do_POST(self) -> None:
                 length = int(self.headers.get("Content-Length") or 0)
                 try:
                     event = json.loads(self.rfile.read(length) or b"{}")
@@ -179,7 +179,7 @@ class AlertReceiver:
                 self.send_response(204)
                 self.end_headers()
 
-            def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            def log_message(self, format: str, *args: object) -> None:
                 return
 
         self._received = received
@@ -433,6 +433,8 @@ def alert_delivery(config: golden.RunConfig) -> dict[str, object]:
     dagster_services = [
         service for service in running_services(config) if service.startswith("dagster")
     ]
+    if not dagster_services:
+        raise golden.CandidateError("no Dagster service is running to load the alerts sensor")
     recreate(config, dagster_services)
 
     test_event = send_test_alert(config, receiver)
@@ -440,17 +442,20 @@ def alert_delivery(config: golden.RunConfig) -> dict[str, object]:
     wait_for_alerts_sensor(config)
     directive = config.project_dir / ".phlo" / "quality_gate.json"
     directive.write_text('{"reject_next_run": true}\n', encoding="utf-8")
+    # The check reads the directive when the run executes, after the launch
+    # returns: keep it until the alert for that run has arrived.
     try:
         wap_run = golden.materialize_wap(config)
+        failed = receiver.wait_for(
+            lambda event: (
+                event.get("kind") == "check_failed"
+                and event.get("run_id") == wap_run.dagster_run_id
+            ),
+            ALERT_TIMEOUT_SECONDS,
+            "check_failed",
+        )
     finally:
         directive.unlink(missing_ok=True)
-    failed = receiver.wait_for(
-        lambda event: (
-            event.get("kind") == "check_failed" and event.get("run_id") == wap_run.dagster_run_id
-        ),
-        ALERT_TIMEOUT_SECONDS,
-        "check_failed",
-    )
     return {
         "setting": f"alerts: {{to: ${{{ALERTS_SECRET}}}, events: [{', '.join(ALERT_EVENTS)}]}}",
         "destination": "webhook",
