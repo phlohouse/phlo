@@ -162,3 +162,18 @@ def test_cli_export_yaml_and_status(monkeypatch) -> None:
     res_yaml = runner.invoke(catalog_group, ["export-yaml"])
     assert res_yaml.exit_code == 0
     assert "version: 1" in res_yaml.output
+
+
+def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
+    from phlo_catalog_plugin.observatory_plugin import CatalogObservatoryExtension
+
+    ext = CatalogObservatoryExtension()
+    assert ext.metadata.name == "catalog"
+    manifest = ext.manifest
+    assert manifest.ui.nav[0].title == "Catalogue"
+    assert manifest.ui.nav[0].to == "/extensions/catalog"
+    assert manifest.ui.routes[0].module == "/catalog.js"
+    assert manifest.ui.routes[0].export == "CatalogExtensionPage"
+    asset = ext.asset_root.joinpath("catalog.js")
+    assert asset.is_file()
+    assert "CatalogExtensionPage" in asset.read_text(encoding="utf-8")

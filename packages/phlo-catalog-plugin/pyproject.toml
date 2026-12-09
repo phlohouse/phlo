@@ -26,6 +26,9 @@ catalog = "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin"
 [project.entry-points."phlo.plugins.hooks"]
 catalog = "phlo_catalog_plugin.hooks_plugin:CatalogHookPlugin"
 
+[project.entry-points."phlo.plugins.observatory"]
+catalog = "phlo_catalog_plugin.observatory_plugin:CatalogObservatoryExtension"
+
 [project.entry-points."phlo.plugins.services"]
 catalog = "phlo_catalog_plugin.plugin:PhloCatalogServicePlugin"
 
@@ -56,6 +59,7 @@ include-package-data = true
 phlo_catalog_plugin = [
     "service.yaml",
     "sql/*.sql",
+    "observatory_assets/*",
 ]
 
 [tool.setuptools.package-dir]
