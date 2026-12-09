@@ -52,11 +52,13 @@ REQUIRED_DEMONSTRATIONS: tuple[tuple[str, str], ...] = (
     ("wap_rejection", "WAP quality rejection"),
     ("run_report", "Run report and scoped denial"),
     ("api_access_matrix", "API access matrix (401, 403 with audit, 503)"),
+    ("alert_delivery", "Alert delivery from one alerts: setting"),
     ("plan_first_maintenance", "Plan-first table maintenance"),
     ("backup_creation", "Whole-lakehouse backup creation"),
     ("backup_verification", "Independent backup verification"),
     ("restore_in_place", "Wipe and in-place restore"),
     ("row_query_final", "Final row query"),
+    ("openbao_secret_provider", "Stack secrets from OpenBao (phlo secrets use openbao)"),
     ("support_boundary_consistency", "Support-boundary consistency"),
 )
 

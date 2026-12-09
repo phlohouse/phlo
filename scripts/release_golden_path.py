@@ -1361,6 +1361,10 @@ def cleanup(
             )
         except Exception as exc:
             errors.append(exc)
+    # Only after the stack is down: Compose read its secrets from this server.
+    from release_integrations_acceptance import cleanup as cleanup_integrations
+
+    cleanup_integrations(config)
     paths = set(owned_paths)
     if temporary_root:
         paths.add(temporary_root)
@@ -2494,6 +2498,16 @@ class _CandidateJourney:
             raise CandidateError("no backup was created by an earlier demonstration")
         return self.backup_id
 
+    def secrets_from_openbao(self) -> _StepOutput:
+        from release_integrations_acceptance import secrets_from_openbao
+
+        return secrets_from_openbao(self.config), []
+
+    def deliver_alerts(self) -> _StepOutput:
+        from release_integrations_acceptance import alert_delivery
+
+        return alert_delivery(self.config), []
+
     def final_rows(self) -> _StepOutput:
         return {
             "raw_events": _verify_rows_result(self.config, "raw.events"),
@@ -2573,6 +2587,11 @@ class _CandidateJourney:
                 self.prove_api_access_matrix,
             ),
             (
+                "alert_delivery",
+                "Alert delivery from one alerts: setting",
+                self.deliver_alerts,
+            ),
+            (
                 "plan_first_maintenance",
                 "Plan-first table maintenance",
                 lambda: (run_plan_first_maintenance(config), []),
@@ -2589,6 +2608,11 @@ class _CandidateJourney:
                 lambda: (wipe_and_restore(config, self.created_backup_id()), []),
             ),
             ("row_query_final", "Final row query", self.final_rows),
+            (
+                "openbao_secret_provider",
+                "Stack secrets from OpenBao (phlo secrets use openbao)",
+                self.secrets_from_openbao,
+            ),
             (
                 "support_boundary_consistency",
                 "Support-boundary consistency",
