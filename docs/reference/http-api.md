@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) are also served under `/api/v1` under the v1 contract, and the unversioned paths are deprecated. [Unversioned route replacements](#unversioned-route-replacements) lists each one. Every response from a deprecated route carries a `Deprecation` header (RFC 9745), a `Link` to its successor, and `Phlo-Removed-In` with the release that removes it. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (281)
+## Endpoints (282)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -259,6 +259,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/staging/promotions/candidate` | V1 Staging Candidate | `v1 staging` |
 | `POST` | `/api/v1/staging/promotions/candidate/checks` | V1 Staging Checks | `v1 staging` |
 | `POST` | `/api/v1/staging/resync` | V1 Staging Resync | `v1 staging` |
+| `GET` | `/api/v1/tables/{table_name}/access` | V1 Table Access | `v1 assets` |
 | `POST` | `/api/v1/tables/{table_name}/rollback` | V1 Table Rollback | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/schema-history` | V1 Table Schema History | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/snapshots` | V1 Table Snapshots | `v1 assets` |

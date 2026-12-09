@@ -3639,3 +3639,50 @@ def test_each_run_source_is_judged_by_its_own_locations(client):
     assert statuses["orch-a"] == "healthy"
     assert statuses["orch-b"] == "unhealthy"
     assert statuses["catalog-c"] == "unavailable"
+
+
+def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeypatch):
+    http, calls, _, _, _ = client
+    seen = []
+
+    def describe(config, schema, table):
+        from phlo.application.access_policies import TableAccessView
+
+        seen.append((config, schema, table))
+        return TableAccessView.model_validate(
+            {
+                "status": "protected",
+                "policy": {
+                    "table": "warehouse.orders",
+                    "catalog": None,
+                    "users": ["analyst"],
+                    "except_users": None,
+                    "column_masks": [{"column": "email", "mask": "'***'"}],
+                    "row_filter": None,
+                },
+                "enforcers": [
+                    {
+                        "engine": "engine",
+                        "selected": True,
+                        "surfaces": [
+                            {"name": "engine", "description": "d", "applies_to": "everyone"}
+                        ],
+                    }
+                ],
+                "unenforced_engines": ["copies"],
+            }
+        )
+
+    monkeypatch.setattr("phlo.application.access_policies.describe_table_access", describe)
+    monkeypatch.setattr("phlo.config.project.load_project_config", lambda: {"access_policies": []})
+    response = http.get("/api/v1/tables/warehouse.orders/access?env=staging")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["table_name"] == "warehouse.orders"
+    assert body["status"] == "protected"
+    assert body["policy"]["column_masks"] == [{"column": "email", "mask": "'***'"}]
+    assert body["enforcers"][0]["surfaces"][0]["applies_to"] == "everyone"
+    assert body["unenforced_engines"] == ["copies"]
+    assert seen == [({"access_policies": []}, "warehouse", "orders")]
+    assert http.get("/api/v1/tables/warehouse.orders;x/access?env=prod").status_code == 400
+    assert http.get("/api/v1/tables/warehouse.orders/access?env=prod&x=1").status_code == 400

@@ -205,6 +205,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/extensions/{name}/settings",
         "/api/v1/tables/{table_name}/snapshots",
         "/api/v1/tables/{table_name}/schema-history",
+        "/api/v1/tables/{table_name}/access",
         "/api/v1/tables/{table_name}/rollback",
         "/api/v1/transform",
         "/api/v1/sources",

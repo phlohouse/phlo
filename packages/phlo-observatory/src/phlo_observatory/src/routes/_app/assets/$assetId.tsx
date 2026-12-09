@@ -27,6 +27,7 @@ import {
 } from '@/components/assets/asset-tabs'
 import { MaterializeDialog } from '@/components/assets/materialize-dialog'
 import { UsageTab } from '@/components/assets/usage'
+import { AccessTab } from '@/components/assets/access'
 import { BackfillDialog } from '@/components/assets/backfill-dialog'
 import { AddAuditDialog } from '@/components/assets/add-audit-dialog'
 import { cn } from '@/lib/utils'
@@ -50,6 +51,7 @@ const labels = {
   lineage: 'Lineage',
   snapshots: 'Snapshots',
   audits: 'Audits',
+  access: 'Access',
   usage: 'Usage evidence',
 }
 const layerSoft: Record<Layer, string> = {
@@ -215,46 +217,11 @@ function AssetPage() {
             </TabsList>
           </div>
           <TabsContent value={tab}>
-            {result.kind === 'usage' ? (
-              <UsageTab preview={result.preview} queries={result.queries} />
-            ) : null}
-            {result.kind === 'unavailable' ? (
-              <UnavailableTab
-                message={result.message}
-                action={
-                  <Button
-                    variant="outline"
-                    onClick={() => void router.invalidate()}
-                  >
-                    Try again
-                  </Button>
-                }
-              />
-            ) : null}
-            {result.kind === 'overview' ? (
-              <OverviewTab asset={asset} env={env} jobs={jobs} />
-            ) : null}
-            {result.kind === 'data' ? (
-              <DataTab
-                key={`${env}:${asset.id}:${result.data.sql}`}
-                asset={asset}
-                data={result.data}
-              />
-            ) : null}
-            {result.kind === 'schema' ? <SchemaTab data={result.data} /> : null}
-            {result.kind === 'lineage' ? (
-              <LineageTab asset={asset} env={env} />
-            ) : null}
-            {result.kind === 'snapshots' ? (
-              <SnapshotsTab
-                key={`${env}:${asset.id}:${result.data.metadata_location}`}
-                data={result.data}
-                onRolledBack={() => void router.invalidate()}
-              />
-            ) : null}
-            {result.kind === 'audits' ? (
-              <AuditsTab data={result.data} addAudit={auditButton} />
-            ) : null}
+            <AssetTabBody
+              result={result}
+              auditButton={auditButton}
+              onRefresh={() => void router.invalidate()}
+            />
           </TabsContent>
         </Tabs>
       </div>
@@ -282,6 +249,62 @@ function AssetPage() {
         env={env}
         columns={asset.columns}
       />
+    </>
+  )
+}
+
+function AssetTabBody({
+  result,
+  auditButton,
+  onRefresh,
+}: {
+  result: ReturnType<typeof Route.useLoaderData>
+  auditButton: React.ReactNode
+  onRefresh: () => void
+}) {
+  const { asset, jobs, env } = result
+  return (
+    <>
+      {result.kind === 'usage' ? (
+        <UsageTab preview={result.preview} queries={result.queries} />
+      ) : null}
+      {result.kind === 'unavailable' ? (
+        <UnavailableTab
+          message={result.message}
+          action={
+            <Button variant="outline" onClick={onRefresh}>
+              Try again
+            </Button>
+          }
+        />
+      ) : null}
+      {result.kind === 'overview' ? (
+        <OverviewTab asset={asset} env={env} jobs={jobs} />
+      ) : null}
+      {result.kind === 'data' ? (
+        <DataTab
+          key={`${env}:${asset.id}:${result.data.sql}`}
+          asset={asset}
+          data={result.data}
+        />
+      ) : null}
+      {result.kind === 'schema' ? <SchemaTab data={result.data} /> : null}
+      {result.kind === 'lineage' ? (
+        <LineageTab asset={asset} env={env} />
+      ) : null}
+      {result.kind === 'snapshots' ? (
+        <SnapshotsTab
+          key={`${env}:${asset.id}:${result.data.metadata_location}`}
+          data={result.data}
+          onRolledBack={onRefresh}
+        />
+      ) : null}
+      {result.kind === 'access' ? (
+        <AccessTab asset={asset} data={result.data} />
+      ) : null}
+      {result.kind === 'audits' ? (
+        <AuditsTab data={result.data} addAudit={auditButton} />
+      ) : null}
     </>
   )
 }
