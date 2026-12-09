@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -319,11 +320,51 @@ def live_project(
         if project._started:
             status = project.phlo("services", "status", check=False)
             sys.stderr.write(f"\n--- {project.name}: services status ---\n{status.stdout}\n")
+            _report_troubled_containers(project.name)
         raise
     finally:
         if not keep:
             project.stop()
             shutil.rmtree(directory, ignore_errors=True)
+
+
+def _report_troubled_containers(project_name: str) -> None:
+    """Print the last log lines of every container that is not running healthily.
+
+    The project is removed once the failure propagates, so this is the only
+    record of why a service never became ready.
+    """
+    listing = subprocess.run(
+        [
+            "docker",
+            "ps",
+            "--all",
+            "--filter",
+            f"label=com.docker.compose.project={project_name}",
+            "--format",
+            "{{.Names}}\t{{.Status}}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for line in listing.stdout.splitlines():
+        name, _, status = line.partition("\t")
+        if status.startswith("Up") and "unhealthy" not in status and "starting" not in status:
+            continue
+        if status.startswith("Exited (0)"):
+            continue
+        logs = subprocess.run(
+            ["docker", "logs", "--tail", "60", name], capture_output=True, text=True, check=False
+        )
+        sys.stderr.write(f"\n--- {name} ({status}) ---\n{logs.stdout}{logs.stderr}\n")
+
+
+def free_port() -> int:
+    """Return a host port nothing is listening on right now."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
 
 def _add_dependencies(pyproject: Path, packages: Sequence[str]) -> None:

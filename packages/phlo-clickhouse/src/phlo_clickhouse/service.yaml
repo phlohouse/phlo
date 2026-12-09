@@ -35,7 +35,7 @@ compose:
     - clickhouse-logs:/var/log/clickhouse-server
     - ./clickhouse/conf/prometheus.xml:/etc/clickhouse-server/config.d/prometheus.xml:ro
   healthcheck:
-    test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8123/ping"]
+    test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8123/ping"]
     interval: 10s
     timeout: 5s
     retries: 10

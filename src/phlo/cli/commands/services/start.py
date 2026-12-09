@@ -503,7 +503,7 @@ def _preflight_requested_host_ports(
     )
     raise click.ClickException(
         "host port already in use before starting services: "
-        f"{rendered}. Stop the process using the port or override it in .phlo/.env.local."
+        f"{rendered}. Stop the process using the port or set another one under env: in phlo.yaml."
     )
 
 

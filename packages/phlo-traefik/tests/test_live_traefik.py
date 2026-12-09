@@ -8,10 +8,11 @@ route to sign-in first. Both run the real Traefik against real containers.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 import requests
-from phlo_testing.live import LiveProject, live_project, wait_until
+from phlo_testing.live import LiveProject, free_port, live_project, wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
@@ -25,9 +26,14 @@ def _get(project: LiveProject, hostname: str, path: str = "/") -> requests.Respo
     )
 
 
+def _publish_on_a_free_port(config: dict[str, Any]) -> None:
+    """Move the ingress off port 80, which shared machines often have taken."""
+    config.setdefault("env", {})["TRAEFIK_HTTP_PORT"] = free_port()
+
+
 @pytest.fixture
 def open_project() -> Iterator[LiveProject]:
-    with live_project("traefik") as project:
+    with live_project("traefik", configure=_publish_on_a_free_port) as project:
         project.add("traefik")
         project.start("traefik", "minio")
         yield project
@@ -35,7 +41,9 @@ def open_project() -> Iterator[LiveProject]:
 
 @pytest.fixture
 def signed_in_project() -> Iterator[LiveProject]:
-    with live_project("traefik-auth", init_args=["--auth"]) as project:
+    with live_project(
+        "traefik-auth", init_args=["--auth"], configure=_publish_on_a_free_port
+    ) as project:
         project.add("traefik")
         project.start("traefik", "minio")
         yield project
