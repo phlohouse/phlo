@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
+# reason: generate_reference_docs sits beside this script and is imported after setting bytecode off.
 from generate_reference_docs import package_support_docs, support_docs, write_outputs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -19,7 +19,8 @@ class _Handler(BaseHTTPRequestHandler):
     routes: dict[str, tuple[int, Any]] = {}
     seen: list[dict[str, Any]] = []
 
-    def do_GET(self) -> None:  # noqa: N802 - http.server naming
+    # reason: http.server dispatches to do_GET by this exact name.
+    def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
         self.seen.append(
             {"path": url.path, "query": parse_qs(url.query), "headers": dict(self.headers)}
