@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
+import { Route as AppCatalogRouteImport } from './routes/_app/catalog'
 import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
@@ -53,6 +54,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppBranchesRoute = AppBranchesRouteImport.update({
   id: '/branches',
   path: '/branches',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCatalogRoute = AppCatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDatasetsRoute = AppDatasetsRouteImport.update({
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/healthz': typeof HealthzRoute
   '/branches': typeof AppBranchesRoute
+  '/catalog': typeof AppCatalogRoute
   '/datasets': typeof AppDatasetsRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
   '/branches': typeof AppBranchesRoute
+  '/catalog': typeof AppCatalogRoute
   '/datasets': typeof AppDatasetsRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/healthz': typeof HealthzRoute
   '/_app/branches': typeof AppBranchesRoute
+  '/_app/catalog': typeof AppCatalogRoute
   '/_app/datasets': typeof AppDatasetsRoute
   '/_app/metrics': typeof AppMetricsRoute
   '/_app/notebooks': typeof AppNotebooksRoute
@@ -257,6 +266,7 @@ export interface FileRouteTypes {
     | '/'
     | '/healthz'
     | '/branches'
+    | '/catalog'
     | '/datasets'
     | '/metrics'
     | '/notebooks'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
   to:
     | '/healthz'
     | '/branches'
+    | '/catalog'
     | '/datasets'
     | '/metrics'
     | '/notebooks'
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/healthz'
     | '/_app/branches'
+    | '/_app/catalog'
     | '/_app/datasets'
     | '/_app/metrics'
     | '/_app/notebooks'
@@ -369,6 +381,13 @@ declare module '@tanstack/react-router' {
       path: '/branches'
       fullPath: '/branches'
       preLoaderRoute: typeof AppBranchesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/catalog': {
+      id: '/_app/catalog'
+      path: '/catalog'
+      fullPath: '/catalog'
+      preLoaderRoute: typeof AppCatalogRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/datasets': {
@@ -530,6 +549,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppBranchesRoute: typeof AppBranchesRoute
+  AppCatalogRoute: typeof AppCatalogRoute
   AppDatasetsRoute: typeof AppDatasetsRoute
   AppMetricsRoute: typeof AppMetricsRoute
   AppNotebooksRoute: typeof AppNotebooksRoute
@@ -557,6 +577,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppBranchesRoute: AppBranchesRoute,
+  AppCatalogRoute: AppCatalogRoute,
   AppDatasetsRoute: AppDatasetsRoute,
   AppMetricsRoute: AppMetricsRoute,
   AppNotebooksRoute: AppNotebooksRoute,

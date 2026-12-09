@@ -1,6 +1,7 @@
 /** Defines the primary Observatory navigation destinations and icons. */
 import {
   BarChart3Icon,
+  BookOpenIcon,
   BoxIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -20,6 +21,7 @@ type NavItem = {
     | '/'
     | '/incidents'
     | '/assets'
+    | '/catalog'
     | '/sources'
     | '/data-products'
     | '/metrics'
@@ -57,6 +59,13 @@ export const navItems: Array<NavItem> = [
     Icon: DatabaseIcon,
     exact: false,
     mobile: true,
+  },
+  {
+    to: '/catalog',
+    label: 'Catalogue',
+    Icon: BookOpenIcon,
+    exact: false,
+    mobile: false,
   },
   {
     to: '/sources',
