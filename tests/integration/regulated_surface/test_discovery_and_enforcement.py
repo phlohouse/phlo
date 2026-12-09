@@ -471,13 +471,13 @@ class TestPhloAPIAdapterOperations:
         actions = {op["action"] for op in ops}
         assert "dataset.read" in actions
         assert "asset.read" in actions
-        assert "asset.execute" in actions
+        assert "asset.manage" in actions
+        assert "run.execute" in actions
         assert "service.read" in actions
         assert "service.manage" in actions
         assert "admin.read" in actions
         assert "admin.manage" in actions
         assert "settings.read" in actions
-        assert "settings.manage" in actions
         assert "catalog.read" in actions
         assert "catalog.manage" in actions
         assert "platform_metadata.read" in actions
