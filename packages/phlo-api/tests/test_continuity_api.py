@@ -746,5 +746,5 @@ def test_maintenance_apply_refuses_an_expired_plan(client, maintenance_backend, 
     planned = _maintenance_plan(client)
     refused = _maintenance_apply(client, planned, "expired")
     assert refused.status_code == 400, refused.text
-    assert refused.json()["detail"]["error"] == "plan_expired"
+    assert refused.json()["error"]["code"] == "plan_expired"
     assert maintenance_backend.sql == []

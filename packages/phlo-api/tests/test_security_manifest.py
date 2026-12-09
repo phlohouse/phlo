@@ -657,7 +657,7 @@ def test_opt_in_audit_records_denials_without_regulated_mode(monkeypatch, tmp_pa
     emitter = _RecordingEmitter()
     _audited(monkeypatch, emitter)
 
-    response = TestClient(app).get("/api/config", headers={"Authorization": "Bearer viewer"})
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
 
     assert response.status_code == 403
     assert [(e["decision"], e["action"], e["require_durable"]) for e in emitter.events] == [
@@ -679,7 +679,7 @@ def test_opt_in_audit_skips_permitted_reads(monkeypatch, tmp_path) -> None:
     _audited(monkeypatch, emitter)
 
     assert (
-        TestClient(app).get("/api/config", headers={"Authorization": "Bearer viewer"}).status_code
+        TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"}).status_code
         == 200
     )
     assert emitter.events == []
