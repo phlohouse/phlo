@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 242,
+  "endpoint_count": 243,
   "endpoints": [
     {
       "deprecated": false,
@@ -2022,6 +2022,16 @@
       "summary": "V1 Staging Resync",
       "tags": [
         "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_access_api_v1_tables__table_name__access_get",
+      "path": "/api/v1/tables/{table_name}/access",
+      "summary": "V1 Table Access",
+      "tags": [
+        "v1 assets"
       ]
     },
     {

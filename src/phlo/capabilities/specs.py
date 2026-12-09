@@ -63,7 +63,7 @@ if TYPE_CHECKING:
         EvidenceProfileContribution,
         EvidenceProfileContributionProvider,
     )
-    from phlo.security.access_policy import AccessPolicyEnforcer
+    from phlo.security.access_policy import AccessPolicyEnforcer, AccessPolicySurface
     from phlo.security.adapters import RegulatedSurfaceAdapter
     from phlo.security.advisor import SecurityAdvisorProvider
     from phlo.security.readiness import BackendReadinessProvider
@@ -315,12 +315,17 @@ class AccessPolicyEnforcerSpec:
 
     The provider validates the policies in its own dialect; the engine's service
     plugin renders them into its configuration. Core never names the engine.
+    ``surfaces`` say where the engine applies them and to whom, so Observatory
+    can show who sees masked data without knowing the engine; an enforcer that
+    declares none is shown as one surface, named after it, that applies them to
+    the listed users (the policy's own meaning).
     """
 
     name: str
     provider: AccessPolicyEnforcer
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
+    surfaces: tuple[AccessPolicySurface, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

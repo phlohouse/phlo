@@ -195,6 +195,11 @@ def test_plugin_declares_the_capability() -> None:
     (spec,) = DuckDBResourceProvider().get_access_policy_enforcers()
     assert spec.name == "duckdb"
     assert isinstance(spec.provider, DuckDBAccessPolicyEnforcer)
+    # DuckDB has no users: people's read paths restrict everyone, pipelines read raw.
+    assert [(surface.name, surface.applies_to) for surface in spec.surfaces] == [
+        ("duckdb", "everyone"),
+        ("duckdb-pipelines", "nobody"),
+    ]
 
 
 def test_configured_policies_reads_the_project(tmp_path: Path) -> None:

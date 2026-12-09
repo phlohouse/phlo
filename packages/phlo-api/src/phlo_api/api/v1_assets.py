@@ -455,6 +455,44 @@ class TableHistory(WireModel):
     metadata_location: str | None = None
 
 
+class TableAccessSurface(WireModel):
+    name: str
+    description: str
+    applies_to: Literal["listed_users", "everyone", "nobody"]
+
+
+class TableAccessEnforcer(WireModel):
+    engine: str
+    selected: bool
+    surfaces: list[TableAccessSurface]
+
+
+class TableAccessMask(WireModel):
+    column: str
+    mask: str
+
+
+class TableAccessPolicy(WireModel):
+    table: str
+    catalog: str | None
+    users: list[str] | None
+    except_users: list[str] | None
+    column_masks: list[TableAccessMask]
+    row_filter: str | None
+
+
+class TableAccess(WireModel):
+    """Who sees which columns of a table under ``access_policies``, per engine surface."""
+
+    env: Environment
+    table_name: str
+    status: Literal["not_configured", "open", "protected", "invalid", "unenforced"]
+    message: str | None
+    policy: TableAccessPolicy | None
+    enforcers: list[TableAccessEnforcer]
+    unenforced_engines: list[str]
+
+
 class SnapshotRollback(WireModel):
     snapshot_id: str = Field(pattern=r"^[0-9]{1,19}$")
     expected_metadata_location: str = Field(min_length=1, max_length=4096)
@@ -1499,6 +1537,28 @@ async def v1_table_snapshots(
     except Exception as exc:
         raise BackendUnavailableError("Ref-scoped Iceberg history is unavailable.") from exc
     return history
+
+
+@router.get("/tables/{table_name}/access", response_model=TableAccess)
+async def v1_table_access(
+    request: Request, table_name: str, env: Environment = Query()
+) -> TableAccess:
+    """Describe the ``access_policies`` that protect a table and where each engine applies them."""
+    _target(request, env, allowed_query=frozenset({"env"}))
+    name = _table_name(table_name)
+    schema, table = name.split(".")
+
+    def describe() -> dict[str, Any]:
+        from phlo.application.access_policies import describe_table_access
+        from phlo.config.project import load_project_config
+
+        return describe_table_access(load_project_config(), schema, table).model_dump()
+
+    try:
+        view = await asyncio.to_thread(describe)
+    except (OSError, ValueError) as exc:
+        raise BackendUnavailableError("The project configuration could not be read.") from exc
+    return TableAccess.model_validate({"env": env, "table_name": name, **view})
 
 
 @router.post("/tables/{table_name}/rollback", response_model=SnapshotRollbackResult)

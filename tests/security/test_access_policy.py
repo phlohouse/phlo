@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
 from phlo.application.access_policies import check_access_policies
 from phlo.security import access_policy
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.access_policy import AppliesTo, parse_access_policies
 
 POLICY = {
     "table": "sales.customers",
@@ -155,3 +156,126 @@ def test_policy_for_table_folds_case_for_every_part() -> None:
     assert policy_for_table(policies, "sales", "customers", "lake") is not None
     assert policy_for_table(policies, "SALES", "CUSTOMERS", None) is not None
     assert policy_for_table(policies, "sales", "customers", "iceberg") is None
+
+
+def _surface_registry(monkeypatch: pytest.MonkeyPatch, surfaces: tuple = ()) -> None:
+    from phlo.security.access_policy import AccessPolicySurface
+
+    class Enforcer:
+        def validate(self, policies) -> None:
+            return None
+
+    enforcer = SimpleNamespace(
+        name="engine",
+        provider=Enforcer(),
+        surfaces=surfaces
+        or (
+            AccessPolicySurface("engine", "Own user", "listed_users"),
+            AccessPolicySurface("engine-preview", "Service identity", "everyone"),
+        ),
+    )
+    families = {
+        "access_policy_enforcer": [enforcer],
+        "query_engine": [SimpleNamespace(name="engine"), SimpleNamespace(name="copies")],
+    }
+    registry = SimpleNamespace(list=lambda family: families.get(family, []))
+    monkeypatch.setattr("phlo.application.access_policies.discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        "phlo.application.access_policies.get_capability_registry", lambda: registry
+    )
+    monkeypatch.delenv("PHLO_DEFAULT_CAPABILITIES", raising=False)
+
+
+def test_table_view_reads_masks_and_surfaces_from_capabilities(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    _surface_registry(monkeypatch)
+    config = {"access_policies": [POLICY], "capabilities": {"defaults": {"query_engine": "engine"}}}
+    view = describe_table_access(config, "Sales", "Customers")
+    assert view.status == "protected"
+    assert view.policy is not None
+    assert view.policy.users == ["analyst"]
+    assert [(mask.column, mask.mask) for mask in view.policy.column_masks] == [("email", "'***'")]
+    assert view.policy.row_filter == "region = 'EU'"
+    assert [(s.name, s.applies_to) for s in view.enforcers[0].surfaces] == [
+        ("engine", "listed_users"),
+        ("engine-preview", "everyone"),
+    ]
+    assert view.enforcers[0].selected is True
+    assert view.unenforced_engines == ["copies"]
+
+
+def test_table_view_reports_open_unconfigured_and_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    _surface_registry(monkeypatch)
+    assert describe_table_access({}, "sales", "customers").status == "not_configured"
+    assert describe_table_access({"access_policies": [POLICY]}, "sales", "orders").status == "open"
+    invalid = describe_table_access({"access_policies": [{"table": "x"}]}, "sales", "customers")
+    assert invalid.status == "invalid"
+    assert invalid.message is not None and "access_policies.0.table" in invalid.message
+
+
+def test_table_view_reports_an_unenforced_selected_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    _surface_registry(monkeypatch)
+    view = describe_table_access(
+        {"access_policies": [POLICY], "capabilities": {"defaults": {"query_engine": "copies"}}},
+        "sales",
+        "customers",
+    )
+    assert view.status == "unenforced"
+    assert view.policy is None
+    assert "selected query engine 'copies'" in (view.message or "")
+
+
+def test_an_enforcer_without_surfaces_applies_to_listed_users(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    _surface_registry(monkeypatch)
+    registry = SimpleNamespace(
+        list=lambda family: (
+            [SimpleNamespace(name="engine", provider=SimpleNamespace(validate=lambda p: None))]
+            if family == "access_policy_enforcer"
+            else [SimpleNamespace(name="engine")]
+        )
+    )
+    monkeypatch.setattr(
+        "phlo.application.access_policies.get_capability_registry", lambda: registry
+    )
+    view = describe_table_access({"access_policies": [POLICY]}, "sales", "customers")
+    assert [(s.name, s.applies_to) for s in view.enforcers[0].surfaces] == [
+        ("engine", "listed_users")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("entry", "user", "applies_to", "restricted"),
+    [
+        ({"users": ["analyst"]}, "analyst", "listed_users", True),
+        ({"users": ["analyst"]}, "admin", "listed_users", False),
+        ({"except_users": ["dagster"]}, "dagster", "listed_users", False),
+        ({"except_users": ["dagster"]}, "analyst", "listed_users", True),
+        ({"users": ["analyst"]}, "admin", "everyone", True),
+        ({"users": ["analyst"]}, "analyst", "nobody", False),
+    ],
+)
+def test_is_restricted(entry: dict, user: str, applies_to: AppliesTo, restricted: bool) -> None:
+    from phlo.security.access_policy import TableAccessPolicy, is_restricted
+
+    policy = TableAccessPolicy.model_validate(
+        {"table": "sales.customers", "column_masks": {"email": "'x'"}, **entry}
+    )
+    assert is_restricted(policy, user, applies_to) is restricted
+
+
+def test_a_surface_must_say_who_it_restricts() -> None:
+    from phlo.security.access_policy import AccessPolicySurface
+
+    with pytest.raises(ValueError, match="applies_to must be"):
+        AccessPolicySurface("engine", "Somewhere", cast(Any, "some"))

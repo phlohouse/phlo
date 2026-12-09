@@ -285,7 +285,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"), ("asset_id", "path")),
     ),
     *_specs(
-        ("v1_table_snapshots", "v1_table_schema_history"),
+        ("v1_table_snapshots", "v1_table_schema_history", "v1_table_access"),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env", "table_name"),

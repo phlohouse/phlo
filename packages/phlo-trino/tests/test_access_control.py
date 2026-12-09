@@ -204,6 +204,11 @@ def test_trino_declares_the_enforcer_capability() -> None:
 
     (spec,) = TrinoResourceProvider().get_access_policy_enforcers()
     assert spec.name == "trino"
+    # The main server knows who queries; the preview server runs as a service identity.
+    assert [(surface.name, surface.applies_to) for surface in spec.surfaces] == [
+        ("trino", "listed_users"),
+        ("trino-preview", "everyone"),
+    ]
     with pytest.raises(ValueError, match="access_policies.0.row_filter"):
         spec.provider.validate(
             parse_access_policies(_block({"table": "s.t", "users": ["a"], "row_filter": "x ="}))

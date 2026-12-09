@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -193,6 +194,47 @@ def policy_for_table(
         ):
             return entry
     return None
+
+
+AppliesTo = Literal["listed_users", "everyone", "nobody"]
+
+
+@dataclass(frozen=True, slots=True)
+class AccessPolicySurface:
+    """Where one enforcer applies the policies, and to whom.
+
+    ``listed_users``: the masks and filter apply to the users an entry names
+    (``users``, or everyone but ``except_users``), because the engine knows who
+    is querying. ``everyone``: every reader gets them, because the surface runs
+    as a service identity rather than as the person (a preview server, an
+    in-process engine with no users). ``nobody``: the engine serves raw data
+    there (pipelines, an operator's own CLI), declared so the gap is visible.
+    """
+
+    name: str
+    description: str
+    applies_to: AppliesTo
+
+    def __post_init__(self) -> None:
+        if self.applies_to not in ("listed_users", "everyone", "nobody"):
+            raise ValueError(
+                f"access policy surface {self.name!r}: applies_to must be "
+                f"'listed_users', 'everyone' or 'nobody', not {self.applies_to!r}"
+            )
+
+
+def is_restricted(entry: TableAccessPolicy, user: str, applies_to: AppliesTo) -> bool:
+    """Whether ``user`` gets ``entry``'s masks and filter on a surface.
+
+    User names compare exactly, as the engines match them.
+    """
+    if applies_to == "everyone":
+        return True
+    if applies_to == "nobody":
+        return False
+    if entry.users is not None:
+        return user in entry.users
+    return user not in (entry.except_users or [])
 
 
 class AccessPolicyEnforcer(Protocol):

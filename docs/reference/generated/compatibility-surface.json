@@ -8847,7 +8847,7 @@
     "entry_point_groups": 14,
     "entry_points": 59,
     "hook_event_types": 11,
-    "http_routes": 242,
+    "http_routes": 243,
     "python_api_names": 59
   },
   "entry_points": {
@@ -9160,6 +9160,7 @@
     "GET /api/v1/staging/promotions/candidate",
     "POST /api/v1/staging/promotions/candidate/checks",
     "POST /api/v1/staging/resync",
+    "GET /api/v1/tables/{table_name}/access",
     "POST /api/v1/tables/{table_name}/rollback",
     "GET /api/v1/tables/{table_name}/schema-history",
     "GET /api/v1/tables/{table_name}/snapshots",

@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (242)
+## Endpoints (243)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -220,6 +220,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/staging/promotions/candidate` | V1 Staging Candidate | `v1 staging` |
 | `POST` | `/api/v1/staging/promotions/candidate/checks` | V1 Staging Checks | `v1 staging` |
 | `POST` | `/api/v1/staging/resync` | V1 Staging Resync | `v1 staging` |
+| `GET` | `/api/v1/tables/{table_name}/access` | V1 Table Access | `v1 assets` |
 | `POST` | `/api/v1/tables/{table_name}/rollback` | V1 Table Rollback | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/schema-history` | V1 Table Schema History | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/snapshots` | V1 Table Snapshots | `v1 assets` |
