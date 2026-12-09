@@ -9,3 +9,4 @@
 ### Fixed
 - phlo: regulated mode now writes API audit to a durable sink; before, it had none, so permitted API changes could not satisfy their durable-audit requirement.
 - phlo: the local Observatory development identity (`--observatory-dev`) can read durable run reports, so `/reports` shows them instead of `403`.
+- phlo: backup and restore leave `.local` tool state (such as uv's credentials store a root container wrote under `.phlo/dagster`) in place, like `.cache`, so `phlo upgrade rollback` no longer stops on a file the operator cannot remove.

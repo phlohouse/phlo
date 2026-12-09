@@ -7,8 +7,8 @@ project that a service mounts read-write (Observatory settings, API state,
 uploads, notebooks and their runs, and so on), found from the resolved Compose
 model rather than a fixed list so optional services are covered too.
 Generated configuration (files recorded in ``.phlo/upgrade-baseline.json``),
-logs, tool caches (``.cache`` directories) and the backups themselves are left
-out.
+logs, tool caches and tool state (``.cache`` and ``.local`` directories) and the
+backups themselves are left out.
 """
 
 from __future__ import annotations
@@ -31,14 +31,16 @@ _EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
 _SECRETS_DIR = Path(".phlo/secrets")
 _ENCRYPTED_SECRETS = Path(".phlo") / ENCRYPTED_SECRETS_FILE
 _PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
-# Tool caches inside a mounted directory are not state. Releases before 0.19
-# left a root-owned uv cache in .phlo/dagster that the operator cannot remove,
-# so restore leaves caches where they are instead of failing on them.
-_CACHE = ".cache"
+# Tool caches and tool state inside a mounted directory are not project state.
+# Containers that run as root leave them root-owned where the operator cannot
+# remove them (0.18's uv cache in .phlo/dagster/.cache, uv's credentials store in
+# .phlo/dagster/.local/share/uv), so restore leaves them where they are instead
+# of failing on them.
+_TOOL_DIRS = frozenset({".cache", ".local"})
 
 
 def _not_cache(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
-    return None if _CACHE in Path(member.name).parts else member
+    return None if _TOOL_DIRS.intersection(Path(member.name).parts) else member
 
 
 def _generated_files(project_dir: Path) -> set[Path]:
@@ -118,7 +120,7 @@ def _clear(path: Path) -> None:
         for child in path.iterdir():
             if not (child.is_dir() and not child.is_symlink()):
                 child.unlink()
-            elif child.name == _CACHE:
+            elif child.name in _TOOL_DIRS:
                 continue
             elif _contains_cache(child):
                 _clear(child)
@@ -129,7 +131,7 @@ def _clear(path: Path) -> None:
 
 
 def _contains_cache(path: Path) -> bool:
-    return any(found.is_dir() for found in path.rglob(_CACHE))
+    return any(found.is_dir() for name in _TOOL_DIRS for found in path.rglob(name))
 
 
 def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:

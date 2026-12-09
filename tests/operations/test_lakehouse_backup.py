@@ -305,11 +305,13 @@ def test_project_files_leave_tool_caches_out_and_in_place(tmp_path, monkeypatch)
     (state / ".cache" / "uv" / "wheel").write_text("cached")
     (state / "runs" / ".cache").mkdir(parents=True)
     (state / "runs" / ".cache" / "x").write_text("cached")
+    (state / ".local" / "share" / "uv").mkdir(parents=True)
+    (state / ".local" / "share" / "uv" / "credentials").write_text("tool state")
     (state / "runs" / "kept").write_text("state")
     stack = FakeStack(project, running=[], model=_model(project))
     evidence = project_files.backup(stack, tmp_path / "out")
     with tarfile.open(tmp_path / "out" / project_files.ARCHIVE_NAME) as tar:
-        assert not [name for name in tar.getnames() if ".cache" in name]
+        assert not [name for name in tar.getnames() if ".cache" in name or ".local" in name]
 
     (state / "runs" / "kept").write_text("changed")
     (state / "runs" / "stale").write_text("stale")
@@ -324,6 +326,8 @@ def test_project_files_leave_tool_caches_out_and_in_place(tmp_path, monkeypatch)
     project_files.restore(project, tmp_path / "out", evidence)
 
     assert ".cache" not in removed
+    assert ".local" not in removed
+    assert (state / ".local" / "share" / "uv" / "credentials").read_text() == "tool state"
     assert (state / ".cache" / "uv" / "wheel").read_text() == "cached"
     assert (state / "runs" / ".cache" / "x").read_text() == "cached"
     assert (state / "runs" / "kept").read_text() == "state"
