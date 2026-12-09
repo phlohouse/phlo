@@ -142,6 +142,8 @@
         "package:phlo-postgrest",
         "package:phlo-sling",
         "package:phlo-traefik",
+        "package:phlo-duckdb",
+        "package:phlo-ducklake",
         "service:hasura",
         "service:postgrest",
         "service:alerts-docker",
@@ -158,8 +160,6 @@
         "package:phlo-clickhouse",
         "package:phlo-clickstack",
         "package:phlo-delta",
-        "package:phlo-duckdb",
-        "package:phlo-ducklake",
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
@@ -539,24 +539,30 @@
     },
     {
       "name": "phlo-duckdb",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Local single-machine stack; outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "DuckDB query engine of the `phlo init --stack ducklake` stack. The DuckLake stack lane runs it nightly from a fresh project: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-duckdb/pyproject.toml",
-        "packages/phlo-duckdb/tests"
+        "packages/phlo-duckdb/tests",
+        "scripts/golden_path_ducklake.py",
+        ".github/workflows/ducklake-stack.yml",
+        "docs/guides/run-locally-with-ducklake.md"
       ]
     },
     {
       "name": "phlo-ducklake",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Local single-machine stack; outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "DuckLake table store and catalogue of the `phlo init --stack ducklake` stack. The DuckLake stack lane runs it nightly from a fresh project: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-ducklake/pyproject.toml",
-        "packages/phlo-ducklake/tests"
+        "packages/phlo-ducklake/tests",
+        "scripts/golden_path_ducklake.py",
+        ".github/workflows/ducklake-stack.yml",
+        "docs/guides/run-locally-with-ducklake.md"
       ]
     },
     {
