@@ -138,15 +138,15 @@ async def test_extension_settings_handlers_use_manifest_scope_and_defaults(monke
 _SSRF_LOKI_OVERRIDE = "http://169.254.169.254/latest/meta-data/#"
 
 _LOKI_OVERRIDE_ROUTES: tuple[tuple[str, dict[str, str]], ...] = (
-    ("/api/loki/connection", {}),
+    ("/api/v1/logs/connection", {}),
     (
-        "/api/loki/query",
+        "/api/v1/logs/query",
         {"start": "2026-01-01T00:00:00Z", "end": "2026-01-01T01:00:00Z"},
     ),
-    ("/api/loki/runs/run-1", {}),
-    ("/api/loki/runs/run-1/stream", {"timeout_seconds": "1", "interval_seconds": "0.25"}),
-    ("/api/loki/assets/demo/orders", {}),
-    ("/api/loki/labels", {}),
+    ("/api/v1/logs/runs/run-1", {}),
+    ("/api/v1/logs/runs/run-1/stream", {"timeout_seconds": "1", "interval_seconds": "0.25"}),
+    ("/api/v1/logs/assets/demo/orders", {}),
+    ("/api/v1/logs/labels", {}),
 )
 
 
@@ -165,8 +165,7 @@ def test_loki_routes_reject_url_override_before_transport(monkeypatch) -> None:
         _AsyncClient.calls = []
         response = client.get(path, params={**params, "loki_url": _SSRF_LOKI_OVERRIDE})
         assert response.status_code == 422, path
-        detail = response.json()["detail"]
-        assert detail["error"] == "loki_url_override_not_allowed"
+        assert response.json()["error"]["code"] == "loki_url_override_not_allowed"
         assert _AsyncClient.calls == [], path
 
 
@@ -177,7 +176,7 @@ def test_loki_labels_uses_configured_url_without_override(monkeypatch) -> None:
     _AsyncClient.responses = [_Response(200, {"data": ["level", "job"]})]
 
     client = authenticated_client("viewer")
-    response = client.get("/api/loki/labels")
+    response = client.get("/api/v1/logs/labels")
 
     assert response.status_code == 200
     assert response.json() == {"labels": ["level", "job"]}

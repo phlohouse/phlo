@@ -1,2 +1,3 @@
 ### Removed
 - phlo-api: remove the 67 deprecated `/api/observatory` routes, as ADR 0053 decision 3 scheduled for 0.20.0. The HTTP API reference's legacy route replacements table lists the `/api/v1` route that replaces each one, or `None`.
+- phlo-api: remove the unversioned `/api/authoring`, `/api/backends`, `/api/config`, `/api/continuity`, `/api/contracts`, `/api/loki`, `/api/maintenance`, `/api/observability`, `/api/plugins`, `/api/registry` and `/api/services` routes. Each is served under `/api/v1` (`/api/loki` as `/api/v1/logs`, `/api/registry` as `/api/v1/plugin-registry`, `/api/services` as `/api/v1/service-definitions`); the HTTP API reference's unversioned route replacements table lists every route.

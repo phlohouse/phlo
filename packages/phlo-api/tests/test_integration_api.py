@@ -46,13 +46,13 @@ class TestFastAPIApp:
 
         # Core endpoints
         assert "/health" in route_paths
-        assert "/api/config" in route_paths
-        assert "/api/plugins" in route_paths
-        assert "/api/services" in route_paths
-        assert "/api/backends" in route_paths
-        assert "/api/backends/{name}" in route_paths
-        assert "/api/contracts" in route_paths
-        assert "/api/contracts/{table_name:path}" in route_paths
+        assert "/api/v1/config" in route_paths
+        assert "/api/v1/plugins" in route_paths
+        assert "/api/v1/service-definitions" in route_paths
+        assert "/api/v1/backends" in route_paths
+        assert "/api/v1/backends/{name}" in route_paths
+        assert "/api/v1/contracts" in route_paths
+        assert "/api/v1/contracts/{table_name:path}" in route_paths
 
 
 # =============================================================================
@@ -88,7 +88,7 @@ class TestConfigEndpoint:
             "name: demo-project\ndescription: demo description\n", encoding="utf-8"
         )
         with patch("phlo_api.main.get_project_path", return_value=tmp_path):
-            response = authenticated_client("admin").get("/api/config")
+            response = authenticated_client("admin").get("/api/v1/config")
 
         assert response.status_code == 200
         data = response.json()
@@ -101,7 +101,7 @@ class TestConfigEndpoint:
 
         with patch("phlo_api.main.get_project_path", return_value=Path("/nonexistent")):
             client = authenticated_client("admin")
-            response = client.get("/api/config")
+            response = client.get("/api/v1/config")
 
             assert response.status_code == 200
             assert response.json() == {"name": "unknown", "description": ""}
@@ -111,20 +111,20 @@ class TestConfigEndpoint:
 
         (tmp_path / "phlo.yaml").write_text("name: [bad\n", encoding="utf-8")
         with patch("phlo_api.main.get_project_path", return_value=tmp_path):
-            response = authenticated_client("admin").get("/api/config")
+            response = authenticated_client("admin").get("/api/v1/config")
 
         assert response.status_code == 500
-        assert response.json()["detail"] == "Failed to read phlo.yaml"
+        assert response.json()["error"]["message"] == "Failed to read phlo.yaml"
 
     def test_config_with_non_mapping_file_returns_clean_error(self, tmp_path):
         """Non-object phlo.yaml should not leak a server traceback."""
 
         (tmp_path / "phlo.yaml").write_text("- not\n- a\n- mapping\n", encoding="utf-8")
         with patch("phlo_api.main.get_project_path", return_value=tmp_path):
-            response = authenticated_client("admin").get("/api/config")
+            response = authenticated_client("admin").get("/api/v1/config")
 
         assert response.status_code == 500
-        assert response.json()["detail"] == "phlo.yaml must contain a mapping"
+        assert response.json()["error"]["message"] == "phlo.yaml must contain a mapping"
 
 
 # =============================================================================
@@ -139,19 +139,19 @@ class TestPluginsEndpoints:
         """Test unknown plugin type returns 404."""
 
         client = authenticated_client("admin")
-        response = client.get("/api/plugins/unknown_type_that_does_not_exist")
+        response = client.get("/api/v1/plugins/unknown_type_that_does_not_exist")
 
         assert response.status_code == 404
-        assert "Unknown plugin type" in response.json()["detail"]
+        assert "Unknown plugin type" in response.json()["error"]["message"]
 
     def test_plugin_info_unknown_type_returns_404(self):
         """Test unknown plugin type in plugin detail returns 404."""
 
         client = authenticated_client("admin")
-        response = client.get("/api/plugins/unknown_type_that_does_not_exist/example")
+        response = client.get("/api/v1/plugins/unknown_type_that_does_not_exist/example")
 
         assert response.status_code == 404
-        assert "Unknown plugin family" in response.json()["detail"]
+        assert "Unknown plugin family" in response.json()["error"]["message"]
 
 
 # =============================================================================
@@ -177,7 +177,7 @@ class TestServicesEndpoints:
                     core=True,
                 )
             }
-            response = authenticated_client("admin").get("/api/services")
+            response = authenticated_client("admin").get("/api/v1/service-definitions")
 
         assert response.status_code == 200
         assert response.json() == [
@@ -207,7 +207,7 @@ class TestServicesEndpoints:
             core=True,
         )
         with patch.object(ServiceDiscovery, "get_service", return_value=service):
-            response = authenticated_client("admin").get("/api/services/trino")
+            response = authenticated_client("admin").get("/api/v1/service-definitions/trino")
 
         assert response.status_code == 200
         assert response.json() == {
@@ -225,10 +225,10 @@ class TestServicesEndpoints:
         """Test unknown service returns 404."""
 
         client = authenticated_client("admin")
-        response = client.get("/api/services/nonexistent_service_xyz")
+        response = client.get("/api/v1/service-definitions/nonexistent_service_xyz")
 
         assert response.status_code == 404
-        assert "Service not found" in response.json()["detail"]
+        assert "Service not found" in response.json()["error"]["message"]
 
 
 # =============================================================================
@@ -251,7 +251,7 @@ class TestContractsEndpoints:
         ]
         with patch("phlo_api.main._list_contracts", return_value=payload) as list_contracts:
             client = authenticated_client("admin")
-            response = client.get("/api/contracts")
+            response = client.get("/api/v1/contracts")
 
         assert response.status_code == 200
         assert response.json() == payload
@@ -267,7 +267,7 @@ class TestContractsEndpoints:
         }
         with patch("phlo_api.main._get_contract_by_table", return_value=payload) as get_contract:
             client = authenticated_client("admin")
-            response = client.get("/api/contracts/raw.contract_demo")
+            response = client.get("/api/v1/contracts/raw.contract_demo")
 
         assert response.status_code == 200
         assert response.json() == payload
@@ -278,10 +278,10 @@ class TestContractsEndpoints:
 
         with patch("phlo_api.main._get_contract_by_table", return_value=None):
             client = authenticated_client("admin")
-            response = client.get("/api/contracts/raw.unknown_table")
+            response = client.get("/api/v1/contracts/raw.unknown_table")
 
         assert response.status_code == 404
-        assert "Contract not found" in response.json()["detail"]
+        assert "Contract not found" in response.json()["error"]["message"]
 
 
 # =============================================================================

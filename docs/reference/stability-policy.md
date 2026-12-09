@@ -60,7 +60,6 @@ Discovery refuses an installed plugin that declares no range, an unreadable rang
 
 | Surface | Name | Replacement | Removed in |
 | --- | --- | --- | --- |
-| HTTP | `/api/authoring`, `/api/backends`, `/api/config`, `/api/continuity`, `/api/contracts`, `/api/loki`, `/api/maintenance`, `/api/observability`, `/api/plugins`, `/api/registry`, `/api/services` | The same capability under `/api/v1` ([replacements](http-api.md#unversioned-route-replacements)) | `0.21.0` |
 | CLI | `phlo dbt publishing scaffold --iceberg-schema` | `--physical-schema` | `0.21.0` |
 
 The register holds the full list, including removals and recorded exceptions.

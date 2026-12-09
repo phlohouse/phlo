@@ -67,101 +67,101 @@
     {
       "surface": "http",
       "subject": "/api/authoring",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/authoring",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/backends",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/backends",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/config",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/config",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/continuity",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/continuity",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/contracts",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/contracts",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/loki",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/logs",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/maintenance",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/maintenance",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/observability",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/observability",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/plugins",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/plugins",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/registry",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/plugin-registry",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     },
     {
       "surface": "http",
       "subject": "/api/services",
-      "change": "deprecated",
-      "deprecated_in": "0.20.0",
-      "removed_in": "0.21.0",
+      "change": "removed",
+      "removed_in": "0.20.0",
       "replacement": "/api/v1/service-definitions",
-      "decision": "ADR 0100: every capability lives under /api/v1."
+      "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
+      "without_deprecation": true
     }
   ]
 }
