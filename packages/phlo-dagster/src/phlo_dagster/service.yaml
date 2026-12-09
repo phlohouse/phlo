@@ -124,6 +124,8 @@ compose:
   conditional_environment:
     OBSERVE_HTTP_ENDPOINT:
       OBSERVE_HTTP_ENDPOINT: "http://phlo-observer:8080/v1/events"
+    PHLO_CATALOG_URL:
+      PHLO_CATALOG_URL: "http://catalog:8085"
   command:
     [
       "python",
