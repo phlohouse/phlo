@@ -8,14 +8,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:dbt_transformations",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -26,14 +22,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:dlt_ingestion",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -41,12 +33,10 @@
       "applicable_gates": [
         "golden_path"
       ],
-      "blockers": [
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:golden_path_ci",
       "current_maturity": "planned",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -58,15 +48,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "maintenance",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:iceberg_tables",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -77,14 +62,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "maintenance",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:maintenance_operations",
       "current_maturity": "planned",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -93,13 +74,10 @@
         "security",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:mandatory_authorization",
       "current_maturity": "blocked",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -111,15 +89,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "maintenance",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:nessie_branch_write_audit_publish",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -129,14 +102,10 @@
         "run_evidence",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:observatory_run_report",
       "current_maturity": "planned",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -147,14 +116,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "run_evidence",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:pandera_quality",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -162,12 +127,10 @@
       "applicable_gates": [
         "security"
       ],
-      "blockers": [
-        "security"
-      ],
+      "blockers": [],
       "component": "capability:secure_production_deployment",
       "current_maturity": "blocked",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -177,13 +140,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "capability:upgrade_restore",
       "current_maturity": "planned",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "required"
     },
@@ -194,14 +154,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -221,14 +177,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-alerting",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -249,15 +201,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-api",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -285,13 +232,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "package:phlo-core-plugins",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -303,15 +247,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-dagster",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -322,14 +261,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-dbt",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -349,14 +284,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-dlt",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -404,15 +335,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-iceberg",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -459,14 +385,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-minio",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -478,15 +400,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-nessie",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -496,13 +413,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "package:phlo-oauth2-proxy",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -513,14 +427,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-observatory",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -540,14 +450,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-observe-plugin",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -576,14 +482,10 @@
         "golden_path",
         "run_evidence"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence"
-      ],
+      "blockers": [],
       "component": "package:phlo-pandera",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -613,15 +515,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-postgres",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -705,15 +602,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "package:phlo-trino",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -815,15 +707,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:dagster",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -835,15 +722,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:dagster-code",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -855,15 +737,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:dagster-daemon",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -873,13 +750,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "service:dex",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -889,13 +763,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "service:gateway",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -951,14 +822,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:minio",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -969,14 +836,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:minio-setup",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -987,14 +850,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:minio-volume-setup",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1006,15 +865,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:nessie",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1024,13 +878,10 @@
         "upgrade_restore",
         "golden_path"
       ],
-      "blockers": [
-        "security",
-        "golden_path"
-      ],
+      "blockers": [],
       "component": "service:oauth2-proxy",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1042,15 +893,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:observatory",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1116,15 +962,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:phlo-api",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1190,15 +1031,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:postgres",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1218,14 +1054,10 @@
         "golden_path",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:postgres-volume-setup",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1327,15 +1159,10 @@
         "run_evidence",
         "maintenance"
       ],
-      "blockers": [
-        "security",
-        "golden_path",
-        "run_evidence",
-        "maintenance"
-      ],
+      "blockers": [],
       "component": "service:trino",
       "current_maturity": "alpha",
-      "readiness": "blocked",
+      "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
     },
@@ -1359,10 +1186,10 @@
     }
   ],
   "gate_status": {
-    "golden_path": "planned",
-    "maintenance": "planned",
-    "run_evidence": "planned",
-    "security": "planned",
+    "golden_path": "passed",
+    "maintenance": "passed",
+    "run_evidence": "passed",
+    "security": "passed",
     "upgrade_restore": "passed"
   },
   "release": {

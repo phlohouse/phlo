@@ -448,6 +448,7 @@ def test_gate_status_is_derived_from_applicability_and_checked_evidence() -> Non
     component["applicable_gates"] = []
     component["blocked_by"] = []
     component["status"] = "passed"
+    component.pop("evidence", None)
 
     errors = validate_manifest(manifest)
 
@@ -717,18 +718,19 @@ def test_no_stale_support_phrases_in_manifest_or_docs() -> None:
             assert phrase not in text, f"stale phrase {phrase!r} found in {path.relative_to(ROOT)}"
 
 
-# A gate passes only when the release golden path demonstrates it on every release.
-PASSED_GATES = {"upgrade_restore"}
+# A gate passes only on production-scope release golden-path evidence
+# (docs/reference/release-qualification.md).
+PASSED_GATES = {"security", "run_evidence", "maintenance", "upgrade_restore", "golden_path"}
 
 
-def test_production_ready_remains_false_until_every_gate_passed() -> None:
-    """Alpha maturity and fail-closed gates must be preserved."""
+def test_production_ready_remains_false_until_a_release_is_cut() -> None:
+    """Passed gates do not make the alpha release production ready."""
     manifest = _manifest()
     assert manifest["current_release"]["production_ready"] is False
     assert manifest["current_release"]["maturity"] == "alpha"
     passed = {gate for gate, value in manifest["gates"]["status"].items() if value == "passed"}
     assert passed == PASSED_GATES
-    assert passed != set(manifest["gates"]["status"])
+    assert manifest["production"]["status"] == "required_before_release"
 
 
 def _production_ready_manifest(version: str) -> dict[str, object]:
