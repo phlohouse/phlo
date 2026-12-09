@@ -567,7 +567,7 @@ def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
     )
     status = nightly["nightly-status"]
     assert "package-tests" in status["needs"]
-    assert "$PACKAGE_TESTS" in status["steps"][0]["run"]
+    assert "$PACKAGE_TESTS" in status["steps"][-1]["run"]
 
 
 def test_ruleset_requires_exact_pr_gate_and_all_green_squash_queue() -> None:

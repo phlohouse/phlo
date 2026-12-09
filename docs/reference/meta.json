@@ -11,6 +11,7 @@
     "observatory-extensions",
     "quality-checks",
     "packages",
+    "package-support",
     "support-matrix",
     "release-qualification",
     "stability-policy",

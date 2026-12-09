@@ -1,0 +1,398 @@
+{
+  "package_count": 43,
+  "packages": [
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Core CLI, configuration, capabilities, and runtime",
+      "name": "phlo",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.19.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Alerting destinations and hooks for Phlo",
+      "name": "phlo-alerting",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Phlo API - Backend service exposing Phlo internals to Observatory",
+      "name": "phlo-api",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.19.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Core plugin package for Phlo",
+      "name": "phlo-core-plugins",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Dagster service plugin for Phlo",
+      "name": "phlo-dagster",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.19.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "dbt integration capability plugin for Phlo",
+      "name": "phlo-dbt",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "DLT ingestion engine capability plugin for Phlo",
+      "name": "phlo-dlt",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Iceberg table-store capability plugin for Phlo",
+      "name": "phlo-iceberg",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "MinIO service plugin for Phlo",
+      "name": "phlo-minio",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Nessie service plugin for Phlo",
+      "name": "phlo-nessie",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "oauth2-proxy service plugin for Phlo",
+      "name": "phlo-oauth2-proxy",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Phlo Observatory - Data platform UI (bundled with phlo core)",
+      "name": "phlo-observatory",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.19.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "phlo-observe SDK integration and phlo-observer service for Phlo",
+      "name": "phlo-observe-plugin",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.2.2"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine",
+      "name": "phlo-openbao",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Quality checks and schema utilities for Phlo",
+      "name": "phlo-pandera",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.17.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Postgres service plugin for Phlo",
+      "name": "phlo-postgres",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "Trino service plugin for Phlo",
+      "name": "phlo-trino",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Airbyte control-plane integration plugin for Phlo",
+      "name": "phlo-airbyte",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "alloy service plugin for Phlo",
+      "name": "phlo-alloy",
+      "scope": "optional",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "ClickHouse service and resource plugin for Phlo",
+      "name": "phlo-clickhouse",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "clickstack service plugin for Phlo",
+      "name": "phlo-clickstack",
+      "scope": "optional",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Delta Lake table-store capability plugin for Phlo",
+      "name": "phlo-delta",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "DuckDB query-engine plugin for Phlo: queries run in-process on the table store",
+      "name": "phlo-duckdb",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk",
+      "name": "phlo-ducklake",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "grafana service plugin for Phlo",
+      "name": "phlo-grafana",
+      "scope": "optional",
+      "status": "preview",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "hasura service plugin for Phlo",
+      "name": "phlo-hasura",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.17.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Kafka ingestion service plugin for Phlo",
+      "name": "phlo-kafka",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Lineage tracking and visualization for Phlo",
+      "name": "phlo-lineage",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "loki service plugin for Phlo",
+      "name": "phlo-loki",
+      "scope": "optional",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "MCP server for Phlo observability and lakehouse operations",
+      "name": "phlo-mcp",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.17.0"
+    },
+    {
+      "current_maturity": "development_only",
+      "default_install": false,
+      "description": "Example Observatory extension plugin",
+      "name": "phlo-observatory-example",
+      "scope": "outside_v1",
+      "status": "development_only",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "OpenMetadata integration for Phlo",
+      "name": "phlo-openmetadata",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "OpenTelemetry traces and metrics for Phlo",
+      "name": "phlo-otel",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "development_only",
+      "default_install": false,
+      "description": "pgweb service plugin for Phlo",
+      "name": "phlo-pgweb",
+      "scope": "outside_v1",
+      "status": "development_only",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Apache Polaris catalog service plugin for Phlo",
+      "name": "phlo-polaris",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.18.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "postgrest service plugin for Phlo",
+      "name": "phlo-postgrest",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "prometheus service plugin for Phlo",
+      "name": "phlo-prometheus",
+      "scope": "optional",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "RustFS service plugin for Phlo",
+      "name": "phlo-rustfs",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Sling replication ingestion provider for Phlo",
+      "name": "phlo-sling",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "superset service plugin for Phlo",
+      "name": "phlo-superset",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "development_only",
+      "default_install": false,
+      "description": "Testing utilities for Phlo",
+      "name": "phlo-testing",
+      "scope": "outside_v1",
+      "status": "development_only",
+      "version": "0.17.2"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Traefik service plugin for Phlo",
+      "name": "phlo-traefik",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.16.2"
+    },
+    {
+      "current_maturity": "development_only",
+      "default_install": false,
+      "description": "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine",
+      "name": "phlo-transform",
+      "scope": "outside_v1",
+      "status": "development_only",
+      "version": "0.2.0"
+    }
+  ],
+  "release": {
+    "maturity": "alpha",
+    "production_ready": false,
+    "version": "0.19.0"
+  },
+  "schema_version": 1
+}
