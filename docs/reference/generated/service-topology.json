@@ -127,6 +127,27 @@
     },
     {
       "default": false,
+      "depends_on": [
+        "postgres"
+      ],
+      "name": "catalog",
+      "package": "phlo-catalog-plugin",
+      "ports": [
+        {
+          "container_port": 8085,
+          "env_var": "PHLO_CATALOG_PORT",
+          "host_ip": null,
+          "host_port": 8085,
+          "protocol": "tcp"
+        }
+      ],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [],
       "name": "clickhouse",
       "package": "phlo-clickhouse",

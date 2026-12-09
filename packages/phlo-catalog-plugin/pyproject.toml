@@ -1,0 +1,65 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.19.0,<0.20",
+    "click>=8.3.0",
+    "httpx>=0.28.0",
+]
+description = "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo"
+name = "phlo-catalog-plugin"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.cli"]
+catalog = "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin"
+
+[project.entry-points."phlo.plugins.hooks"]
+catalog = "phlo_catalog_plugin.hooks_plugin:CatalogHookPlugin"
+
+[project.entry-points."phlo.plugins.services"]
+catalog = "phlo_catalog_plugin.plugin:PhloCatalogServicePlugin"
+
+[project.entry-points."phlo.metadata_schema"]
+phlo-catalog = "phlo_catalog_plugin.metadata_schema:COMPONENTS"
+
+[project.license]
+text = "Apache-2.0"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "Lightweight data catalogue integration for Phlo."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_catalog_plugin = [
+    "service.yaml",
+    "sql/*.sql",
+]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]
