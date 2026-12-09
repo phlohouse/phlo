@@ -1,4 +1,4 @@
-# ADR 0108: Secrets in an external secret manager
+# ADR 0109: Secrets in an external secret manager
 
 ## Status
 

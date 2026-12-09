@@ -165,4 +165,4 @@ Commands that need a credential stop with a message that names the file's recipi
 - [Secure the stack](secure-the-stack.md) for how credentials reach each service.
 - [Back up and restore](back-up-and-restore.md).
 - [ADR 0071](../architecture/decisions/0071-secrets-encrypted-at-rest-with-sops-and-age.md) for the design.
-- [ADR 0108](../architecture/decisions/0108-secrets-in-an-external-secret-manager.md) for secret managers.
+- [ADR 0109](../architecture/decisions/0109-secrets-in-an-external-secret-manager.md) for secret managers.
