@@ -66,6 +66,9 @@ router = APIRouter(tags=["loki"])
 DEFAULT_LOKI_URL = "http://loki:3100"
 MAX_REGEX_PATTERN_LENGTH = 512
 REGEX_EVALUATION_TIMEOUT_SECONDS = 0.1
+# Starting the worker's interpreter is not regex evaluation: on a busy or slow
+# host it alone can take longer than the evaluation budget.
+REGEX_WORKER_STARTUP_TIMEOUT_SECONDS = 10.0
 
 LogLevel = Literal["debug", "info", "warn", "error"]
 
@@ -98,7 +101,9 @@ def _start_regex_filter_worker() -> tuple[subprocess.Popen[bytes], Connection, C
 
     ``python -I`` execs a fresh interpreter carrying no shared state from this
     multi-threaded process, unlike ``fork()`` which can copy a thread-held
-    lock and deadlock the child.
+    lock and deadlock the child. The worker announces itself once its
+    interpreter is up; waiting for that here keeps start-up time out of the
+    evaluation deadline.
     """
     to_worker_read, to_worker_write = os.pipe()
     from_worker_read, from_worker_write = os.pipe()
@@ -113,7 +118,21 @@ def _start_regex_filter_worker() -> tuple[subprocess.Popen[bytes], Connection, C
     finally:
         os.close(to_worker_read)
         os.close(from_worker_write)
-    return process, Connection(from_worker_read), Connection(to_worker_write)
+    reader, writer = Connection(from_worker_read), Connection(to_worker_write)
+    try:
+        ready = reader.poll(REGEX_WORKER_STARTUP_TIMEOUT_SECONDS) and reader.recv() == ("ready", [])
+    except (EOFError, OSError):
+        ready = False
+    if not ready:
+        for connection in (reader, writer):
+            with contextlib.suppress(OSError):
+                connection.close()
+        with contextlib.suppress(OSError):
+            process.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=2)
+        raise _RegexEvaluationTimeoutError
+    return process, reader, writer
 
 
 def _drop_regex_filter_worker() -> None:
