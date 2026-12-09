@@ -14,6 +14,7 @@ dev = [
     "phlo-delta>=0.1.0",
     "phlo-duckdb[dbt]>=0.1.0",
     "phlo-ducklake>=0.1.0",
+    "phlo-openbao>=0.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "sqlfluff>=4.2.0",
@@ -139,6 +140,7 @@ defaults = [
     "phlo-oauth2-proxy>=0.18.0",
     "phlo-observatory>=0.1.0",
     "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
 # The local stack: tables as Parquet on disk (DuckLake), queries in-process
@@ -157,8 +159,10 @@ ducklake = [
     "phlo-oauth2-proxy>=0.18.0",
     "phlo-observatory>=0.1.0",
     "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
 ]
 observe = ["phlo-observe-plugin>=0.1.0"]
+openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
 runtime = [
     "asyncpg>=0.30.0",
@@ -207,6 +211,7 @@ root_packages = [
     "phlo_delta",
     "phlo_duckdb",
     "phlo_ducklake",
+    "phlo_openbao",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -321,6 +326,7 @@ modules = [
     "phlo_delta",
     "phlo_duckdb",
     "phlo_ducklake",
+    "phlo_openbao",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -365,6 +371,7 @@ forbidden_modules = [
     "phlo_delta",
     "phlo_duckdb",
     "phlo_ducklake",
+    "phlo_openbao",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -493,6 +500,7 @@ extra-paths = [
     "packages/phlo-delta/src",
     "packages/phlo-duckdb/src",
     "packages/phlo-ducklake/src",
+    "packages/phlo-openbao/src",
     "packages/phlo-dlt/src",
     "packages/phlo-sling/src",
     "packages/phlo-grafana/src",
@@ -581,6 +589,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-ducklake]
+workspace = true
+
+[tool.uv.sources.phlo-openbao]
 workspace = true
 
 [tool.uv.sources.phlo-dlt]

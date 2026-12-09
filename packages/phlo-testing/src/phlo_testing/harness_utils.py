@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.config.layout import env_defaults_path, env_secrets_path
-from phlo.config.project_secrets import secrets_form, update_project_secrets
+from phlo.config.project_secrets import is_managed, secrets_form, update_project_secrets
 
 from phlo_testing.harness_core import (
     log,
@@ -78,7 +78,7 @@ def apply_env_updates(phlo_dir: Path, updates: dict[str, str]) -> None:
     defaults = env_defaults_path(phlo_dir)
     defaults.parent.mkdir(parents=True, exist_ok=True)
     upsert_env_file(defaults, updates)
-    if secrets_form(phlo_dir) == "encrypted":
+    if is_managed(secrets_form(phlo_dir)):
         update_project_secrets(phlo_dir, updates)
         return
     secrets = env_secrets_path(phlo_dir)

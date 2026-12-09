@@ -25,6 +25,7 @@
       {"name": "phlo-dlt", "version": "0.18.0"},
       {"name": "phlo-duckdb", "version": "0.1.0"},
       {"name": "phlo-ducklake", "version": "0.1.0"},
+      {"name": "phlo-openbao", "version": "0.1.0"},
       {"name": "phlo-grafana", "version": "0.18.0"},
       {"name": "phlo-hasura", "version": "0.17.2"},
       {"name": "phlo-iceberg", "version": "0.18.0"},
@@ -97,6 +98,7 @@
         "package:phlo-nessie",
         "package:phlo-oauth2-proxy",
         "package:phlo-alerting",
+        "package:phlo-openbao",
         "package:phlo-observatory",
         "package:phlo-observe-plugin",
         "package:phlo-pandera",
@@ -554,6 +556,17 @@
       "evidence": [
         "packages/phlo-ducklake/pyproject.toml",
         "packages/phlo-ducklake/tests"
+      ]
+    },
+    {
+      "name": "phlo-openbao",
+      "scope": "blessed_core",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Ships in the default extras so `secrets: {provider: openbao}` in phlo.yaml works out of the box; inert until selected. KV v2 reads, check-and-set writes, versions and token/AppRole sign-in have focused tests, including against a real OpenBao server, while shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-openbao/pyproject.toml",
+        "packages/phlo-openbao/tests"
       ]
     },
     {
@@ -1708,6 +1721,21 @@
       },
       {
         "name": "package:phlo-alerting",
+        "status": "passed",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path",
+          "run_evidence"
+        ],
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/release_golden_path.py"
+        ]
+      },
+      {
+        "name": "package:phlo-openbao",
         "status": "passed",
         "applicable_gates": [
           "security",

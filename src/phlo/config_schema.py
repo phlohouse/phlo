@@ -779,6 +779,25 @@ class AlertsConfig(BaseModel):
         return [value] if isinstance(value, str) else value
 
 
+class SecretsConfig(BaseModel):
+    """Opt-in external secret manager for the project's generated credentials.
+
+    Absent means the secrets stay in the project (``.phlo/secrets/.env``, or
+    encrypted in ``.phlo/secrets.sops.env``). ``provider`` names an installed
+    secret backend; the other keys are that backend's own settings.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    provider: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^[a-z0-9][a-z0-9_-]*$"),
+    ] = Field(
+        description="Installed secret backend that holds the secrets, such as `openbao`; "
+        "`phlo secrets use <provider>` moves them there.",
+    )
+
+
 class TlsConfig(BaseModel):
     """Opt-in TLS for traffic inside the generated stack (off by default)."""
 
@@ -822,6 +841,8 @@ class ProjectConfig(BaseModel):
 
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
+    # Opt-in external secret manager; absent keeps secrets in the project.
+    secrets: SecretsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.

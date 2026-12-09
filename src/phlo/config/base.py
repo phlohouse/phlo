@@ -11,7 +11,12 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from pydantic_settings.sources import EnvSettingsSource
 
 from phlo.config.env import project_env_files, resolve_project_root, use_project_root
-from phlo.config.project_secrets import ProjectSecretsError, read_project_secrets, secrets_form
+from phlo.config.project_secrets import (
+    ProjectSecretsError,
+    is_managed,
+    read_project_secrets,
+    secrets_form,
+)
 
 
 class ProjectSecretsSettingsSource(EnvSettingsSource):
@@ -26,7 +31,7 @@ class ProjectSecretsSettingsSource(EnvSettingsSource):
     def _load_env_vars(self) -> Mapping[str, str | None]:
         phlo_dir = resolve_project_root() / ".phlo"
         try:
-            if secrets_form(phlo_dir) != "encrypted":
+            if not is_managed(secrets_form(phlo_dir)):
                 return {}
             secrets = read_project_secrets(phlo_dir)
         except ProjectSecretsError:

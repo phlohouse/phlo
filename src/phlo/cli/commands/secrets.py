@@ -2,8 +2,9 @@
 
 Projects keep their secrets in ``.phlo/secrets/.env`` (ignored by Git) until
 `phlo secrets encrypt` moves them, encrypted with SOPS and age, into
-``.phlo/secrets.sops.env``, which is safe to commit. The age key stays in the
-user's sops key file, outside the project. These commands work on either form.
+``.phlo/secrets.sops.env``, which is safe to commit (the age key stays in the
+user's sops key file, outside the project), or `phlo secrets use <provider>`
+moves them into an external secret manager. These commands work on every form.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ def _local_recipients() -> list[str]:
 
 @click.group("secrets", cls=PhloGroup)
 def secrets_group() -> None:
-    """Read and change the project's secrets, encrypted with SOPS and age."""
+    """Read and change the project's secrets, wherever the project keeps them."""
 
 
 @secrets_group.command("status", cls=PhloCommand)
@@ -71,7 +72,21 @@ def secrets_status(output_json: bool) -> None:
         "local_recipients": local,
     }
     recipients: list[str] = []
-    if form == "encrypted":
+    if form == "provider":
+        configured = _guard(lambda: store.provider_settings(phlo_dir))
+        assert configured is not None
+        data["provider"] = configured[0]
+        provider = _guard(lambda: store.project_provider(phlo_dir))
+        assert provider is not None
+        data["location"] = _guard(provider.describe)
+        try:
+            store.read_project_secrets(phlo_dir)
+            data["readable"] = True
+        except store.ProjectSecretsError as exc:
+            # Unreachable, refused or signed out: status reports it rather than failing.
+            data["readable"] = False
+            data["error"] = str(exc)
+    elif form == "encrypted":
         recipients = _guard(lambda: store.project_recipients(phlo_dir))
         data["file"] = _relative(store.encrypted_secrets_path(phlo_dir))
         data["recipients"] = recipients
@@ -83,6 +98,11 @@ def secrets_status(output_json: bool) -> None:
         return
     if form == "absent":
         click.echo("This project has no secrets yet. Run `phlo services init`.")
+        return
+    if form == "provider":
+        click.echo(f"Secrets are in {data['location']} (phlo.yaml secrets.provider).")
+        if not data["readable"]:
+            click.echo(f"This machine cannot read them: {data['error']}")
         return
     if form == "plaintext":
         click.echo(f"Secrets are in {data['file']}: not encrypted and not committed.")
@@ -254,6 +274,70 @@ def secrets_decrypt() -> None:
     phlo_dir = _phlo_dir()
     path = _guard(lambda: store.decrypt_project_secrets(phlo_dir))
     click.echo(f"Wrote the project's secrets unencrypted to {_relative(path)} (ignored by Git).")
+
+
+def _parse_options(options: tuple[str, ...]) -> dict[str, object]:
+    import yaml
+
+    settings: dict[str, object] = {}
+    for option in options:
+        key, sep, value = option.partition("=")
+        key = key.strip()
+        if not sep or not key or key == "provider":
+            raise click.BadParameter(f"{option!r} is not KEY=VALUE", param_hint="--set")
+        # YAML scalars, so numbers and booleans keep their type in phlo.yaml.
+        parsed = yaml.safe_load(value) if value.strip() else ""
+        settings[key] = parsed if isinstance(parsed, str | int | float | bool) else value
+    return settings
+
+
+@secrets_group.command("use", cls=PhloCommand)
+@click.argument("provider")
+@click.option(
+    "--set",
+    "options",
+    multiple=True,
+    metavar="KEY=VALUE",
+    help="A setting of the secret backend, recorded in phlo.yaml `secrets:`; repeat for "
+    "several (for OpenBao: address=https://bao:8200, mount=secret, path=phlo/NAME). "
+    "Default: the settings already in phlo.yaml.",
+)
+@require_mutation_authorization("secrets.use")
+def secrets_use(provider: str, options: tuple[str, ...]) -> None:
+    """Move the project's secrets into PROVIDER, or back into the project with `file`.
+
+    PROVIDER is an installed secret backend, such as `openbao`. phlo copies the
+    secrets there, reads them back, records `secrets: {provider: ...}` in
+    phlo.yaml and deletes the project's secrets files. `phlo secrets use file`
+    writes them back to .phlo/secrets/.env and removes the block; the secret
+    manager keeps its copy.
+    """
+    phlo_dir = _phlo_dir()
+    if provider == store.PROJECT_FILE_PROVIDER:
+        if options:
+            raise click.BadParameter("`file` takes no settings", param_hint="--set")
+        path = _guard(lambda: store.move_to_project(phlo_dir))
+        click.echo(
+            f"Moved the project's secrets into {_relative(path)} (ignored by Git) and removed "
+            "`secrets:` from phlo.yaml. The secret manager still holds its copy."
+        )
+        click.echo(_APPLY_HINT)
+        return
+    settings = _parse_options(options)
+    if not settings:
+        configured = _guard(lambda: store.provider_settings(phlo_dir))
+        if configured is not None and configured[0] == provider:
+            settings = configured[1]
+    if _compose_reads_plaintext_file(phlo_dir):
+        raise click.ClickException(
+            "This project's .phlo/docker-compose.yml was generated by an earlier phlo and "
+            "reads .phlo/secrets/.env directly. Regenerate it first with "
+            "`phlo services init --force` (or `phlo upgrade apply`), then run this again."
+        )
+    moved = _guard(lambda: store.move_to_provider(phlo_dir, provider, settings))
+    click.echo(f"Moved the project's secrets into {_guard(moved.describe)}.")
+    click.echo("Recorded it in phlo.yaml (`secrets:`); the project holds no secrets files now.")
+    click.echo(_APPLY_HINT)
 
 
 @secrets_group.group("recipients", cls=PhloGroup, invoke_without_command=True)

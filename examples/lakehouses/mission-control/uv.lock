@@ -2224,6 +2224,9 @@ requires-dist = [
     { name = "phlo-observe-plugin", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'observe'", editable = "../../../packages/phlo-observe-plugin" },
+    { name = "phlo-openbao", marker = "extra == 'defaults'", editable = "../../../packages/phlo-openbao" },
+    { name = "phlo-openbao", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-openbao" },
+    { name = "phlo-openbao", marker = "extra == 'openbao'", editable = "../../../packages/phlo-openbao" },
     { name = "phlo-openmetadata", marker = "extra == 'openmetadata'", editable = "../../../packages/phlo-openmetadata" },
     { name = "phlo-pandera", marker = "extra == 'defaults'", editable = "../../../packages/phlo-pandera" },
     { name = "phlo-pandera", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-pandera" },
@@ -2240,7 +2243,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.0" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openmetadata", "runtime"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openbao", "openmetadata", "runtime"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]
@@ -2284,6 +2287,7 @@ dev = [
     { name = "phlo-observatory-example", editable = "../../../packages/phlo-observatory-example" },
     { name = "phlo-observe", specifier = ">=0.2.3,<0.3" },
     { name = "phlo-observe-plugin", editable = "../../../packages/phlo-observe-plugin" },
+    { name = "phlo-openbao", editable = "../../../packages/phlo-openbao" },
     { name = "phlo-openmetadata", editable = "../../../packages/phlo-openmetadata" },
     { name = "phlo-otel", editable = "../../../packages/phlo-otel" },
     { name = "phlo-pandera", editable = "../../../packages/phlo-pandera" },

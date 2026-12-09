@@ -96,7 +96,7 @@ _BUILTIN_COMMANDS = {
     ),
     "secrets": (
         "phlo.cli.commands.secrets:secrets_group",
-        "Read and change the project's secrets, encrypted with SOPS and age.",
+        "Read and change the project's secrets, wherever the project keeps them.",
     ),
     "schema-migrate": (
         "phlo.cli.commands.schema_migrate:schema_migrate_group",

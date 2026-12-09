@@ -1178,11 +1178,31 @@ def _check_secrets_no_bundled_shared(context: _CheckContext) -> ProductionReadin
     )
 
 
+def _secrets_in_secret_manager(phlo_dir: Path) -> bool:
+    from phlo.config.project_secrets import ProjectSecretsError, provider_settings
+
+    try:
+        return provider_settings(phlo_dir) is not None
+    except ProjectSecretsError:
+        return False
+
+
 def _check_secrets_env_local_0600(context: _CheckContext) -> ProductionReadinessCheck:
     source = "filesystem metadata"
     phlo_dir: Path = context["phlo_dir"]
     env_local = env_secrets_path(phlo_dir)
     encrypted = encrypted_secrets_path(phlo_dir)
+    if _secrets_in_secret_manager(phlo_dir) and not env_local.exists():
+        return ProductionReadinessCheck(
+            id=ProductionReadinessCheckId.SECRETS_ENV_LOCAL_0600,
+            state=ProductionReadinessState.PASSED,
+            message=(
+                "secrets are held by the secret manager phlo.yaml names (secrets.provider); "
+                "no plaintext secrets file exists"
+            ),
+            remediation="",
+            source=source,
+        )
     if encrypted.is_file() and not env_local.exists():
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.SECRETS_ENV_LOCAL_0600,

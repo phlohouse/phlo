@@ -2,7 +2,9 @@
 
 Secrets are the generated credentials, under ``.phlo/secrets/`` or encrypted
 in ``.phlo/secrets.sops.env``, and the env layers Compose reads; the data volumes were initialised with those values, so
-they always travel with the data. Runtime state is every directory inside the
+they always travel with the data. Secrets held by a secret manager stay there:
+the backup records the manager's version of them, and a restore puts that
+version back. Runtime state is every directory inside the
 project that a service mounts read-write (Observatory settings, API state,
 uploads, notebooks and their runs, and so on), found from the resolved Compose
 model rather than a fixed list so optional services are covered too.
@@ -21,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.backup.stack import ComposeStack
-from phlo.config import age_keys, sops_dotenv
+from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config.layout import project_env_paths
 from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
 
@@ -108,7 +110,11 @@ def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
             kind = "dir" if absolute.is_dir() else "file"
             tar.add(absolute, arcname=relative.as_posix(), recursive=True, filter=_not_cache)
             recorded.append({"path": relative.as_posix(), "kind": kind})
-    return {"file": ARCHIVE_NAME, "paths": recorded}
+    evidence: dict[str, Any] = {"file": ARCHIVE_NAME, "paths": recorded}
+    held = project_secrets.secrets_revision(stack.phlo_dir)
+    if held is not None:
+        evidence["secrets_provider"] = held
+    return evidence
 
 
 def _clear(path: Path) -> None:
@@ -150,14 +156,44 @@ def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
         (project_dir / _ENCRYPTED_SECRETS).unlink(missing_ok=True)
     with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
         tar.extractall(project_dir, filter="data")
+    held = evidence.get("secrets_provider")
+    if held:
+        project_secrets.restore_secrets_revision(project_dir / ".phlo", held)
 
 
-def unopenable_secrets(source: Path) -> str | None:
-    """Why this machine could not open the backup's encrypted secrets, or None.
+def _holds_local_secrets(evidence: dict[str, Any]) -> bool:
+    local = {_SECRETS_DIR.as_posix(), _ENCRYPTED_SECRETS.as_posix()}
+    return any(
+        entry.get("path") in local and entry.get("kind") != "absent"
+        for entry in evidence.get("paths") or []
+    )
 
-    Restoring secrets that no local age key opens would leave a lakehouse that
-    cannot start, so restore checks this before it changes anything.
+
+def unopenable_secrets(
+    source: Path, evidence: dict[str, Any] | None = None, project_dir: Path | None = None
+) -> str | None:
+    """Why this machine could not open the backup's secrets, or None.
+
+    Restoring secrets that no local age key opens, or that the secret manager
+    no longer has, would leave a lakehouse that cannot start, so restore
+    checks this before it changes anything.
     """
+    if evidence is not None and project_dir is not None:
+        phlo_dir = project_dir / ".phlo"
+        held = evidence.get("secrets_provider")
+        if held:
+            problem = project_secrets.check_secrets_revision(phlo_dir, held)
+            return f"the backup's secrets cannot be put back: {problem}." if problem else None
+        try:
+            configured = project_secrets.provider_settings(phlo_dir)
+        except project_secrets.ProjectSecretsError as exc:
+            return str(exc)
+        if configured is not None and _holds_local_secrets(evidence):
+            return (
+                "the backup keeps its secrets in the project, but phlo.yaml now keeps them in "
+                f"{configured[0]} (secrets.provider). Run `phlo secrets use "
+                f"{project_secrets.PROJECT_FILE_PROVIDER}` first, then restore."
+            )
     with tarfile.open(source / ARCHIVE_NAME, "r:gz") as tar:
         try:
             member = tar.getmember(_ENCRYPTED_SECRETS.as_posix())

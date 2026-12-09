@@ -1592,7 +1592,3 @@ class OrchestratorLauncherProvider(Protocol):
     async def launch_backfill(self, **kwargs: Any) -> Any: ...
 
     async def list_partitions(self, **kwargs: Any) -> list[dict[str, str]]: ...
-
-
-class SecretBackend(Protocol):
-    """Reserved capability with no registered implementations or consumer operations."""

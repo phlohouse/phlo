@@ -1,40 +1,56 @@
 """One place to read and write a project's generated secrets.
 
-A project keeps its secrets in one of two forms:
+A project keeps its secrets in one of three forms:
 
-* Encrypted (the default for new projects): ``.phlo/secrets.sops.env``, a
+* Plaintext (the default): ``.phlo/secrets/.env``, mode 0600 and ignored by
+  Git.
+* Encrypted (opt-in, ``phlo secrets encrypt``): ``.phlo/secrets.sops.env``, a
   SOPS dotenv file encrypted to one or more age recipients. It is safe to
   commit; the age key that opens it stays outside the project (see
   :mod:`phlo.config.age_keys`). phlo decrypts it in memory when it needs a
   value and never writes the plaintext to disk.
-* Plaintext: ``.phlo/secrets/.env``, mode 0600 and ignored by Git. Projects
-  created before encryption keep this form until ``phlo secrets encrypt``.
+* Provider (opt-in, ``phlo secrets use <provider>``): an external secret
+  manager named by ``secrets.provider`` in phlo.yaml, reached through an
+  installed secret backend (:mod:`phlo.capabilities.secrets`). Nothing is
+  kept in the project.
 
-Both at once is refused: phlo cannot tell which one is current.
+More than one at once is refused: phlo cannot tell which one is current.
 
 Inside a phlo container the secrets arrive as a file Compose mounts at
 ``/run/secrets/phlo-project-secrets.env``; code there reads that instead of
-decrypting, because the age key never enters a container.
+decrypting or calling the secret manager, because neither the age key nor the
+manager's credential enters a container.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import tempfile
+import threading
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.config import age_keys, sops_dotenv
 from phlo.config.layout import env_secrets_path, project_env_paths
+
+if TYPE_CHECKING:
+    # phlo.capabilities imports configuration, so it is imported where used.
+    from phlo.capabilities.secrets import SecretBackend, SecretBackendContext
 
 ENCRYPTED_SECRETS_FILE = "secrets.sops.env"
 # Where Compose mounts the project's secrets inside services that run
 # project code; phlo.plugins.compose.secret_env exports them into the process.
 RUNTIME_SECRETS_PATH = Path("/run/secrets/phlo-project-secrets.env")
 
-SecretsForm = Literal["encrypted", "plaintext", "absent"]
+SecretsForm = Literal["encrypted", "plaintext", "provider", "absent"]
+# Forms with no plaintext file for Compose to read: phlo hands Compose the values.
+MANAGED_FORMS: frozenset[str] = frozenset({"encrypted", "provider"})
+# `phlo secrets use file` moves them back into the project.
+PROJECT_FILE_PROVIDER = "file"
 
 
 class ProjectSecretsError(RuntimeError):
@@ -65,10 +81,211 @@ def _relative(phlo_dir: Path, path: Path) -> str:
         return str(path)
 
 
+@dataclass(frozen=True, slots=True)
+class SecretsProvider:
+    """The secret manager phlo.yaml names, with the backend that reaches it."""
+
+    name: str
+    backend: SecretBackend
+    context: SecretBackendContext
+
+    def describe(self) -> str:
+        return f"{self.name}: {_backend_call(lambda: self.backend.describe(self.context))}"
+
+
+def _phlo_yaml(phlo_dir: Path) -> Path:
+    return phlo_dir.parent / "phlo.yaml"
+
+
+def _read_phlo_yaml(phlo_dir: Path) -> dict[str, Any]:
+    import yaml
+
+    path = _phlo_yaml(phlo_dir)
+    if not path.is_file():
+        return {}
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise ProjectSecretsError(f"phlo.yaml cannot be read: {exc}") from exc
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def provider_settings(phlo_dir: Path) -> tuple[str, dict[str, Any]] | None:
+    """The ``secrets:`` block of phlo.yaml as (provider, settings), or None when absent.
+
+    Read from the file each time, not the cached project model, so a command
+    that has just changed it sees the change.
+    """
+    block = _read_phlo_yaml(phlo_dir).get("secrets")
+    if block is None:
+        return None
+    from pydantic import ValidationError
+
+    from phlo.config_schema import SecretsConfig
+
+    try:
+        config = SecretsConfig.model_validate(block)
+    except ValidationError as exc:
+        fields = ", ".join(
+            ".".join(["secrets", *map(str, error["loc"])]) + f" ({error['msg']})"
+            for error in exc.errors()
+        )
+        raise ProjectSecretsError(f"phlo.yaml: invalid {fields}") from exc
+    settings = {key: value for key, value in block.items() if key != "provider"}
+    return config.provider, settings
+
+
+_backend_lock = threading.Lock()
+_backends: dict[str, SecretBackend] = {}
+
+
+def register_secret_backend(name: str, backend: SecretBackend) -> None:
+    """Make ``backend`` the secret backend ``secrets.provider: <name>`` selects in this process.
+
+    Installed plugins need not call this: they are found through the
+    ``phlo.secret_backends`` entry point group.
+    """
+    with _backend_lock:
+        _backends[name] = backend
+
+
+def unregister_secret_backend(name: str) -> None:
+    """Forget a backend registered with :func:`register_secret_backend`."""
+    with _backend_lock:
+        _backends.pop(name, None)
+
+
+def secret_backend(name: str) -> SecretBackend:
+    """The installed secret backend called ``name``.
+
+    Looks among backends registered in this process, then loads the
+    ``phlo.secret_backends`` entry point of that name: a ``SecretBackendSpec``
+    (or any object with ``name`` and ``provider``), a backend, or a callable
+    returning one of those.
+    """
+    from importlib.metadata import entry_points
+
+    from phlo.capabilities.secrets import SECRET_BACKEND_ENTRY_POINT_GROUP
+
+    with _backend_lock:
+        if name in _backends:
+            return _backends[name]
+        available = list(entry_points(group=SECRET_BACKEND_ENTRY_POINT_GROUP))
+        found = [ep for ep in available if ep.name == name]
+        if not found:
+            installed = sorted(set(_backends) | {ep.name for ep in available})
+            raise ProjectSecretsError(
+                f"phlo.yaml secrets.provider is {name!r}, but no installed plugin provides a "
+                f"secret backend called {name!r} (installed: {', '.join(installed) or 'none'}). "
+                f"Find the package that provides it with `phlo plugin search {name}` and add it "
+                "to the project."
+            )
+        loaded = found[0].load()
+        if callable(loaded) and not hasattr(loaded, "read"):
+            loaded = loaded()
+        backend = getattr(loaded, "provider", loaded)
+        if getattr(loaded, "name", name) != name or not all(
+            callable(getattr(backend, method, None))
+            for method in ("validate", "describe", "read", "write", "revision", "read_revision")
+        ):
+            raise ProjectSecretsError(
+                f"the {name!r} entry point in {SECRET_BACKEND_ENTRY_POINT_GROUP} does not give a "
+                f"secret backend called {name!r}"
+            )
+        _backends[name] = backend
+        return backend
+
+
+def _project_name(phlo_dir: Path) -> str:
+    name = _read_phlo_yaml(phlo_dir).get("name")
+    return str(name) if isinstance(name, str) and name.strip() else phlo_dir.parent.resolve().name
+
+
+def project_provider(phlo_dir: Path) -> SecretsProvider | None:
+    """The secret manager this project's phlo.yaml selects, or None when it selects none."""
+    configured = provider_settings(phlo_dir)
+    if configured is None:
+        return None
+    return _provider(phlo_dir, *configured)
+
+
+def _provider(phlo_dir: Path, name: str, settings: Mapping[str, Any]) -> SecretsProvider:
+    from phlo.capabilities.secrets import SecretBackendContext
+
+    backend = secret_backend(name)
+    context = SecretBackendContext(
+        project_root=phlo_dir.parent.resolve(),
+        project_name=_project_name(phlo_dir),
+        settings=dict(settings),
+    )
+    _backend_call(lambda: backend.validate(context))
+    return SecretsProvider(name=name, backend=backend, context=context)
+
+
+def _backend_call(action):
+    from phlo.capabilities.secrets import SecretBackendError, SecretBackendUnavailableError
+
+    try:
+        return action()
+    except SecretBackendUnavailableError as exc:
+        raise SecretsUnavailableError(str(exc)) from exc
+    except SecretBackendError as exc:
+        raise ProjectSecretsError(str(exc)) from exc
+
+
+_provider_cache: dict[str, dict[str, str]] = {}
+
+
+def _provider_key(provider: SecretsProvider) -> str:
+    return json.dumps(
+        [provider.name, str(provider.context.project_root), dict(provider.context.settings)],
+        sort_keys=True,
+        default=str,
+    )
+
+
+def _provider_read(provider: SecretsProvider) -> dict[str, str]:
+    key = _provider_key(provider)
+    if key not in _provider_cache:
+        values = _backend_call(lambda: provider.backend.read(provider.context))
+        _provider_cache[key] = {str(k): str(v) for k, v in values.items()}
+    return dict(_provider_cache[key])
+
+
+def _provider_write(provider: SecretsProvider, values: Mapping[str, str]) -> None:
+    clean = {str(k): "" if v is None else str(v) for k, v in values.items()}
+    for key, value in clean.items():
+        if "\n" in value or "\r" in value:
+            raise ProjectSecretsError(
+                f"{key} contains a newline, which phlo cannot pass to services"
+            )
+    _provider_cache.pop(_provider_key(provider), None)
+    _backend_call(lambda: provider.backend.write(provider.context, clean))
+    _provider_cache[_provider_key(provider)] = dict(clean)
+
+
 def secrets_form(phlo_dir: Path) -> SecretsForm:
-    """Which form the project's secrets take; refuses a project that has both."""
+    """Which form the project's secrets take; refuses a project that has more than one."""
     encrypted = encrypted_secrets_path(phlo_dir).is_file()
     plaintext = plaintext_secrets_path(phlo_dir).is_file()
+    configured = provider_settings(phlo_dir)
+    if configured is not None:
+        local = [
+            _relative(phlo_dir, path)
+            for path, exists in (
+                (plaintext_secrets_path(phlo_dir), plaintext),
+                (encrypted_secrets_path(phlo_dir), encrypted),
+            )
+            if exists
+        ]
+        if local:
+            raise ProjectSecretsError(
+                f"phlo.yaml keeps the secrets in {configured[0]} (secrets.provider), but "
+                f"{' and '.join(local)} also exist, so phlo cannot tell which secrets are "
+                f"current. Run `phlo secrets use {configured[0]}` to finish moving them there, "
+                f"or `phlo secrets use {PROJECT_FILE_PROVIDER}` to move them back."
+            )
+        return "provider"
     if encrypted and plaintext:
         raise ProjectSecretsError(
             f"{_relative(phlo_dir, plaintext_secrets_path(phlo_dir))} and "
@@ -159,15 +376,28 @@ def _no_key_message(
     return f"{message} ({detail})" if detail else message
 
 
+def is_managed(form: SecretsForm) -> bool:
+    """Whether ``form`` has no plaintext file, so phlo hands the values to Compose."""
+    return form in MANAGED_FORMS
+
+
 def read_project_secrets(phlo_dir: Path, *, strip_quotes: bool = True) -> dict[str, str]:
-    """Return the project's secrets, decrypting them when they are encrypted.
+    """Return the project's secrets, decrypting or fetching them as their form needs.
 
     Raises :class:`SecretsUnavailableError` when they are encrypted and no age
-    key opens them, rather than carrying on without credentials.
+    key opens them, or held by a secret manager this machine cannot sign in
+    to, rather than carrying on without credentials.
     """
     form = secrets_form(phlo_dir)
     if form == "absent":
         return {}
+    if form == "provider":
+        if RUNTIME_SECRETS_PATH.is_file():
+            # Inside a phlo container: phlo delivered the values when it started it.
+            return parse_dotenv(RUNTIME_SECRETS_PATH.read_text(encoding="utf-8"))
+        provider = project_provider(phlo_dir)
+        assert provider is not None  # secrets_form said phlo.yaml names one
+        return _provider_read(provider)
     if form == "plaintext":
         return parse_dotenv(
             plaintext_secrets_path(phlo_dir).read_text(encoding="utf-8"),
@@ -189,9 +419,14 @@ def project_env_layers(
     """
     secrets_path = plaintext_secrets_path(phlo_dir)
     layers: list[tuple[Path, dict[str, str]]] = []
+    form = secrets_form(phlo_dir)
     for path in project_env_paths(phlo_dir):
-        if path == secrets_path and secrets_form(phlo_dir) == "encrypted":
+        if path == secrets_path and form == "encrypted":
             layers.append((encrypted_secrets_path(phlo_dir), read_project_secrets(phlo_dir)))
+            continue
+        if path == secrets_path and form == "provider":
+            # No file holds them; the layer keeps the secrets file's place.
+            layers.append((path, read_project_secrets(phlo_dir)))
             continue
         if path.is_file():
             try:
@@ -295,9 +530,16 @@ def write_project_secrets(
 
     A project without secrets yet gets the encrypted form unless ``encrypt``
     is false; the age key is created when this machine has none. ``rotate_key``
-    encrypts under a new data key.
+    encrypts under a new data key. A project whose phlo.yaml names a secret
+    manager writes there (and the returned path is phlo.yaml, which says where).
     """
     form = secrets_form(phlo_dir)
+    if form == "provider":
+        provider = project_provider(phlo_dir)
+        assert provider is not None
+        if _provider_read(provider) != {str(k): str(v) for k, v in values.items()}:
+            _provider_write(provider, values)
+        return _phlo_yaml(phlo_dir)
     if form == "encrypted" or (form == "absent" and encrypt):
         return _write_encrypted(phlo_dir, values, rotate=rotate_key)
     path = plaintext_secrets_path(phlo_dir)
@@ -334,6 +576,11 @@ def encrypt_project_secrets(phlo_dir: Path, recipients: Sequence[str] = ()) -> P
     """Move plaintext secrets into the encrypted file and delete the plaintext."""
     plaintext = plaintext_secrets_path(phlo_dir)
     encrypted = encrypted_secrets_path(phlo_dir)
+    if provider_settings(phlo_dir) is not None:
+        raise ProjectSecretsError(
+            "phlo.yaml keeps the secrets in a secret manager (secrets.provider). Run "
+            f"`phlo secrets use {PROJECT_FILE_PROVIDER}` first to bring them back into the project."
+        )
     if plaintext.parent == phlo_dir:
         raise ProjectSecretsError(
             "This project uses the legacy .phlo/.env.local layout. Run "
@@ -433,3 +680,161 @@ def remove_recipient(phlo_dir: Path, recipient: str) -> list[str]:
     values = read_project_secrets(phlo_dir)
     _write_encrypted(phlo_dir, values, recipients=targets, rotate=True)
     return targets
+
+
+def _local_values(phlo_dir: Path) -> dict[str, str] | None:
+    """The secrets held in the project's own files, or None when it has none."""
+    plaintext = plaintext_secrets_path(phlo_dir)
+    encrypted = encrypted_secrets_path(phlo_dir)
+    if not plaintext.is_file() and not encrypted.is_file():
+        return None
+    values: dict[str, str] = {}
+    if encrypted.is_file():
+        values.update(_decrypt(encrypted, phlo_dir))
+    if plaintext.is_file():
+        values.update(parse_dotenv(plaintext.read_text(encoding="utf-8")))
+    return values
+
+
+def _write_secrets_block(phlo_dir: Path, block: Mapping[str, Any] | None) -> None:
+    from phlo.config.yaml_blocks import replace_top_level_block
+
+    path = _phlo_yaml(phlo_dir)
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    updated = replace_top_level_block(text, "secrets", dict(block) if block else None)
+    if updated != text:
+        path.write_text(updated, encoding="utf-8")
+
+
+def move_to_provider(phlo_dir: Path, name: str, settings: Mapping[str, Any]) -> SecretsProvider:
+    """Move the project's secrets into the secret manager ``name``; record it in phlo.yaml.
+
+    Order makes an interrupted move safe to run again: the values are written
+    and read back first, then phlo.yaml names the manager (from here phlo
+    refuses to run while local files remain), then the local files go.
+    A location that already holds a different set is refused, so two projects
+    cannot overwrite each other's credentials.
+    """
+    if name == PROJECT_FILE_PROVIDER:
+        raise ProjectSecretsError(f"use move_to_project for {PROJECT_FILE_PROVIDER!r}")
+    current = provider_settings(phlo_dir)
+    if current is not None and (current[0], current[1]) != (name, dict(settings)):
+        raise ProjectSecretsError(
+            f"phlo.yaml already keeps the secrets in {current[0]}. Run "
+            f"`phlo secrets use {PROJECT_FILE_PROVIDER}` first to move them back into the "
+            "project, then move them to the new location."
+        )
+    provider = _provider(phlo_dir, name, settings)
+    local = _local_values(phlo_dir)
+    _provider_cache.pop(_provider_key(provider), None)
+    held = _provider_read(provider)
+    if local is None:
+        if not held and current is None:
+            raise ProjectSecretsError(
+                "This project has no secrets yet. Run `phlo services init` first, or add "
+                "the `secrets:` block to phlo.yaml before it so the generated credentials "
+                "go straight to the secret manager."
+            )
+    else:
+        if held and held != local:
+            raise ProjectSecretsError(
+                f"{provider.describe()} already holds {len(held)} secrets that differ from this "
+                "project's. phlo will not overwrite them: point the settings at an empty "
+                "location, or remove what is there if it is no longer used."
+            )
+        if held != local:
+            _provider_write(provider, local)
+        _provider_cache.pop(_provider_key(provider), None)
+        if _provider_read(provider) != local:
+            raise ProjectSecretsError(
+                f"{provider.describe()} did not return the secrets phlo wrote; the project's "
+                "files were left in place."
+            )
+    _write_secrets_block(phlo_dir, {"provider": name, **dict(settings)})
+    plaintext_secrets_path(phlo_dir).unlink(missing_ok=True)
+    encrypted_secrets_path(phlo_dir).unlink(missing_ok=True)
+    _cache.clear()
+    return provider
+
+
+def move_to_project(phlo_dir: Path) -> Path:
+    """Move the secrets from the secret manager into ``.phlo/secrets/.env``.
+
+    The manager keeps its copy; phlo stops reading it once phlo.yaml no
+    longer names it.
+    """
+    configured = provider_settings(phlo_dir)
+    if configured is None:
+        raise ProjectSecretsError("phlo.yaml names no secret manager (secrets.provider).")
+    provider = _provider(phlo_dir, *configured)
+    _provider_cache.pop(_provider_key(provider), None)
+    values = _provider_read(provider)
+    if encrypted_secrets_path(phlo_dir).is_file():
+        raise ProjectSecretsError(
+            f"{_relative(phlo_dir, encrypted_secrets_path(phlo_dir))} exists beside "
+            "secrets.provider; remove the file you do not want first."
+        )
+    path = plaintext_secrets_path(phlo_dir)
+    _atomic_write(path, render_dotenv(values))
+    _write_secrets_block(phlo_dir, None)
+    return path
+
+
+def secrets_revision(phlo_dir: Path) -> dict[str, str] | None:
+    """What a backup records about secrets held by a secret manager, or None.
+
+    The provider and the manager's id of the current set; no values.
+    """
+    if secrets_form(phlo_dir) != "provider":
+        return None
+    provider = project_provider(phlo_dir)
+    assert provider is not None
+    revision = _backend_call(lambda: provider.backend.revision(provider.context))
+    record = {"provider": provider.name, "location": provider.describe()}
+    if revision is not None:
+        record["revision"] = str(revision)
+    return record
+
+
+def _recorded_provider(phlo_dir: Path, record: Mapping[str, Any]) -> SecretsProvider:
+    configured = provider_settings(phlo_dir)
+    if configured is None or configured[0] != record.get("provider"):
+        raise ProjectSecretsError(
+            f"the backup's secrets are in {record.get('location') or record.get('provider')}, "
+            "but phlo.yaml does not name that secret manager now. Put the `secrets:` block "
+            "back in phlo.yaml first."
+        )
+    return _provider(phlo_dir, *configured)
+
+
+def check_secrets_revision(phlo_dir: Path, record: Mapping[str, Any]) -> str | None:
+    """Why the secrets a backup recorded cannot be put back from here, or None."""
+    try:
+        provider = _recorded_provider(phlo_dir, record)
+        if provider.describe() != record.get("location"):
+            return (
+                f"the backup's secrets are in {record.get('location')}, but phlo.yaml now "
+                f"points at {provider.describe()}"
+            )
+        revision = record.get("revision")
+        if revision is None:
+            _provider_read(provider)
+        else:
+            _backend_call(lambda: provider.backend.read_revision(provider.context, str(revision)))
+    except ProjectSecretsError as exc:
+        return str(exc)
+    return None
+
+
+def restore_secrets_revision(phlo_dir: Path, record: Mapping[str, Any]) -> bool:
+    """Make the secret manager hold the set a backup recorded; True when it changed it."""
+    provider = _recorded_provider(phlo_dir, record)
+    revision = record.get("revision")
+    if revision is None:
+        return False  # the manager keeps no versions: the current set stays
+    wanted = _backend_call(lambda: provider.backend.read_revision(provider.context, str(revision)))
+    _provider_cache.pop(_provider_key(provider), None)
+    if _provider_read(provider) == wanted:
+        return False
+    _provider_write(provider, wanted)
+    return True

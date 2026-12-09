@@ -516,7 +516,9 @@ def restore_backup(
             f"confirm with the backup id {backup_id}"
         )
     parts = manifest["parts"]
-    if problem := project_files.unopenable_secrets(set_dir / "project"):
+    if problem := project_files.unopenable_secrets(
+        set_dir / "project", parts["project"], project_dir
+    ):
         raise BackupError(f"{problem} Nothing was changed.")
     with _project_lock(project_dir):
         stack = stack or ComposeStack(project_dir)

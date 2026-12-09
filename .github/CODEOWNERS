@@ -23,6 +23,7 @@
 /packages/phlo-delta/ @iamgp
 /packages/phlo-duckdb/ @iamgp
 /packages/phlo-ducklake/ @iamgp
+/packages/phlo-openbao/ @iamgp
 /packages/phlo-minio/ @iamgp
 /packages/phlo-rustfs/ @iamgp
 /packages/phlo-nessie/ @iamgp

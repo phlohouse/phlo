@@ -1320,6 +1320,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     """Regenerate docker-compose.yml based on current config."""
     from phlo.cli.infrastructure.selection import select_services_to_install
     from phlo.config.project_secrets import (
+        is_managed,
         parse_dotenv,
         read_project_secrets,
         secrets_form,
@@ -1415,7 +1416,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(env_content, encoding="utf-8")
     click.echo(f"Updated: {env_file}")
-    if secrets_form(phlo_dir) == "encrypted":
+    if is_managed(secrets_form(phlo_dir)):
         written = write_project_secrets(
             phlo_dir, parse_dotenv(env_local_content, strip_quotes=False)
         )

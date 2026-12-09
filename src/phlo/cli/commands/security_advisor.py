@@ -199,6 +199,8 @@ def _check_plaintext_secrets(ctx: AdvisorContext) -> AdvisorCheck:
         return finding(check_id, AdvisorState.WARN, str(exc))
     if form == "encrypted":
         return ok(check_id, "Secrets are stored encrypted (.phlo/secrets.sops.env).")
+    if form == "provider":
+        return ok(check_id, "Secrets are held by the secret manager phlo.yaml names.")
     if not _secrets_file_has_values(ctx.secrets_path):
         return not_applicable(check_id, "No secrets file with values was found.")
     relative = ctx.secrets_path.relative_to(ctx.project_root)
