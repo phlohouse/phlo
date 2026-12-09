@@ -22,9 +22,8 @@ import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from golden_path_common import (  # noqa: E402
+# run_golden_path.py puts this directory on sys.path before importing this module.
+from golden_path_common import (
     log_info,
     log_step,
     log_success,
