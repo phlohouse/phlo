@@ -62,6 +62,10 @@ _sdk: Any | None = None
 _sdk_checked = False
 _configured = False
 _configure_failed = False
+# True while the SDK builds its runtime. The SDK holds its runtime lock for the
+# whole build, and anything it logs is routed back here as telemetry: reading
+# the runtime from that log would wait on the lock this thread already holds.
+_configuring = False
 _enabled_override: bool | None = None
 _pretty_drain_attached = False
 _pretty_attach_attempted = False
@@ -206,6 +210,10 @@ def _ensure_configured() -> bool:
     thread sees and win the race. Worker emissions are dropped until the
     process is configured, matching the fail-open contract.
     """
+    if _configuring:
+        # A record logged while the runtime is being built (for example a
+        # spool directory it cannot create) is dropped, not emitted.
+        return False
     if threading.current_thread() is not threading.main_thread():
         # Emit through a runtime the process already configured; never
         # install one from here.
@@ -219,7 +227,7 @@ def configure(**overrides: Any) -> bool:
     Idempotent: subsequent calls are no-ops. A configuration failure is
     logged and contained so emission sites never need error handling.
     """
-    global _configured, _configure_failed, _enabled_override
+    global _configured, _configure_failed, _configuring, _enabled_override
     if _configured:
         return not _configure_failed
     _enabled_override = overrides.get("enabled")
@@ -255,8 +263,16 @@ def configure(**overrides: Any) -> bool:
             # never the right default inside a production process.
             overrides.setdefault("drains", [])
         overrides.setdefault("service_name", "phlo")
-        with _hidden_env("OBSERVE_DRAINS") if "pretty" in drain_names else contextlib.nullcontext():
-            runtime = sdk.configure_phlo(**overrides)
+        _configuring = True
+        try:
+            with (
+                _hidden_env("OBSERVE_DRAINS")
+                if "pretty" in drain_names
+                else contextlib.nullcontext()
+            ):
+                runtime = sdk.configure_phlo(**overrides)
+        finally:
+            _configuring = False
         if want_pretty:
             _attach_pretty_drain(runtime)
     except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
