@@ -8,7 +8,8 @@ Features:
     - Asset status: Materialization state, last run time, and freshness
       indicators derived only from wired evidence sources; assets without a
       wired evidence source report unknown
-    - Service health: Dagster, Trino, MinIO, Nessie connectivity checks
+    - Service health: Dagster, plus Trino, MinIO and Nessie when the
+      project's stack runs them
     - Filtering: By asset group, stale status
     - Output formats: Rich tables or JSON for scripting
     - Color-coded indicators for quick assessment
@@ -37,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import click
+import yaml
 import requests as http_requests
 from requests import exceptions as requests_exceptions
 from rich.console import Console
@@ -44,7 +46,7 @@ from rich.table import Table
 
 from phlo.cli.output import json_envelope
 from phlo.cli.contract import PhloCommand
-from phlo.config.env import load_project_env
+from phlo.config.env import load_project_env, resolve_project_root
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
 from phlo_dagster.settings import get_settings
@@ -430,31 +432,34 @@ def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
         return "stale"
 
 
+_HEALTH_CHECKED_SERVICES = {"trino": "Trino", "minio": "MinIO", "nessie": "Nessie"}
+
+
+def _stack_services() -> set[str] | None:
+    """Return the services the project's generated stack runs, or None if unknown.
+
+    A stack without Trino, MinIO or Nessie (for example ``phlo init --stack
+    ducklake``) must not report them as down.
+    """
+    compose_file = resolve_project_root() / ".phlo" / "docker-compose.yml"
+    try:
+        document = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    if not isinstance(document, dict) or not isinstance(document.get("services"), dict):
+        return None
+    return set(document["services"])
+
+
 def _get_service_status() -> dict[str, dict[str, Any]]:
-    """Get service health status."""
+    """Get the health of Dagster and of each health-checked service in the stack."""
     services: dict[str, dict[str, Any]] = {}
     health_urls = _service_health_urls()
-
-    # Check Dagster
     services["dagster"] = _check_dagster_health(_dagster_graphql_url())
-
-    # Check Trino
-    services["trino"] = _check_service_health(
-        health_urls["trino"],
-        name="Trino",
-    )
-
-    # Check MinIO
-    services["minio"] = _check_service_health(
-        health_urls["minio"],
-        name="MinIO",
-    )
-
-    # Check Nessie
-    services["nessie"] = _check_service_health(
-        health_urls["nessie"],
-        name="Nessie",
-    )
+    stack = _stack_services()
+    for key, name in _HEALTH_CHECKED_SERVICES.items():
+        if stack is None or key in stack:
+            services[key] = _check_service_health(health_urls[key], name=name)
     logger.info("dagster_status_service_checks_completed", service_count=len(services))
 
     return services

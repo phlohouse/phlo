@@ -189,15 +189,15 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-duckdb`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
 ### `phlo-ducklake`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
