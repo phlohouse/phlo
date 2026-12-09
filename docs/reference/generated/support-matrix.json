@@ -212,10 +212,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-clickhouse",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -373,10 +373,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-mcp",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [
@@ -558,10 +558,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-rustfs",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -576,10 +576,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-superset",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -690,19 +690,19 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:clickhouse",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
       "blockers": [],
       "component": "service:clickhouse-setup",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -1115,37 +1115,37 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:rustfs",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
       "blockers": [],
       "component": "service:rustfs-setup",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
       "blockers": [],
       "component": "service:rustfs-volume-setup",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
       "blockers": [],
       "component": "service:superset",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],

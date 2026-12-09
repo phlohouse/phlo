@@ -1,0 +1,104 @@
+name: Live packages
+
+# Proves each optional package the way a user meets it: a fresh project from
+# `phlo init`, the package added with `phlo services add` or as a project
+# dependency, real containers started with `phlo services start`, and the
+# running service asked to do its job. Every package with a test module
+# marked `pytest.mark.live` gets its own job, so a new live test needs no
+# change here. Nightly calls it; it also runs on demand and on pull requests
+# that change the lanes, the harness or a live test, never on every PR.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/live-packages.yml
+      - packages/phlo-testing/src/phlo_testing/live.py
+      - packages/*/tests/test_live_*.py
+      - registry/support/v1.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: live / select packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: List the packages that ship a live test
+        id: packages
+        run: |
+          set -euo pipefail
+          packages="$(grep -l "pytest.mark.live" packages/*/tests/*.py | cut -d/ -f2 | sort -u | jq -R . | jq -sc .)"
+          test "$(jq length <<< "$packages")" -gt 0
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+  live:
+    name: live / ${{ matrix.package }}
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.select.outputs.packages) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Run the package in a fresh lakehouse
+        env:
+          PHLO_LIVE_ROOT: ${{ runner.temp }}/phlo-live
+        # A live run that skips or selects nothing proves nothing.
+        run: >-
+          uv run --locked python -m pytest -p scripts.ci_required -o addopts=
+          -m live --tb=short "packages/$PACKAGE/tests"
+
+      - name: Show container state and logs
+        if: failure()
+        run: |
+          docker ps -a
+          for name in $(docker ps -a --format '{{.Names}}'); do
+            echo "::group::$name"
+            docker logs --tail 150 "$name" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+  status:
+    name: live / status
+    if: always()
+    needs: live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every live package run to succeed
+        env:
+          LIVE: ${{ needs.live.result }}
+        run: test "$LIVE" = success

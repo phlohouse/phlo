@@ -16,6 +16,17 @@ compose:
     traefik.http.routers.oauth2-proxy.priority: "100"
     traefik.http.routers.oauth2-proxy.service: "oauth2-proxy"
     traefik.http.services.oauth2-proxy.loadbalancer.server.port: "4180"
+    # The sign-in middlewares for the Traefik ingress. They live here, with the
+    # service that answers them, so they exist whenever sign-in does; the
+    # generator attaches them to every ingress route of a stack with sign-in.
+    traefik.http.middlewares.phlo-api-auth.forwardauth.address: "http://oauth2-proxy:4180/oauth2/auth"
+    traefik.http.middlewares.phlo-api-auth.forwardauth.trustForwardHeader: "false"
+    traefik.http.middlewares.phlo-api-auth.forwardauth.authResponseHeaders: "X-Auth-Request-Access-Token"
+    traefik.http.middlewares.phlo-api-auth.forwardauth.addAuthCookiesToResponse: "${OAUTH2_PROXY_AUTH_COOKIES:-_oauth2_proxy}"
+    traefik.http.middlewares.phlo-api-login.errors.status: "401"
+    traefik.http.middlewares.phlo-api-login.errors.statusRewrites.401: "302"
+    traefik.http.middlewares.phlo-api-login.errors.service: "oauth2-proxy@docker"
+    traefik.http.middlewares.phlo-api-login.errors.query: "${OAUTH2_PROXY_SIGN_IN_QUERY:-/oauth2/sign_in?rd={url}}"
   environment:
     OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
     OAUTH2_PROXY_REVERSE_PROXY: "true"

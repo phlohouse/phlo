@@ -75,7 +75,8 @@ Resources:
 ### Explicit-environment asset and run reads
 
 The canonical tools `list_assets`, `get_asset`, `list_runs`, and `get_run`
-require `env` to be `prod` or `staging`. The client never supplies a default
+require `env` to name an environment the project declares (for example
+`prod` or `staging`). The client never supplies a default
 environment. These tools call `/api/v1/assets` and `/api/v1/runs` and return
 the unchanged API object inside `payload`, alongside `api_base_url`.
 The corresponding environment resources return the API object directly.

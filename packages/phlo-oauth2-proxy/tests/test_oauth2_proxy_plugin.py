@@ -117,3 +117,37 @@ def test_oauth2_proxy_credentials_survive_secret_file_regeneration():
     assert regenerated["OAUTH2_PROXY_CLIENT_SECRET"] == "issued-by-identity-provider"
     assert regenerated["OAUTH2_PROXY_COOKIE_SECRET"] == cookie_secret
     assert "OAUTH2_PROXY_CLIENT_SECRET" not in _env_values(generate_env([service]))
+
+
+def test_sign_in_service_defines_the_ingress_middlewares():
+    """The forward-auth and sign-in redirect middlewares exist whenever sign-in does."""
+    labels = Oauth2ProxyServicePlugin().service_definition["compose"]["labels"]
+    prefix = "traefik.http.middlewares."
+
+    assert labels[f"{prefix}phlo-api-auth.forwardauth.address"] == (
+        "http://oauth2-proxy:4180/oauth2/auth"
+    )
+    # Identity comes from the token oauth2-proxy verified, never from request headers.
+    assert labels[f"{prefix}phlo-api-auth.forwardauth.trustForwardHeader"] == "false"
+    assert labels[f"{prefix}phlo-api-auth.forwardauth.authResponseHeaders"].split(",") == [
+        "X-Auth-Request-Access-Token"
+    ]
+    assert labels[f"{prefix}phlo-api-auth.forwardauth.addAuthCookiesToResponse"] == (
+        "${OAUTH2_PROXY_AUTH_COOKIES:-_oauth2_proxy}"
+    )
+    assert labels[f"{prefix}phlo-api-login.errors.status"] == "401"
+    assert labels[f"{prefix}phlo-api-login.errors.statusRewrites.401"] == "302"
+    assert labels[f"{prefix}phlo-api-login.errors.service"] == "oauth2-proxy@docker"
+    assert labels[f"{prefix}phlo-api-login.errors.query"] == (
+        "${OAUTH2_PROXY_SIGN_IN_QUERY:-/oauth2/sign_in?rd={url}}"
+    )
+
+
+def test_ingress_middlewares_match_the_names_the_generator_attaches():
+    """Every middleware the generator adds to ingress routes is defined here."""
+    from phlo.plugins.compose.gateway import INGRESS_MIDDLEWARES
+
+    labels = Oauth2ProxyServicePlugin().service_definition["compose"]["labels"]
+    defined = {key.split(".")[3] for key in labels if key.startswith("traefik.http.middlewares.")}
+
+    assert {name.split("@", 1)[0] for name in INGRESS_MIDDLEWARES} == defined

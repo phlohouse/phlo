@@ -33,6 +33,7 @@ from urllib.parse import quote_plus
 import psycopg2
 import ulid
 
+from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
@@ -102,11 +103,12 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
     """Resolve the lineage database URL with PostgreSQL fallback.
 
     First attempts to resolve from explicit lineage environment variables. If not
-    found, constructs a connection string from standard PostgreSQL environment
-    variables with sensible defaults: POSTGRES_HOST (default "postgres"),
-    POSTGRES_PORT (default 5432), POSTGRES_USER (default "phlo") and POSTGRES_DB
-    (default "phlo"). POSTGRES_PASSWORD has no default: when it is unset this
-    raises MissingSecretError. Returns the PostgreSQL connection string.
+    found, uses the project's own PostgreSQL, read from the project's settings
+    and generated secrets (or the POSTGRES_* environment in a container):
+    POSTGRES_HOST (default "postgres"), POSTGRES_PORT (default 5432),
+    POSTGRES_USER (default "phlo") and POSTGRES_DB (default "phlo").
+    POSTGRES_PASSWORD has no default: when it is unset this raises
+    MissingSecretError. Returns the PostgreSQL connection string.
 
     Example:
         >>> import os
@@ -116,14 +118,27 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
     """
     if connection_string := resolve_lineage_db_url():
         return connection_string
-    host, port = _resolve_postgres_host(
-        os.environ.get("POSTGRES_HOST", "postgres"),
-        int(os.environ.get("POSTGRES_PORT", "5432")),
-    )
-    user = quote_plus(os.environ.get("POSTGRES_USER", "phlo"))
-    password = quote_plus(require_secret(os.environ.get("POSTGRES_PASSWORD"), "POSTGRES_PASSWORD"))
-    database = quote_plus(os.environ.get("POSTGRES_DB", "phlo"))
+    project = _ProjectDatabaseSettings()
+    host, port = _resolve_postgres_host(project.postgres_host, project.postgres_port)
+    user = quote_plus(project.postgres_user)
+    password = quote_plus(require_secret(project.postgres_password, "POSTGRES_PASSWORD"))
+    database = quote_plus(project.postgres_db)
     return f"postgresql://{user}:{password}@{host}:{port}/{database}"
+
+
+class _ProjectDatabaseSettings(BaseConfig):
+    """The project's PostgreSQL as its settings and generated secrets describe it.
+
+    Read through the project configuration rather than the process
+    environment, so ``phlo lineage`` on the host finds the same database the
+    pipeline containers write to, with no lineage setting of its own.
+    """
+
+    postgres_host: str = "postgres"
+    postgres_port: int = 5432
+    postgres_user: str = "phlo"
+    postgres_password: str = ""
+    postgres_db: str = "phlo"
 
 
 def _resolve_postgres_host(host: str, port: int) -> tuple[str, int]:

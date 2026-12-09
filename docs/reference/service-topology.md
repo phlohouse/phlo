@@ -58,7 +58,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `rustfs-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml) | `rustfs` | none | none | none | none | false |
 | `rustfs-volume-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml) | none | none | none | none | none | false |
 | `superset` | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) | `postgres`, `trino` | none | none | 10007 → 8088/tcp (SUPERSET_PORT) | none | true |
-| `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `oauth2-proxy`, `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
+| `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
 | `traefik-docker` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) | none | none | none | none | proxy | false |
 | `trino` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) | `nessie` | `object_store` | none | 10005 → 8080/tcp (TRINO_PORT) | none | true |
 | `trino-audit` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/audit-service.yaml) | none | none | none | none | none | false |

@@ -867,9 +867,25 @@ def test_compose_published_ports_default_to_loopback_with_explicit_opt_in(tmp_pa
     assert local["phlo-api"]["environment"]["HOST"] == "0.0.0.0"
     for name in ("phlo-api", "observatory"):
         assert "ports" not in protected[name]
-        assert protected[name]["labels"][f"traefik.http.routers.{name}.middlewares"] == (
-            "phlo-api-login,phlo-api-auth"
+        # Sign-in is the project's choice: without it the ingress route is open.
+        assert f"traefik.http.routers.{name}.middlewares" not in protected[name]["labels"]
+
+    with_sign_in = [
+        *services,
+        discovery.get_service("oauth2-proxy"),
+        discovery.get_service("traefik"),
+    ]
+    assert all(with_sign_in)
+    signed_in = yaml.safe_load(
+        generator.generate_compose(
+            with_sign_in, output_dir=tmp_path, deployment_profile="production"
         )
+    )["services"]
+    for name in ("phlo-api", "observatory"):
+        assert signed_in[name]["labels"][f"traefik.http.routers.{name}.middlewares"] == (
+            "phlo-api-login@docker,phlo-api-auth@docker"
+        )
+    assert "oauth2-proxy" in signed_in["traefik"]["depends_on"]
 
 
 def test_compose_does_not_rewrite_explicit_host_binding(tmp_path) -> None:
