@@ -8,3 +8,4 @@
 
 ### Fixed
 - phlo: regulated mode now writes API audit to a durable sink; before, it had none, so permitted API changes could not satisfy their durable-audit requirement.
+- phlo: the local Observatory development identity (`--observatory-dev`) can read durable run reports, so `/reports` shows them instead of `403`.

@@ -1889,6 +1889,12 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
         ("audit.read", ResourceRef(resource_type="audit", resource_id="run_id=r1"), True),
         ("audit.read", ResourceRef(resource_type="audit", resource_id="env=other"), False),
         ("maintenance.read", ResourceRef(resource_type="maintenance", resource_id="project"), True),
+        (
+            "run.read",
+            ResourceRef(resource_type="run", resource_id="project_id=demo|run_id=r1|attempt=1"),
+            True,
+        ),
+        ("run.read", ResourceRef(resource_type="run", resource_id="env=other"), False),
         ("admin.manage", ResourceRef(resource_type="maintenance", resource_id="project"), False),
     ):
         assert backend.explain_decision(actor, action, resource, context).allowed is allowed

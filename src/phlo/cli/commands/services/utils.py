@@ -1190,6 +1190,8 @@ DEV_PLATFORM_READS = (
     ("observability.read", "observability", ("project", "run_id=*")),
     ("maintenance.read", "maintenance", ("project",)),
     ("audit.read", "audit", ("project", "run_id=*", "asset_key=*")),
+    # Durable run reports (Observatory /reports), keyed by project, run and attempt.
+    ("run.read", "run", ("project_id=*",)),
 )
 
 
