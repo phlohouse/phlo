@@ -23,12 +23,28 @@ from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
 
 
+def _default_project_name() -> str:
+    env_name = (os.environ.get("PHLO_PROJECT_NAME") or os.environ.get("PHLO_PROJECT") or "").strip()
+    if env_name:
+        return env_name
+    try:
+        from phlo.config.project import load_project_config
+
+        cfg = load_project_config()
+        name = str(cfg.get("name") or "").strip() if isinstance(cfg, dict) else ""
+        if name:
+            return name
+    except Exception:
+        pass
+    return "default"
+
+
 def build_asset_urn(asset_key: str, *, project: str | None = None) -> str:
     """Build canonical ``phlo:<project>:<namespace>.<name>`` URN from a Phlo asset key."""
     key = asset_key.strip()
     if key.startswith(("phlo:", "ext:")):
         return key
-    proj = (project or os.environ.get("PHLO_PROJECT_NAME") or "default").strip()
+    proj = (project or _default_project_name()).strip()
     normalized = key.replace("/", ".")
     return f"phlo:{proj}:{normalized}"
 

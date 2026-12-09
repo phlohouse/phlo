@@ -333,6 +333,9 @@ export function CatalogExtensionPage() {
   const [showColumns, setShowColumns] = useState(true)
   const [changes, setChanges] = useState([])
   const [draftDesc, setDraftDesc] = useState('')
+  const [editingCol, setEditingCol] = useState(null)
+  const [draftColDesc, setDraftColDesc] = useState('')
+  const [savingCol, setSavingCol] = useState(false)
   const [newTag, setNewTag] = useState('')
   const [newOwner, setNewOwner] = useState('')
   const [newOwnerRole, setNewOwnerRole] = useState('owner')
@@ -409,6 +412,27 @@ export function CatalogExtensionPage() {
       ])
     } catch {
       setSaveMsg('Unable to save (check catalog.edit permission).')
+    }
+  }
+
+  const saveColumnDescription = async (colName) => {
+    if (!selected) return
+    setSavingCol(true)
+    try {
+      const updated = await apiFetch(`/api/v1/catalog/assets/${encodeURIComponent(selected.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          columns: [{ name: colName, description: draftColDesc }],
+        }),
+      })
+      setSelected(updated)
+      setEditingCol(null)
+      setDraftColDesc('')
+      apiFetch(`/api/v1/catalog/changes?asset_id=${encodeURIComponent(selected.id)}&limit=50`)
+        .then(setChanges)
+        .catch(() => {})
+    } finally {
+      setSavingCol(false)
     }
   }
 
@@ -1070,7 +1094,26 @@ export function CatalogExtensionPage() {
                       el('h2', { style: { margin: 0, fontSize: '17px', fontWeight: 600 } }, selected.name),
                       el('div', { className: 'phlo-cat-mono phlo-cat-muted', style: { marginTop: '2px' } }, selected.urn),
                     ),
-                    el('span', { className: 'phlo-cat-badge phlo-cat-mono' }, selected.kind),
+                    el(
+                      'div',
+                      { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                      selected.urn && selected.urn.startsWith('phlo:')
+                        ? el(
+                            'a',
+                            {
+                              href: `/assets?q=${encodeURIComponent(selected.name)}${
+                                typeof window !== 'undefined' && window.location.search
+                                  ? `&${new URLSearchParams(window.location.search).get('env') ? `env=${encodeURIComponent(new URLSearchParams(window.location.search).get('env'))}` : ''}`
+                                  : ''
+                              }`,
+                              className: 'phlo-cat-btn',
+                              style: { textDecoration: 'none', fontSize: '12px', padding: '5px 10px' },
+                            },
+                            'Open in Assets ↗',
+                          )
+                        : null,
+                      el('span', { className: 'phlo-cat-badge phlo-cat-mono' }, selected.kind),
+                    ),
                   ),
                   el(
                     'div',
@@ -1141,7 +1184,68 @@ export function CatalogExtensionPage() {
                                   !c.classification && !c.masked_by ? el('span', { className: 'phlo-cat-muted' }, '—') : null,
                                 ),
                               ),
-                              el('td', { className: 'phlo-cat-muted' }, c.description || '—'),
+                              el(
+                                'td',
+                                null,
+                                editingCol === c.name
+                                  ? el(
+                                      'div',
+                                      { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+                                      el('input', {
+                                        className: 'phlo-cat-input',
+                                        style: { padding: '4px 8px', fontSize: '12px' },
+                                        value: draftColDesc,
+                                        placeholder: 'Column description…',
+                                        onChange: (e) => setDraftColDesc(e.target.value),
+                                      }),
+                                      el(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'phlo-cat-btn phlo-cat-btn-primary',
+                                          style: { padding: '4px 9px', fontSize: '12px' },
+                                          disabled: savingCol,
+                                          onClick: () => saveColumnDescription(c.name),
+                                        },
+                                        savingCol ? '…' : 'Save',
+                                      ),
+                                      el(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'phlo-cat-btn',
+                                          style: { padding: '4px 9px', fontSize: '12px' },
+                                          onClick: () => {
+                                            setEditingCol(null)
+                                            setDraftColDesc('')
+                                          },
+                                        },
+                                        'Cancel',
+                                      ),
+                                    )
+                                  : el(
+                                      'div',
+                                      { className: 'phlo-cat-row', style: { gap: '8px' } },
+                                      el(
+                                        'span',
+                                        { className: c.description ? '' : 'phlo-cat-muted' },
+                                        c.description || '—',
+                                      ),
+                                      el(
+                                        'button',
+                                        {
+                                          type: 'button',
+                                          className: 'phlo-cat-btn',
+                                          style: { padding: '2px 8px', fontSize: '11.5px', flexShrink: 0 },
+                                          onClick: () => {
+                                            setEditingCol(c.name)
+                                            setDraftColDesc(c.human_description || c.description || '')
+                                          },
+                                        },
+                                        'Edit',
+                                      ),
+                                    ),
+                              ),
                             ),
                           ),
                         ),
