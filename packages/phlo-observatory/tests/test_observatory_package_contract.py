@@ -79,7 +79,9 @@ def test_ui_is_published_behind_sign_in_and_needs_the_api(observatory) -> None:
     assert observatory.default is False
     labels = observatory.compose["labels"]
     assert "!PathPrefix(`/oauth2/`)" in labels["traefik.http.routers.observatory.rule"]
-    assert labels["traefik.http.routers.observatory.middlewares"] == "phlo-api-login,phlo-api-auth"
+    # Sign-in is the project's choice: the stack attaches its middlewares to
+    # every ingress route when sign-in is on, so the manifest names none.
+    assert "traefik.http.routers.observatory.middlewares" not in labels
 
 
 def test_healthcheck_targets_a_route_the_ui_serves(observatory) -> None:
