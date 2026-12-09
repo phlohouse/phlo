@@ -152,13 +152,17 @@ export function Sidebar({
 }) {
   const calm = openIncidentCount === 0
   const visibleServices = environmentServices(services ?? [])
-  const extensionNavItems = extensions.flatMap((ext) =>
-    (ext.manifest.ui?.nav ?? []).map((item) => ({
-      extensionName: ext.name,
-      title: item.title,
-      to: item.to,
-    })),
-  )
+  const extensionNavItems = extensions
+    .filter((ext) =>
+      (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
+    )
+    .flatMap((ext) =>
+      (ext.manifest.ui?.nav ?? []).map((item) => ({
+        extensionName: ext.name,
+        title: item.title,
+        to: item.to,
+      })),
+    )
   return (
     <nav
       aria-label="Primary navigation"
@@ -199,19 +203,26 @@ export function Sidebar({
               </Link>
             )
           })}
-          {extensionNavItems.map((ext) => (
-            <Link
-              key={`${ext.extensionName}:${ext.to}`}
-              to="/extensions/$name"
-              params={{ name: ext.extensionName }}
-              search={{ env }}
-              className={itemCls}
-              activeProps={{ className: activeCls, 'aria-current': 'page' }}
-            >
-              <PuzzleIcon className="size-4 shrink-0" strokeWidth={1.7} />
-              <span className="min-w-0 truncate">{ext.title}</span>
-            </Link>
-          ))}
+          {extensionNavItems.length ? (
+            <>
+              <div className="mt-3 px-2.5 pb-1 text-xs tracking-wide text-muted-foreground">
+                Extensions
+              </div>
+              {extensionNavItems.map((ext) => (
+                <Link
+                  key={`${ext.extensionName}:${ext.to}`}
+                  to="/extensions/$name"
+                  params={{ name: ext.extensionName }}
+                  search={{ env }}
+                  className={itemCls}
+                  activeProps={{ className: activeCls, 'aria-current': 'page' }}
+                >
+                  <PuzzleIcon className="size-4 shrink-0" strokeWidth={1.7} />
+                  <span className="min-w-0 truncate">{ext.title}</span>
+                </Link>
+              ))}
+            </>
+          ) : null}
         </div>
 
         {calm ? (
