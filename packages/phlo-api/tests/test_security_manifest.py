@@ -679,7 +679,9 @@ def test_opt_in_audit_skips_permitted_reads(monkeypatch, tmp_path) -> None:
     _audited(monkeypatch, emitter)
 
     assert (
-        TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"}).status_code
+        TestClient(app)
+        .get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
+        .status_code
         == 200
     )
     assert emitter.events == []
