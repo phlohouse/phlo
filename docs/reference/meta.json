@@ -12,6 +12,7 @@
     "quality-checks",
     "packages",
     "support-matrix",
+    "release-qualification",
     "stability-policy",
     "scale-envelope",
     "crash-recovery",
