@@ -2,7 +2,7 @@
 
 This guide starts a project whose tables live as Parquet files on local disk (DuckLake) and are queried in-process (DuckDB). The only services are Dagster and its PostgreSQL, plus the API and Observatory if you want them. No MinIO, Nessie or Trino.
 
-Use it for one machine or a small team. Move to the lakehouse stack (Iceberg, Nessie, Trino) when you need branch-isolated writes, several engines on the same tables, or object storage.
+Use it for one machine or a small team. It is a supported stack: a nightly CI lane runs it from a fresh project through ingestion, dbt, quality checks and queries in the API and Observatory. Move to the lakehouse stack (Iceberg, Nessie, Trino) when you need branch-isolated writes, several engines on the same tables, or object storage.
 
 ## 1. Create the project
 

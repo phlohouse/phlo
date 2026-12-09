@@ -10,8 +10,8 @@ Phlo `0.19.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 23 |
-| [Preview](#preview) | 16 |
+| [Supported](#supported) | 25 |
+| [Preview](#preview) | 14 |
 | [Development only](#development-only) | 4 |
 
 ## Supported
@@ -37,6 +37,8 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-pandera` | Quality checks and schema utilities for Phlo | yes | core | 0.17.0 |
 | `phlo-postgres` | Postgres service plugin for Phlo | yes | core | 0.18.0 |
 | `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.18.0 |
+| `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.1.0 |
+| `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.1.0 |
 | `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.17.2 |
 | `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.16.2 |
 | `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.16.2 |
@@ -55,8 +57,6 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | outside v1 | 0.16.2 |
 | `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.16.2 |
 | `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | outside v1 | 0.18.0 |
-| `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | outside v1 | 0.1.0 |
-| `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | outside v1 | 0.1.0 |
 | `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.18.0 |
 | `phlo-loki` | loki service plugin for Phlo | no | optional | 0.16.2 |

@@ -54,7 +54,7 @@ def test_package_support_lists_every_manifest_package_once() -> None:
     by_name = {entry["name"]: entry for entry in data["packages"]}
     assert by_name["phlo-api"]["status"] == "supported"
     assert by_name["phlo-api"]["default_install"] is True
-    assert by_name["phlo-duckdb"]["status"] == "preview"
+    assert by_name["phlo-delta"]["status"] == "preview"
     assert by_name["phlo-testing"]["status"] == "development_only"
     for name in names:
         assert markdown.count(f"| `{name}` |") == 1

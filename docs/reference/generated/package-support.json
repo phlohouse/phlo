@@ -200,21 +200,21 @@
       "version": "0.18.0"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "DuckDB query-engine plugin for Phlo: queries run in-process on the table store",
       "name": "phlo-duckdb",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.1.0"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk",
       "name": "phlo-ducklake",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.1.0"
     },
     {

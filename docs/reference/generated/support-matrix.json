@@ -295,19 +295,19 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-duckdb",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-ducklake",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],

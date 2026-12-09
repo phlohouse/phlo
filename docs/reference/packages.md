@@ -191,13 +191,13 @@ Provides Delta Lake integration. Install with `uv add phlo-delta`. Support tier:
 
 ## phlo-duckdb
 
-Provides DuckDB as the `query_engine` and `read_only_query` capabilities and the `duckdb` CLI group. Install with `uv add "phlo-duckdb[dbt]"`. Support tier: preview. Settings class: `DuckDBSettings`.
+Provides DuckDB as the `query_engine` and `read_only_query` capabilities and the `duckdb` CLI group. Install with `uv add "phlo-duckdb[dbt]"`. Support tier: supported. Settings class: `DuckDBSettings`.
 
 **Enable:** Set `capabilities.defaults.query_engine: duckdb` with a table store DuckDB can attach (DuckLake). **Settings:** `DUCKDB_THREADS`, `DUCKDB_MEMORY_LIMIT`, `DUCKDB_EXTENSION_DIRECTORY`, `DUCKDB_DBT_THREADS`. **Runs through Dagster as:** dbt models on dbt-duckdb and quality checks; queries run in-process, with no service.
 
 ## phlo-ducklake
 
-Provides DuckLake as the `table_store`, `catalog` and `catalog_scanner` capabilities. Install with `uv add phlo-ducklake`. Support tier: preview. Settings class: `DuckLakeSettings`.
+Provides DuckLake as the `table_store`, `catalog` and `catalog_scanner` capabilities. Install with `uv add phlo-ducklake`. Support tier: supported. Settings class: `DuckLakeSettings`.
 
 **Enable:** `phlo init --stack ducklake`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
 

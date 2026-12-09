@@ -190,6 +190,7 @@ class TestServiceHealth:
             return {"name": name, "status": "healthy"}
 
         monkeypatch.setattr(status_module, "_check_service_health", fake_check)
+        monkeypatch.setattr(status_module, "_stack_services", lambda: None)
 
         services = status_module._get_service_status()
 
@@ -199,6 +200,36 @@ class TestServiceHealth:
             "minio": "http://localhost:19000/minio/health/ready",
             "nessie": "http://localhost:29120/api/v1/config",
         }
+
+    def test_service_status_skips_services_the_stack_does_not_run(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path
+    ):
+        """A DuckLake stack has no Trino, MinIO or Nessie, so none is reported down."""
+        (tmp_path / ".phlo").mkdir()
+        (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+            "services:\n  postgres: {}\n  dagster: {}\n  phlo-api: {}\n", encoding="utf-8"
+        )
+        monkeypatch.setattr(status_module, "resolve_project_root", lambda: tmp_path)
+        monkeypatch.setattr(status_module, "_project_env", dict)
+        monkeypatch.setattr(
+            status_module, "_dagster_graphql_url", lambda: "http://localhost:3000/graphql"
+        )
+        monkeypatch.setattr(
+            status_module,
+            "_check_dagster_health",
+            lambda url: {"name": "Dagster", "status": "healthy"},
+        )
+        checked: list[str] = []
+        monkeypatch.setattr(
+            status_module,
+            "_check_service_health",
+            lambda url, name: checked.append(name) or {"name": name, "status": "healthy"},
+        )
+
+        services = status_module._get_service_status()
+
+        assert set(services) == {"dagster"}
+        assert checked == []
 
     def test_dagster_graphql_url_falls_back_on_invalid_port(self, monkeypatch: pytest.MonkeyPatch):
         """Invalid Dagster port overrides should not produce malformed URLs."""
