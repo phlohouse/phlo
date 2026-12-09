@@ -914,6 +914,24 @@ def installed_query_engines() -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
+def selected_service_extras(services: Sequence[object]) -> tuple[str, ...]:
+    """Return the phlo-api extras named after services the project runs.
+
+    A service the API talks to through its own provider package (an
+    observability backend the API queries traces from, say) ships that
+    provider as a phlo-api extra of the same name. Nothing here names such a
+    service: the extras phlo-api publishes are read from its metadata.
+    """
+    from importlib.metadata import PackageNotFoundError, metadata
+
+    try:
+        published = set(metadata("phlo-api").get_all("Provides-Extra") or [])
+    except PackageNotFoundError:
+        return ()
+    names = {str(getattr(service, "name", "")) for service in services}
+    return tuple(sorted(names & published))
+
+
 def api_provider_extras(
     config: Mapping[str, object] | None, installed_engines: Sequence[str] = ()
 ) -> str:
@@ -932,6 +950,11 @@ def api_provider_extras(
         name for name in installed_engines if name in API_PROVIDER_EXTRAS and name not in extras
     )
     return ",".join(extras)
+
+
+def _with_extras(extras: str, more: Sequence[str]) -> str:
+    names = extras.split(",")
+    return ",".join([*names, *(name for name in more if name not in names)])
 
 
 def _selected_api_extras(config: Mapping[str, object] | None) -> str:
@@ -1009,7 +1032,10 @@ def apply_notebook_defaults(
     kernel_network = notebook_kernel_network(config, env_overrides)
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
-        selected = api_provider_extras(config, installed_query_engines())
+        selected = _with_extras(
+            api_provider_extras(config, installed_query_engines()),
+            selected_service_extras(services),
+        )
         if selected != DEFAULT_API_EXTRAS:
             result["PHLO_API_EXTRAS"] = selected
     if not any(service.name == "phlo-notebook-kernels" for service in services):
@@ -1027,7 +1053,10 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = api_provider_extras(config, installed_query_engines())
+        configured = _with_extras(
+            api_provider_extras(config, installed_query_engines()),
+            selected_service_extras(services),
+        )
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])

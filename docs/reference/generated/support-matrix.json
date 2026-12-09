@@ -221,10 +221,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-clickstack",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
       "target_profile": "optional",
-      "target_status": "preview"
+      "target_status": "supported"
     },
     {
       "applicable_gates": [
@@ -708,10 +708,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:clickstack",
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "readiness": "not gated",
       "target_profile": "optional",
-      "target_status": "preview"
+      "target_status": "supported"
     },
     {
       "applicable_gates": [

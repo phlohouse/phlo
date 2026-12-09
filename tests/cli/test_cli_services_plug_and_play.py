@@ -73,6 +73,34 @@ def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyP
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
 
 
+def test_a_service_the_api_has_an_extra_for_reaches_the_api_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Running ClickStack gives the API its provider; an unrelated service adds nothing."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    clickstack = _service("clickstack")
+    hasura = _service("hasura")
+
+    result = apply_notebook_defaults([API, clickstack, hasura], {})
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack"
+    assert "PHLO_API_EXTRAS" not in apply_notebook_defaults([API, hasura], {})
+
+    with_notebooks = apply_notebook_defaults([API, KERNELS, clickstack], {})
+    assert with_notebooks["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
+
+
+def test_service_extras_need_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without phlo-api installed there are no extras to choose from."""
+    import importlib.metadata
+
+    def missing(name: str) -> None:
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "metadata", missing)
+    clickstack = _service("clickstack")
+    assert utils_module.selected_service_extras([clickstack]) == ()
+
+
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
     """Verify the generated dev identity gains the local operator actions, not admin."""
     path = tmp_path / "authorization" / "policies.yaml"

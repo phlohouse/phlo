@@ -22,10 +22,34 @@ Part of the `observability` profile.
 ## Usage
 
 ```bash
-phlo services start --service clickstack
-phlo clickstack query "SELECT count() FROM default.otel_logs"
+uv add phlo-clickstack
+phlo services add clickstack
+phlo services start
 ```
 
-The bundled all-in-one image exposes the HyperDX UI and ClickHouse query ports.
-Use Alloy or another collector for OTLP ingest; this service does not publish
-OTLP ports by default because the image does not listen on those ports.
+That is the whole setup. From the first start:
+
+- The pipeline services (Dagster and the Phlo API) send their logs, traces and
+  metrics to ClickStack. The stack hands them the collector's address and a
+  generated ingestion key; nothing is set in `phlo.yaml`.
+- The API serves run traces back from ClickStack (`/api/v1/observability/traces`),
+  which Observatory shows on a run.
+- The UI is on `http://localhost:18080`. It asks you to create its first
+  account when you open it.
+
+```bash
+phlo clickstack query "SELECT ServiceName, count() FROM default.otel_logs GROUP BY 1"
+```
+
+To send telemetry from something outside the stack, use the published
+collector ports (`14317` for OTLP over gRPC, `14318` over HTTP) with the header
+`authorization: $(phlo secrets get CLICKSTACK_INGESTION_API_KEY)`.
+
+## Database accounts
+
+The upstream image ships two database accounts with published passwords
+(`api` and `worker`). Phlo removes both. Phlo itself reads through
+`phlo_reader`, a read-only account whose password is generated for the project
+(`phlo secrets get CLICKSTACK_QUERY_PASSWORD`). The image's own processes use
+the `default` account, which only accepts connections from inside the
+container.

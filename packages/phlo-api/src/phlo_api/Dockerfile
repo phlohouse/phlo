@@ -29,7 +29,7 @@ ARG PHLO_API_EXTRAS=dagster,dlt,iceberg,nessie,trino
 
 ENV PHLO_API_EXTRAS=${PHLO_API_EXTRAS}
 
-RUN python -c 'import os; extras = set(filter(None, os.environ["PHLO_API_EXTRAS"].split(","))); unknown = extras - {"clickhouse", "dagster", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "transform", "trino"}; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
+RUN python -c 'import os; extras = set(filter(None, os.environ["PHLO_API_EXTRAS"].split(","))); unknown = extras - {"clickhouse", "clickstack", "dagster", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "transform", "trino"}; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
 
 # Extra certificate authorities (for example a corporate TLS-inspecting proxy)
 # come from the project's .phlo/certs/*.crt; the directory is usually empty.

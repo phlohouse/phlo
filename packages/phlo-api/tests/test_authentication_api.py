@@ -251,16 +251,15 @@ def test_oidc_jwks_outage_returns_service_unavailable(monkeypatch) -> None:
     assert error.value.status_code == 503
 
 
-def test_phlo_api_service_passes_clickstack_query_env() -> None:
+def test_phlo_api_takes_its_observability_reader_from_the_stack() -> None:
+    """The API names no telemetry backend: the one in the stack hands it a reader."""
     service_defn = _load_packaged_definition("service.yaml")
 
-    compose_env = _container_variables(service_defn)
+    assert {"telemetry", "observability"} <= set(service_defn["client_of"])
+    assert not any(name.startswith("CLICKSTACK_") for name in _container_variables(service_defn))
+    # A natively run API has no stack to take settings from, so it reads its own.
     dev_env = service_defn["dev"]["environment"]
-
-    for env in (compose_env, dev_env):
-        assert env["CLICKSTACK_QUERY_URL"] == "${CLICKSTACK_QUERY_URL:-}"
-        assert env["CLICKSTACK_QUERY_USER"] == "${CLICKSTACK_QUERY_USER:-}"
-        assert env["CLICKSTACK_QUERY_PASSWORD"] == "${CLICKSTACK_QUERY_PASSWORD:-}"
+    assert dev_env["CLICKSTACK_QUERY_URL"] == "${CLICKSTACK_QUERY_URL:-}"
 
 
 def test_phlo_api_service_passes_v1_operator_gates_without_enabling_them() -> None:
@@ -378,6 +377,8 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     install_log = tmp_path / "install-paths"
+    invocations = tmp_path / "invocations"
+    invocations.touch()
     fake_uv = bin_dir / "uv"
     fake_uv.write_text(
         "#!/bin/sh\n"
@@ -385,10 +386,18 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
         "[ \"$1 $2 $3\" = 'pip install --target' ] || exit 2\n"
         '[ -d "$4" ] && [ -w "$4" ] || exit 2\n'
         '[ "$4" != "$PHLO_DEV_ROOT/site-packages" ] || exit 3\n'
-        "[ \"$5 $6\" = '--reinstall -e' ] || exit 2\n"
-        'printf \'%s\\n\' "$7" >> "$INSTALL_LOG"\n'
-        '[ "$7" != "$PHLO_DEV_ROOT/packages/phlo-api" ] || exit 3\n'
-        '[ "$7" != "$PHLO_DEV_ROOT/packages/phlo-postgres" ] || exit 3\n'
+        "[ \"$5\" = '--reinstall' ] || exit 2\n"
+        # Every workspace package goes into one resolution, as `-e <path>` pairs.
+        "shift 5\n"
+        'while [ "$#" -gt 0 ]; do\n'
+        "  [ \"$1\" = '-e' ] || exit 2\n"
+        '  printf \'%s\\n\' "$2" >> "$INSTALL_LOG"\n'
+        '  [ "$2" != "$PHLO_DEV_ROOT/packages/phlo-api" ] || exit 3\n'
+        '  [ "$2" != "$PHLO_DEV_ROOT/packages/phlo-postgres" ] || exit 3\n'
+        "  shift 2\n"
+        "done\n"
+        '[ "$(wc -l < "$INVOCATIONS")" -eq 0 ] || exit 5\n'
+        'echo run >> "$INVOCATIONS"\n'
     )
     fake_uv.chmod(0o755)
     entrypoint = Path(__file__).resolve().parents[1] / "src" / "phlo_api" / "entrypoint.sh"
@@ -404,6 +413,7 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
             "TMPDIR": str(tmp_path),
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "INSTALL_LOG": str(install_log),
+            "INVOCATIONS": str(invocations),
         },
         capture_output=True,
         text=True,
