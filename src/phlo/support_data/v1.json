@@ -379,7 +379,8 @@
       "reason": "Ships in the default extras so `alerts:` in phlo.yaml works out of the box; its URL destinations, service-health source and Dagster alerts sensor have focused tests while shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-alerting/pyproject.toml",
-        "packages/phlo-alerting/tests"
+        "packages/phlo-alerting/tests",
+        "scripts/release_integrations_acceptance.py"
       ]
     },
     {
@@ -572,7 +573,8 @@
       "reason": "Ships in the default extras so `secrets: {provider: openbao}` in phlo.yaml works out of the box; inert until selected. KV v2 reads, check-and-set writes, versions and token/AppRole sign-in have focused tests, including against a real OpenBao server, while shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-openbao/pyproject.toml",
-        "packages/phlo-openbao/tests"
+        "packages/phlo-openbao/tests",
+        "scripts/release_integrations_acceptance.py"
       ]
     },
     {
@@ -1737,7 +1739,8 @@
         "blocked_by": [],
         "evidence": [
           "docs/reference/release-qualification.md",
-          "scripts/release_golden_path.py"
+          "scripts/release_golden_path.py",
+          "scripts/release_integrations_acceptance.py"
         ]
       },
       {
@@ -1752,7 +1755,8 @@
         "blocked_by": [],
         "evidence": [
           "docs/reference/release-qualification.md",
-          "scripts/release_golden_path.py"
+          "scripts/release_golden_path.py",
+          "scripts/release_integrations_acceptance.py"
         ]
       },
       {

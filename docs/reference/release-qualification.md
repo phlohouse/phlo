@@ -57,6 +57,16 @@ demonstration. Pull request rehearsals keep the scope the manifest requires.
 
 - Every demonstration above, plus the fresh and retained-volume Observatory
   journeys, ingestion, transformation and row queries, from exact BOM artifacts.
+- `alert_delivery` (phlo-alerting): one `alerts:` setting whose URL is a project
+  secret; `phlo alerts test` reaches a webhook owned by the run, and a
+  deliberately rejected WAP run reaches it from the Dagster daemon's
+  `phlo_alerts` sensor as a `check_failed` alert naming that run
+  (`scripts/release_integrations_acceptance.py`).
+- `openbao_secret_provider` (phlo-openbao): `phlo secrets use openbao` moves the
+  generated credentials into a real OpenBao server with a token limited to the
+  project's entry, the project keeps no secrets file, every running service is
+  recreated from what OpenBao returns and answers the final row query again, and
+  `phlo alerts test` reads the alert URL back from OpenBao.
 
 ## What this does not cover
 
