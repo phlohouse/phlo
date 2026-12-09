@@ -91,3 +91,64 @@ def test_delta_resource_merge_parquet_rejects_non_main_override_ref() -> None:
             unique_key="pokemon_id",
             override_ref="dev",
         )
+
+
+@pytest.fixture(autouse=True)
+def announcements(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Record what the resource tells the query engine, with a clean slate.
+
+    Applies to every test here, so none reaches for whichever query engine
+    happens to be installed alongside.
+    """
+    announce = MagicMock(return_value=True)
+    monkeypatch.setattr("phlo_delta.resource.announce_file_table", announce)
+    monkeypatch.setattr("phlo_delta.resource._ANNOUNCED", set())
+    return announce
+
+
+def test_delta_resource_announces_a_new_table_to_the_query_engine(
+    announcements: MagicMock,
+) -> None:
+    resource = DeltaResource()
+    schema = pa.schema([pa.field("id", pa.int64())])
+
+    with patch("phlo_delta.resource.ensure_table", return_value=MagicMock()):
+        resource.ensure_table(table_name="raw.events", schema=schema)
+
+    announcements.assert_called_once_with(
+        table_format="delta",
+        table_name="raw.events",
+        location=resource.table_uri("raw.events"),
+    )
+
+
+def test_delta_resource_announces_each_table_once_per_process(
+    announcements: MagicMock,
+) -> None:
+    resource = DeltaResource()
+    schema = pa.schema([pa.field("id", pa.int64())])
+
+    with patch("phlo_delta.resource.ensure_table", return_value=MagicMock()):
+        resource.ensure_table(table_name="raw.events", schema=schema)
+        resource.ensure_table(table_name="raw.events", schema=schema)
+        resource.ensure_table(table_name="raw.orders", schema=schema)
+
+    assert [call.kwargs["table_name"] for call in announcements.call_args_list] == [
+        "raw.events",
+        "raw.orders",
+    ]
+
+
+def test_delta_resource_retries_an_announcement_that_failed(
+    announcements: MagicMock,
+) -> None:
+    resource = DeltaResource()
+    schema = pa.schema([pa.field("id", pa.int64())])
+    announcements.side_effect = [RuntimeError("engine unavailable"), True]
+
+    with patch("phlo_delta.resource.ensure_table", return_value=MagicMock()):
+        with pytest.raises(RuntimeError, match="engine unavailable"):
+            resource.ensure_table(table_name="raw.events", schema=schema)
+        resource.ensure_table(table_name="raw.events", schema=schema)
+
+    assert announcements.call_count == 2
