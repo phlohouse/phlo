@@ -9,6 +9,7 @@ depends_on:
   - postgres
 
 compose:
+  entrypoint: ["/usr/local/bin/phlo-catalog"]
   command: ["serve"]
   restart: unless-stopped
   mem_limit: 256m
