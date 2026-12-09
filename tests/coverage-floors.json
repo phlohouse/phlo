@@ -26,6 +26,7 @@
   "phlo-observatory": { "line": 74.0, "branch": 100.0 },
   "phlo-observatory-example": { "line": 100.0, "branch": 100.0 },
   "phlo-observe-plugin": { "line": 87.7, "branch": 76.1 },
+  "phlo-openbao": { "line": 95.0, "branch": 90.0 },
   "phlo-openmetadata": { "line": 70.8, "branch": 55.6 },
   "phlo-otel": { "line": 92.0, "branch": 84.4 },
   "phlo-pandera": { "line": 78.9, "branch": 63.7 },

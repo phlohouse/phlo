@@ -2457,6 +2457,7 @@ defaults = [
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
     { name = "phlo-observe-plugin" },
+    { name = "phlo-openbao" },
     { name = "phlo-pandera" },
     { name = "phlo-postgres" },
     { name = "phlo-trino" },
@@ -2505,6 +2506,9 @@ requires-dist = [
     { name = "phlo-observe-plugin", marker = "extra == 'defaults'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-observe-plugin" },
     { name = "phlo-observe-plugin", marker = "extra == 'observe'", editable = "../../../packages/phlo-observe-plugin" },
+    { name = "phlo-openbao", marker = "extra == 'defaults'", editable = "../../../packages/phlo-openbao" },
+    { name = "phlo-openbao", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-openbao" },
+    { name = "phlo-openbao", marker = "extra == 'openbao'", editable = "../../../packages/phlo-openbao" },
     { name = "phlo-openmetadata", marker = "extra == 'openmetadata'", editable = "../../../packages/phlo-openmetadata" },
     { name = "phlo-pandera", marker = "extra == 'defaults'", editable = "../../../packages/phlo-pandera" },
     { name = "phlo-pandera", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-pandera" },
@@ -2521,7 +2525,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.0" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openmetadata", "runtime"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openbao", "openmetadata", "runtime"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]
@@ -2565,6 +2569,7 @@ dev = [
     { name = "phlo-observatory-example", editable = "../../../packages/phlo-observatory-example" },
     { name = "phlo-observe", specifier = ">=0.2.3,<0.3" },
     { name = "phlo-observe-plugin", editable = "../../../packages/phlo-observe-plugin" },
+    { name = "phlo-openbao", editable = "../../../packages/phlo-openbao" },
     { name = "phlo-openmetadata", editable = "../../../packages/phlo-openmetadata" },
     { name = "phlo-otel", editable = "../../../packages/phlo-otel" },
     { name = "phlo-pandera", editable = "../../../packages/phlo-pandera" },
@@ -2988,6 +2993,24 @@ sdist = { url = "https://files.pythonhosted.org/packages/cf/69/893799f4231f7a178
 wheels = [
     { url = "https://files.pythonhosted.org/packages/90/38/799a1c25495cabce66aaf3e6f8c6548b31598d4af3546631ee2cf93db4bb/phlo_observe_query-0.3.0-py3-none-any.whl", hash = "sha256:29a56c882175d29225539dd7c5d4eca619652b8fbe3c409372858420b2bd4aae", size = 5300, upload-time = "2026-09-22T21:17:53.617Z" },
 ]
+
+[[package]]
+name = "phlo-openbao"
+version = "0.1.0"
+source = { editable = "../../../packages/phlo-openbao" }
+dependencies = [
+    { name = "httpx" },
+    { name = "phlo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "phlo", editable = "../../../" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-pandera"

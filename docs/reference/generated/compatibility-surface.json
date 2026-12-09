@@ -6489,6 +6489,37 @@
       ]
     },
     {
+      "command": "phlo secrets use",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "provider",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "options",
+          "nargs": 1,
+          "options": [
+            "--set"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
       "command": "phlo services",
       "package": "phlo",
       "parameters": []
@@ -8843,9 +8874,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 177,
+    "cli_commands": 178,
     "entry_point_groups": 14,
-    "entry_points": 59,
+    "entry_points": 60,
     "hook_event_types": 11,
     "http_routes": 242,
     "python_api_names": 59
@@ -8902,6 +8933,7 @@
       "phlo-iceberg: iceberg = phlo_iceberg.plugin:IcebergResourceProvider",
       "phlo-minio: minio = phlo_minio.plugin:MinioResourceProvider",
       "phlo-nessie: nessie = phlo_nessie.resource_provider:NessieResourceProvider",
+      "phlo-openbao: openbao = phlo_openbao.plugin:OpenBaoResourceProvider",
       "phlo-postgres: postgres = phlo_postgres.plugin:PostgresResourceProvider",
       "phlo-trino: trino = phlo_trino.plugin:TrinoResourceProvider"
     ],
@@ -9213,6 +9245,7 @@
     "phlo-oauth2-proxy",
     "phlo-observatory",
     "phlo-observe-plugin",
+    "phlo-openbao",
     "phlo-pandera",
     "phlo-postgres",
     "phlo-trino"

@@ -67,6 +67,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import missing_compose_file_error
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import (
+    is_managed,
     project_env_layers,
     secrets_form,
     update_project_secrets,
@@ -658,7 +659,7 @@ def describe_missing_env(phlo_dir: Path, service: ServiceDefinition, names: list
         target = _project_relative(phlo_dir, env_defaults_path(phlo_dir))
         parts.append(f"set {', '.join(settings)} in {target} (or phlo.yaml env:)")
     if secrets:
-        if secrets_form(phlo_dir) == "encrypted":
+        if is_managed(secrets_form(phlo_dir)):
             parts.append(f"set {', '.join(secrets)} with `phlo secrets set NAME`")
         else:
             target = _project_relative(phlo_dir, env_secrets_path(phlo_dir))
@@ -691,7 +692,7 @@ def _generate_missing_secrets(
     generated = missing_generated_secrets(services, existing)
     if not generated:
         return
-    if secrets_form(phlo_dir) == "encrypted":
+    if is_managed(secrets_form(phlo_dir)):
         written = update_project_secrets(phlo_dir, generated)
         click.echo(
             f"Generated {', '.join(sorted(generated))} in {_project_relative(phlo_dir, written)}"

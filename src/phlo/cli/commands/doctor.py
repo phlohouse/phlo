@@ -531,6 +531,7 @@ def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
     from phlo.config.project_secrets import (
         ProjectSecretsError,
         encrypted_secrets_path,
+        project_provider,
         read_project_secrets,
         secrets_form,
     )
@@ -555,6 +556,16 @@ def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
             "the project's secrets cannot be read",
             str(exc),
             {"error": str(exc)} if verbose else {},
+        )
+    if form == "provider":
+        provider = project_provider(phlo_dir)
+        return DiagnosticResult(
+            "project.secrets",
+            "Project",
+            DiagnosticStatus.OK,
+            f"the project's secrets are in {provider.describe() if provider else 'a secret manager'}"
+            " and this machine can read them",
+            None,
         )
     if form == "encrypted":
         name = encrypted_secrets_path(phlo_dir).relative_to(phlo_dir).as_posix()

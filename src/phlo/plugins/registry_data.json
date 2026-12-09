@@ -333,6 +333,15 @@
       "tags": ["table-store", "catalog", "ducklake", "local"],
       "verified": true
     },
+    "openbao": {
+      "type": "resource",
+      "package": "phlo-openbao",
+      "description": "Keep a project's secrets in OpenBao or HashiCorp Vault (KV v2): `phlo secrets use openbao`",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-openbao",
+      "tags": ["secrets", "secret-backend", "openbao", "vault"],
+      "verified": true
+    },
     "duckdb": {
       "type": "resource",
       "package": "phlo-duckdb",

@@ -42,7 +42,6 @@ from phlo.capabilities.interfaces import (
     QueryEngine,
     SchemaDiscoveryProvider,
     SchemaMigrator,
-    SecretBackend,
     SlingConnection,
     SnapshotPromotionCatalog,
     TableStore,
@@ -52,6 +51,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.runtime import RuntimeContext
+from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.support import CapabilitySupport
 
 if TYPE_CHECKING:
@@ -449,7 +449,10 @@ class AlertSourceSpec:
 
 @dataclass(frozen=True, slots=True)
 class SecretBackendSpec:
-    """Secret backend capability (for example Vault, AWS Secrets Manager, env)."""
+    """Secret backend capability: keeps a project's secrets in a secret manager.
+
+    ``name`` is the value of ``secrets.provider`` in phlo.yaml that selects it.
+    """
 
     name: str
     provider: SecretBackend

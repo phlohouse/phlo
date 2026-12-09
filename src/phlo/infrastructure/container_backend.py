@@ -25,6 +25,7 @@ from phlo.config.layout import env_defaults_path, project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
+    is_managed,
     project_env_layers,
     read_project_secrets,
     render_dotenv,
@@ -247,8 +248,10 @@ def _compose_base_cmd(
     for profile in profiles:
         cmd.extend(["--profile", profile])
     encrypted = encrypted_secrets_path(phlo_dir)
-    _export_project_secrets(phlo_dir)
-    _export_secrets_revision([*env_files, *([encrypted] if encrypted.is_file() else [])])
+    rendered = _export_project_secrets(phlo_dir)
+    # Secrets held by a secret manager have no file to digest: digest the values.
+    held = rendered.encode() if secrets_form(phlo_dir) == "provider" else b""
+    _export_secrets_revision([*env_files, *([encrypted] if encrypted.is_file() else [])], held)
     return cmd
 
 
@@ -257,7 +260,7 @@ def _compose_base_cmd(
 _exported_secrets: dict[str, str] = {}
 
 
-def _export_project_secrets(phlo_dir: Path) -> None:
+def _export_project_secrets(phlo_dir: Path) -> str:
     """Give Compose the project's secrets without writing them to disk.
 
     Compose interpolates ``${NAME}`` from the process environment before any
@@ -268,7 +271,7 @@ def _export_project_secrets(phlo_dir: Path) -> None:
     """
     values = service_secrets(read_project_secrets(phlo_dir, strip_quotes=True))
     # Plaintext secrets reach Compose through --env-file as before.
-    exports = values if secrets_form(phlo_dir) == "encrypted" else {}
+    exports = values if is_managed(secrets_form(phlo_dir)) else {}
     for name in list(_exported_secrets):
         if name not in exports:
             if os.environ.get(name) == _exported_secrets[name]:
@@ -280,10 +283,12 @@ def _export_project_secrets(phlo_dir: Path) -> None:
             continue  # set in the shell: it wins, as it did over the file
         os.environ[name] = value
         _exported_secrets[name] = value
-    os.environ[PROJECT_SECRETS_VARIABLE] = render_dotenv(values)
+    rendered = render_dotenv(values)
+    os.environ[PROJECT_SECRETS_VARIABLE] = rendered
+    return rendered
 
 
-def _export_secrets_revision(env_files: list[Path]) -> None:
+def _export_secrets_revision(env_files: list[Path], held: bytes = b"") -> None:
     """Expose a digest of the project's environment files to Compose.
 
     Compose copies secret and config files into a container only when it
@@ -299,6 +304,9 @@ def _export_secrets_revision(env_files: list[Path]) -> None:
             digest.update(path.read_bytes())
         except OSError:
             continue
+    if held:
+        digest.update(b"secret-manager")
+        digest.update(held)
     os.environ[SECRETS_REVISION_VARIABLE] = digest.hexdigest()[:16]
 
 

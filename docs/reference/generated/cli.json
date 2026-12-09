@@ -1,5 +1,5 @@
 {
-  "command_count": 237,
+  "command_count": 238,
   "commands": [
     {
       "capabilities": {
@@ -8950,7 +8950,7 @@
         "json": false
       },
       "command": "phlo secrets",
-      "description": "Read and change the project's secrets, encrypted with SOPS and age.",
+      "description": "Read and change the project's secrets, wherever the project keeps them.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -9392,6 +9392,45 @@
           "nargs": 1,
           "options": [],
           "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo secrets use",
+      "description": "Move the project's secrets into PROVIDER, or back into the project with `file`.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "provider",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A setting of the secret backend, recorded in phlo.yaml `secrets:`; repeat for several (for OpenBao: address=https://bao:8200, mount=secret, path=phlo/NAME). Default: the settings already in phlo.yaml.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "options",
+          "nargs": 1,
+          "options": [
+            "--set"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "text"
         }
       ]

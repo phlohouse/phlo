@@ -52,6 +52,7 @@ from phlo.config.project import get_enabled_disabled_service_names
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
     parse_dotenv,
+    project_provider,
     project_recipients,
     read_project_secrets,
     secrets_form,
@@ -578,13 +579,7 @@ def init_cmd(
         click.echo(f"Optional profiles: {', '.join(sorted(available_profiles))}")
 
     click.echo("")
-    if env_local_file == encrypted_secrets_path(phlo_dir):
-        click.echo(
-            f"Generated credentials are encrypted in {env_local_file.relative_to(Path.cwd())}; "
-            "read them with `phlo secrets get NAME`."
-        )
-    else:
-        click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
+    _echo_secrets_location(phlo_dir, env_local_file)
     click.echo("")
     click.echo("Next steps:")
     click.echo("  1. Run: phlo services start")
@@ -620,6 +615,21 @@ def _check_auth_flags(
         )
 
 
+def _echo_secrets_location(phlo_dir: Path, env_local_file: Path) -> None:
+    if secrets_form(phlo_dir) == "provider":
+        click.echo(
+            "Generated credentials are in the secret manager phlo.yaml names "
+            "(secrets.provider); read them with `phlo secrets get NAME`."
+        )
+    elif env_local_file == encrypted_secrets_path(phlo_dir):
+        click.echo(
+            f"Generated credentials are encrypted in {env_local_file.relative_to(Path.cwd())}; "
+            "read them with `phlo secrets get NAME`."
+        )
+    else:
+        click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
+
+
 def _write_initial_secrets(
     phlo_dir: Path,
     plaintext_file: Path,
@@ -637,6 +647,17 @@ def _write_initial_secrets(
     an encrypted file.
     """
     form = secrets_form(phlo_dir)
+    if form == "provider":
+        if encrypt:
+            raise click.ClickException(
+                "phlo.yaml keeps the secrets in a secret manager (secrets.provider), so "
+                "--encrypt-secrets does not apply."
+            )
+        write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
+        provider = project_provider(phlo_dir)
+        assert provider is not None
+        click.echo(f"Stored the generated credentials in {provider.describe()}")
+        return plaintext_file
     if encrypt and not shared_layout:
         raise click.ClickException(
             "--encrypt-secrets needs the shared .phlo layout; run `phlo services migrate` first."
