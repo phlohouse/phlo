@@ -62,7 +62,7 @@ def test_without_the_api_nothing_is_asserted() -> None:
 def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify adding notebooks does not drop the default API providers."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
     result = apply_notebook_defaults([API, KERNELS], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
 
@@ -70,22 +70,22 @@ def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -
 def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify a second installed engine (DuckDB next to Trino) gets its API extra."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ("duckdb", "trino"))
-    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
     result = apply_notebook_defaults([API], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
 
 
-def test_installed_ingestion_providers_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_installed_authoring_providers_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
     """An installed ingestion package's source kinds reach the Sources page."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_ingestion_providers", lambda: ("dlt", "sling"))
+    monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt", "pandera", "sling"))
     result = apply_notebook_defaults([API], {})
-    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},sling"
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},pandera,sling"
 
 
 def test_workspace_ingestion_providers_are_discovered() -> None:
-    """The workspace installs phlo-dlt and phlo-sling; both have API extras."""
-    assert {"dlt", "sling"} <= set(utils_module.installed_ingestion_providers())
+    """The workspace installs phlo-dlt, phlo-pandera and phlo-sling; each has an API extra."""
+    assert {"dlt", "pandera", "sling"} <= set(utils_module.installed_authoring_providers())
 
 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:

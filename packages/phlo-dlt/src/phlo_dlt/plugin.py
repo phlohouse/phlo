@@ -324,6 +324,7 @@ class DltWorkflowAuthoringProvider:
             _require_plain_http_url(str(api_base_url))
 
         project_root.mkdir(parents=True, exist_ok=True)
+        unmet: list[str] = []
         with _cwd(project_root):
             files = create_ingestion_workflow(
                 domain=domain,
@@ -333,15 +334,23 @@ class DltWorkflowAuthoringProvider:
                 api_base_url=str(api_base_url) if api_base_url else None,
                 fields=list(fields or []),
                 source_kind=source_kind,
+                unmet_dependencies=unmet,
             )
 
+        next_steps = _ingestion_next_steps(files, table=table)
+        if unmet:
+            next_steps.insert(
+                0,
+                f"Add {', '.join(unmet)} to the project's pyproject.toml dependencies "
+                "(the project is read-only here).",
+            )
         return {
             "workflow_type": workflow_type,
             "provider": "dlt",
             "domain": domain,
             "table": table,
             "files": files,
-            "next_steps": _ingestion_next_steps(files, table=table),
+            "next_steps": next_steps,
         }
 
 

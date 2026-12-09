@@ -4101,6 +4101,9 @@ notebooks = [
     { name = "croniter" },
     { name = "websockets" },
 ]
+pandera = [
+    { name = "phlo-pandera" },
+]
 sling = [
     { name = "phlo-sling" },
 ]
@@ -4132,6 +4135,7 @@ requires-dist = [
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "packages/phlo-lineage" },
     { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "packages/phlo-nessie" },
     { name = "phlo-pandera", editable = "packages/phlo-pandera" },
+    { name = "phlo-pandera", marker = "extra == 'pandera'", editable = "packages/phlo-pandera" },
     { name = "phlo-postgres", editable = "packages/phlo-postgres" },
     { name = "phlo-sling", marker = "extra == 'sling'", editable = "packages/phlo-sling" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "packages/phlo-transform" },
@@ -4145,7 +4149,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "sling", "transform", "trino"]
+provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "pandera", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"

@@ -64,3 +64,31 @@ def test_dlt_authoring_refuses_urls_with_credentials_or_query(tmp_path) -> None:
                 },
             )
     assert list(tmp_path.iterdir()) == []
+
+
+def test_scaffold_counts_packages_a_phlo_extra_already_brings(tmp_path) -> None:
+    from phlo_dlt.scaffold import _ensure_project_dependencies
+
+    pyproject = tmp_path / "pyproject.toml"
+    original = '[project]\nname = "demo"\ndependencies = [\n    "phlo[defaults]",\n]\n'
+    pyproject.write_text(original)
+
+    assert _ensure_project_dependencies(tmp_path, ("phlo-dlt", "phlo-pandera")) == []
+    assert pyproject.read_text() == original
+
+
+def test_scaffold_reports_dependencies_it_cannot_write(tmp_path, monkeypatch) -> None:
+    from pathlib import Path
+
+    from phlo_dlt.scaffold import _ensure_project_dependencies
+
+    (tmp_path / "pyproject.toml").write_text('[project]\ndependencies = [\n    "phlo",\n]\n')
+
+    def read_only(self, *args, **kwargs):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(Path, "write_text", read_only)
+    assert _ensure_project_dependencies(tmp_path, ("phlo-dlt", "phlo-pandera")) == [
+        "phlo-dlt",
+        "phlo-pandera",
+    ]

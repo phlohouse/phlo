@@ -892,9 +892,11 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
 API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
-# phlo-api extras named like the ingestion providers they install, so the source
-# kinds an installed ingestion package declares reach the Sources page.
-API_INGESTION_EXTRAS = frozenset({"dlt", "sling"})
+# phlo-api extras named like the ingestion and quality providers they install, so
+# the source kinds an installed package declares reach the Sources page and the
+# files it writes can be validated there.
+API_AUTHORING_EXTRAS = frozenset({"dlt", "pandera", "sling"})
+_API_AUTHORING_GROUPS = ("phlo.plugins.ingestion_providers", "phlo.plugins.quality_providers")
 # Capabilities whose selected provider the API reads tables through.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
 
@@ -921,16 +923,17 @@ def installed_query_engines() -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
-def installed_ingestion_providers() -> tuple[str, ...]:
-    """Return the installed ingestion providers that phlo-api has extras for."""
+def installed_authoring_providers() -> tuple[str, ...]:
+    """Return the installed ingestion and quality providers that phlo-api has extras for."""
     from importlib.metadata import entry_points
 
     return tuple(
         sorted(
             {
                 entry_point.name
-                for entry_point in entry_points(group="phlo.plugins.ingestion_providers")
-                if entry_point.name in API_INGESTION_EXTRAS
+                for group in _API_AUTHORING_GROUPS
+                for entry_point in entry_points(group=group)
+                if entry_point.name in API_AUTHORING_EXTRAS
             }
         )
     )
@@ -938,7 +941,7 @@ def installed_ingestion_providers() -> tuple[str, ...]:
 
 def installed_api_extras() -> tuple[str, ...]:
     """Return every installed provider that phlo-api has an extra for."""
-    return (*installed_query_engines(), *installed_ingestion_providers())
+    return (*installed_query_engines(), *installed_authoring_providers())
 
 
 def api_provider_extras(
@@ -950,13 +953,14 @@ def api_provider_extras(
     table store, catalog and query engine that phlo-api has an extra for is
     added; with nothing selected the default stack's extras are used, so a
     project that picks DuckLake and DuckDB gets an API image without Iceberg,
-    Nessie or Trino. ``installed_engines`` adds every other query engine and
-    ingestion provider the project has installed, so notebooks and the Query
-    page can run on each engine and the Sources page offers each provider.
+    Nessie or Trino. ``installed_engines`` adds every other query engine,
+    ingestion and quality provider the project has installed, so notebooks and
+    the Query page can run on each engine and the Sources page offers and
+    validates each provider's source files.
     """
     selected = _selected_api_extras(config)
     extras = selected.split(",")
-    known = API_PROVIDER_EXTRAS | API_INGESTION_EXTRAS
+    known = API_PROVIDER_EXTRAS | API_AUTHORING_EXTRAS
     extras.extend(name for name in installed_engines if name in known and name not in extras)
     return ",".join(extras)
 

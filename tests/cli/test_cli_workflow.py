@@ -128,6 +128,7 @@ def test_workflow_create_invokes_scaffold(monkeypatch) -> None:
         api_base_url: str | None,
         fields: list[str] | None,
         source_kind: str,
+        unmet_dependencies: list[str] | None = None,
     ) -> list[str]:
         """Captures scaffold arguments and returns mocked output paths."""
         calls.update(

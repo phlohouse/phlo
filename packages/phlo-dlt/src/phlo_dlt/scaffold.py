@@ -308,26 +308,63 @@ def _append_schema_class(path: Path, schema_class: str, class_block: str) -> Non
     path.write_text(f"{content.rstrip()}{separator}{class_block}")
 
 
-def _ensure_project_dependencies(project_root: Path, dependencies: tuple[str, ...]) -> None:
-    """Ensure scaffold-required dependencies are present in project pyproject.toml."""
+def _provided_by_phlo_extras(body: str) -> set[str]:
+    """Return the distributions a declared ``phlo[...]`` dependency already brings in."""
+    from importlib.metadata import PackageNotFoundError, requires
+
+    from packaging.requirements import Requirement
+
+    extras = {
+        extra.strip()
+        for match in re.finditer(r'"\s*phlo\s*\[(?P<extras>[^\]]*)\]', body)
+        for extra in match.group("extras").split(",")
+        if extra.strip()
+    }
+    if not extras:
+        return set()
+    try:
+        declared = requires("phlo") or []
+    except PackageNotFoundError:
+        return set()
+    provided: set[str] = set()
+    for line in declared:
+        requirement = Requirement(line)
+        marker = requirement.marker
+        if marker is not None and any(marker.evaluate({"extra": extra}) for extra in extras):
+            provided.add(requirement.name.lower())
+    return provided
+
+
+def _ensure_project_dependencies(project_root: Path, dependencies: tuple[str, ...]) -> list[str]:
+    """Ensure scaffold-required dependencies are present in project pyproject.toml.
+
+    Returns the dependencies that are missing but could not be written, for
+    example because the project is mounted read-only in a service container.
+    """
     pyproject = project_root / "pyproject.toml"
     if not pyproject.exists():
-        return
+        return []
     content = pyproject.read_text()
     match = re.search(r"(?ms)^dependencies\s*=\s*\[(?P<body>.*?)^]", content)
     if not match:
-        return
+        return []
     body = match.group("body")
+    provided = _provided_by_phlo_extras(body)
     missing = [
         dependency
         for dependency in dependencies
-        if not re.search(rf'"\s*{re.escape(dependency)}\s*(?:[<>=!~\[]|")', body)
+        if dependency.lower() not in provided
+        and not re.search(rf'"\s*{re.escape(dependency)}\s*(?:[<>=!~\[]|")', body)
     ]
     if not missing:
-        return
+        return []
     additions = "".join(f'    "{dependency}",\n' for dependency in missing)
     insert_at = match.end("body")
-    pyproject.write_text(f"{content[:insert_at]}{additions}{content[insert_at:]}")
+    try:
+        pyproject.write_text(f"{content[:insert_at]}{additions}{content[insert_at:]}")
+    except OSError:
+        return missing
+    return []
 
 
 def _minimal_test_value(type_name: str) -> str:
@@ -550,8 +587,12 @@ def create_ingestion_workflow(
     api_base_url: Optional[str] = None,
     fields: list[str] | None = None,
     source_kind: str = "rest-api",
+    unmet_dependencies: list[str] | None = None,
 ) -> List[str]:
     """Create ingestion workflow files.
+
+    ``unmet_dependencies``, when given, receives the packages the project's
+    pyproject.toml lacks but that could not be added because it is read-only.
 
     Generates a complete ingestion workflow scaffold: a Pandera schema
     file, a DLT ingestion asset file, and a unit test, created relative to
@@ -684,7 +725,9 @@ def create_ingestion_workflow(
         schema_file.parent.mkdir(parents=True, exist_ok=True)
         schema_file.write_text(schema_content)
 
-    _ensure_project_dependencies(project_root, ("phlo-dlt", "phlo-pandera"))
+    unmet = _ensure_project_dependencies(project_root, ("phlo-dlt", "phlo-pandera"))
+    if unmet_dependencies is not None:
+        unmet_dependencies.extend(unmet)
 
     if source_kind == "partitioned-sql":
         asset_content = _render_partitioned_sql_asset_template(
