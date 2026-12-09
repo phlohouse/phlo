@@ -954,7 +954,12 @@ def wait_for_wap_promotion(config: RunConfig, wap_run: WapRun) -> None:
     raise TimeoutError(f"WAP run was not promoted: {wap_run.dagster_run_id}")
 
 
-def configure_report_token(config: RunConfig, wap_run: WapRun, token: str) -> None:
+def configure_report_token(
+    config: RunConfig,
+    wap_run: WapRun,
+    token: str,
+    extra: dict[str, dict[str, object]] | None = None,
+) -> None:
     """Register a reader scoped to the actual CLI-created run, then reload the API."""
     tokens = {
         token: {
@@ -965,7 +970,8 @@ def configure_report_token(config: RunConfig, wap_run: WapRun, token: str) -> No
                     f"project_id={config.project_name}|run_id={wap_run.logical_run_id}|attempt=1"
                 ),
             },
-        }
+        },
+        **(extra or {}),
     }
     env_local = settings_env_path(config.project_dir / ".phlo")
     lines = env_local.read_text(encoding="utf-8").splitlines()
@@ -1043,6 +1049,132 @@ def verify_run_report(config: RunConfig, wap_run: WapRun) -> None:
             return
         raise RuntimeError(f"unexpected scoped report response: {exc.code} {body!r}") from exc
     raise RuntimeError("scoped report token read another run report")
+
+
+#: A signed-in caller the policy grants nothing, for the API's 403 response.
+UNPRIVILEGED_SUBJECT = "release-golden-path-unprivileged"
+
+
+def api_response(url: str, token: str | None = None) -> tuple[int, object]:
+    """Return one API response's status and JSON body, including error responses."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+            raw = response.read()
+            status = response.status
+    except urllib.error.HTTPError as exc:
+        raw = exc.read()
+        status = exc.code
+    try:
+        return status, json.loads(raw or b"null")
+    except json.JSONDecodeError:
+        return status, raw.decode("utf-8", "replace")
+
+
+def enable_api_audit(config: RunConfig) -> None:
+    """Opt the stack in to durable API audit, the one phlo.yaml setting."""
+    config_file = config.project_dir / "phlo.yaml"
+    text = config_file.read_text(encoding="utf-8")
+    if re.search(r"^api:", text, re.MULTILINE):
+        raise RuntimeError("generated project config already has an api section")
+    config_file.write_text(text.rstrip("\n") + "\napi:\n  audit: true\n", encoding="utf-8")
+
+
+def audited_denials(config: RunConfig, subject: str) -> int:
+    """Count sealed API denial records for one caller in the durable audit log."""
+    query = (
+        "SELECT count(*) FROM compliance_audit_log WHERE surface = 'phlo-api' "
+        f"AND event_data->>'actor_subject' = '{subject}' "
+        "AND event_data->>'decision' = 'deny'"
+    )
+    result = run(
+        compose_command(
+            config,
+            "exec",
+            "--no-TTY",
+            "postgres",
+            "sh",
+            "-c",
+            'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"',
+            "sh",
+            query,
+        ),
+        cwd=config.project_dir,
+        capture_output=True,
+    )
+    return int(result.stdout.strip() or 0)
+
+
+def verify_api_access_matrix(config: RunConfig, wap_run: WapRun) -> dict[str, object]:
+    """Demonstrate the API's 401, 403 and 503 responses on the running stack.
+
+    Anonymous callers get 401, a signed-in caller without a grant gets 403 and
+    is recorded in the durable audit log, and a stopped metadata database gives
+    503 rather than a partial answer, then recovers once it is back.
+    """
+    unprivileged = secrets.token_hex(32)
+    configure_report_token(
+        config,
+        wap_run,
+        config.report_token,
+        {unprivileged: {"subject": UNPRIVILEGED_SUBJECT, "attributes": {}}},
+    )
+    url = service_url(
+        config,
+        "phlo-api",
+        4000,
+        f"/api/v1/projects/{config.project_name}/runs/{wap_run.logical_run_id}/attempts/1/report",
+    )
+    fetch_run_report(config, wap_run, config.report_token)
+    matrix: dict[str, object] = {}
+
+    status, body = api_response(url)
+    if status != 401:
+        raise CandidateError(f"anonymous API request was not refused with 401: {status} {body!r}")
+    matrix["anonymous"] = status
+
+    before = audited_denials(config, UNPRIVILEGED_SUBJECT)
+    status, body = api_response(url, unprivileged)
+    if status != 403 or body != {"error": {"code": "forbidden", "message": "access_denied"}}:
+        raise CandidateError(f"ungranted API caller was not refused with 403: {status} {body!r}")
+    matrix["insufficient_grant"] = status
+    if audited_denials(config, UNPRIVILEGED_SUBJECT) != before + 1:
+        raise CandidateError("the 403 denial was not sealed into the durable API audit log")
+    matrix["denial_audited"] = True
+
+    run(compose_command(config, "stop", "postgres"), cwd=config.project_dir, capture_output=True)
+    try:
+        status, body = api_response(url, config.report_token)
+    finally:
+        run(
+            compose_command(
+                config,
+                "up",
+                "--wait",
+                "--wait-timeout",
+                "120",
+                "--no-build",
+                "--no-deps",
+                "postgres",
+            ),
+            cwd=config.project_dir,
+            capture_output=True,
+        )
+    if status != 503:
+        raise CandidateError(f"API did not answer 503 with its database stopped: {status} {body!r}")
+    matrix["backend_unavailable"] = status
+    code = None
+    if isinstance(body, dict):
+        error, detail = body.get("error"), body.get("detail")
+        if isinstance(error, dict):
+            code = error.get("code")
+        elif isinstance(detail, dict):
+            code = detail.get("error")
+    matrix["backend_unavailable_code"] = code
+    fetch_run_report(config, wap_run, config.report_token)
+    matrix["recovered"] = True
+    return matrix
 
 
 def verify_rejected_wap_report(config: RunConfig, wap_run: WapRun) -> None:
@@ -2263,6 +2395,7 @@ class _CandidateJourney:
         configure_non_dev_compose(config)
         write_report_policy_fixture(config)
         write_operations_policy(config)
+        enable_api_audit(config)
         return {}, []
 
     def start_stack(self) -> _StepOutput:
@@ -2320,6 +2453,11 @@ class _CandidateJourney:
         configure_report_token(self.config, wap_run, self.config.report_token)
         verify_run_report(self.config, wap_run)
         return {"logical_run_id": wap_run.logical_run_id, "scope_mismatch_denied": True}, []
+
+    def prove_api_access_matrix(self) -> _StepOutput:
+        wap_run = self.promoted_wap_run
+        assert isinstance(wap_run, WapRun)
+        return verify_api_access_matrix(self.config, wap_run), []
 
     def create_backup(self) -> _StepOutput:
         payload = create_lakehouse_backup(self.config)
@@ -2404,6 +2542,11 @@ class _CandidateJourney:
             ("wap_promotion", "WAP materialization and promotion", self.promote_wap),
             ("wap_rejection", "WAP quality rejection", self.reject_wap),
             ("run_report", "Run report and scoped denial", self.prove_run_report),
+            (
+                "api_access_matrix",
+                "API access matrix (401, 403 with audit, 503)",
+                self.prove_api_access_matrix,
+            ),
             (
                 "plan_first_maintenance",
                 "Plan-first table maintenance",
@@ -2634,6 +2777,7 @@ def main_source(args: argparse.Namespace) -> int:
         write_transform_fixture(config)
         align_project_name(config)
         install_project_dependencies(config)
+        enable_api_audit(config)
         configure_non_dev_compose(config)
         write_report_policy_fixture(config)
         start_stack(config)
@@ -2646,6 +2790,9 @@ def main_source(args: argparse.Namespace) -> int:
         configure_wap(config)
         promoted_wap_run = materialize_wap(config)
         wait_for_wap_promotion(config, promoted_wap_run)
+        configure_report_token(config, promoted_wap_run, config.report_token)
+        verify_run_report(config, promoted_wap_run)
+        verify_api_access_matrix(config, promoted_wap_run)
     except Exception as exc:
         primary_error = exc
     finally:

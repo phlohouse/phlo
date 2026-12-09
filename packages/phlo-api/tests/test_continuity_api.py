@@ -26,6 +26,7 @@ from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.capabilities.interfaces import Principal
 from phlo.operations.journal import OperationJournal
 from phlo.operations.journal_store import FileOperationJournalStore
+from phlo.operations.maintenance import maintenance_plan_digest
 from phlo_api.api.continuity import JOURNAL_DIR_ENV
 from security_test_support import authenticated_client
 
@@ -388,8 +389,9 @@ def test_maintenance_compact_uses_shipped_providers_and_plan_owned_target(
     backend = maintenance_backend
     backend.revision = 0
     planned = _maintenance_plan(client, ref="feature")
-    assert planned["operation_id"] == "compact:raw.events:feature:0"
-    assert planned["plan_token"] == "0"
+    assert planned["operation_id"] == f"compact:raw.events:feature:{planned['plan_token']}"
+    assert planned["plan"]["provider_token"] == "0"
+    assert planned["plan_token"] == maintenance_plan_digest(planned["plan"])
     assert backend.sql == []  # Planning never invokes the engine.
     for options, error in [
         ({"ref": "main"}, "ref_mismatch"),
@@ -415,7 +417,8 @@ def test_maintenance_compact_uses_shipped_providers_and_plan_owned_target(
     assert _maintenance_apply(client, planned, "another-key").status_code == 409
     assert len(backend.sql) == count
     fresh = _maintenance_plan(client, ref="feature")
-    assert fresh["operation_id"] == "compact:raw.events:feature:1"
+    assert fresh["plan"]["provider_token"] == "1"
+    assert fresh["operation_id"] == f"compact:raw.events:feature:{fresh['plan_token']}"
     assert _maintenance_apply(client, fresh, "fresh").status_code == 200
     assert backend.revision == 2
 
@@ -427,7 +430,7 @@ def test_maintenance_http_key_binds_equal_revisions_to_the_exact_ref(
     backend.revision = 0
     branch_a = _maintenance_plan(client, ref="branch_a")
     branch_b = _maintenance_plan(client, ref="branch_b")
-    assert branch_a["plan_token"] == branch_b["plan_token"] == "0"
+    assert branch_a["plan"]["provider_token"] == branch_b["plan"]["provider_token"] == "0"
     assert branch_a["operation_id"] != branch_b["operation_id"]
     applied = _maintenance_apply(client, branch_a, "shared-key")
     assert applied.status_code == 200, applied.text
@@ -483,7 +486,7 @@ def test_maintenance_claim_refusal_keeps_bound_key_retryable(
     backend.revision = 0
     first_plan = _maintenance_plan(client, ref="branch_a")
     second_plan = _maintenance_plan(client, ref="branch_b")
-    assert first_plan["plan_token"] == second_plan["plan_token"] == "0"
+    assert first_plan["plan"]["provider_token"] == second_plan["plan"]["provider_token"] == "0"
     entered, release = Event(), Event()
     execute = TrinoResource.execute
 
@@ -731,3 +734,17 @@ def test_adapter_has_no_provider_cli_or_subprocess_code() -> None:
         "from click",
     )
     assert not [needle for needle in forbidden if needle in source]
+
+
+def test_maintenance_apply_refuses_an_expired_plan(client, maintenance_backend, monkeypatch):
+    from datetime import timedelta
+
+    from phlo.operations import maintenance
+
+    maintenance_backend.revision = 0
+    monkeypatch.setattr(maintenance, "MAINTENANCE_PLAN_TTL", timedelta(seconds=-1))
+    planned = _maintenance_plan(client)
+    refused = _maintenance_apply(client, planned, "expired")
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["detail"]["error"] == "plan_expired"
+    assert maintenance_backend.sql == []

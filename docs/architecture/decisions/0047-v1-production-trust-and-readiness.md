@@ -537,6 +537,31 @@ demonstration anyway. The nightly and manual release rehearsals use it (PR
 rehearsals keep the manifest's scope), and evidence validation accepts
 production-scope evidence for an artifact-scope candidate, never the reverse.
 
+## Amendment 2026-12-09: API audit is one opt-in setting
+
+Decision 6 described durable audit as always on, but phlo only ran it under
+regulated mode, and even there the API's emitter had no durable sink, so a
+permitted API change that required durable audit was refused. Audit is
+hardening, and phlo leaves hardening to the operator.
+
+1. **One setting, any mode.** `api.audit: true` in `phlo.yaml` turns API audit
+   on; regulated mode implies it. It is off for a plain `phlo init`.
+2. **What it records.** Every authorization denial and every permitted change
+   reaching the API boundary is sealed into the metadata database's
+   `compliance_audit_log` with `PHLO_AUDIT_HMAC_KEY`. Permitted reads are not
+   recorded. A permitted change whose record cannot be written is refused with
+   `503` (`audit_unavailable`) before its handler runs; a denial stays a denial
+   when its record cannot be written.
+3. **Keys.** `phlo services init` generates `PHLO_AUDIT_HMAC_KEY` for every
+   project, so a present key no longer means audit is on: the
+   `audit.key_backend` readiness check is turned on by `api.audit` or regulated
+   mode, and then requires both HMAC keys. This replaces the "Signed audit"
+   item of the 2026-12-08 amendment.
+4. **Evidence.** The release golden path turns audit on and demonstrates the
+   decision 8.1 responses on its running stack: anonymous `401`, an ungranted
+   caller's `403` with its sealed audit record, and `503` while the metadata
+   database is stopped.
+
 ## Related
 
 - ADR 0041: Capability Primitives and Orchestrator Adapters

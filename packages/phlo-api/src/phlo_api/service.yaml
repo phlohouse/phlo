@@ -267,6 +267,12 @@ env_vars:
     PHLO_IDENTITY_AUTHORITY_ENABLED:
         default: "1"
         description: Use Phlo's durable shared identity authority for managed role assignments and service accounts
+    PHLO_AUDIT_HMAC_KEY:
+        default: ""
+        description: Secret HMAC key that seals API audit records (used once api.audit is on in phlo.yaml)
+        secret: true
+        rotate:
+            refuse: audit records already sealed with this key would no longer verify
     PHLO_SIGNATURE_HMAC_KEY:
         default: ""
         description: Secret HMAC key for action-bound signature records
@@ -451,6 +457,7 @@ secret_env:
     user: "999:999"
     variables:
         PHLO_AUTH_JWT_SECRET: ${PHLO_AUTH_JWT_SECRET:-}
+        PHLO_AUDIT_HMAC_KEY: ${PHLO_AUDIT_HMAC_KEY:-}
         PHLO_SIGNATURE_HMAC_KEY: ${PHLO_SIGNATURE_HMAC_KEY:-}
         PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD:-}
         PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:-}

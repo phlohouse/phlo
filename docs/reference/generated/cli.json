@@ -6658,6 +6658,24 @@
       "package": "phlo",
       "parameters": [
         {
+          "default": [
+            "main"
+          ],
+          "envvar": null,
+          "help": "Catalog ref/branch to list; repeat for several.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "refs",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Emit a structured command result.",

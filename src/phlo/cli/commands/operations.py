@@ -9,7 +9,6 @@ Whole-lakehouse backup and restore are `phlo backup` and `phlo restore`.
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 from typing import Any
@@ -78,9 +77,19 @@ def maintenance_group() -> None:
 
 
 @maintenance_group.command("inventory", cls=PhloCommand)
+@click.option(
+    "--ref",
+    "refs",
+    multiple=True,
+    default=("main",),
+    show_default=True,
+    help="Catalog ref/branch to list; repeat for several.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @click.option("--format", "output_format", type=click.Choice(["json", "table"]), default="table")
-def maintenance_inventory(output_format: str, output_json: bool = False) -> None:
+def maintenance_inventory(
+    refs: tuple[str, ...], output_format: str, output_json: bool = False
+) -> None:
     """List v1 tables with their provider and maintenance state (read-only)."""
     from phlo.capabilities.interfaces import MaintenanceDiscovery
     from phlo.operations.maintenance import MaintenanceError, maintenance_store
@@ -95,12 +104,16 @@ def maintenance_inventory(output_format: str, output_json: bool = False) -> None
         )
 
     inventory: list[dict[str, Any]] = []
-    for namespace in store.list_namespaces(ref="main"):
-        for table_name in store.list_tables(namespace=namespace, ref="main"):
-            entry: dict[str, Any] = {"table": table_name}
-            with contextlib.suppress(Exception):
-                entry["stats"] = store.get_table_stats(table_name=table_name, ref="main")
-            inventory.append(entry)
+    for ref in dict.fromkeys(refs):
+        for namespace in store.list_namespaces(ref=ref):
+            for table_name in store.list_tables(namespace=namespace, ref=ref):
+                entry: dict[str, Any] = {"table": table_name, "ref": ref}
+                # Unreadable statistics are reported, never silently dropped.
+                try:
+                    entry["stats"] = store.get_table_stats(table_name=table_name, ref=ref)
+                except Exception as exc:  # noqa: BLE001 - reason: any provider failure is reported per table
+                    entry["stats_unavailable"] = f"{type(exc).__name__}: {exc}"
+                inventory.append(entry)
 
     if output_json or output_format == "json":
         _emit({"store": "iceberg", "tables": inventory})
@@ -196,6 +209,7 @@ def maintenance_plan(
             )
         click.echo(f"Maintenance plan: {operation} on {table} (ref {ref})")
         click.echo(f"Confirmation token: {plan.get('plan_token', '(unavailable)')}")
+        click.echo(f"Expires at: {plan.get('expires_at', '(unavailable)')}")
         click.echo("No changes applied. Save the plan with --format json before applying it.")
     if not valid:
         raise click.exceptions.Exit(1)

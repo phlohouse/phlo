@@ -55,7 +55,9 @@ The plan lists every file it would delete (`candidate_files`). Only files older 
 
 On Nessie, `snapshot_expiry` usually finds nothing to expire: Nessie keeps table history as catalog commits, with one snapshot in each table metadata file, so the space is reclaimed by `orphan_cleanup` instead.
 
-Review the operation, table, reference, affected objects, affected bytes, and `plan_token` in the saved JSON. The plan step does not change the table.
+Review the operation, table, reference, affected objects, affected bytes, `expires_at`, and `plan_token` in the saved JSON. The plan step does not change the table.
+
+A plan can be applied for one hour after it is made. The `plan_token` is a digest of the whole plan, its expiry included, so a plan edited after it was made no longer matches its token.
 
 ## 3. Apply the current plan
 
@@ -67,7 +69,7 @@ phlo operations maintenance apply \
   --confirmation-token <plan-token>
 ```
 
-The command rejects a changed table or a token that does not match the plan.
+The command rejects a changed table, an expired plan (`plan_expired`: plan again), or a token that does not match the plan.
 
 ## Verify the result
 
