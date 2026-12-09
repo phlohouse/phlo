@@ -148,6 +148,11 @@ export function Sidebar({
 }) {
   const calm = openIncidentCount === 0
   const visibleServices = environmentServices(services ?? [])
+  const visibleNavItems = navItems.filter(
+    (item) =>
+      !item.requiresService ||
+      visibleServices.some((service) => service.id === item.requiresService),
+  )
   return (
     <nav
       aria-label="Primary navigation"
@@ -166,7 +171,7 @@ export function Sidebar({
         className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:outline-ring"
       >
         <div className="flex flex-col gap-0.5 pb-4">
-          {navItems.map(({ to, label, Icon, exact }) => {
+          {visibleNavItems.map(({ to, label, Icon, exact }) => {
             return (
               <Link
                 key={to}
