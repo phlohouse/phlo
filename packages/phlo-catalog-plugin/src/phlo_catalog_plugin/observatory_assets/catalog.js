@@ -6,6 +6,13 @@
  */
 
 function apiFetch(path, options = {}) {
+  const hostFetch = typeof globalThis !== 'undefined' ? globalThis.__phloApiFetch : null
+  if (typeof hostFetch === 'function') {
+    return hostFetch(path, {
+      method: options.method || 'GET',
+      body: options.body,
+    })
+  }
   return fetch(path, {
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json', ...(options.headers || {}) },

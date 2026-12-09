@@ -2,6 +2,7 @@
  * Generic Observatory extension manifest and packaged asset loader.
  */
 import { createServerFn } from '@tanstack/react-start'
+import { getRequestHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { phloApi } from './client'
 
@@ -56,3 +57,47 @@ export const getExtensionAssetSource = createServerFn({ method: 'GET' })
       { responseType: 'text' },
     ),
   )
+
+export const proxyExtensionApi = createServerFn({ method: 'POST' })
+  .inputValidator(
+    z.object({
+      path: z
+        .string()
+        .refine(
+          (p) => p.startsWith('/api/v1/'),
+          'Extension API calls must target /api/v1/',
+        ),
+      method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']).default('GET'),
+      body: z.string().optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const baseUrl = process.env.PHLO_API_URL
+    if (!baseUrl) {
+      throw new Error('Phlo API is not configured (set PHLO_API_URL).')
+    }
+    const headers = new Headers({ accept: 'application/json' })
+    const authorization = getRequestHeader('authorization')
+    const accessToken = getRequestHeader('x-auth-request-access-token')
+    const bearer = authorization?.startsWith('Bearer ')
+      ? authorization
+      : accessToken
+        ? `Bearer ${accessToken}`
+        : undefined
+    if (bearer) headers.set('authorization', bearer)
+    if (data.body !== undefined) {
+      headers.set('content-type', 'application/json')
+    }
+    const resp = await fetch(
+      new URL(data.path, `${baseUrl.replace(/\/$/, '')}/`),
+      {
+        method: data.method,
+        headers,
+        body: data.body,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      },
+    )
+    const text = await resp.text()
+    return { status: resp.status, ok: resp.ok, text }
+  })

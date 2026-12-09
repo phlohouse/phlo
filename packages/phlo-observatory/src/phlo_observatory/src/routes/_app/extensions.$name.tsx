@@ -10,6 +10,7 @@ import type { InstalledExtension } from '@/lib/data/api/extensions'
 import {
   getExtensionAssetSource,
   getInstalledExtensions,
+  proxyExtensionApi,
 } from '@/lib/data/api/extensions'
 import { PageHeader } from '@/components/phlo/page'
 
@@ -74,6 +75,23 @@ function ExtensionHostPage() {
     }
     let active = true
     ;(globalThis as Record<string, unknown>).__phloReact = React
+    ;(globalThis as Record<string, unknown>).__phloApiFetch = async (
+      path: string,
+      options?: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: string },
+    ) => {
+      const res = await proxyExtensionApi({
+        data: {
+          path,
+          method: options?.method ?? 'GET',
+          body: options?.body,
+        },
+      })
+      if (!res.ok) {
+        throw new Error(`Request failed (${res.status})`)
+      }
+      if (res.status === 204 || !res.text) return null
+      return JSON.parse(res.text) as unknown
+    }
 
     const blob = new Blob([data.moduleSource], { type: 'text/javascript' })
     const url = URL.createObjectURL(blob)
