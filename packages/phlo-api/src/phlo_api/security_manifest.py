@@ -221,7 +221,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_assets", "v1_sources", "v1_layers", "v1_overview"),
+        ("v1_assets", "v1_sources", "v1_layers", "v1_overview", "v1_transform"),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env",),
@@ -864,11 +864,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("project_id", "run_id", "attempt"),
-    ),
-    *_specs(
-        ("v1_transform",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
     ),
     *_specs(
         (
