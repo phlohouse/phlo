@@ -138,8 +138,8 @@ const STYLES = `
   border-color: var(--muted-foreground, #9ca3af);
 }
 .phlo-cat-item[data-selected="true"] {
-  border-color: var(--foreground, #111827);
-  box-shadow: inset 3px 0 0 var(--foreground, #111827);
+  border-color: var(--border-strong, var(--muted-foreground, #6b7280));
+  background: var(--nav-on, var(--soft, rgba(128, 128, 128, 0.1)));
 }
 .phlo-cat-row {
   display: flex;
