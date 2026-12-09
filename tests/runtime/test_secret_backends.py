@@ -218,6 +218,14 @@ def test_without_a_credential_reads_fail_closed_and_settings_still_load(
     assert status.exit_code == 0
     assert "This machine cannot read them: no token" in status.output
 
+    def unreachable(context):
+        raise SecretBackendError("cannot reach the manager")
+
+    monkeypatch.setattr(backend, "read", unreachable)
+    status = _use(phlo_dir, "status")
+    assert status.exit_code == 0
+    assert "This machine cannot read them: cannot reach the manager" in status.output
+
 
 def test_inside_a_container_the_delivered_file_is_read_not_the_manager(
     backend, phlo_dir, monkeypatch, tmp_path

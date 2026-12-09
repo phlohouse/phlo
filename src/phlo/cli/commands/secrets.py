@@ -82,7 +82,8 @@ def secrets_status(output_json: bool) -> None:
         try:
             store.read_project_secrets(phlo_dir)
             data["readable"] = True
-        except store.SecretsUnavailableError as exc:
+        except store.ProjectSecretsError as exc:
+            # Unreachable, refused or signed out: status reports it rather than failing.
             data["readable"] = False
             data["error"] = str(exc)
     elif form == "encrypted":
