@@ -51,6 +51,7 @@ REQUIRED_DEMONSTRATIONS: tuple[tuple[str, str], ...] = (
     ("wap_promotion", "WAP materialization and promotion"),
     ("wap_rejection", "WAP quality rejection"),
     ("run_report", "Run report and scoped denial"),
+    ("api_access_matrix", "API access matrix (401, 403 with audit, 503)"),
     ("plan_first_maintenance", "Plan-first table maintenance"),
     ("backup_creation", "Whole-lakehouse backup creation"),
     ("backup_verification", "Independent backup verification"),

@@ -129,3 +129,17 @@ def is_regulated(config_regulated: bool | None = None) -> bool:
         return configured_value
 
     return False
+
+
+def audit_enabled() -> bool:
+    """Return whether the API records durable, tamper-evident access audit.
+
+    Audit is opt-in hardening, off by default in every mode: ``api.audit: true``
+    in phlo.yaml turns it on, and regulated mode (itself opt-in) implies it.
+    An unreadable phlo.yaml raises rather than silently switching audit off.
+    """
+    if is_regulated():
+        return True
+    from phlo.config.project import get_api_audit_config
+
+    return get_api_audit_config()

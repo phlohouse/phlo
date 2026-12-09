@@ -1019,33 +1019,36 @@ def _observe_jwks(context: _CheckContext, jwks_url: str) -> ProductionReadinessC
 
 
 def _check_audit_key_backend(context: _CheckContext) -> ProductionReadinessCheck:
+    """Check audit sealing keys only once audit is turned on.
+
+    Audit is opt-in: ``api.audit: true`` in phlo.yaml or regulated mode turns
+    it on. ``phlo services init`` generates both keys for every project, so a
+    key being present does not mean audit is on.
+    """
     source = "effective environment"
     check_id = ProductionReadinessCheckId.AUDIT_KEY_BACKEND
     effective_env = context["effective_env"]
     audit_key = effective_env.get(_AUDIT_HMAC_KEY_ENV, "").strip()
     signature_key = effective_env.get(_SIGNATURE_HMAC_KEY_ENV, "").strip()
+    project_config = context.get("project_config") or {}
+    regulated_env = effective_env.get("PHLO_REGULATED", "").strip()
+    regulated = _truthy(regulated_env) if regulated_env else project_config.get("regulated") is True
+    api = project_config.get("api")
+    api_audit = isinstance(api, dict) and api.get("audit") is True
+    if not (regulated or api_audit):
+        return ProductionReadinessCheck(
+            id=check_id,
+            state=ProductionReadinessState.NOT_ENABLED,
+            message="API audit is off (opt-in, and required by regulated mode)",
+            remediation="Set api.audit: true in phlo.yaml to record durable, signed API audit.",
+            source=source,
+        )
     if audit_key and signature_key:
         return ProductionReadinessCheck(
             id=check_id,
             state=ProductionReadinessState.PASSED,
             message="audit and signature HMAC keys are configured",
             remediation="",
-            source=source,
-        )
-    regulated_env = effective_env.get("PHLO_REGULATED", "").strip()
-    regulated = (
-        _truthy(regulated_env)
-        if regulated_env
-        else (context.get("project_config") or {}).get("regulated") is True
-    )
-    # phlo-api generates its own signature key, so only the audit key or
-    # regulated mode turns signed audit on.
-    if not (regulated or audit_key):
-        return ProductionReadinessCheck(
-            id=check_id,
-            state=ProductionReadinessState.NOT_ENABLED,
-            message="signed audit is off (opt-in, and required by regulated mode)",
-            remediation=f"Set {_AUDIT_HMAC_KEY_ENV} and {_SIGNATURE_HMAC_KEY_ENV} to sign privileged-mutation audit.",
             source=source,
         )
     missing = [
@@ -1056,12 +1059,12 @@ def _check_audit_key_backend(context: _CheckContext) -> ProductionReadinessCheck
         )
         if not value
     ]
-    why = "regulated mode is on" if regulated else f"{_AUDIT_HMAC_KEY_ENV} is set"
+    why = "regulated mode is on" if regulated else "api.audit is on"
     return ProductionReadinessCheck(
         id=check_id,
         state=ProductionReadinessState.FAILED,
         message=f"{why} but audit HMAC keys are not configured: {', '.join(missing)}",
-        remediation="Configure PHLO_AUDIT_HMAC_KEY and PHLO_SIGNATURE_HMAC_KEY for durable privileged-mutation audit.",
+        remediation="Run phlo services init to generate PHLO_AUDIT_HMAC_KEY and PHLO_SIGNATURE_HMAC_KEY.",
         source=source,
     )
 

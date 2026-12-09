@@ -1537,6 +1537,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
+| `refs` | option | `--ref` | `text` | false | `["main"]` | multiple |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `output_format` | option | `--format` | `choice` | false | `table` | choices: json, table |
 

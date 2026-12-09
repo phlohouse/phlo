@@ -710,6 +710,47 @@ with DagsterInstance.get() as instance, WorkspaceProcessContext(instance,
     }
 
 
+#: The durable run the /reports page is asked to project. The release golden
+#: path proves a real launch writes this evidence and the API serves it; this
+#: journey proves the packaged UI shows exactly what the API returns for it.
+REPORT_RUN = "acceptance-report"
+
+
+def seed_run_report(config: golden.RunConfig) -> dict:
+    """Record one finished run through phlo's own run-evidence store."""
+    source = """
+import json, sys
+from datetime import UTC, datetime
+from phlo.run_evidence import PipelineRun, RunEvent, default_run_evidence_store
+project, run = sys.argv[1], sys.argv[2]
+now = datetime.now(UTC)
+store = default_run_evidence_store()
+store.initialize()
+try:
+    store.append_event(
+        RunEvent(project_id=project, run_id=run, event_id=run + '-terminal',
+                 event_type='run.terminal', producer='release-acceptance',
+                 payload={'status': 'success'}),
+        run=PipelineRun(project_id=project, run_id=run, pipeline_name='release_acceptance',
+                        status='success', started_at=now, finished_at=now))
+finally:
+    store.close()
+"""
+    compose(
+        config,
+        "exec",
+        "-T",
+        "dagster",
+        *SECRET_ENV_EXEC,
+        "python",
+        "-c",
+        source,
+        config.project_name,
+        REPORT_RUN,
+    )
+    return {"project": config.project_name, "run": REPORT_RUN, "attempt": 1}
+
+
 def verify_data(config: golden.RunConfig) -> None:
     lines = trino(
         config, "SELECT id, label, active FROM iceberg.release_acceptance.typed ORDER BY id"
@@ -920,6 +961,32 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                 )
         if len(visible_hashes) < SEED_COMMITS:
             raise golden.CandidateError("Packaged history did not traverse the seeded commits")
+        # The /reports page needs an exact durable run identity, so it is
+        # visited with one that exists and one that does not.
+        report = seed_run_report(config)
+        query = urllib.parse.urlencode(
+            {"project": report["project"], "run": report["run"], "attempt": 1}
+        )
+        _browser(session, "open", f"{base}/reports?env={env}&{query}")
+        _browser(session, "wait", "--text", "Terminal outcome: success")
+        shown = _browser(
+            session,
+            "eval",
+            "({title:document.querySelector('h1')?.textContent, text:document.querySelector('main')?.textContent})",
+        ).get("result", {})
+        _browser(session, "screenshot", str(artifacts / "reports.png"))
+        heading = f"{report['project']} / {report['run']} / attempt 1"
+        if shown.get("title", "").strip() != "Durable run reports" or heading not in shown.get(
+            "text", ""
+        ):
+            raise golden.CandidateError("Packaged Observatory /reports did not show the run report")
+        missing = urllib.parse.urlencode(
+            {"project": report["project"], "run": report["run"] + "-missing", "attempt": 1}
+        )
+        _browser(session, "open", f"{base}/reports?env={env}&{missing}")
+        _browser(session, "wait", "--text", "Report unavailable")
+        _browser(session, "screenshot", str(artifacts / "reports-unavailable.png"))
+        visited.append("reports")
         api = golden.service_url(config, "phlo-api", 4000)
         commits = verify_history(api, binding)
         _browser(session, "open", f"{base}/query?env={env}")

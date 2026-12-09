@@ -117,6 +117,18 @@ No RTO/RPO is claimed. The operations guide's explicit statement (no published R
 - **Automatic orphan deletion**: rejected. The planned deletion set cannot be bound to execution.
 - **RTO/RPO publication without evidence**: rejected. Observed durations are not objectives.
 
+## Amendment 2026-12-09: maintenance plans expire
+
+Maintenance plans now carry `planned_at` and `expires_at` (one hour later), and
+their `plan_token` is a SHA-256 digest of the whole plan, expiry included. The
+store's own guard (compaction revision or retention plan token) travels in the
+plan as `provider_token` and is replayed at apply. Apply refuses an expired plan
+(`plan_expired`), a plan without an expiry, and any edited plan (the digest no
+longer matches) before it claims the journal or calls a provider. Each plan
+therefore journals under its own digest; a repeat of the same plan is still
+refused. `maintenance inventory` lists the refs asked for (`--ref`, main by
+default) and reports unreadable statistics per table instead of omitting them.
+
 ## Related
 
 - ADR 0047: V1 Production Trust and Readiness Contract

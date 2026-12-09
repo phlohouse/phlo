@@ -290,8 +290,17 @@ def test_main_configures_wap_before_launching_the_generated_run(
         "verify_run_report",
         "verify_rejected_wap_report",
         "configure_wap",
+        "configure_report_token",
     ):
         monkeypatch.setattr(release_golden_path, name, lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        release_golden_path, "enable_api_audit", lambda _config: calls.append("enable_api_audit")
+    )
+    monkeypatch.setattr(
+        release_golden_path,
+        "verify_api_access_matrix",
+        lambda _config, _run: calls.append("verify_api_access_matrix") or {},
+    )
 
     monkeypatch.setattr(
         release_golden_path,
@@ -321,7 +330,13 @@ def test_main_configures_wap_before_launching_the_generated_run(
         )
         == 0
     )
-    assert calls == ["configure_non_dev_compose", "configure_wap", "materialize_wap"]
+    assert calls == [
+        "enable_api_audit",
+        "configure_non_dev_compose",
+        "configure_wap",
+        "materialize_wap",
+        "verify_api_access_matrix",
+    ]
 
 
 def test_transform_materialization_preserves_the_partition(tmp_path: Path, monkeypatch) -> None:
@@ -1136,11 +1151,8 @@ def test_configure_non_dev_compose_uses_docker_ephemeral_ports(tmp_path: Path, m
     )
     configured_tokens = json.loads(token_config.split("=", 1)[1])
     assert configured_tokens == {}
-    # The operator runs regulated, so the stack is given a signing key for its audit trail.
-    audit_key = next(
-        line for line in env_local.splitlines() if line.startswith("PHLO_AUDIT_HMAC_KEY=")
-    )
-    assert len(audit_key.split("=", 1)[1]) == 64
+    # services init generates the audit key; the harness never writes a second one.
+    assert "PHLO_AUDIT_HMAC_KEY=" not in env_local
 
 
 # ---------------------------------------------------------------------------
@@ -1906,3 +1918,80 @@ def test_wipe_and_restore_refuses_when_nothing_was_running(tmp_path: Path, monke
     with pytest.raises(release_golden_path.CandidateError, match="no services were running"):
         release_golden_path.wipe_and_restore(config, "20261202T000000Z-abcdef")
     assert len(commands) == 1, "nothing may be wiped when the stack state is unknown"
+
+
+def test_api_audit_is_turned_on_with_one_phlo_yaml_line(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    config.project_dir.mkdir()
+    config.project_dir.joinpath("phlo.yaml").write_text("name: demo\n", encoding="utf-8")
+    release_golden_path.enable_api_audit(config)
+    assert config.project_dir.joinpath("phlo.yaml").read_text() == (
+        "name: demo\napi:\n  audit: true\n"
+    )
+    with pytest.raises(RuntimeError, match="already has an api section"):
+        release_golden_path.enable_api_audit(config)
+
+
+@pytest.mark.parametrize(
+    ("responses", "denials", "error"),
+    [
+        (
+            [
+                (401, None),
+                (403, {"error": {"code": "forbidden", "message": "access_denied"}}),
+                (503, {"detail": {"error": "run_evidence_unavailable"}}),
+            ],
+            [0, 1],
+            None,
+        ),
+        ([(200, {}), (403, {}), (503, {})], [0, 1], "401"),
+        (
+            [
+                (401, None),
+                (403, {"error": {"code": "forbidden", "message": "access_denied"}}),
+                (503, {}),
+            ],
+            [0, 0],
+            "audit log",
+        ),
+        (
+            [
+                (401, None),
+                (403, {"error": {"code": "forbidden", "message": "access_denied"}}),
+                (200, {}),
+            ],
+            [0, 1],
+            "503",
+        ),
+    ],
+    ids=["matrix", "anonymous-allowed", "denial-not-audited", "no-503"],
+)
+def test_api_access_matrix_requires_each_response(
+    tmp_path: Path, monkeypatch, responses, denials, error
+) -> None:
+    config = _config(tmp_path)
+    commands: list[list[str]] = []
+    answers = iter(responses)
+    counts = iter(denials)
+    monkeypatch.setattr(release_golden_path, "configure_report_token", lambda *a, **k: None)
+    monkeypatch.setattr(release_golden_path, "fetch_run_report", lambda *a, **k: {})
+    monkeypatch.setattr(release_golden_path, "service_url", lambda *a: "http://api/report")
+    monkeypatch.setattr(release_golden_path, "api_response", lambda *a: next(answers))
+    monkeypatch.setattr(release_golden_path, "audited_denials", lambda *a: next(counts))
+    monkeypatch.setattr(release_golden_path, "run", lambda args, **_: commands.append(args))
+    run = release_golden_path.WapRun("logical", "dagster")
+    if error is None:
+        result = release_golden_path.verify_api_access_matrix(config, run)
+        assert result == {
+            "anonymous": 401,
+            "insufficient_grant": 403,
+            "denial_audited": True,
+            "backend_unavailable": 503,
+            "backend_unavailable_code": "run_evidence_unavailable",
+            "recovered": True,
+        }
+        assert "stop" in commands[0] and "postgres" in commands[0]
+        assert "up" in commands[1] and "postgres" in commands[1]
+    else:
+        with pytest.raises(release_golden_path.CandidateError, match=error):
+            release_golden_path.verify_api_access_matrix(config, run)

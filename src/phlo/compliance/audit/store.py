@@ -9,6 +9,7 @@ import json
 import threading
 from typing import TYPE_CHECKING, Any
 
+from phlo.audit.events import AuditEventSink
 from phlo.compliance.audit.sealed import AuditStore
 
 if TYPE_CHECKING:
@@ -363,3 +364,42 @@ class PostgresAuditStore(AuditStore):
             total_records=len(records),
             verified_hashes=[r.record_hash for r in records],
         )
+
+
+class PostgresAuditSink(AuditEventSink):
+    """Durable audit sink that seals each event into the metadata audit log.
+
+    Each write opens its own short connection, so a sink failure never leaves
+    a shared connection in a broken state. A missing HMAC key fails the write
+    rather than sealing with a known development key.
+    """
+
+    is_durable = True
+
+    def __init__(self, dsn: str, hmac_key: bytes | None) -> None:
+        self._dsn = dsn
+        self._hmac_key = hmac_key
+
+    def write(self, event: CanonicalAuditEvent) -> None:
+        """Seal and append one event; raise when it cannot be persisted."""
+        if not self._hmac_key:
+            raise RuntimeError("PHLO_AUDIT_HMAC_KEY is required to seal audit records")
+        import psycopg2
+
+        connection = psycopg2.connect(self._dsn, connect_timeout=5)
+        try:
+            PostgresAuditStore(connection).append_event(event, self._hmac_key)
+        finally:
+            connection.close()
+
+
+def durable_audit_sink() -> PostgresAuditSink | None:
+    """Return the durable sink for this process, or None without a metadata database."""
+    from phlo.config.process import get_process_settings
+
+    settings = get_process_settings()
+    dsn = (settings.phlo_run_evidence_db_url or "").strip()
+    if not dsn:
+        return None
+    key = (settings.phlo_audit_hmac_key or "").strip()
+    return PostgresAuditSink(dsn, key.encode() if key else None)

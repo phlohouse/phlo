@@ -624,3 +624,111 @@ def test_production_unset_mode_still_requires_authorization(monkeypatch) -> None
 
     assert security_manifest._warn_explicit_optional_in_production() is None
     assert security_manifest.requires_http_authorization() is True
+
+
+class _RecordingEmitter:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.events: list[dict] = []
+
+    def emit_authorization(self, **event):  # noqa: ANN003  # reason: records whatever the emitter is given
+        if self.fail:
+            raise RuntimeError("audit store unavailable")
+        self.events.append(event)
+
+
+def _audited(monkeypatch, emitter: _RecordingEmitter) -> None:
+    monkeypatch.setattr("phlo_api.security_manifest.audit_enabled", lambda: True)
+    monkeypatch.setattr(
+        "phlo.security.enforcement.EnforcementContext.get_instance",
+        classmethod(lambda cls: SimpleNamespace(audit_emitter=emitter)),
+    )
+
+
+def test_opt_in_audit_records_denials_without_regulated_mode(monkeypatch, tmp_path) -> None:
+    from phlo_api import main
+
+    auth, canonical = _principal()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=False)
+    )
+    emitter = _RecordingEmitter()
+    _audited(monkeypatch, emitter)
+
+    response = TestClient(app).get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
+
+    assert response.status_code == 403
+    assert [(e["decision"], e["action"], e["require_durable"]) for e in emitter.events] == [
+        ("deny", "platform_metadata.read", False)
+    ]
+    assert emitter.events[0]["actor_subject"] == "viewer"
+
+
+def test_opt_in_audit_skips_permitted_reads(monkeypatch, tmp_path) -> None:
+    from phlo_api import main
+
+    auth, canonical = _principal()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(main, "load_phlo_config", lambda: {"name": "development"})
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=True)
+    )
+    emitter = _RecordingEmitter()
+    _audited(monkeypatch, emitter)
+
+    assert (
+        TestClient(app)
+        .get("/api/v1/config", headers={"Authorization": "Bearer viewer"})
+        .status_code
+        == 200
+    )
+    assert emitter.events == []
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
+    monkeypatch, tmp_path, fail
+) -> None:
+    from phlo_api.api import v1_admin_identity
+
+    auth, canonical = _principal("admin")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    _production_enforcement(
+        monkeypatch, principal=auth, canonical=canonical, backend=_Backend(allowed=True)
+    )
+    emitter = _RecordingEmitter(fail=fail)
+    _audited(monkeypatch, emitter)
+    reached = []
+    monkeypatch.setattr(
+        v1_admin_identity, "_identity_call", lambda operation: reached.append(True) or {}
+    )
+
+    response = TestClient(app).patch(
+        "/api/v1/admin/members/alice/roles", json={"roles": ["viewer"]}
+    )
+
+    if fail:
+        assert response.status_code == 503, response.text
+        assert response.json()["error"]["message"] == "audit_unavailable"
+        assert reached == []
+    else:
+        assert [(e["decision"], e["require_durable"]) for e in emitter.events] == [("allow", True)]
+
+
+def test_audit_is_off_unless_turned_on(monkeypatch, tmp_path) -> None:
+    from phlo.config.project import clear_config_cache
+    from phlo.security.mode import audit_enabled
+
+    monkeypatch.delenv("PHLO_REGULATED", raising=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: demo\n")
+    clear_config_cache()
+    assert audit_enabled() is False
+    (tmp_path / "phlo.yaml").write_text("name: demo\napi:\n  audit: true\n")
+    clear_config_cache()
+    try:
+        assert audit_enabled() is True
+    finally:
+        clear_config_cache()

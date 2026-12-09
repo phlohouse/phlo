@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -10,12 +11,26 @@ import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.operations import maintenance_group
+from phlo.operations.maintenance import maintenance_plan_digest
 
 
-def _plan_json(
+def _signed(plan: dict[str, Any], *, expires_in: timedelta = timedelta(hours=1)) -> dict[str, Any]:
+    """Seal a hand-written plan the way ``plan_maintenance`` does."""
+    now = datetime.now(UTC)
+    plan = {
+        **plan,
+        "provider_token": str(plan.pop("plan_token", None) or plan.get("before_revision")),
+        "planned_at": now.isoformat(),
+        "expires_at": (now + expires_in).isoformat(),
+    }
+    plan["plan_token"] = maintenance_plan_digest(plan)
+    return plan
+
+
+def _plan(
     table: str = "lake.orders", operation: str = "compact", token: str = "plan-tok-1"
-) -> str:
-    return json.dumps(
+) -> dict[str, Any]:
+    return _signed(
         {
             "operation": operation,
             "table_name": table,
@@ -25,6 +40,10 @@ def _plan_json(
             "thresholds": {"target_size_mb": 512},
         }
     )
+
+
+def _plan_json(**kwargs: Any) -> str:
+    return json.dumps(_plan(**kwargs))
 
 
 def _compact_result(**kwargs: Any) -> dict[str, Any]:
@@ -83,7 +102,10 @@ def test_plan_returns_json_without_mutation(provider) -> None:
     result = _invoke(["plan", "--operation", "compact", "--table", "lake.orders"])
     assert result.exit_code == 0
     payload = json.loads(result.output)
-    assert payload["plan_token"] == "plan-tok-1"
+    assert payload["provider_token"] == "plan-tok-1"
+    assert payload["plan_token"] == maintenance_plan_digest(payload)
+    planned_at = datetime.fromisoformat(payload["planned_at"])
+    assert datetime.fromisoformat(payload["expires_at"]) - planned_at == timedelta(hours=1)
 
 
 @pytest.mark.parametrize("operation", ["compact", "snapshot_expiry"])
@@ -117,15 +139,20 @@ def test_plan_fails_without_store(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("plan_token", "cli_token", "expect_success"),
-    [("plan-tok-1", "plan-tok-1", True), ("plan-tok-A", "plan-tok-B", False)],
-    ids=["matching-token", "mismatched-token"],
+    "expect_success", [True, False], ids=["matching-token", "mismatched-token"]
 )
-def test_apply_checks_confirmation_token(provider, tmp_path, plan_token, cli_token, expect_success):
+def test_apply_checks_confirmation_token(provider, tmp_path, expect_success):
+    plan = _plan()
     p = tmp_path / "plan.json"
-    p.write_text(_plan_json(token=plan_token))
+    p.write_text(json.dumps(plan))
     result = _invoke(
-        ["apply", "--plan", str(p), "--confirmation-token", cli_token],
+        [
+            "apply",
+            "--plan",
+            str(p),
+            "--confirmation-token",
+            plan["plan_token"] if expect_success else "plan-tok-1",
+        ],
         journal_dir=tmp_path / "journal",
     )
     if expect_success:
@@ -136,9 +163,10 @@ def test_apply_checks_confirmation_token(provider, tmp_path, plan_token, cli_tok
 
 
 def test_apply_fails_closed_without_a_durable_journal(provider, tmp_path) -> None:
+    plan = _plan()
     p = tmp_path / "plan.json"
-    p.write_text(_plan_json())
-    result = _invoke(["apply", "--plan", str(p), "--confirmation-token", "plan-tok-1"])
+    p.write_text(json.dumps(plan))
+    result = _invoke(["apply", "--plan", str(p), "--confirmation-token", plan["plan_token"]])
     assert result.exit_code != 0
     assert "PHLO_OPERATIONS_JOURNAL_DIR" in result.output
 
@@ -211,7 +239,13 @@ def test_orphan_cleanup_plans_and_applies_through_the_table_store(
     p = tmp_path / "plan.json"
     p.write_text(planned.output)
     applied = _invoke(
-        ["apply", "--plan", str(p), "--confirmation-token", "orphan-tok"],
+        [
+            "apply",
+            "--plan",
+            str(p),
+            "--confirmation-token",
+            json.loads(planned.output)["plan_token"],
+        ],
         journal_dir=tmp_path / "journal",
     )
     assert applied.exit_code == 0, applied.output
@@ -233,7 +267,8 @@ def test_plan_defaults_to_human_summary_and_supports_envelope(provider):
     assert machine.exit_code == 0, machine.output
     payload = json.loads(machine.stdout)
     assert payload["status"] == "planned"
-    assert payload["data"]["plan_token"] == "plan-tok-1"
+    assert payload["data"]["provider_token"] == "plan-tok-1"
+    assert "Expires at: " in human.output
 
 
 @pytest.mark.parametrize("status", ["blocked", "failed"])
@@ -252,12 +287,20 @@ def test_apply_rejected_provider_result_is_failure(provider, tmp_path, status, o
         failure={"reason": "precondition_failed"},
     )
     provider.compact = lambda **kwargs: evidence
+    plan = _plan()
     plan_path = tmp_path / "plan.json"
-    plan_path.write_text(_plan_json())
+    plan_path.write_text(json.dumps(plan))
     journal_dir = tmp_path / "journal"
     result = CliRunner().invoke(
         maintenance_group,
-        ["apply", "--plan", str(plan_path), "--confirmation-token", "plan-tok-1", *output_args],
+        [
+            "apply",
+            "--plan",
+            str(plan_path),
+            "--confirmation-token",
+            plan["plan_token"],
+            *output_args,
+        ],
         env={"PHLO_OPERATIONS_JOURNAL_DIR": str(journal_dir)},
     )
     assert result.exit_code == 1, result.output
@@ -306,26 +349,25 @@ def test_apply_snapshot_expiry_replays_plan_parameters(provider, tmp_path) -> No
             "operation": "expire_snapshots",
         }
     )
-    plan_path = tmp_path / "plan.json"
-    plan_path.write_text(
-        json.dumps(
-            {
-                "operation": "snapshot_expiry",
-                "table_name": "lake.orders",
-                "ref": "main",
-                "plan_token": "tok-expiry",
-                "before_revision": 42,
-                "planned": {
-                    "before_snapshot_id": 42,
-                    "retention_hours": 720,
-                    "retain_last": 3,
-                    "catalog": "iceberg",
-                },
-            }
-        )
+    plan = _signed(
+        {
+            "operation": "snapshot_expiry",
+            "table_name": "lake.orders",
+            "ref": "main",
+            "plan_token": "tok-expiry",
+            "before_revision": 42,
+            "planned": {
+                "before_snapshot_id": 42,
+                "retention_hours": 720,
+                "retain_last": 3,
+                "catalog": "iceberg",
+            },
+        }
     )
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan))
     result = _invoke(
-        ["apply", "--plan", str(plan_path), "--confirmation-token", "tok-expiry"],
+        ["apply", "--plan", str(plan_path), "--confirmation-token", plan["plan_token"]],
         journal_dir=tmp_path / "journal",
     )
     assert result.exit_code == 0, result.output
@@ -341,9 +383,12 @@ def test_apply_journals_each_exact_plan_for_the_authorized_principal(provider, t
     journal_dir = tmp_path / "journal"
     env = {"PHLO_OPERATIONS_JOURNAL_DIR": str(journal_dir), "PHLO_AUTH_SUBJECT": "ops@example.com"}
     plans = {}
+    digests = {}
     for token in ("plan-tok-1", "plan-tok-2"):
+        plan = _plan(token=token)
+        digests[token] = plan["plan_token"]
         plans[token] = tmp_path / f"{token}.json"
-        plans[token].write_text(_plan_json(token=token))
+        plans[token].write_text(json.dumps(plan))
 
     def apply(token: str) -> Any:
         return CliRunner().invoke(
@@ -353,7 +398,7 @@ def test_apply_journals_each_exact_plan_for_the_authorized_principal(provider, t
                 "--plan",
                 str(plans[token]),
                 "--confirmation-token",
-                token,
+                digests[token],
                 "--format",
                 "json",
             ],
@@ -365,10 +410,9 @@ def test_apply_journals_each_exact_plan_for_the_authorized_principal(provider, t
     second = apply("plan-tok-2")
     assert second.exit_code == 0, second.output
     entries = [json.loads(path.read_text()) for path in sorted(journal_dir.glob("*.json"))]
-    assert [entry["operation_id"] for entry in entries] == [
-        "compact:lake.orders:main:plan-tok-1",
-        "compact:lake.orders:main:plan-tok-2",
-    ]
+    assert sorted(entry["operation_id"] for entry in entries) == sorted(
+        f"compact:lake.orders:main:{digest}" for digest in digests.values()
+    )
     assert {entry["subject"] for entry in entries} == {"ops@example.com"}
     assert {entry["state"] for entry in entries} == {"succeeded"}
 
@@ -411,20 +455,24 @@ def test_real_iceberg_submission_ambiguity_fences_fresh_plans(
     journal_dir = tmp_path / "journal"
     plan_path = tmp_path / "plan.json"
 
-    def apply(token):
-        plan_path.write_text(
-            json.dumps(
-                {
-                    "operation": "compact",
-                    "table_name": "raw.events",
-                    "ref": "review",
-                    "plan_token": token,
-                    "before_revision": 41,
-                }
-            )
+    plans = {
+        name: _signed(
+            {
+                "operation": "compact",
+                "table_name": "raw.events",
+                "ref": "review",
+                "plan_token": name,
+                "before_revision": 41,
+            }
         )
+        for name in ("original", "fresh")
+    }
+
+    def apply(name):
+        plan_path.write_text(json.dumps(plans[name]))
         return _invoke(
-            ["apply", "--plan", str(plan_path), "--confirmation-token", token], journal_dir
+            ["apply", "--plan", str(plan_path), "--confirmation-token", plans[name]["plan_token"]],
+            journal_dir,
         )
 
     first = apply("original")
@@ -434,7 +482,9 @@ def test_real_iceberg_submission_ambiguity_fences_fresh_plans(
     assert evidence["failure"]["outcome"] == (
         "unknown" if phase == "submission" else "not_submitted"
     )
-    entry = FileOperationJournalStore(journal_dir).read("compact:raw.events:review:original")
+    entry = FileOperationJournalStore(journal_dir).read(
+        f"compact:raw.events:review:{plans['original']['plan_token']}"
+    )
     assert entry.state == ("unknown" if phase == "submission" else "failed")
     assert entry.result == evidence
     assert apply("original").exit_code == 1
@@ -456,12 +506,13 @@ def test_real_iceberg_stale_zero_revision_is_not_dropped(provider, monkeypatch, 
     planned = _invoke(["plan", "--operation", "compact", "--table", "raw.events"])
     assert planned.exit_code == 0, planned.output
     plan = json.loads(planned.output)
-    assert plan["plan_token"] == "0"
+    assert plan["provider_token"] == "0"
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(plan), encoding="utf-8")
     monkeypatch.setattr(provider, "_compaction_metadata", lambda *_: (1, {"file_count": 4}))
     applied = _invoke(
-        ["apply", "--plan", str(path), "--confirmation-token", "0"], tmp_path / "journal"
+        ["apply", "--plan", str(path), "--confirmation-token", plan["plan_token"]],
+        tmp_path / "journal",
     )
     assert applied.exit_code == 1, applied.output
     assert json.loads(applied.output)["failure"]["code"] == "concurrent_change_detected"
@@ -563,7 +614,8 @@ def test_a_short_retention_window_is_planned_with_a_warning(provider, monkeypatc
 
     assert result.exit_code == 0, result.output
     assert "Warning: retention of 24h is shorter than the recommended 168h" in result.stderr
-    assert "Confirmation token: plan-tok-2" in result.output
+    assert "Confirmation token: " in result.output
+    assert "plan-tok-2" not in result.output
 
 
 def test_compaction_never_warns_about_retention(provider) -> None:
@@ -584,3 +636,85 @@ def test_compaction_never_warns_about_retention(provider) -> None:
 
     assert result.exit_code == 0, result.output
     assert "Warning" not in result.stderr
+
+
+def test_apply_refuses_an_expired_plan(provider, tmp_path) -> None:
+    plan = _signed(
+        {"operation": "compact", "table_name": "lake.orders", "ref": "main", "before_revision": 7},
+        expires_in=timedelta(seconds=-1),
+    )
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    result = _invoke(
+        ["apply", "--plan", str(path), "--confirmation-token", plan["plan_token"]],
+        tmp_path / "journal",
+    )
+    assert result.exit_code != 0
+    assert "plan_expired" in result.output
+    assert not (tmp_path / "journal").exists()
+
+
+def test_apply_refuses_a_plan_whose_expiry_was_edited(provider, tmp_path) -> None:
+    plan = _signed(
+        {"operation": "compact", "table_name": "lake.orders", "ref": "main", "before_revision": 7},
+        expires_in=timedelta(seconds=-1),
+    )
+    token = plan["plan_token"]
+    plan["expires_at"] = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    result = _invoke(
+        ["apply", "--plan", str(path), "--confirmation-token", token], tmp_path / "journal"
+    )
+    assert result.exit_code != 0
+    assert "confirmation token does not match the plan token" in result.output
+
+
+def test_apply_refuses_a_plan_without_expiry(provider, tmp_path) -> None:
+    plan = {
+        "operation": "compact",
+        "table_name": "lake.orders",
+        "ref": "main",
+        "before_revision": 7,
+        "provider_token": "7",
+    }
+    plan["plan_token"] = maintenance_plan_digest(plan)
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan))
+    result = _invoke(
+        ["apply", "--plan", str(path), "--confirmation-token", plan["plan_token"]],
+        tmp_path / "journal",
+    )
+    assert result.exit_code != 0
+    assert "plan has no expiry" in result.output
+
+
+def test_inventory_lists_each_requested_ref_and_reports_unreadable_stats(
+    provider, monkeypatch
+) -> None:
+    from phlo.capabilities.interfaces import MaintenanceDiscovery
+
+    tables = {"main": ["raw.events"], "review": ["raw.events", "raw.extra"]}
+
+    def stats(*, table_name, ref):
+        if table_name == "raw.extra":
+            raise ConnectionError("metadata unreadable")
+        return {"ref": ref, "snapshot_count": 2}
+
+    monkeypatch.setattr(provider, "list_namespaces", lambda *, ref: ["raw"])
+    monkeypatch.setattr(provider, "list_tables", lambda *, namespace, ref: tables[ref])
+    monkeypatch.setattr(provider, "get_table_stats", stats)
+    assert isinstance(provider, MaintenanceDiscovery)
+
+    result = _invoke(["inventory", "--ref", "main", "--ref", "review", "--format", "json"])
+
+    assert result.exit_code == 0, result.output
+    inventory = json.loads(result.output)["tables"]
+    assert [(entry["table"], entry["ref"]) for entry in inventory] == [
+        ("raw.events", "main"),
+        ("raw.events", "review"),
+        ("raw.extra", "review"),
+    ]
+    assert inventory[1]["stats"] == {"ref": "review", "snapshot_count": 2}
+    assert "stats" not in inventory[2]
+    assert inventory[2]["stats_unavailable"] == "ConnectionError: metadata unreadable"

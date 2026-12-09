@@ -24,7 +24,11 @@ from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.rbac.models import CanonicalAction
 from phlo.security import enforce, is_regulated
-from phlo.security.mode import explicit_authorization_opt_out, requires_http_authorization
+from phlo.security.mode import (
+    audit_enabled,
+    explicit_authorization_opt_out,
+    requires_http_authorization,
+)
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -1221,6 +1225,53 @@ def _validate_v1_principal_and_selection(
             )
 
 
+def _audit_decision(
+    principal: Any,
+    spec: OperationSpec,
+    resource: ResourceRef,
+    *,
+    allowed: bool,
+    reason_code: str | None,
+    policy_id: str | None,
+    correlation_id: str | None,
+) -> None:
+    """Record one access decision in the durable audit log (opt-in audit).
+
+    Denials and permitted changes are recorded; permitted reads are not, so a
+    polling UI does not flood the log. A permitted change whose record cannot
+    be persisted does not run (ADR 0047: no unaudited mutation).
+    """
+    required = allowed and _requires_durable_audit(spec.action)
+    if allowed and not required:
+        return
+    from phlo.security.enforcement import EnforcementContext
+
+    try:
+        EnforcementContext.get_instance().audit_emitter.emit_authorization(
+            surface="phlo-api",
+            actor_subject=principal.subject,
+            actor_type=principal.principal_type,
+            actor_roles=tuple(principal.roles),
+            authentication_source=principal.attributes.get("authentication_source", "unknown"),
+            action=spec.action,
+            resource_type=resource.resource_type,
+            resource_id=resource.resource_id,
+            decision="allow" if allowed else "deny",
+            reason_code=reason_code or "",
+            policy_id=policy_id,
+            request_id=correlation_id,
+            correlation_id=correlation_id,
+            require_durable=required,
+        )
+    except Exception as exc:
+        logger.exception("phlo_api_audit_unavailable")
+        if required:
+            raise HTTPException(
+                status_code=503,
+                detail={"error": "service_unavailable", "reason": "audit_unavailable"},
+            ) from exc
+
+
 async def enforce_http_operation(
     request: Request,
     spec: OperationSpec,
@@ -1286,6 +1337,16 @@ async def enforce_http_operation(
         raise HTTPException(
             status_code=503,
             detail={"error": "service_unavailable", "reason": "authorization_unavailable"},
+        )
+    if audit_enabled():
+        _audit_decision(
+            principal,
+            spec,
+            resource,
+            allowed=decision.allowed,
+            reason_code=decision.reason_code,
+            policy_id=decision.policy_id,
+            correlation_id=correlation_id,
         )
     if not decision.allowed:
         raise HTTPException(
