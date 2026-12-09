@@ -3,7 +3,8 @@
 
 Script version of the golden path E2E test for easier debugging. Pass
 --test-api, --test-observability, --test-superset, --test-openmetadata,
-or --test-all to exercise optional services.
+or --test-all to exercise optional services. Pass --stack ducklake to run
+the DuckLake/DuckDB stack instead (see golden_path_ducklake.py).
 
 The harness layer (env layering, HTTP probes, ports, process execution)
 is shared with release_golden_path.py via golden_path_common.
@@ -285,7 +286,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
               # Test everything
               python scripts/run_golden_path.py --test-all
+
+              # DuckLake + DuckDB stack: ingest, dbt, checks, API and Observatory query
+              python scripts/run_golden_path.py --stack ducklake
         """),
+    )
+    parser.add_argument(
+        "--stack",
+        choices=["lakehouse", "ducklake"],
+        default="lakehouse",
+        help="Stack to run: lakehouse (Iceberg, Nessie, Trino) or ducklake (DuckLake, DuckDB)",
     )
     parser.add_argument(
         "--mode", choices=["dev", "pypi"], default="dev", help="Installation mode (default: dev)"
@@ -374,15 +384,20 @@ _OPTIONAL_TEST_LABELS = {
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments, expanding --test-all into every optional test flag."""
-    args = _build_parser().parse_args(argv)
+    parser = _build_parser()
+    args = parser.parse_args(argv)
     if args.test_all:
         for flag in _OPTIONAL_TEST_FLAGS:
             setattr(args, flag, True)
+    if args.stack == "ducklake" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
+        parser.error("--stack ducklake runs its own checks; the --test-* flags are lakehouse only")
     return args
 
 
 def _new_run(args: argparse.Namespace) -> GoldenPathRun:
-    default_project_name = "phlo-golden-path"
+    default_project_name = (
+        "phlo-golden-path" if args.stack == "lakehouse" else f"phlo-golden-path-{args.stack}"
+    )
     default_project_root = Path.home() / "tmp"
     project_name = args.project_dir.name if args.project_dir else default_project_name
     project_dir = (
@@ -399,6 +414,7 @@ def _new_run(args: argparse.Namespace) -> GoldenPathRun:
 def _log_run_header(run: GoldenPathRun) -> None:
     log_step("Golden Path E2E Workflow")
     log_info(f"Mode: {run.args.mode}")
+    log_info(f"Stack: {run.args.stack}")
     log_info(f"Project dir: {run.project_dir}")
     log_info(f"Phlo source: {run.phlo_source}")
     optional_tests = [
@@ -1463,6 +1479,13 @@ def _cleanup(run: GoldenPathRun) -> None:
 
 def _run_phases(run: GoldenPathRun) -> None:
     """Run the core workflow, then each requested optional service test."""
+    if run.args.stack == "ducklake":
+        from golden_path_ducklake import run_ducklake_phases
+
+        run_ducklake_phases(run)
+        if run.args.keep_running:
+            _wait_until_interrupted()
+        return
     _init_project(run)
     _resolve_ports(run)
     _create_workflow(run)
@@ -1517,6 +1540,12 @@ def _report_container_state(run: GoldenPathRun, *, tail: int = 120) -> None:
         print(logs.stdout + logs.stderr, flush=True)
 
 
+def _stack_failures() -> type[Exception]:
+    from golden_path_ducklake import DuckLakeGoldenPathFailure
+
+    return DuckLakeGoldenPathFailure
+
+
 def main() -> int:
     """Run the full golden path workflow and return its exit code."""
     run = _new_run(parse_args())
@@ -1529,7 +1558,9 @@ def main() -> int:
     try:
         _run_phases(run)
         return 0
-    except GoldenPathFailure:
+    except (GoldenPathFailure, _stack_failures()) as exc:
+        if not isinstance(exc, GoldenPathFailure):
+            log_error(str(exc))
         _report_container_state(run)
         return 1
     except Exception as e:

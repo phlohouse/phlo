@@ -1,0 +1,68 @@
+name: DuckLake stack
+
+# Runs the DuckLake + DuckDB stack end to end from a fresh
+# `phlo init --stack ducklake` project: dlt ingestion with its contract and
+# quality rules, a dbt model with tests, then the mart queried through the
+# DuckDB CLI, the API and the Observatory Query page in a browser. Every image
+# is built from this checkout. Nightly calls it; it also runs on demand and on
+# pull requests that change the stack's packages or the lane itself.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packages/phlo-ducklake/**
+      - packages/phlo-duckdb/**
+      - scripts/golden_path_ducklake.py
+      - .github/workflows/ducklake-stack.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ducklake-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golden-path:
+    name: ducklake / golden path (fresh project, API, Observatory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Install pinned browser driver and Chromium
+        # Disposable acceptance tooling, not a product dependency.
+        run: | # zizmor: ignore[adhoc-packages]
+          npm install --global agent-browser@0.38.1
+          agent-browser install --with-deps
+
+      - name: Run the DuckLake golden path from a fresh project
+        run: >-
+          uv run --locked python scripts/run_golden_path.py
+          --stack ducklake --mode dev --auto-cleanup
+          --project-dir "$RUNNER_TEMP/phlo-golden-path-ducklake"
+
+      - name: Upload the Observatory query screenshot
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ducklake-observatory-query
+          path: ${{ runner.temp }}/phlo-golden-path-ducklake/observatory-query.png
+          if-no-files-found: warn
