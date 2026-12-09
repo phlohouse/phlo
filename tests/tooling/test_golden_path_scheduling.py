@@ -1,5 +1,7 @@
 """Keep nightly maintenance separate from immutable candidate acceptance."""
 
+import json
+import os
 import shlex
 import subprocess
 from pathlib import Path
@@ -88,6 +90,99 @@ def test_windows_portability_runs_release_contracts_in_an_isolated_environment()
     )
 
 
+def _nightly_status_step(name: str) -> dict:
+    nightly = yaml.safe_load((WORKFLOW_ROOT / "nightly.yml").read_text())
+    return next(step for step in nightly["jobs"]["nightly-status"]["steps"] if step["name"] == name)
+
+
+def _platform_jobs(tmp_path, jobs: list[dict]) -> dict[str, str]:
+    """Put a fake gh on PATH that answers the run's jobs, as the API does."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    payload = tmp_path / "jobs.json"
+    payload.write_text(json.dumps(jobs))
+    fake = bin_dir / "gh"
+    fake.write_text(f'#!/usr/bin/env bash\njq -c . "{payload}"\n')
+    fake.chmod(0o755)
+    return {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "GITHUB_OUTPUT": str(tmp_path / "output"),
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+        "GITHUB_REPOSITORY": "phlohouse/phlo",
+        "GITHUB_RUN_ID": "1",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GH_TOKEN": "unused",
+    }
+
+
+_MACOS = "nightly / platform support / platforms / CLI and workspace tests (macOS, Apple Silicon)"
+
+
+@pytest.mark.parametrize(
+    ("result", "jobs", "expected", "warns"),
+    [
+        ("success", [], "success", False),
+        # No runner ever picked the job up: a capacity problem, not a phlo failure.
+        (
+            "failure",
+            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": ""}],
+            "success",
+            True,
+        ),
+        (
+            "failure",
+            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": None}],
+            "success",
+            True,
+        ),
+        # A job that started and was then cancelled (timeout) still fails.
+        (
+            "failure",
+            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": "GitHub Actions 7"}],
+            "failure",
+            False,
+        ),
+        (
+            "failure",
+            [{"name": _MACOS, "conclusion": "failure", "runner_name": "GitHub Actions 7"}],
+            "failure",
+            False,
+        ),
+        (
+            "failure",
+            [
+                {"name": _MACOS, "conclusion": "cancelled", "runner_name": ""},
+                {
+                    "name": "nightly / platform support / platforms / golden path (arm64 Linux, Docker)",
+                    "conclusion": "failure",
+                    "runner_name": "GitHub Actions 8",
+                },
+            ],
+            "failure",
+            False,
+        ),
+        # Other workflows' jobs never excuse the platform lanes, and no evidence fails closed.
+        (
+            "failure",
+            [{"name": "nightly / full integration", "conclusion": "cancelled", "runner_name": ""}],
+            "failure",
+            False,
+        ),
+        ("cancelled", [], "cancelled", False),
+    ],
+)
+def test_nightly_tolerates_only_an_unacquired_platform_runner(
+    tmp_path, result, jobs, expected, warns
+):
+    step = _nightly_status_step("Tell a missing hosted runner apart from a platform failure")
+    env = _platform_jobs(tmp_path, jobs)
+    env["RESULT"] = result
+    completed = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert completed.returncode == 0, completed.stderr
+    assert (tmp_path / "output").read_text() == f"result={expected}\n"
+    assert ("::warning::No hosted runner picked up" in completed.stdout) is warns
+
+
 @pytest.mark.parametrize(
     ("overrides", "exit_code", "message"),
     [
@@ -112,8 +207,7 @@ def test_windows_portability_runs_release_contracts_in_an_isolated_environment()
     ],
 )
 def test_nightly_status_reports_and_propagates_results(tmp_path, overrides, exit_code, message):
-    nightly = yaml.safe_load((WORKFLOW_ROOT / "nightly.yml").read_text())
-    step = nightly["jobs"]["nightly-status"]["steps"][0]
+    step = _nightly_status_step("Require every nightly check to succeed")
     output = tmp_path / "summary"
     env = dict.fromkeys(step["env"], "success")
     env.update(EVENT_NAME="schedule", GITHUB_STEP_SUMMARY=str(output))
@@ -155,7 +249,7 @@ def test_nightly_minio_cache_uses_the_shared_build_only_on_trusted_main() -> Non
     assert build["id"] == "build"
     summary = nightly["jobs"]["nightly-status"]
     assert "minio-cache" in summary["needs"]
-    assert summary["steps"][0]["env"]["MINIO_CACHE"] == (
+    assert summary["steps"][-1]["env"]["MINIO_CACHE"] == (
         "${{ needs.minio-cache.outputs.result || needs.minio-cache.result }}"
     )
 
@@ -164,8 +258,7 @@ def test_nightly_minio_cache_uses_the_shared_build_only_on_trusted_main() -> Non
 def test_optional_minio_cache_result_is_reported_without_replacing_nightly_gates(
     tmp_path, cache_result
 ) -> None:
-    nightly = yaml.safe_load((WORKFLOW_ROOT / "nightly.yml").read_text())
-    step = nightly["jobs"]["nightly-status"]["steps"][0]
+    step = _nightly_status_step("Require every nightly check to succeed")
     for correctness_result in ("success", "failure"):
         summary = tmp_path / f"summary-{correctness_result}"
         env = dict.fromkeys(step["env"], "success")

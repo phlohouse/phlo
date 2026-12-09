@@ -2,60 +2,54 @@
 
 Package versions and classifications come from the bundled support manifest. Package READMEs contain package-specific implementation details.
 
-The table's **target status** is the intended boundary, not a production-readiness claim. The current Phlo release is alpha and not production-ready; even entries whose target status is `supported` can have blocked release gates. Use the generated [support matrix](support-matrix.md) for current maturity, readiness, gates, and blockers.
-
-## Install extras
-
-| Extra | Packages |
-| --- | --- |
-| `defaults` | `phlo-core-plugins`, `phlo-api`, `phlo-iceberg`, `phlo-dlt`, `phlo-dbt`, `phlo-pandera`, `phlo-dagster`, `phlo-postgres`, `phlo-minio`, `phlo-nessie`, `phlo-observatory`, `phlo-observe-plugin`, `phlo-trino` |
+Each package's support status (supported, preview, or development only), whether `phlo[defaults]` installs it, and its release-set version are on the generated [package support](package-support.md) page. Use the [support matrix](support-matrix.md) for current maturity, readiness, gates, and blockers.
 
 ## Package index
 
-| Package | Area | Target status |
-| --- | --- | --- |
-| `phlo` | Core CLI and runtime | supported |
-| `phlo-api` | API and Observatory integration | supported |
-| `phlo-core-plugins` | Core plugin implementations | supported |
-| `phlo-dagster` | Dagster orchestration | supported |
-| `phlo-dbt` | dbt transformations | supported |
-| `phlo-dlt` | DLT ingestion | supported |
-| `phlo-iceberg` | Iceberg table storage | supported |
-| `phlo-minio` | S3-compatible object storage | supported |
-| `phlo-nessie` | Nessie catalog | supported |
-| `phlo-observatory` | Run and platform UI | supported |
-| `phlo-observe-plugin` | Canonical observability integration | supported |
-| `phlo-pandera` | Data quality | supported |
-| `phlo-postgres` | Postgres service | supported |
-| `phlo-transform` | SQL transform capability | development-only |
-| `phlo-trino` | Trino query engine | supported |
-| `phlo-alerting` | Alert destinations | supported |
-| `phlo-hasura` | Hasura API | supported |
-| `phlo-lineage` | Lineage | supported |
-| `phlo-oauth2-proxy` | OIDC proxy | supported |
-| `phlo-otel` | OpenTelemetry | supported |
-| `phlo-postgrest` | PostgREST API | supported |
-| `phlo-sling` | Sling replication | supported |
-| `phlo-traefik` | Reverse proxy | supported |
-| `phlo-airbyte` | Airbyte integration | preview |
-| `phlo-alloy` | Telemetry collector | preview |
-| `phlo-clickhouse` | ClickHouse storage | preview |
-| `phlo-clickstack` | ClickHouse observability stack | preview |
-| `phlo-delta` | Delta Lake storage | preview |
-| `phlo-duckdb` | DuckDB query engine | preview |
-| `phlo-ducklake` | DuckLake local storage | preview |
-| `phlo-grafana` | Metrics dashboards | preview |
-| `phlo-kafka` | Kafka ingestion | preview |
-| `phlo-loki` | Log storage | preview |
-| `phlo-mcp` | MCP server | preview |
-| `phlo-openmetadata` | Metadata catalog | preview |
-| `phlo-polaris` | Polaris catalog | preview |
-| `phlo-prometheus` | Metrics storage | preview |
-| `phlo-rustfs` | S3-compatible object storage | preview |
-| `phlo-superset` | BI interface | preview |
-| `phlo-observatory-example` | Observatory example | development-only |
-| `phlo-pgweb` | Postgres development UI | development-only |
-| `phlo-testing` | First-party test harness | development-only |
+| Package | Area |
+| --- | --- |
+| `phlo` | Core CLI and runtime |
+| `phlo-api` | API and Observatory integration |
+| `phlo-core-plugins` | Core plugin implementations |
+| `phlo-dagster` | Dagster orchestration |
+| `phlo-dbt` | dbt transformations |
+| `phlo-dlt` | DLT ingestion |
+| `phlo-iceberg` | Iceberg table storage |
+| `phlo-minio` | S3-compatible object storage |
+| `phlo-nessie` | Nessie catalog |
+| `phlo-observatory` | Run and platform UI |
+| `phlo-observe-plugin` | Canonical observability integration |
+| `phlo-pandera` | Data quality |
+| `phlo-postgres` | Postgres service |
+| `phlo-transform` | SQL transform capability |
+| `phlo-trino` | Trino query engine |
+| `phlo-alerting` | Alert destinations |
+| `phlo-hasura` | Hasura API |
+| `phlo-lineage` | Lineage |
+| `phlo-oauth2-proxy` | OIDC proxy |
+| `phlo-otel` | OpenTelemetry |
+| `phlo-postgrest` | PostgREST API |
+| `phlo-sling` | Sling replication |
+| `phlo-traefik` | Reverse proxy |
+| `phlo-airbyte` | Airbyte integration |
+| `phlo-alloy` | Telemetry collector |
+| `phlo-clickhouse` | ClickHouse storage |
+| `phlo-clickstack` | ClickHouse observability stack |
+| `phlo-delta` | Delta Lake storage |
+| `phlo-duckdb` | DuckDB query engine |
+| `phlo-ducklake` | DuckLake local storage |
+| `phlo-grafana` | Metrics dashboards |
+| `phlo-kafka` | Kafka ingestion |
+| `phlo-loki` | Log storage |
+| `phlo-mcp` | MCP server |
+| `phlo-openmetadata` | Metadata catalog |
+| `phlo-polaris` | Polaris catalog |
+| `phlo-prometheus` | Metrics storage |
+| `phlo-rustfs` | S3-compatible object storage |
+| `phlo-superset` | BI interface |
+| `phlo-observatory-example` | Observatory example |
+| `phlo-pgweb` | Postgres development UI |
+| `phlo-testing` | First-party test harness |
 
 ## phlo
 

@@ -46,9 +46,43 @@ def test_support_docs_distinguishes_target_and_current_state() -> None:
     assert "Target profile" in markdown
 
 
+def test_package_support_lists_every_manifest_package_once() -> None:
+    data, markdown = generator.package_support_docs(ROOT)
+    manifest = json.loads((ROOT / "registry/support/v1.json").read_text(encoding="utf-8"))
+    names = [entry["name"] for entry in data["packages"]]
+    assert sorted(names) == sorted(item["name"] for item in manifest["packages"])
+    by_name = {entry["name"]: entry for entry in data["packages"]}
+    assert by_name["phlo-api"]["status"] == "supported"
+    assert by_name["phlo-api"]["default_install"] is True
+    assert by_name["phlo-duckdb"]["status"] == "preview"
+    assert by_name["phlo-testing"]["status"] == "development_only"
+    for name in names:
+        assert markdown.count(f"| `{name}` |") == 1
+    for heading in ("## Supported", "## Preview", "## Development only"):
+        assert heading in markdown
+
+
+def test_package_support_rejects_unknown_status(tmp_path: Path) -> None:
+    shutil.copytree(ROOT / "registry", tmp_path / "registry")
+    shutil.copy(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    (tmp_path / "packages").mkdir()
+    path = tmp_path / "registry/support/v1.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["packages"][0]["target_status"] = "experimental"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown package target status"):
+        generator.package_support_docs(tmp_path)
+
+
 @pytest.mark.parametrize(
     "builder",
-    [generator.cli_docs, generator.settings_docs, generator.http_docs, generator.topology_docs],
+    [
+        generator.package_support_docs,
+        generator.cli_docs,
+        generator.settings_docs,
+        generator.http_docs,
+        generator.topology_docs,
+    ],
 )
 def test_live_inventory_is_deterministic(builder) -> None:
     assert builder(ROOT) == builder(ROOT)
@@ -141,6 +175,7 @@ def test_service_manifest_disagreement_fails_read_only_projection_check(
     support = tmp_path / "registry/support/v1.json"
     support.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "registry/support/v1.json", support)
+    shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(generator, "ROOT", tmp_path)
     assert generator.main([]) == 0

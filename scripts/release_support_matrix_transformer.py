@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from generate_reference_docs import support_docs, write_outputs  # noqa: E402
+from generate_reference_docs import package_support_docs, support_docs, write_outputs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,11 +20,15 @@ def main() -> None:
         raise ValueError("unsupported ReleaseX workspace plan")
 
     rendered: dict[Path, str] = {}
-    data, markdown = support_docs(ROOT)
-    rendered[ROOT / "docs/reference/support-matrix.md"] = markdown
-    rendered[ROOT / "docs/reference/generated/support-matrix.json"] = (
-        json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    )
+    for name, builder in (
+        ("support-matrix", support_docs),
+        ("package-support", package_support_docs),
+    ):
+        data, markdown = builder(ROOT)
+        rendered[ROOT / f"docs/reference/{name}.md"] = markdown
+        rendered[ROOT / f"docs/reference/generated/{name}.json"] = (
+            json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        )
     changed = write_outputs(rendered, check=False)
     print(
         json.dumps(
