@@ -90,6 +90,17 @@ hooks:
       environment:
         SUPERSET_DATABASE_NAME: iceberg
         SUPERSET_DATABASE_URI: trino://superset@trino:8080/iceberg
+    # Datasets with the project's metrics, when it has a semantic/ folder.
+    - name: publish-semantic-models
+      requires: phlo_trino
+      command:
+        - python
+        - -m
+        - phlo_superset.hooks
+        - publish-semantic-models
+      timeout_seconds: 120
+      environment:
+        SUPERSET_DATABASE_NAME: iceberg
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).

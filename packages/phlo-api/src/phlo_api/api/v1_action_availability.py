@@ -35,6 +35,7 @@ _QUERY = {
     "v1_saved_query_update",
     "v1_saved_query_delete",
     "v1_metric_model_preview",
+    "v1_semantic_query",
 }
 _CSV = {
     "v1_csv_upload",

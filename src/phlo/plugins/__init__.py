@@ -159,7 +159,6 @@ if TYPE_CHECKING:
         SettingsScope,
         get_settings_service,
     )
-    from phlo.plugins.semantic import SemanticLayerProvider, SemanticModel
 
 
 # Import discovery functions lazily to avoid loading unused entry points.
@@ -189,8 +188,6 @@ _LAZY_MODULE_EXPORTS = {
     "SettingsScope": "phlo.plugins.observatory_settings",
     "SettingsRecord": "phlo.plugins.observatory_settings",
     "get_settings_service": "phlo.plugins.observatory_settings",
-    "SemanticLayerProvider": "phlo.plugins.semantic",
-    "SemanticModel": "phlo.plugins.semantic",
 }
 
 
@@ -244,8 +241,6 @@ __all__ = [
     "SettingsScope",
     "SettingsRecord",
     "get_settings_service",
-    "SemanticLayerProvider",
-    "SemanticModel",
     # Discovery
     "discover_plugins",
     "list_plugins",

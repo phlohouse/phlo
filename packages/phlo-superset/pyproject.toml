@@ -19,6 +19,9 @@ version = "0.16.2"
 email = "team@phlo.dev"
 name = "Phlo Team"
 
+[project.entry-points."phlo.plugins.resources"]
+superset = "phlo_superset.resource_provider:SupersetResourceProvider"
+
 [project.entry-points."phlo.plugins.services"]
 superset = "phlo_superset.plugin:SupersetServicePlugin"
 

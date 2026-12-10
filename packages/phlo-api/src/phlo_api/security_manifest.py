@@ -476,6 +476,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_metric_model",
             "v1_metric_model_preview",
             "v1_metric_model_export",
+            "v1_semantic_catalog",
+            "v1_semantic_compile",
         ),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="project",
@@ -622,7 +624,13 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_query_submit", "v1_query_explain", "v1_query_cancel", "v1_query_catalog_sample"),
+        (
+            "v1_query_submit",
+            "v1_query_explain",
+            "v1_query_cancel",
+            "v1_query_catalog_sample",
+            "v1_semantic_query",
+        ),
         action=CanonicalAction.DATASET_QUERY.value,
         resource_type="project",
         resource_keys=("env",),

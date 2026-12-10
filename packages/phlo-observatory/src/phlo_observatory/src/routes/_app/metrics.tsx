@@ -1,10 +1,13 @@
-/** Persisted draft metric definitions and real SQL previews over observed assets. */
+/** The project's semantic layer (semantic/*.yml) and persisted draft metric definitions. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon } from 'lucide-react'
 import { z } from 'zod'
 import type { MetricModel } from '@/lib/data/api/metrics'
+import type { SemanticCatalog } from '@/lib/data/api/semantic'
 import { getMetricModel, getMetricsWorkspace } from '@/lib/data/api/metrics'
+import { getSemanticCatalog } from '@/lib/data/api/semantic'
+import { SemanticLayerView } from '@/components/metrics/semantic-layer'
 import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
 import { MetricModelEditor } from '@/components/metrics/model-editor'
 import { MetricModelPreview } from '@/components/metrics/model-preview'
@@ -18,18 +21,34 @@ export const Route = createFileRoute('/_app/metrics')({
   validateSearch: z.object({
     model: z.string().optional(),
     archived: z.boolean().default(false),
+    view: z.enum(['semantic', 'drafts']).optional(),
   }),
   loaderDeps: ({ search }) => ({
     env: search.env,
     model: search.model,
     include_archived: search.archived,
   }),
-  loader: async ({ deps }) => ({
-    ...(await getMetricsWorkspace({ data: deps })),
-    selected_model: deps.model
-      ? await getMetricModel({ data: { env: deps.env, id: deps.model } })
-      : null,
-  }),
+  loader: async ({ deps }) => {
+    const [workspace, semantic] = await Promise.all([
+      getMetricsWorkspace({ data: deps }),
+      getSemanticCatalog({ data: { env: deps.env } }).then(
+        (catalog): SemanticState => ({ catalog }),
+        (error: unknown): SemanticState => ({
+          error:
+            error instanceof Error
+              ? error.message
+              : 'The semantic layer could not be read.',
+        }),
+      ),
+    ])
+    return {
+      ...workspace,
+      semantic,
+      selected_model: deps.model
+        ? await getMetricModel({ data: { env: deps.env, id: deps.model } })
+        : null,
+    }
+  },
   head: () => ({ meta: [{ title: 'Metrics · phlo' }] }),
   pendingComponent: PageSkeleton,
   errorComponent: RouteError,
@@ -38,7 +57,7 @@ export const Route = createFileRoute('/_app/metrics')({
 
 function MetricsPage() {
   const data = Route.useLoaderData()
-  const { model: selected, archived } = Route.useSearch()
+  const { model: selected, archived, view } = Route.useSearch()
   const router = useRouter()
   const navigate = Route.useNavigate()
   const [models, setModels] = React.useState(data.items)
@@ -61,6 +80,25 @@ function MetricsPage() {
     select(next.model_id)
   }
   const count = models.reduce((total, item) => total + item.measures.length, 0)
+  const showSemantic = showsSemantic(view, data.semantic, selected)
+  const switcher = (
+    <MetricsViewSwitch
+      semantic={showSemantic}
+      onSelect={(key) =>
+        void navigate({
+          search: (previous) => ({ ...previous, view: key, model: undefined }),
+        })
+      }
+    />
+  )
+  if (showSemantic)
+    return (
+      <SemanticPage
+        semantic={data.semantic}
+        env={data.env}
+        switcher={switcher}
+      />
+    )
   return (
     <>
       <PageHeader
@@ -73,6 +111,7 @@ function MetricsPage() {
         }
         actions={
           <>
+            {switcher}
             {model && model.status === 'draft' ? (
               <Button
                 operation="v1_metric_model_update"
@@ -361,5 +400,87 @@ function MetricDefinitionView({
         <MetricModelPreview model={model} env={env} />
       )}
     </div>
+  )
+}
+
+type SemanticState = { catalog?: SemanticCatalog; error?: string }
+
+/** The semantic layer is the default view once the project has one. */
+function showsSemantic(
+  view: 'semantic' | 'drafts' | undefined,
+  semantic: SemanticState,
+  selected: string | undefined,
+): boolean {
+  if (view) return view === 'semantic'
+  return Boolean(semantic.catalog?.configured || semantic.error) && !selected
+}
+
+function MetricsViewSwitch({
+  semantic,
+  onSelect,
+}: {
+  semantic: boolean
+  onSelect: (view: 'semantic' | 'drafts') => void
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Metric sources"
+      className="flex rounded-lg border border-line p-0.5 text-[13px]"
+    >
+      {(
+        [
+          ['semantic', 'Semantic layer'],
+          ['drafts', 'Drafts'],
+        ] as const
+      ).map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={(key === 'semantic') === semantic}
+          onClick={() => onSelect(key)}
+          className={cn(
+            'rounded-md px-3 py-1',
+            (key === 'semantic') === semantic && 'bg-soft',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function SemanticPage({
+  semantic,
+  env,
+  switcher,
+}: {
+  semantic: SemanticState
+  env: string
+  switcher: React.ReactNode
+}) {
+  return (
+    <>
+      <PageHeader
+        title="Metrics"
+        meta="Metrics and dimensions defined once in semantic/*.yml"
+        actions={switcher}
+      />
+      {semantic.error ? (
+        <p role="alert" className="m-5 text-sm text-bad-text">
+          {semantic.error}
+        </p>
+      ) : semantic.catalog?.configured ? (
+        <SemanticLayerView key={env} catalog={semantic.catalog} env={env} />
+      ) : (
+        <p className="m-5 max-w-2xl text-sm text-muted-foreground">
+          This project has no semantic layer yet. Define semantic models and
+          metrics in <code>semantic/*.yml</code> in the project; the phlo API,
+          the Query page, notebooks and BI tools then compute them the same way.
+        </p>
+      )}
+    </>
   )
 }

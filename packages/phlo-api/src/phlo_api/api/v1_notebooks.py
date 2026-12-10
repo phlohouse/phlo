@@ -43,6 +43,7 @@ from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
+from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.api.v1 import _target, _targets, is_allowed
 from phlo_api.errors import (
     BackendUnavailableError,
@@ -612,7 +613,7 @@ def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
     ) -> dict[str, Any]:
         _, engine, scope = _engine(env, engine_name)
         return await engine.run(
-            engine.validate(sql, scope),
+            engine.validate(rewrite_query_sql(sql, engine), scope),
             scope=scope,
             limit=budget.rows,
             budget=budget,
@@ -1074,7 +1075,7 @@ async def v1_notebook_kernel_run(
         _require_query(request, env)
         try:
             _, engine, scope = _engine(env, work.engine)
-            engine.validate(work.source, scope)
+            engine.validate(rewrite_query_sql(work.source, engine), scope)
         except ReadOnlyQueryUnavailable as exc:
             raise BackendUnavailableError(
                 str(exc)

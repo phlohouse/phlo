@@ -36,6 +36,7 @@ from phlo.capabilities.specs import (
     ResourceSpec,
     SchemaMigrationSpec,
     SecretBackendSpec,
+    SemanticSinkSpec,
     TableStoreSpec,
 )
 from phlo.plugins.base.plugin import Plugin
@@ -180,4 +181,8 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_monitoring_sources(self) -> Iterable[MonitoringSourceSpec]:
         """Return the monitoring tools (links, log readers) exposed by this plugin."""
+        return []
+
+    def get_semantic_sinks(self) -> Iterable[SemanticSinkSpec]:
+        """Return the BI tools this plugin publishes semantic models to."""
         return []

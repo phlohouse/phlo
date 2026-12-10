@@ -2619,6 +2619,7 @@ dependencies = [
     { name = "pyrage" },
     { name = "pyyaml" },
     { name = "rich" },
+    { name = "sqlglot" },
     { name = "structlog" },
 ]
 
@@ -2703,6 +2704,7 @@ requires-dist = [
     { name = "pyrage", specifier = ">=1.4.0" },
     { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "rich", specifier = ">=13.0" },
+    { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
 provides-extras = ["codemods", "core-services", "defaults", "ducklake", "files", "observe", "openbao", "openmetadata", "runtime"]

@@ -189,7 +189,13 @@ def test_the_manifest_registers_a_read_only_connection_on_the_service_network() 
     manifest = yaml.safe_load(
         (Path(hooks.__file__).parent / "service.yaml").read_text(encoding="utf-8")
     )
-    [hook] = manifest["hooks"]["post_start"]
+    hook, publish = manifest["hooks"]["post_start"]
+    # Publishing semantic models runs after the database it points at exists.
+    assert publish["command"][-1] == "publish-semantic-models"
+    assert (
+        publish["environment"]["SUPERSET_DATABASE_NAME"]
+        == hook["environment"]["SUPERSET_DATABASE_NAME"]
+    )
     assert hook["environment"]["SUPERSET_DATABASE_URI"] == "trino://superset@trino:8080/iceberg"
     assert "SUPERSET_URL" not in hook["environment"]
     # The upstream image has no Trino driver; the container installs a pinned one.

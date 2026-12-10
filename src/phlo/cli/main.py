@@ -94,6 +94,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.retention:retention_group",
         "Enforce opt-in data retention: delete rows older than a configured window.",
     ),
+    "semantic": (
+        "phlo.cli.commands.semantic:semantic_group",
+        "Metrics and dimensions defined once in semantic/*.yml, served everywhere.",
+    ),
     "secrets": (
         "phlo.cli.commands.secrets:secrets_group",
         "Read and change the project's secrets, wherever the project keeps them.",
