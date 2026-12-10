@@ -5,7 +5,7 @@
 Accepted (2026-12-10).
 
 - Decision owner: Phlo project maintainers
-- Builds on [ADR 0096](0096-service-logs-and-memory-limits.md) (service output is kept, bounded, where the container wrote it) and on the canonical events phlo already emits through phlo-observe.
+- Builds on [ADR 0096](0096-bounded-service-logs-and-memory.md) (service output is kept, bounded, where the container wrote it) and on the canonical events phlo already emits through phlo-observe.
 
 ## Context
 
