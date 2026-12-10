@@ -56,7 +56,7 @@ def test_dagster_services_propagate_iceberg_s3_credentials():
 
     for plugin in plugins:
         authored = ServiceDefinition.from_dict(plugin.service_definition, None)
-        assert authored.uses == ["object_store"]
+        assert authored.uses == ["object_store", "data_catalog"]
         service = RoleBinder([authored, minio], [authored, minio]).bind(authored)
         environment = service.compose["environment"]
         # The secret key reaches the process from its secret_env file, not
