@@ -63,3 +63,26 @@ class TestValidateWithPanderaStrictMode:
         # Should not raise, should return False
         result = validate_with_pandera(mock_context, data, StrictTestSchema)
         assert result is False
+
+
+def test_strict_validation_failures_are_not_retried() -> None:
+    """The same rows fail validation on every attempt, so retrying is futile."""
+    from phlo.exceptions import non_retryable_cause
+    from phlo_dlt.executor import DomainQualityEvaluation, DomainQualityValidationError
+    from phlo_dlt.pandera_checks import PanderaContractEvaluation, PanderaContractValidationError
+
+    contract = PanderaContractValidationError(
+        evaluation=PanderaContractEvaluation(
+            passed=False, failed_count=1, total_count=2, sample=[]
+        ),
+        parquet_paths=(),
+    )
+    domain = DomainQualityValidationError(
+        evaluations=(DomainQualityEvaluation("positive_amounts", "2 rows below zero"),),
+        parquet_paths=(),
+        check_results=(),
+    )
+
+    assert non_retryable_cause(RuntimeError("wrapped")) is None
+    for error in (contract, domain):
+        assert non_retryable_cause(error) is error

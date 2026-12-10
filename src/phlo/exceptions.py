@@ -396,3 +396,87 @@ def is_sensitive_key(key: str) -> bool:
     """Return whether a config key likely contains sensitive material."""
     lowered = key.lower()
     return any(token in lowered for token in SENSITIVE_KEYWORDS)
+
+
+class NonRetryableError(Exception):
+    """Raise from an asset to fail it at once, without the asset's retries.
+
+    Use it for errors the same input repeats on every attempt, such as rows a
+    source validation rejects. Phlo already treats common deterministic errors
+    (``ValueError``, ``TypeError``, ``KeyError``, validation and configuration
+    errors) this way; raise this for anything else.
+
+    Example:
+        from phlo.exceptions import NonRetryableError
+
+        if not rows:
+            raise NonRetryableError("The export is empty; fix the source file")
+    """
+
+
+# Errors the same input fails with on every attempt.
+_DETERMINISTIC_ERRORS: tuple[type[BaseException], ...] = (
+    ValueError,
+    TypeError,
+    LookupError,
+    AttributeError,
+    NotImplementedError,
+)
+_DETERMINISTIC_ERROR_NAMES = frozenset({"SchemaError", "SchemaErrors"})  # pandera
+# Client errors an HTTP retry cannot fix; 408 and 429 ask the client to retry.
+_RETRYABLE_CLIENT_STATUSES = frozenset({408, 425, 429})
+
+
+def _error_chain(error: BaseException) -> list[BaseException]:
+    """The error and every error it wraps (cause, context, or a wrapper attribute)."""
+    chain: list[BaseException] = []
+    pending: list[BaseException | None] = [error]
+    while pending:
+        current = pending.pop(0)
+        if current is None or any(current is seen for seen in chain):
+            continue
+        chain.append(current)
+        # dlt's PipelineStepFailed keeps the step error on ``exception``;
+        # PhloError keeps it on ``cause``.
+        for attribute in ("cause", "exception"):
+            wrapped = getattr(current, attribute, None)
+            if isinstance(wrapped, BaseException):
+                pending.append(wrapped)
+        pending.extend((current.__cause__, current.__context__))
+    return chain
+
+
+def _http_status(error: BaseException) -> int | None:
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None) or getattr(error, "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def non_retryable_cause(error: BaseException) -> BaseException | None:
+    """Return the error in ``error``'s chain that a retry cannot fix, or None.
+
+    A ``NonRetryableError`` always wins. Otherwise a transient error anywhere
+    in the chain (connection, timeout, an HTTP 5xx, 408 or 429) keeps the
+    error retryable; a deterministic one (``ValueError``, ``TypeError``,
+    ``KeyError``, Phlo validation or configuration errors, pandera schema
+    errors, an HTTP 4xx) does not. Anything else stays retryable.
+    """
+    chain = _error_chain(error)
+    for item in chain:
+        if isinstance(item, NonRetryableError):
+            return item
+    for item in chain:
+        status = _http_status(item)
+        if status is not None and (status >= 500 or status in _RETRYABLE_CLIENT_STATUSES):
+            return None
+        if isinstance(item, (OSError, TimeoutError)) and status is None:
+            return None
+    for item in chain:
+        status = _http_status(item)
+        if status is not None and 400 <= status < 500:
+            return item
+        if isinstance(item, (PhloValidationError, PhloConfigError, *_DETERMINISTIC_ERRORS)):
+            return item
+        if type(item).__name__ in _DETERMINISTIC_ERROR_NAMES:
+            return item
+    return None
