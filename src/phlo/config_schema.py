@@ -814,6 +814,22 @@ class TlsConfig(BaseModel):
     )
 
 
+class QueryAuthConfig(BaseModel):
+    """Opt-in sign-in for the stack's query engines (off by default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Query engines that check passwords accept only the identities the stack's "
+            "services declare, each with a generated password and read or write access. "
+            "Needs `tls`. `phlo services init --query-auth` records both."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -844,6 +860,7 @@ class ProjectConfig(BaseModel):
     # Opt-in external secret manager; absent keeps secrets in the project.
     secrets: SecretsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
+    query_auth: QueryAuthConfig = Field(default_factory=QueryAuthConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

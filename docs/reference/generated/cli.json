@@ -10709,6 +10709,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. Off by default.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "query_auth",
+          "nargs": 1,
+          "options": [
+            "--query-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, which can be committed. Off by default; `phlo secrets encrypt` turns it on later.",
           "is_flag": true,
           "kind": "option",

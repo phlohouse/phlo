@@ -1,5 +1,5 @@
 {
-  "field_count": 377,
+  "field_count": 381,
   "model_count": 57,
   "models": [
     {
@@ -4699,6 +4699,28 @@
       "class": "TrinoSettings",
       "fields": [
         {
+          "alias": "phlo_query_auth",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Trino accepts only signed-in identities",
+          "environment_names": [
+            "PHLO_QUERY_AUTH"
+          ],
+          "name": "phlo_query_auth",
+          "required": false
+        },
+        {
+          "alias": "trino_admin_password",
+          "annotation": "pydantic.types.SecretStr | None",
+          "default": null,
+          "description": "Password of the admin identity, for the phlo CLI",
+          "environment_names": [
+            "TRINO_ADMIN_PASSWORD"
+          ],
+          "name": "trino_admin_password",
+          "required": false
+        },
+        {
           "alias": "trino_catalog",
           "annotation": "<class 'str'>",
           "default": "iceberg",
@@ -4732,6 +4754,17 @@
           "required": false
         },
         {
+          "alias": "trino_password",
+          "annotation": "pydantic.types.SecretStr | None",
+          "default": null,
+          "description": "That identity's password",
+          "environment_names": [
+            "TRINO_PASSWORD"
+          ],
+          "name": "trino_password",
+          "required": false
+        },
+        {
           "alias": "trino_port",
           "annotation": "<class 'int'>",
           "default": 10005,
@@ -4740,6 +4773,17 @@
             "TRINO_PORT"
           ],
           "name": "trino_port",
+          "required": false
+        },
+        {
+          "alias": "trino_user",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Identity this process signs in as",
+          "environment_names": [
+            "TRINO_USER"
+          ],
+          "name": "trino_user",
           "required": false
         },
         {

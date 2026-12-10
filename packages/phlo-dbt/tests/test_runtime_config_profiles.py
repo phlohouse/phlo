@@ -61,3 +61,19 @@ def test_write_dbt_profile_overwrites_same_engine(tmp_path) -> None:
     write_dbt_profile(DbtRuntimeConfig(), profiles_dir)
     content = (profiles_dir / "profiles.yml").read_text(encoding="utf-8")
     assert "type: trino" in content
+
+
+def test_trino_sign_in_puts_the_password_in_the_profile() -> None:
+    config = DbtRuntimeConfig(
+        method="ldap", user="phlo-dagster", password="secret", http_scheme="https"
+    )
+    output = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+    assert output["method"] == "ldap"
+    assert output["user"] == "phlo-dagster"
+    assert output["password"] == "secret"
+
+
+def test_trino_without_sign_in_carries_no_password() -> None:
+    config = DbtRuntimeConfig(password="secret")
+    output = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+    assert "password" not in output

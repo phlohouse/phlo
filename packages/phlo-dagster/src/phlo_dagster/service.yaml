@@ -146,7 +146,6 @@ compose:
 
 env_vars:
   DAGSTER_TRINO_PASSWORD:
-    default: ""
     description: Password of Dagster's Trino identity (used once query_auth is on in phlo.yaml)
     secret: true
     rotate: restart

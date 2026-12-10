@@ -75,7 +75,6 @@ env_vars:
     default: admin@example.com
     description: Superset admin email
   SUPERSET_TRINO_PASSWORD:
-    default: ""
     description: Password of Superset's read-only Trino identity (used once query_auth is on in phlo.yaml)
     secret: true
     # Superset stores it with the connection: change it there, then restart Trino.

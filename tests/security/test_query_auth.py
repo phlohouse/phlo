@@ -99,9 +99,10 @@ def test_clients_receive_their_password_only_when_sign_in_is_on(tmp_path) -> Non
     )
     dagster = on["configs"]["dagster-secret-env"]["content"]
     assert "TRINO_PASSWORD=${DAGSTER_TRINO_PASSWORD:?" in dagster
-    assert "TRINO_PASSWORD=${PHLO_API_TRINO_PASSWORD:?" in on["configs"]["phlo-api-secret-env"][
-        "content"
-    ]
+    assert (
+        "TRINO_PASSWORD=${PHLO_API_TRINO_PASSWORD:?"
+        in on["configs"]["phlo-api-secret-env"]["content"]
+    )
 
     off = _render(apply_tls(services, True), tmp_path, discovery)
     assert "TRINO_PASSWORD" not in off["configs"]["dagster-secret-env"]["content"]
@@ -135,3 +136,28 @@ def test_two_services_cannot_claim_one_user() -> None:
     admin = replace(dagster, query_identity={**dagster.query_identity, "user": "admin"})
     with pytest.raises(ValueError, match="declared by both"):
         query_identities([admin, clash])
+
+
+def test_init_records_query_auth_and_the_tls_it_needs(tmp_path) -> None:
+    from phlo.cli.commands.services.init import _record_query_auth
+
+    config_file = tmp_path / "phlo.yaml"
+    config_file.write_text("name: demo\ntls:\n  ca_days: 30\n", encoding="utf-8")
+
+    _record_query_auth(config_file, requested=True)
+    _record_query_auth(config_file, requested=True)
+
+    config = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert config["query_auth"] == {"enabled": True}
+    assert config["tls"] == {"ca_days": 30, "enabled": True}
+
+
+def test_init_without_the_flag_records_nothing(tmp_path) -> None:
+    from phlo.cli.commands.services.init import _record_query_auth
+
+    config_file = tmp_path / "phlo.yaml"
+    config_file.write_text("name: demo\n", encoding="utf-8")
+
+    _record_query_auth(config_file, requested=False)
+
+    assert config_file.read_text(encoding="utf-8") == "name: demo\n"

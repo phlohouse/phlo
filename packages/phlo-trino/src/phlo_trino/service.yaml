@@ -82,7 +82,6 @@ env_vars:
     rotate:
       refuse: it unlocks a keystore you supply; re-key the keystore, then set the new password with phlo secrets set
   TRINO_ADMIN_PASSWORD:
-    default: ""
     description: "Password of Trino's admin identity, for people and the phlo CLI (used once query_auth is on in phlo.yaml)"
     secret: true
     rotate: restart

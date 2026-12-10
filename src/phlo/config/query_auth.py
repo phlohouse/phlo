@@ -23,8 +23,6 @@ _TRUE = {"1", "true", "yes", "on"}
 def project_query_auth_enabled(config: Mapping[str, object] | None) -> bool:
     """Return whether a loaded ``phlo.yaml`` mapping turns query engine sign-in on."""
     block: object = (config or {}).get("query_auth")
-    if isinstance(block, bool):
-        return block
     if isinstance(block, dict):
         return dict(block).get("enabled") is True
     return False
