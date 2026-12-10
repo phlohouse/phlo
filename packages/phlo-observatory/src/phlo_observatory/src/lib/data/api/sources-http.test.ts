@@ -44,26 +44,28 @@ describe('source discovery request selectors', () => {
   })
   it('validates only the files the provider names', async () => {
     vi.mocked(phloApi).mockReset()
-    vi.mocked(phloApi).mockImplementation(async (path: string) =>
-      path === 'api/v1/authoring/workflows'
-        ? {
-            workflow_type: 'ingestion',
-            provider: 'example',
-            domain: 'lab',
-            table: 'samples',
-            files: [
-              'workflows/ingestion/lab/samples.py',
-              'tests/test_samples.py',
-            ],
-            next_steps: [],
-            metadata: {
-              validate: {
-                schemas: [],
-                workflows: ['workflows/ingestion/lab/samples.py'],
+    vi.mocked(phloApi).mockImplementation((path: string) =>
+      Promise.resolve(
+        path === 'api/v1/authoring/workflows'
+          ? {
+              workflow_type: 'ingestion',
+              provider: 'example',
+              domain: 'lab',
+              table: 'samples',
+              files: [
+                'workflows/ingestion/lab/samples.py',
+                'tests/test_samples.py',
+              ],
+              next_steps: [],
+              metadata: {
+                validate: {
+                  schemas: [],
+                  workflows: ['workflows/ingestion/lab/samples.py'],
+                },
               },
-            },
-          }
-        : { valid: true, errors: [] },
+            }
+          : { valid: true, errors: [] },
+      ),
     )
     const result = await createSourceWorkflow({
       data: {

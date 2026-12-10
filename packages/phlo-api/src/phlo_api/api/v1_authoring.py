@@ -3,7 +3,9 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
+from pydantic import field_validator
 
+from phlo.capabilities.workflow_wizard import WorkflowFieldType
 from phlo_api.api import authoring
 from phlo_api.api.authoring import CreateWorkflowRequest, PathValidationRequest
 from phlo_api.observatory_api.observatory_workflow_wizard import list_source_kinds
@@ -32,12 +34,18 @@ class ValidationView(WireModel):
 class SourceKindField(WireModel):
     name: str
     label: str
-    field_type: str
+    field_type: WorkflowFieldType
     required: bool
     description: str | None = None
-    default: Any = None
+    default: str | int | float | bool | None = None
     options: list[str]
     secret: bool
+
+    @field_validator("default", mode="before")
+    @classmethod
+    def _scalar_default(cls, value: Any) -> Any:
+        # The generic form can only prefill scalar values.
+        return value if isinstance(value, str | int | float | bool) else None
 
 
 class SourceKindView(WireModel):

@@ -136,32 +136,41 @@ export const createSourceWorkflow = createServerFn({ method: 'POST' })
     // Only the files the provider names are validated; a provider without
     // a matching validator lists none.
     const declared = result.metadata?.validate
-    const checks = [
-      ...(declared?.schemas ?? []).map((file) => ({
-        file,
-        route: 'api/v1/authoring/schemas/validate',
-      })),
-      ...(declared?.workflows ?? []).map((file) => ({
-        file,
-        route: 'api/v1/authoring/workflows/validate',
-      })),
-    ]
-    const validations = await Promise.all(
-      checks.map(async ({ file, route }) => ({
-        file,
-        ...(await phloApi(route, validationSchema, {
-          method: 'POST',
-          body: { path: file },
-        }).catch(() => ({
-          valid: false,
-          errors: [
-            'Files were created, but validation could not be completed. Inspect the files before continuing.',
-          ],
-        }))),
-      })),
-    )
+    const validations = await Promise.all([
+      ...(declared?.schemas ?? []).map((file) =>
+        validated(
+          file,
+          phloApi('api/v1/authoring/schemas/validate', validationSchema, {
+            method: 'POST',
+            body: { path: file },
+          }),
+        ),
+      ),
+      ...(declared?.workflows ?? []).map((file) =>
+        validated(
+          file,
+          phloApi('api/v1/authoring/workflows/validate', validationSchema, {
+            method: 'POST',
+            body: { path: file },
+          }),
+        ),
+      ),
+    ])
     return { ...result, validations }
   })
+
+async function validated(
+  file: string,
+  check: Promise<z.infer<typeof validationSchema>>,
+) {
+  const outcome = await check.catch(() => ({
+    valid: false,
+    errors: [
+      'Files were created, but validation could not be completed. Inspect the files before continuing.',
+    ],
+  }))
+  return { file, ...outcome }
+}
 
 export function sourceJobIds(
   source: Source,
