@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -107,9 +107,13 @@ def _database_name(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SUPERSET_DATABASE_NAME", "iceberg")
 
 
+def _sink(superset: object, url: str = "http://s") -> SupersetSemanticSink:
+    return SupersetSemanticSink(session=cast(Any, superset), url=url)
+
+
 def test_publish_creates_a_dataset_with_metrics_then_updates_it(layer) -> None:
     superset = _FakeSuperset()
-    sink = SupersetSemanticSink(session=superset, url="http://superset")  # type: ignore[arg-type]
+    sink = _sink(superset, "http://superset")
     assert isinstance(sink, SemanticSink)
 
     report = sink.publish(layer)
@@ -133,7 +137,7 @@ def test_publish_creates_a_dataset_with_metrics_then_updates_it(layer) -> None:
 
 def test_dry_run_changes_nothing(layer) -> None:
     superset = _FakeSuperset()
-    report = SupersetSemanticSink(session=superset, url="http://s").publish(layer, dry_run=True)  # type: ignore[arg-type]
+    report = _sink(superset).publish(layer, dry_run=True)
     assert report.created == ["orders"] and report.dry_run
     assert superset.datasets == {}
 
@@ -141,7 +145,7 @@ def test_dry_run_changes_nothing(layer) -> None:
 def test_a_dataset_phlo_did_not_publish_is_never_overwritten(layer) -> None:
     superset = _FakeSuperset({7: {"table_name": "orders", "extra": "{}", "sql": "SELECT 1"}})
     with pytest.raises(SemanticSinkUnavailable, match="phlo did not publish"):
-        SupersetSemanticSink(session=superset, url="http://s").publish(layer)  # type: ignore[arg-type]
+        _sink(superset).publish(layer)
     assert superset.datasets[7]["sql"] == "SELECT 1"
 
 
@@ -152,7 +156,7 @@ def test_datasets_of_removed_models_are_removed(layer) -> None:
             4: {"table_name": "mine", "extra": "{}"},
         }
     )
-    report = SupersetSemanticSink(session=superset, url="http://s").publish(layer)  # type: ignore[arg-type]
+    report = _sink(superset).publish(layer)
     assert report.removed == ["gone"]
     assert 3 not in superset.datasets and 4 in superset.datasets
 

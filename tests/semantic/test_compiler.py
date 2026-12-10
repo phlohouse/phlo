@@ -55,7 +55,7 @@ def test_time_grain_where_having_order_and_limit(shop, shop_db) -> None:
         order_by=("-revenue",),
         limit=1,
     )
-    month = datetime(2026, 1, 1)  # noqa: DTZ001 - DuckDB TIMESTAMP values are naive
+    month = datetime.fromisoformat("2026-01-01")
     assert rows == [(month, Decimal("100.0"))]
 
 
