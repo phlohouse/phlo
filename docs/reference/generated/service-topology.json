@@ -142,7 +142,9 @@
         }
       ],
       "profile": null,
-      "provides": [],
+      "provides": [
+        "data_catalog"
+      ],
       "requires": [],
       "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
     },

@@ -39,7 +39,7 @@ BINARY_NAME = "phlo-transform"
 # in (PHLO_TRANSFORM_REF) and `phlo transform install` builds it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "c9e6417a0bf113d296eb7b553f9b12065b3300fb"
+ENGINE_REVISION = "1b91618b0c1a7f6e2173eafd93a949d3ff38f652"
 
 _TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",

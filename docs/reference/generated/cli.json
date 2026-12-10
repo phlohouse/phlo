@@ -2399,7 +2399,7 @@
         "json": false
       },
       "command": "phlo catalogue sync",
-      "description": "Push the full discovered asset graph to phlo-catalog (idempotent).",
+      "description": "Push every table the active table store lists to phlo-catalog (idempotent).",
       "kind": "command",
       "package": "phlo-catalog-plugin",
       "parameters": [

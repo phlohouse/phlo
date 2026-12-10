@@ -562,7 +562,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo catalogue sync`
 
-Push the full discovered asset graph to phlo-catalog (idempotent).
+Push every table the active table store lists to phlo-catalog (idempotent).
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 

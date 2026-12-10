@@ -20,6 +20,7 @@ build:
   local_args: [PHLO_TRANSFORM_REF]
 uses:
   - object_store
+  - data_catalog
 
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]
@@ -74,6 +75,8 @@ compose:
     retries: 3
     start_period: 120s
   environment:
+    # Dropped unless a data_catalog service (phlo-catalog) is enabled.
+    PHLO_CATALOG_URL: "{{data_catalog.url}}"
     DAGSTER_HOME: /opt/dagster
     PYTHONPATH: /opt/dagster:/app
     PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
@@ -110,8 +113,6 @@ compose:
   conditional_environment:
     OBSERVE_HTTP_ENDPOINT:
       OBSERVE_HTTP_ENDPOINT: "http://phlo-observer:8080/v1/events"
-    PHLO_CATALOG_URL:
-      PHLO_CATALOG_URL: "http://catalog:8085"
   volumes:
     - ./dagster:/opt/dagster
     - ../:/app
