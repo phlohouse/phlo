@@ -74,8 +74,6 @@ from phlo.hooks import (
     IngestionEventEmitter,
     LineageEventContext,
     LineageEventEmitter,
-    QualityResultEventContext,
-    QualityResultEventEmitter,
     TelemetryEventContext,
     TelemetryEventEmitter,
 )
@@ -594,35 +592,16 @@ class DltIngester(BaseIngester):
                     }
                 )
 
-    def _emit_quality_results(
-        self,
-        *,
-        check_results: Sequence[CheckResult],
-        run_id: str | None,
-        partition_key: str | None,
-        correlation: HookCorrelation | None,
-    ) -> None:
-        if not check_results:
-            return
-        quality_emitter = QualityResultEventEmitter(
-            QualityResultEventContext(
-                asset_key=self.table_config.ingestion_asset_key,
-                run_id=run_id,
-                partition_key=partition_key,
-                tags={"source": "dlt", "table": self.table_config.full_table_name},
-                correlation=correlation,
-            )
-        )
-        for check in check_results:
-            meta = dict(check.metadata or {})
-            meta.setdefault("table", self.table_config.full_table_name)
-            quality_emitter.emit_result(
-                check_name=check.check_name,
-                passed=bool(check.passed),
-                severity=check.severity,
-                check_type=str(meta.get("source") or "pandera"),
-                metadata=meta,
-            )
+    @staticmethod
+    def _serialize_check_results(check_results: Sequence[CheckResult]) -> list[dict[str, Any]]:
+        return [
+            {
+                "check_name": check.check_name,
+                "passed": bool(check.passed),
+                "severity": check.severity,
+            }
+            for check in check_results
+        ]
 
     def _emit_ingestion_lineage(
         self,
@@ -959,16 +938,22 @@ class DltIngester(BaseIngester):
             )
 
             if attempt is not None:
+                end_metrics: dict[str, Any] = {
+                    **merge_metrics,
+                    "dlt_elapsed_seconds": dlt_elapsed,
+                    "total_elapsed_seconds": total_elapsed,
+                    "target_branch_name": target_branch_name,
+                    **(
+                        {"quality_checks": self._serialize_check_results(check_results)}
+                        if check_results
+                        else {}
+                    ),
+                }
                 emit_lifecycle_safely(
                     emitter,
                     "emit_end",
                     status="success",
-                    metrics={
-                        **merge_metrics,
-                        "dlt_elapsed_seconds": dlt_elapsed,
-                        "total_elapsed_seconds": total_elapsed,
-                        "target_branch_name": target_branch_name,
-                    },
+                    metrics=end_metrics,
                 )
             if run_id != "unknown":
                 emit_observation(
@@ -1015,13 +1000,6 @@ class DltIngester(BaseIngester):
                 source_identity=source_identity,
                 partition_key=partition_key,
                 execution_identity=execution_identity,
-            )
-
-            self._emit_quality_results(
-                check_results=check_results,
-                run_id=run_id,
-                partition_key=partition_key,
-                correlation=event_context.correlation,
             )
 
             return DltIngestionResult(

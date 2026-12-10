@@ -119,7 +119,7 @@ def translate_hook_event(
             if str(event.status or "").lower() in {"success", "ok", "succeeded"}
             else "failed"
         )
-        return [
+        events_out: list[dict[str, Any]] = [
             {
                 "event_type": "catalog.asset.upserted",
                 "data": {
@@ -143,6 +143,28 @@ def translate_hook_event(
                 },
             },
         ]
+        inline_checks = (
+            (event.metrics or {}).get("quality_checks") if isinstance(event.metrics, dict) else None
+        )
+        if isinstance(inline_checks, list) and inline_checks:
+            all_passed = all(
+                bool(item.get("passed")) for item in inline_checks if isinstance(item, dict)
+            )
+            first_name = (
+                inline_checks[0].get("check_name") if isinstance(inline_checks[0], dict) else None
+            )
+            events_out.append(
+                {
+                    "event_type": "catalog.signal.recorded",
+                    "data": {
+                        "urn": urn,
+                        "kind": "quality",
+                        "status": "passing" if all_passed else "failing",
+                        "payload": {"check_name": first_name, "checks": inline_checks},
+                    },
+                }
+            )
+        return events_out
 
     if isinstance(event, TransformEvent) and event.event_type == "transform.end":
         models = (

@@ -3,7 +3,7 @@ description: Lightweight Rust data catalogue for Phlo lakehouses (phlo-catalog)
 category: metadata
 default: false
 
-image: ghcr.io/phlohouse/phlo-catalog:0.1.0
+image: ghcr.io/phlohouse/phlo-catalog:main@sha256:1ea6b68e70b8c4b5f1e5c9e101d1bd7af8a4bb3e02d2136fb183d414db1b7949
 
 depends_on:
   - postgres
