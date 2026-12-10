@@ -60,7 +60,12 @@ from phlo.operations.generated_stack import (
     installed_distributions,
     plan_generated_stack,
 )
-from phlo.plugins.compose.artifacts import split_host_compose
+from phlo.plugins.compose.artifacts import (
+    HOST_OVERRIDES,
+    HOST_OVERRIDES_HEADER,
+    merge_host_overrides,
+    split_host_compose,
+)
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
@@ -302,10 +307,10 @@ def _candidate(
     marker = checked_path(root, ".phlo/.gitignore")
     shared = marker.exists() and SHARED_LAYOUT_MARKER in marker.read_text(encoding="utf-8")
     files: dict[str, tuple[bytes, int]] = dict(activation)
+    host_overrides: set[str] = set()
     if shared and not production:
         rendered, host = split_host_compose(rendered)
-        if host["services"]:
-            files[".phlo/overrides/compose.host.yaml"] = (yaml.safe_dump(host).encode(), 0o600)
+        host_overrides = _host_overrides(root, host, files)
     files[".phlo/docker-compose.yml"] = (yaml.safe_dump(rendered, sort_keys=False).encode(), 0o600)
     check_access_policies(config)
     prepared = prepare_service_files(services, state, user_overrides=overrides)
@@ -318,7 +323,7 @@ def _candidate(
             content if content is not None else source.read_bytes(),
             mode,
         )
-    additive = _derived_files(state, config, services, files)
+    additive = _derived_files(state, config, services, files) | host_overrides
     companions = tuple(name for name in rendered["services"] if name not in old["services"])
     order = tuple(service.name for service in discovery.resolve_dependencies(services))
     images = {
@@ -387,6 +392,27 @@ def _is_plain_reference(key: str, value: object) -> bool:
         )
         or value == f"${{{key}}}"
     )
+
+
+def _host_overrides(root: Path, host: dict, files: dict[str, tuple[bytes, int]]) -> set[str]:
+    """Add the host overrides to ``files``; returns them when they only add entries.
+
+    Host overrides are generated host data: an existing file gets the entries of
+    services this release brings in (such as dagster-code) and keeps the rest.
+    """
+    name = f".phlo/{HOST_OVERRIDES}"
+    path = checked_path(root, name)
+    if not path.is_file():
+        if host["services"]:
+            files[name] = (yaml.safe_dump(host).encode(), 0o600)
+        return set()
+    current = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    merged = merge_host_overrides(current, host)
+    content = path.read_bytes()
+    if merged != current:
+        content = (HOST_OVERRIDES_HEADER + yaml.safe_dump(merged, sort_keys=False)).encode()
+    files[name] = (content, path.stat().st_mode & 0o777)
+    return {name}
 
 
 def _derived_files(

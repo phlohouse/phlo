@@ -5,7 +5,12 @@ import subprocess
 import pytest
 import yaml
 
-from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compose_layers
+from phlo.plugins.compose.artifacts import (
+    merge_host_overrides,
+    render_shared_gitignore,
+    repair_host_overrides,
+    write_compose_layers,
+)
 
 
 @pytest.mark.parametrize("service", ["dagster", "dagster-code", "dagster-daemon"])
@@ -81,3 +86,81 @@ def test_regenerating_ignore_rules_retains_custom_artifacts(tmp_path):
         assert subprocess.run(["git", "check-ignore", "-q", path], cwd=tmp_path).returncode == 1
     for path in [".phlo/secrets/.env", ".phlo/custom/private.env", ".phlo/overrides/compose.yaml"]:
         assert subprocess.run(["git", "check-ignore", "-q", path], cwd=tmp_path).returncode == 0
+
+
+def test_merging_host_overrides_adds_new_services_and_keeps_existing_values():
+    current = {"services": {"dagster": {"environment": {"PHLO_RUNTIME_UID": "1000", "X": "mine"}}}}
+    generated = {
+        "services": {
+            "dagster": {"environment": {"PHLO_RUNTIME_UID": "2000", "HOME": "/opt/dagster"}},
+            "dagster-code": {"environment": {"PHLO_RUNTIME_UID": "2000"}},
+        }
+    }
+    assert merge_host_overrides(current, generated) == {
+        "services": {
+            "dagster": {
+                "environment": {"PHLO_RUNTIME_UID": "1000", "X": "mine", "HOME": "/opt/dagster"}
+            },
+            "dagster-code": {"environment": {"PHLO_RUNTIME_UID": "2000"}},
+        }
+    }
+
+
+def test_start_repair_gives_a_new_dagster_service_the_host_user(tmp_path):
+    # Host overrides written by a release that had no dagster-code service.
+    state = tmp_path / ".phlo"
+    (state / "overrides").mkdir(parents=True)
+    (state / "docker-compose.yml").write_text(
+        yaml.safe_dump(
+            {
+                "services": {
+                    "dagster": {"image": "d"},
+                    "dagster-code": {"image": "d", "environment": ["TEAM=yes"]},
+                    "trino": {"image": "t"},
+                }
+            }
+        )
+    )
+    host = state / "overrides/compose.host.yaml"
+    host.write_text(
+        yaml.safe_dump(
+            {
+                "services": {
+                    "dagster": {
+                        "environment": {
+                            "HOME": "/opt/dagster",
+                            "PHLO_RUNTIME_UID": "1000",
+                            "PHLO_RUNTIME_GID": "1000",
+                        }
+                    },
+                    "phlo-api": {"user": "1000:1000"},
+                }
+            }
+        )
+    )
+    assert repair_host_overrides(state, (1000, 1001)) == ["dagster-code"]
+    services = yaml.safe_load(host.read_text())["services"]
+    assert services["dagster-code"] == {
+        "environment": {
+            "HOME": "/opt/dagster",
+            "PHLO_RUNTIME_UID": "1000",
+            "PHLO_RUNTIME_GID": "1001",
+        }
+    }
+    assert services["phlo-api"] == {"user": "1000:1000"}
+    assert "trino" not in services
+    # Nothing left to add; off Linux (no host identity) it never touches the file.
+    before = host.read_bytes()
+    assert repair_host_overrides(state, (1000, 1001)) == []
+    (state / "overrides/compose.host.yaml").write_text("services: {}\n")
+    assert repair_host_overrides(state, None) == []
+    host.write_bytes(before)
+    assert host.read_bytes() == before
+
+
+def test_start_repair_leaves_projects_without_host_overrides_alone(tmp_path):
+    state = tmp_path / ".phlo"
+    state.mkdir()
+    (state / "docker-compose.yml").write_text(yaml.safe_dump({"services": {"dagster": {}}}))
+    assert repair_host_overrides(state, (1000, 1000)) == []
+    assert not (state / "overrides/compose.host.yaml").exists()

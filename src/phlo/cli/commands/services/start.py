@@ -752,6 +752,26 @@ def _preflight_required_env_vars(
     )
 
 
+def _repair_host_overrides(phlo_dir: Path, backend_name: str | None) -> None:
+    """Give services a newer release added the host identity before they start.
+
+    A project upgraded from an older release keeps the host overrides that
+    release wrote, so a new service such as dagster-code would run without the
+    host user and fail to read the 0600 secrets file.
+    """
+    from phlo.infrastructure.container_backend import project_container_host_identity
+    from phlo.plugins.compose.artifacts import HOST_OVERRIDES, repair_host_overrides
+
+    added = repair_host_overrides(
+        phlo_dir, project_container_host_identity(cli_backend=backend_name)
+    )
+    if added:
+        click.echo(
+            f"Added the host user to {', '.join(added)} in "
+            f"{_project_relative(phlo_dir, phlo_dir / HOST_OVERRIDES)}"
+        )
+
+
 def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
     """Resolve the effective environment for the startup preflight gate."""
     env = _load_environment(phlo_dir, _load_project_config(project_root))
@@ -960,6 +980,8 @@ def start_cmd(
             compose_file=str(compose_file),
         )
         raise missing_compose_file_error(compose_file.relative_to(Path.cwd()))
+
+    _repair_host_overrides(phlo_dir, backend_name)
 
     profile = validate_requested_profiles(profile)
 
