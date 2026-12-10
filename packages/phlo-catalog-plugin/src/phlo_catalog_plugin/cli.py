@@ -112,7 +112,7 @@ def _discover_catalog_assets(
     return assets, lineage
 
 
-@click.group(name="catalog", help="Manage and synchronize the Phlo data catalogue.")
+@click.group(name="catalogue", help="Manage and synchronize the Phlo data catalogue.")
 def catalog_group() -> None:
     """Phlo data catalogue CLI commands."""
 
