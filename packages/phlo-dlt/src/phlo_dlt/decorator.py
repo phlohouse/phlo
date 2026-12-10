@@ -791,7 +791,7 @@ def phlo_ingestion(
                 "owner": owner,
                 "consumers": serialize_consumers(normalized_consumers),
                 "sla": serialize_sla(sla),
-                "phlo/layer": layer if layer is not None else "bronze",
+                **({"phlo/layer": layer} if layer is not None else {}),
                 **retention_metadata(retention_policy, [table_config.full_table_name]),
             },
             partitions=PartitionSpec(kind="daily") if partitioned else None,

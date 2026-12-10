@@ -859,6 +859,14 @@ def _declared_asset_policy(
             if value in (node.get("groupName"), key[0])
         }
         layer = next(iter(candidates)) if len(candidates) == 1 else None
+    if layer is None and any(
+        isinstance(entry, dict)
+        and entry.get("label") == "asset_type"
+        and entry.get("text") == "ingestion"
+        for entry in entries
+    ):
+        # Every ingestion engine (dlt, sling, airbyte, kafka...) lands raw data.
+        layer = "bronze"
     slas = [entry for entry in entries if isinstance(entry, dict) and entry.get("label") == "sla"]
     if len(slas) > 1:
         raise BadGatewayError("Asset has ambiguous SLA metadata.")
