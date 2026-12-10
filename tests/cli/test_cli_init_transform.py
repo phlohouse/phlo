@@ -130,3 +130,27 @@ def test_engine_images_declare_the_transform_build() -> None:
         text = dockerfile.read_text()
         assert "AS phlo-transform-build" in text
         assert "COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/" in text
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        "env:\n  KEEP: one\nname: demo\n",
+        "name: demo\nenv:  # template settings\n  KEEP: one\n",
+        "name: demo\nenv:",
+    ],
+)
+def test_transform_env_joins_an_existing_env_block(existing: str) -> None:
+    from phlo.cli.templates.stacks import _with_transform_env
+
+    config = yaml.safe_load(_with_transform_env(existing))
+    assert config["env"]["PHLO_TRANSFORMATION_PROVIDER"] == "phlo-transform"
+    if "KEEP" in existing:
+        assert config["env"]["KEEP"] == "one"
+
+
+def test_transform_env_refuses_an_inline_env_value() -> None:
+    from phlo.cli.templates.stacks import _with_transform_env
+
+    with pytest.raises(ValueError, match="inline env"):
+        _with_transform_env("env: {KEEP: one}\n")

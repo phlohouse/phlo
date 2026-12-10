@@ -94,6 +94,17 @@ env:
 """
 
 
+def _with_transform_env(text: str) -> str:
+    """Return phlo.yaml text with the phlo-transform provider in its env block."""
+    block = re.search(r"^env:[ \t]*(#.*)?$", text, re.MULTILINE)
+    if block is None:
+        if re.search(r"^env:", text, re.MULTILINE):
+            raise ValueError("The template's phlo.yaml has an inline env: value")
+        return text.rstrip("\n") + "\n" + PHLO_TRANSFORM_CONFIG
+    line = "  PHLO_TRANSFORMATION_PROVIDER: phlo-transform\n"
+    return text[: block.end()] + "\n" + line + text[block.end() + 1 :]
+
+
 def apply_transform(project_dir: Path, transform: str) -> None:
     """Set a freshly rendered project up for ``transform``."""
     if transform == "dbt":
@@ -112,9 +123,7 @@ def apply_transform(project_dir: Path, transform: str) -> None:
     )
     config = project_dir / "phlo.yaml"
     text = config.read_text(encoding="utf-8")
-    if "\nenv:" in text:
-        raise ValueError("The template's phlo.yaml already has an env: block")
-    config.write_text(text.rstrip("\n") + "\n" + PHLO_TRANSFORM_CONFIG, encoding="utf-8")
+    config.write_text(_with_transform_env(text), encoding="utf-8")
     (project_dir / "phlo.toml").write_text(PHLO_TRANSFORM_WORKSPACE, encoding="utf-8")
     models = project_dir / "transforms"
     models.mkdir(exist_ok=True)
