@@ -2,7 +2,6 @@
  * Generic Observatory extension manifest and packaged asset loader.
  */
 import { createServerFn } from '@tanstack/react-start'
-import { getRequestHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { phloApi } from './client'
 
@@ -17,6 +16,17 @@ export const extensionRouteSchema = z.object({
   export: z.string().optional(),
 })
 
+export const extensionSlotSchema = z.object({
+  slot_id: z.string(),
+  module: z.string(),
+  export: z.string().optional(),
+})
+
+export const extensionSettingsPanelSchema = z.object({
+  module: z.string(),
+  export: z.string().optional(),
+})
+
 export const extensionManifestViewSchema = z.object({
   name: z.string(),
   assets_base_path: z.string(),
@@ -27,6 +37,8 @@ export const extensionManifestViewSchema = z.object({
       .object({
         routes: z.array(extensionRouteSchema).optional(),
         nav: z.array(extensionNavItemSchema).optional(),
+        slots: z.array(extensionSlotSchema).optional(),
+        settings: z.array(extensionSettingsPanelSchema).optional(),
       })
       .optional(),
   }),
@@ -72,32 +84,38 @@ export const proxyExtensionApi = createServerFn({ method: 'POST' })
     }),
   )
   .handler(async ({ data }) => {
-    const baseUrl = process.env.PHLO_API_URL
-    if (!baseUrl) {
-      throw new Error('Phlo API is not configured (set PHLO_API_URL).')
+    const parsedBody =
+      data.body !== undefined ? (JSON.parse(data.body) as unknown) : undefined
+    const subpath = data.path.replace(/^\/api\/v1\/catalog\//, '')
+    if (!data.path.startsWith('/api/v1/catalog/')) {
+      throw new Error(
+        'Extension API proxy only supports /api/v1/catalog/ paths.',
+      )
     }
-    const headers = new Headers({ accept: 'application/json' })
-    const authorization = getRequestHeader('authorization')
-    const accessToken = getRequestHeader('x-auth-request-access-token')
-    const bearer = authorization?.startsWith('Bearer ')
-      ? authorization
-      : accessToken
-        ? `Bearer ${accessToken}`
-        : undefined
-    if (bearer) headers.set('authorization', bearer)
-    if (data.body !== undefined) {
-      headers.set('content-type', 'application/json')
+    const payload =
+      data.method === 'POST'
+        ? await phloApi(`/api/v1/catalog/${subpath}`, z.unknown(), {
+            method: 'POST',
+            body: parsedBody,
+          })
+        : data.method === 'PATCH'
+          ? await phloApi(`/api/v1/catalog/${subpath}`, z.unknown(), {
+              method: 'PATCH',
+              body: parsedBody,
+            })
+          : data.method === 'DELETE'
+            ? await phloApi(`/api/v1/catalog/${subpath}`, z.unknown(), {
+                method: 'DELETE',
+              })
+            : await phloApi(`/api/v1/catalog/${subpath}`, z.unknown(), {
+                method: 'GET',
+              })
+    return {
+      status: 200,
+      ok: true,
+      text:
+        payload === undefined || payload === null
+          ? ''
+          : JSON.stringify(payload),
     }
-    const resp = await fetch(
-      new URL(data.path, `${baseUrl.replace(/\/$/, '')}/`),
-      {
-        method: data.method,
-        headers,
-        body: data.body,
-        cache: 'no-store',
-        signal: AbortSignal.timeout(10_000),
-      },
-    )
-    const text = await resp.text()
-    return { status: resp.status, ok: resp.ok, text }
   })

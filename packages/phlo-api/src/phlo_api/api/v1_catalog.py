@@ -309,25 +309,25 @@ async def v1_catalog_term_tree(request: Request) -> Response:
     return await _proxy(request, "terms/tree")
 
 
-@router.get("/catalog/{subpath:path}")
+@router.get("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_read(request: Request, subpath: str) -> Response:
     """Proxy remaining read requests under ``/api/v1/catalog/*`` to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
-@router.post("/catalog/{subpath:path}")
+@router.post("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_post(request: Request, subpath: str) -> Response:
     """Proxy POST requests under ``/api/v1/catalog/*`` to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
-@router.patch("/catalog/{subpath:path}")
+@router.patch("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_patch(request: Request, subpath: str) -> Response:
     """Proxy PATCH requests under ``/api/v1/catalog/*`` to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
-@router.delete("/catalog/{subpath:path}")
+@router.delete("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_delete(request: Request, subpath: str) -> Response:
     """Proxy DELETE requests under ``/api/v1/catalog/*`` to phlo-catalog."""
     return await _proxy(request, subpath)
