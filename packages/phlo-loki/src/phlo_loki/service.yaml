@@ -27,6 +27,15 @@ compose:
     - ./loki:/etc/loki:ro
     - loki-data:/loki
 
+# What the API needs to link to (and read from) this service when the
+# project runs it.
+client_settings:
+  observability:
+    environment:
+      LOKI_URL: http://loki:3100
+      LOKI_PORT: ${LOKI_PORT:-3100}
+      LOKI_PUBLIC_URL: ${LOKI_PUBLIC_URL:-}
+
 env_vars:
   LOKI_PORT:
     default: 3100

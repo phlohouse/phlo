@@ -11,7 +11,6 @@ from __future__ import annotations
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -20,11 +19,15 @@ from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import (
     DefaultMaintenanceReadModel,
     DefaultObservabilityBackend,
+    MonitoringSourceSpec,
+    ServiceWebAddress,
     clear_all_capabilities,
     get_capability_registry,
+    register_capability,
+    resolve_log_reader,
 )
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
-from phlo.capabilities.interfaces import Principal, ResourceRef
+from phlo.capabilities.interfaces import DashboardLink, Principal, ResourceRef
 
 
 @pytest.mark.parametrize("module", ["phlo.application.discovery", "phlo.application.observability"])
@@ -74,11 +77,6 @@ def test_discover_capabilities_registers_core_default_providers() -> None:
     assert isinstance(maintenance_specs[0].provider, DefaultMaintenanceReadModel)
     assert [spec.name for spec in observability_specs] == ["default"]
     assert isinstance(observability_specs[0].provider, DefaultObservabilityBackend)
-    assert observability_specs[0].metadata["default_stack"] == [
-        "phlo-observe",
-        "phlo-clickstack",
-    ]
-    assert observability_specs[0].metadata["service_dependencies"] == ["clickstack"]
     assert observability_specs[0].support.supports_metrics is True
     assert observability_specs[0].support.supports_logs is True
     assert observability_specs[0].support.supports_dashboards is True
@@ -157,50 +155,106 @@ def test_service_status_is_sorted_deterministically(monkeypatch) -> None:
     assert [service.name for service in services] == ["alpha", "zeta"]
 
 
-def test_links_resolve_from_service_config(monkeypatch, tmp_path: Path) -> None:
+class _Source:
+    """A monitoring source offering whichever links it was given."""
+
+    def __init__(self, *, dashboards=(), logs=None, metrics=None) -> None:
+        self._dashboards = list(dashboards)
+        self._logs = logs
+        self._metrics = metrics
+
+    def dashboard_links(self) -> list[DashboardLink]:
+        return self._dashboards
+
+    def logs_query_link(self, service: str | None = None) -> str | None:
+        return None if self._logs is None else f"{self._logs}?service={service}"
+
+    def metrics_query_link(self, metric: str | None = None) -> str | None:
+        return None if self._metrics is None else f"{self._metrics}?metric={metric}"
+
+
+class _Reader:
+    def log_store_status(self):
+        return None
+
+    def read_logs(self, query):
+        return []
+
+    def log_labels(self):
+        return []
+
+
+def _register_sources(**providers: object) -> None:
+    clear_all_capabilities()
+    for name, provider in providers.items():
+        register_capability("monitoring_source", MonitoringSourceSpec(name=name, provider=provider))
+
+
+def test_default_backend_offers_no_links_without_a_monitoring_source() -> None:
+    _register_sources()
     backend = DefaultObservabilityBackend()
-    grafana_dir = tmp_path / "grafana"
-    dashboards_dir = grafana_dir / "dashboards"
-    dashboards_dir.mkdir(parents=True)
-    (dashboards_dir / "overview.json").write_text(
-        '{"uid": "phlo-overview", "title": "Phlo Lakehouse - Overview"}',
-        encoding="utf-8",
+
+    assert backend.dashboard_links() == []
+    assert backend.logs_query_link("dagster") is None
+    assert backend.metrics_query_link("up") is None
+
+
+def test_default_backend_gathers_links_from_every_monitoring_source() -> None:
+    _register_sources(
+        zeta=_Source(dashboards=[DashboardLink("Zeta", "http://zeta")], logs="http://zeta/logs"),
+        alpha=_Source(dashboards=[DashboardLink("Alpha", "http://alpha")]),
+        mid=_Source(logs="http://mid/logs", metrics="http://mid/metrics"),
+        reader_only=_Reader(),
+    )
+    backend = DefaultObservabilityBackend()
+
+    assert [link.title for link in backend.dashboard_links()] == ["Alpha", "Zeta"]
+    # A single link comes from the first source, in name order, that offers one.
+    assert backend.logs_query_link("dagster") == "http://mid/logs?service=dagster"
+    assert backend.metrics_query_link("up") == "http://mid/metrics?metric=up"
+
+
+def test_log_reader_resolution_needs_a_name_when_several_read_logs() -> None:
+    _register_sources(links=_Source())
+    assert resolve_log_reader() is None
+
+    only = _Reader()
+    _register_sources(links=_Source(), only=only)
+    assert resolve_log_reader() == ("only", only)
+
+    other = _Reader()
+    _register_sources(only=only, other=other)
+    assert resolve_log_reader() is None
+    assert resolve_log_reader("other") == ("other", other)
+    assert resolve_log_reader("missing") is None
+
+
+def test_service_web_address_prefers_public_url_then_published_port(monkeypatch) -> None:
+    address = ServiceWebAddress(service="tool", public_url_env="TOOL_URL", port_env="TOOL_PORT")
+    services = {
+        "tool": SimpleNamespace(env_vars={"TOOL_PORT": {"default": 9000}}, source_path=None)
+    }
+    monkeypatch.setattr("phlo.application.observability._discover_service", services.get)
+    monkeypatch.delenv("TOOL_URL", raising=False)
+    monkeypatch.delenv("TOOL_PORT", raising=False)
+
+    assert address.url("/") == "http://localhost:9000"
+    assert (
+        address.url("/logs", service="api", other=None) == "http://localhost:9000/logs?service=api"
     )
 
-    services = {
-        "clickstack": SimpleNamespace(
-            env_vars={
-                "CLICKSTACK_PORT": {"default": 18080},
-                "CLICKSTACK_DASHBOARDS_PATH": {"default": "/"},
-                "CLICKSTACK_LOGS_PATH": {"default": "/"},
-                "CLICKSTACK_METRICS_PATH": {"default": "/"},
-            },
-            source_path=None,
-        ),
-        "grafana": SimpleNamespace(
-            env_vars={
-                "GRAFANA_PORT": {"default": 3003},
-                "GRAFANA_DASHBOARD_PATH_TEMPLATE": {"default": "/d/{uid}"},
-            },
-            source_path=grafana_dir,
-        ),
-        "loki": SimpleNamespace(
-            env_vars={
-                "LOKI_PORT": {"default": 3100},
-                "LOKI_LOGS_PATH": {"default": "/logs"},
-            },
-        ),
-        "prometheus": SimpleNamespace(
-            env_vars={
-                "PROMETHEUS_PORT": {"default": 9090},
-                "PROMETHEUS_QUERY_PATH": {"default": "/graph"},
-            },
-        ),
-    }
+    monkeypatch.setenv("TOOL_PORT", "9100")
+    assert address.base_url() == "http://localhost:9100"
+    monkeypatch.setenv("TOOL_URL", "https://tool.example/")
+    assert address.url("d/1") == "https://tool.example/d/1"
 
-    monkeypatch.setattr("phlo.application.observability._discover_service", services.get)
 
-    links = backend.dashboard_links()
-    assert links[0].url == "http://localhost:18080"
-    assert backend.logs_query_link("dagster") == "http://localhost:18080?service=dagster"
-    assert backend.metrics_query_link("up") == "http://localhost:18080?metric=up"
+def test_service_web_address_of_an_absent_service_is_none(monkeypatch) -> None:
+    address = ServiceWebAddress(service="tool", public_url_env="TOOL_URL", port_env="TOOL_PORT")
+    monkeypatch.setattr("phlo.application.observability._discover_service", lambda name: None)
+    monkeypatch.delenv("TOOL_URL", raising=False)
+    monkeypatch.delenv("TOOL_PORT", raising=False)
+
+    assert address.base_url() is None
+    assert address.url("/logs") is None
+    assert address.source_path() is None

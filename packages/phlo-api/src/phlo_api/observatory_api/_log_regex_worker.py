@@ -1,6 +1,6 @@
-"""Standalone regex filter worker for the Loki API.
+"""Standalone regex filter worker for the log API.
 
-Run as ``python -I _loki_regex_worker.py``: a clean interpreter with no project
+Run as ``python -I _log_regex_worker.py``: a clean interpreter with no project
 imports, so it boots fast and shares no state with the multi-threaded API
 process. The API spawns one worker and reuses it across requests; on timeout it
 is killed and respawned, so a stuck evaluation can never linger.

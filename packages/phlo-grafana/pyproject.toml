@@ -16,6 +16,9 @@ version = "0.18.0"
 email = "team@phlo.dev"
 name = "Phlo Team"
 
+[project.entry-points."phlo.plugins.resources"]
+grafana = "phlo_grafana.monitoring:GrafanaResourceProvider"
+
 [project.entry-points."phlo.plugins.services"]
 grafana = "phlo_grafana.plugin:GrafanaServicePlugin"
 

@@ -1053,7 +1053,7 @@
       "path": "/api/v1/logs/assets/{asset_key}",
       "summary": "V1 Query Asset Logs",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {
@@ -1063,7 +1063,7 @@
       "path": "/api/v1/logs/connection",
       "summary": "V1 Check Connection",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {
@@ -1073,7 +1073,7 @@
       "path": "/api/v1/logs/labels",
       "summary": "V1 Get Log Labels",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {
@@ -1083,7 +1083,7 @@
       "path": "/api/v1/logs/query",
       "summary": "V1 Query Logs",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {
@@ -1093,7 +1093,7 @@
       "path": "/api/v1/logs/runs/{run_id}",
       "summary": "V1 Query Run Logs",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {
@@ -1103,7 +1103,7 @@
       "path": "/api/v1/logs/runs/{run_id}/stream",
       "summary": "V1 Stream Run Logs",
       "tags": [
-        "loki"
+        "logs"
       ]
     },
     {

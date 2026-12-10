@@ -19,6 +19,9 @@ name = "Phlo Team"
 [project.entry-points."phlo.plugins.observatory"]
 loki = "phlo_loki.observatory_plugin:LokiObservatoryExtension"
 
+[project.entry-points."phlo.plugins.resources"]
+loki = "phlo_loki.monitoring:LokiResourceProvider"
+
 [project.entry-points."phlo.plugins.services"]
 loki = "phlo_loki.plugin:LokiServicePlugin"
 

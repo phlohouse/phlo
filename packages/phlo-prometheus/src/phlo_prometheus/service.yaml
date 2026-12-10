@@ -50,6 +50,14 @@ compose:
     timeout: 5s
     retries: 5
 
+# What the API needs to link to (and read from) this service when the
+# project runs it.
+client_settings:
+  observability:
+    environment:
+      PROMETHEUS_PORT: ${PROMETHEUS_PORT:-9090}
+      PROMETHEUS_PUBLIC_URL: ${PROMETHEUS_PUBLIC_URL:-}
+
 env_vars:
   PROMETHEUS_IMAGE:
     default: prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893

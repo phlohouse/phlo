@@ -26,6 +26,7 @@ from phlo.capabilities.specs import (
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
     MetadataCatalogSpec,
+    MonitoringSourceSpec,
     ObjectStoreSpec,
     ObservabilityBackendSpec,
     PublishTargetSpec,
@@ -175,4 +176,8 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_observability_backends(self) -> Iterable[ObservabilityBackendSpec]:
         """Return observability backend capability specs exposed by this plugin."""
+        return []
+
+    def get_monitoring_sources(self) -> Iterable[MonitoringSourceSpec]:
+        """Return the monitoring tools (links, log readers) exposed by this plugin."""
         return []

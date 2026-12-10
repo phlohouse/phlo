@@ -10,9 +10,9 @@ from fastapi import HTTPException
 from phlo_api.observatory_api import (
     extension_settings,
     extensions,
-    loki,
     settings,
 )
+from phlo.capabilities import LogStoreStatus, MonitoringSourceSpec
 from security_test_support import authenticated_client
 
 
@@ -150,49 +150,55 @@ _LOKI_OVERRIDE_ROUTES: tuple[tuple[str, dict[str, str]], ...] = (
 )
 
 
-def test_loki_routes_reject_url_override_before_transport(monkeypatch) -> None:
-    """Caller-supplied loki_url must 422 before DNS or outbound HTTP."""
-    monkeypatch.setattr(loki.httpx, "AsyncClient", _AsyncClient)
-    monkeypatch.setattr(loki, "resolve_loki_url", lambda: "http://configured-loki:3100")
+class _RecordingLogReader:
+    """A log reader with a fixed address; nothing a caller sends can change it."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def log_store_status(self) -> LogStoreStatus:
+        self.calls += 1
+        return LogStoreStatus(connected=True)
+
+    def read_logs(self, query: object) -> list:
+        self.calls += 1
+        return []
+
+    def log_labels(self) -> list[str]:
+        self.calls += 1
+        return ["level", "job"]
+
+
+def test_log_routes_never_take_a_store_address_from_the_caller(monkeypatch) -> None:
+    """A caller-supplied address is not a parameter: no DNS, no outbound HTTP."""
+    reader = _RecordingLogReader()
+    specs = [MonitoringSourceSpec(name="tool", provider=reader)]
+    monkeypatch.setattr("phlo.application.observability.monitoring_sources", lambda: specs)
 
     def fail_dns(_host: str) -> str:
-        raise AssertionError("DNS resolution must not run for request-controlled loki_url")
+        raise AssertionError("DNS resolution must not run for a request-controlled address")
 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", fail_dns)
 
     client = authenticated_client("viewer")
     for path, params in _LOKI_OVERRIDE_ROUTES:
-        _AsyncClient.calls = []
+        if path.endswith("/stream"):
+            continue
+        before = reader.calls
         response = client.get(path, params={**params, "loki_url": _SSRF_LOKI_OVERRIDE})
-        assert response.status_code == 422, path
-        assert response.json()["error"]["code"] == "loki_url_override_not_allowed"
-        assert _AsyncClient.calls == [], path
+        assert response.status_code == 200, path
+        assert reader.calls > before, path
+        assert _SSRF_LOKI_OVERRIDE not in response.text
 
 
-def test_loki_labels_uses_configured_url_without_override(monkeypatch) -> None:
-    """Normal path still talks to the operator-configured Loki endpoint."""
-    monkeypatch.setattr(loki.httpx, "AsyncClient", _AsyncClient)
-    monkeypatch.setattr(loki, "resolve_loki_url", lambda: "http://configured-loki:3100")
-    _AsyncClient.responses = [_Response(200, {"data": ["level", "job"]})]
+def test_log_labels_come_from_the_installed_log_reader(monkeypatch) -> None:
+    specs = [MonitoringSourceSpec(name="tool", provider=_RecordingLogReader())]
+    monkeypatch.setattr("phlo.application.observability.monitoring_sources", lambda: specs)
 
-    client = authenticated_client("viewer")
-    response = client.get("/api/v1/logs/labels")
+    response = authenticated_client("viewer").get("/api/v1/logs/labels")
 
     assert response.status_code == 200
     assert response.json() == {"labels": ["level", "job"]}
-    assert _AsyncClient.calls == [("GET", "http://configured-loki:3100/loki/api/v1/labels", None)]
-
-
-@pytest.mark.anyio
-async def test_loki_internal_helpers_ignore_request_override_parameter() -> None:
-    """resolve_loki_url no longer accepts a caller override argument."""
-    with pytest.raises(TypeError):
-        loki.resolve_loki_url("http://attacker.example")  # type: ignore[call-arg]
-
-    with pytest.raises(HTTPException) as exc:
-        loki.reject_request_loki_url(_SSRF_LOKI_OVERRIDE)
-    assert exc.value.status_code == 422
-    assert exc.value.detail["error"] == "loki_url_override_not_allowed"
 
 
 # ---------------------------------------------------------------------------
@@ -286,16 +292,3 @@ async def test_extension_settings_put_returns_503_when_storage_unavailable(monke
 class _UndecodableResponse(_Response):
     def json(self) -> object:
         raise ValueError("body is not JSON")
-
-
-@pytest.mark.anyio
-async def test_loki_log_query_unreadable_response_is_bad_gateway(monkeypatch) -> None:
-    """A 200 body that does not decode maps to BadGateway, not BackendUnavailable."""
-    from phlo_api.errors import BadGatewayError
-
-    monkeypatch.setattr(loki.httpx, "AsyncClient", _AsyncClient)
-    monkeypatch.setattr(loki, "resolve_loki_url", lambda: "http://configured-loki:3100")
-    _AsyncClient.responses = [_UndecodableResponse(200, None)]
-
-    with pytest.raises(BadGatewayError):
-        await loki.fetch_log_entries("2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z")

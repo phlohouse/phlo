@@ -41,6 +41,7 @@ from phlo.capabilities.specs import (
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
     MetadataCatalogSpec,
+    MonitoringSourceSpec,
     NamespaceResolverSpec,
     ObjectStoreSpec,
     ObservabilityBackendSpec,
@@ -299,6 +300,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ObservabilityBackendSpec,
         key=lambda spec: spec.name,
         provider_method="get_observability_backends",
+    ),
+    "monitoring_source": CapabilityFamilyDefinition(
+        name="monitoring_source",
+        spec_type=MonitoringSourceSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_monitoring_sources",
     ),
     "regulated_surface": CapabilityFamilyDefinition(
         name="regulated_surface",
