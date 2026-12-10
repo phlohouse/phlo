@@ -1,4 +1,5 @@
 /** Renders desktop navigation, environment selection, and quick actions. */
+import * as React from 'react'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import {
   CheckIcon,
@@ -133,8 +134,10 @@ export function QuickActionsButton() {
 }
 
 const itemCls =
-  'flex h-[31px] items-center gap-2.5 rounded-[7px] px-2.5 text-sm text-text-2 hover:bg-nav-hover hover:text-foreground'
+  'flex h-[29px] items-center gap-2.5 rounded-[7px] px-2.5 text-[13.5px] text-text-2 hover:bg-nav-hover hover:text-foreground'
 const activeCls = 'bg-nav-on text-foreground hover:bg-nav-on'
+const sectionHeaderCls =
+  'mt-2.5 first:mt-0 px-2.5 pb-0.5 text-[10.5px] font-medium tracking-wider uppercase text-text-3'
 
 const featureGateByRoute: Partial<Record<string, keyof WorkspaceFeatures>> = {
   '/notebooks': 'notebooks',
@@ -179,10 +182,23 @@ export function Sidebar({
         to: item.to,
       })),
     )
+  const groupedSections = (
+    [
+      { id: 'observe', label: 'Observe' },
+      { id: 'data', label: 'Data' },
+      { id: 'build', label: 'Build' },
+    ] as const
+  ).map((section) => ({
+    ...section,
+    items: visibleNavItems.filter((item) => item.section === section.id),
+  }))
+  const footerNavItems = visibleNavItems.filter(
+    (item) => item.section === 'footer',
+  )
   return (
     <nav
       aria-label="Primary navigation"
-      className="flex h-full w-[248px] shrink-0 flex-col gap-[18px] px-2.5 py-3.5"
+      className="flex h-full w-[248px] shrink-0 flex-col gap-3 px-2.5 py-3"
     >
       <EnvSwitcher env={env} />
       <div className="flex items-center gap-2">
@@ -196,63 +212,66 @@ export function Sidebar({
         aria-label="Primary navigation and open incidents"
         className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <div className="flex flex-col gap-0.5 pb-4">
-          {visibleNavItems.map(({ to, label, Icon, exact }) => {
+        <div className="flex flex-col gap-0.5 pb-2">
+          {groupedSections.map((section) => {
+            const showExtensionsHere =
+              section.id === 'data' && extensionNavItems.length > 0
+            if (section.items.length === 0 && !showExtensionsHere) return null
             return (
-              <Link
-                key={to}
-                to={to}
-                search={{ env }}
-                activeOptions={{ exact }}
-                className={itemCls}
-                activeProps={{ className: activeCls, 'aria-current': 'page' }}
-              >
-                <Icon className="size-4 shrink-0" strokeWidth={1.7} />
-                <span className="min-w-0 truncate">{label}</span>
-                {to === '/incidents' &&
-                openIncidentCount !== null &&
-                openIncidentCount > 0 ? (
-                  <span className="ml-auto rounded-[5px] bg-bad px-1.5 py-px text-xs text-white">
-                    {openIncidentCount}
-                  </span>
-                ) : null}
-              </Link>
+              <React.Fragment key={section.id}>
+                <div className={sectionHeaderCls}>{section.label}</div>
+                {section.items.map(({ to, label, Icon, exact }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    search={{ env }}
+                    activeOptions={{ exact }}
+                    className={itemCls}
+                    activeProps={{
+                      className: activeCls,
+                      'aria-current': 'page',
+                    }}
+                  >
+                    <Icon className="size-4 shrink-0" strokeWidth={1.7} />
+                    <span className="min-w-0 truncate">{label}</span>
+                    {to === '/incidents' &&
+                    openIncidentCount !== null &&
+                    openIncidentCount > 0 ? (
+                      <span className="ml-auto rounded-[5px] bg-bad px-1.5 py-px text-xs text-white">
+                        {openIncidentCount}
+                      </span>
+                    ) : null}
+                  </Link>
+                ))}
+                {showExtensionsHere
+                  ? extensionNavItems.map((ext) => (
+                      <Link
+                        key={`${ext.extensionName}:${ext.to}`}
+                        to="/extensions/$name"
+                        params={{ name: ext.extensionName }}
+                        search={{ env }}
+                        className={itemCls}
+                        activeProps={{
+                          className: activeCls,
+                          'aria-current': 'page',
+                        }}
+                      >
+                        <PuzzleIcon
+                          className="size-4 shrink-0"
+                          strokeWidth={1.7}
+                        />
+                        <span className="min-w-0 truncate">{ext.title}</span>
+                      </Link>
+                    ))
+                  : null}
+              </React.Fragment>
             )
           })}
-          {extensionNavItems.length ? (
-            <>
-              <div className="mt-3 px-2.5 pb-1 text-xs tracking-wide text-muted-foreground">
-                Extensions
-              </div>
-              {extensionNavItems.map((ext) => (
-                <Link
-                  key={`${ext.extensionName}:${ext.to}`}
-                  to="/extensions/$name"
-                  params={{ name: ext.extensionName }}
-                  search={{ env }}
-                  className={itemCls}
-                  activeProps={{ className: activeCls, 'aria-current': 'page' }}
-                >
-                  <PuzzleIcon className="size-4 shrink-0" strokeWidth={1.7} />
-                  <span className="min-w-0 truncate">{ext.title}</span>
-                </Link>
-              ))}
-            </>
-          ) : null}
         </div>
 
-        {calm ? (
-          <div className="flex flex-col gap-1.5">
-            <div className="px-2.5 text-xs tracking-wide text-muted-foreground">
-              Open incidents
-            </div>
-            <p className="m-0 px-2.5 text-[13.5px] leading-normal text-text-3">
-              No active incidents are reported by the connected API.
-            </p>
-          </div>
-        ) : (
-          <div className="flex min-h-0 flex-col gap-0.5">
-            <div className="px-2.5 pb-1.5 text-xs tracking-wide text-muted-foreground">
+        {!calm && incidents.length > 0 ? (
+          <div className="mt-2 flex min-h-0 flex-col gap-0.5 border-t border-line-soft pt-2">
+            <div className="px-2.5 pb-1 text-[10.5px] font-medium tracking-wider uppercase text-text-3">
               Open incidents
             </div>
             {incidents.map((incident) => (
@@ -261,32 +280,41 @@ export function Sidebar({
                 to="/incidents/$incidentId"
                 params={{ incidentId: incident.id }}
                 search={{ env }}
-                className={cn(itemCls, 'text-[13.5px]')}
+                className={cn(itemCls, 'text-[13px]')}
                 activeProps={{ className: activeCls }}
               >
                 <span
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-soft text-text-3"
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-soft text-text-3"
                   aria-hidden
                 >
-                  <FileWarningIcon className="size-3.5" />
+                  <FileWarningIcon className="size-3" />
                 </span>
                 <span className="min-w-0 truncate">{incident.title}</span>
               </Link>
             ))}
-            <p className="m-0 px-2.5 text-[13px] text-text-3">
-              {openIncidentCount === null ? (
-                'Incident status is unavailable.'
-              ) : (
-                <Link to="/incidents" search={{ env }}>
-                  {openIncidentCount} reported. View incidents.
-                </Link>
-              )}
-            </p>
           </div>
-        )}
+        ) : null}
       </div>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-border px-2.5 pt-3 pb-1">
+      {footerNavItems.length > 0 ? (
+        <div className="flex flex-col gap-0.5 border-t border-border pt-2">
+          {footerNavItems.map(({ to, label, Icon, exact }) => (
+            <Link
+              key={to}
+              to={to}
+              search={{ env }}
+              activeOptions={{ exact }}
+              className={itemCls}
+              activeProps={{ className: activeCls, 'aria-current': 'page' }}
+            >
+              <Icon className="size-4 shrink-0" strokeWidth={1.7} />
+              <span className="min-w-0 truncate">{label}</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-1.5 border-t border-border px-2.5 pt-2.5 pb-1">
         <div className="text-xs tracking-wide text-muted-foreground">
           Services · {env}
         </div>

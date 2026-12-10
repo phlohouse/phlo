@@ -33,6 +33,7 @@ import {
   settingsSchema,
 } from '@/lib/data/api/settings'
 import { PageHeader } from '@/components/phlo/page'
+import { ExtensionSettingsPanels } from '@/components/phlo/extension-slots'
 import { Dot, LayerSwatch, Mono } from '@/components/phlo/status'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Button } from '@/components/ui/button'
@@ -607,6 +608,7 @@ function SettingsTabContent({
   if (tab === 'features') {
     return (
       <FeaturesTab
+        env={env}
         s={s}
         loaded={loaded}
         uiExtensions={uiExtensions}
@@ -632,6 +634,7 @@ function SettingsTabContent({
 }
 
 function FeaturesTab({
+  env,
   s,
   loaded,
   uiExtensions,
@@ -642,6 +645,7 @@ function FeaturesTab({
   onToggleFeature,
   onToggleExtension,
 }: {
+  env: Awaited<ReturnType<typeof getShell>>['env']
   s: Settings
   loaded: boolean
   uiExtensions: Array<InstalledExtension>
@@ -652,6 +656,9 @@ function FeaturesTab({
   onToggleFeature: (key: keyof WorkspaceFeatures, enabled: boolean) => void
   onToggleExtension: (name: string, enabled: boolean) => void
 }) {
+  const activeUiExtensions = uiExtensions.filter(
+    (ext) => !s.disabledExtensions.includes(ext.name),
+  )
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <SettingsCard
@@ -756,6 +763,8 @@ function FeaturesTab({
             </details>
           ) : null}
         </SettingsCard>
+
+        <ExtensionSettingsPanels env={env} extensions={activeUiExtensions} />
 
         <SettingsCard
           title="Environment summary"

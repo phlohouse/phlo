@@ -177,6 +177,8 @@ const sourcesSchema = z.object({
     z.object({
       id: z.string(),
       last_materialization_at: z.string().nullable(),
+      freshness_observed_at: z.string().nullable().optional(),
+      freshness_status: z.string().nullable().optional(),
     }),
   ),
   next_cursor: z.string().nullable(),
