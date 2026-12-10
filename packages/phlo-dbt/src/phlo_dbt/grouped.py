@@ -15,6 +15,7 @@ from phlo.capabilities.specs import RunGroupResult
 from phlo.capabilities.runtime import RuntimeContext
 from phlo_dbt.asset_checks import dbt_asset_outcomes
 from phlo_dbt.runtime_config import resolve_dbt_target_name
+from phlo_dbt.seeds import loaded_seeds, record_seed_loads, unchanged_seeds
 from phlo_dbt.transformer import DbtTransformer
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -37,12 +38,34 @@ def run_dbt_group(
         if asset_keys.get(uid) in selected
         and props.get("resource_type") in {"model", "seed", "snapshot"}
     }
+    target = resolve_dbt_target_name(runtime)
+    unchanged = unchanged_seeds(project_dir, target, nodes)
+    for uid in sorted(unchanged):
+        runtime.logger.info(
+            f"Seed {nodes[uid]['name']} is unchanged since its last load: not reloaded "
+            "(full refresh reloads it)"
+        )
     selectors = [
         name
         for uid, props in nodes.items()
-        for name in (props["name"], *tests.get(asset_keys[uid], ()))
+        for name in (
+            *(() if uid in unchanged else (props["name"],)),
+            *tests.get(asset_keys[uid], ()),
+        )
     ]
-    target = resolve_dbt_target_name(runtime)
+    if not selectors:
+        # Only unchanged seeds without tests: there is nothing for dbt to do.
+        outcomes = dbt_asset_outcomes(
+            run_results={"results": []},
+            manifest=manifest,
+            selected=selected,
+            translator=translator,
+            runtime=runtime,
+            target=target,
+            error=None,
+            unchanged=frozenset(unchanged),
+        )
+        return RunGroupResult(outcomes=outcomes, error=None)
     transformer = DbtTransformer(
         context=runtime,
         logger=runtime.logger,
@@ -69,7 +92,9 @@ def run_dbt_group(
         runtime=runtime,
         target=target,
         error=build.error,
+        unchanged=frozenset(unchanged),
     )
+    record_seed_loads(project_dir, target, nodes, loaded_seeds(transformer.build_run_results))
     return RunGroupResult(
         outcomes=outcomes,
         error=(build.error or "dbt invocation failed") if build.status != "success" else None,

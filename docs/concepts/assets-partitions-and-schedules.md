@@ -18,6 +18,8 @@ dbt dependencies come from the manifest `depends_on.nodes` values. A dbt source 
 
 Partitioned assets use a daily `PartitionSpec` in the provider asset specification. dbt and DLT assets can expose daily partitions.
 
+dbt models and snapshots are daily partitioned. dbt seeds are not: a seed holds static reference data, so it is one table that a partitioned run loads at most once, and daily models depend on it as usual. phlo reloads a seed only when its CSV file, its config or its relation changed since its last successful load for that dbt target, and its tests still run when the load is skipped. A full refresh of the seed always reloads it. The record of past loads lives in `target/.phlo/seed-loads.json` in the dbt project; deleting it makes the next run reload every seed.
+
 `phlo materialize` defaults an omitted partition to the latest complete day of the default daily partitioning (today's partition only exists once the day ends). Pass another completed date with `--partition`, or pass `--no-default-partition` when you explicitly do not want the default.
 
 ## How a run happens

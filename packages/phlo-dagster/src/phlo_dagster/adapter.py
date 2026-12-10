@@ -180,8 +180,17 @@ class DagsterRuntime(RuntimeContext):
 
     @property
     def partition_key(self) -> str | None:
-        """Return the active partition key for partitioned runs."""
-        return self.context.partition_key if self.context.has_partition_key else None
+        """Return the active partition key for partitioned assets.
+
+        An unpartitioned asset in a partitioned run (a dbt seed next to daily
+        models) has no partition of its own, although the run carries one.
+        """
+        if not self.context.has_partition_key:
+            return None
+        assets_def = getattr(self.context, "assets_def", None)
+        if assets_def is not None and getattr(assets_def, "partitions_def", None) is None:
+            return None
+        return self.context.partition_key
 
     @property
     def data_interval(self) -> DataInterval | None:
