@@ -4,13 +4,34 @@ import { z } from 'zod'
 import { incidentSchema } from './incidents'
 import { runSchema } from './pipelines'
 import { getActionAvailability } from './action-availability'
+import { extensionListSchema } from './extensions'
 import {
+  adminSettingsSchema,
+  decodeWorkspaceFeatureState,
+  defaultWorkspaceFeatures,
+} from './settings'
+import {
+  PhloApiError,
   environmentSchema,
   optionalRead,
   overviewSchema,
   phloApi,
   servicesSchema,
 } from './client'
+
+/** Optional admin-scoped shell reads degrade on 403 so non-admin viewers still load the shell. */
+async function optionalPermittedRead<T>(request: Promise<T>) {
+  try {
+    return { state: 'available' as const, data: await request }
+  } catch (error) {
+    if (error instanceof PhloApiError && error.status === 401) throw error
+    return {
+      state: 'unavailable' as const,
+      error:
+        error instanceof Error ? error.message : 'Phlo API is unavailable.',
+    }
+  }
+}
 
 const incidentsPageSchema = z.object({
   env: environmentSchema,
@@ -68,39 +89,53 @@ export const getEnvironments = createServerFn({ method: 'GET' })
 export const getShell = createServerFn({ method: 'GET' })
   .inputValidator(environmentSchema)
   .handler(async ({ data: env }) => {
-    const [overview, serviceList, me, incidents, availability] =
-      await Promise.all([
-        optionalRead(
-          phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
-        ),
-        optionalRead(
-          phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
-        ),
-        phloApi(
-          'api/v1/me',
-          z.object({
-            subject: z.string(),
-            email: z.string().nullable(),
-            principal_type: z.string(),
-            roles: z.array(z.string()),
-            permissions: z.record(z.string(), z.array(z.string())),
-          }),
-        ),
-        optionalRead(
-          phloApi(
-            `api/v1/incidents?env=${env}&limit=100`,
-            incidentsPageSchema,
-            {
-              env,
-            },
-          ),
-        ),
-        optionalRead(getActionAvailability({ data: { env } })),
-      ])
+    const [
+      overview,
+      serviceList,
+      me,
+      incidents,
+      availability,
+      extensions,
+      adminSettings,
+    ] = await Promise.all([
+      optionalRead(
+        phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
+      ),
+      optionalRead(
+        phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
+      ),
+      phloApi(
+        'api/v1/me',
+        z.object({
+          subject: z.string(),
+          email: z.string().nullable(),
+          principal_type: z.string(),
+          roles: z.array(z.string()),
+          permissions: z.record(z.string(), z.array(z.string())),
+        }),
+      ),
+      optionalRead(
+        phloApi(`api/v1/incidents?env=${env}&limit=100`, incidentsPageSchema, {
+          env,
+        }),
+      ),
+      optionalRead(getActionAvailability({ data: { env } })),
+      optionalPermittedRead(phloApi('/api/v1/extensions', extensionListSchema)),
+      optionalPermittedRead(
+        phloApi('api/v1/admin/settings', adminSettingsSchema),
+      ),
+    ])
+    const featureState =
+      adminSettings.state === 'available'
+        ? decodeWorkspaceFeatureState(adminSettings.data.values)
+        : { features: defaultWorkspaceFeatures, disabledExtensions: [] }
     return {
       env,
       availability:
         availability.state === 'available' ? availability.data : null,
+      extensions: extensions.state === 'available' ? extensions.data.items : [],
+      workspaceFeatures: featureState.features,
+      disabledExtensions: featureState.disabledExtensions,
       overview: overview.state === 'available' ? overview.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,

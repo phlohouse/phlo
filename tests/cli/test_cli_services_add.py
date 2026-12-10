@@ -380,3 +380,26 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
     assert "WHITELIST_DOMAINS" not in result.output
     enabled = yaml.safe_load((tmp_path / "phlo.yaml").read_text())["services"]["enabled"]
     assert "oauth2-proxy" in enabled
+
+
+def test_adding_the_catalog_points_containers_at_it(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """phlo-api and Dagster reach the catalogue in-network, not via the host's localhost."""
+    from phlo.cli.commands.services import add as add_module
+    from phlo.cli.main import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PHLO_CATALOG_URL", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: lake\n")
+    init = CliRunner().invoke(cli, ["services", "init", "--no-dev", "--force"])
+    assert init.exit_code == 0, init.output
+
+    result = CliRunner().invoke(add_module.add_cmd, ["catalog", "--no-start"])
+
+    assert result.exit_code == 0, result.output
+    compose = yaml.safe_load((tmp_path / ".phlo" / "docker-compose.yml").read_text())
+    for name in ("dagster", "dagster-daemon", "phlo-api"):
+        environment = compose["services"][name]["environment"]
+        assert environment["PHLO_CATALOG_URL"] == "http://catalog:8085", name

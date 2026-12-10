@@ -80,6 +80,7 @@ class SlingIngester(BaseIngester):
 
         emitter = IngestionEventEmitter(
             IngestionEventContext(
+                producer="phlo-sling",
                 asset_key=config.asset_key,
                 table_name=config.full_table_name,
                 group_name=config.group_name,

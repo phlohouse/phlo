@@ -89,6 +89,10 @@ class Settings(BaseConfig):
         validation_alias=AliasChoices("PHLO_PROJECT"),
         description="Optional project identifier attached to observability resources. OpenTelemetry projects the process PHLO_PROJECT override before resolved project/service-name fallback, preserving explicit blank.",
     )
+    phlo_catalog_url: str | None = Field(
+        default=None,
+        description="Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy",
+    )
     phlo_default_capabilities: dict[str, str] = Field(
         default_factory=dict,
         validation_alias=AliasChoices("PHLO_DEFAULT_CAPABILITIES"),

@@ -12,7 +12,7 @@ import type { ApiRun, getPipelineList } from '@/lib/data/api/pipelines'
 import { getRunLogPage } from '@/lib/data/api/pipelines'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, formatJobLabel } from '@/lib/utils'
 
 type Data = Awaited<ReturnType<typeof getPipelineList>>
 type Job = Data['jobs'][number]
@@ -74,7 +74,9 @@ export function CompactPipelines({
                       latest ? runColor(latest.status) : 'bg-skip-line',
                     )}
                   />
-                  <span className="truncate font-mono">{job.id}</span>
+                  <span className="truncate font-mono" title={job.id}>
+                    {formatJobLabel(job.id)}
+                  </span>
                 </button>
                 <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
                   {job.source ?? 'Source not declared'} ·{' '}
@@ -314,7 +316,7 @@ function RunSummary({
         </Button>
       </div>
       <h2 className="mx-5 my-3 break-words font-mono text-base font-medium">
-        {job.id}
+        <span title={job.id}>{formatJobLabel(job.id)}</span>
       </h2>
       <dl className="mx-5 mb-5 grid grid-cols-[80px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
         <dt className="text-muted-foreground">Duration</dt>

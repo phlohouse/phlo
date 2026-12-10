@@ -607,6 +607,17 @@ class DltIngester(BaseIngester):
                     }
                 )
 
+    @staticmethod
+    def _serialize_check_results(check_results: Sequence[CheckResult]) -> list[dict[str, Any]]:
+        return [
+            {
+                "check_name": check.check_name,
+                "passed": bool(check.passed),
+                "severity": check.severity,
+            }
+            for check in check_results
+        ]
+
     def _emit_ingestion_lineage(
         self,
         *,
@@ -689,6 +700,7 @@ class DltIngester(BaseIngester):
 
         # Emission Setup
         event_context = IngestionEventContext(
+            producer="phlo-dlt",
             asset_key=self.table_config.ingestion_asset_key,
             table_name=self.table_config.full_table_name,
             group_name=group_name,
@@ -948,16 +960,22 @@ class DltIngester(BaseIngester):
             )
 
             if attempt is not None:
+                end_metrics: dict[str, Any] = {
+                    **merge_metrics,
+                    "dlt_elapsed_seconds": dlt_elapsed,
+                    "total_elapsed_seconds": total_elapsed,
+                    "target_branch_name": target_branch_name,
+                    **(
+                        {"quality_checks": self._serialize_check_results(check_results)}
+                        if check_results
+                        else {}
+                    ),
+                }
                 emit_lifecycle_safely(
                     emitter,
                     "emit_end",
                     status="success",
-                    metrics={
-                        **merge_metrics,
-                        "dlt_elapsed_seconds": dlt_elapsed,
-                        "total_elapsed_seconds": total_elapsed,
-                        "target_branch_name": target_branch_name,
-                    },
+                    metrics=end_metrics,
                 )
             if run_id != "unknown":
                 emit_observation(

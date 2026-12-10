@@ -72,7 +72,15 @@ def v1_extensions(request: Request) -> ExtensionManifestList:
 @router.get(
     "/extensions/{name}/assets/{asset_path:path}",
     response_class=FileResponse,
-    responses={200: {"content": {"application/octet-stream": {}}}},
+    responses={
+        200: {
+            "content": {
+                "application/octet-stream": {},
+                "text/javascript": {"schema": {"type": "string"}},
+                "text/plain": {"schema": {"type": "string"}},
+            }
+        }
+    },
 )
 def v1_extension_asset(
     request: Request, name: str, asset_path: str, background_tasks: BackgroundTasks

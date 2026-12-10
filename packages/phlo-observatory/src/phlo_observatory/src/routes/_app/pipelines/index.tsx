@@ -26,7 +26,7 @@ import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
-import { cn } from '@/lib/utils'
+import { cn, formatJobLabel } from '@/lib/utils'
 import { Dot } from '@/components/phlo/status'
 import {
   observedRunState,
@@ -535,9 +535,10 @@ function JobRow({
         to="/pipelines/$jobName"
         params={{ jobName: job.id }}
         search={(previous) => ({ ...previous, env, run: undefined })}
+        title={job.id}
         className="truncate font-mono text-[12.5px] text-foreground"
       >
-        {job.id}
+        {formatJobLabel(job.id)}
       </Link>
       <span className="truncate text-muted-foreground">
         {job.domain ?? 'Unknown domain'}

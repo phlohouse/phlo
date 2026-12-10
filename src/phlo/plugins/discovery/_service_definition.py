@@ -272,6 +272,9 @@ class ServiceDefinition:
     build: dict[str, Any] | None = None
     compose: dict[str, Any] = field(default_factory=dict)
     env_vars: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Settings this service does not apply, each with what to use instead.
+    # Setting one is an error, so it never looks like it changed something.
+    unsupported_env: dict[str, str] = field(default_factory=dict)
     files: list[dict[str, str]] = field(default_factory=list)
     gitignore: list[str] = field(default_factory=list)
     hooks: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
@@ -488,6 +491,7 @@ class ServiceDefinition:
             tls=data.get("tls", {}),
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
+            unsupported_env=data.get("unsupported_env") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
             hooks=data.get("hooks", {}),
@@ -530,6 +534,7 @@ class ServiceDefinition:
             tls=data.get("tls", {}),
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
+            unsupported_env=data.get("unsupported_env") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
             hooks=data.get("hooks", {}),

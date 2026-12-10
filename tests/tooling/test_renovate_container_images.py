@@ -159,6 +159,7 @@ def test_phlo_owned_images_are_explicitly_disabled_and_never_automerged() -> Non
     phlo_owned_names = [
         "ghcr.io/phlohouse/phlo-*",
         "!ghcr.io/phlohouse/phlo-observe/**",
+        "!ghcr.io/phlohouse/phlo-catalog",
     ]
     disabled = [
         rule
@@ -196,7 +197,10 @@ def test_phlo_owned_images_are_explicitly_disabled_and_never_automerged() -> Non
     # v0.2.x pin lands the manager must match it. Everything else under
     # phlohouse/phlo-* must stay invisible to the custom manager.
     observer_files = [
-        path for path in internal_files if "phlo-observe/" in path.read_text(encoding="utf-8")
+        path
+        for path in internal_files
+        if "phlo-observe/" in path.read_text(encoding="utf-8")
+        or "ghcr.io/phlohouse/phlo-catalog:" in path.read_text(encoding="utf-8")
     ]
     phlo_owned_files = [path for path in internal_files if path not in observer_files]
     assert len(phlo_owned_files) == 8

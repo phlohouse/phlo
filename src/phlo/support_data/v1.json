@@ -16,6 +16,7 @@
       {"name": "phlo-alerting", "version": "0.18.0"},
       {"name": "phlo-alloy", "version": "0.16.2"},
       {"name": "phlo-api", "version": "0.19.0"},
+      {"name": "phlo-catalog-plugin", "version": "0.1.0"},
       {"name": "phlo-clickhouse", "version": "0.16.2"},
       {"name": "phlo-clickstack", "version": "0.16.2"},
       {"name": "phlo-core-plugins", "version": "0.16.2"},
@@ -178,6 +179,7 @@
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
+        "package:phlo-catalog-plugin",
         "package:phlo-openmetadata",
         "package:phlo-polaris",
         "package:phlo-prometheus",
@@ -206,6 +208,7 @@
         "service:openmetadata-admin-setup",
         "service:openmetadata-mysql",
         "service:openmetadata-elasticsearch",
+        "service:catalog",
         "service:phlo-observer",
         "service:phlo-observer-db-setup"
       ],
@@ -656,6 +659,17 @@
       "evidence": [
         "packages/phlo-observe-plugin/pyproject.toml",
         "packages/phlo-observe-plugin/tests"
+      ]
+    },
+    {
+      "name": "phlo-catalog-plugin",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Optional Phlo data catalogue plugin and Observatory UI extension.",
+      "evidence": [
+        "packages/phlo-catalog-plugin/pyproject.toml",
+        "packages/phlo-catalog-plugin/tests"
       ]
     },
     {
@@ -1390,6 +1404,18 @@
       "evidence": [
         "packages/phlo-clickstack/src/phlo_clickstack/service.yaml",
         "packages/phlo-clickstack/tests/test_live_clickstack.py"
+      ]
+    },
+    {
+      "name": "catalog",
+      "package": "phlo-catalog-plugin",
+      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Optional Phlo data catalogue service.",
+      "evidence": [
+        "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
       ]
     },
     {

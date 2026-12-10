@@ -73,47 +73,13 @@ env_vars:
   TRINO_PORT:
     default: 10005
     description: Trino HTTP host port
-  # Authentication
-  TRINO_AUTH_TYPE:
-    default: ""
-    description: "Authentication type: PASSWORD, OAUTH2, JWT, CERTIFICATE, KERBEROS, or empty for none"
-  TRINO_LDAP_URL:
-    default: ""
-    description: "LDAP server URL for PASSWORD auth (e.g., ldaps://ldap.example.com:636)"
-  TRINO_LDAP_USER_BIND_PATTERN:
-    default: ""
-    description: "LDAP user bind pattern (e.g., ${USER}@example.com)"
-  TRINO_OAUTH2_ISSUER:
-    default: ""
-    description: "OAuth2/OIDC issuer URL"
-  TRINO_OAUTH2_CLIENT_ID:
-    default: ""
-    description: "OAuth2 client ID"
-  TRINO_OAUTH2_CLIENT_SECRET:
-    default: ""
-    description: "OAuth2 client secret"
-    secret: true
-    generate: false
-  # TLS/HTTPS
-  TRINO_HTTPS_ENABLED:
-    default: "false"
-    description: "Enable HTTPS for Trino coordinator"
-  TRINO_HTTPS_KEYSTORE_PATH:
-    default: ""
-    description: "Path to Java keystore for HTTPS"
+  # Unlocks the keystore of a preview Trino you provision (phlo trino preview).
   TRINO_HTTPS_KEYSTORE_PASSWORD:
     default: ""
     description: "Keystore password"
     secret: true
     rotate:
       refuse: it unlocks a keystore you supply; re-key the keystore, then set the new password with phlo secrets set
-  # Access Control
-  TRINO_ACCESS_CONTROL_TYPE:
-    default: ""
-    description: "Access control type: file, read-only, allow-all, or empty for default"
-  TRINO_ACCESS_CONTROL_CONFIG_FILE:
-    default: ""
-    description: "Path to access control rules JSON file"
   # Query result caching (requires Trino Enterprise or equivalent setup)
   TRINO_QUERY_CACHE_ENABLED:
     default: "false"
@@ -124,6 +90,28 @@ env_vars:
   TRINO_QUERY_CACHE_TTL:
     default: "1h"
     description: Time-to-live for cached query results
+
+# Settings earlier releases listed that phlo never applied to Trino. Setting
+# one stops phlo services init and start, so it cannot look like it secured Trino.
+# TRINO_OAUTH2_CLIENT_SECRET is left out: earlier releases generated a value for
+# it in every project, and without the settings above it never did anything.
+unsupported_env:
+  TRINO_AUTH_TYPE: &auth >-
+    phlo does not configure Trino authentication, so any client that reaches
+    Trino's port can name any user. Keep the port on loopback (the default)
+    and use access_policies in phlo.yaml with except_users for pipelines.
+  TRINO_LDAP_URL: *auth
+  TRINO_LDAP_USER_BIND_PATTERN: *auth
+  TRINO_OAUTH2_ISSUER: *auth
+  TRINO_OAUTH2_CLIENT_ID: *auth
+  TRINO_HTTPS_ENABLED: &https >-
+    serve Trino over HTTPS with `phlo services init --tls` (tls: {enabled: true}
+    in phlo.yaml), which also gives Phlo's own clients the certificate.
+  TRINO_HTTPS_KEYSTORE_PATH: *https
+  TRINO_ACCESS_CONTROL_TYPE: &access >-
+    declare access_policies in phlo.yaml; phlo renders Trino's file-based
+    access control (trino/access-control.properties) from them.
+  TRINO_ACCESS_CONTROL_CONFIG_FILE: *access
 
 files:
   - source: entrypoint.sh

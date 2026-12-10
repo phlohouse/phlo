@@ -8,6 +8,7 @@ remaining handlers run. Core hook providers register lazily on first emit.
 from __future__ import annotations
 
 import inspect
+import threading
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -57,6 +58,10 @@ class HookBus:
         """Initialize hook bus storage and lazy-discovery state."""
         self._hooks: list[RegisteredHook] = []
         self._discovered = False
+        # Guards only the final registration, never discovery itself: discovery
+        # takes the plugin registry's lock and logs, and logging routes through
+        # this bus, so holding a lock across it can deadlock another thread.
+        self._registration_lock = threading.Lock()
 
     def emit(self, event: HookEvent) -> None:
         """Emit an event to all matching hooks."""
@@ -121,21 +126,32 @@ class HookBus:
         self._discovered = False
 
     def _ensure_discovered(self) -> None:
-        """Discover plugins and register hook providers on first use."""
+        """Discover plugins and register hook providers on first use.
+
+        Two threads may both discover on first use; only the first registers, so
+        no hook is registered twice.
+        """
         if self._discovered:
             return
         from phlo.hooks.telemetry import CoreTelemetryHookProvider
         from phlo.plugins.discovery.registry import get_global_registry
         from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 
-        self.register_provider(CoreTelemetryHookProvider(), plugin_name="core")
-        self.register_provider(CoreRunEvidenceHookProvider(), plugin_name="core")
+        providers: list[tuple[HookProvider, str | None]] = [
+            (CoreTelemetryHookProvider(), "core"),
+            (CoreRunEvidenceHookProvider(), "core"),
+        ]
         discover_plugins(auto_register=True)
         registry = get_global_registry()
-        for plugin in registry.iter_plugins():
-            if isinstance(plugin, HookProvider):
-                self.register_provider(plugin)
-        self._discovered = True
+        providers += [
+            (plugin, None) for plugin in registry.iter_plugins() if isinstance(plugin, HookProvider)
+        ]
+        with self._registration_lock:
+            if self._discovered:
+                return
+            for provider, plugin_name in providers:
+                self.register_provider(provider, plugin_name=plugin_name)
+            self._discovered = True
 
     @staticmethod
     def _invoke_handler(

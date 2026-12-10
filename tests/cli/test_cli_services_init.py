@@ -2315,3 +2315,62 @@ def test_services_init_force_keeps_the_projects_enabled_and_disabled_services(
     assert result.exit_code == 0, result.output
     compose = yaml.safe_load((tmp_path / ".phlo" / "docker-compose.yml").read_text())
     assert set(compose["services"]) == {"rustfs"}
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    (
+        ("TRINO_AUTH_TYPE", "PASSWORD"),
+        ("TRINO_HTTPS_ENABLED", "true"),
+        ("TRINO_ACCESS_CONTROL_TYPE", "file"),
+    ),
+)
+def test_trino_settings_phlo_never_applied_stop_init(tmp_path, monkeypatch, setting, value):
+    # They used to be accepted and ignored, so Trino looked secured when it was not.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo", "env": {setting: value}}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code != 0
+    assert f"{setting} is set but trino does not apply it" in result.output
+
+
+def test_retired_trino_setting_in_the_shell_stops_init(tmp_path, monkeypatch):
+    # `phlo services start` reads the shell too, so init must not let it pass.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TRINO_AUTH_TYPE", "PASSWORD")
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo"}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code != 0
+    assert "TRINO_AUTH_TYPE is set but trino does not apply it" in result.output
+
+
+def test_off_values_of_retired_trino_settings_are_allowed(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(
+        yaml.safe_dump(
+            {"name": "demo", "env": {"TRINO_HTTPS_ENABLED": "false", "TRINO_AUTH_TYPE": ""}}
+        )
+    )
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output
+
+
+def test_a_project_from_an_earlier_release_keeps_starting(tmp_path, monkeypatch):
+    # Earlier releases generated TRINO_OAUTH2_CLIENT_SECRET in every project; on
+    # its own it never did anything, so an upgraded project must not be refused.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    secrets = tmp_path / ".phlo" / "secrets"
+    secrets.mkdir(parents=True)
+    (secrets / ".env").write_text("TRINO_OAUTH2_CLIENT_SECRET=generated-long-ago-0123456789\n")
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo"}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--force"])
+    assert "TRINO_OAUTH2_CLIENT_SECRET" not in result.output
+    assert result.exit_code == 0, result.output
