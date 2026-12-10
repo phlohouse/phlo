@@ -58,6 +58,23 @@ def test_function_without_partition_date_is_an_error(tmp_path) -> None:
     ]
 
 
+def test_interval_sources_must_accept_data_interval(tmp_path) -> None:
+    decorator = (
+        "@phlo.ingest.dlt(table_name='orders', unique_key='id', group='shop', "
+        "validation_schema=Orders, merge_strategy='merge', interval_column='updated_at', "
+        "freshness_hours=(1, 24))\n"
+    )
+    good = _write(tmp_path, decorator + "def orders(data_interval):\n    return []")
+    assert check_workflow_file(good).valid
+
+    bad = _write(tmp_path, decorator + "def orders(partition_date: str):\n    return []")
+    messages = [finding.message for finding in check_workflow_file(bad).errors]
+    assert messages == [
+        "orders must accept a data_interval argument: DLT calls it with the time "
+        "window being loaded."
+    ]
+
+
 def test_snake_case_names_and_cron_are_checked(tmp_path) -> None:
     path = _write(
         tmp_path,

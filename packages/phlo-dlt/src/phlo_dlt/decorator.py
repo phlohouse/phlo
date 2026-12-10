@@ -565,6 +565,7 @@ def phlo_ingestion(
         pii=pii_policy,
         namespace=namespace,
         asset_key=asset_key,
+        interval_column=interval_column,
     )
     normalized_consumers = normalize_consumers(consumers)
 

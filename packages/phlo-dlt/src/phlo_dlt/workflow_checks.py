@@ -31,12 +31,14 @@ def check_dlt_workflow(workflow: IngestionWorkflow) -> list[WorkflowFinding]:
                 findings.append(
                     WorkflowFinding("error", f"{label} {value!r} must be snake_case", key)
                 )
-        if not _accepts_partition_date(func):
+        argument = "data_interval" if config.interval_column else "partition_date"
+        if not _accepts(func, argument):
+            loaded = "time window" if config.interval_column else "partition"
             findings.append(
                 WorkflowFinding(
                     "error",
-                    f"{name} must accept a partition_date argument: DLT calls "
-                    "it with the partition being loaded.",
+                    f"{name} must accept a {argument} argument: DLT calls "
+                    f"it with the {loaded} being loaded.",
                     key,
                 )
             )
@@ -58,9 +60,9 @@ def _dlt_functions(module: Any) -> list[tuple[str, Callable[..., Any], Any]]:
     ]
 
 
-def _accepts_partition_date(func: Callable[..., Any]) -> bool:
+def _accepts(func: Callable[..., Any], argument: str) -> bool:
     try:
-        inspect.signature(func).bind(partition_date="2026-01-01")
+        inspect.signature(func).bind(**{argument: None})
     except (TypeError, ValueError):
         return False
     return True

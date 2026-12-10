@@ -31,12 +31,22 @@ from phlo.plugins.base.ingestion_provider import (
 _module_counter = itertools.count()
 
 # Allowed values for the five standard cron fields, in order.
-_CRON_FIELDS = (
-    ("minute", 0, 59),
-    ("hour", 0, 23),
-    ("day of month", 1, 31),
-    ("month", 1, 12),
-    ("day of week", 0, 7),
+_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"),
+        start=1,
+    )
+}
+_WEEKDAYS = {
+    name: number for number, name in enumerate(("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"))
+}
+_CRON_FIELDS: tuple[tuple[str, int, int, dict[str, int]], ...] = (
+    ("minute", 0, 59, {}),
+    ("hour", 0, 23, {}),
+    ("day of month", 1, 31, {}),
+    ("month", 1, 12, _MONTHS),
+    ("day of week", 0, 7, _WEEKDAYS),
 )
 
 
@@ -153,8 +163,8 @@ def cron_problems(expression: str) -> list[str]:
         ]
     return [
         f"Cron {label} field {value!r} is not valid."
-        for value, (label, low, high) in zip(parts, _CRON_FIELDS, strict=True)
-        if not _cron_field_valid(value, low, high)
+        for value, (label, low, high, names) in zip(parts, _CRON_FIELDS, strict=True)
+        if not _cron_field_valid(value, low, high, names)
     ]
 
 
@@ -280,20 +290,30 @@ def _project_import_root(path: Path) -> Path:
     return Path.cwd().resolve()
 
 
-def _cron_field_valid(value: str, low: int, high: int) -> bool:
-    """Check one cron field: ``*``, ``?``, numbers, ranges, steps and lists."""
+def _cron_field_valid(value: str, low: int, high: int, names: dict[str, int]) -> bool:
+    """Check one cron field: ``*``, ``?``, numbers, names, ranges, steps and lists."""
     if "," in value:
-        return all(_cron_field_valid(item, low, high) for item in value.split(","))
+        return all(_cron_field_valid(item, low, high, names) for item in value.split(","))
     base, _, step = value.partition("/")
     if step and not (step.isdigit() and int(step) > 0):
         return False
     if base in {"*", "?"}:
         return True
     start, _, end = base.partition("-")
-    numbers = [start, end] if end else [start]
-    if not all(number.isdigit() and low <= int(number) <= high for number in numbers):
-        return False
-    return not end or int(start) <= int(end)
+    numbers: list[int] = []
+    for item in [start, end] if end else [start]:
+        number = _cron_number(item, names)
+        if number is None or not low <= number <= high:
+            return False
+        numbers.append(number)
+    return numbers == sorted(numbers)
+
+
+def _cron_number(value: str, names: dict[str, int]) -> int | None:
+    """A cron field value as a number: digits or a three-letter month/day name."""
+    if value.isdigit():
+        return int(value)
+    return names.get(value.upper())
 
 
 def _failed(path: Path, message: str) -> WorkflowCheck:
