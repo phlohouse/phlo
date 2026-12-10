@@ -685,6 +685,7 @@ class DltIngester(BaseIngester):
 
         # Emission Setup
         event_context = IngestionEventContext(
+            producer="phlo-dlt",
             asset_key=self.table_config.ingestion_asset_key,
             table_name=self.table_config.full_table_name,
             group_name=group_name,
