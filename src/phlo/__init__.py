@@ -135,6 +135,7 @@ _CONFIG_EXPORTS = {"settings"}
 _REFERENCE_EXPORTS = {"LogicalRelation", "quote_identifier", "ref", "source"}
 _SUBMODULE_EXPORTS = {"helpers", "ingest", "metrics", "quality", "transform"}
 _HELPER_EXPORTS = {"read_dataframe", "synthetic_key"}
+_RUN_EXPORTS = {"log"}
 
 __all__ = tuple(
     sorted(
@@ -143,6 +144,7 @@ __all__ = tuple(
             "export",
             *_SUBMODULE_EXPORTS,
             *_HELPER_EXPORTS,
+            *_RUN_EXPORTS,
             *_CONTRACT_EXPORTS,
             *_QUALITY_EXPORTS,
             *_QUALITY_RULE_EXPORTS,
@@ -176,6 +178,11 @@ def __getattr__(name: str) -> Any:
 
         globals().update({"read_dataframe": read_dataframe, "synthetic_key": synthetic_key})
         return globals()[name]
+    if name in _RUN_EXPORTS:
+        from phlo.runs.capture import log
+
+        globals()["log"] = log
+        return log
     if name in _CONTRACT_EXPORTS:
         from phlo.contracts import SLA, Consumer
 
