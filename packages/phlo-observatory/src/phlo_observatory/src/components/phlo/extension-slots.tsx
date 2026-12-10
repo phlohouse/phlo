@@ -82,6 +82,11 @@ function loadExtensionModule(
     }
   })()
   moduleCache.set(key, promise)
+  // Forget a failed load so the next mount retries it.
+  void promise.then((loaded) => {
+    if (loaded === null && moduleCache.get(key) === promise)
+      moduleCache.delete(key)
+  })
   return promise
 }
 
