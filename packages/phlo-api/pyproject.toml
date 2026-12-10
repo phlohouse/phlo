@@ -58,6 +58,7 @@ duckdb = ["phlo-duckdb>=0.1.0,<0.2"]
 ducklake = ["phlo-ducklake>=0.1.0,<0.2"]
 # Ingestion provider whose source kind the Sources page offers.
 files = ["phlo-files>=0.1.0,<0.2"]
+fivetran = ["phlo-fivetran>=0.1.0,<0.2"]
 # Monitoring sources, each installed when the project runs that service.
 grafana = ["phlo-grafana>=0.18.0,<0.19"]
 iceberg = ["phlo-iceberg>=0.18.0,<0.19"]

@@ -1,5 +1,5 @@
 {
-  "component_count": 112,
+  "component_count": 113,
   "components": [
     {
       "applicable_gates": [
@@ -326,6 +326,15 @@
       "readiness": "not gated",
       "target_profile": "optional",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-fivetran",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [],

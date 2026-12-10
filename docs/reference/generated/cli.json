@@ -1,5 +1,5 @@
 {
-  "command_count": 248,
+  "command_count": 253,
   "commands": [
     {
       "capabilities": {
@@ -4452,6 +4452,180 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo fivetran",
+      "description": "Fivetran connections: list them, show their tables and status, sync one.",
+      "kind": "group",
+      "package": "phlo-fivetran",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo fivetran connections",
+      "description": "List the connections the API key can see.",
+      "kind": "command",
+      "package": "phlo-fivetran",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Only connections of this group (destination).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "group_id",
+          "nargs": 1,
+          "options": [
+            "--group"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "as_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo fivetran status",
+      "description": "Show a connection's setup, sync state and last sync times.",
+      "kind": "command",
+      "package": "phlo-fivetran",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "connection_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo fivetran sync",
+      "description": "Start a sync, wait for it to finish, and report how it went.",
+      "kind": "command",
+      "package": "phlo-fivetran",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "connection_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Restart a sync that is already running.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "force",
+          "nargs": 1,
+          "options": [
+            "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": 10800,
+          "envvar": null,
+          "help": "Seconds to wait for the sync to finish.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout_seconds",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo fivetran tables",
+      "description": "Print the destination tables a connection lands, as schema.table.",
+      "kind": "command",
+      "package": "phlo-fivetran",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "connection_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Print a dbt sources block that links these tables to the asset fivetran_<name>.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "source_name",
+          "nargs": 1,
+          "options": [
+            "--dbt-source"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
         }
       ]
     },

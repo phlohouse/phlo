@@ -4,6 +4,7 @@
     "connect-your-first-api",
     "ingest-data",
     "load-files",
+    "sync-fivetran-connections",
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",
