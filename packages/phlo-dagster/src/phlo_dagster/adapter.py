@@ -44,6 +44,7 @@ Example:
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from graphlib import TopologicalSorter
@@ -76,6 +77,7 @@ from phlo.capabilities.specs import (
 )
 from phlo.exceptions import non_retryable_cause
 from phlo.logging import get_logger, setup_logging
+from phlo.runs.capture import capture_user_output, user_error_location
 from phlo.wap_approval import requires_approval
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
@@ -835,16 +837,25 @@ def _execute_asset(
     # with ambient correlation bound on the worker thread.
     with phlo_observe.dagster_run_scope(context, asset_key=spec.key):
         try:
-            with phlo_observe.dagster_step(context):
-                # None means nothing to report, not a failed step on list(None).
-                raw_results = (
-                    run_results
-                    if run_results is not None
-                    else _run_without_futile_retries(spec, runtime)
-                    if spec.run
-                    else None
-                )
-                results = list(raw_results) if raw_results is not None else []
+            with phlo_observe.dagster_step(context) as step_event:
+                # The project's own log lines and prints join the step, and a
+                # failure records where in the project's code it was raised.
+                with capture_user_output():
+                    try:
+                        # None means nothing to report, not a failed step on list(None).
+                        raw_results = (
+                            run_results
+                            if run_results is not None
+                            else _run_without_futile_retries(spec, runtime)
+                            if spec.run
+                            else None
+                        )
+                        results = list(raw_results) if raw_results is not None else []
+                    except Exception as exc:
+                        # Annotating the step must never replace the error itself.
+                        with suppress(Exception):
+                            step_event.set(**user_error_location(exc))
+                        raise
                 _report_asset_results(context, spec, runtime, results)
         except dg.Failure as exc:
             deferred_failure = exc

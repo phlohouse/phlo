@@ -44,10 +44,16 @@ http://localhost:10006
 
 Open **Runs** and select the failed run. Read the failed step log and note the asset, partition, and error before changing anything.
 
-Read the corresponding service log:
+Read the run as a tree, ending with the cause of the failure:
 
 ```bash
-phlo logs --service dagster --tail 100
+phlo logs --run last-failed
+```
+
+Read the raw output of a service when the run points at one:
+
+```bash
+phlo logs --all dagster --tail 100
 ```
 
 Check the infrastructure:
