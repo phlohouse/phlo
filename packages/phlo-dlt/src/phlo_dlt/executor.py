@@ -64,6 +64,7 @@ from typing import Any, Callable, Dict, Sequence
 
 import pandas as pd
 
+import phlo.telemetry as phlo_observe
 from phlo.exceptions import PhloConfigError
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
@@ -257,6 +258,10 @@ def _resource_identity(
         "tenant": project_id,
         "attributes": attributes or {},
     }
+
+
+# The stages of one ingestion, in order; a failed run reports which never ran.
+_STAGE_PLAN = ("extract", "validate", "write")
 
 
 def _ingestion_attempt(raw_attempt: Any) -> int | None:
@@ -733,47 +738,48 @@ class DltIngester(BaseIngester):
         try:
             pii_policy = self.table_config.pii
             pii_key = resolve_pii_key() if pii_policy else None
-            dlt_source = self._create_source(partition_key, routing)
-            source_identity = normalize_source_identity(
-                dlt_source, parameters.get("source_identity")
-            )
-
-            if dlt_source is None:
-                return self._no_data_result(
-                    emitter, attempt, event_context, source_identity, project_error
+            with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)):
+                dlt_source = self._create_source(partition_key, routing)
+                source_identity = normalize_source_identity(
+                    dlt_source, parameters.get("source_identity")
                 )
 
-            dlt_source = apply_pii_policy(
-                dlt_source,
-                policy=pii_policy,
-                key=pii_key,
-                name=self.table_config.table_name,
-            )
-            mode = self.table_config.on_schema_change
-            dlt_source = apply_schema_change_policy(
-                dlt_source,
-                mode=mode,
-                table_store=self.table_store,
-                table_name=self.table_config.full_table_name,
-                ref=branch_name,
-                resource_name=self.table_config.table_name,
-            )
-            try:
-                staged = extract_to_parquet(
-                    dlt_source=dlt_source,
-                    pipeline_name=pipeline_name,
-                    log=self.logger,
-                    allow_empty=self.interval_column is not None,
+                if dlt_source is None:
+                    return self._no_data_result(
+                        emitter, attempt, event_context, source_identity, project_error
+                    )
+
+                dlt_source = apply_pii_policy(
+                    dlt_source,
+                    policy=pii_policy,
+                    key=pii_key,
+                    name=self.table_config.table_name,
                 )
-            except Exception as staging_exc:
-                violation = contract_violation(staging_exc) if mode else None
-                if violation is None or mode is None:
-                    raise
-                raise schema_change_error(
-                    violation, table_name=self.table_config.full_table_name, mode=mode
-                ) from staging_exc
-            parquet_paths = staged.parquet_paths
-            dlt_elapsed = staged.elapsed_seconds
+                mode = self.table_config.on_schema_change
+                dlt_source = apply_schema_change_policy(
+                    dlt_source,
+                    mode=mode,
+                    table_store=self.table_store,
+                    table_name=self.table_config.full_table_name,
+                    ref=branch_name,
+                    resource_name=self.table_config.table_name,
+                )
+                try:
+                    staged = extract_to_parquet(
+                        dlt_source=dlt_source,
+                        pipeline_name=pipeline_name,
+                        log=self.logger,
+                        allow_empty=self.interval_column is not None,
+                    )
+                except Exception as staging_exc:
+                    violation = contract_violation(staging_exc) if mode else None
+                    if violation is None or mode is None:
+                        raise
+                    raise schema_change_error(
+                        violation, table_name=self.table_config.full_table_name, mode=mode
+                    ) from staging_exc
+                parquet_paths = staged.parquet_paths
+                dlt_elapsed = staged.elapsed_seconds
 
             if not parquet_paths:
                 return self._no_data_result(
@@ -867,7 +873,8 @@ class DltIngester(BaseIngester):
                 },
             ]
 
-            check_results = self._validate_staged_contract(parquet_paths, partition_key)
+            with phlo_observe.stage("validate"):
+                check_results = self._validate_staged_contract(parquet_paths, partition_key)
             dropped_source_columns = self._source_column_coverage(parquet_paths)
 
             output_resource: dict[str, Any] = {
@@ -895,15 +902,18 @@ class DltIngester(BaseIngester):
             }
             evidence_resources.append(output_resource)
 
-            merge_metrics = merge_to_table_store(
-                log=self.logger,
-                table_store=self.table_store,
-                table_config=self.table_config,
-                parquet_paths=parquet_paths,
-                branch_name=branch_name,
-                merge_strategy=self.merge_strategy,
-                merge_config=self.merge_config,
-            )
+            with phlo_observe.stage(
+                "write", detail=f"{self.merge_strategy} into {self.table_config.full_table_name}"
+            ):
+                merge_metrics = merge_to_table_store(
+                    log=self.logger,
+                    table_store=self.table_store,
+                    table_config=self.table_config,
+                    parquet_paths=parquet_paths,
+                    branch_name=branch_name,
+                    merge_strategy=self.merge_strategy,
+                    merge_config=self.merge_config,
+                )
 
             after_state = table_state(
                 self.table_store, self.table_config.full_table_name, branch_name
