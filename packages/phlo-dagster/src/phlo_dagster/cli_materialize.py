@@ -331,6 +331,40 @@ def materialize(
     )
 
 
+def _run_streaming(
+    cmd: list[str], session: str, output_json: bool, logger: Any
+) -> tuple[int, list[RunTree], list[str], list[str]]:
+    """Run the materialize command while the live view follows its runs.
+
+    Returns its exit code, the run trees, its last lines of output and the
+    per-partition result lines it printed.
+    """
+    process = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    recent_output: deque[str] = deque(maxlen=20)
+    partition_lines: list[str] = []
+    live = LiveRunView(session, quiet=output_json)
+    live.start()
+    if process.stdout:
+        for line in process.stdout:
+            message = line.rstrip()
+            if message.startswith(PARTITION_RESULT_PREFIX):
+                partition_lines.append(message)
+            elif message:
+                recent_output.append(message)
+                logger.debug(
+                    "dagster_materialize_process_output",
+                    source="dagster",
+                    line=message,
+                )
+    returncode = process.wait()
+    return returncode, live.finish(), list(recent_output), partition_lines
+
+
 def _report_partitions(
     outcomes: list[dict[str, str]],
     trees: list[RunTree],
@@ -564,36 +598,14 @@ def _materialize_container(
         if not output_json:
             click.echo(f"Materializing {effective_selection}...\n")
 
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
+        returncode, trees, recent_output, partition_lines = _run_streaming(
+            cmd, session, output_json, logger
         )
-        recent_output: deque[str] = deque(maxlen=20)
-        partition_lines: list[str] = []
-        live = LiveRunView(session, quiet=output_json)
-        live.start()
-        if process.stdout:
-            for line in process.stdout:
-                message = line.rstrip()
-                if message.startswith(PARTITION_RESULT_PREFIX):
-                    partition_lines.append(message)
-                    continue
-                if message:
-                    recent_output.append(message)
-                    logger.debug(
-                        "dagster_materialize_process_output",
-                        source="dagster",
-                        line=message,
-                    )
-        returncode = process.wait()
-        trees = live.finish()
         if partitions:
             _report_partitions(
                 partition_outcomes(partition_lines, partitions),
                 trees,
-                list(recent_output),
+                recent_output,
                 effective_selection,
                 returncode,
                 output_json,
@@ -641,7 +653,7 @@ def _materialize_container(
                 returncode=returncode,
             )
             raise _materialization_failure(
-                trees, list(recent_output), effective_selection, returncode, output_json
+                trees, recent_output, effective_selection, returncode, output_json
             )
     except FileNotFoundError:
         logger.error(
