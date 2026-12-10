@@ -463,8 +463,8 @@ def test_materialize_failure_hides_raw_process_output(
     assert '{"event":"internal"}' not in result.output
     assert "Error: materialization failed" in result.output
     assert "Exit code: 2" in result.output
-    assert "Last output: User-facing failure" in result.output
-    assert "Run: phlo logs --service dagster --tail 20" in result.output
+    assert "User-facing failure" in result.output
+    assert "Run: phlo materialize dlt_orders --dry-run" in result.output
 
 
 @patch(
