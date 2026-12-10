@@ -19,6 +19,9 @@ from phlo_fivetran.client import (
 def test_sends_basic_auth_and_the_version_2_accept_header(fake_fivetran, fast_client):
     client = fast_client()
     connection = client.get_connection("sf_conn")
+    [headers] = fake_fivetran.headers
+    assert headers["Accept"] == "application/json;version=2"
+    assert headers["Authorization"] == "Basic ZmFrZS1rZXk6ZmFrZS1zZWNyZXQ="
     assert connection.service == "salesforce"
     assert connection.setup_state == "connected"
     assert connection.last_sync_succeeded

@@ -132,6 +132,7 @@ class FakeFivetran:
             "grp_lake": {"id": "grp_lake", "service": "managed_data_lake", "region": "GCP_US"}
         }
         self.requests: list[tuple[str, str, Any]] = []
+        self.headers: list[dict[str, str]] = []
         self.sync_polls = 2
         self.next_outcome = "success"
         self.rate_limit_next = 0
@@ -167,6 +168,7 @@ class FakeFivetran:
             if method == "POST" and path.startswith("/_fake/"):
                 return self._control(path.split("/")[2:], body or {})
             self.requests.append((method, path, body))
+            self.headers.append(dict(headers.items()))
             expected = "Basic " + base64.b64encode(f"{API_KEY}:{API_SECRET}".encode()).decode()
             if headers.get("Authorization") != expected:
                 return 401, {}, {"code": "AuthFailed", "message": "Invalid API key or secret"}
