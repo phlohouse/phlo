@@ -20,6 +20,7 @@ Example:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -66,6 +67,10 @@ def dbt_asset_outcomes(
         resolved = _resolve_dbt_test(manifest, test_id, props, translator)
         if resolved is not None:
             tests_by_asset.setdefault(resolved.asset_key, []).append(test_id)
+    unit_tests_by_asset = {
+        key: [unique_id for unique_id, _ in tests]
+        for key, tests in _unit_tests_by_asset(manifest, translator).items()
+    }
     checks = extract_dbt_asset_checks(
         payload, manifest, translator=translator, partition_key=runtime.partition_key
     )
@@ -87,7 +92,23 @@ def dbt_asset_outcomes(
         node = by_id.get(uid, {})
         if uid in unchanged and not node:
             node = {"status": "success", "dbt_status": UNCHANGED_SEED_STATUS}
-        if node.get("status") in {"skip", "skipped"}:
+        failed_unit_tests = [
+            by_id[test_id]
+            for test_id in unit_tests_by_asset.get(key, [])
+            if by_id.get(test_id, {}).get("status") in {"fail", "error", "runtime error"}
+        ]
+        if failed_unit_tests:
+            # dbt skips a model whose unit test failed; report it as failed.
+            node = {
+                **node,
+                "status": "error",
+                "message": "; ".join(
+                    f"dbt unit test {result['unique_id'].rsplit('.', 1)[-1]} failed: "
+                    f"{_ANSI.sub('', str(result.get('message') or result.get('status'))).strip()}"
+                    for result in failed_unit_tests
+                ),
+            }
+        elif node.get("status") in {"skip", "skipped"}:
             continue
         test_ids = tests_by_asset.get(key, [])
         owned = [
@@ -405,7 +426,52 @@ def dbt_asset_check_index(
             )
         )
 
+    for asset_key, unit_tests in _unit_tests_by_asset(manifest, translator).items():
+        # dbt build leaves a model's unit tests out under --indirect-selection
+        # empty, so select them by name; they run before their model and a
+        # failure skips it, as a failing data test would.
+        names.setdefault(asset_key, []).extend(
+            f"unit_test:{props['name']}" for _, props in unit_tests
+        )
     return specs, {key: tuple(values) for key, values in names.items()}
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _unit_tests_by_asset(
+    manifest: Mapping[str, Any], translator: DbtSpecTranslator
+) -> dict[str, list[tuple[str, Mapping[str, Any]]]]:
+    """Map each model's asset key to its dbt unit tests (``unit_tests:`` in YAML)."""
+    unit_tests = manifest.get("unit_tests") or {}
+    nodes = _manifest_nodes(manifest)
+    owned: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
+    if not isinstance(unit_tests, Mapping):
+        return owned
+    for unique_id, props in unit_tests.items():
+        if not isinstance(props, Mapping) or not isinstance(props.get("name"), str):
+            continue
+        depends_on = props.get("depends_on")
+        parents = depends_on.get("nodes") if isinstance(depends_on, Mapping) else None
+        model = next(
+            (
+                nodes[parent]
+                for parent in parents or ()
+                if isinstance(nodes.get(parent), Mapping)
+                and nodes[parent].get("resource_type") == "model"
+                and nodes[parent].get("name") == props.get("model")
+            ),
+            None,
+        )
+        if model is None:
+            continue
+        try:
+            asset_key = translator.get_asset_key(model)
+        except Exception:
+            # Discovery omits nodes whose asset keys cannot be translated.
+            continue
+        owned.setdefault(asset_key, []).append((str(unique_id), props))
+    return owned
 
 
 def dbt_asset_check_names(
@@ -432,6 +498,10 @@ def dbt_asset_check_names(
             and name
         ):
             test_names.append(name)
+    test_names.extend(
+        f"unit_test:{props['name']}"
+        for _, props in _unit_tests_by_asset(manifest, translator).get(asset_key, [])
+    )
     return test_names
 
 

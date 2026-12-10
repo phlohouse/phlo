@@ -810,3 +810,25 @@ def test_upgrade_policies_are_validated(value) -> None:
 
     with pytest.raises(ValueError, match="svc: upgrade"):
         ServiceUpgradePolicy.parse("svc", value)
+
+
+def test_upgrade_adds_new_services_to_older_host_overrides(tmp_path, monkeypatch):
+    # Host identity overrides are generated on Linux hosts only.
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    # Host overrides from a release without dagster-code, rewritten since the
+    # baseline was recorded (as `phlo services add` does), plus a personal value.
+    root = _init(tmp_path, monkeypatch)
+    host = root / ".phlo/overrides/compose.host.yaml"
+    data = yaml.safe_load(host.read_text())
+    expected = data["services"]["dagster-code"]
+    del data["services"]["dagster-code"]
+    data["services"]["dagster"]["environment"]["PERSONAL"] = "kept"
+    host.write_text(yaml.safe_dump(data))
+    plan = _review(root)
+    change = next(c for c in plan.files if c.path == ".phlo/overrides/compose.host.yaml")
+    assert change.state != "conflict"
+    result = _apply(root, plan)
+    assert result.exit_code == 0, result.output
+    services = yaml.safe_load(host.read_text())["services"]
+    assert services["dagster-code"] == expected
+    assert services["dagster"]["environment"]["PERSONAL"] == "kept"

@@ -15,7 +15,7 @@ Manifest shape::
       user: "10000:10001"            # the image's user; compose.user wins when set; defaults to root
       variables:
         DATABASE_URL: postgresql://phlo:${POSTGRES_PASSWORD:?...}@postgres:5432/phlo
-      conditional_variables:         # delivered only when the trigger variable is non-empty
+      conditional_variables:         # delivered only when the trigger is set (not empty or off/false/0/no)
         MY_FEATURE_URL:
           MY_FEATURE_SECRET: ${MY_FEATURE_SECRET:-}
 

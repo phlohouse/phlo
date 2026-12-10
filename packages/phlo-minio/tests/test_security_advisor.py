@@ -39,9 +39,23 @@ def test_defaults_leave_audit_and_encryption_off() -> None:
 
 
 def test_turned_on_options_are_ok() -> None:
-    checks = _states({"MINIO_AUDIT_ENABLED": "on", "MINIO_AUTO_ENCRYPTION": "ON"})
+    checks = _states(
+        {
+            "MINIO_AUDIT_ENABLED": "on",
+            "MINIO_AUTO_ENCRYPTION": "ON",
+            "MINIO_KMS_SECRET_KEY": "phlo-minio-key:a2V5",
+        }
+    )
 
     assert {c.state for c in checks.values()} == {AdvisorState.OK}
+
+
+def test_encryption_without_a_key_is_not_ok() -> None:
+    checks = _states({"MINIO_AUTO_ENCRYPTION": "on"})
+
+    check = checks["minio.server_side_encryption"]
+    assert check.state is AdvisorState.WARN
+    assert "MINIO_KMS_SECRET_KEY" in check.message
 
 
 def test_not_applicable_without_minio() -> None:

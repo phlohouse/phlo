@@ -1,5 +1,5 @@
 {
-  "package_count": 44,
+  "package_count": 45,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -224,6 +224,15 @@
       "name": "phlo-files",
       "scope": "optional",
       "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land",
+      "name": "phlo-fivetran",
+      "scope": "outside_v1",
+      "status": "preview",
       "version": "0.1.0"
     },
     {

@@ -398,6 +398,16 @@
       "verified": true,
       "core": false
     },
+    "fivetran": {
+      "type": "ingestion_providers",
+      "package": "phlo-fivetran",
+      "description": "Fivetran connections as ingestion assets: start or record syncs, wait for them, and record the tables they land",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-fivetran",
+      "tags": ["ingestion", "fivetran", "elt", "connectors", "saas"],
+      "verified": true,
+      "core": false
+    },
     "files": {
       "type": "ingestion_providers",
       "package": "phlo-files",
