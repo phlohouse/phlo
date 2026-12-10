@@ -49,3 +49,6 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs-site/out
+          # Replace gh-pages with a single commit on each deploy. Keeping every
+          # build made the repository 2.5 GB (main alone is under 50 MB).
+          force_orphan: true
