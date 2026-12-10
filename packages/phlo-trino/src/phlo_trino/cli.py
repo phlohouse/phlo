@@ -71,6 +71,14 @@ def _require_container_backend() -> None:
     _require_selected_container_backend()
 
 
+# A Trino container started before the wrapper existed (an earlier release,
+# not yet regenerated) has no sign-in: run its plain CLI.
+_SQL_WRAPPER = (
+    'if [ -f /etc/trino/phlo-sql.sh ]; then exec sh /etc/trino/phlo-sql.sh "$@"; '
+    'else exec trino "$@"; fi'
+)
+
+
 def _trino_exec_base(*, tty: bool) -> list[str]:
     """Build the docker compose exec command for the Trino container."""
     phlo_dir = ensure_compose_project()
@@ -81,7 +89,7 @@ def _trino_exec_base(*, tty: bool) -> list[str]:
         cmd.append("-T")
     # The wrapper reaches this coordinator over HTTPS with TLS on, and as the
     # admin identity with query sign-in on.
-    cmd.extend(["trino", "sh", "/etc/trino/phlo-sql.sh"])
+    cmd.extend(["trino", "sh", "-c", _SQL_WRAPPER, "phlo-sql"])
     return cmd
 
 

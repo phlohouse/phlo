@@ -10,7 +10,16 @@ upgrade:
   # call the upgrade done if any count changed.
   row_check:
     # phlo-sql.sh picks HTTPS and the admin identity when TLS or sign-in is on.
-    command: [sh, /etc/trino/phlo-sql.sh, --output-format, CSV_UNQUOTED, --execute]
+    # A stack from an earlier release has no wrapper (and no sign-in) until it is
+    # regenerated, and the upgrade counts its rows first: use the plain CLI there.
+    command:
+      - sh
+      - -c
+      - 'if [ -f /etc/trino/phlo-sql.sh ]; then exec sh /etc/trino/phlo-sql.sh "$@"; else exec trino "$@"; fi'
+      - phlo-sql
+      - --output-format
+      - CSV_UNQUOTED
+      - --execute
     tables: >-
       SELECT table_schema || '.' || table_name FROM iceberg.information_schema.tables
       WHERE table_schema <> 'information_schema' ORDER BY 1
