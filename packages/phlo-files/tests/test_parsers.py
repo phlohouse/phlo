@@ -225,7 +225,7 @@ def test_helpers_decode_and_make_values_json_safe():
     assert decode_text("Привет, как дела? Это тест.".encode("cp1251")) == (
         "Привет, как дела? Это тест."
     )
-    polish = "Zażółć gęślą jaźń, to jest polski tekst."
+    polish = "Zażółć gęślą jaźń, to jest zdanie po polsku."
     assert decode_text(polish.encode("cp1250")) == polish
     assert decode_text("これは日本語のテキストです。".encode("shift_jis")) == (
         "これは日本語のテキストです。"
