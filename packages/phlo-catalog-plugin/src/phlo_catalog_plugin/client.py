@@ -2,21 +2,22 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 import httpx
 
+from phlo_catalog_plugin.settings import get_catalog_settings
+
 
 def catalog_base_url() -> str | None:
     """Return configured phlo-catalog base URL, or None when disabled."""
-    raw = os.environ.get("PHLO_CATALOG_URL", "").strip()
+    raw = (get_catalog_settings().phlo_catalog_url or "").strip()
     return raw.rstrip("/") if raw else None
 
 
 def catalog_ingest_token() -> str | None:
     """Return configured bearer token for catalog.ingest, if any."""
-    raw = os.environ.get("PHLO_CATALOG_INGEST_TOKEN", "").strip()
+    raw = (get_catalog_settings().phlo_catalog_ingest_token or "").strip()
     return raw or None
 
 

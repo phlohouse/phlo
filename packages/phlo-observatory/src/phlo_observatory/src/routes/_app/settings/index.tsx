@@ -874,12 +874,16 @@ function ReadinessAlertBanner({
   return (
     <div className="flex flex-col gap-2">
       {issues.map(({ name, check }, index) => (
-        <PanelUnavailable
-          key={`${name}:${index}`}
-          title={name.replaceAll('_', ' ')}
-          status={check.state}
-          message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-        />
+        <div key={`${name}:${index}`} className="flex flex-col gap-1">
+          <h3 className="m-0 text-sm font-medium">
+            {name.replaceAll('_', ' ')}
+          </h3>
+          <PanelUnavailable
+            title={name.replaceAll('_', ' ')}
+            status={check.state}
+            message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
+          />
+        </div>
       ))}
     </div>
   )

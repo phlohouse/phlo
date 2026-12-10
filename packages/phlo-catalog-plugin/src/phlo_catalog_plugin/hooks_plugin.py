@@ -6,7 +6,6 @@ the catalogue service is unreachable, pipeline execution continues unaffected.
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from phlo.hooks.events import (
@@ -21,10 +20,12 @@ from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
+from phlo_catalog_plugin.settings import get_catalog_settings
 
 
 def _default_project_name() -> str:
-    env_name = (os.environ.get("PHLO_PROJECT_NAME") or os.environ.get("PHLO_PROJECT") or "").strip()
+    cfg_settings = get_catalog_settings()
+    env_name = (cfg_settings.phlo_project_name or cfg_settings.phlo_project or "").strip()
     if env_name:
         return env_name
     try:

@@ -1,6 +1,6 @@
 {
-  "field_count": 370,
-  "model_count": 56,
+  "field_count": 375,
+  "model_count": 57,
   "models": [
     {
       "class": "BaseConfig",
@@ -2097,12 +2097,77 @@
           ],
           "name": "phlo_api_rate_limit_retry",
           "required": false
+        },
+        {
+          "alias": "phlo_catalog_url",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Base URL of the phlo-catalog service proxied under /api/v1/catalog/*",
+          "environment_names": [
+            "PHLO_CATALOG_URL"
+          ],
+          "name": "phlo_catalog_url",
+          "required": false
         }
       ],
       "inherited_fields": {},
       "module": "phlo_api.settings",
       "package": "phlo-api",
       "source": "packages/phlo-api/src/phlo_api/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "CatalogSettings",
+      "fields": [
+        {
+          "alias": "phlo_catalog_ingest_token",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional bearer token with catalog.ingest permission for hardened mode",
+          "environment_names": [
+            "PHLO_CATALOG_INGEST_TOKEN"
+          ],
+          "name": "phlo_catalog_ingest_token",
+          "required": false
+        },
+        {
+          "alias": "phlo_catalog_url",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Base URL of the phlo-catalog service (e.g. http://catalog:8085)",
+          "environment_names": [
+            "PHLO_CATALOG_URL"
+          ],
+          "name": "phlo_catalog_url",
+          "required": false
+        },
+        {
+          "alias": "phlo_project",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Fallback Phlo project identifier used when phlo_project_name is unset",
+          "environment_names": [
+            "PHLO_PROJECT"
+          ],
+          "name": "phlo_project",
+          "required": false
+        },
+        {
+          "alias": "phlo_project_name",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Explicit Phlo project name used when minting phlo:<project>:... URNs",
+          "environment_names": [
+            "PHLO_PROJECT_NAME"
+          ],
+          "name": "phlo_project_name",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_catalog_plugin.settings",
+      "package": "phlo-catalog-plugin",
+      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/settings.py",
       "status": "introspected"
     },
     {

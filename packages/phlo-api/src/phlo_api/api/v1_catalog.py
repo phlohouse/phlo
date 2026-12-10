@@ -7,13 +7,14 @@ same JWKS and RBAC authority.
 
 from __future__ import annotations
 
-import os
 from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from phlo_api.settings import get_settings
 
 router = APIRouter(tags=["v1 catalog"])
 
@@ -193,7 +194,7 @@ CatalogTermTreeNode.model_rebuild()
 
 
 def _catalog_base_url() -> str | None:
-    raw = os.environ.get("PHLO_CATALOG_URL", "").strip()
+    raw = (get_settings().phlo_catalog_url or "").strip()
     return raw.rstrip("/") if raw else None
 
 

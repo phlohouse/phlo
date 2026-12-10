@@ -35,6 +35,10 @@ DEFAULT_CORS_ORIGINS = (
 class ApiSettings(BaseConfig):
     """CORS, audit journal and mutation rate-limit settings for phlo-api."""
 
+    phlo_catalog_url: str | None = Field(
+        default=None,
+        description="Base URL of the phlo-catalog service proxied under /api/v1/catalog/*",
+    )
     phlo_api_operation_controls_db_url: str | None = Field(
         default=None,
         description="PostgreSQL DSN for shared API idempotency, exclusion and rate limits",

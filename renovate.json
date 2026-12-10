@@ -45,7 +45,8 @@
       "matchManagers": ["custom.regex"],
       "matchPackageNames": [
         "ghcr.io/phlohouse/phlo-*",
-        "!ghcr.io/phlohouse/phlo-observe/**"
+        "!ghcr.io/phlohouse/phlo-observe/**",
+        "!ghcr.io/phlohouse/phlo-catalog"
       ],
       "enabled": false
     },
