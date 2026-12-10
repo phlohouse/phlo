@@ -196,6 +196,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-nessie",
                 "phlo-dlt",
                 "phlo-files",
+                "phlo-fivetran",
                 "phlo-sling",
                 "phlo-duckdb",
                 "phlo-ducklake",
