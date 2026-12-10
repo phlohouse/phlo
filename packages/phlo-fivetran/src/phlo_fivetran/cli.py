@@ -16,14 +16,14 @@ import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import user_error
+from phlo.exceptions import PhloConfigError
 
 from phlo_fivetran.authorization import get_adapter
+from phlo_fivetran.client import FivetranError
 from phlo_fivetran.decorator import DEFAULT_API_KEY, DEFAULT_API_SECRET, NAME_PATTERN
 
 
 def _client() -> Any:
-    from phlo.exceptions import PhloConfigError
-
     from phlo_fivetran.client import FivetranClient
     from phlo_fivetran.secrets import SecretLookup
 
@@ -36,6 +36,11 @@ def _client() -> Any:
     except PhloConfigError as exc:
         summary = str(exc).splitlines()[0].split(": ", 1)[-1]
         raise user_error(summary, details=list(exc.suggestions or [])) from exc
+
+
+# What a Fivetran call can raise: API and sync errors, a sync that never finished,
+# and configuration errors such as an unset secret.
+_FAILURES = (FivetranError, PhloConfigError, TimeoutError)
 
 
 def _fail(action: str, exc: Exception) -> click.ClickException:
@@ -55,7 +60,7 @@ def connections_command(group_id: str | None, as_json: bool) -> None:
     client = _client()
     try:
         items = client.list_connections(group_id)
-    except Exception as exc:  # noqa: BLE001 - reported as a CLI failure
+    except _FAILURES as exc:
         raise _fail("list Fivetran connections", exc) from exc
     rows = [
         {
@@ -97,7 +102,7 @@ def tables_command(connection_id: str, source_name: str | None) -> None:
     client = _client()
     try:
         tables = client.enabled_tables(connection_id)
-    except Exception as exc:  # noqa: BLE001 - reported as a CLI failure
+    except _FAILURES as exc:
         raise _fail(f"read the tables of {connection_id}", exc) from exc
     if source_name is None:
         for table in tables:
@@ -130,7 +135,7 @@ def status_command(connection_id: str) -> None:
     client = _client()
     try:
         connection = client.get_connection(connection_id)
-    except Exception as exc:  # noqa: BLE001 - reported as a CLI failure
+    except _FAILURES as exc:
         raise _fail(f"read Fivetran connection {connection_id}", exc) from exc
     click.echo(f"Connection:  {connection.id} ({connection.service})")
     click.echo(f"Setup:       {connection.setup_state}")
@@ -164,7 +169,7 @@ def sync_command(connection_id: str, force: bool, timeout_seconds: int) -> None:
     client = _client()
     try:
         evidence = client.sync(connection_id, timeout_seconds=timeout_seconds, force=force)
-    except Exception as exc:  # noqa: BLE001 - reported as a CLI failure
+    except _FAILURES as exc:
         raise _fail(f"sync {connection_id}", exc) from exc
     joined = " (joined a sync already running)" if evidence.joined_running_sync else ""
     click.echo(

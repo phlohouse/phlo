@@ -294,10 +294,10 @@ class FakeFivetran:
                 self.end_headers()
                 self.wfile.write(data)
 
-            def do_GET(self) -> None:  # noqa: N802 - http.server API
+            def do_GET(self) -> None:
                 self._respond("GET")
 
-            def do_POST(self) -> None:  # noqa: N802 - http.server API
+            def do_POST(self) -> None:
                 self._respond("POST")
 
             def log_message(self, *args: Any) -> None:

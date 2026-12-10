@@ -21,6 +21,7 @@ from phlo.capabilities import (
     WorkflowWizardField,
 )
 from phlo.capabilities.specs import WorkflowAuthoringSpec
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_fivetran.decorator import (
@@ -137,7 +138,7 @@ def _tables(text: str) -> list[str]:
 
 def discover_tables(project_root: Path, connection_id: str) -> tuple[list[str], str | None]:
     """Return the connection's enabled tables, or none and why they could not be read."""
-    from phlo_fivetran.client import FivetranClient
+    from phlo_fivetran.client import FivetranClient, FivetranError
     from phlo_fivetran.secrets import SecretLookup
 
     lookup = SecretLookup(project_root)
@@ -147,7 +148,7 @@ def discover_tables(project_root: Path, connection_id: str) -> tuple[list[str], 
             lookup.resolve(DEFAULT_API_SECRET, what="Fivetran api_secret"),
         )
         return client.enabled_tables(connection_id), None
-    except Exception as exc:  # noqa: BLE001 - discovery is a convenience; the run checks again
+    except (FivetranError, PhloConfigError) as exc:
         logger.info("fivetran_table_discovery_skipped", reason=str(exc))
         return [], str(exc).splitlines()[0].split(": ", 1)[-1]
 
@@ -163,7 +164,7 @@ def _missing_secrets(project_root: Path) -> list[str]:
         try:
             if name and lookup.get(name) is None:
                 missing.append(name)
-        except Exception:  # noqa: BLE001 - an unreadable store counts as unset
+        except PhloConfigError:
             missing.append(str(name))
     return missing
 
