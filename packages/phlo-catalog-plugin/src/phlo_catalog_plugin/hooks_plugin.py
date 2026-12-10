@@ -252,7 +252,7 @@ def translate_hook_event(
     event: HookEvent,
     *,
     project: str | None = None,
-    columns: list[dict[str, Any]] | None = None,
+    columns: list[dict[str, Any]] | dict[str, list[dict[str, Any]]] | None = None,
     store: str | None = None,
     quality_ledger: _QualityLedger | None = None,
 ) -> list[dict[str, Any]]:
