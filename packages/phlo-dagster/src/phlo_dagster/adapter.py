@@ -791,7 +791,9 @@ def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any
     """Run the asset; an error a retry cannot fix fails it without its retries."""
     assert spec.run is not None
     try:
-        return spec.run.fn(runtime)
+        # A run function may be a generator that fails while it is consumed.
+        results = spec.run.fn(runtime)
+        return list(results) if results is not None else None
     except dg.Failure:
         raise
     except Exception as error:

@@ -599,8 +599,10 @@ def _attempts_until_failure(error: Exception) -> tuple[int, dg.ExecuteInProcessR
     attempts = []
 
     def run(runtime):
+        # Like dlt ingestion: a generator that fails while it is consumed.
         attempts.append(runtime.run_id)
         raise error
+        yield
 
     spec = AssetSpec(
         key="rejected",
