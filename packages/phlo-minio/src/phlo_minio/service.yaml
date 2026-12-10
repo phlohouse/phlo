@@ -161,7 +161,19 @@ env_vars:
   # Encryption
   MINIO_AUTO_ENCRYPTION:
     default: "off"
-    description: "Enable automatic server-side encryption (on/off)"
+    description: "Encrypt every object at rest with MINIO_KMS_SECRET_KEY (on/off)"
+  MINIO_KMS_SECRET_KEY:
+    description: >-
+      Static key MinIO encrypts objects with when MINIO_AUTO_ENCRYPTION is on
+      (name:base64 of 32 bytes). Keep it with your backups: objects written
+      with it cannot be read without it.
+    secret: true
+    generate:
+      format: "phlo-minio-key:{base64:32}"
+    rotate:
+      refuse: >-
+        objects MinIO encrypted with this key cannot be read with a new one;
+        keep it, and use an external KMS if you need key rotation
   # Audit Logging
   MINIO_AUDIT_ENABLED:
     default: "off"
@@ -181,6 +193,10 @@ secret_env:
   conditional_variables:
     MINIO_OIDC_CONFIG_URL:
       MINIO_IDENTITY_OPENID_CLIENT_SECRET: ${MINIO_OIDC_CLIENT_SECRET:-}
+    # MinIO encrypts its own configuration as soon as it has a key, so the key
+    # is only delivered when auto-encryption is on.
+    MINIO_AUTO_ENCRYPTION:
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-}
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
 # The API (9000) and console (9001) both serve HTTPS from the certificates directory.

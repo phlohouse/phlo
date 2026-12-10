@@ -30,12 +30,13 @@ def _states(env, ports=None):
 
 
 def test_default_trino_has_no_authentication_and_plain_http() -> None:
-    checks = _states({"TRINO_AUTH_TYPE": "", "TRINO_HTTPS_ENABLED": "false"})
+    checks = _states({})
 
     assert checks["trino.authentication"].state is AdvisorState.INFO
-    assert "TRINO_AUTH_TYPE" in (checks["trino.authentication"].fix or "")
+    # The fix names what phlo supports, not a setting it never applied.
+    assert "TRINO_AUTH_TYPE" not in (checks["trino.authentication"].fix or "")
     assert checks["trino.https"].state is AdvisorState.INFO
-    assert "TRINO_HTTPS_ENABLED" in (checks["trino.https"].fix or "")
+    assert "--tls" in (checks["trino.https"].fix or "")
 
 
 def test_missing_authentication_warns_when_ports_are_exposed() -> None:
@@ -44,12 +45,15 @@ def test_missing_authentication_warns_when_ports_are_exposed() -> None:
     assert checks["trino.authentication"].state is AdvisorState.WARN
 
 
-def test_configured_authentication_and_https_are_ok() -> None:
+def test_dead_trino_settings_no_longer_count_as_hardening() -> None:
     checks = _states({"TRINO_AUTH_TYPE": "OAUTH2", "TRINO_HTTPS_ENABLED": "true"})
-    checks.pop("trino.query_guardrails")
-    checks.pop("trino.query_audit_log")
 
-    assert {c.state for c in checks.values()} == {AdvisorState.OK}
+    assert checks["trino.authentication"].state is AdvisorState.INFO
+    assert checks["trino.https"].state is AdvisorState.INFO
+
+
+def test_internal_tls_is_https() -> None:
+    assert _states({"PHLO_TLS_ENABLED": "true"})["trino.https"].state is AdvisorState.OK
 
 
 def test_not_applicable_without_trino() -> None:

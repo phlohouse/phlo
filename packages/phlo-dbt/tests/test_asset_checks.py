@@ -137,3 +137,61 @@ def test_check_index_keeps_selector_duplicates_and_spec_order() -> None:
             manifest, asset_key=key, translator=translator
         )
     assert specs == dbt_asset_check_specs(manifest, translator=translator)
+
+
+def _unit_test_manifest() -> dict:
+    return {
+        "nodes": {
+            "model.p.a": {"name": "a", "resource_type": "model"},
+            "model.p.b": {"name": "b", "resource_type": "model"},
+        },
+        "unit_tests": {
+            "unit_test.p.a.a_doubles": {
+                "name": "a_doubles",
+                "model": "a",
+                "depends_on": {"nodes": ["model.p.a"]},
+            },
+            "unit_test.p.b.orphan": {"name": "orphan", "model": "missing"},
+        },
+    }
+
+
+def test_unit_tests_are_selected_with_their_model() -> None:
+    _, names = dbt_asset_check_index(_unit_test_manifest(), translator=DbtSpecTranslator())
+    assert names == {"a": ("unit_test:a_doubles",)}
+    assert dbt_asset_check_names(
+        _unit_test_manifest(), asset_key="a", translator=DbtSpecTranslator()
+    ) == ["unit_test:a_doubles"]
+
+
+def test_a_failing_unit_test_fails_its_model() -> None:
+    from types import SimpleNamespace
+
+    from phlo_dbt.asset_checks import dbt_asset_outcomes
+
+    run_results = {
+        "results": [
+            {
+                "unique_id": "unit_test.p.a.a_doubles",
+                "status": "fail",
+                "message": "\x1b[32mactual\x1b[0m differs from expected\n",
+            },
+            {"unique_id": "model.p.a", "status": "skipped"},
+            {"unique_id": "model.p.b", "status": "success"},
+        ]
+    }
+    outcomes = dbt_asset_outcomes(
+        run_results,
+        _unit_test_manifest(),
+        selected=frozenset({"a", "b"}),
+        translator=DbtSpecTranslator(),
+        runtime=SimpleNamespace(partition_key=None, run_id="r"),
+        target="dev",
+        error="dbt invocation failed",
+    )
+    (failed,) = outcomes["a"]
+    assert failed.status == "failure"
+    assert failed.metadata["dbt_metadata"]["error"] == (
+        "dbt unit test a_doubles failed: actual differs from expected"
+    )
+    assert outcomes["b"][-1].status == "success"

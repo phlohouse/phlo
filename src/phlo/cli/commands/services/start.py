@@ -73,7 +73,7 @@ from phlo.config.project_secrets import (
     update_project_secrets,
 )
 from phlo.logging import get_logger
-from phlo.plugins.compose.env import missing_generated_secrets
+from phlo.plugins.compose.env import missing_generated_secrets, unsupported_env_settings
 from phlo.plugins.discovery._service_definition import ServicePortRangeError
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -733,6 +733,11 @@ def _preflight_required_env_vars(
     missing = missing_required_env_vars(
         phlo_dir=phlo_dir, project_root=project_root, services=services
     )
+    unsupported = unsupported_env_settings(
+        services, _load_environment(phlo_dir, _load_project_config(project_root))
+    )
+    if unsupported:
+        raise click.ClickException(" ".join(unsupported))
     if not missing:
         return
 
@@ -750,6 +755,26 @@ def _preflight_required_env_vars(
     raise click.ClickException(
         f"required environment values are missing for selected services: {rendered}. {details}"
     )
+
+
+def _repair_host_overrides(phlo_dir: Path, backend_name: str | None) -> None:
+    """Give services a newer release added the host identity before they start.
+
+    A project upgraded from an older release keeps the host overrides that
+    release wrote, so a new service such as dagster-code would run without the
+    host user and fail to read the 0600 secrets file.
+    """
+    from phlo.infrastructure.container_backend import project_container_host_identity
+    from phlo.plugins.compose.artifacts import HOST_OVERRIDES, repair_host_overrides
+
+    added = repair_host_overrides(
+        phlo_dir, project_container_host_identity(cli_backend=backend_name)
+    )
+    if added:
+        click.echo(
+            f"Added the host user to {', '.join(added)} in "
+            f"{_project_relative(phlo_dir, phlo_dir / HOST_OVERRIDES)}"
+        )
 
 
 def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
@@ -960,6 +985,8 @@ def start_cmd(
             compose_file=str(compose_file),
         )
         raise missing_compose_file_error(compose_file.relative_to(Path.cwd()))
+
+    _repair_host_overrides(phlo_dir, backend_name)
 
     profile = validate_requested_profiles(profile)
 

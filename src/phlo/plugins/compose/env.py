@@ -7,6 +7,7 @@ true/false) before rendering.
 """
 
 import base64
+import re
 import secrets
 from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
@@ -42,8 +43,32 @@ def normalize_env_overrides(env_overrides: dict[str, Any]) -> dict[str, str]:
     return normalized
 
 
-def generate_local_secret(var_name: str | None = None) -> str:
-    """Generate local secret material for newly rendered `.env.local` files."""
+_SECRET_FORMAT_TOKEN = re.compile(r"\{(base64|hex):(\d+)\}")
+
+
+def _formatted_secret(template: str) -> str:
+    """Fill ``{base64:N}`` and ``{hex:N}`` with N fresh random bytes."""
+
+    def fill(match: re.Match[str]) -> str:
+        data = secrets.token_bytes(int(match.group(2)))
+        return base64.b64encode(data).decode("ascii") if match.group(1) == "base64" else data.hex()
+
+    if not _SECRET_FORMAT_TOKEN.search(template):
+        raise ValueError(f"Secret format {template!r} has no {{base64:N}} or {{hex:N}} part")
+    return _SECRET_FORMAT_TOKEN.sub(fill, template)
+
+
+def generate_local_secret(
+    var_name: str | None = None, var_config: Mapping[str, Any] | None = None
+) -> str:
+    """Generate local secret material for newly rendered `.env.local` files.
+
+    A service declares a value its image needs in a set shape with
+    ``generate: {format: "name:{base64:32}"}`` on the variable.
+    """
+    generate = (var_config or {}).get("generate")
+    if isinstance(generate, Mapping) and generate.get("format"):
+        return _formatted_secret(str(generate["format"]))
     if var_name and var_name.upper() == "OAUTH2_PROXY_COOKIE_SECRET":
         # oauth2-proxy requires a 16, 24 or 32 byte AES key.
         return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
@@ -192,7 +217,7 @@ def _render_env_variable(
     elif is_secret and var_name not in overrides and var_config.get("generate", True) is not False:
         # `generate: false` marks a credential issued elsewhere (an identity
         # provider, a Git host): a random value could never work, so it stays empty.
-        value = generate_local_secret(var_name)
+        value = generate_local_secret(var_name, var_config)
     lines = []
     if description := var_config.get("description", ""):
         lines.append(f"# {description}")
@@ -260,5 +285,25 @@ def missing_generated_secrets(
                 continue
             if existing_values.get(var_name):
                 continue
-            generated[var_name] = generate_local_secret(var_name)
+            generated[var_name] = generate_local_secret(var_name, var_config)
     return generated
+
+
+_OFF_VALUES = frozenset({"", "off", "false", "0", "no"})
+
+
+def unsupported_env_settings(
+    services: list[ServiceDefinition], env: Mapping[str, object]
+) -> list[str]:
+    """Explain each setting in ``env`` that a selected service declares it does not apply.
+
+    A value that is empty or an off switch (``off``, ``false``, ``0``, ``no``)
+    asks for nothing and is allowed.
+    """
+    problems: list[str] = []
+    for service in services:
+        for name, instead in sorted((service.unsupported_env or {}).items()):
+            value = str(env.get(name) or "").strip().strip("'\"")
+            if value.lower() not in _OFF_VALUES:
+                problems.append(f"{name} is set but {service.name} does not apply it: {instead}")
+    return problems

@@ -65,7 +65,7 @@ from typing import Any, Callable, Dict, Sequence
 import pandas as pd
 
 import phlo.telemetry as phlo_observe
-from phlo.exceptions import PhloConfigError
+from phlo.exceptions import NonRetryableError, PhloConfigError
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
 from phlo.operations.parquet_validation import ValidationMode
@@ -163,7 +163,7 @@ class DomainQualityEvaluation:
         return self.violation is None
 
 
-class DomainQualityValidationError(RuntimeError):
+class DomainQualityValidationError(NonRetryableError, RuntimeError):
     """Carry failed staged domain checks that prevented an irreversible write."""
 
     def __init__(

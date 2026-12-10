@@ -46,11 +46,24 @@ class MinioSecurityAdvisor:
                     source=_SOURCE,
                 )
             )
-        if _enabled(context.env.get("MINIO_AUTO_ENCRYPTION")):
+        encryption_on = _enabled(context.env.get("MINIO_AUTO_ENCRYPTION"))
+        if encryption_on and context.env.get("MINIO_KMS_SECRET_KEY", "").strip():
             results.append(
                 ok(
                     "minio.server_side_encryption",
-                    "MinIO server-side encryption is on.",
+                    "MinIO encrypts objects at rest with the project's MINIO_KMS_SECRET_KEY. "
+                    "Keep that key with your backups: objects cannot be read without it.",
+                    source=_SOURCE,
+                )
+            )
+        elif encryption_on:
+            results.append(
+                finding(
+                    "minio.server_side_encryption",
+                    AdvisorState.WARN,
+                    "MINIO_AUTO_ENCRYPTION is on but MinIO has no MINIO_KMS_SECRET_KEY to encrypt with.",
+                    "Run phlo services init (or phlo services start) to generate MINIO_KMS_SECRET_KEY, "
+                    "or set your own with phlo secrets set.",
                     source=_SOURCE,
                 )
             )
@@ -60,7 +73,8 @@ class MinioSecurityAdvisor:
                     "minio.server_side_encryption",
                     AdvisorState.INFO,
                     "MinIO objects are not encrypted at rest by the server.",
-                    "Set MINIO_AUTO_ENCRYPTION: 'on' under env: in phlo.yaml (MinIO also needs a KMS configured).",
+                    "Set MINIO_AUTO_ENCRYPTION: 'on' under env: in phlo.yaml; MinIO then encrypts "
+                    "new objects with the generated MINIO_KMS_SECRET_KEY.",
                     source=_SOURCE,
                 )
             )

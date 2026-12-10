@@ -17,6 +17,8 @@ The public APIs below are defined in `phlo`, `phlo-dlt`, `phlo-sling`, and `phlo
 | `max_retries` | `int` | `0` | Retry count passed to `RunSpec`. |
 | `retry_delay_seconds` | `int` | `30` | Retry delay passed to `RunSpec`. |
 
+Retries are for transient errors. An error the same input repeats on every attempt fails the asset at once, without its retries, with the original message: `ValueError`, `TypeError`, `KeyError`, `AttributeError`, `NotImplementedError`, Phlo validation and configuration errors, pandera schema errors, an HTTP 4xx other than 408, 425 and 429, and `phlo.exceptions.NonRetryableError`, which an asset can raise for anything else. A connection error, timeout or HTTP 5xx anywhere in the error's cause chain keeps it retryable, and so does any other error. This applies to every asset with `max_retries`, including dlt ingestion.
+
 `ExportContext` contains `staging_dir`, the canonical `run_id`, the orchestrator-neutral `runtime`, and a mutable `upstream_versions: dict[str, str]`. Version keys must be declared dependencies. References describe the data selected by the writer. Missing references mean that the version is unavailable, not that an unversioned source has a fabricated version.
 
 `resolve_export_manifest(destination, name)` reads `current.json` once, then returns the referenced `ArtifactManifest`. Each entry has an absolute local path in `uri`, SHA-256 checksum, byte size, and its artifact name in `metadata["name"]`. Manifest metadata contains `run_id`, `partition_key`, `ref`, and `upstream_versions`.
@@ -52,7 +54,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `cron` | `str \| None` | `None` | Optional schedule expression. |
 | `freshness_hours` | `tuple[int, int] \| None` | `None` | Warning and error freshness thresholds. |
 | `max_runtime_seconds` | `int` | `300` | Maximum run duration. |
-| `max_retries` | `int` | `3` | Maximum retry count. |
+| `max_retries` | `int` | `3` | Maximum retry count for transient errors; see [phlo.export](#phloexport) for which errors are not retried. |
 | `retry_delay_seconds` | `int` | `30` | Delay between retries. |
 | `validate` | `bool` | `True` | Enable validation. |
 | `strict_validation` | `bool` | `True` | Make validation failures blocking. |
@@ -201,7 +203,7 @@ Enforcement uses the table store, found by capability: a `table_store` provider 
 | `cron` | `str \| None` | `None` | Optional schedule expression. |
 | `freshness_hours` | `tuple[int, int] \| None` | `None` | Warning and error freshness thresholds. |
 | `max_runtime_seconds` | `int` | `600` | Maximum run duration. |
-| `max_retries` | `int` | `3` | Maximum retry count. |
+| `max_retries` | `int` | `3` | Maximum retry count for transient errors; see [phlo.export](#phloexport) for which errors are not retried. |
 | `retry_delay_seconds` | `int` | `30` | Delay between retries. |
 | `owner` | `str \| None` | `None` | Owning team. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |

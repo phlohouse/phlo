@@ -64,6 +64,8 @@ class SecretPlan:
     impacts: tuple[str, ...] = ()
     appliers: tuple[tuple[str, str], ...] = ()  # (service, module:function)
     verifiers: tuple[tuple[str, str], ...] = ()
+    # The variable's declaration, so a new value keeps its declared shape.
+    config: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -132,9 +134,13 @@ def plan_rotation(
     values = _read(phlo_dir)
 
     declared: dict[str, list[tuple[str, SecretRotation | None]]] = {}
+    configs: dict[str, Mapping[str, Any]] = {}
     for service in services:
         for name, rotation in service.rotations.items():
             declared.setdefault(name, []).append((service.name, rotation))
+            config = (service.env_vars or {}).get(name)
+            if isinstance(config, Mapping):
+                configs.setdefault(name, config)
 
     unknown = [name for name in names if name not in declared]
     if unknown:
@@ -178,6 +184,7 @@ def plan_rotation(
                 impacts=impacts,
                 appliers=appliers,
                 verifiers=verifiers,
+                config=configs.get(name),
             )
         )
 
@@ -397,7 +404,11 @@ def rotate(
     if generate is None:
         from phlo.plugins.compose.env import generate_local_secret
 
-        generate = generate_local_secret
+        configs = {item.name: item.config for item in plan.rotating}
+
+        def generate(name: str) -> str:
+            return generate_local_secret(name, configs.get(name))
+
     stack = stack or RotationStack(root, subprocess_runner)
     phlo_dir = root / ".phlo"
     old = _read(phlo_dir)
