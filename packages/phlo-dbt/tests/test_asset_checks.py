@@ -159,6 +159,9 @@ def _unit_test_manifest() -> dict:
 def test_unit_tests_are_selected_with_their_model() -> None:
     _, names = dbt_asset_check_index(_unit_test_manifest(), translator=DbtSpecTranslator())
     assert names == {"a": ("unit_test:a_doubles",)}
+    assert dbt_asset_check_names(
+        _unit_test_manifest(), asset_key="a", translator=DbtSpecTranslator()
+    ) == ["unit_test:a_doubles"]
 
 
 def test_a_failing_unit_test_fails_its_model() -> None:

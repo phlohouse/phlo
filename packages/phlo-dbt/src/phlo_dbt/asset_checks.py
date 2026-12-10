@@ -490,6 +490,10 @@ def dbt_asset_check_names(
             and name
         ):
             test_names.append(name)
+    test_names.extend(
+        f"unit_test:{props['name']}"
+        for _, props in _unit_tests_by_asset(manifest, translator).get(asset_key, [])
+    )
     return test_names
 
 
