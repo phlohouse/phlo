@@ -141,6 +141,45 @@ def test_minio_compose_only_includes_openid_settings_with_a_discovery_url(
     ) is bool(expected_openid)
 
 
+@pytest.mark.parametrize(
+    ("switch", "delivered"),
+    (("off", False), ("OFF", False), ("false", False), ("", False), ("on", True), ("true", True)),
+)
+def test_minio_gets_its_encryption_key_only_with_auto_encryption_on(
+    tmp_path, switch, delivered
+) -> None:
+    # MinIO encrypts its own configuration as soon as it has a key, so the key
+    # must not reach a stack that has not turned encryption on.
+    discovery = ServiceDiscovery()
+    minio = discovery.get_service("minio")
+    assert minio is not None
+    rendered = yaml.safe_load(
+        ComposeGenerator(discovery).generate_compose(
+            [minio], output_dir=tmp_path, env_values={"MINIO_AUTO_ENCRYPTION": switch}
+        )
+    )
+    content = rendered["configs"]["minio-secret-env"]["content"]
+    assert ("MINIO_KMS_SECRET_KEY=${MINIO_KMS_SECRET_KEY:-}\n" in content) is delivered
+
+
+def test_minio_encryption_key_is_generated_in_the_shape_minio_reads() -> None:
+    import base64
+
+    from phlo.plugins.compose.env import missing_generated_secrets
+
+    minio = ServiceDiscovery().get_service("minio")
+    assert minio is not None
+    key = missing_generated_secrets([minio], {})["MINIO_KMS_SECRET_KEY"]
+    name, _, material = key.partition(":")
+    assert name == "phlo-minio-key"
+    assert len(base64.b64decode(material, validate=True)) == 32
+    assert key != missing_generated_secrets([minio], {})["MINIO_KMS_SECRET_KEY"]
+    # A key the project already has is kept.
+    assert "MINIO_KMS_SECRET_KEY" not in missing_generated_secrets(
+        [minio], {"MINIO_KMS_SECRET_KEY": key}
+    )
+
+
 @pytest.mark.parametrize("quoted_empty", ('""', "''"))
 def test_compose_omits_optional_environment_values_set_to_windows_quoted_empty(
     tmp_path, quoted_empty
