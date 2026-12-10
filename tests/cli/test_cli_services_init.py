@@ -2297,6 +2297,18 @@ def test_trino_settings_phlo_never_applied_stop_init(tmp_path, monkeypatch, sett
     assert f"{setting} is set but trino does not apply it" in result.output
 
 
+def test_retired_trino_setting_in_the_shell_stops_init(tmp_path, monkeypatch):
+    # `phlo services start` reads the shell too, so init must not let it pass.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TRINO_AUTH_TYPE", "PASSWORD")
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo"}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code != 0
+    assert "TRINO_AUTH_TYPE is set but trino does not apply it" in result.output
+
+
 def test_off_values_of_retired_trino_settings_are_allowed(tmp_path, monkeypatch):
     from phlo.cli.commands.services.init import init_cmd
 

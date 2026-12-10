@@ -467,8 +467,9 @@ def init_cmd(
         allow_insecure=allow_insecure,
     )
     services_to_install = apply_backup_overlays(services_to_install, existing_config)
+    # Same precedence as `phlo services start`: the shell wins over the files.
     if unsupported := unsupported_env_settings(
-        services_to_install, {**existing_env_local, **env_overrides}
+        services_to_install, {**existing_env_local, **env_overrides, **os.environ}
     ):
         raise click.ClickException(" ".join(unsupported))
     env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
