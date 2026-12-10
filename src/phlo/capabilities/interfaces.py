@@ -180,6 +180,25 @@ class EngineAttachableTableStore(Protocol):
         ...
 
 
+@runtime_checkable
+class FileTableRegistrar(Protocol):
+    """Optional query-engine capability: make a table that lives as files queryable by name.
+
+    Some table formats keep everything in the table's own directory and have no
+    catalog service (Delta Lake, for one). A table store for such a format
+    announces each table it creates, and an engine that implements this makes
+    it queryable. Neither names the other.
+    """
+
+    def register_file_table(self, *, table_format: str, table_name: str, location: str) -> bool:
+        """Make ``table_name`` (``namespace.table``) at ``location`` queryable.
+
+        Returns ``False`` when the engine cannot read ``table_format``.
+        Registering a table that is already registered is not an error.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class TableExport:
     """One table's current rows, written as Parquet files by its table store.

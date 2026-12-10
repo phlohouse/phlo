@@ -149,6 +149,7 @@
         "package:phlo-rustfs",
         "package:phlo-superset",
         "package:phlo-clickstack",
+        "package:phlo-delta",
         "service:hasura",
         "service:postgrest",
         "service:alerts-docker",
@@ -169,7 +170,6 @@
       "components": [
         "package:phlo-airbyte",
         "package:phlo-alloy",
-        "package:phlo-delta",
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
@@ -536,13 +536,14 @@
     },
     {
       "name": "phlo-delta",
-      "scope": "outside_v1",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run lands the template pipeline in Delta Lake as the table store of a fresh project and queries it through the query engine with no registration step. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-delta/pyproject.toml",
-        "packages/phlo-delta/tests"
+        "packages/phlo-delta/tests/test_live_delta.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {

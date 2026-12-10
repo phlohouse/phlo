@@ -29,6 +29,7 @@ from pandera.pandas import DataFrameModel
 
 from phlo.capabilities.interfaces import TableStoreSupport
 from phlo.exceptions import PhloConfigError
+from phlo.helpers.io import announce_file_table
 from phlo.logging import get_logger
 from phlo_delta import retention as delta_retention
 from phlo_delta.settings import get_settings
@@ -132,6 +133,10 @@ def _partition_columns_from_spec(
     return partition_columns
 
 
+# Table locations this process has already made queryable through the query engine.
+_ANNOUNCED: set[str] = set()
+
+
 @dataclass
 class DeltaResource:
     """Resource wrapper implementing the Phlo table-store protocol for Delta Lake.
@@ -217,11 +222,29 @@ class DeltaResource:
 
         """
         _resolve_delta_ref(override_ref)
-        return ensure_table(
+        table = ensure_table(
             table_name=table_name,
             schema=schema,
             partition_columns=_partition_columns_from_spec(partition_spec),
         )
+        self._announce(table_name)
+        return table
+
+    def _announce(self, table_name: str) -> None:
+        """Make the table queryable through the project's query engine, once per process.
+
+        Delta has no catalog service, so an engine only sees a table it has
+        been told about. Which engine that is, and how it registers the
+        table, is the engine's business.
+        """
+        location = self.table_uri(table_name)
+        if location in _ANNOUNCED:
+            return
+        if announce_file_table(table_format="delta", table_name=table_name, location=location):
+            logger.info("delta_table_registered_with_query_engine", table_name=table_name)
+            # Only a table the engine took is done; a project whose engine is
+            # not there yet is asked again on the next write.
+            _ANNOUNCED.add(location)
 
     def append_parquet(
         self,
@@ -257,6 +280,7 @@ class DeltaResource:
                 exc_info=True,
             )
             raise
+        self._announce(table_name)
         logger.info(
             "delta_resource_append_completed",
             table_name=table_name,
@@ -316,6 +340,7 @@ class DeltaResource:
                 exc_info=True,
             )
             raise
+        self._announce(table_name)
         logger.info(
             "delta_resource_merge_completed",
             table_name=table_name,
@@ -363,6 +388,7 @@ class DeltaResource:
                 exc_info=True,
             )
             raise
+        self._announce(table_name)
         logger.info(
             "delta_resource_overwrite_completed",
             table_name=table_name,

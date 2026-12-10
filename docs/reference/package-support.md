@@ -10,8 +10,8 @@ Phlo `0.19.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 30 |
-| [Preview](#preview) | 9 |
+| [Supported](#supported) | 31 |
+| [Preview](#preview) | 8 |
 | [Development only](#development-only) | 4 |
 
 ## Supported
@@ -39,6 +39,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.18.0 |
 | `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | optional | 0.16.2 |
 | `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.16.2 |
+| `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.1.0 |
 | `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.1.0 |
 | `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.17.2 |
@@ -59,7 +60,6 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | --- | --- | --- | --- | --- |
 | `phlo-airbyte` | Airbyte control-plane integration plugin for Phlo | no | outside v1 | 0.16.2 |
 | `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.16.2 |
-| `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | outside v1 | 0.18.0 |
 | `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.18.0 |
 | `phlo-loki` | loki service plugin for Phlo | no | optional | 0.16.2 |

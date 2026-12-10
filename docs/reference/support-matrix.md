@@ -175,8 +175,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-delta`
 
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

@@ -328,3 +328,73 @@ def test_storage_and_maintenance_helpers(tmp_path) -> None:
     assert maintenance_recommendations(
         {"file_count": 20, "row_count": 100, "snapshot_count": 10, "orphan_count": 1}
     ) == ["compact_small_files", "expire_old_snapshots", "cleanup_orphan_files"]
+
+
+class _RegisteringEngine:
+    def __init__(self, *, readable: bool = True) -> None:
+        self.readable = readable
+        self.calls: list[dict[str, str]] = []
+
+    def register_file_table(self, *, table_format: str, table_name: str, location: str) -> bool:
+        self.calls.append(
+            {"table_format": table_format, "table_name": table_name, "location": location}
+        )
+        return self.readable
+
+
+def _select_query_engine(monkeypatch, provider: object | None) -> None:
+    from types import SimpleNamespace
+
+    resolution = None if provider is None else SimpleNamespace(provider=provider)
+    monkeypatch.setattr("phlo.helpers.io.resolve_capability", lambda *args, **kwargs: resolution)
+
+
+def test_announce_file_table_hands_the_table_to_the_selected_engine(monkeypatch) -> None:
+    from phlo.helpers.io import announce_file_table
+
+    engine = _RegisteringEngine()
+    _select_query_engine(monkeypatch, engine)
+
+    announced = announce_file_table(
+        table_format="delta", table_name="raw.events", location="s3://lake/delta/raw/events"
+    )
+
+    assert announced is True
+    assert engine.calls == [
+        {
+            "table_format": "delta",
+            "table_name": "raw.events",
+            "location": "s3://lake/delta/raw/events",
+        }
+    ]
+
+
+def test_announce_file_table_reports_an_engine_that_cannot_read_the_format(monkeypatch) -> None:
+    from phlo.helpers.io import announce_file_table
+
+    _select_query_engine(monkeypatch, _RegisteringEngine(readable=False))
+
+    assert not announce_file_table(table_format="delta", table_name="raw.events", location="x")
+
+
+def test_announce_file_table_is_a_no_op_without_a_registering_engine(monkeypatch) -> None:
+    from phlo.helpers.io import announce_file_table
+
+    _select_query_engine(monkeypatch, None)
+    assert not announce_file_table(table_format="delta", table_name="raw.events", location="x")
+
+    _select_query_engine(monkeypatch, object())
+    assert not announce_file_table(table_format="delta", table_name="raw.events", location="x")
+
+
+def test_announce_file_table_surfaces_a_failed_registration(monkeypatch) -> None:
+    from phlo.helpers.io import announce_file_table
+
+    class _BrokenEngine:
+        def register_file_table(self, **_: str) -> bool:
+            raise RuntimeError("engine unavailable")
+
+    _select_query_engine(monkeypatch, _BrokenEngine())
+
+    with pytest.raises(RuntimeError, match="engine unavailable"):
+        announce_file_table(table_format="delta", table_name="raw.events", location="x")
