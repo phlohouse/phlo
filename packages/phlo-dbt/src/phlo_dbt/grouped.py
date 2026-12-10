@@ -15,7 +15,12 @@ from phlo.capabilities.specs import RunGroupResult
 from phlo.capabilities.runtime import RuntimeContext
 from phlo_dbt.asset_checks import dbt_asset_outcomes
 from phlo_dbt.runtime_config import resolve_dbt_target_name
-from phlo_dbt.seeds import loaded_seeds, record_seed_loads, unchanged_seeds
+from phlo_dbt.seeds import (
+    loaded_seeds,
+    record_seed_loads,
+    report_unchanged_seed,
+    unchanged_seeds,
+)
 from phlo_dbt.transformer import DbtTransformer
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -41,10 +46,7 @@ def run_dbt_group(
     target = resolve_dbt_target_name(runtime)
     unchanged = unchanged_seeds(project_dir, target, nodes)
     for uid in sorted(unchanged):
-        runtime.logger.info(
-            f"Seed {nodes[uid]['name']} is unchanged since its last load: not reloaded "
-            "(full refresh reloads it)"
-        )
+        report_unchanged_seed(nodes[uid]["name"])
     selectors = [
         name
         for uid, props in nodes.items()

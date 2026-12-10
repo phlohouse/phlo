@@ -38,7 +38,12 @@ from phlo.logging import get_logger
 from phlo.wap_approval import model_approval
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.runtime_config import resolve_dbt_target_name
-from phlo_dbt.seeds import loaded_seeds, record_seed_loads, unchanged_seeds
+from phlo_dbt.seeds import (
+    loaded_seeds,
+    record_seed_loads,
+    report_unchanged_seed,
+    unchanged_seeds,
+)
 from phlo_dbt.settings import get_settings
 from phlo_dbt.grouped import run_dbt_group
 
@@ -185,10 +190,7 @@ def _run_dbt_model(
         frozenset() if full_refresh else frozenset(unchanged_seeds(project_dir, target, node))
     )
     if unchanged:
-        runtime.logger.info(
-            f"Seed {model_name} is unchanged since its last load: not reloaded "
-            "(full refresh reloads it)"
-        )
+        report_unchanged_seed(model_name)
     selectors = [*(() if unchanged else (model_name,)), *test_names]
     if not selectors:
         outcomes = dbt_asset_outcomes(

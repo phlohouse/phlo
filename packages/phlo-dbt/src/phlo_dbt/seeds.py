@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.logging import get_logger
+from phlo.runs.capture import log
 
 logger = get_logger(__name__)
 
@@ -104,6 +105,11 @@ def record_seed_loads(
     except OSError:
         # Without a record the next run reloads the seed, which is always safe.
         logger.warning("dbt_seed_loads_not_recorded", path=str(path))
+
+
+def report_unchanged_seed(name: str) -> None:
+    """Say in the run why a seed was not reloaded."""
+    log(f"seed {name} unchanged since its last load: not reloaded (a full refresh reloads it)")
 
 
 def loaded_seeds(run_results: Mapping[str, Any] | None) -> set[str]:
