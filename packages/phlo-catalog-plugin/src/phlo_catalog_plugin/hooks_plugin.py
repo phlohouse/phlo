@@ -144,7 +144,9 @@ class _QualityLedger:
         self._max = max_entries
         self._runs: OrderedDict[str, tuple[str | None, dict[str, bool]]] = OrderedDict()
 
-    def record(self, urn: str, run_id: str | None, check_name: str, passed: bool) -> dict[str, bool]:
+    def record(
+        self, urn: str, run_id: str | None, check_name: str, passed: bool
+    ) -> dict[str, bool]:
         with self._lock:
             previous = self._runs.pop(urn, None)
             checks: dict[str, bool] = {}
