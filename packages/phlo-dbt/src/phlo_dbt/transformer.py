@@ -117,7 +117,7 @@ def _parse_run_results_counts(payload: Mapping[str, Any]) -> dict[str, int] | No
                 counts["models_failed"] += 1
             continue
 
-        if resource_type == "test":
+        if resource_type in {"test", "unit_test"}:
             if status in success_statuses:
                 counts["tests_passed"] += 1
             elif status not in skipped_statuses:
