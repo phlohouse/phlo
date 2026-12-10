@@ -580,7 +580,10 @@ function QueryToolbar(props: QueryToolbarProps) {
               <PlayIcon className="fill-current" />{' '}
               {isSubmitting ? 'Submitting…' : 'Run'}
               {!isSubmitting ? (
-                <kbd className="ml-1 hidden rounded bg-white/15 px-1 text-[10.5px] font-normal sm:inline">
+                <kbd
+                  aria-hidden="true"
+                  className="ml-1 hidden rounded bg-white/15 px-1 text-[10.5px] font-normal sm:inline"
+                >
                   ⌘↵
                 </kbd>
               ) : null}

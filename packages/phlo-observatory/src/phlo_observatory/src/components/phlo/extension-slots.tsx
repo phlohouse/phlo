@@ -11,7 +11,7 @@ type LoadedModule = Record<string, unknown>
 
 const moduleCache = new Map<string, Promise<LoadedModule | null>>()
 
-function ensureExtensionRuntime() {
+export function ensureExtensionRuntime() {
   const g = globalThis as Record<string, unknown>
   g.__phloReact = React
   if (!g.__phloApiFetch) {
@@ -34,6 +34,35 @@ function ensureExtensionRuntime() {
   }
 }
 
+export function loadBrowserExtensionModule(
+  source: string,
+): Promise<LoadedModule> {
+  return new Promise((resolve, reject) => {
+    const id = `__phlo_ext_${crypto.randomUUID().replaceAll('-', '_')}`
+    const g = globalThis as Record<string, unknown>
+    const blobUrl = URL.createObjectURL(
+      new Blob([source], { type: 'text/javascript' }),
+    )
+    const script = document.createElement('script')
+    script.type = 'module'
+    const cleanup = () => {
+      URL.revokeObjectURL(blobUrl)
+      script.remove()
+      delete g[id]
+    }
+    g[id] = (mod: LoadedModule) => {
+      cleanup()
+      resolve(mod)
+    }
+    script.textContent = `import * as m from ${JSON.stringify(blobUrl)}; globalThis[${JSON.stringify(id)}]?.(m);`
+    script.onerror = () => {
+      cleanup()
+      reject(new Error('Failed to load extension module script.'))
+    }
+    document.head.appendChild(script)
+  })
+}
+
 function loadExtensionModule(
   extensionName: string,
   assetPath: string,
@@ -47,14 +76,7 @@ function loadExtensionModule(
       const source = await getExtensionAssetSource({
         data: { name: extensionName, assetPath },
       })
-      const blob = new Blob([source], { type: 'text/javascript' })
-      const url = URL.createObjectURL(blob)
-      try {
-        const mod = (await import(/* @vite-ignore */ url)) as LoadedModule
-        return mod
-      } finally {
-        URL.revokeObjectURL(url)
-      }
+      return await loadBrowserExtensionModule(source)
     } catch {
       return null
     }
