@@ -332,6 +332,21 @@ class LogRouterHandler(logging.Handler):
         super().__init__(level=level)
         self._service_name = service_name
 
+    def handle(self, record: logging.LogRecord) -> bool:
+        """Filter and emit ``record`` without holding the handler's lock.
+
+        The lock only serialises writes to a stream, and this handler has none.
+        Holding it while the hook bus runs would deadlock: the bus may discover
+        plugins (taking the plugin registry's lock), while another thread that
+        holds the registry's lock logs and waits for this handler's lock.
+        """
+        result = self.filter(record)
+        if isinstance(result, logging.LogRecord):
+            record = result
+        if result:
+            self.emit(record)
+        return bool(result)
+
     def emit(self, record: logging.LogRecord) -> None:
         """Emit a log record to the hook bus as a structured log event, skipping
         records produced while routing is already active.
