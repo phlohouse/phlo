@@ -26,6 +26,7 @@
       {"name": "phlo-duckdb", "version": "0.1.0"},
       {"name": "phlo-ducklake", "version": "0.1.0"},
       {"name": "phlo-files", "version": "0.1.0"},
+      {"name": "phlo-fivetran", "version": "0.1.0"},
       {"name": "phlo-openbao", "version": "0.1.0"},
       {"name": "phlo-grafana", "version": "0.18.0"},
       {"name": "phlo-hasura", "version": "0.17.2"},
@@ -172,6 +173,7 @@
       "status": "available_without_v1_guarantee",
       "components": [
         "package:phlo-airbyte",
+        "package:phlo-fivetran",
         "package:phlo-alloy",
         "package:phlo-grafana",
         "package:phlo-kafka",
@@ -441,6 +443,17 @@
       "evidence": [
         "packages/phlo-airbyte/pyproject.toml",
         "packages/phlo-airbyte/tests"
+      ]
+    },
+    {
+      "name": "phlo-fivetran",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Starts or records syncs of connections set up in Fivetran and records the tables they land. Tested against a fake of Fivetran's REST API over HTTP; it has not yet been run against a real Fivetran account, which needs a paid one.",
+      "evidence": [
+        "packages/phlo-fivetran/pyproject.toml",
+        "packages/phlo-fivetran/tests"
       ]
     },
     {
