@@ -134,7 +134,9 @@ def logs_cmd(
         )
         return
     if attempt is not None or verbose or output_json or show_diff:
-        raise click.UsageError("--attempt, --verbose, --diff and --json go with --run or --runs.")
+        raise click.UsageError(
+            "--attempt, --verbose and --json go with --run or --runs; --diff goes with --run."
+        )
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()

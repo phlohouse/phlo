@@ -487,4 +487,6 @@ def test_extract_stage_records_rows_and_files(tmp_path) -> None:
 
     # A stage that cannot be annotated never breaks the ingestion.
     _note_extracted(object(), [path])
+    noted.clear()
     _note_extracted(SimpleNamespace(set=noted.update), [tmp_path / "missing.parquet"])
+    assert noted == {}

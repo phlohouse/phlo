@@ -314,18 +314,28 @@ def compare(tree: RunTree, good: list[RunTree]) -> RunDiff:
 
 
 def earlier_good_runs(root: Path, tree: RunTree, *, limit: int = HISTORY_RUNS) -> list[RunTree]:
-    """Finished, successful runs of the same steps before ``tree``, newest first."""
+    """Earlier runs in which every step of ``tree`` succeeded, newest first.
+
+    A run that also did other work still counts, and is narrowed to the steps
+    being compared, so one asset run on its own can be compared with the
+    nightly job that ran it among others.
+    """
     wanted = {step.key for step in tree.steps}
     found: list[RunTree] = []
+    if not wanted:
+        return found
     for summary in journal.list_runs(root):
-        if summary.run_id == tree.run_id or summary.status != "ok":
+        if summary.run_id == tree.run_id or not summary.finished:
             continue
         if tree.started_at and summary.started_at >= tree.started_at:
             continue
-        if wanted and summary.assets and not wanted & set(summary.assets):
+        if summary.assets and not wanted <= set(summary.assets):
             continue
         candidate = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
-        if wanted and not wanted & {step.key for step in candidate.steps}:
+        if not wanted <= {step.key for step in candidate.steps}:
+            continue
+        candidate = candidate.only(wanted)
+        if candidate.failed:
             continue
         found.append(candidate)
         if len(found) >= limit:

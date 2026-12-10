@@ -258,6 +258,57 @@ def test_why_counts_the_runs_that_failed_in_a_row(tmp_path: Path) -> None:
     assert answer.since.startswith("2026-12-10T14:05")
 
 
+def _other_asset(events: list[dict[str, Any]], asset: str) -> list[dict[str, Any]]:
+    """The same step events, as another asset's step in the same run."""
+    renamed = []
+    for event in events:
+        if event["event"] == "pipeline.run":
+            continue
+        correlation = {**event["correlation"], "asset_key": asset}
+        for name in ("span_id", "parent_span_id"):
+            if correlation[name]:
+                correlation[name] = f"{asset}-{correlation[name]}"
+        renamed.append(
+            {**event, "event_id": f"{asset}-{event['event_id']}", "correlation": correlation}
+        )
+    return renamed
+
+
+def test_why_answers_for_the_named_asset_not_its_neighbour(tmp_path: Path) -> None:
+    """Regression: a sibling's failure was reported as the named asset's."""
+    run = "mixed-run"
+    failing_neighbour = _other_asset(_bad(run, 9, 1200), "dlt_orders")
+    root = _project(tmp_path, [*_good(run, 9, 100)[:-1], *failing_neighbour, _bad(run, 9, 1)[-1]])
+
+    fine = explain(root, *(find_subject(root, ASSET) or ()))
+    assert fine.status == "ok" and "succeeded" in fine.headline
+
+    broken = explain(root, *(find_subject(root, "dlt_orders") or ()))
+    assert broken.status == "failed" and broken.headline.startswith("dlt_orders has failed")
+
+
+def test_a_run_that_did_more_is_still_a_baseline_for_one_asset(tmp_path: Path) -> None:
+    """One asset run alone compares with a job that ran it among others."""
+    nightly = [*_good("nightly", 1, 100)[:-1], *_other_asset(_good("nightly", 1, 5), "dlt_orders")]
+    nightly.append(_good("nightly", 1, 100)[-1])
+    root = _project(tmp_path, nightly, _bad("alone", 9, 1200))
+    tree = _tree("alone", _bad("alone", 9, 1200))
+
+    good = earlier_good_runs(root, tree)
+
+    assert [run.run_id for run in good] == ["nightly"]
+    assert [step.key for step in good[0].steps] == [ASSET]
+    assert compare(tree, good).missing == ["dlt_events > write"]
+
+
+def test_a_run_missing_a_step_is_not_a_baseline(tmp_path: Path) -> None:
+    both = [*_bad("both", 9, 1200)[:-1], *_other_asset(_bad("both", 9, 1200), "dlt_orders")]
+    both.append(_bad("both", 9, 1200)[-1])
+    root = _project(tmp_path, _good("only-events", 1, 100), both)
+
+    assert earlier_good_runs(root, _tree("both", both)) == []
+
+
 def test_why_and_diff_from_the_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

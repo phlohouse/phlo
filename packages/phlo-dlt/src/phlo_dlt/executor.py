@@ -145,11 +145,12 @@ def validate_runtime_options(
 
 
 def _note_extracted(stage: Any, parquet_paths: list[Path]) -> None:
-    """Record how much the extract stage produced, where that is known."""
+    """Record how much the extract stage produced, from the files' own metadata."""
     with suppress(Exception):
-        counts = [item.get("record_count") for item in staged_object_inventory(parquet_paths)]
-        if counts and all(isinstance(value, int) for value in counts):
-            stage.set(rows=sum(counts), files=len(parquet_paths))
+        import pyarrow.parquet as pq
+
+        rows = sum(pq.ParquetFile(path).metadata.num_rows for path in parquet_paths)
+        stage.set(rows=rows, files=len(parquet_paths))
 
 
 @dataclass

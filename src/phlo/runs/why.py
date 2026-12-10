@@ -166,8 +166,19 @@ def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
 def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answer:
     """Build the answer for one run, about one asset when one was named."""
     tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    if asset is not None:
+        # Other assets in the same run have their own answer.
+        tree = tree.only({asset})
     subject = asset or f"run {tree.run_id[:8]}"
     short = tree.run_id[:8]
+    if asset is not None and not tree.steps:
+        return Answer(
+            subject=subject,
+            status="not_run",
+            run_id=tree.run_id,
+            headline=f"{subject} did not run in its most recent run ({short}).",
+            next_steps=[(f"phlo why {short}", "why that run ended as it did")],
+        )
     if tree.status != "failed":
         state = "is running" if tree.status == "running" else "succeeded"
         return Answer(
