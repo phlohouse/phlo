@@ -13,7 +13,13 @@ from typing import Any
 from phlo.capabilities import WorkflowWizardContribution
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
-from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
+from phlo.plugins.base import (
+    AssetProviderPlugin,
+    IngestionProviderPlugin,
+    IngestionWorkflow,
+    PluginMetadata,
+    WorkflowFinding,
+)
 
 _METADATA = PluginMetadata(
     name="files",
@@ -41,6 +47,12 @@ class FilesIngestionProvider(IngestionProviderPlugin):
         from phlo_files.decorator import files
 
         return files
+
+    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
+        """Warn about missing secrets or folders a files source needs."""
+        from phlo_files.workflow_checks import check_files_workflow
+
+        return check_files_workflow(workflow)
 
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return the callable that lists registered file assets."""

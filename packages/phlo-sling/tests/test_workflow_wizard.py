@@ -50,19 +50,29 @@ def _create(tmp_path, **values):
 def test_sling_authoring_writes_an_asset_that_loads(tmp_path) -> None:
     import ast
 
-    import yaml
-
     result = _create(tmp_path)
 
     asset = tmp_path / "workflows/ingestion/crm/customers_sling.py"
-    config = yaml.safe_load((tmp_path / "workflows/ingestion/crm/customers_sling.yml").read_text())
     tree = ast.parse(asset.read_text())
     call = next(node for node in tree.body if isinstance(node, ast.FunctionDef)).decorator_list[0]
     keywords = {item.arg: ast.literal_eval(item.value) for item in call.keywords}
     assert keywords["update_key"] == "updated_at"
     assert keywords["primary_key"] == "customer_id"
-    assert config["streams"]["public.customers"]["update_key"] == "updated_at"
-    assert result["files"]
+    # The decorator is the whole configuration: no second file to drift from it.
+    assert result["files"] == ["workflows/ingestion/crm/customers_sling.py"]
+    assert result["metadata"] == {"validate": {"workflows": result["files"]}}
+
+
+def test_sling_authored_workflow_passes_shared_validation(tmp_path) -> None:
+    from phlo.workflow_validation import check_workflow_file
+
+    result = _create(tmp_path)
+
+    check = check_workflow_file(tmp_path / result["files"][0])
+
+    assert check.valid, check.findings
+    assert check.providers == ("sling",)
+    assert check.asset_keys == ("sling_customers",)
 
 
 def test_sling_authoring_never_splices_values_into_code(tmp_path) -> None:

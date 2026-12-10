@@ -39,6 +39,7 @@ from phlo_api.observatory_api.dagster import (
     graphql_request,
     resolve_dagster_url,
 )
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, WireModel
@@ -342,10 +343,8 @@ async def v1_csv_destination(
             if receipt.status != "preparing":
                 return receipt
         else:
-            if any(
-                asset.id == f"dlt_upload_{upload_id}"
-                for asset in await v1_assets._assets(request, env)
-            ):
+            asset_id = f"{_upload_source()['provider']}_upload_{upload_id}"
+            if any(asset.id == asset_id for asset in await v1_assets._assets(request, env)):
                 raise ConflictError(
                     "Destination asset identity already exists. Choose a new table."
                 )
@@ -360,7 +359,7 @@ async def v1_csv_destination(
                 recipe_digest=_recipe(record),
                 table=payload.table,
                 relation=f"bronze.{payload.table}",
-                asset_id=f"dlt_upload_{upload_id}",
+                asset_id=asset_id,
                 candidate_ref=f"{env}-upload-{upload_id}",
                 base_ref=target.nessie_ref,
                 base_hash=base_hash,
@@ -403,8 +402,9 @@ async def v1_csv_destination(
             "table": receipt.table,
             "record_key": record_key,
         }
+        source = _upload_source()
         # Existing receipts keep their legacy identity and immutable contract bytes.
-        if receipt.asset_id != f"dlt_{receipt.table}":
+        if receipt.asset_id != f"{source['provider']}_{receipt.table}":
             manifest["asset_id"] = receipt.asset_id
         result = await asyncio.to_thread(
             create_workflow_with_provider,
@@ -414,8 +414,8 @@ async def v1_csv_destination(
             table=receipt.table,
             unique_key=record_key,
             cron="",
-            provider="dlt",
-            contribution_id="dlt.reviewed-csv-upload",
+            provider=source["provider"],
+            contribution_id=source["id"],
             values={"manifest": manifest},
         )
         await _reload(target.dagster_location)
@@ -838,3 +838,14 @@ async def v1_csv_candidate_handoff(
                 evidence=review["evidence"],
             ),
         }
+
+
+def _upload_source() -> dict[str, Any]:
+    """Return the installed source kind that writes reviewed CSV uploads."""
+    kind = file_upload_source_kind()
+    if kind is None:
+        raise BackendUnavailableError(
+            "No installed ingestion package can load CSV uploads. "
+            "Install one that offers an upload source."
+        )
+    return kind

@@ -206,6 +206,23 @@ def _authoring_providers_by_contribution() -> dict[str, str]:
     return providers
 
 
+def file_upload_source_kind() -> dict[str, Any] | None:
+    """Return the installed source kind that loads reviewed file uploads, if any.
+
+    Any package can offer it: a source-stage contribution whose
+    ``browser_flow`` is ``file-upload`` and that an installed workflow
+    authoring provider writes.
+    """
+    return next(
+        (
+            kind
+            for kind in list_source_kinds()
+            if kind["flow"] == "file-upload" and kind["provider"] is not None
+        ),
+        None,
+    )
+
+
 def list_source_kinds() -> list[dict[str, Any]]:
     """Return the source kinds the installed packages can add, for the Sources page.
 

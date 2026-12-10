@@ -123,7 +123,7 @@ class SlingIngester(BaseIngester):
             # src_conn/tgt_conn names; auto-discovered values never overwrite
             # variables that are already set.
             apply_sling_connection_env()
-            if config.staged:
+            if config.staged or not self._has_destination():
                 return self._run_staged(partition_key, emitter, start_time)
             sling_kwargs = self._build_sling_kwargs(partition_key)
             sling_config = Sling(**sling_kwargs)
@@ -187,6 +187,20 @@ class SlingIngester(BaseIngester):
                 payload={"error": str(exc), "elapsed_seconds": total_elapsed},
             )
             raise
+
+    def _has_destination(self) -> bool:
+        """Whether the config or the function's overrides name a Sling destination.
+
+        Without one, Sling stages the rows and Phlo commits them to the
+        project's table store, whichever engine provides it.
+        """
+        config = self.replication_config
+        return bool(
+            config.target_conn
+            or config.object
+            or self.overrides.get("tgt_conn")
+            or self.overrides.get("tgt_object")
+        )
 
     def _run_staged(
         self, partition_key: str | None, emitter: Any, start_time: float

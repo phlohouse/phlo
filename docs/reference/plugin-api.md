@@ -81,6 +81,7 @@ PluginMetadata(name="mydb", version="0.1.0", plugin_api=">=1.0,<2")
 | --- | --- | --- |
 | `get_decorator` | `() -> Callable` | Return the ingestion decorator. |
 | `get_asset_retriever` | `() -> Callable[[], list[Any]]` | Return the asset registry accessor. |
+| `check_workflow` | `(workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]` | Optional. Check the assets one workflow file defined with this provider; `error` findings make it invalid, `warning` findings are shown. Shared validation has already imported the file and checked cron expressions. |
 
 ### TransformationProviderPlugin
 

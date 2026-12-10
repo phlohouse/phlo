@@ -50,9 +50,6 @@ def test_cli_contract_helpers_accept_fake_providers(monkeypatch, tmp_path) -> No
     """The CLI works with neutral provider contracts rather than native packages."""
 
     class FakeValidator:
-        def validate_workflow_file(self, path: Path) -> None:
-            assert path == tmp_path / "workflow.py"
-
         def validate_schema_file(self, path: Path) -> None:
             assert path == tmp_path / "schema.py"
 
@@ -78,7 +75,6 @@ def test_cli_contract_helpers_accept_fake_providers(monkeypatch, tmp_path) -> No
         "namespace_resolver", NamespaceResolverSpec("fake", FakeNamespaceResolver())
     )
     try:
-        workflow._validate_workflow_file(str(tmp_path / "workflow.py"))
         workflow._validate_schema_file(str(tmp_path / "schema.py"))
         assert schema_migrate._find_native_schema("raw.orders", "OrdersSchema") is not None
         assert (

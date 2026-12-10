@@ -235,3 +235,18 @@ def test_authoring_providers_map_every_declared_contribution(monkeypatch):
         }
     finally:
         clear_capabilities("workflow_authoring")
+
+
+def test_file_upload_source_is_any_package_with_an_upload_flow_and_writer(monkeypatch) -> None:
+    from phlo_api.observatory_api import observatory_workflow_wizard as wizard
+
+    kinds = [
+        {"id": "x.fields", "flow": "fields", "provider": "x"},
+        {"id": "y.upload", "flow": "file-upload", "provider": None},
+        {"id": "z.upload", "flow": "file-upload", "provider": "z"},
+    ]
+    monkeypatch.setattr(wizard, "list_source_kinds", lambda: kinds)
+    assert wizard.file_upload_source_kind() == kinds[2]
+
+    monkeypatch.setattr(wizard, "list_source_kinds", lambda: kinds[:2])
+    assert wizard.file_upload_source_kind() is None

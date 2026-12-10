@@ -761,11 +761,11 @@ class SchemaExtractor(Protocol):
 
 @runtime_checkable
 class WorkflowValidator(Protocol):
-    """Provider-neutral validation for generated workflow and schema files."""
+    """Provider-neutral validation for the schema files workflows use.
 
-    def validate_workflow_file(self, path: Path) -> None:
-        """Validate one workflow file."""
-        ...
+    Workflow files themselves are checked by ``phlo.workflow_validation``
+    with the ingestion provider that defines them.
+    """
 
     def validate_schema_file(self, path: Path) -> None:
         """Validate one schema file."""

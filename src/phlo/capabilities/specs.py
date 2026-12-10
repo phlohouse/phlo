@@ -559,7 +559,11 @@ class SchemaMigrationSpec:
 
 @dataclass(frozen=True, slots=True)
 class WorkflowValidationSpec:
-    """Workflow and schema validation capability (registered provider)."""
+    """Schema file validation capability (registered provider).
+
+    Workflow files are validated by their ingestion provider; see
+    ``phlo.workflow_validation``.
+    """
 
     name: str
     provider: WorkflowValidator

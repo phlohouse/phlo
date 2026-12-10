@@ -31,7 +31,7 @@ _HELP = {
     "phlo_pandera.cli_plugin:PanderaCliPlugin": {
         "schema": "Manage Pandera schemas and schema validation.",
         "validate-schema": "Validate a Pandera schema file for valid DataFrameModel syntax, field descriptions, constraints, and type annotations; exits 0 when valid and 1 when issues are found.",
-        "validate-workflow": "Validate a workflow asset file for decorator usage, unique_key presence, cron validity, function signature, and return types before deployment; exits 0 when valid and 1 when issues are found.",
+        "validate-workflow": "Validate ingestion workflow files with the ingestion provider that defines them (DLT, Sling, files or any installed provider); exits 0 when valid and 1 when issues are found.",
     },
     "phlo_minio.cli_plugin:MinioCliPlugin": {
         "minio": "Run MinIO client (mc) commands inside the project service container."

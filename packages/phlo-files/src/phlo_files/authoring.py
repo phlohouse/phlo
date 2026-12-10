@@ -177,9 +177,8 @@ class FilesWorkflowAuthoringProvider:
                 "Restart active services if needed: phlo services restart",
                 f"Materialize: phlo materialize --select files_{name}+",
             ],
-            # The installed workflow validator checks DLT schema contracts, which a
-            # files source does not have, so no file is named for validation.
-            "metadata": {},
+            # The workflow file is checked by phlo's shared workflow validation.
+            "metadata": {"validate": {"workflows": [module]}},
         }
 
 

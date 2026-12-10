@@ -24,7 +24,13 @@ from phlo.capabilities import (
     WorkflowWizardField,
 )
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
-from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
+from phlo.plugins.base import (
+    AssetProviderPlugin,
+    IngestionProviderPlugin,
+    IngestionWorkflow,
+    PluginMetadata,
+    WorkflowFinding,
+)
 
 from phlo.capabilities.support import IngestionSupport
 
@@ -193,6 +199,12 @@ class SlingIngestionProvider(IngestionProviderPlugin):
 
         return phlo_sling_replication
 
+    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
+        """Check the replications a workflow file defines."""
+        from phlo_sling.workflow_checks import check_sling_workflow
+
+        return check_sling_workflow(workflow)
+
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return callable that lists registered replication assets."""
         return get_sling_assets
@@ -257,13 +269,9 @@ class SlingWorkflowAuthoringProvider:
             )
 
         asset_path = project_root / "workflows" / "ingestion" / domain / f"{table}_sling.py"
-        config_path = project_root / "workflows" / "ingestion" / domain / f"{table}_sling.yml"
         asset_path.parent.mkdir(parents=True, exist_ok=True)
-        existing = [path for path in (asset_path, config_path) if path.exists()]
-        if existing:
-            raise FileExistsError(
-                "Files already exist:\n" + "\n".join(f"  - {path}" for path in existing)
-            )
+        if asset_path.exists():
+            raise FileExistsError(f"Files already exist:\n  - {asset_path}")
 
         asset_path.write_text(
             _render_sling_asset(
@@ -278,16 +286,7 @@ class SlingWorkflowAuthoringProvider:
             ),
             encoding="utf-8",
         )
-        config_path.write_text(
-            _render_sling_config(
-                table, primary_key, source_name, source_stream, replication_mode, update_key
-            ),
-            encoding="utf-8",
-        )
-        files = [
-            str(asset_path.relative_to(project_root)),
-            str(config_path.relative_to(project_root)),
-        ]
+        files = [str(asset_path.relative_to(project_root))]
         return {
             "workflow_type": "ingestion",
             "provider": "sling",
@@ -296,11 +295,12 @@ class SlingWorkflowAuthoringProvider:
             "files": files,
             "next_steps": [
                 f"Review workflow: {files[0]}",
-                f"Review replication config: {files[1]}",
                 "Restart active services if needed: phlo services restart",
                 f"Materialize: phlo materialize sling_{table}",
                 "Inspect status: phlo status",
             ],
+            # The workflow file is checked by phlo's shared workflow validation.
+            "metadata": {"validate": {"workflows": files}},
         }
 
 
@@ -331,31 +331,12 @@ from phlo_sling import phlo_sling_replication
     primary_key={primary_key!r},
 {update_key_line}    cron={cron!r},
 )
-def {table}_sling():
-    return {f"{table}_sling.yml"!r}
+def {table}_sling(context):
+    """Replicate the stream above into {table}."""
+    # Return a dict of Sling overrides (for example a partition-specific
+    # "where"), or None to use the settings above.
+    return None
 '''
-
-
-def _render_sling_config(
-    table: str,
-    primary_key: str,
-    source_name: str,
-    source_stream: str,
-    replication_mode: str,
-    update_key: str,
-) -> str:
-    import yaml
-
-    stream: dict[str, str] = {
-        "object": table,
-        "mode": replication_mode,
-        "primary_key": primary_key,
-    }
-    if update_key:
-        stream["update_key"] = update_key
-    return yaml.safe_dump(
-        {"source": source_name, "streams": {source_stream: stream}}, sort_keys=False
-    )
 
 
 def _slug(value: str) -> str:

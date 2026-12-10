@@ -97,6 +97,7 @@ class TableConfig:
     pii: Mapping[str, str] | None = None
     namespace: str | None = None
     asset_key: str | None = None
+    interval_column: str | None = None
 
     @property
     def ingestion_asset_key(self) -> str:

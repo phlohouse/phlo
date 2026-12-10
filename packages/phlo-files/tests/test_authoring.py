@@ -46,7 +46,7 @@ def test_writes_a_module_with_values_as_literals(tmp_path):
         ),
     )
     assert result["files"] == ["workflows/ingestion/docs/partner_files.py"]
-    assert result["metadata"] == {}
+    assert result["metadata"] == {"validate": {"workflows": result["files"]}}
     assert "Set secret: phlo secrets set PARTNER_PASSWORD" in result["next_steps"]
     source = (tmp_path / result["files"][0]).read_text()
     call = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call))
@@ -85,3 +85,21 @@ def test_refuses_another_contribution(tmp_path):
         FilesWorkflowAuthoringProvider().create_workflow(
             project_root=tmp_path, request={"contribution_id": "sling.replication-source"}
         )
+
+
+def test_authored_workflow_passes_shared_validation(tmp_path):
+    from phlo.workflow_validation import check_workflow_file
+
+    result = FilesWorkflowAuthoringProvider().create_workflow(
+        project_root=tmp_path,
+        request=_request(credentials="password=${PARTNER_PASSWORD_FOR_CHECK}"),
+    )
+
+    check = check_workflow_file(tmp_path / result["files"][0])
+
+    assert check.valid, check.findings
+    assert check.providers == ("files",)
+    assert check.asset_keys == ("files_partner", "files_partner_content")
+    # The secret and the folder can be added after the files are written.
+    assert [finding.severity for finding in check.findings] == ["warning"]
+    assert "PARTNER_PASSWORD_FOR_CHECK is not set" in check.findings[0].message

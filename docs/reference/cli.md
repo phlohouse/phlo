@@ -2655,7 +2655,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo validate-workflow`
 
-Validate a workflow asset file for decorator usage, unique_key presence, cron validity, function signature, and return types before deployment; exits 0 when valid and 1 when issues are found.
+Validate ingestion workflow files with the ingestion provider that defines them (DLT, Sling, files or any installed provider); exits 0 when valid and 1 when issues are found.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
