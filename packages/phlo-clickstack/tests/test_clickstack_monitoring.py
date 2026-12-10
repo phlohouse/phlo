@@ -61,8 +61,8 @@ def test_source_implements_links_and_log_reading() -> None:
 def test_links_point_at_the_clickstack_ui(installed: None) -> None:
     source = ClickStackMonitoringSource()
 
-    assert [(link.title, link.url) for link in source.dashboard_links()] == [
-        ("ClickStack", "http://localhost:18080")
+    assert [(link.title, link.url, link.category) for link in source.dashboard_links()] == [
+        ("ClickStack", "http://localhost:18080", "overview")
     ]
     assert source.logs_query_link("dagster") == "http://localhost:18080/search?service=dagster"
     assert source.metrics_query_link("up") == "http://localhost:18080?metric=up"

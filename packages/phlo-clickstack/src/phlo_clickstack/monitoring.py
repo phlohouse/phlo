@@ -67,7 +67,7 @@ class ClickStackMonitoringSource:
         url = _WEB.url(_WEB.setting(_DASHBOARDS_PATH_ENV) or "/")
         if url is None:
             return []
-        return [DashboardLink(title="ClickStack", url=url, category="observability")]
+        return [DashboardLink(title="ClickStack", url=url, category="overview")]
 
     def logs_query_link(self, service: str | None = None) -> str | None:
         """Return a link to the service's logs in the ClickStack UI."""
