@@ -74,6 +74,7 @@ from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE, generation_baseline
 from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compose_layers
 from phlo.plugins.compose.backup import apply_backup_overlays
+from phlo.plugins.compose.env import unsupported_env_settings
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -466,6 +467,10 @@ def init_cmd(
         allow_insecure=allow_insecure,
     )
     services_to_install = apply_backup_overlays(services_to_install, existing_config)
+    if unsupported := unsupported_env_settings(
+        services_to_install, {**existing_env_local, **env_overrides}
+    ):
+        raise click.ClickException(" ".join(unsupported))
     env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)

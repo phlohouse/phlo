@@ -2276,3 +2276,35 @@ def test_services_init_force_keeps_the_projects_enabled_and_disabled_services(
     assert result.exit_code == 0, result.output
     compose = yaml.safe_load((tmp_path / ".phlo" / "docker-compose.yml").read_text())
     assert set(compose["services"]) == {"rustfs"}
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    (
+        ("TRINO_AUTH_TYPE", "PASSWORD"),
+        ("TRINO_HTTPS_ENABLED", "true"),
+        ("TRINO_ACCESS_CONTROL_TYPE", "file"),
+    ),
+)
+def test_trino_settings_phlo_never_applied_stop_init(tmp_path, monkeypatch, setting, value):
+    # They used to be accepted and ignored, so Trino looked secured when it was not.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo", "env": {setting: value}}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code != 0
+    assert f"{setting} is set but trino does not apply it" in result.output
+
+
+def test_off_values_of_retired_trino_settings_are_allowed(tmp_path, monkeypatch):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(
+        yaml.safe_dump(
+            {"name": "demo", "env": {"TRINO_HTTPS_ENABLED": "false", "TRINO_AUTH_TYPE": ""}}
+        )
+    )
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output

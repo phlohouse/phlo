@@ -380,7 +380,7 @@ Things to know:
 
 - A restricted user cannot write to the table. With Trino, pipelines connect as `phlo-dagster` and `dagster`: do not list them under `users`, and list them under `except_users`.
 - Only users are supported. Trino groups need a group provider that Phlo does not configure (a group rule would never match) and Iceberg has no SQL roles.
-- Without `TRINO_AUTH_TYPE` a Trino user name is whatever the client says, so `users` stops nobody who picks another name. Set authentication, or use `except_users`.
+- Phlo does not configure Trino authentication, so a Trino user name is whatever the client says and `users` stops nobody who picks another name. Keep Trino's port on loopback (the default) and prefer `except_users`. Earlier releases listed `TRINO_AUTH_TYPE`, `TRINO_LDAP_*`, `TRINO_OAUTH2_*`, `TRINO_HTTPS_*` and `TRINO_ACCESS_CONTROL_*` settings that were never applied; setting one now stops `phlo services init` and `phlo services start` with what to use instead (`--tls` for HTTPS, `access_policies` for access control).
 - Policies apply in the query engine only. They do not cover object storage, Nessie or tools that read files directly.
 - Observatory's Query page and notebook SQL cells run on the read-only `trino-preview` server as service identities, so there every identity is restricted by every entry, whatever `users` or `except_users` says. The preview entrypoint merges the generated rules (`trino-preview/table-rules.json`) ahead of its own.
 - Observatory's legacy table-preview endpoint reads as the API's own identity, so with an engine that masks per user it refuses a protected table (HTTP 403) and points to the asset page or a notebook, where the masks apply.

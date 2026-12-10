@@ -262,3 +262,23 @@ def missing_generated_secrets(
                 continue
             generated[var_name] = generate_local_secret(var_name)
     return generated
+
+
+_OFF_VALUES = frozenset({"", "off", "false", "0", "no"})
+
+
+def unsupported_env_settings(
+    services: list[ServiceDefinition], env: Mapping[str, object]
+) -> list[str]:
+    """Explain each setting in ``env`` that a selected service declares it does not apply.
+
+    A value that is empty or an off switch (``off``, ``false``, ``0``, ``no``)
+    asks for nothing and is allowed.
+    """
+    problems: list[str] = []
+    for service in services:
+        for name, instead in sorted((service.unsupported_env or {}).items()):
+            value = str(env.get(name) or "").strip().strip("'\"")
+            if value.lower() not in _OFF_VALUES:
+                problems.append(f"{name} is set but {service.name} does not apply it: {instead}")
+    return problems
