@@ -1,0 +1,274 @@
+"""phlo-transform mode of the golden path (``run_golden_path.py --transform phlo-transform``).
+
+Proves a fresh ``phlo init --transform phlo-transform`` project end to end on
+either stack: the images compile the pinned engine revision in, dlt ingests the
+csv-batch events, Dagster materialises a Phlo Transform model through the real
+binary (Trino on Iceberg/Nessie, or DuckDB on DuckLake), the workspace tests
+run as asset checks, a re-run is skipped as unchanged, and the mart is read
+back through the API's query endpoint.
+"""
+
+from __future__ import annotations
+
+import json
+import textwrap
+import time
+import urllib.request
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+# run_golden_path.py puts this directory on sys.path before importing this module.
+from golden_path_common import (
+    log_info,
+    log_step,
+    log_success,
+    run_command,
+    run_phlo,
+    wait_for_http,
+    write_file,
+)
+from golden_path_ducklake import stack_extra_packages
+
+if TYPE_CHECKING:
+    from run_golden_path import GoldenPathRun
+
+PARTITION = "2025-01-15"
+MART = "marts.events_summary"
+# data/events.csv of the csv-batch template, summarised by the model.
+EXPECTED_MART = [
+    {"name": "alpha", "events": 1, "total_value": 10},
+    {"name": "beta", "events": 1, "total_value": 20},
+]
+EXPECTED_CHECKS = {"events_summary_name_present", "events_summary_name_unique"}
+# The stack's phlo extra, the query engine the API answers with, and the
+# services that must not run on it.
+STACKS = {
+    "ducklake": {"extra": "ducklake", "engine": "duckdb", "absent": {"trino", "nessie", "minio"}},
+    "lakehouse": {"extra": "defaults", "engine": "trino", "absent": set()},
+}
+# Services built from the Dagster and API Dockerfiles: they carry the engine.
+ENGINE_SERVICES = ("dagster", "dagster-code", "dagster-daemon", "phlo-api")
+
+
+class TransformGoldenPathFailure(RuntimeError):
+    """A phlo-transform golden path step did not produce the expected result."""
+
+
+def _expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise TransformGoldenPathFailure(message)
+
+
+def _stack(run: GoldenPathRun) -> dict[str, Any]:
+    return STACKS[run.args.stack]
+
+
+# ---------------------------------------------------------------------------
+# Project setup
+# ---------------------------------------------------------------------------
+
+
+def _setup_venv(run: GoldenPathRun) -> Path:
+    project_dir = run.project_dir
+    python = project_dir / ".venv" / "bin" / "python"
+    run_command(["uv", "venv", "--python", "3.12", str(project_dir / ".venv")], cwd=project_dir)
+    install = ["uv", "pip", "install", "--python", str(python), "-e", str(run.phlo_source)]
+    for extra in (_stack(run)["extra"], "transform"):
+        for spec in stack_extra_packages(run.phlo_source, extra):
+            install.extend(["-e", spec])
+    run_command(install, cwd=project_dir, timeout=900)
+    return python
+
+
+def _write_workspace(project_dir: Path) -> None:
+    """Add a phlo-transform model with two workspace tests over the ingested events."""
+    config = project_dir / "phlo.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8")
+        + '\n[phlo_transform.sources]\n"raw.events" = "dlt_events"\n',
+        encoding="utf-8",
+    )
+    write_file(
+        project_dir / "transforms" / "marts" / "events_summary.sql",
+        textwrap.dedent("""
+            select name, count(*) as events, sum(value) as total_value
+            from raw.events
+            group by name
+        """).lstrip(),
+    )
+    write_file(
+        project_dir / "tests" / "events_summary_name_present.sql",
+        "select * from marts.events_summary where name is null\n",
+    )
+    write_file(
+        project_dir / "tests" / "events_summary_name_unique.sql",
+        "select name from marts.events_summary group by name having count(*) > 1\n",
+    )
+
+
+def _compose(project_dir: Path) -> dict[str, Any]:
+    import yaml
+
+    document = yaml.safe_load((project_dir / ".phlo" / "docker-compose.yml").read_text())
+    return (document or {}).get("services") or {}
+
+
+def _init_project(run: GoldenPathRun) -> None:
+    stack = run.args.stack
+    log_step(f"Step 1: Initialize a {stack} project with phlo-transform")
+    run_phlo(
+        [
+            "init",
+            run.project_name,
+            "--stack",
+            stack,
+            "--transform",
+            "phlo-transform",
+            "--template",
+            "csv-batch",
+            "--force",
+        ],
+        cwd=run.project_dir.parent,
+        timeout=120,
+    )
+    _expect((run.project_dir / "phlo.toml").is_file(), "phlo init wrote no phlo.toml workspace")
+    pyproject = (run.project_dir / "pyproject.toml").read_text(encoding="utf-8")
+    _expect(",transform]" in pyproject, "phlo init did not add the phlo[transform] extra")
+
+    log_step(f"Step 2: Install phlo[{_stack(run)['extra']},transform] from this checkout")
+    run.project_python = _setup_venv(run)
+
+    log_step("Step 3: Initialize services (the images compile the pinned engine in)")
+    if run.args.mode == "dev":
+        command = ["services", "init", "--dev", "--phlo-source", str(run.phlo_source), "--force"]
+    else:
+        command = ["services", "init", "--no-dev", "--force"]
+    run.phlo(command, timeout=180)
+    env = run.reload_env()
+    revision = env.get("PHLO_TRANSFORM_REF", "")
+    _expect(len(revision) == 40, f"services init set PHLO_TRANSFORM_REF={revision!r}")
+    services = _compose(run.project_dir)
+    absent = _stack(run)["absent"] & set(services)
+    _expect(not absent, f"{stack} stack rendered services it does not run: {sorted(absent)}")
+    for name in ENGINE_SERVICES:
+        if name in services:
+            _expect(
+                "image" not in services[name] and "build" in services[name],
+                f"{name} would pull its published image, which has no phlo-transform engine",
+            )
+    log_success(f"Images build phlo-transform {revision[:12]}")
+    _write_workspace(run.project_dir)
+    run.reload_env()
+
+
+def _start_services(run: GoldenPathRun) -> None:
+    log_step("Step 4: Start the stack (no --build: the engine images must build by themselves)")
+    # A user runs a plain `phlo services start`. The Dagster and API images
+    # build here because PHLO_TRANSFORM_REF is set; the rest are pulled.
+    run.phlo(["services", "start", "--ready-timeout", "900"], timeout=5400)
+    run.reload_env()
+    _expect(
+        wait_for_http(f"{_api_url(run)}/health", name="phlo-api", timeout=300),
+        "phlo-api did not become ready",
+    )
+    version = run.phlo(
+        ["services", "exec", "dagster-code", "--", "phlo-transform", "--version"],
+        timeout=120,
+        stream_output=False,
+    )
+    _expect("phlo-transform" in version.stdout, f"no engine in dagster-code: {version.stdout}")
+    log_success(f"dagster-code runs {version.stdout.strip().splitlines()[-1]}")
+
+
+# ---------------------------------------------------------------------------
+# Pipeline
+# ---------------------------------------------------------------------------
+
+
+def _api_url(run: GoldenPathRun) -> str:
+    return f"http://127.0.0.1:{run.env_vars.get('PHLO_API_PORT', '4000')}"
+
+
+def _api(run: GoldenPathRun, path: str, payload: dict | None = None) -> dict[str, Any]:
+    request = urllib.request.Request(
+        _api_url(run) + path,
+        data=json.dumps(payload).encode() if payload is not None else None,
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.loads(response.read())
+
+
+def _environment(run: GoldenPathRun) -> str:
+    return str(_api(run, "/api/v1/environments")["default_environment"])
+
+
+def _query(run: GoldenPathRun, env: str, sql: str) -> dict[str, Any]:
+    session = _api(run, f"/api/v1/queries?env={env}", {"sql": sql})
+    deadline = time.monotonic() + 180
+    while session["status"] not in {"completed", "failed", "cancelled"}:
+        _expect(time.monotonic() < deadline, f"API query did not finish within 180s: {sql}")
+        time.sleep(1)
+        session = _api(run, f"/api/v1/queries/{session['id']}?env={env}")
+    _expect(session["status"] == "completed", f"API query ended {session['status']}: {session}")
+    return session
+
+
+def _mart_rows(run: GoldenPathRun, env: str) -> list[dict[str, Any]]:
+    session = _query(run, env, f"SELECT name, events, total_value FROM {MART} ORDER BY name")
+    engine = _stack(run)["engine"]
+    _expect(session["engine"] == engine, f"API query ran on {session['engine']}, not {engine}")
+    return [
+        {key: int(value) if key != "name" else value for key, value in row.items()}
+        for row in session["result"]["rows"]
+    ]
+
+
+def _materialize(run: GoldenPathRun, asset: str, *, partition: str | None = None) -> None:
+    command = ["materialize", asset]
+    if partition:
+        command.extend(["--partition", partition])
+    run.phlo(command, timeout=1500)
+
+
+def _verify_checks(run: GoldenPathRun, env: str) -> None:
+    body = _api(run, f"/api/v1/assets/events_summary/checks?env={env}")
+    passed = {e["check_name"] for e in body.get("executions", []) if e.get("passed") is True}
+    failed = {e["check_name"] for e in body.get("executions", []) if e.get("passed") is False}
+    _expect(not failed, f"events_summary has failed checks: {sorted(failed)}")
+    _expect(
+        passed >= EXPECTED_CHECKS,
+        f"workspace tests not passed: {sorted(EXPECTED_CHECKS - passed)} (passed: {sorted(passed)})",
+    )
+
+
+def _run_pipeline(run: GoldenPathRun) -> None:
+    log_step("Step 5: Ingest the csv-batch events with dlt")
+    _materialize(run, "dlt_events", partition=PARTITION)
+    env = _environment(run)
+
+    # Transform models are not partitioned (phlo-transform has no partitions yet).
+    log_step(f"Step 6: Materialise {MART} through phlo-transform")
+    _materialize(run, "events_summary")
+    rows = _mart_rows(run, env)
+    _expect(rows == EXPECTED_MART, f"{MART} is {rows}, expected {EXPECTED_MART}")
+    log_success(f"{MART} built by phlo-transform and read back through the API")
+
+    log_step("Step 7: Workspace tests ran as asset checks")
+    _verify_checks(run, env)
+    log_success(f"events_summary: {', '.join(sorted(EXPECTED_CHECKS))} passed")
+
+    log_step("Step 8: Re-materialise: unchanged model, same rows")
+    _materialize(run, "events_summary")
+    rows = _mart_rows(run, env)
+    _expect(rows == EXPECTED_MART, f"re-run left {MART} as {rows}")
+    log_success("Re-run kept the mart unchanged")
+
+
+def run_transform_phases(run: GoldenPathRun) -> None:
+    """Run the phlo-transform golden path from a fresh project to an API query."""
+    log_info(f"Stack: {run.args.stack}, transforms: phlo-transform")
+    _init_project(run)
+    _start_services(run)
+    _run_pipeline(run)
+    log_step(f"=== phlo-transform golden path ({run.args.stack}) complete")

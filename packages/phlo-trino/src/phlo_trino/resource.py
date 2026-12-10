@@ -39,6 +39,7 @@ from trino.dbapi import connect
 import phlo.telemetry as phlo_observe
 from phlo.capabilities import (
     CapabilitySupport,
+    EngineSession,
     MaintenanceExecutionError,
     MaintenanceExecutionPhase,
     MaintenancePreconditionError,
@@ -578,6 +579,25 @@ class TrinoResource:
             if "already exists" not in str(exc).lower():
                 raise
         return True
+
+    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+        """Describe the Trino session another SQL tool opens (``SessionQueryEngine``).
+
+        Trino has no read-only session; ``read_only`` callers rely on the
+        catalog's own grants. The catalog is the base one: ref-owned catalogs
+        come from ``provision_ref_query_catalog``.
+        """
+        del read_only
+        settings = get_trino_settings()
+        host = self.host or config.trino_host
+        port = self.port or config.trino_port
+        return EngineSession(
+            dialect="trino",
+            endpoint=f"{settings.trino_scheme()}://{host}:{port}",
+            user=self.user,
+            catalog=self.catalog or config.trino_catalog,
+            ca_file=getattr(settings, "_ca_file", None) or None,
+        )
 
     def query(self, sql: str) -> QueryRows:
         """Run one statement and return its columns, Trino type names and rows."""

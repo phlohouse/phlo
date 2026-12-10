@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.capabilities import AssetSpec, CheckResult, MaterializeResult
+from phlo.capabilities import AssetSpec, CheckResult, EngineSession, MaterializeResult
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.helpers.testing import FakeRuntimeContext
@@ -14,6 +14,7 @@ from phlo_transform import assets as assets_module
 from phlo_transform.assets import (
     _column_lineage_metadata,
     adapter_args,
+    adapter_invocation,
     build_workspace_asset_specs,
     has_dbt_project,
     provider_is_active,
@@ -184,7 +185,7 @@ def test_run_translates_materialization_and_only_own_tests(
     }
     seen: list[list[str]] = []
 
-    def fake_run_json(binary, args, *, settings, root):
+    def fake_run_json(binary, args, *, settings, root, environment=None):
         seen.append(list(args))
         return payload, _invocation()
 
@@ -398,24 +399,41 @@ def test_transform_assets_skip_the_workspace_when_dbt_is_active(
     assert called == []
 
 
+class _SessionEngine:
+    """A query engine provider that describes its session (``SessionQueryEngine``)."""
+
+    def __init__(self, session: EngineSession) -> None:
+        self.session = session
+
+    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+        return self.session
+
+
+class _RefSessionEngine(_SessionEngine):
+    def provision_ref_query_catalog(self, ref: str) -> str:
+        return "phlo_" + ref.replace("/", "_")
+
+    def drop_ref_query_catalog(self, ref: str) -> None:
+        """Match the query-engine ref catalog protocol."""
+
+
+def _resolution(name: str, provider: object):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(name=name, provider=provider, metadata={})
+
+
+def _use_engine(monkeypatch: pytest.MonkeyPatch, resolution) -> None:
+    monkeypatch.setattr(
+        assets_module, "_query_engine_resolution", lambda runtime, discover=False: resolution
+    )
+
+
 def test_adapter_args_provision_the_runtime_ref_catalog(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from types import SimpleNamespace
-
-    class CatalogManager:
-        def provision_ref_query_catalog(self, ref: str) -> str:
-            return "phlo_" + ref.replace("/", "_")
-
-        def drop_ref_query_catalog(self, ref: str) -> None:
-            """Match the query-engine ref catalog protocol."""
-
-    resolution = SimpleNamespace(
-        name="trino",
-        provider=CatalogManager(),
-        metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
-    )
-    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: resolution)
+    session = EngineSession(dialect="trino", endpoint="http://trino:8080", catalog="iceberg")
+    _use_engine(monkeypatch, _resolution("trino", _RefSessionEngine(session)))
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
     settings = TransformSettings(_project_root=tmp_path)
     runtime = FakeRuntimeContext(tags={"phlo/ref": "ci/pr-1"})
@@ -430,14 +448,8 @@ def test_adapter_args_provision_the_runtime_ref_catalog(
 def test_adapter_args_use_the_engine_catalog_without_a_ref(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from types import SimpleNamespace
-
-    resolution = SimpleNamespace(
-        name="trino",
-        provider=object(),
-        metadata={"host": "trino", "port": 8080, "default_catalog": "iceberg"},
-    )
-    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: resolution)
+    session = EngineSession(dialect="trino", endpoint="http://trino:8080", catalog="iceberg")
+    _use_engine(monkeypatch, _resolution("trino", _SessionEngine(session)))
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
     settings = TransformSettings(_project_root=tmp_path)
 
@@ -447,41 +459,94 @@ def test_adapter_args_use_the_engine_catalog_without_a_ref(
     assert "--environment" not in args
 
 
-def test_adapter_args_follow_the_project_query_engine(
+def test_adapter_args_follow_the_project_query_engine_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from types import SimpleNamespace
-
+    """The engine's session picks the adapter; nothing here names the engine plugin."""
     monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
     monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
-    trino = SimpleNamespace(name="trino", provider=object(), metadata={"host": "q", "port": 8081})
-    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: trino)
+    session = EngineSession(
+        dialect="trino", endpoint="https://q:8081", user="phlo", password="s3cret", ca_file="/ca"
+    )
+    _use_engine(monkeypatch, _resolution("any-plugin-name", _SessionEngine(session)))
     settings = TransformSettings(_project_root=tmp_path)
 
-    args = adapter_args(FakeRuntimeContext(), settings)
+    args, environment = adapter_invocation(FakeRuntimeContext(), settings)
 
-    assert args[:4] == ["--adapter", "trino", "--trino-endpoint", "http://q:8081"]
+    assert args[:4] == ["--adapter", "trino", "--trino-endpoint", "https://q:8081"]
+    assert args[args.index("--trino-user") + 1] == "phlo"
+    assert "s3cret" not in " ".join(args)
+    assert "--trino-password" not in args
+    assert environment == {"PHLO_TRINO_PASSWORD": "s3cret", "SSL_CERT_FILE": "/ca"}
+
+
+def test_explicit_trino_password_travels_in_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_ENDPOINT", "http://trino:8080")
+    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_PASSWORD", "from-settings")
+    args, environment = adapter_invocation(None, TransformSettings(_project_root=tmp_path))
+
+    assert "from-settings" not in args
+    assert environment["PHLO_TRINO_PASSWORD"] == "from-settings"
+
+
+def test_in_process_engine_session_attaches_the_project_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_DUCKDB_PATH", raising=False)
+    session = EngineSession(
+        dialect="duckdb",
+        catalog="lake",
+        setup_sql=("INSTALL ducklake", "ATTACH 'ducklake:x' AS lake", "USE lake"),
+    )
+    _use_engine(monkeypatch, _resolution("duckdb", _SessionEngine(session)))
+
+    args, environment = adapter_invocation(FakeRuntimeContext(), TransformSettings())
+
+    assert args == ["--adapter", "duckdb", "--duckdb-path", ":memory:"]
+    assert environment == {
+        "PHLO_TRANSFORM_DUCKDB_SETUP": (
+            "INSTALL ducklake;\nATTACH 'ducklake:x' AS lake;\nUSE lake;"
+        )
+    }
+
+
+def test_adapter_args_refuse_an_engine_without_a_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
+    _use_engine(monkeypatch, _resolution("clickhouse", object()))
+
+    with pytest.raises(PhloCapabilitySetupError, match="query engine 'clickhouse'"):
+        adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
+
+
+def test_adapter_args_refuse_a_dialect_the_binary_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    session = EngineSession(dialect="clickhouse", endpoint="http://clickhouse:8123")
+    _use_engine(monkeypatch, _resolution("clickhouse", _SessionEngine(session)))
+
+    with pytest.raises(PhloCapabilitySetupError, match="no adapter for the project's query engine"):
+        adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
 
 
 def test_adapter_args_never_point_trino_at_another_engine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from types import SimpleNamespace
-
-    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
     monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
-    clickhouse = SimpleNamespace(
-        name="clickhouse", provider=object(), metadata={"host": "clickhouse", "port": 8123}
+    session = EngineSession(
+        dialect="clickhouse", endpoint="http://clickhouse:8123", catalog="clickhouse_db"
     )
-    monkeypatch.setattr(assets_module, "_query_engine_resolution", lambda runtime: clickhouse)
-    settings = TransformSettings(_project_root=tmp_path)
-
-    with pytest.raises(PhloCapabilitySetupError, match="query engine 'clickhouse'"):
-        adapter_args(FakeRuntimeContext(), settings)
-
+    _use_engine(monkeypatch, _resolution("clickhouse", _SessionEngine(session)))
     monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
-    clickhouse.metadata["default_catalog"] = "clickhouse_db"
+
     args = adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
+
     assert "http://clickhouse:8123" not in args
     assert "clickhouse_db" not in args
 

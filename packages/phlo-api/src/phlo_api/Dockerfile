@@ -18,6 +18,37 @@ RUN set -eux; \
         install -m 0755 "$PHLO_TRANSFORM_BINARY" /opt/phlo-native/phlo-transform; \
     fi
 
+# phlo-transform's native engine, compiled from a pinned source revision when a
+# project installs phlo-transform (`phlo services init` sets PHLO_TRANSFORM_REF
+# from the installed package). Built on the runtime's own base image so the
+# binary matches its glibc. Without the argument the stage is an empty
+# directory and costs nothing.
+FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS phlo-transform-build
+
+ARG PHLO_TRANSFORM_REF=""
+ARG PHLO_TRANSFORM_REPOSITORY="https://github.com/phlohouse/phlo-transform"
+ARG PHLO_TRANSFORM_RUST_TOOLCHAIN="1.93.0"
+
+COPY --from=phlo-build-context /opt/phlo-build-context/certs/ /usr/local/share/ca-certificates/phlo/
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# hadolint ignore=DL3008
+RUN set -eux; \
+    mkdir -p /opt/phlo-transform/bin; \
+    if [ -n "$PHLO_TRANSFORM_REF" ]; then \
+        [[ "$PHLO_TRANSFORM_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "PHLO_TRANSFORM_REF must be a full commit SHA, got: $PHLO_TRANSFORM_REF" >&2; exit 1; }; \
+        apt-get update; \
+        apt-get install --yes --no-install-recommends build-essential ca-certificates curl git pkg-config; \
+        update-ca-certificates; \
+        export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup; \
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$PHLO_TRANSFORM_RUST_TOOLCHAIN"; \
+        git init -q /tmp/phlo-transform; \
+        git -C /tmp/phlo-transform fetch -q --depth 1 "$PHLO_TRANSFORM_REPOSITORY" "$PHLO_TRANSFORM_REF"; \
+        git -C /tmp/phlo-transform checkout -q FETCH_HEAD; \
+        /opt/cargo/bin/cargo install --locked --path /tmp/phlo-transform/crates/phlo-transform-cli --root /opt/phlo-transform; \
+        /opt/phlo-transform/bin/phlo-transform --version; \
+    fi
+
 FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS runtime
 
 WORKDIR /app
@@ -86,6 +117,7 @@ RUN apt-get purge -y --auto-remove gcc libc6-dev \
 
 COPY --from=phlo-build-context /opt/phlo-build-context/phlo-api-entrypoint.sh /usr/local/bin/phlo-api-entrypoint.sh
 COPY --from=phlo-build-context /opt/phlo-native/ /usr/local/bin/
+COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/
 
 # Reject an unusable approved binary in the final runtime, not on the first save.
 RUN if [ -f /usr/local/bin/phlo-transform ]; then phlo-transform --version; fi

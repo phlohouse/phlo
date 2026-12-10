@@ -208,6 +208,41 @@ def apply_uv_lock_env_override(
     return env_overrides
 
 
+def provider_image_build_args() -> dict[str, str]:
+    """Return the image build arguments installed transformation providers ask for.
+
+    A provider that is installed but fails to load contributes nothing; its own
+    commands report the failure.
+    """
+    from importlib.metadata import entry_points
+
+    args: dict[str, str] = {}
+    for entry_point in entry_points(group="phlo.plugins.transformation_providers"):
+        try:
+            plugin = entry_point.load()()
+            contributed = plugin.get_image_build_args()
+        # reason: a broken provider must not block services init.
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "transformation_provider_build_args_failed",
+                provider=entry_point.name,
+                exc_info=True,
+            )
+            continue
+        for key, value in (contributed or {}).items():
+            if value:
+                args.setdefault(str(key), str(value))
+    return args
+
+
+def apply_provider_image_build_args(env_overrides: dict[str, object]) -> dict[str, object]:
+    """Add installed providers' image build arguments unless phlo.yaml ``env:`` sets them."""
+    result = dict(env_overrides)
+    for key, value in provider_image_build_args().items():
+        result.setdefault(key, value)
+    return result
+
+
 def stale_generated_build_inputs(
     discovery: ServiceDiscovery,
     phlo_dir: Path,
@@ -894,7 +929,10 @@ DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
 # Installed ingestion providers get the phlo-api extra of the same name when
 # phlo-api publishes one, so the source kinds they declare reach the Sources page.
-_API_AUTHORING_GROUPS = ("phlo.plugins.ingestion_providers",)
+_API_AUTHORING_GROUPS = (
+    "phlo.plugins.ingestion_providers",
+    "phlo.plugins.transformation_providers",
+)
 # Capabilities whose selected provider the API reads tables through.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
 
@@ -1472,6 +1510,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     except (ValueError, OSError) as exc:
         raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
+    env_overrides = apply_provider_image_build_args(env_overrides)
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}

@@ -289,7 +289,19 @@ def _build_parser() -> argparse.ArgumentParser:
 
               # DuckLake + DuckDB stack: ingest, dbt, checks, API and Observatory query
               python scripts/run_golden_path.py --stack ducklake
+
+              # phlo-transform instead of dbt (either stack): engine built into the images
+              python scripts/run_golden_path.py --transform phlo-transform --stack ducklake
         """),
+    )
+    parser.add_argument(
+        "--transform",
+        choices=["dbt", "phlo-transform"],
+        default="dbt",
+        help=(
+            "Transformation engine: dbt (the default path) or phlo-transform, which runs "
+            "a focused end-to-end check of the Phlo Transform engine on the chosen stack"
+        ),
     )
     parser.add_argument(
         "--stack",
@@ -391,6 +403,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             setattr(args, flag, True)
     if args.stack == "ducklake" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
         parser.error("--stack ducklake runs its own checks; the --test-* flags are lakehouse only")
+    if args.transform != "dbt" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
+        parser.error("--transform phlo-transform runs its own checks; drop the --test-* flags")
     return args
 
 
@@ -398,6 +412,8 @@ def _new_run(args: argparse.Namespace) -> GoldenPathRun:
     default_project_name = (
         "phlo-golden-path" if args.stack == "lakehouse" else f"phlo-golden-path-{args.stack}"
     )
+    if args.transform != "dbt":
+        default_project_name += "-transform"
     default_project_root = Path.home() / "tmp"
     project_name = args.project_dir.name if args.project_dir else default_project_name
     project_dir = (
@@ -1479,6 +1495,13 @@ def _cleanup(run: GoldenPathRun) -> None:
 
 def _run_phases(run: GoldenPathRun) -> None:
     """Run the core workflow, then each requested optional service test."""
+    if run.args.transform == "phlo-transform":
+        from golden_path_transform import run_transform_phases
+
+        run_transform_phases(run)
+        if run.args.keep_running:
+            _wait_until_interrupted()
+        return
     if run.args.stack == "ducklake":
         from golden_path_ducklake import run_ducklake_phases
 
@@ -1540,10 +1563,11 @@ def _report_container_state(run: GoldenPathRun, *, tail: int = 120) -> None:
         print(logs.stdout + logs.stderr, flush=True)
 
 
-def _stack_failures() -> type[Exception]:
+def _stack_failures() -> tuple[type[Exception], ...]:
     from golden_path_ducklake import DuckLakeGoldenPathFailure
+    from golden_path_transform import TransformGoldenPathFailure
 
-    return DuckLakeGoldenPathFailure
+    return (DuckLakeGoldenPathFailure, TransformGoldenPathFailure)
 
 
 def main() -> int:
@@ -1558,7 +1582,7 @@ def main() -> int:
     try:
         _run_phases(run)
         return 0
-    except (GoldenPathFailure, _stack_failures()) as exc:
+    except (GoldenPathFailure, *_stack_failures()) as exc:
         if not isinstance(exc, GoldenPathFailure):
             log_error(str(exc))
         _report_container_state(run)

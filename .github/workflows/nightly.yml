@@ -209,6 +209,10 @@ jobs:
     name: nightly / DuckLake stack
     uses: ./.github/workflows/ducklake-stack.yml
 
+  transform-stack:
+    name: nightly / phlo-transform stack
+    uses: ./.github/workflows/transform-stack.yml
+
   live-packages:
     name: nightly / live packages
     uses: ./.github/workflows/live-packages.yml
@@ -229,6 +233,7 @@ jobs:
       - platform-support
       - crash-recovery
       - ducklake-stack
+      - transform-stack
       - live-packages
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -285,6 +290,7 @@ jobs:
           PLATFORM_SUPPORT: ${{ steps.platform.outputs.result }}
           CRASH_RECOVERY: ${{ needs.crash-recovery.result }}
           DUCKLAKE_STACK: ${{ needs.ducklake-stack.result }}
+          TRANSFORM_STACK: ${{ needs.transform-stack.result }}
           LIVE_PACKAGES: ${{ needs.live-packages.result }}
         run: |
           set -euo pipefail
@@ -294,7 +300,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$LIVE_PACKAGES"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

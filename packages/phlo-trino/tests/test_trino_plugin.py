@@ -119,3 +119,19 @@ def test_optional_preview_bundle_is_not_activated_by_the_trino_service():
     service_definition = TrinoServicePlugin().service_definition
     runtime_files = {file_spec["source"] for file_spec in service_definition["files"]}
     assert not any(path.startswith("preview/") for path in runtime_files)
+
+
+def test_trino_describes_its_session_for_external_tools() -> None:
+    """Tools such as phlo-transform open their own Trino session from this."""
+    from phlo.capabilities.interfaces import SessionQueryEngine
+    from phlo_trino.resource import TrinoResource
+
+    resource = TrinoResource(host="trino", port=8080, catalog="iceberg")
+    assert isinstance(resource, SessionQueryEngine)
+    session = resource.engine_session()
+    assert session.dialect == "trino"
+    assert session.endpoint == "http://trino:8080"
+    assert session.catalog == "iceberg"
+    assert session.user == "dagster"
+    assert session.password is None
+    assert session.setup_sql == ()

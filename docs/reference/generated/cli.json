@@ -4712,6 +4712,26 @@
           "type": "choice"
         },
         {
+          "choices": [
+            "dbt",
+            "phlo-transform"
+          ],
+          "default": "dbt",
+          "envvar": null,
+          "help": "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "transform",
+          "nargs": 1,
+          "options": [
+            "--transform"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Initialize in non-empty directory",
@@ -12233,18 +12253,34 @@
         "json": false
       },
       "command": "phlo transform install",
-      "description": "Download the pinned portable engine binary into .phlo/bin.",
+      "description": "Install the engine into .phlo/bin: the pinned revision, built with cargo.",
       "kind": "command",
       "package": "phlo-transform",
       "parameters": [
         {
           "default": null,
           "envvar": null,
-          "help": "Release version to download (default: settings).",
+          "help": "Download this published release instead of building the pinned engine revision.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
-          "name": "version",
+          "name": "release",
+          "nargs": 1,
+          "options": [
+            "--release"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "legacy_version",
           "nargs": 1,
           "options": [
             "--version"

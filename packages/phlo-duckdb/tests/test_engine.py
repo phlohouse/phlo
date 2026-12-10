@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
+from phlo.capabilities.interfaces import EngineAttachment, EngineSecret, SessionQueryEngine
 from phlo.exceptions import PhloConfigError
 from phlo_duckdb import engine
-from phlo_duckdb.engine import DuckDBEngine, attach_sql
+from phlo_duckdb.engine import DuckDBEngine, attach_sql, setup_statements
 
 
 def test_attach_sql_quotes_values_and_skips_false_options() -> None:
@@ -68,6 +68,48 @@ def test_dbt_profile_output_attaches_the_store(attachment: EngineAttachment) -> 
     assert output["settings"]["TimeZone"] == "UTC"
     # read_only=False is dropped rather than rendered.
     assert output["attach"] == [{"path": attachment.path, "alias": "lake"}]
+
+
+def test_engine_session_setup_sql_opens_the_store(attachment: EngineAttachment) -> None:
+    """Another DuckDB process running the session's setup SQL sees the same tables."""
+    import duckdb
+
+    db = DuckDBEngine()
+    assert isinstance(db, SessionQueryEngine)
+    session = db.engine_session()
+    assert session.dialect == "duckdb"
+    assert session.catalog == "lake"
+    assert session.endpoint is None
+    conn = duckdb.connect()
+    try:
+        for statement in session.setup_sql:
+            conn.execute(statement)
+        assert conn.execute("SELECT count(*) FROM raw.events").fetchall() == [(3,)]
+    finally:
+        conn.close()
+
+
+def test_setup_statements_register_secrets_before_attaching() -> None:
+    statements = setup_statements(
+        EngineAttachment(
+            alias="lake",
+            path="ducklake:postgres:dbname=lake",
+            extensions=("ducklake", "postgres"),
+            secrets=(EngineSecret(kind="s3", options={"key_id": "k", "secret": "it's"}),),
+            schema="raw",
+        ),
+        extension_directory="/ext",
+    )
+    assert statements == (
+        "SET extension_directory = '/ext'",
+        'INSTALL "ducklake"',
+        'LOAD "ducklake"',
+        'INSTALL "postgres"',
+        'LOAD "postgres"',
+        "CREATE OR REPLACE TEMPORARY SECRET \"phlo_lake_0\" (TYPE s3, KEY_ID 'k', SECRET 'it''s')",
+        "ATTACH 'ducklake:postgres:dbname=lake' AS \"lake\"",
+        'USE "lake"."raw"',
+    )
 
 
 class _Resolution:

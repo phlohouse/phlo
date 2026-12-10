@@ -1,0 +1,67 @@
+name: phlo-transform stack
+
+# Runs phlo-transform end to end from a fresh `phlo init --transform
+# phlo-transform` project on both supported stacks: the Dagster and API images
+# compile the pinned engine revision in, dlt ingests the csv-batch events, a
+# Phlo Transform model is materialised through the real binary (Trino on
+# Iceberg/Nessie, DuckDB on DuckLake), its workspace tests run as asset checks
+# and the mart is read back through the API. Every image is built from this
+# checkout; compiling the engine takes most of the run. Nightly calls it; it
+# also runs on demand and on pull requests that change the adapter, the image
+# build that carries the engine, or the lane itself.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packages/phlo-transform/**
+      - packages/phlo-dagster/src/phlo_dagster/Dockerfile
+      - packages/phlo-api/src/phlo_api/Dockerfile
+      - scripts/golden_path_transform.py
+      - .github/workflows/transform-stack.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: transform-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golden-path:
+    name: transform / golden path (${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [ducklake, lakehouse]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the complete service workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Free disk space for the engine build
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - name: Run the phlo-transform golden path from a fresh project
+        env:
+          STACK: ${{ matrix.stack }}
+        run: >-
+          uv run --locked python scripts/run_golden_path.py
+          --transform phlo-transform --stack "$STACK" --mode dev --auto-cleanup
+          --project-dir "$RUNNER_TEMP/phlo-golden-path-transform-$STACK"

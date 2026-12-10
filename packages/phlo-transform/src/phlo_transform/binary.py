@@ -3,8 +3,11 @@
 The Python provider is a thin adapter over the Rust engine: every semantic
 answer comes from the binary's JSON reports rather than a reimplementation.
 The binary is looked up in ``PHLO_TRANSFORM_BIN``, then ``.phlo/bin``, then
-``PATH``; ``phlo transform install`` downloads the pinned portable release
-into ``.phlo/bin`` so a project can carry its engine version with it.
+``PATH``. A project binary built for another operating system (a macOS
+``.phlo/bin`` seen from a Linux container) is skipped. ``phlo transform
+install`` builds the pinned engine revision from source into ``.phlo/bin``
+(or downloads a named release), and service images compile the same revision
+in, so the host and the stack run one engine.
 """
 
 from __future__ import annotations
@@ -30,7 +33,13 @@ from phlo_transform.settings import TransformSettings
 logger = get_logger(__name__)
 
 RELEASE_BASE_URL = "https://github.com/phlohouse/phlo-transform/releases/download"
+SOURCE_REPOSITORY = "https://github.com/phlohouse/phlo-transform"
 BINARY_NAME = "phlo-transform"
+# The engine revision this package is tested against. Service images compile it
+# in (PHLO_TRANSFORM_REF) and `phlo transform install` builds it. Its bundled
+# DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
+# refuse readers of another format version.
+ENGINE_REVISION = "c9e6417a0bf113d296eb7b553f9b12065b3300fb"
 
 _TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -97,20 +106,51 @@ def release_target() -> str:
     return target
 
 
+_EXECUTABLE_MAGIC = {
+    "linux": (b"\x7fELF",),
+    "darwin": (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe"),
+    "windows": (b"MZ",),
+}
+
+
+def runs_here(path: Path) -> bool:
+    """Return False for an executable built for another operating system.
+
+    A project's ``.phlo/bin`` is shared between the host and the stack's
+    containers through the project mount, so a macOS binary installed on the
+    host must not shadow the Linux engine compiled into the image.
+    """
+
+    magics = _EXECUTABLE_MAGIC.get(platform.system().lower())
+    if magics is None:
+        return True
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(4)
+    except OSError:
+        return False
+    return head.startswith(magics)
+
+
 def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
     """Return the first usable binary path, or None when none is installed."""
 
-    candidates: list[Path] = []
     if settings.binary:
         configured = Path(settings.binary).expanduser()
-        candidates.append(configured if configured.is_absolute() else project_root / configured)
-    candidates.append(project_root / ".phlo" / "bin" / binary_name())
+        configured = configured if configured.is_absolute() else project_root / configured
+        # An explicitly configured binary is used as given; a wrong one fails loudly.
+        return configured if configured.is_file() else None
+    candidates = [project_root / ".phlo" / "bin" / binary_name()]
     on_path = shutil.which(BINARY_NAME)
     if on_path:
         candidates.append(Path(on_path))
     for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+        if not candidate.is_file():
+            continue
+        if not runs_here(candidate):
+            logger.info("phlo_transform_binary_skipped_other_platform", path=str(candidate))
+            continue
+        return candidate
     return None
 
 
@@ -126,7 +166,7 @@ def require_binary(project_root: Path, settings: TransformSettings) -> Path:
         message="phlo-transform workspace found but the phlo-transform executable is missing",
         suggestions=[
             "Run: phlo transform install",
-            "Or install it on PATH: cargo install --path crates/phlo-transform-cli",
+            "In the stack, run phlo services init so the images compile the engine in",
             "Or set PHLO_TRANSFORM_BIN to an existing executable",
         ],
     )
@@ -264,6 +304,64 @@ def _safe_extract(archive: Path, destination: Path) -> list[Path]:
     return extracted
 
 
+def install_from_source(
+    project_root: Path,
+    settings: TransformSettings,
+    *,
+    revision: str | None = None,
+    force: bool = False,
+) -> Path:
+    """Build the pinned engine revision with cargo into ``.phlo/bin`` and return it."""
+
+    destination = project_root / ".phlo" / "bin"
+    target_path = destination / binary_name()
+    if target_path.exists() and runs_here(target_path) and not force:
+        return target_path
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message="Building the phlo-transform engine needs Rust's cargo on PATH",
+            suggestions=[
+                "Install Rust from https://rustup.rs, then run phlo transform install again",
+                "Or download a published release: phlo transform install --release 0.1.0",
+            ],
+        )
+    rev = revision or ENGINE_REVISION
+    with tempfile.TemporaryDirectory() as temporary:
+        command = [
+            cargo,
+            "install",
+            "--locked",
+            "--git",
+            SOURCE_REPOSITORY,
+            "--rev",
+            rev,
+            "phlo-transform-cli",
+            "--root",
+            temporary,
+        ]
+        logger.info("phlo_transform_engine_build_started", revision=rev)
+        # reason: cargo is resolved from PATH and the arguments are fixed here.
+        completed = subprocess.run(command, check=False)  # noqa: S603
+        built = Path(temporary) / "bin" / binary_name()
+        if completed.returncode != 0 or not built.is_file():
+            raise PhloCapabilitySetupError(
+                capability="transform",
+                required=True,
+                message=f"cargo could not build phlo-transform at {rev}",
+                suggestions=["Read cargo's output above", "Check network access to github.com"],
+            )
+        destination.mkdir(parents=True, exist_ok=True)
+        staged = destination / f".{binary_name()}.tmp"
+        shutil.copyfile(built, staged)
+    staged.chmod(0o755)
+    staged.replace(target_path)
+    logger.info("phlo_transform_binary_installed", revision=rev, path=str(target_path))
+    return target_path
+
+
 def install_binary(
     project_root: Path,
     settings: TransformSettings,
@@ -330,14 +428,18 @@ def install_binary(
 
 __all__ = [
     "BINARY_NAME",
+    "ENGINE_REVISION",
+    "SOURCE_REPOSITORY",
     "RELEASE_BASE_URL",
     "Invocation",
     "binary_name",
     "binary_version",
     "find_binary",
     "install_binary",
+    "install_from_source",
     "release_target",
     "require_binary",
     "run_cli",
     "run_json",
+    "runs_here",
 ]

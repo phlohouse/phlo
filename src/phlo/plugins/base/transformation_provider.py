@@ -77,3 +77,14 @@ class TransformationProviderPlugin(Plugin, ABC):
     def get_manifest_loader(self) -> Any | None:
         """Return a manifest loader function, or None if not available."""
         return None
+
+    def get_image_build_args(self) -> dict[str, str]:
+        """Return build arguments the stack's service images need for this provider.
+
+        A provider that runs a native engine names the engine build to compile
+        into the images (for example a pinned source revision). ``phlo services
+        init`` passes these to the image builds; a service whose ``build.local_args``
+        lists one builds locally instead of pulling the published image. Values
+        set in phlo.yaml ``env:`` win.
+        """
+        return {}

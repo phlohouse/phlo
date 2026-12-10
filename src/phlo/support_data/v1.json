@@ -145,6 +145,7 @@
         "package:phlo-traefik",
         "package:phlo-duckdb",
         "package:phlo-ducklake",
+        "package:phlo-transform",
         "package:phlo-clickhouse",
         "package:phlo-mcp",
         "package:phlo-rustfs",
@@ -214,7 +215,6 @@
         "package:phlo-observatory-example",
         "package:phlo-pgweb",
         "package:phlo-testing",
-        "package:phlo-transform",
         "service:pgweb"
       ],
       "reason": "These surfaces support local development or testing and do not establish a production deployment guarantee."
@@ -727,13 +727,16 @@
     },
     {
       "name": "phlo-transform",
-      "scope": "outside_v1",
-      "target_status": "development_only",
-      "current_maturity": "development_only",
-      "reason": "The package exposes provider-neutral SQL transform declarations and native Phlo Transform workspaces to orchestrators, and provides the phlo transform CLI. It is not part of the tested v1 support contract.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Phlo Transform engine as a tested alternative to dbt (dbt stays the default), chosen with `phlo init --transform phlo-transform`. The Dagster and API images compile the pinned engine revision in. The phlo-transform stack lane runs it nightly from a fresh project on Trino/Iceberg/Nessie and on DuckLake/DuckDB: ingestion, a model materialised through the real binary, workspace tests as asset checks and the mart read through the API. Partitions and native full refresh are not supported yet. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-transform/pyproject.toml",
-        "packages/phlo-transform/tests"
+        "packages/phlo-transform/tests",
+        "scripts/golden_path_transform.py",
+        ".github/workflows/transform-stack.yml",
+        "docs/guides/transform-with-phlo-transform.md"
       ]
     }
   ],

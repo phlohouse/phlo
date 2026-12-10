@@ -1086,6 +1086,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `project_name` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `template` | option | `--template` | `text` | false | `minimal` | none |
 | `stack` | option | `--stack` | `choice` | false | `lakehouse` | choices: lakehouse, ducklake |
+| `transform` | option | `--transform` | `choice` | false | `dbt` | choices: dbt, phlo-transform |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `list_templates` | option | `--list-templates` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
@@ -2542,13 +2543,14 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo transform install`
 
-Download the pinned portable engine binary into .phlo/bin.
+Install the engine into .phlo/bin: the pinned revision, built with cargo.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `version` | option | `--version` | `text` | false | `none` | none |
+| `release` | option | `--release` | `text` | false | `none` | none |
+| `legacy_version` | option | `--version` | `text` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 
 ## `phlo transform lineage`

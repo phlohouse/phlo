@@ -10,9 +10,9 @@ Phlo `0.19.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 32 |
+| [Supported](#supported) | 33 |
 | [Preview](#preview) | 8 |
-| [Development only](#development-only) | 4 |
+| [Development only](#development-only) | 3 |
 
 ## Supported
 
@@ -52,6 +52,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.16.2 |
 | `phlo-superset` | superset service plugin for Phlo | no | optional | 0.16.2 |
 | `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.16.2 |
+| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | optional | 0.2.0 |
 
 ## Preview
 
@@ -77,4 +78,3 @@ These are for local development, examples, and tests. Do not deploy them.
 | `phlo-observatory-example` | Example Observatory extension plugin | no | outside v1 | 0.16.2 |
 | `phlo-pgweb` | pgweb service plugin for Phlo | no | outside v1 | 0.16.2 |
 | `phlo-testing` | Testing utilities for Phlo | no | outside v1 | 0.17.2 |
-| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | outside v1 | 0.2.0 |

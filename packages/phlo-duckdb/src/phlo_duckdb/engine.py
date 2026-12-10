@@ -18,6 +18,7 @@ from phlo.capabilities.interfaces import (
     EngineAttachableTableStore,
     EngineAttachment,
     EngineSecret,
+    EngineSession,
     QueryPreviewResult,
     QueryRows,
 )
@@ -117,6 +118,28 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
             ],
         )
     return attachment
+
+
+def setup_statements(attachment: EngineAttachment, *, extension_directory: str) -> tuple[str, ...]:
+    """Return the SQL that gives a fresh DuckDB session the project's tables.
+
+    The same steps ``open_connection`` takes, as statements another DuckDB
+    process can run: extensions, secrets, ``ATTACH`` and ``USE``. Secret
+    statements carry credentials.
+    """
+    statements = [f"SET extension_directory = {quote_literal(extension_directory)}"]
+    for name in attachment.extensions:
+        statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
+    statements.extend(
+        secret_sql(f"phlo_{attachment.alias}_{index}", secret)
+        for index, secret in enumerate(attachment.secrets)
+    )
+    statements.append(attach_sql(attachment))
+    target = quote_identifier(attachment.alias)
+    if attachment.schema is not None:
+        target = f"{target}.{quote_identifier(attachment.schema)}"
+    statements.append(f"USE {target}")
+    return tuple(statements)
 
 
 def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> None:
@@ -267,6 +290,22 @@ class DuckDBEngine:
             column_types=[str(column[1]) for column in description],
             rows=[dict(zip(columns, row, strict=True)) for row in rows[:page]],
             has_more=len(rows) > page,
+        )
+
+    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+        """Describe a DuckDB session on the table store (``SessionQueryEngine``).
+
+        DuckDB runs in the caller's process, so the session is its setup SQL:
+        the table store attached and selected, as ``connect`` does here.
+        """
+        attachment = table_store_attachment(read_only=read_only)
+        return EngineSession(
+            dialect=ENGINE_NAME,
+            catalog=attachment.alias,
+            schema=attachment.schema,
+            setup_sql=setup_statements(
+                attachment, extension_directory=get_settings().extension_directory()
+            ),
         )
 
     def dbt_profile_output(self, *, schema: str, threads: int | None = None) -> dict[str, Any]:

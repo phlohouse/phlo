@@ -76,3 +76,20 @@ def test_phlo_discovers_transform_providers() -> None:
 
     assert isinstance(registry.get("asset_provider", "transform"), TransformAssetProvider)
     assert isinstance(registry.get("transformation_provider", "transform"), TransformProvider)
+
+
+def test_provider_asks_the_images_for_the_pinned_engine_only_when_used(
+    tmp_path, monkeypatch
+) -> None:
+    from phlo_transform.binary import ENGINE_REVISION
+    from phlo_transform.plugin import TransformProvider
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_ROOT", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: p\n")
+    assert TransformProvider().get_image_build_args() == {}
+
+    (tmp_path / "phlo.toml").write_text("[transform]\n")
+    assert TransformProvider().get_image_build_args() == {"PHLO_TRANSFORM_REF": ENGINE_REVISION}

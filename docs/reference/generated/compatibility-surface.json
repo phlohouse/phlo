@@ -3365,6 +3365,25 @@
           "type": "choice"
         },
         {
+          "choices": [
+            "dbt",
+            "phlo-transform"
+          ],
+          "default": "dbt",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "transform",
+          "nargs": 1,
+          "options": [
+            "--transform"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

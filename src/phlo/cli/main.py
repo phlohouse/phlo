@@ -343,6 +343,16 @@ def _has_existing_content(project_dir: Path) -> bool:
         "(DuckLake tables on disk, DuckDB queries, no storage services)."
     ),
 )
+@click.option(
+    "--transform",
+    type=click.Choice(["dbt", "phlo-transform"]),
+    default="dbt",
+    show_default=True,
+    help=(
+        "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace "
+        "run by the Phlo Transform engine)."
+    ),
+)
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
 @click.option("--list-templates", is_flag=True, help="List available project templates and exit.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
@@ -351,6 +361,7 @@ def init(
     project_name: str | None,
     template: str,
     stack: str,
+    transform: str,
     force: bool,
     list_templates: bool,
     output_json: bool,
@@ -366,6 +377,7 @@ def init(
         phlo init . --force                # Initialize in current directory
         phlo init weather-pipeline --template csv-batch
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
+        phlo init shop --transform phlo-transform  # SQL models without dbt
     """
     if list_templates:
         items = [
@@ -418,7 +430,7 @@ def init(
     # Create project structure
     try:
         selected_template = _create_project_structure(
-            project_dir, project_metadata_name, template, stack
+            project_dir, project_metadata_name, template, stack, transform
         )
         next_steps = _render_next_steps(selected_template)
 
@@ -430,6 +442,7 @@ def init(
                         "project_name": project_metadata_name,
                         "template": selected_template.metadata.name,
                         "stack": stack,
+                        "transform": transform,
                         "generated_paths": list(selected_template.metadata.generated_paths),
                         "next_steps": (
                             [f"cd {project_dir}", *next_steps]
@@ -495,10 +508,14 @@ def _rollback_failed_init(project_dir: Path, project_existed: bool, before: set[
 
 
 def _create_project_structure(
-    project_dir: Path, project_name: str, template: str, stack: str = "lakehouse"
+    project_dir: Path,
+    project_name: str,
+    template: str,
+    stack: str = "lakehouse",
+    transform: str = "dbt",
 ):
-    """Resolve the named project template, validate its packages and apply the stack."""
-    from phlo.cli.templates.stacks import STACKS, apply_stack
+    """Resolve the named project template, validate its packages, apply stack and transform."""
+    from phlo.cli.templates.stacks import STACKS, apply_stack, apply_transform
 
     try:
         selected_template = get_template(template)
@@ -522,6 +539,12 @@ def _create_project_structure(
     except ValueError as exc:
         raise click.ClickException(
             f"Template '{template}' cannot use stack '{stack}': {exc}"
+        ) from exc
+    try:
+        apply_transform(project_dir, transform)
+    except ValueError as exc:
+        raise click.ClickException(
+            f"Template '{template}' cannot use transform '{transform}': {exc}"
         ) from exc
     return selected_template
 

@@ -458,7 +458,7 @@ class ComposeGenerator:
         optional user overrides from phlo.yaml and conditional settings from
         effective environment values.
         """
-        config = self._service_image_config(service, output_dir)
+        config = self._service_image_config(service, output_dir, env_values)
         self._apply_compose_config(config, service)
         self._apply_source_mount(config, service, dev_mode, phlo_src_path)
         if service_dev_mode and service.dev:
@@ -481,7 +481,13 @@ class ComposeGenerator:
         _make_healthcheck_portable(config)
         return config
 
-    def _service_image_config(self, service: ServiceDefinition, output_dir: Path) -> dict[str, Any]:
+    def _service_image_config(
+        self,
+        service: ServiceDefinition,
+        output_dir: Path,
+        env_values: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        env_values = env_values or {}
         config: dict[str, Any] = {}
 
         # Image or build
@@ -503,6 +509,14 @@ class ComposeGenerator:
             if service.build.get("args"):
                 build_config["args"] = service.build["args"]
             config["build"] = build_config
+            # A build argument the published image was not built with (a native
+            # engine a provider compiles in, say) means the image must be built
+            # here: Compose would otherwise pull the published one and skip it.
+            if any(
+                str(env_values.get(name) or "").strip()
+                for name in service.build.get("local_args") or ()
+            ):
+                config.pop("image", None)
         return config
 
     def _apply_compose_config(self, config: dict[str, Any], service: ServiceDefinition) -> None:

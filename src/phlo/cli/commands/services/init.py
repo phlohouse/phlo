@@ -32,6 +32,7 @@ from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     apply_preview_defaults,
     apply_project_tls,
+    apply_provider_image_build_args,
     apply_sign_in_defaults,
     apply_uv_lock_env_override,
     container_limits,
@@ -485,6 +486,7 @@ def init_cmd(
     _rewrite_tls_files(service_files, services_to_install, existing_config)
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
+    env_overrides = apply_provider_image_build_args(env_overrides)
     limits = container_limits(existing_config)
     compose_content = generate_compose_or_fail(
         composer,
