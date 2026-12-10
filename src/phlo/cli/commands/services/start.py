@@ -73,7 +73,7 @@ from phlo.config.project_secrets import (
     update_project_secrets,
 )
 from phlo.logging import get_logger
-from phlo.plugins.compose.env import missing_generated_secrets
+from phlo.plugins.compose.env import missing_generated_secrets, unsupported_env_settings
 from phlo.plugins.discovery._service_definition import ServicePortRangeError
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -733,6 +733,11 @@ def _preflight_required_env_vars(
     missing = missing_required_env_vars(
         phlo_dir=phlo_dir, project_root=project_root, services=services
     )
+    unsupported = unsupported_env_settings(
+        services, _load_environment(phlo_dir, _load_project_config(project_root))
+    )
+    if unsupported:
+        raise click.ClickException(" ".join(unsupported))
     if not missing:
         return
 
