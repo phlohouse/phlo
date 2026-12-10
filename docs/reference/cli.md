@@ -487,47 +487,48 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 
 ## `phlo catalog`
 
-Manage the lakehouse catalog (Nessie-backed).
+Manage and synchronize the Phlo data catalogue.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Parameters: none.
 
-## `phlo catalog describe`
+## `phlo catalog export-yaml`
 
-Show detailed table metadata.
-
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
-
-| Name | Kind | Options | Type | Required | Default | Other |
-| --- | --- | --- | --- | --- | --- | --- |
-| `table_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
-| `ref` | option | `--ref` | `text` | false | `main` | none |
-
-## `phlo catalog history`
-
-Show table snapshot history.
+Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `table_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
-| `limit` | option | `--limit` | `integer` | false | `10` | none |
-| `ref` | option | `--ref` | `text` | false | `main` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `url` | option | `--url` | `text` | false | `none` | none |
+| `token` | option | `--token` | `text` | false | `none` | none |
+| `output` | option | `-o` `--output` | `path` | false | `none` | none |
 
-## `phlo catalog tables`
+## `phlo catalog status`
 
-List all Iceberg tables in the catalog.
+Check phlo-catalog health.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
-| `namespace` | option | `--namespace` | `text` | false | `none` | none |
-| `ref` | option | `--ref` | `text` | false | `main` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `url` | option | `--url` | `text` | false | `none` | none |
+| `token` | option | `--token` | `text` | false | `none` | none |
+
+## `phlo catalog sync`
+
+Push the full discovered asset graph to phlo-catalog (idempotent).
+
+Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `url` | option | `--url` | `text` | false | `none` | none |
+| `token` | option | `--token` | `text` | false | `none` | none |
+| `project` | option | `--project` | `text` | false | `none` | none |
+| `ref` | option | `--ref` | `text` | false | `none` | none |
+| `prune` | option | `--prune` `--no-prune` | `boolean` | false | `false` | flag |
 
 ## `phlo clickhouse`
 

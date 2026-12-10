@@ -265,6 +265,7 @@ class CatalogHookPlugin(HookPlugin):
         return PluginMetadata(
             name="catalog",
             version="0.1.0",
+            plugin_api=">=1.0,<2",
             description="Push Phlo asset, lineage, and signal events to phlo-catalog",
         )
 
