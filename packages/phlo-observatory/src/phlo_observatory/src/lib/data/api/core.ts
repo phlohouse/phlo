@@ -11,12 +11,27 @@ import {
   defaultWorkspaceFeatures,
 } from './settings'
 import {
+  PhloApiError,
   environmentSchema,
   optionalRead,
   overviewSchema,
   phloApi,
   servicesSchema,
 } from './client'
+
+/** Optional admin-scoped shell reads degrade on 403 so non-admin viewers still load the shell. */
+async function optionalPermittedRead<T>(request: Promise<T>) {
+  try {
+    return { state: 'available' as const, data: await request }
+  } catch (error) {
+    if (error instanceof PhloApiError && error.status === 401) throw error
+    return {
+      state: 'unavailable' as const,
+      error:
+        error instanceof Error ? error.message : 'Phlo API is unavailable.',
+    }
+  }
+}
 
 const incidentsPageSchema = z.object({
   env: environmentSchema,
@@ -105,8 +120,10 @@ export const getShell = createServerFn({ method: 'GET' })
         }),
       ),
       optionalRead(getActionAvailability({ data: { env } })),
-      optionalRead(phloApi('/api/v1/extensions', extensionListSchema)),
-      optionalRead(phloApi('api/v1/admin/settings', adminSettingsSchema)),
+      optionalPermittedRead(phloApi('/api/v1/extensions', extensionListSchema)),
+      optionalPermittedRead(
+        phloApi('api/v1/admin/settings', adminSettingsSchema),
+      ),
     ])
     const featureState =
       adminSettings.state === 'available'
