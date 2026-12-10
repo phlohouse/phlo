@@ -1247,7 +1247,7 @@ Parameters: none.
 
 View logs from Phlo infrastructure services.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1260,6 +1260,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `timestamps` | option | `--timestamps` | `boolean` | false | `false` | flag |
 | `no_color` | option | `--no-color` | `boolean` | false | `false` | flag |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
+| `run_ref` | option | `--run` | `text` | false | `Sentinel.UNSET` | none |
+| `list_runs_flag` | option | `--runs` | `boolean` | false | `false` | flag |
+| `attempt` | option | `--attempt` | `integer range` | false | `Sentinel.UNSET` | none |
+| `level` | option | `--level` | `choice` | false | `info` | choices: debug, info, warn, error |
+| `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
+| `raw_output` | option | `--all` | `boolean` | false | `false` | flag |
 
 ## `phlo materialize`
 
@@ -2305,7 +2312,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 View logs from Phlo infrastructure services.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2318,6 +2325,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `timestamps` | option | `--timestamps` | `boolean` | false | `false` | flag |
 | `no_color` | option | `--no-color` | `boolean` | false | `false` | flag |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
+| `run_ref` | option | `--run` | `text` | false | `Sentinel.UNSET` | none |
+| `list_runs_flag` | option | `--runs` | `boolean` | false | `false` | flag |
+| `attempt` | option | `--attempt` | `integer range` | false | `Sentinel.UNSET` | none |
+| `level` | option | `--level` | `choice` | false | `info` | choices: debug, info, warn, error |
+| `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
+| `raw_output` | option | `--all` | `boolean` | false | `false` | flag |
 
 ## `phlo services migrate`
 

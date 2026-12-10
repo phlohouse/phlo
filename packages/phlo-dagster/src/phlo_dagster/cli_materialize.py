@@ -41,6 +41,7 @@ Example:
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 import sys
 import time
@@ -62,6 +63,8 @@ from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import display_command
+from phlo.runs.live import LiveRunView, run_failure_lines, run_result_lines
+from phlo.runs.tree import RunTree
 
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
@@ -71,13 +74,62 @@ from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dags
 from phlo_dagster.wap_launch import WapLaunchError, prepare_wap_launch, submit_wap_launch
 
 
-def _summarize_process_output(lines: list[str]) -> str | None:
-    """Return a short human-readable failure hint from process output."""
-    for line in reversed(lines):
-        message = line.strip()
-        if message and not message.startswith("{"):
-            return message[:240]
-    return None
+def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
+    """The last human-readable lines of process output (structured lines dropped)."""
+    readable = [line.strip()[:240] for line in lines if line.strip()]
+    return [line for line in readable if not line.startswith("{")][-limit:]
+
+
+def unknown_selection_hint(lines: list[str], selection: str) -> list[str] | None:
+    """Explain a selection that matched no asset, with the names that exist.
+
+    Dagster answers an unknown name with a long error ending in the list of
+    assets; on its own that list reads as output, not as the reason.
+    """
+    text = "\n".join(lines)
+    if "no AssetsDefinition objects supply these keys" not in text:
+        return None
+    _, _, suggested = text.partition("did you mean")
+    names = sorted(set(re.findall(r"[\"']([A-Za-z0-9_./]+)[\"']", suggested)))
+    details = [f"No asset is called '{selection}'."]
+    if names:
+        details.append(f"Did you mean: {', '.join(names[:5])}")
+    return details
+
+
+def _materialization_failure(
+    trees: list[RunTree],
+    output: list[str],
+    selection: str,
+    returncode: int,
+    output_json: bool,
+) -> click.ClickException:
+    """The error for a failed materialization, from the best evidence there is."""
+    failed = next((tree for tree in trees if tree.failed), None)
+    if failed is not None:
+        if not output_json:
+            # The run recorded why it failed: say that, not the last line the
+            # process happened to print.
+            click.echo("")
+            for line in run_failure_lines(failed):
+                click.echo(line)
+        return command_failed_error(
+            "materialization", exit_code=returncode, run=f"phlo logs --run {failed.run_id[:8]}"
+        )
+    unknown = unknown_selection_hint(output, selection)
+    if unknown is not None:
+        return command_failed_error(
+            "materialization", exit_code=returncode, details=unknown, run="phlo status"
+        )
+    # Nothing was recorded, so the process output is all there is: show its
+    # last lines rather than pointing at the service log, which never sees
+    # what a one-off command printed.
+    return command_failed_error(
+        "materialization",
+        exit_code=returncode,
+        details=_readable_output(output) or None,
+        run=f"phlo materialize {selection} --dry-run",
+    )
 
 
 def wait_for_dagster_runtime(
@@ -325,6 +377,7 @@ def _materialize_container(
         if not dry_run:
             wait_for_dagster_runtime(container_name, backend=backend)
 
+        session = f"cli{uuid.uuid4().hex[:12]}"
         cmd = build_materialization_command(
             backend,
             container_name,
@@ -332,6 +385,7 @@ def _materialize_container(
             partition,
             refresh_contracts=not no_contract_refresh,
             partition_is_default=partition_is_default,
+            session=session,
         )
 
         if dry_run:
@@ -374,6 +428,8 @@ def _materialize_container(
             text=True,
         )
         recent_output: deque[str] = deque(maxlen=20)
+        live = LiveRunView(session, quiet=output_json)
+        live.start()
         if process.stdout:
             for line in process.stdout:
                 message = line.rstrip()
@@ -385,6 +441,7 @@ def _materialize_container(
                         line=message,
                     )
         returncode = process.wait()
+        trees = live.finish()
         if returncode == 0:
             if output_json:
                 click.echo(
@@ -398,6 +455,8 @@ def _materialize_container(
                     )
                 )
             else:
+                for line in run_result_lines(trees):
+                    click.echo(line)
                 click.echo(f"\nSuccessfully materialized {effective_selection}")
             logger.info(
                 "dagster_materialize_command_completed",
@@ -412,7 +471,6 @@ def _materialize_container(
                 returncode=returncode,
             )
         else:
-            output_hint = _summarize_process_output(list(recent_output))
             logger.error(
                 "dagster_materialize_command_failed",
                 asset_name=effective_selection,
@@ -425,11 +483,8 @@ def _materialize_container(
                 duration_seconds=round(time.perf_counter() - started_at, 3),
                 returncode=returncode,
             )
-            raise command_failed_error(
-                "materialization",
-                exit_code=returncode,
-                details=[f"Last output: {output_hint}"] if output_hint else None,
-                run="phlo logs --service dagster --tail 20",
+            raise _materialization_failure(
+                trees, list(recent_output), effective_selection, returncode, output_json
             )
     except FileNotFoundError:
         logger.error(

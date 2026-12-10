@@ -837,6 +837,8 @@ def _load_static_config() -> tuple[dict[str, dict[str, Any]], bool]:
         logger.warning(
             "auth_dev_mode_active",
             reason="All requests authenticate as dev_user with admin privileges",
+            # A notice about how the project is set up, not about one run.
+            standing=True,
         )
         if regulated or environment not in {"dev", "development", "local", "test"}:
             # An explicit PHLO_AUTH_DEV_MODE is the user's choice; honour it loudly.

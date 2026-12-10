@@ -69,6 +69,7 @@ _configuring = False
 _enabled_override: bool | None = None
 _pretty_drain_attached = False
 _pretty_attach_attempted = False
+_journal_drain_attached = False
 _logging_context_tokens: ContextVar[tuple[Any, ...]] = ContextVar(
     "phlo_logging_context_tokens", default=()
 )
@@ -121,7 +122,24 @@ def requested() -> bool:
         os.environ.get("OBSERVE_HTTP_ENDPOINT")
         or any(name.strip() for name in os.environ.get("OBSERVE_DRAINS", "").split(","))
         or _want_pretty()
+        or _journal_root() is not None
     )
+
+
+def _journal_root() -> Any | None:
+    """Where this process keeps its run journal, or None when it keeps none.
+
+    A journal is kept when the process was asked for one (``PHLO_RUN_JOURNAL``,
+    which the orchestrator services set) and it runs inside a project.
+    """
+    try:
+        if not TelemetryProcessSettings().run_journal:
+            return None
+        from phlo.runs.journal import journal_root
+
+        return journal_root()
+    except Exception:  # noqa: BLE001  # reason: a journal problem must read as "no journal"
+        return None
 
 
 def enabled() -> bool:
@@ -249,6 +267,7 @@ def configure(**overrides: Any) -> bool:
         drains_env = os.environ.get("OBSERVE_DRAINS")
         drain_names = {n.strip() for n in (drains_env or "").split(",") if n.strip()}
         want_pretty = _want_pretty(drain_names)
+        journal_dir = _journal_root()
         if "pretty" in drain_names:
             # An empty remainder suppresses the SDK's console-drain default:
             # the pretty drain replaces it.
@@ -261,6 +280,10 @@ def configure(**overrides: Any) -> bool:
             # Replace the SDK's default console drain with the HTTP drain that
             # configure_phlo appends for the endpoint; duplicate stdout noise is
             # never the right default inside a production process.
+            overrides.setdefault("drains", [])
+        elif journal_dir is not None and not drains_env:
+            # The run journal alone: nothing is printed and nothing leaves
+            # the project.
             overrides.setdefault("drains", [])
         overrides.setdefault("service_name", "phlo")
         _configuring = True
@@ -275,6 +298,8 @@ def configure(**overrides: Any) -> bool:
             _configuring = False
         if want_pretty:
             _attach_pretty_drain(runtime)
+        if journal_dir is not None:
+            _attach_journal_drain(runtime, journal_dir)
     except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
         _configure_failed = True
@@ -307,10 +332,28 @@ def _attach_pretty_drain(runtime: Any) -> None:
     _pretty_drain_attached = True
 
 
+def _attach_journal_drain(runtime: Any, journal_dir: Any) -> None:
+    """Register the run journal on a configured observe runtime."""
+    global _journal_drain_attached
+    add_drain = getattr(runtime, "add_drain", None)
+    if add_drain is None or not getattr(getattr(runtime, "settings", None), "enabled", True):
+        return
+    from phlo.runs.journal import RunJournalDrain
+
+    settings = TelemetryProcessSettings()
+    add_drain(
+        RunJournalDrain(
+            journal_dir, session=settings.run_session, keep_days=settings.run_journal_days
+        )
+    )
+    _journal_drain_attached = True
+
+
 def reset_for_tests() -> None:
     """Reset cached SDK/config state and the process runtime. Intended for tests only."""
     global _configured, _configure_failed, _sdk_checked, _enabled_override
-    global _pretty_drain_attached, _pretty_attach_attempted
+    global _pretty_drain_attached, _pretty_attach_attempted, _journal_drain_attached
+    _journal_drain_attached = False
     _configured = False
     _configure_failed = False
     _enabled_override = None
@@ -369,6 +412,57 @@ def observe(name: str, **kwargs: Any) -> Any:
         return core.observe(name, **kwargs)
     except Exception:  # noqa: BLE001 - degrade to no-op rather than break callers
         return _null_scope()
+
+
+def stage(name: str, *, detail: str | None = None, **attributes: Any) -> Any:
+    """Wrap one stage of a step (extract, validate, write, ...).
+
+    Emits ``pipeline.stage`` when the block ends, nested under the step it
+    ran in. Work done inside the block (queries, commits, log lines) is filed
+    under the stage, so a run reads as stages rather than as a flat list.
+    """
+    attrs = {"stage": name, **{k: v for k, v in attributes.items() if v is not None}}
+    if detail:
+        attrs["detail"] = detail
+    return observe("pipeline.stage", category="pipeline", attributes=attrs)
+
+
+def flush(timeout: float = 2.0) -> None:
+    """Hand buffered events to their drains now (bounded, never raises)."""
+    if not _configured or _configure_failed:
+        return
+    runtime_mod = _import_optional("observe_core.runtime")
+    if runtime_mod is None:
+        return
+    with contextlib.suppress(Exception):
+        runtime_mod.flush(timeout)
+
+
+def work_stamp() -> dict[str, str]:
+    """Identify the run and step that the current work belongs to.
+
+    Engines attach this to work they start elsewhere, in whatever form the
+    engine has for it (query tags, commit properties, a connection name), so
+    what a service did can be filed under the step that asked for it. Empty
+    outside a run.
+    """
+    effective = _import_optional("observe_core.context", "effective_correlation")
+    if effective is None or not _configured or _configure_failed:
+        return {}
+    try:
+        correlation = dict(effective())
+    except Exception:  # noqa: BLE001  # reason: stamping is best-effort
+        return {}
+    if not correlation.get("run_id"):
+        return {}
+    stamp = {
+        "run_id": correlation.get("run_id"),
+        "span_id": correlation.get("span_id"),
+        "trace_id": correlation.get("trace_id"),
+        "asset": correlation.get("asset_key"),
+        "partition": correlation.get("partition_key"),
+    }
+    return {key: str(value) for key, value in stamp.items() if value}
 
 
 def bind_context(**values: Any) -> Any:

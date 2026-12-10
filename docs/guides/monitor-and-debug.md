@@ -20,24 +20,53 @@ phlo services status
 
 `doctor` summarises environment and live checks, `status` reports assets and runs, and `services status` prints Docker service names, health, and ports. A healthy tutorial stack reports `Summary: 14 ok, 0 warnings, 0 failures, 0 skipped`.
 
-## 2. Inspect the run in Dagster
+## 2. Read the run
 
-Open `http://localhost:10006` and select **Runs**. Each `phlo materialize`, `phlo backfill`, and scheduled run appears here with its status, partition, and step logs. Select the failed run to read the step that raised the error. Select the asset to see its asset checks and the latest materialisation for each partition.
-
-Dagster is the source of truth for what ran. Start here before reading raw container logs.
-
-## 3. Read the right log stream
-
-Inspect command options, then select a bounded time window:
+Every run is recorded in the project, and `phlo logs` reads it back as a tree:
 
 ```bash
-phlo logs --help
-phlo logs --lines 100 --timestamps
-phlo services logs --help
-phlo services logs trino --lines 100
+phlo logs --runs
+phlo logs --run last-failed
+phlo logs --run 4e09d3ba --attempt 1
 ```
 
-`phlo logs` reads the Phlo log backend, while `phlo services logs` reads infrastructure container output when that subcommand is available in the installed service plugin.
+`--run` takes a run id, the start of one, `last` or `last-failed`. The tree shows each step, every attempt at it, the stages inside the attempt, and under each stage the log lines, queries and commits that happened there. A failed run ends with its cause: the error, the stage it happened in, the line of your code that raised it, whether every attempt failed the same way, and which stages never ran.
+
+```text
+run e65fc400  failed  after 1m 46s  partition 2026-12-09  started 15:17:12
+
+dlt_events
+├─ attempt 1 of 2  failed  359ms  15:17:12
+└─ attempt 2 of 2  failed  272ms  15:17:47
+   └─ extract  failed  3ms
+      ├─ info  about to call the vendor API for 2026-12-09
+      ├─ warn  vendor API answered slowly (4.2s)
+      └─ error ConnectionError: vendor API refused the connection: HTTP 503
+
+Cause  ConnectionError: vendor API refused the connection: HTTP 503
+       raised at workflows/ingestion/events.py:22 in events during extract
+       the same error on all 2 attempts
+       did not run: validate, write
+```
+
+`phlo materialize` prints the same lines while the run is going, and the tree when it fails.
+
+Your own output is part of the run. Inside an asset, `phlo.log("fetched page", page=3)`, your module's `logging` calls from INFO up, and `print` all appear under the stage that wrote them. Add `--verbose` for phlo's bookkeeping events and library logs, `--level` to choose the lowest level of your own lines, and `--json` for the tree as data.
+
+The run journal lives in `.phlo/runs` and is kept for 14 days (`PHLO_RUN_JOURNAL_DAYS`). It needs no extra service. Set `PHLO_RUN_JOURNAL=false` in `.phlo/.env.local` to turn it off.
+
+Dagster at `http://localhost:10006` shows the same runs with its own step logs and asset checks.
+
+## 3. Read the raw service output
+
+When the question is about a service rather than a run, read what the containers wrote:
+
+```bash
+phlo logs --all --lines 100 --timestamps
+phlo logs --all trino --since 10m
+```
+
+`--all` is optional; without `--run` or `--runs`, `phlo logs` shows service output.
 
 | Option | Effect |
 | --- | --- |
@@ -45,9 +74,8 @@ phlo services logs trino --lines 100
 | `--since VALUE` | Show entries after a relative or absolute time. |
 | `--until VALUE` | Stop at a time boundary. |
 | `--timestamps` | Include timestamps in the output. |
-| `--backend NAME` | Select a configured log backend. |
-
-The file backend writes daily files under `.phlo/logs/`, using the configured `PHLO_LOG_FILE_TEMPLATE` path.
+| `--follow` | Keep printing new lines. |
+| `--backend NAME` | Select the container backend (`docker`, `podman`). |
 
 ## 4. Inspect lineage, metrics, and the catalog
 
