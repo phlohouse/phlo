@@ -285,19 +285,29 @@ function PipelinesPage() {
             >
               Durable reports
             </Button>
-            {searchBox('job-search', 'hidden w-[220px] lg:flex')}
-            <Segmented
-              aria-label="Pipeline layout"
-              value={layout}
-              onValueChange={setLayout}
-              options={[
-                { value: 'compact', label: 'Compact' },
-                { value: 'grouped', label: 'Grouped' },
-              ]}
-            />
-            <span className="hidden text-[13px] text-muted-foreground sm:inline">
-              Group by
-            </span>
+            <Button variant="outline" onClick={() => void router.invalidate()}>
+              Refresh
+            </Button>
+            <ViewSwitch current="list" env={env} />
+          </>
+        }
+      />
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line bg-card/60 px-4 py-2 lg:px-6">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {searchBox('job-search', 'w-[220px] sm:w-[260px]')}
+          <Segmented
+            aria-label="Pipeline layout"
+            value={layout}
+            onValueChange={setLayout}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'grouped', label: 'Grouped' },
+            ]}
+          />
+        </div>
+        {layout === 'grouped' ? (
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] text-muted-foreground">Group by</span>
             <Segmented
               aria-label="Group jobs by"
               value={by}
@@ -314,13 +324,9 @@ function PipelinesPage() {
                 })
               }}
             />
-            <Button variant="outline" onClick={() => void router.invalidate()}>
-              Refresh
-            </Button>
-            <ViewSwitch current="list" env={env} />
-          </>
-        }
-      />
+          </div>
+        ) : null}
+      </div>
       {layout === 'compact' ? (
         <CompactPipelines jobs={visible} runs={runs} env={env} />
       ) : (

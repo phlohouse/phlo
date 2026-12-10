@@ -17,6 +17,8 @@ from phlo.plugins.observatory import (
     ObservatoryExtensionNavItem,
     ObservatoryExtensionPlugin,
     ObservatoryExtensionRoute,
+    ObservatoryExtensionSettingsPanel,
+    ObservatoryExtensionSlot,
     ObservatoryExtensionUI,
 )
 
@@ -51,6 +53,19 @@ class CatalogObservatoryExtension(ObservatoryExtensionPlugin):
                     ObservatoryExtensionNavItem(
                         title="Catalogue",
                         to="/extensions/catalog",
+                    )
+                ],
+                slots=[
+                    ObservatoryExtensionSlot(
+                        slot_id="asset.detail.actions",
+                        module="/catalog.js",
+                        export="CatalogAssetActionSlot",
+                    )
+                ],
+                settings=[
+                    ObservatoryExtensionSettingsPanel(
+                        module="/catalog.js",
+                        export="CatalogSettingsPanel",
                     )
                 ],
             ),

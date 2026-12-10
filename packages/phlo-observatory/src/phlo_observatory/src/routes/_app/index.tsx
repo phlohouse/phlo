@@ -16,6 +16,7 @@ import type { Layer } from '@/lib/data/types'
 import type { ChartConfig } from '@/components/ui/chart'
 import { serviceHealthLabel, serviceHealthTone } from '@/lib/data/api/client'
 import { getOverview, overviewRangeSchema } from '@/lib/data/api/core'
+import { formatJobLabel } from '@/lib/utils'
 import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
 import { KpiCard } from '@/components/phlo/kpi'
 import { Dot, HealthBar, LayerSwatch, toneText } from '@/components/phlo/status'
@@ -342,7 +343,7 @@ function ReadyOverview({ data }: { data: Overview }) {
     ...runs.map((run) => ({
       id: run.run_id,
       at: run.created_at,
-      text: `${run.job_id} · ${run.status.toLowerCase()}`,
+      text: `${formatJobLabel(run.job_id)} · ${run.status.toLowerCase()}`,
       tone:
         run.status === 'SUCCESS'
           ? ('ok' as const)
@@ -425,36 +426,46 @@ function ReadyOverview({ data }: { data: Overview }) {
             <div className="flex shrink-0 flex-col gap-2 rounded-[10px] bg-sunken p-3.5 lg:w-[230px]">
               <Eyebrow>Sources</Eyebrow>
               {data.sources.items.length ? (
-                data.sources.items.map((source) => (
-                  <div
-                    key={source.id}
-                    className="flex min-w-0 items-center gap-2 text-[13px] text-foreground"
-                  >
-                    <Dot tone="neutral" />
-                    <Link
-                      to="/assets/$assetId"
-                      params={{ assetId: source.id }}
-                      search={{ env: overview.env }}
-                      className="truncate hover:text-link"
+                data.sources.items.map((source) => {
+                  const observedSourceAt =
+                    source.last_materialization_at ??
+                    source.freshness_observed_at
+                  const sourceTone =
+                    source.freshness_status === 'fresh'
+                      ? 'ok'
+                      : source.freshness_status === 'stale'
+                        ? 'warn'
+                        : 'neutral'
+                  return (
+                    <div
+                      key={source.id}
+                      className="flex min-w-0 items-center gap-2 text-[13px] text-foreground"
                     >
-                      {source.id
-                        .replace(/^[^./]+[./]/, '')
-                        .replaceAll('_', ' ')}
-                    </Link>
-                    <time
-                      dateTime={source.last_materialization_at ?? undefined}
-                      title={
-                        source.last_materialization_at ??
-                        'No materialization observed'
-                      }
-                      className="ml-auto shrink-0 font-mono text-xs text-muted-foreground"
-                    >
-                      {source.last_materialization_at
-                        ? `${formatInventoryAge((Date.parse(observedAt) - Date.parse(source.last_materialization_at)) / 1000)} ago`
-                        : 'Unobserved'}
-                    </time>
-                  </div>
-                ))
+                      <Dot tone={sourceTone} />
+                      <Link
+                        to="/assets/$assetId"
+                        params={{ assetId: source.id }}
+                        search={{ env: overview.env }}
+                        className="truncate hover:text-link"
+                      >
+                        {source.id
+                          .replace(/^[^./]+[./]/, '')
+                          .replaceAll('_', ' ')}
+                      </Link>
+                      <time
+                        dateTime={observedSourceAt ?? undefined}
+                        title={
+                          observedSourceAt ?? 'No materialization observed'
+                        }
+                        className="ml-auto shrink-0 font-mono text-xs text-muted-foreground"
+                      >
+                        {observedSourceAt
+                          ? `${formatInventoryAge((Date.parse(observedAt) - Date.parse(observedSourceAt)) / 1000)} ago`
+                          : 'Unobserved'}
+                      </time>
+                    </div>
+                  )
+                })
               ) : (
                 <span className="text-[13px] text-muted-foreground">
                   No source assets registered
