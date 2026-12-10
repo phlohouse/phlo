@@ -128,7 +128,12 @@ def _validate(parser: Any, origin: str) -> FileParser:
 
 def _load_entry_point(entry_point: Any) -> list[FileParser]:
     loaded = entry_point.load()
-    value = loaded() if callable(loaded) and not hasattr(loaded, "parse") else loaded
+    # A parser class, or a factory returning parsers, is called; an instance is used as is.
+    value = (
+        loaded()
+        if isinstance(loaded, type) or (callable(loaded) and not hasattr(loaded, "parse"))
+        else loaded
+    )
     items = value if isinstance(value, (list, tuple)) else [value]
     return [_validate(item, f"entry point {entry_point.name!r}") for item in items]
 

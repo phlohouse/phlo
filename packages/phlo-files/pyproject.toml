@@ -9,7 +9,10 @@ requires = [
 dependencies = [
     "phlo>=0.19.0,<0.20",
     "charset-normalizer>=3.4",
-    "dlt[sftp]>=1.18.2",
+    "dlt>=1.18.2",
+    # SFTP. Not dlt[sftp]: it caps paramiko below 5.0, which refuses SHA-1 RSA
+    # signatures (GHSA-r374-rxx8-8654).
+    "paramiko>=5.0",
     "openpyxl>=3.1.5",
     "pillow>=11.0",
     "pyarrow>=26.0.0,<27",

@@ -176,10 +176,11 @@ def open_location(
     """
     url = secrets.expand(location, what="files location")
     resolved = secrets.expand_mapping(credentials or {}, what="files credentials")
+    settings = secrets.expand_mapping(options or {}, what="files options")
     scheme = scheme_of(url)
     if scheme in IMAP_SCHEMES:
-        return ImapLocation(url, resolved, dict(options or {}))
-    return FsspecLocation(url, resolved, dict(options or {}), root=root)
+        return ImapLocation(url, resolved, settings)
+    return FsspecLocation(url, resolved, settings, root=root)
 
 
 def _local_path(url: str, root: Path | None) -> Path:
@@ -228,6 +229,31 @@ def _dlt_credentials(protocol: str, values: dict[str, Any], url: str) -> Any:
     return credentials
 
 
+def _sftp_filesystem(url: str, credentials: Any, options: Mapping[str, Any]) -> Any:
+    """Open an SFTP filesystem with the arguments the installed paramiko accepts.
+
+    dlt's SFTP settings include GSS-API options that paramiko 5 removed, and
+    paramiko below 5 accepts SHA-1 RSA signatures, so phlo-files requires 5
+    and passes only what ``SSHClient.connect`` takes.
+    """
+    import inspect
+
+    import paramiko
+    from fsspec.implementations.sftp import SFTPFileSystem
+
+    accepted = set(inspect.signature(paramiko.SSHClient.connect).parameters) - {"self"}
+    arguments = {
+        key: value
+        for key, value in credentials.to_fsspec_credentials().items()
+        if key in accepted and value is not None
+    }
+    arguments.update(options.get("kwargs") or {})
+    host = urlsplit(url).hostname
+    if not host:
+        raise PhloConfigError(message="files: an SFTP location needs a host")
+    return SFTPFileSystem(host, **arguments)
+
+
 class FsspecLocation:
     """A folder, bucket or SFTP directory, listed and read through dlt's fsspec layer."""
 
@@ -259,6 +285,9 @@ class FsspecLocation:
             self.url = url
             self.display = redact(url)
         self._credentials = _dlt_credentials(self.protocol, credentials, url)
+        if self.protocol == "sftp":
+            self.fs = _sftp_filesystem(self.url, self._credentials, options)
+            return
         try:
             # dlt picks the filesystem from the URL's scheme, so it gets the URL.
             self.fs, _ = fsspec_from_config(
@@ -295,7 +324,7 @@ class FsspecLocation:
 
     def _full_path(self, path: str) -> str:
         if self.protocol == "file":
-            return str(Path(urlsplit(self.url).path) / path)
+            return str(Path(unquote(urlsplit(self.url).path)) / path)
         root = self.fs._strip_protocol(self.url)
         return posixpath.join(root, path)
 

@@ -173,3 +173,36 @@ def test_imap_refuses_a_server_without_starttls(monkeypatch):
     location = ImapLocation("imap://me@mail.example.com", {"password": "p"}, {})
     with pytest.raises(PhloConfigError, match="STARTTLS"):
         list(location.list())
+
+
+def test_folder_paths_with_spaces_and_secret_options(tmp_path, monkeypatch):
+    (tmp_path / "in box").mkdir()
+    (tmp_path / "in box" / "a b.txt").write_text("hi")
+    location = open_location("in box", None, None, SecretLookup(tmp_path), tmp_path)
+    assert location.read("a b.txt") == b"hi"
+
+    monkeypatch.setenv("MAIL_TLS", "none")
+    imap = open_location(
+        "imap://reports@mail.example.com/INBOX",
+        {"password": "x"},
+        {"tls": "${MAIL_TLS}"},
+        SecretLookup(tmp_path),
+    )
+    assert isinstance(imap, ImapLocation)
+    assert imap.tls == "none"
+
+
+def test_sftp_passes_only_what_paramiko_accepts(monkeypatch):
+    import fsspec.implementations.sftp as sftp
+
+    opened = {}
+
+    def fake(host, **kwargs):
+        opened.update(host=host, **kwargs)
+        return object()
+
+    monkeypatch.setattr(sftp, "SFTPFileSystem", fake)
+    FsspecLocation("sftp://partner@sftp.example.com:2222/out", {"password": "pw"}, {})
+    assert opened["host"] == "sftp.example.com"
+    assert (opened["username"], opened["password"], opened["port"]) == ("partner", "pw", 2222)
+    assert not any(key.startswith("gss_") for key in opened)

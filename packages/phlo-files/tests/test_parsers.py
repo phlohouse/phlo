@@ -218,8 +218,17 @@ def test_parts_are_capped():
 
 
 def test_helpers_decode_and_make_values_json_safe():
-    assert decode_text("café".encode("latin-1")).endswith("é") or decode_text(
-        "café".encode("latin-1")
+    assert decode_text("café".encode("latin-1")) == "café"
+    assert decode_text("Le café était fermé à Noël.".encode("latin-1")) == (
+        "Le café était fermé à Noël."
+    )
+    assert decode_text("Привет, как дела? Это тест.".encode("cp1251")) == (
+        "Привет, как дела? Это тест."
+    )
+    polish = "Zażółć gęślą jaźń, to jest polski tekst."
+    assert decode_text(polish.encode("cp1250")) == polish
+    assert decode_text("これは日本語のテキストです。".encode("shift_jis")) == (
+        "これは日本語のテキストです。"
     )
     import datetime as dt
 
@@ -231,3 +240,16 @@ def test_helpers_decode_and_make_values_json_safe():
 def test_text_parts_use_newlines_whatever_the_line_endings():
     parts = list(text_chunks("one\r\ntwo\rthree\n", "body"))
     assert [part.text for part in parts] == ["one\ntwo\nthree"]
+
+
+def test_parser_classes_from_entry_points_are_instantiated(monkeypatch):
+    from phlo_files import parsing
+
+    class EntryPoint:
+        name = "acme"
+
+        def load(self):
+            return FancyCsv
+
+    [parser] = parsing._load_entry_point(EntryPoint())
+    assert isinstance(parser, FancyCsv)

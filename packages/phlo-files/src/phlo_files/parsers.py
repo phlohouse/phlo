@@ -29,6 +29,9 @@ TEXT_PART_CHARS = 32_000
 MAX_CHILDREN = 1_000
 
 
+_NEAR_TIE = 0.03
+
+
 def decode_text(data: bytes) -> str:
     """Decode bytes as text, detecting the encoding when it is not UTF-8."""
     try:
@@ -37,7 +40,14 @@ def decode_text(data: bytes) -> str:
         from charset_normalizer import from_bytes
 
         best = from_bytes(data).best()
-        return str(best) if best is not None else data.decode("latin-1")
+        if best is None:
+            return data.decode("latin-1")
+        # Short Western text fits many code pages about equally well; Windows-1252
+        # is by far the most common of them, so it wins a near tie.
+        western = from_bytes(data, cp_isolation=["cp1252"]).best()
+        if western is not None and western.chaos <= best.chaos + _NEAR_TIE:
+            return str(western)
+        return str(best)
 
 
 def text_chunks(text: str, section: str, limit: int = TEXT_PART_CHARS) -> Iterator[Part]:
@@ -423,13 +433,16 @@ class WordParser(_Base):
 
     @staticmethod
     def _paragraphs(archive: zipfile.ZipFile) -> Iterator[Part]:
-        root = ElementTree.fromstring(archive.read("word/document.xml"))
-        position = 0
-        for paragraph in root.iter(f"{_WORD}p"):
-            text = "".join(node.text or "" for node in paragraph.iter(f"{_WORD}t")).strip()
-            if text:
-                position += 1
-                yield Part("text", "body", position, text=text)
+        try:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+            position = 0
+            for paragraph in root.iter(f"{_WORD}p"):
+                text = "".join(node.text or "" for node in paragraph.iter(f"{_WORD}t")).strip()
+                if text:
+                    position += 1
+                    yield Part("text", "body", position, text=text)
+        finally:
+            archive.close()
 
 
 class SlidesParser(_Base):
@@ -461,15 +474,18 @@ class SlidesParser(_Base):
 
     @staticmethod
     def _slides(archive: zipfile.ZipFile, slides: list[str]) -> Iterator[Part]:
-        for name in slides:
-            root = ElementTree.fromstring(archive.read(name))
-            lines = [
-                "".join(run.text or "" for run in paragraph.iter(f"{_DRAWING}t")).strip()
-                for paragraph in root.iter(f"{_DRAWING}p")
-            ]
-            text = "\n".join(line for line in lines if line)
-            if text:
-                yield Part("text", "slide", int(re.sub(r"\D", "", name)), text=text)
+        try:
+            for name in slides:
+                root = ElementTree.fromstring(archive.read(name))
+                lines = [
+                    "".join(run.text or "" for run in paragraph.iter(f"{_DRAWING}t")).strip()
+                    for paragraph in root.iter(f"{_DRAWING}p")
+                ]
+                text = "\n".join(line for line in lines if line)
+                if text:
+                    yield Part("text", "slide", int(re.sub(r"\D", "", name)), text=text)
+        finally:
+            archive.close()
 
 
 class ImageParser(_Base):
@@ -566,13 +582,13 @@ class ZipParser(_Base):
         )
 
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
-        archive = zipfile.ZipFile(io.BytesIO(data))
-        members = [info for info in archive.infolist() if not info.is_dir()]
-        children = [
-            ChildFile(name=info.filename, data=archive.read(info))
-            for info in members[:MAX_CHILDREN]
-            if info.file_size <= self.max_member_bytes
-        ]
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = [info for info in archive.infolist() if not info.is_dir()]
+            children = [
+                ChildFile(name=info.filename, data=archive.read(info))
+                for info in members[:MAX_CHILDREN]
+                if info.file_size <= self.max_member_bytes
+            ]
         return Parsed(
             metadata={"members": len(members), "skipped_members": len(members) - len(children)},
             children=children,
