@@ -6,12 +6,14 @@ from typing import Any
 
 import httpx
 
+from phlo.config.settings import Settings
+
 from phlo_catalog_plugin.settings import get_catalog_settings
 
 
 def catalog_base_url() -> str | None:
     """Return configured phlo-catalog base URL, or None when disabled."""
-    raw = (get_catalog_settings().phlo_catalog_url or "").strip()
+    raw = (Settings().phlo_catalog_url or "").strip()
     return raw.rstrip("/") if raw else None
 
 

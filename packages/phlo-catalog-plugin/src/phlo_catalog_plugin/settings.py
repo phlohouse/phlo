@@ -8,23 +8,11 @@ from phlo.config.base import BaseConfig
 
 
 class CatalogSettings(BaseConfig):
-    """Connection and ingest-auth settings for the phlo-catalog service."""
+    """Ingest-auth settings for the phlo-catalog service."""
 
-    phlo_catalog_url: str | None = Field(
-        default=None,
-        description="Base URL of the phlo-catalog service (e.g. http://catalog:8085)",
-    )
     phlo_catalog_ingest_token: str | None = Field(
         default=None,
         description="Optional bearer token with catalog.ingest permission for hardened mode",
-    )
-    phlo_project_name: str | None = Field(
-        default=None,
-        description="Explicit Phlo project name used when minting catalogue asset URNs",
-    )
-    phlo_project: str | None = Field(
-        default=None,
-        description="Fallback Phlo project identifier used when phlo_project_name is unset",
     )
 
 

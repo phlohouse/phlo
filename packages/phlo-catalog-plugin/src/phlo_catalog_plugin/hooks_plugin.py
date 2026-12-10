@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from phlo.config.process import CoreProcessSettings
+from phlo.config.settings import Settings
 from phlo.hooks.events import (
     HookEvent,
     IngestionEvent,
@@ -20,12 +22,10 @@ from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
-from phlo_catalog_plugin.settings import get_catalog_settings
 
 
 def _default_project_name() -> str:
-    cfg_settings = get_catalog_settings()
-    env_name = (cfg_settings.phlo_project_name or cfg_settings.phlo_project or "").strip()
+    env_name = (CoreProcessSettings().phlo_project_name or Settings().phlo_project or "").strip()
     if env_name:
         return env_name
     try:

@@ -89,7 +89,7 @@ function ExtensionHostPage() {
       if (!res.ok) {
         throw new Error(`Request failed (${res.status})`)
       }
-      if (res.status === 204 || !res.text) return null
+      if (!res.text) return null
       return JSON.parse(res.text) as unknown
     }
 

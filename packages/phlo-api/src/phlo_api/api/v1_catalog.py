@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from phlo_api.settings import get_settings
+from phlo.config.settings import Settings
 
 router = APIRouter(tags=["v1 catalog"])
 
@@ -194,7 +194,7 @@ CatalogTermTreeNode.model_rebuild()
 
 
 def _catalog_base_url() -> str | None:
-    raw = (get_settings().phlo_catalog_url or "").strip()
+    raw = (Settings().phlo_catalog_url or "").strip()
     return raw.rstrip("/") if raw else None
 
 
