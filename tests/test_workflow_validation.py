@@ -194,3 +194,24 @@ def test_cli_check_works_with_any_provider(monkeypatch, tmp_path):
     broken.write_text("x = 1\n", encoding="utf-8")
     with pytest.raises(click.ClickException, match="defines no ingestion workflow"):
         workflow_cli._validate_workflow_file(str(broken))
+
+
+def test_project_schemas_win_over_another_workflows_package(monkeypatch, tmp_path):
+    other = tmp_path / "other"
+    (other / "workflows").mkdir(parents=True)
+    (other / "workflows" / "__init__.py").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(other))
+    _use(monkeypatch, fake=FakeProvider())
+    path = _workflow(
+        tmp_path,
+        "from workflows.schemas.shop import KEY\n\n@fake_decorator(KEY)\ndef orders():\n    pass",
+    )
+    schema = tmp_path / "project" / "workflows" / "schemas" / "shop.py"
+    schema.parent.mkdir(parents=True)
+    schema.write_text('KEY = "orders"\n', encoding="utf-8")
+
+    check = workflow_validation.check_workflow_file(path)
+
+    assert check.valid, check.findings
+    assert check.asset_keys == ("orders",)
+    assert "workflows" not in sys.modules or "other" not in str(sys.modules["workflows"])

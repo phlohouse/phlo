@@ -13,6 +13,7 @@ authoring API (``POST /api/v1/authoring/workflows/validate``).
 
 from __future__ import annotations
 
+import importlib.machinery
 import importlib.util
 import itertools
 import sys
@@ -228,7 +229,11 @@ def _import_workflow_module(path: Path) -> Any:
         name: sys.modules.pop(name)
         for name in [name for name in sys.modules if name.split(".")[0] == "workflows"]
     }
+    _bind_project_workflows(Path(import_root))
     sys.modules[module_name] = module
+    # Workflow and schema files are often written moments before they are
+    # checked; drop the finders' cached directory listings so they are seen.
+    importlib.invalidate_caches()
     try:
         spec.loader.exec_module(module)
     finally:
@@ -239,6 +244,32 @@ def _import_workflow_module(path: Path) -> Any:
         if inserted:
             sys.path.remove(import_root)
     return module
+
+
+def _bind_project_workflows(root: Path) -> None:
+    """Bind ``workflows`` to this project's folder before the file imports from it.
+
+    Without this, a ``workflows`` package elsewhere on ``sys.path`` (another
+    project, or a regular package beating this project's namespace folder)
+    could answer ``workflows.schemas...`` imports.
+    """
+    folder = root / "workflows"
+    if not folder.is_dir():
+        return
+    init = folder / "__init__.py"
+    if init.is_file():
+        spec = importlib.util.spec_from_file_location(
+            "workflows", init, submodule_search_locations=[str(folder)]
+        )
+    else:
+        spec = importlib.machinery.ModuleSpec("workflows", None, is_package=True)
+        spec.submodule_search_locations = [str(folder)]
+    if spec is None:
+        return
+    package = importlib.util.module_from_spec(spec)
+    sys.modules["workflows"] = package
+    if spec.loader is not None:
+        spec.loader.exec_module(package)
 
 
 def _project_import_root(path: Path) -> Path:
