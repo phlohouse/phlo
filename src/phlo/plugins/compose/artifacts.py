@@ -201,9 +201,11 @@ def split_host_compose(compose: dict) -> tuple[dict, dict]:
             continue
         changes: dict = {}
         environment = config.get("environment", {})
-        keys = {"PHLO_DEV_MODE"}
+        # A list, not a set: the order of the entries reaches the generated file, and
+        # set order changes between processes, so a reviewed upgrade plan would go stale.
+        keys = ["PHLO_DEV_MODE"]
         if name in HOST_IDENTITY_SERVICES:
-            keys.update({"PHLO_RUNTIME_UID", "PHLO_RUNTIME_GID"})
+            keys += ["PHLO_RUNTIME_UID", "PHLO_RUNTIME_GID"]
         if isinstance(environment, dict):
             identities = {key: environment.pop(key) for key in keys if key in environment}
             if "PHLO_RUNTIME_UID" in identities and environment.get("HOME") == "/opt/dagster":

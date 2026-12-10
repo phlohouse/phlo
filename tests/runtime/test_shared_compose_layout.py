@@ -182,3 +182,33 @@ def test_start_repair_adds_a_missing_group_next_to_an_existing_user(tmp_path):
         "PHLO_RUNTIME_UID": "7",
         "PHLO_RUNTIME_GID": "1001",
     }
+
+
+_SPLIT_IN_A_FRESH_PROCESS = """
+import json, sys
+from phlo.plugins.compose.artifacts import split_host_compose
+compose = {"services": {"dagster-code": {"environment": {
+    "HOME": "/opt/dagster", "PHLO_RUNTIME_UID": "1001", "PHLO_RUNTIME_GID": "1001",
+    "PHLO_DEV_MODE": "false", "OTHER": "x"}}}}
+_, host = split_host_compose(compose)
+sys.stdout.write(json.dumps(host))
+"""
+
+
+def test_host_overrides_keep_one_order_across_processes() -> None:
+    """An upgrade plans and applies in separate processes; the file must not reorder."""
+    import os
+    import sys
+
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", _SPLIT_IN_A_FRESH_PROCESS],
+            check=True,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONHASHSEED": str(seed)},
+        ).stdout
+        for seed in range(8)
+    }
+
+    assert len(outputs) == 1
