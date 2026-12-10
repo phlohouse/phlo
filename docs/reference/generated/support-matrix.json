@@ -1,5 +1,5 @@
 {
-  "component_count": 109,
+  "component_count": 110,
   "components": [
     {
       "applicable_gates": [
@@ -304,6 +304,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-ducklake",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-files",
       "current_maturity": "alpha",
       "readiness": "not gated",
       "target_profile": "optional",

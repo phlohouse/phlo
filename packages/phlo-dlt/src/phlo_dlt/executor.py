@@ -89,6 +89,7 @@ from phlo_dlt.contract_coverage import detect_dropped_source_columns
 from phlo_dlt.dlt_helpers import (
     apply_data_interval,
     apply_validation_schema_hints,
+    rows_as_resource,
     extract_to_parquet,
     inject_metadata_columns,
     merge_to_table_store,
@@ -358,6 +359,9 @@ class DltIngester(BaseIngester):
             source = apply_data_interval(
                 self.dlt_source_func(data_interval=interval), self.interval_column, interval
             )
+        source = rows_as_resource(
+            source, self.table_config.table_schema, self.table_config.table_name
+        )
         return apply_validation_schema_hints(source, self.table_config.validation_schema)
 
     def _no_data_result(

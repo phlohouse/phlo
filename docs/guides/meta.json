@@ -3,6 +3,7 @@
   "pages": [
     "connect-your-first-api",
     "ingest-data",
+    "load-files",
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",

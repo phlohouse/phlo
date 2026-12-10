@@ -36,16 +36,17 @@ See Also:
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import dlt
 import pandas as pd
 import ulid
 from dlt.common.pipeline import LoadInfo
+from dlt.common.schema.typing import TTableSchemaColumns
 import phlo.telemetry as phlo_observe
 from phlo.capabilities import CapabilitySupport, resolve_runtime_ref
 from phlo.capabilities.history import HistoryPolicy
@@ -640,6 +641,55 @@ def stage_to_parquet(
     )
 
     return DltStagingResult(parquet_paths, elapsed, load_info)
+
+
+def _dlt_data_type(arrow_type: Any) -> str | None:
+    """Return the DLT data type for a pyarrow type, or None to let DLT infer it."""
+    import pyarrow as pa
+
+    checks = (
+        (pa.types.is_string, "text"),
+        (pa.types.is_large_string, "text"),
+        (pa.types.is_boolean, "bool"),
+        (pa.types.is_integer, "bigint"),
+        (pa.types.is_floating, "double"),
+        (pa.types.is_timestamp, "timestamp"),
+        (pa.types.is_date, "date"),
+        (pa.types.is_binary, "binary"),
+        (pa.types.is_decimal, "decimal"),
+    )
+    for check, data_type in checks:
+        if check(arrow_type):
+            return data_type
+    return None
+
+
+def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
+    """Give rows from a plain Python iterable the table's name and column types.
+
+    Applies only when ``table_schema`` is a pyarrow schema and the source is
+    not already a DLT source or resource, so DLT never guesses a column's
+    type from its first value (a text column whose first value looks like a
+    date stays text).
+    """
+    import pyarrow as pa
+
+    if source is None or not isinstance(table_schema, pa.Schema):
+        return source
+    if hasattr(source, "resources") or callable(getattr(source, "apply_hints", None)):
+        return source
+    if not isinstance(source, Iterable) or isinstance(
+        source, (str, bytes, Mapping, pd.DataFrame, pa.Table, pa.RecordBatch)
+    ):
+        return source
+    columns = {
+        schema_field.name: {"data_type": data_type, "nullable": schema_field.nullable}
+        for schema_field in table_schema
+        # DLT and phlo-dlt write their own load columns after extraction.
+        if not schema_field.name.startswith(("_dlt_", "_phlo_"))
+        and (data_type := _dlt_data_type(schema_field.type)) is not None
+    }
+    return dlt.resource(source, name=name, columns=cast(TTableSchemaColumns, columns))
 
 
 def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | None) -> Any:

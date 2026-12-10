@@ -25,6 +25,7 @@
       {"name": "phlo-dlt", "version": "0.18.0"},
       {"name": "phlo-duckdb", "version": "0.1.0"},
       {"name": "phlo-ducklake", "version": "0.1.0"},
+      {"name": "phlo-files", "version": "0.1.0"},
       {"name": "phlo-openbao", "version": "0.1.0"},
       {"name": "phlo-grafana", "version": "0.18.0"},
       {"name": "phlo-hasura", "version": "0.17.2"},
@@ -150,6 +151,7 @@
         "package:phlo-superset",
         "package:phlo-clickstack",
         "package:phlo-delta",
+        "package:phlo-files",
         "service:hasura",
         "service:postgrest",
         "service:alerts-docker",
@@ -472,6 +474,18 @@
       "evidence": [
         "packages/phlo-postgrest/pyproject.toml",
         "packages/phlo-postgrest/tests/test_live_postgrest.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
+      "name": "phlo-files",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run catalogues and extracts files from a project folder, an SFTP server, the stack's object store and an IMAP mailbox in a fresh project, reloads changed files from the change sensor and queries both tables through the query engine. The shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-files/pyproject.toml",
+        "packages/phlo-files/tests/test_live_files.py",
         ".github/workflows/live-packages.yml"
       ]
     },

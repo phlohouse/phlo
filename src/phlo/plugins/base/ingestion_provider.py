@@ -10,11 +10,61 @@ method call time so the base class stays import-light.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import AssetSpec
+
+
+@dataclass(frozen=True)
+class RowAssetRequest:
+    """An unpartitioned asset that loads the rows a Python function returns.
+
+    Packages that produce rows themselves (``phlo-files`` parses files) hand
+    this to an ingestion engine instead of importing one, so the rows get the
+    engine's policies, WAP and evidence. ``table_schema`` is a pyarrow schema
+    and every row is a mapping of its columns (``fn`` returns None when
+    there is nothing to load); the table is upserted on
+    ``unique_key``. ``options`` takes the scheduling and policy arguments the
+    ``phlo.ingest`` decorators share: ``cron``, ``pii``, ``retention``,
+    ``approve``, ``owner``, ``consumers``, ``sla``, ``freshness_hours``,
+    ``layer``, ``namespace``, ``capabilities``, ``max_runtime_seconds``,
+    ``max_retries`` and ``retry_delay_seconds``.
+    """
+
+    fn: Callable[[], Iterable[Mapping[str, Any]] | None]
+    table_name: str
+    unique_key: str
+    table_schema: Any
+    asset_key: str
+    group: str
+    description: str | None = None
+    options: Mapping[str, Any] = field(default_factory=dict)
+
+
+ROW_ASSET_OPTIONS = frozenset(
+    {
+        "cron",
+        "pii",
+        "retention",
+        "approve",
+        "owner",
+        "consumers",
+        "sla",
+        "freshness_hours",
+        "layer",
+        "namespace",
+        "capabilities",
+        "max_runtime_seconds",
+        "max_retries",
+        "retry_delay_seconds",
+    }
+)
 
 
 class IngestionProviderPlugin(Plugin, ABC):
@@ -77,6 +127,14 @@ class IngestionProviderPlugin(Plugin, ABC):
         """
         return IngestionSupport()
 
+    def build_row_asset(self, request: RowAssetRequest) -> AssetSpec:
+        """Build, without registering, an asset that loads rows from Python.
+
+        Optional. An engine that can load the rows a Python function returns
+        overrides it; :func:`loads_python_rows` tells shared code whether it did.
+        """
+        raise NotImplementedError(f"{self.metadata.name} cannot load rows from Python")
+
     @abstractmethod
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return a function to retrieve registered ingestion assets.
@@ -89,3 +147,8 @@ class IngestionProviderPlugin(Plugin, ABC):
             ```
 
         """
+
+
+def loads_python_rows(plugin: IngestionProviderPlugin) -> bool:
+    """Return whether an ingestion provider declares it can build row assets."""
+    return type(plugin).build_row_asset is not IngestionProviderPlugin.build_row_asset

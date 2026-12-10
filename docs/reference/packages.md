@@ -29,6 +29,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-oauth2-proxy` | OIDC proxy |
 | `phlo-otel` | OpenTelemetry |
 | `phlo-postgrest` | PostgREST API |
+| `phlo-files` | Files as a source |
 | `phlo-sling` | Sling replication |
 | `phlo-traefik` | Reverse proxy |
 | `phlo-airbyte` | Airbyte integration |
@@ -146,6 +147,12 @@ Provides OpenTelemetry configuration and instrumentation. Install with `uv add p
 Provides PostgREST API integration and service metadata. Install with `uv add phlo-postgrest`. Support tier: supported. Settings class: `PostgrestSettings`.
 
 **Enable:** Run `phlo services add --service postgrest`. **Settings:** Set `POSTGREST_PORT`, default `3002`. PostgREST is an API surface and is not an asset provider.
+
+## phlo-files
+
+Catalogues files from folders, SFTP, object storage (S3, Azure, GCS) and IMAP inboxes, extracts their text and metadata into tables, and keeps lineage back to each file. Install with `uv add phlo-files`. Support tier: supported. Parsers plug in through the `phlo.file_parsers` entry point.
+
+**Enable:** Install it and declare sources with `@phlo.ingest.files` or `phlo.ingest.files(...)` in workflows. **Settings:** Credentials are `${NAME}` references to project secrets. **Runs through Dagster as:** Two assets per source, `files_<name>` and `files_<name>_content`, launched by a change sensor, `cron=` or `phlo materialize`.
 
 ## phlo-sling
 
@@ -300,6 +307,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-oauth2-proxy` | OAuth2 Proxy service | [README](../../packages/phlo-oauth2-proxy/README.md) |
 | `phlo-otel` | Telemetry instrumentation | [README](../../packages/phlo-otel/README.md) |
 | `phlo-postgrest` | PostgREST API and service | [README](../../packages/phlo-postgrest/README.md) |
+| `phlo-files` | File catalogue and parsers | [README](../../packages/phlo-files/README.md) |
 | `phlo-sling` | Replication assets and CLI | [README](../../packages/phlo-sling/README.md) |
 | `phlo-traefik` | Reverse-proxy service | [README](../../packages/phlo-traefik/README.md) |
 | `phlo-transform` | SQL transform capability | [README](../../packages/phlo-transform/README.md) |

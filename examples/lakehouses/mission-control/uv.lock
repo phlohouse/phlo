@@ -2212,6 +2212,7 @@ requires-dist = [
     { name = "phlo-dlt", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-duckdb", extras = ["dbt"], marker = "extra == 'ducklake'", editable = "../../../packages/phlo-duckdb" },
     { name = "phlo-ducklake", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-ducklake" },
+    { name = "phlo-files", marker = "extra == 'files'", editable = "../../../packages/phlo-files" },
     { name = "phlo-iceberg", marker = "extra == 'defaults'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-minio", marker = "extra == 'core-services'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "../../../packages/phlo-minio" },
@@ -2243,7 +2244,7 @@ requires-dist = [
     { name = "rich", specifier = ">=13.0" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "observe", "openbao", "openmetadata", "runtime"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "files", "observe", "openbao", "openmetadata", "runtime"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]
@@ -2273,6 +2274,7 @@ dev = [
     { name = "phlo-dlt", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-duckdb", extras = ["dbt"], editable = "../../../packages/phlo-duckdb" },
     { name = "phlo-ducklake", editable = "../../../packages/phlo-ducklake" },
+    { name = "phlo-files", editable = "../../../packages/phlo-files" },
     { name = "phlo-grafana", editable = "../../../packages/phlo-grafana" },
     { name = "phlo-hasura", editable = "../../../packages/phlo-hasura" },
     { name = "phlo-iceberg", editable = "../../../packages/phlo-iceberg" },
@@ -2353,6 +2355,7 @@ requires-dist = [
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-duckdb", marker = "extra == 'duckdb'", editable = "../../../packages/phlo-duckdb" },
     { name = "phlo-ducklake", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-ducklake" },
+    { name = "phlo-files", marker = "extra == 'files'", editable = "../../../packages/phlo-files" },
     { name = "phlo-grafana", marker = "extra == 'grafana'", editable = "../../../packages/phlo-grafana" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "../../../packages/phlo-lineage" },
@@ -2373,7 +2376,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "grafana", "iceberg", "lineage", "loki", "nessie", "notebooks", "notebook-host", "prometheus", "sling", "transform", "trino"]
+provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "grafana", "iceberg", "lineage", "loki", "nessie", "notebooks", "notebook-host", "prometheus", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"

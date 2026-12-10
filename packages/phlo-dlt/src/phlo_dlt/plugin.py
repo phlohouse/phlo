@@ -60,7 +60,12 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.support import IngestionSupport
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
-from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
+from phlo.plugins.base import (
+    AssetProviderPlugin,
+    IngestionProviderPlugin,
+    PluginMetadata,
+    RowAssetRequest,
+)
 
 
 def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
@@ -264,6 +269,28 @@ class DLTIngestionProvider(IngestionProviderPlugin):
 
         return get_ingestion_assets
 
+    def build_row_asset(self, request: RowAssetRequest) -> AssetSpec:
+        """Build a DLT asset that loads a Python function's rows, for another package."""
+        from phlo_dlt.decorator import build_ingestion_asset
+
+        def source(partition_date: str = "") -> Any:
+            return request.fn()
+
+        source.__name__ = request.asset_key
+        source.__doc__ = request.description
+        return build_ingestion_asset(
+            source,
+            table_name=request.table_name,
+            unique_key=request.unique_key,
+            table_schema=with_load_columns(request.table_schema),
+            asset_key=request.asset_key,
+            group=request.group,
+            partitioned=False,
+            merge_strategy="merge",
+            validate=False,
+            **dict(request.options),
+        )
+
     def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
         """Return workflow wizard contributions exposed by DLT."""
         return get_workflow_wizard_contributions()
@@ -284,6 +311,22 @@ class DLTIngestionProvider(IngestionProviderPlugin):
     def get_namespace_resolvers(self) -> list[NamespaceResolverSpec]:
         """Expose DLT's default namespace through the neutral CLI capability."""
         return [NamespaceResolverSpec(name="dlt", provider=DltNamespaceResolver())]
+
+
+def with_load_columns(schema: Any) -> Any:
+    """Add the columns DLT and phlo-dlt write on every row to a requested pyarrow schema."""
+    import pyarrow as pa
+
+    load_columns = [
+        pa.field("_dlt_load_id", pa.string(), nullable=False),
+        pa.field("_dlt_id", pa.string(), nullable=False),
+        pa.field("_phlo_row_id", pa.string(), nullable=False),
+        pa.field("_phlo_ingested_at", pa.timestamp("us", tz="UTC"), nullable=False),
+        pa.field("_phlo_partition_date", pa.string(), nullable=False),
+        pa.field("_phlo_run_id", pa.string(), nullable=False),
+    ]
+    present = set(schema.names)
+    return pa.schema([*schema, *(field for field in load_columns if field.name not in present)])
 
 
 class DltWorkflowAuthoringProvider:

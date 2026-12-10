@@ -398,6 +398,16 @@
       "verified": true,
       "core": false
     },
+    "files": {
+      "type": "ingestion_providers",
+      "package": "phlo-files",
+      "description": "Files as a source: catalogue files from folders, object storage, SFTP and IMAP, extract their text and rows, reload them when they change",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-files",
+      "tags": ["ingestion", "files", "documents", "sftp", "imap", "object-storage"],
+      "verified": true,
+      "core": false
+    },
     "sling": {
       "type": "ingestion_providers",
       "package": "phlo-sling",

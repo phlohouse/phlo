@@ -36,6 +36,7 @@
   "phlo-postgrest": { "line": 65.4, "branch": 51.2 },
   "phlo-prometheus": { "line": 100.0, "branch": 100.0 },
   "phlo-rustfs": { "line": 100.0, "branch": 100.0 },
+  "phlo-files": { "line": 93.0, "branch": 84.0 },
   "phlo-sling": { "line": 78.6, "branch": 56.8 },
   "phlo-superset": { "line": 77.3, "branch": 56.2 },
   "phlo-testing": { "line": 54.8, "branch": 31.4 },

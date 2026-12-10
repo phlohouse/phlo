@@ -77,4 +77,17 @@ def sling(*args: Any, **kwargs: Any) -> Callable[..., Any]:
     return provider("sling")(*args, **kwargs)
 
 
+def __getattr__(name: str) -> Callable[..., Callable[..., Any]]:
+    """Return any installed provider's decorator as ``phlo.ingest.<name>``.
+
+    Packages that add an ingestion provider (``phlo-files`` adds ``files``)
+    need no change here: the name resolves from the installed plugins.
+    """
+    if name.startswith("_"):
+        raise AttributeError(name)
+    if name in providers():
+        return provider(name)
+    raise AttributeError(str(_missing_provider_error(name)))
+
+
 __all__ = ["assets", "dlt", "provider", "providers", "sling"]

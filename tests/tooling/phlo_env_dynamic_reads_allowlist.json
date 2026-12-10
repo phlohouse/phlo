@@ -24,5 +24,8 @@
   ],
   "src/phlo/secret_rotation.py": [
     "name"
+  ],
+  "packages/phlo-files/src/phlo_files/secrets.py": [
+    "name"
   ]
 }

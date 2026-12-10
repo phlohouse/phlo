@@ -49,6 +49,7 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextvars import ContextVar
 from datetime import timedelta
 from typing import Any, Literal
 
@@ -87,6 +88,10 @@ from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
 from phlo_dlt.registry import DLT_INGESTION_SUPPORT, TableConfig
 
 _INGESTION_ASSETS: list[AssetSpec] = []
+# Set while another package builds a DLT-backed asset it registers itself.
+_CAPTURED_ASSETS: ContextVar[list[AssetSpec] | None] = ContextVar(
+    "phlo_dlt_captured_assets", default=None
+)
 
 
 def get_ingestion_assets() -> list[AssetSpec]:
@@ -139,6 +144,24 @@ def clear_ingestion_assets() -> None:
 
     """
     _INGESTION_ASSETS.clear()
+
+
+def build_ingestion_asset(func: Callable[..., Any], **options: Any) -> AssetSpec:
+    """Build a DLT-backed ingestion asset without registering it as a DLT asset.
+
+    Takes the same options as :func:`phlo_ingestion`. Packages that load
+    through the DLT engine but own their assets (``phlo-files``) use it, so
+    every ingestion policy behaves exactly as it does for ``phlo.ingest.dlt``.
+    """
+    captured: list[AssetSpec] = []
+    token = _CAPTURED_ASSETS.set(captured)
+    try:
+        phlo_ingestion(**options)(func)
+    finally:
+        _CAPTURED_ASSETS.reset(token)
+    if len(captured) != 1:
+        raise RuntimeError("phlo_ingestion did not build exactly one asset")
+    return captured[0]
 
 
 def _validate_unique_key_in_schema(unique_key: str, schema: type[Any] | None) -> None:
@@ -786,7 +809,8 @@ def phlo_ingestion(
             checks=check_specs,
         )
 
-        _INGESTION_ASSETS.append(asset_spec)
+        captured = _CAPTURED_ASSETS.get()
+        (captured if captured is not None else _INGESTION_ASSETS).append(asset_spec)
         setattr(func, "_phlo_table_config", table_config)
         return func
 

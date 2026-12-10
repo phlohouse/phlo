@@ -1,0 +1,615 @@
+"""Catalogue files, extract their content and work out what changed.
+
+A files source has two tables. The catalogue holds one row per file
+(attachments and archive members included, each pointing at its parent)
+with its version, the parser that read it and the parser's metadata. The
+content table holds the text and table rows a parser extracted, each row
+naming the file and the exact version it came from.
+
+Both stages compare the location with what they loaded last time and touch
+only new, changed or deleted files. A file whose size and modified time are
+unchanged is not read at all; one whose bytes hash to the same version is
+not parsed again.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import inspect
+import json
+import posixpath
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+
+from phlo_files.locations import ListedFile, Location, matches, media_type_for, open_location
+from phlo_files.parsing import FileInfo, FileParser, Parsed, ParserRegistry, iter_parts
+from phlo_files.secrets import SecretLookup, project_root
+from phlo_files.state import StateFile
+
+MAX_DEPTH = 3
+
+CATALOGUE_SCHEMA = pa.schema(
+    [
+        pa.field("file_id", pa.string(), nullable=False),
+        pa.field("source", pa.string()),
+        pa.field("location", pa.string()),
+        pa.field("path", pa.string()),
+        pa.field("name", pa.string()),
+        pa.field("extension", pa.string()),
+        pa.field("media_type", pa.string()),
+        pa.field("size_bytes", pa.int64()),
+        pa.field("modified_at", pa.timestamp("us", tz="UTC")),
+        pa.field("version", pa.string()),
+        pa.field("parent_file_id", pa.string()),
+        pa.field("parser", pa.string()),
+        pa.field("parser_version", pa.string()),
+        pa.field("metadata", pa.string()),
+        pa.field("status", pa.string()),
+        pa.field("error", pa.string()),
+        pa.field("first_seen_at", pa.timestamp("us", tz="UTC")),
+        pa.field("changed_at", pa.timestamp("us", tz="UTC")),
+        pa.field("deleted_at", pa.timestamp("us", tz="UTC")),
+    ]
+)
+
+CONTENT_SCHEMA = pa.schema(
+    [
+        pa.field("content_id", pa.string(), nullable=False),
+        pa.field("source", pa.string()),
+        pa.field("file_id", pa.string()),
+        pa.field("file_version", pa.string()),
+        pa.field("path", pa.string()),
+        pa.field("parser", pa.string()),
+        pa.field("kind", pa.string()),
+        pa.field("section", pa.string()),
+        pa.field("position", pa.int64()),
+        pa.field("text", pa.string()),
+        pa.field("record", pa.string()),
+        pa.field("extracted_at", pa.timestamp("us", tz="UTC")),
+    ]
+)
+
+# Statuses in the catalogue.
+PARSED = "parsed"
+UNPARSED = "unparsed"
+ERROR = "error"
+TOO_LARGE = "too_large"
+DELETED = "deleted"
+
+
+def file_id(source: str, path: str) -> str:
+    """Return the stable id of a file: the same path in the same source keeps its id."""
+    return hashlib.sha256(f"{source}\0{path}".encode()).hexdigest()[:32]
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _parse_iso(value: Any) -> datetime | None:
+    return datetime.fromisoformat(value) if isinstance(value, str) and value else None
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
+
+
+@dataclass(frozen=True)
+class FilesSourceConfig:
+    """Everything a files source was declared with."""
+
+    name: str
+    location: str
+    include: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = ()
+    credentials: Mapping[str, Any] | None = None
+    options: Mapping[str, Any] | None = None
+    parsers: Mapping[str, str] = field(default_factory=dict)
+    max_file_bytes: int = 100 * 1024 * 1024
+    max_parts_per_file: int | None = 1_000_000
+    hook: Callable[..., Any] | None = None
+
+
+@dataclass
+class _Visit:
+    """What the catalogue stage learnt about one file."""
+
+    path: str
+    info: FileInfo
+    fingerprint: str | None
+    modified_at: datetime | None
+    parent: str | None = None
+
+
+class FilesSource:
+    """Run the catalogue and content stages of one declared source."""
+
+    def __init__(
+        self,
+        config: FilesSourceConfig,
+        *,
+        registry: ParserRegistry | None = None,
+        root: Path | None = None,
+        secrets: SecretLookup | None = None,
+    ) -> None:
+        self.config = config
+        self._registry = registry
+        self._root = root
+        self._secrets = secrets
+        self._pending: dict[str, dict[str, Any] | None] = {}
+        self._display: str | None = None
+
+    # Shared helpers -------------------------------------------------
+
+    @property
+    def root(self) -> Path:
+        """Return the project root the state lives under."""
+        return self._root or project_root()
+
+    @property
+    def registry(self) -> ParserRegistry:
+        """Return the installed parsers, loaded once."""
+        if self._registry is None:
+            self._registry = ParserRegistry.installed()
+        return self._registry
+
+    def _state(self, part: str) -> StateFile:
+        return StateFile.for_source(self.root, self.config.name, part)
+
+    def open(self) -> Location:
+        """Open the location, resolving its secrets now."""
+        location = open_location(
+            self.config.location,
+            self.config.credentials,
+            self.config.options,
+            self._secrets or SecretLookup(self.root),
+            self.root,
+        )
+        self._display = location.display
+        return location
+
+    def listed(self, location: Location) -> list[ListedFile]:
+        """List the files the include and exclude globs select, sorted by path."""
+        selected = [
+            item
+            for item in location.list()
+            if matches(item.path, self.config.include, self.config.exclude)
+        ]
+        return sorted(selected, key=lambda item: item.path)
+
+    def commit(self, part: str) -> None:
+        """Save the state a successful write of ``part`` reached."""
+        entries = self._pending.pop(part, None)
+        if entries is not None:
+            self._state(part).save(entries)
+
+    def discard(self, part: str) -> None:
+        """Forget the state a failed write would have reached."""
+        self._pending.pop(part, None)
+
+    # Watching -------------------------------------------------------
+
+    def change_key(self) -> str | None:
+        """Return a key naming changes not loaded yet, or None when up to date."""
+        catalogue = self._state("catalogue").load()
+        content = self._state("content").load()
+        location = self.open()
+        try:
+            listing = self.listed(location)
+        finally:
+            location.close()
+        known = {
+            path: entry.get("fingerprint")
+            for path, entry in catalogue.items()
+            if entry.get("parent") is None and entry.get("status") != DELETED
+        }
+        current = {item.path: item.fingerprint for item in listing}
+        behind = sorted(
+            path
+            for path, entry in catalogue.items()
+            if entry.get("status") == PARSED and content.get(path) != entry.get("version")
+        )
+        if current == known and not behind:
+            return None
+        digest = hashlib.sha256(_json([sorted(current.items()), behind]).encode()).hexdigest()
+        return digest[:24]
+
+    # Catalogue ------------------------------------------------------
+
+    def catalogue_rows(self, *, full_refresh: bool = False) -> Iterator[dict[str, Any]]:
+        """Yield catalogue rows for new, changed and deleted files.
+
+        The state those rows lead to is held until :meth:`commit`.
+        """
+        previous = self._state("catalogue").load()
+        entries: dict[str, Any] = {}
+        now = _now()
+        location = self.open()
+        try:
+            listing = self.listed(location)
+            seen: set[str] = set()
+            for item in listing:
+                seen.add(item.path)
+                before = previous.get(item.path)
+                unchanged = (
+                    not full_refresh
+                    and before is not None
+                    and before.get("status") != DELETED
+                    and before.get("fingerprint") == item.fingerprint
+                )
+                if unchanged:
+                    _carry(previous, entries, item.path)
+                    continue
+                yield from self._catalogue_file(
+                    location, item, previous, entries, now, full_refresh
+                )
+            for path, before in previous.items():
+                if before.get("parent") is None and path not in seen:
+                    yield from self._delete(path, previous, entries, now)
+        finally:
+            location.close()
+        self._pending["catalogue"] = entries
+
+    def _catalogue_file(
+        self,
+        location: Location,
+        item: ListedFile,
+        previous: dict[str, Any],
+        entries: dict[str, Any],
+        now: datetime,
+        full_refresh: bool,
+    ) -> Iterator[dict[str, Any]]:
+        info = FileInfo(path=item.path, name=item.name, media_type=item.media_type, size=item.size)
+        visit = _Visit(item.path, info, item.fingerprint, item.modified_at)
+        if item.size is not None and item.size > self.config.max_file_bytes:
+            version = "size:" + hashlib.sha256(item.fingerprint.encode()).hexdigest()
+            yield self._row(
+                visit,
+                version,
+                None,
+                {},
+                TOO_LARGE,
+                _too_large(item.size, self.config.max_file_bytes),
+                previous,
+                entries,
+                now,
+            )
+            return
+        data = location.read(item.path)
+        version = hashlib.sha256(data).hexdigest()
+        before = previous.get(item.path)
+        if (
+            not full_refresh
+            and before is not None
+            and before.get("status") != DELETED
+            and before.get("version") == version
+        ):
+            # Touched, not changed: remember the new fingerprint, write nothing.
+            _carry(previous, entries, item.path)
+            entries[item.path] = {**before, "fingerprint": item.fingerprint}
+            return
+        yield from self._catalogue_bytes(visit, data, version, previous, entries, now, depth=0)
+
+    def _catalogue_bytes(
+        self,
+        visit: _Visit,
+        data: bytes,
+        version: str,
+        previous: dict[str, Any],
+        entries: dict[str, Any],
+        now: datetime,
+        *,
+        depth: int,
+    ) -> Iterator[dict[str, Any]]:
+        parser = self.registry.choose(visit.info, self.config.parsers)
+        parsed: Parsed | None = None
+        error: str | None = None
+        status = UNPARSED
+        metadata: dict[str, Any] = {}
+        if parser is not None:
+            try:
+                parsed = parser.parse(data, visit.info)
+                metadata = dict(parsed.metadata)
+                status = PARSED
+            except Exception as exc:  # noqa: BLE001  # reason: a bad file is recorded, not fatal
+                status, error = ERROR, f"{type(exc).__name__}: {exc}"
+        try:
+            metadata.update(self._hook_metadata(visit.info, metadata))
+        except Exception as exc:  # noqa: BLE001  # reason: the hook's failure is recorded per file
+            status, error = ERROR, f"metadata hook failed: {type(exc).__name__}: {exc}"
+        yield self._row(visit, version, parser, metadata, status, error, previous, entries, now)
+        old_children = {
+            path for path, entry in previous.items() if entry.get("parent") == visit.path
+        }
+        new_children: set[str] = set()
+        if parsed is not None and depth < MAX_DEPTH:
+            for child in parsed.children:
+                child_path = _child_path(visit.path, child.name, new_children)
+                new_children.add(child_path)
+                name = posixpath.basename(child.name) or child.name
+                child_info = FileInfo(
+                    path=child_path,
+                    name=name,
+                    media_type=child.media_type or media_type_for(name),
+                    size=len(child.data),
+                )
+                child_visit = _Visit(child_path, child_info, None, visit.modified_at, visit.path)
+                if len(child.data) > self.config.max_file_bytes:
+                    yield self._row(
+                        child_visit,
+                        "size:" + hashlib.sha256(child.data[:1024]).hexdigest(),
+                        None,
+                        {},
+                        TOO_LARGE,
+                        _too_large(len(child.data), self.config.max_file_bytes),
+                        previous,
+                        entries,
+                        now,
+                    )
+                    continue
+                child_version = hashlib.sha256(child.data).hexdigest()
+                yield from self._catalogue_bytes(
+                    child_visit, child.data, child_version, previous, entries, now, depth=depth + 1
+                )
+        for path in sorted(old_children - new_children):
+            yield from self._delete(path, previous, entries, now)
+
+    def _hook_metadata(self, info: FileInfo, metadata: Mapping[str, Any]) -> Mapping[str, Any]:
+        hook = self.config.hook
+        if hook is None or not inspect.signature(hook).parameters:
+            return {}
+        extra = hook(info, dict(metadata))
+        if extra is None:
+            return {}
+        if not isinstance(extra, Mapping):
+            raise TypeError("the source function must return a mapping of metadata or None")
+        return extra
+
+    def _row(
+        self,
+        visit: _Visit,
+        version: str,
+        parser: FileParser | None,
+        metadata: Mapping[str, Any],
+        status: str,
+        error: str | None,
+        previous: dict[str, Any],
+        entries: dict[str, Any],
+        now: datetime,
+    ) -> dict[str, Any]:
+        before = previous.get(visit.path) or {}
+        first_seen = (
+            _parse_iso(before.get("first_seen_at")) if before.get("status") != DELETED else None
+        )
+        first_seen = first_seen or now
+        entries[visit.path] = {
+            "fingerprint": visit.fingerprint,
+            "version": version,
+            "status": status,
+            "parent": visit.parent,
+            "first_seen_at": _iso(first_seen),
+            "name": visit.info.name,
+            "media_type": visit.info.media_type,
+            "parser": parser.name if parser else None,
+        }
+        return {
+            "file_id": file_id(self.config.name, visit.path),
+            "source": self.config.name,
+            "location": self._display,
+            "path": visit.path,
+            "name": visit.info.name,
+            "extension": visit.info.extension or None,
+            "media_type": visit.info.media_type,
+            "size_bytes": visit.info.size,
+            "modified_at": visit.modified_at,
+            "version": version,
+            "parent_file_id": file_id(self.config.name, visit.parent) if visit.parent else None,
+            "parser": parser.name if parser else None,
+            "parser_version": parser.version if parser else None,
+            "metadata": _json(metadata),
+            "status": status,
+            "error": error,
+            "first_seen_at": first_seen,
+            "changed_at": now,
+            "deleted_at": None,
+        }
+
+    def _delete(
+        self, path: str, previous: dict[str, Any], entries: dict[str, Any], now: datetime
+    ) -> Iterator[dict[str, Any]]:
+        before = previous[path]
+        if before.get("status") == DELETED:
+            entries[path] = before
+            return
+        entries[path] = {**before, "status": DELETED, "fingerprint": None}
+        name = str(before.get("name") or posixpath.basename(path))
+        parent = before.get("parent")
+        yield {
+            "file_id": file_id(self.config.name, path),
+            "source": self.config.name,
+            "location": self._display,
+            "path": path,
+            "name": name,
+            "extension": posixpath.splitext(name)[1].lower() or None,
+            "media_type": before.get("media_type"),
+            "size_bytes": None,
+            "modified_at": None,
+            "version": before.get("version"),
+            "parent_file_id": file_id(self.config.name, parent) if parent else None,
+            "parser": before.get("parser"),
+            "parser_version": None,
+            "metadata": _json({}),
+            "status": DELETED,
+            "error": None,
+            "first_seen_at": _parse_iso(before.get("first_seen_at")),
+            "changed_at": now,
+            "deleted_at": now,
+        }
+        for child, entry in previous.items():
+            if entry.get("parent") == path:
+                yield from self._delete(child, previous, entries, now)
+
+    # Content --------------------------------------------------------
+
+    def content_rows(self, *, full_refresh: bool = False) -> Iterator[dict[str, Any]]:
+        """Yield content rows for every parsed file whose version is not loaded yet."""
+        catalogue = self._state("catalogue").load()
+        done = {} if full_refresh else self._state("content").load()
+        entries = {
+            path: version
+            for path, version in done.items()
+            if catalogue.get(path, {}).get("status") == PARSED
+            and catalogue[path].get("version") == version
+        }
+        pending = {
+            path
+            for path, entry in catalogue.items()
+            if entry.get("status") == PARSED and entries.get(path) != entry.get("version")
+        }
+        if pending:
+            location = self.open()
+            try:
+                tops = sorted({_top(path, catalogue) for path in pending})
+                for top in tops:
+                    yield from self._extract_tree(location, top, catalogue, pending, entries)
+            finally:
+                location.close()
+        self._pending["content"] = entries
+
+    def _extract_tree(
+        self,
+        location: Location,
+        top: str,
+        catalogue: dict[str, Any],
+        pending: set[str],
+        entries: dict[str, Any],
+    ) -> Iterator[dict[str, Any]]:
+        try:
+            data = location.read(top)
+        except FileNotFoundError:
+            return
+        if hashlib.sha256(data).hexdigest() != catalogue[top].get("version"):
+            # Changed since the catalogue ran; the next run catalogues it first.
+            return
+        stack: list[tuple[str, bytes, int]] = [(top, data, 0)]
+        while stack:
+            path, payload, depth = stack.pop()
+            entry = catalogue.get(path) or {}
+            if entry.get("status") != PARSED:
+                continue
+            info = FileInfo(
+                path=path,
+                name=str(entry.get("name") or posixpath.basename(path)),
+                media_type=str(entry.get("media_type") or media_type_for(path)),
+                size=len(payload),
+            )
+            parser = self.registry.get(str(entry["parser"]))
+            wanted = path in pending
+            try:
+                parsed = parser.parse(payload, info)
+                if wanted:
+                    yield from self._content(path, entry, parser, parsed)
+            except Exception as exc:  # noqa: BLE001  # reason: a bad file becomes an error row
+                if wanted:
+                    yield self._content_row(
+                        path,
+                        entry,
+                        parser.name,
+                        "error",
+                        "error",
+                        1,
+                        f"{type(exc).__name__}: {exc}",
+                        None,
+                    )
+                    entries[path] = entry.get("version")
+                continue
+            if wanted:
+                entries[path] = entry.get("version")
+            if depth < MAX_DEPTH:
+                used: set[str] = set()
+                for child in parsed.children:
+                    child_path = _child_path(path, child.name, used)
+                    used.add(child_path)
+                    if any(p == child_path or p.startswith(child_path + "#") for p in pending):
+                        stack.append((child_path, child.data, depth + 1))
+
+    def _content(
+        self, path: str, entry: Mapping[str, Any], parser: FileParser, parsed: Parsed
+    ) -> Iterator[dict[str, Any]]:
+        for part in iter_parts(parsed.parts, self.config.max_parts_per_file):
+            yield self._content_row(
+                path,
+                entry,
+                parser.name,
+                part.kind,
+                part.section,
+                part.position,
+                part.text,
+                _json(part.record) if part.record is not None else None,
+            )
+
+    def _content_row(
+        self,
+        path: str,
+        entry: Mapping[str, Any],
+        parser: str,
+        kind: str,
+        section: str,
+        position: int,
+        text: str | None,
+        record: str | None,
+    ) -> dict[str, Any]:
+        version = str(entry.get("version"))
+        identity = file_id(self.config.name, path)
+        content_id = hashlib.sha256(
+            f"{identity}\0{version}\0{section}\0{position}".encode()
+        ).hexdigest()[:32]
+        return {
+            "content_id": content_id,
+            "source": self.config.name,
+            "file_id": identity,
+            "file_version": version,
+            "path": path,
+            "parser": parser,
+            "kind": kind,
+            "section": section,
+            "position": position,
+            "text": text,
+            "record": record,
+            "extracted_at": _now(),
+        }
+
+
+def _carry(previous: dict[str, Any], entries: dict[str, Any], path: str) -> None:
+    """Keep a file's state and its children's unchanged."""
+    entries[path] = previous[path]
+    for child, entry in previous.items():
+        if entry.get("parent") == path:
+            _carry(previous, entries, child)
+
+
+def _child_path(parent: str, name: str, used: set[str] | Sequence[str]) -> str:
+    base = f"{parent}#{name}"
+    candidate, suffix = base, 2
+    while candidate in used:
+        candidate, suffix = f"{base}~{suffix}", suffix + 1
+    return candidate
+
+
+def _top(path: str, catalogue: Mapping[str, Any]) -> str:
+    while (parent := (catalogue.get(path) or {}).get("parent")) is not None:
+        path = parent
+    return path
+
+
+def _too_large(size: int, limit: int) -> str:
+    return f"{size} bytes is larger than max_file_bytes ({limit}); catalogued without parsing"
