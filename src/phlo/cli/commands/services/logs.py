@@ -1,10 +1,17 @@
-"""Logs command for viewing service logs.
+"""Logs command: what a run did, or the raw output of the services.
 
-A thin pass-through to the container backend's compose logs: service
-selection, tailing, time windows, and formatting options map directly
-to compose flags. Requires an available container backend and an
-initialized compose project before any output is produced.
+``phlo logs --run <id>`` reads the project's run journal and prints the run
+as a tree: each step, every attempt, the stages inside it, and the log lines,
+queries and commits that happened under each stage. ``--runs`` lists recent
+runs. Neither needs a container backend.
+
+Without those flags (or with ``--all``) the command is a thin pass-through to
+the container backend's compose logs: service selection, tailing, time
+windows, and formatting options map directly to compose flags.
 """
+
+import json
+import sys
 
 import click
 
@@ -49,6 +56,32 @@ logger = get_logger(__name__)
     default=None,
     help="Container backend for this command.",
 )
+@click.option(
+    "--run",
+    "run_ref",
+    help="Show one run as a tree. Takes a run id, the start of one, 'last' or 'last-failed'.",
+)
+@click.option("--runs", "list_runs_flag", is_flag=True, help="List recent runs.")
+@click.option(
+    "--attempt", type=click.IntRange(min=1), help="With --run: the attempt to open (default last)."
+)
+@click.option(
+    "--level",
+    type=click.Choice(["debug", "info", "warn", "error"]),
+    default="info",
+    show_default=True,
+    help="With --run: the lowest level of your own log lines to show.",
+)
+@click.option(
+    "-v", "--verbose", is_flag=True, help="With --run: include bookkeeping events and library logs."
+)
+@click.option("--json", "output_json", is_flag=True, help="With --run or --runs: emit JSON.")
+@click.option(
+    "--all",
+    "raw_output",
+    is_flag=True,
+    help="Raw output of every service, exactly as the containers wrote it.",
+)
 def logs_cmd(
     services: tuple[str, ...],
     service_options: tuple[str, ...],
@@ -59,6 +92,13 @@ def logs_cmd(
     timestamps: bool,
     no_color: bool,
     backend_name: str | None,
+    run_ref: str | None = None,
+    list_runs_flag: bool = False,
+    attempt: int | None = None,
+    level: str = "info",
+    verbose: bool = False,
+    output_json: bool = False,
+    raw_output: bool = False,
 ):
     """View logs from Phlo infrastructure services.
 
@@ -67,7 +107,25 @@ def logs_cmd(
         phlo services logs dagster trino
         phlo logs --service dagster --service trino --follow --lines 200
         phlo logs --backend podman --since 10m postgres
+        phlo logs --run last-failed
+        phlo logs --run 4e09d3ba --attempt 1
+        phlo logs --runs
+        phlo logs --all trino
     """
+    if run_ref or list_runs_flag:
+        if raw_output or services or service_options:
+            raise click.UsageError("--run and --runs show runs, not services; drop the others.")
+        _show_runs(
+            run_ref,
+            attempt=attempt,
+            level=level,
+            verbose=verbose,
+            output_json=output_json,
+            color=not no_color,
+        )
+        return
+    if attempt is not None or verbose or output_json:
+        raise click.UsageError("--attempt, --verbose and --json go with --run or --runs.")
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
@@ -128,3 +186,52 @@ def logs_cmd(
             project_name=project_name,
             service_names=selected_services,
         )
+
+
+def _show_runs(
+    run_ref: str | None,
+    *,
+    attempt: int | None,
+    level: str,
+    verbose: bool,
+    output_json: bool,
+    color: bool,
+) -> None:
+    """Print one run as a tree, or the list of recent runs, from the journal."""
+    from phlo.cli.output import user_error
+    from phlo.runs import journal
+    from phlo.runs.render import plain, render_runs, render_tree
+    from phlo.runs.tree import build_run_tree
+
+    root = journal.journal_root()
+    if root is None:
+        raise user_error(
+            "this directory is not a phlo project",
+            details=["Run the command from the project folder (the one holding .phlo)."],
+        )
+    style = click.style if color and sys.stdout.isatty() else plain
+    if run_ref is None:
+        runs = journal.list_runs(root)[:30]
+        if output_json:
+            click.echo(json.dumps([{**run.__dict__, "status": run.status} for run in runs]))
+            return
+        if not runs:
+            click.echo("No runs recorded yet. Runs appear here once something is materialized.")
+            return
+        for line in render_runs(runs, style=style):
+            click.echo(line)
+        click.echo("\nOpen one with: phlo logs --run <id>")
+        return
+    summary = journal.resolve_run(root, run_ref)
+    if summary is None:
+        raise user_error(
+            f"no run matches '{run_ref}'",
+            details=["Runs are kept in .phlo/runs for 14 days."],
+            run="phlo logs --runs",
+        )
+    tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    if output_json:
+        click.echo(json.dumps(tree.to_dict(), default=str))
+        return
+    for line in render_tree(tree, style=style, attempt=attempt, verbose=verbose, level=level):
+        click.echo(line)

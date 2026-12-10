@@ -1,0 +1,477 @@
+"""Turn one run's events into a tree: steps, attempts, stages, and their work.
+
+Events carry the coordinates the tree is built from:
+
+- an operation (a step, a stage, a query, a commit) has a ``span_id`` of its
+  own, a duration, and the ``parent_span_id`` of the operation it ran inside;
+- a point event (a log line, a check result) carries the ``span_id`` of the
+  operation it happened in.
+
+So a log line lands under the stage that wrote it, and a query under the
+stage that ran it, without either naming the other.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+STEP_EVENT = "pipeline.step"
+STAGE_EVENT = "pipeline.stage"
+RUN_EVENT = "pipeline.run"
+LOG_EVENT = "application.log"
+
+# Bookkeeping events: kept in the journal, shown only when asked for.
+_DETAIL_EVENTS = {"phlo.observation", "phlo.lineage", "ingestion.extract", "ingestion.load"}
+
+
+@dataclass
+class Node:
+    """One thing that happened: an operation or a point event."""
+
+    kind: str
+    event: str
+    label: str
+    summary: str = ""
+    outcome: str = "success"
+    severity: str = "info"
+    at: str = ""
+    duration_ms: float | None = None
+    attributes: dict[str, Any] = field(default_factory=dict)
+    error: dict[str, Any] | None = None
+    detail: bool = False
+    children: list[Node] = field(default_factory=list)
+
+    @property
+    def failed(self) -> bool:
+        """Whether this node itself reports failure."""
+        return self.outcome == "failure"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        return {
+            "kind": self.kind,
+            "event": self.event,
+            "label": self.label,
+            "summary": self.summary,
+            "outcome": self.outcome,
+            "severity": self.severity,
+            "at": self.at,
+            "duration_ms": self.duration_ms,
+            "attributes": self.attributes,
+            "error": self.error,
+            "children": [child.to_dict() for child in self.children],
+        }
+
+
+@dataclass
+class Attempt:
+    """One try at a step."""
+
+    number: int
+    node: Node
+
+    @property
+    def failed(self) -> bool:
+        """Whether this try failed."""
+        return self.node.failed
+
+
+@dataclass
+class Step:
+    """A step of the run (an asset or a check) and every try at it."""
+
+    key: str
+    attempts: list[Attempt] = field(default_factory=list)
+
+    @property
+    def last(self) -> Attempt:
+        """The try that decided the step."""
+        return self.attempts[-1]
+
+    @property
+    def failed(self) -> bool:
+        """A step failed when its last try failed."""
+        return self.last.failed
+
+
+@dataclass
+class RunTree:
+    """A whole run."""
+
+    run_id: str
+    steps: list[Step] = field(default_factory=list)
+    loose: list[Node] = field(default_factory=list)
+    started_at: str = ""
+    ended_at: str = ""
+    duration_ms: float | None = None
+    partition: str | None = None
+    job: str | None = None
+    finished: bool = False
+    run_failed: bool | None = None
+
+    @property
+    def failed(self) -> bool:
+        """Whether the run failed (its own verdict, else its steps')."""
+        if self.run_failed is not None:
+            return self.run_failed
+        return any(step.failed for step in self.steps)
+
+    @property
+    def status(self) -> str:
+        """``failed``, ``ok`` or ``running``."""
+        if self.failed:
+            return "failed"
+        return "ok" if self.finished else "running"
+
+    def cause(self) -> Cause | None:
+        """The error that failed the run, with where it was raised."""
+        for step in self.steps:
+            if step.failed:
+                return _cause(step)
+        return None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        cause = self.cause()
+        return {
+            "run_id": self.run_id,
+            "status": self.status,
+            "started_at": self.started_at,
+            "ended_at": self.ended_at,
+            "duration_ms": self.duration_ms,
+            "partition": self.partition,
+            "job": self.job,
+            "cause": cause.to_dict() if cause else None,
+            "steps": [
+                {
+                    "key": step.key,
+                    "status": "failed" if step.failed else "ok",
+                    "attempts": [
+                        {"number": attempt.number, **attempt.node.to_dict()}
+                        for attempt in step.attempts
+                    ],
+                }
+                for step in self.steps
+            ],
+            "other": [node.to_dict() for node in self.loose],
+        }
+
+
+@dataclass
+class Cause:
+    """Why a step failed."""
+
+    step: str
+    stage: str | None
+    error_type: str | None
+    message: str
+    file: str | None = None
+    line: int | None = None
+    function: str | None = None
+    attempts: int = 1
+    same_error_attempts: int = 1
+    not_run: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        return dict(self.__dict__)
+
+
+# -- building ------------------------------------------------------------------
+
+
+def _correlation(event: Mapping[str, Any]) -> Mapping[str, Any]:
+    value = event.get("correlation")
+    return value if isinstance(value, Mapping) else {}
+
+
+def _attributes(event: Mapping[str, Any]) -> dict[str, Any]:
+    value = event.get("attributes")
+    return dict(value) if isinstance(value, Mapping) else {}
+
+
+def _time(event: Mapping[str, Any]) -> str:
+    return str(event.get("started_at") or event.get("observed_at") or "")
+
+
+def _is_operation(event: Mapping[str, Any]) -> bool:
+    """An operation owns its span: it has a duration, or it is a step or stage."""
+    if event.get("event") in {STEP_EVENT, STAGE_EVENT}:
+        return True
+    return event.get("duration_ms") is not None and event.get("event") != LOG_EVENT
+
+
+def _number(value: Any) -> str:
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _summary(name: str, attrs: Mapping[str, Any], event: Mapping[str, Any]) -> str:
+    """One short phrase saying what the event did, from its own fields."""
+    correlation = _correlation(event)
+    if name == LOG_EVENT:
+        return str(attrs.get("message") or "")
+    if name == STAGE_EVENT:
+        return str(attrs.get("detail") or "")
+    if name == "iceberg.commit":
+        parts = [str(attrs.get("table") or correlation.get("table") or "")]
+        if attrs.get("branch"):
+            parts.append(f"on {attrs['branch']}")
+        added, removed = attrs.get("rows_added"), attrs.get("rows_removed")
+        if added is not None or removed is not None:
+            parts.append(f"+{_number(added or 0)} -{_number(removed or 0)} rows")
+        if attrs.get("snapshot_id_after"):
+            parts.append(f"snapshot {attrs['snapshot_id_after']}")
+        return "  ".join(p for p in parts if p)
+    if name == "trino.query":
+        parts = [str(attrs.get("query_class") or "query")]
+        rows = attrs.get("row_count")
+        if isinstance(rows, int) and rows >= 0:
+            parts.append(f"{_number(rows)} rows")
+        if attrs.get("rows_read"):
+            parts.append(f"read {_number(attrs['rows_read'])} rows")
+        if attrs.get("query_id"):
+            parts.append(str(attrs["query_id"]))
+        return "  ".join(parts)
+    if name == "quality.check":
+        verdict = "passed" if attrs.get("passed") else "failed"
+        return f"{attrs.get('check_name') or 'check'} {verdict}"
+    if name == "ingestion.stage":
+        return str(attrs.get("destination") or "")
+    if name == "asset.materialize":
+        rows = attrs.get("rows_out")
+        return f"{_number(rows)} rows" if rows is not None else ""
+    if name.startswith("ingestion."):
+        return str(attrs.get("table_name") or attrs.get("status") or "")
+    return str(attrs.get("detail") or attrs.get("status") or "")
+
+
+_KINDS = {
+    STEP_EVENT: "step",
+    STAGE_EVENT: "stage",
+    LOG_EVENT: "log",
+    "iceberg.commit": "commit",
+    "trino.query": "query",
+    "quality.check": "check",
+    "asset.materialize": "materialize",
+}
+_LABELS = {
+    "iceberg.commit": "commit",
+    "trino.query": "query",
+    "quality.check": "check",
+    "asset.materialize": "materialized",
+    "ingestion.stage": "load files",
+}
+
+
+def event_node(event: Mapping[str, Any]) -> Node:
+    name = str(event.get("event") or "")
+    attrs = _attributes(event)
+    error = event.get("error")
+    if name == STAGE_EVENT:
+        label = str(attrs.get("stage") or "stage")
+    elif name == LOG_EVENT:
+        label = str(attrs.get("level") or event.get("severity") or "info").lower()
+    else:
+        label = _LABELS.get(name, name)
+    return Node(
+        kind=_KINDS.get(name, "event"),
+        event=name,
+        label=label,
+        summary=_summary(name, attrs, event),
+        outcome=str(event.get("outcome") or "success"),
+        severity=str(event.get("severity") or "info"),
+        at=_time(event),
+        duration_ms=event.get("duration_ms"),
+        attributes=attrs,
+        error=dict(error) if isinstance(error, Mapping) and error.get("message") else None,
+        # phlo's metric-style telemetry lines restate an event already in the tree.
+        detail=name in _DETAIL_EVENTS
+        or (name == LOG_EVENT and attrs.get("logger") == "phlo.telemetry"),
+    )
+
+
+def retry_number(event: Mapping[str, Any]) -> int | None:
+    extra = _correlation(event).get("extra")
+    value = extra.get("retry_number") if isinstance(extra, Mapping) else None
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def step_key(event: Mapping[str, Any]) -> str:
+    attrs = _attributes(event)
+    return str(
+        _correlation(event).get("asset_key")
+        or attrs.get("step")
+        or attrs.get("dagster_op")
+        or "step"
+    )
+
+
+def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
+    """Fold one event into the run's own facts: when, which partition, verdict."""
+    correlation = _correlation(event)
+    if correlation.get("partition_key") and tree.partition is None:
+        tree.partition = str(correlation["partition_key"])
+    if correlation.get("job_id") and tree.job is None:
+        tree.job = str(correlation["job_id"])
+    moment = _time(event)
+    if moment and (not tree.started_at or moment < tree.started_at):
+        tree.started_at = moment
+    ended = str(event.get("ended_at") or event.get("observed_at") or moment)
+    if ended > tree.ended_at:
+        tree.ended_at = ended
+    if event.get("event") == RUN_EVENT:
+        tree.finished = True
+        tree.run_failed = event.get("outcome") == "failure"
+        tree.duration_ms = event.get("duration_ms")
+
+
+def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
+    """Build the tree of one run from its events."""
+    ordered = sorted(events, key=lambda e: (_time(e), str(e.get("event_id") or "")))
+    tree = RunTree(run_id=run_id)
+    owners: dict[str, Node] = {}
+    owner_events: dict[str, Mapping[str, Any]] = {}
+    nodes: list[tuple[Mapping[str, Any], Node]] = []
+
+    for event in ordered:
+        _note_run_facts(tree, event)
+        if event.get("event") == RUN_EVENT:
+            continue
+        node = event_node(event)
+        nodes.append((event, node))
+        span = _correlation(event).get("span_id")
+        if span and _is_operation(event):
+            current = owner_events.get(str(span))
+            # Two operations cannot share a span; if events claim to, the
+            # longest one is the span and the rest are its contents.
+            if current is None or (event.get("duration_ms") or 0) > (
+                current.get("duration_ms") or 0
+            ):
+                owners[str(span)] = node
+                owner_events[str(span)] = event
+
+    steps: dict[str, Step] = {}
+    for event, node in nodes:
+        correlation = _correlation(event)
+        span = str(correlation.get("span_id") or "")
+        parent = str(correlation.get("parent_span_id") or "")
+        if owners.get(span) is node:
+            if parent and parent in owners:
+                owners[parent].children.append(node)
+            elif node.kind == "step":
+                step = steps.setdefault(step_key(event), Step(key=step_key(event)))
+                retry = retry_number(event)
+                number = retry + 1 if retry is not None else len(step.attempts) + 1
+                step.attempts.append(Attempt(number=number, node=node))
+            else:
+                _attach_loose(tree, steps, event, node)
+        elif span and span in owners:
+            owners[span].children.append(node)
+        else:
+            _attach_loose(tree, steps, event, node)
+
+    tree.steps = list(steps.values())
+    for step in tree.steps:
+        step.attempts.sort(key=lambda a: (a.number, a.node.at))
+        for attempt in step.attempts:
+            _sort(attempt.node)
+    if tree.steps and not tree.finished:
+        # No run verdict yet (it is written by a sensor a little later):
+        # every step having reported is as finished as this view can know.
+        tree.finished = True
+    if tree.duration_ms is None and tree.steps:
+        tree.duration_ms = _span_ms(tree.started_at, tree.ended_at)
+    return tree
+
+
+def _attach_loose(
+    tree: RunTree, steps: dict[str, Step], event: Mapping[str, Any], node: Node
+) -> None:
+    """File an event with no enclosing operation under its asset's last try."""
+    key = _correlation(event).get("asset_key")
+    step = steps.get(str(key)) if key else None
+    if step is not None and step.attempts:
+        step.last.node.children.append(node)
+    else:
+        tree.loose.append(node)
+
+
+def _sort(node: Node) -> None:
+    node.children.sort(key=lambda child: child.at)
+    for child in node.children:
+        _sort(child)
+
+
+def _span_ms(start: str, end: str) -> float | None:
+    from datetime import datetime
+
+    try:
+        first = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        last = datetime.fromisoformat(end.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return max((last - first).total_seconds() * 1000.0, 0.0)
+
+
+# -- cause ---------------------------------------------------------------------
+
+
+def _error_text(node: Node) -> tuple[str | None, str]:
+    error = node.error or {}
+    error_type = node.attributes.get("error_type") or error.get("exception_type")
+    code = error.get("code")
+    if not error_type and isinstance(code, str) and code:
+        error_type = code
+    return (str(error_type) if error_type else None), str(error.get("message") or "")
+
+
+def _failed_stage(node: Node) -> Node | None:
+    """The deepest failed stage under a step."""
+    found: Node | None = None
+    for child in node.children:
+        if child.kind == "stage" and child.failed:
+            found = _failed_stage(child) or child
+    return found
+
+
+def _cause(step: Step) -> Cause:
+    last = step.last.node
+    stage = _failed_stage(last)
+    source = last if last.error else (stage or last)
+    error_type, message = _error_text(source)
+    if not message and stage is not None:
+        error_type, message = _error_text(stage)
+    same = sum(1 for attempt in step.attempts if _error_text(attempt.node)[1] == message)
+    planned = next(
+        (
+            c.attributes["plan"]
+            for c in last.children
+            if c.kind == "stage" and "plan" in c.attributes
+        ),
+        None,
+    )
+    ran = {child.label for child in last.children if child.kind == "stage"}
+    not_run = (
+        [str(name) for name in planned if str(name) not in ran] if isinstance(planned, list) else []
+    )
+    line = last.attributes.get("error_line")
+    return Cause(
+        step=step.key,
+        stage=stage.label if stage else None,
+        error_type=error_type,
+        message=message or "the step failed without reporting an error",
+        file=last.attributes.get("error_file"),
+        line=int(line) if isinstance(line, int | str) and str(line).isdigit() else None,
+        function=last.attributes.get("error_function"),
+        attempts=len(step.attempts),
+        same_error_attempts=same,
+        not_run=not_run,
+    )

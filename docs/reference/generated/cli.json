@@ -5094,7 +5094,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo logs",
       "description": "View logs from Phlo infrastructure services.",
@@ -5248,6 +5248,125 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Show one run as a tree. Takes a run id, the start of one, 'last' or 'last-failed'.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "run_ref",
+          "nargs": 1,
+          "options": [
+            "--run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "List recent runs.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "list_runs_flag",
+          "nargs": 1,
+          "options": [
+            "--runs"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "With --run: the attempt to open (default last).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "attempt",
+          "nargs": 1,
+          "options": [
+            "--attempt"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "choices": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "envvar": null,
+          "help": "With --run: the lowest level of your own log lines to show.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "level",
+          "nargs": 1,
+          "options": [
+            "--level"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --run: include bookkeeping events and library logs.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "-v",
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --run or --runs: emit JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Raw output of every service, exactly as the containers wrote it.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "raw_output",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10517,7 +10636,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services logs",
       "description": "View logs from Phlo infrastructure services.",
@@ -10671,6 +10790,125 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Show one run as a tree. Takes a run id, the start of one, 'last' or 'last-failed'.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "run_ref",
+          "nargs": 1,
+          "options": [
+            "--run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "List recent runs.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "list_runs_flag",
+          "nargs": 1,
+          "options": [
+            "--runs"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "With --run: the attempt to open (default last).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "attempt",
+          "nargs": 1,
+          "options": [
+            "--attempt"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "choices": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "envvar": null,
+          "help": "With --run: the lowest level of your own log lines to show.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "level",
+          "nargs": 1,
+          "options": [
+            "--level"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --run: include bookkeeping events and library logs.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "-v",
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --run or --runs: emit JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Raw output of every service, exactly as the containers wrote it.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "raw_output",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
