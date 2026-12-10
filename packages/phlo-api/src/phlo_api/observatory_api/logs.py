@@ -36,7 +36,7 @@ import threading
 from datetime import datetime, timedelta
 from multiprocessing.connection import Connection
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Literal, TypeVar, cast
 
 from fastapi import APIRouter, HTTPException, Query
@@ -169,7 +169,8 @@ def _ensure_regex_filter_worker() -> tuple[Connection, Connection]:
         )
     reader = _regex_filter_reader
     writer = _regex_filter_writer
-    if reader is None or writer is None:  # pragma: no cover - worker always owns its pipes
+    # reason: the worker always owns its pipes; this only narrows the types.
+    if reader is None or writer is None:  # pragma: no cover
         raise RuntimeError("regex filter worker pipes not initialised")
     return reader, writer
 
@@ -528,7 +529,7 @@ async def stream_run_logs(
     """
     first_result = await fetch_run_log_entries(run_id=run_id, limit=limit, store=store)
 
-    async def events():  # noqa: ANN202
+    async def events() -> AsyncIterator[str]:
         """Yield log events until the deadline, then a done event."""
         deadline = datetime.now() + timedelta(seconds=timeout_seconds)
         # Polling re-reads the store from scratch each interval and log stores

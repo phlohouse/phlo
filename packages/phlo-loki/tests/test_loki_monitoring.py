@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 
 import httpx
 import pytest
@@ -35,8 +36,8 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 END = datetime(2026, 1, 2, tzinfo=UTC)
 
 
-def _query(**filters: object) -> LogQuery:
-    return LogQuery(start=START, end=END, **filters)  # type: ignore[arg-type]
+def _query(**filters: Any) -> LogQuery:
+    return LogQuery(start=START, end=END, **filters)
 
 
 def test_provider_registers_loki_as_links_and_log_reader() -> None:
@@ -132,6 +133,7 @@ def test_loki_address_comes_from_server_configuration_only(monkeypatch) -> None:
 
     assert resolve_loki_url() == "http://loki.internal:3100"
     with pytest.raises(TypeError):
+        # reason: the call is wrong on purpose; the address cannot be passed in.
         resolve_loki_url("http://attacker.example")  # type: ignore[call-arg]
 
 
