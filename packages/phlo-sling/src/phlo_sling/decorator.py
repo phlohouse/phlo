@@ -337,6 +337,10 @@ def phlo_sling_replication(
     load: Sling runs ``full-refresh`` into staging (honouring ``select``, ``where``
     and the function's overrides) and Phlo commits by merging on ``primary_key``
     (appending without one, replacing the table for ``mode="full-refresh"``).
+    A replication that names no destination (no ``target_conn``, ``object`` or
+    ``tgt_conn``/``tgt_object`` override) is staged the same way and lands in the
+    project's table store, so it works on any table store without a Sling
+    connection for it.
 
     ``retention`` is the opt-in data retention policy, for example
     ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``. Rows older than

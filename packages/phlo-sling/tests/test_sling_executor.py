@@ -126,3 +126,54 @@ def test_run_ingestion_injects_auto_connections(monkeypatch) -> None:
 
     assert calls[:2] == ["env", "run"]
     assert result.rows_inserted == 7
+
+
+@pytest.mark.parametrize(
+    ("config_values", "overrides", "staged"),
+    [
+        ({}, {}, True),
+        ({"target_conn": "WAREHOUSE"}, {}, False),
+        ({"object": "file:///tmp/users.parquet"}, {}, False),
+        ({}, {"tgt_conn": "WAREHOUSE"}, False),
+    ],
+)
+def test_run_without_a_destination_lands_in_the_table_store(
+    monkeypatch, config_values, overrides, staged
+) -> None:
+    """No Sling destination means Phlo commits staged rows to the project's table store."""
+    config = ReplicationConfig(
+        stream_name="public.users",
+        table_name="users",
+        source_conn="PHLO_POSTGRES",
+        mode="full-refresh",
+        **config_values,
+    )
+    ingester = SlingIngester(
+        context=SimpleNamespace(job_name="test_job"),
+        logger=SimpleNamespace(
+            info=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None
+        ),
+        replication_config=config,
+        source_func=lambda _context: None,
+        overrides=overrides,
+    )
+    calls: list[str] = []
+
+    class _FakeSling:
+        rows_count = 1
+
+        def __init__(self, **_kwargs):
+            pass
+
+        def run(self) -> None:
+            calls.append("direct")
+
+    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda: None)
+    monkeypatch.setattr("sling.Sling", _FakeSling)
+    monkeypatch.setattr(
+        SlingIngester, "_run_staged", lambda self, *_args: calls.append("staged") or "staged"
+    )
+
+    ingester.run_ingestion(partition_key="2026-03-09", parameters={"run_id": "r1"})
+
+    assert calls == (["staged"] if staged else ["direct"])

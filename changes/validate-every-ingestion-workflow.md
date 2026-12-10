@@ -7,3 +7,4 @@
 ### Fixed
 - phlo-sling: workflows created from the Sources page or `phlo workflow create` defined a replication function without the run-context argument Sling passes, so every run failed with a `TypeError`.
 - phlo: `phlo workflow check` no longer fails on workflows whose provider has no schema file (Sling, files).
+- phlo-sling: a replication that names no destination (no `target_conn`, `object` or target override), which is what the Sources page writes, failed with "Sling replication requires a destination object". It is now staged and committed to the project's table store, like a replication with `pii` or `on_schema_change`.

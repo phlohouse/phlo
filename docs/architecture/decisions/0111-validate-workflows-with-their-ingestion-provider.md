@@ -24,6 +24,7 @@ The only workflow validator was phlo-pandera's. It looked for `@phlo.ingest.dlt`
 - A third-party ingestion package is validated with no change to phlo; implementing `check_workflow` is optional.
 - Validation runs workflow module code, as the Pandera validator did. The API process keeps the assets a validated file registered until it restarts; nothing reads them there.
 - The Sling scaffold writes only the workflow module; the unused `<table>_sling.yml` beside it is gone.
+- Running the page-created Sling source in a fresh lakehouse also showed that a replication with no destination could not run. It now lands through the project's table store, as staged replications (`pii`, `on_schema_change`) already did, so it works on any table store without a Sling connection for it.
 
 ## Alternatives considered
 
