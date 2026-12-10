@@ -28,6 +28,7 @@ from typing import Any
 from phlo.capabilities import AssetCheckSpec, CheckResult, MaterializeResult, RuntimeContext
 from phlo.logging import get_logger
 from phlo_dbt.translator import DbtSpecTranslator
+from phlo_dbt.seeds import UNCHANGED_SEED_STATUS
 
 logger = get_logger(__name__)
 
@@ -41,8 +42,13 @@ def dbt_asset_outcomes(
     runtime: RuntimeContext,
     target: str,
     error: str | None,
+    unchanged: frozenset[str] = frozenset(),
 ) -> dict[str, list[MaterializeResult | CheckResult]]:
     """Attribute node evidence to selected assets, independently of invocation success.
+
+    ``unchanged`` names seeds (by unique id) left out of the build because their
+    last load still matches: they succeed with dbt status ``unchanged`` and their
+    tests, which did run, decide the outcome as usual.
 
     Manifest test IDs, resolved with the same ownership rules as declared checks,
     must be present in this invocation. Skipped nodes produce no materialization
@@ -84,6 +90,8 @@ def dbt_asset_outcomes(
         if key not in selected:
             continue
         node = by_id.get(uid, {})
+        if uid in unchanged and not node:
+            node = {"status": "success", "dbt_status": UNCHANGED_SEED_STATUS}
         failed_unit_tests = [
             by_id[test_id]
             for test_id in unit_tests_by_asset.get(key, [])
@@ -126,7 +134,7 @@ def dbt_asset_outcomes(
                 metadata={
                     "model": props["name"],
                     "dbt_target": target,
-                    "dbt_status": node.get("status", "missing"),
+                    "dbt_status": node.get("dbt_status") or node.get("status", "missing"),
                     "dbt_metadata": {
                         "invocation_id": payload.get("metadata", {}).get("invocation_id"),
                         "error": (node.get("message") or error) if failed else None,

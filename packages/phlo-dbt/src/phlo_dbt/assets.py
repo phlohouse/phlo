@@ -38,6 +38,12 @@ from phlo.logging import get_logger
 from phlo.wap_approval import model_approval
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.runtime_config import resolve_dbt_target_name
+from phlo_dbt.seeds import (
+    loaded_seeds,
+    record_seed_loads,
+    report_unchanged_seed,
+    unchanged_seeds,
+)
 from phlo_dbt.settings import get_settings
 from phlo_dbt.grouped import run_dbt_group
 
@@ -167,11 +173,37 @@ def _run_dbt_model(
     manifest: Mapping[str, Any],
     translator: DbtSpecTranslator,
     test_names: tuple[str, ...],
+    unique_id: str | None = None,
 ) -> list[MaterializeResult | CheckResult]:
     """Execute a single dbt model and return its materialization result plus
-    test-check results."""
+    test-check results.
+
+    A seed whose last load still matches its file and config is not reloaded
+    unless this run is its full refresh; its tests still run.
+    """
     target = resolve_dbt_target_name(runtime)
     partition_key = runtime.partition_key
+    full_refresh = runtime.tags.get("phlo/full_refresh_asset") == asset_key
+    nodes = manifest.get("nodes") or {}
+    node = {unique_id: nodes[unique_id]} if unique_id in nodes else {}
+    unchanged = (
+        frozenset() if full_refresh else frozenset(unchanged_seeds(project_dir, target, node))
+    )
+    if unchanged:
+        report_unchanged_seed(model_name)
+    selectors = [*(() if unchanged else (model_name,)), *test_names]
+    if not selectors:
+        outcomes = dbt_asset_outcomes(
+            run_results={"results": []},
+            manifest=manifest,
+            selected=frozenset({asset_key}),
+            translator=translator,
+            runtime=runtime,
+            target=target,
+            error=None,
+            unchanged=unchanged,
+        )
+        return outcomes.get(asset_key, [])
 
     transformer = DbtTransformer(
         context=runtime,
@@ -185,11 +217,12 @@ def _run_dbt_model(
     result = transformer.run_transform(
         partition_key=partition_key,
         parameters={
-            "select": [model_name, *test_names],
+            "select": selectors,
             "indirect_selection": "empty",
-            "full_refresh": runtime.tags.get("phlo/full_refresh_asset") == asset_key,
+            "full_refresh": full_refresh,
         },
     )
+    record_seed_loads(project_dir, target, node, loaded_seeds(transformer.build_run_results))
 
     outcomes = dbt_asset_outcomes(
         run_results=transformer.build_run_results,
@@ -199,6 +232,7 @@ def _run_dbt_model(
         runtime=runtime,
         target=target,
         error=result.error,
+        unchanged=unchanged,
     )
     items = outcomes.get(asset_key, [])
     # Single builds retain invocation diagnostics and total duration. Evidence
@@ -369,6 +403,7 @@ def _build_project_asset_specs(
             runtime: RuntimeContext,
             model=model_name,
             key=asset_key,
+            uid=str(unique_id),
             test_names=test_names_by_asset.get(asset_key, ()),
         ) -> list[MaterializeResult | CheckResult]:
             """Execute one dbt-backed asset run and return materialization and
@@ -382,6 +417,7 @@ def _build_project_asset_specs(
                 manifest=manifest,
                 translator=translator,
                 test_names=test_names,
+                unique_id=uid,
             )
 
         specs.append(
@@ -392,7 +428,8 @@ def _build_project_asset_specs(
                 kinds=kinds,
                 tags=tags,
                 metadata=metadata,
-                partitions=PartitionSpec(kind="daily"),
+                # Seeds hold static reference data: one table, not one per day.
+                partitions=None if resource_type == "seed" else PartitionSpec(kind="daily"),
                 deps=deps,
                 checks=checks,
                 run=RunSpec(fn=_runner, group=run_group),
