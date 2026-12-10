@@ -65,14 +65,12 @@ phlo why last-failed
 ```
 
 ```text
-dlt_events has failed since 2026-12-10 02:00 (4 attempts in the last run, 1 run).
+dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run).
 
   Cause     PanderaContractValidationError: Pandera contract validation failed: 171 of 1,200 rows failed
             during validate
-            the same error on all 4 attempts
   Probably  dlt_events > extract: rows 1,200, usually 96 to 104
             warned for the first time: "vendor payload is Nx its usual size"
-            not a passing fault: retrying did not help
   Effect    dlt_events: no table commit was recorded in this run
             raw.events was last committed by run a1fbd5bd
 
@@ -97,7 +95,6 @@ numbers are judged against the last 3 good runs
 
   changed   dlt_events > validate: failed, was ok
             dlt_events > extract: rows 1,200, usually 96 to 104
-            dlt_events: attempts 4, was 1
   new       "vendor payload is Nx its usual size"
   missing   dlt_events > write
 ```
