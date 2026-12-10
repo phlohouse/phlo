@@ -531,7 +531,7 @@ def _image_artifacts(
             if (
                 name.startswith(FIRST_PARTY_IMAGE_PREFIX)
                 and "/" not in name.removeprefix(FIRST_PARTY_IMAGE_PREFIX)
-                and name != "ghcr.io/phlohouse/phlo-minio"
+                and name not in {"ghcr.io/phlohouse/phlo-minio", "ghcr.io/phlohouse/phlo-catalog"}
             ):
                 entry = _first_party_image_entry(
                     reference, name, tag, digest, relative_path, image_digests

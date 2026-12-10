@@ -22,6 +22,7 @@ members = [
     "phlo-alerting",
     "phlo-alloy",
     "phlo-api",
+    "phlo-catalog-plugin",
     "phlo-clickhouse",
     "phlo-clickstack",
     "phlo-core-plugins",
@@ -4197,6 +4198,7 @@ dev = [
     { name = "phlo-alerting" },
     { name = "phlo-alloy" },
     { name = "phlo-api", extra = ["notebook-host", "notebooks"] },
+    { name = "phlo-catalog-plugin" },
     { name = "phlo-clickhouse" },
     { name = "phlo-clickstack" },
     { name = "phlo-core-plugins" },
@@ -4339,6 +4341,7 @@ dev = [
     { name = "phlo-alerting", editable = "packages/phlo-alerting" },
     { name = "phlo-alloy", editable = "packages/phlo-alloy" },
     { name = "phlo-api", extras = ["notebook-host", "notebooks"], editable = "packages/phlo-api" },
+    { name = "phlo-catalog-plugin", editable = "packages/phlo-catalog-plugin" },
     { name = "phlo-clickhouse", editable = "packages/phlo-clickhouse" },
     { name = "phlo-clickstack", editable = "packages/phlo-clickstack" },
     { name = "phlo-core-plugins", editable = "packages/phlo-core-plugins" },
@@ -4595,6 +4598,32 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
 provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "grafana", "iceberg", "lineage", "loki", "nessie", "notebooks", "notebook-host", "prometheus", "sling", "transform", "trino"]
+
+[[package]]
+name = "phlo-catalog-plugin"
+version = "0.1.0"
+source = { editable = "packages/phlo-catalog-plugin" }
+dependencies = [
+    { name = "click" },
+    { name = "httpx" },
+    { name = "phlo" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "click", specifier = ">=8.3.0" },
+    { name = "httpx", specifier = ">=0.28.0" },
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-clickhouse"

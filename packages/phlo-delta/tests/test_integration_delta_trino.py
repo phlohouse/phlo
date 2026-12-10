@@ -145,10 +145,22 @@ def stack() -> Generator[ComposeStack]:
 
 
 @pytest.fixture(scope="module")
-def delta_resource(stack: ComposeStack, monkeypatch_module) -> Generator[DeltaResource]:
-    """Return a DeltaResource configured to talk to the compose MinIO."""
+def delta_resource(
+    stack: ComposeStack, trino: TrinoResource, monkeypatch_module
+) -> Generator[DeltaResource]:
+    """Return a DeltaResource configured to talk to the compose MinIO.
+
+    Writing a Delta table registers it with the project's query engine, so the
+    project's Trino is the compose Trino, and it must be serving first.
+    """
     from phlo_delta.resource import DeltaResource
     from phlo_delta.settings import get_settings
+    from phlo_trino.settings import get_settings as get_trino_settings
+
+    trino.wait_ready(timeout=120)
+    monkeypatch_module.setenv("TRINO_HOST", str(trino.host))
+    monkeypatch_module.setenv("TRINO_PORT", str(trino.port))
+    get_trino_settings.cache_clear()
 
     minio_host = _client_host(stack.get_service_host("minio", 9000))
     minio_port = stack.get_service_port("minio", 9000)
@@ -165,6 +177,7 @@ def delta_resource(stack: ComposeStack, monkeypatch_module) -> Generator[DeltaRe
         yield DeltaResource()
     finally:
         get_settings.cache_clear()
+        get_trino_settings.cache_clear()
 
 
 @pytest.fixture(scope="module")
@@ -229,22 +242,8 @@ def test_delta_resource_write_and_trino_query(
     )
     assert result["rows_inserted"] == 5
 
-    # 2. Wait for Trino delta catalog to be available
-    trino.wait_ready(timeout=60)
-
-    # 3. Create schema and register the Delta table in Trino
-    trino.execute("CREATE SCHEMA IF NOT EXISTS delta.raw")
-    table_uri = delta_resource.table_uri("raw.posts")
-    trino.execute(
-        f"""
-        CALL delta.system.register_table(
-            schema_name => 'raw',
-            table_name  => 'posts',
-            table_location => '{table_uri}'
-        )
-        """
-    )
-
+    # 2. Writing the table registered it with the project's query engine (the
+    #    compose Trino), so it is queryable with no registration step here.
     # 4. Query the raw Delta table via TrinoResource
     rows = trino.execute("SELECT count(*) FROM raw.posts", schema="raw")
     row_count = rows[0][0]

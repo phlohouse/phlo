@@ -1,0 +1,66 @@
+name: catalog
+description: Lightweight Rust data catalogue for Phlo lakehouses (phlo-catalog)
+category: metadata
+default: false
+
+image: ghcr.io/phlohouse/phlo-catalog:main@sha256:1ea6b68e70b8c4b5f1e5c9e101d1bd7af8a4bb3e02d2136fb183d414db1b7949
+
+depends_on:
+  - postgres
+
+# Services that `use` data_catalog (phlo-api, Dagster) get this address only
+# while the catalogue is enabled; none of them names this service.
+provides:
+  data_catalog:
+    url: http://catalog:8085
+
+compose:
+  entrypoint: ["/usr/local/bin/phlo-catalog"]
+  command: ["serve"]
+  restart: unless-stopped
+  mem_limit: 256m
+  labels:
+    phlo.metrics.enabled: "false"
+    phlo.backup.postgres_schemas: "catalog"
+  environment:
+    PHLO_CATALOG_HOST: "0.0.0.0"
+    PHLO_CATALOG_PORT: "8085"
+    PHLO_CATALOG_AUTH_MODE: ${PHLO_CATALOG_AUTH_MODE:-dev}
+    PHLO_JWKS_URL: ${PHLO_JWKS_URL:-}
+    PHLO_JWT_ISSUER: ${PHLO_JWT_ISSUER:-}
+    PHLO_JWT_AUDIENCE: ${PHLO_JWT_AUDIENCE:-}
+    PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS: ${PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:-90}
+  ports:
+    - "${PHLO_CATALOG_PORT:-8085}:8085"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/healthz || exit 1"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 5s
+
+env_vars:
+  PHLO_CATALOG_PORT:
+    default: 8085
+    description: Host port for the phlo-catalog HTTP service
+  PHLO_CATALOG_URL:
+    default: "http://localhost:8085"
+    description: Base URL of phlo-catalog for host-side `phlo catalogue` commands (containers get the in-network address)
+  PHLO_CATALOG_AUTH_MODE:
+    default: "dev"
+    description: Auth mode (dev or hardened)
+  PHLO_CATALOG_INGEST_TOKENS:
+    default: ""
+    description: Comma-separated service tokens accepted for catalog.ingest in hardened mode
+  PHLO_CATALOG_INGEST_TOKEN:
+    default: ""
+    description: Bearer token sent by Phlo hooks and CLI when pushing to phlo-catalog
+  PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:
+    default: 90
+    description: Days before soft-deleted catalogue assets are permanently purged
+
+secret_env:
+  user: "10001:10001"
+  variables:
+    DATABASE_URL: postgres://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+    PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKENS:-}

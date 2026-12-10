@@ -221,7 +221,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_assets", "v1_sources", "v1_layers", "v1_overview"),
+        ("v1_assets", "v1_sources", "v1_layers", "v1_overview", "v1_transform"),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env",),
@@ -593,6 +593,29 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
+        (
+            "v1_catalog_status",
+            "v1_catalog_search_assets",
+            "v1_catalog_get_asset",
+            "v1_catalog_get_lineage",
+            "v1_catalog_list_changes",
+            "v1_catalog_term_tree",
+            "v1_catalog_proxy_read",
+        ),
+        action=CanonicalAction.CATALOG_READ.value,
+        resource_type="catalog",
+    ),
+    *_specs(
+        (
+            "v1_catalog_patch_asset",
+            "v1_catalog_proxy_post",
+            "v1_catalog_proxy_patch",
+            "v1_catalog_proxy_delete",
+        ),
+        action=CanonicalAction.CATALOG_MANAGE.value,
+        resource_type="catalog",
+    ),
+    *_specs(
         ("v1_quality_checks",),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="dataset",
@@ -841,11 +864,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("project_id", "run_id", "attempt"),
-    ),
-    *_specs(
-        ("v1_transform",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
     ),
     *_specs(
         (

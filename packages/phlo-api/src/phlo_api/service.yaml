@@ -28,6 +28,9 @@ depends_on:
 # needs (for example credentials) through client_settings.query_engine.
 client_of: [query_engine, telemetry, observability]
 
+# Optional: with a data catalogue service enabled, /api/v1/catalog proxies to it.
+uses: [data_catalog]
+
 # With the sign-in gateway in the stack, the Phlo API is published through it
 # and only after sign-in.
 sign_in: [4000]
@@ -64,6 +67,8 @@ compose:
         PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
         PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}
+        # Dropped unless a data_catalog service (phlo-catalog) is enabled.
+        PHLO_CATALOG_URL: "{{data_catalog.url}}"
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
         PHLO_V1_PREVIEW_CATALOGS: ${PHLO_V1_PREVIEW_CATALOGS:-}
@@ -436,6 +441,7 @@ dev:
         DAGSTER_GRAPHQL_URL: "http://127.0.0.1:${DAGSTER_PORT:-10006}/graphql"
         NESSIE_URL: "http://127.0.0.1:${NESSIE_PORT:-10003}/api/v2"
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}
+        PHLO_CATALOG_URL: ${PHLO_CATALOG_URL:-}
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
         PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD:-}

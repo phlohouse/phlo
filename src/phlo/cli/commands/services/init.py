@@ -1099,7 +1099,42 @@ def _configure_observatory_dev(
                 "principal": {"roles": ["admin"]},
                 "action": "platform_metadata.read",
                 "resource": {"type": "platform_metadata", "id_pattern": "*"},
-            }
+            },
+            {
+                "policy_id": "observatory-dev-admin-read",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "admin.read",
+                "resource": {"type": "admin", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-catalog-read",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "catalog.read",
+                "resource": {"type": "catalog", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-catalog-manage",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "catalog.manage",
+                "resource": {"type": "catalog", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-settings-read",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "settings.read",
+                "resource": {"type": "settings", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-settings-manage",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "settings.manage",
+                "resource": {"type": "settings", "id_pattern": "*"},
+            },
         ]
         + [
             {

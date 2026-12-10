@@ -8,10 +8,12 @@ import {
   FileWarningIcon,
   GitBranchIcon,
   PlusIcon,
+  PuzzleIcon,
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
 import { navItems } from './nav-items'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
 import type { Env } from '@/lib/data/types'
 import { getAssetList } from '@/lib/data/api/assets'
 import { getPipelineList } from '@/lib/data/api/pipelines'
@@ -41,9 +43,11 @@ export const useCommandPalette = () => React.useContext(PaletteContext)
 
 export function CommandPaletteProvider({
   env,
+  extensions = [],
   children,
 }: {
   env: Env
+  extensions?: Array<InstalledExtension>
   children: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
@@ -60,7 +64,13 @@ export function CommandPaletteProvider({
   return (
     <PaletteContext.Provider value={{ open, setOpen }}>
       {children}
-      <CommandPalette key={env} env={env} open={open} onOpenChange={setOpen} />
+      <CommandPalette
+        key={env}
+        env={env}
+        extensions={extensions}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </PaletteContext.Provider>
   )
 }
@@ -68,7 +78,10 @@ export function CommandPaletteProvider({
 const iconCls =
   'inline-flex size-6 shrink-0 items-center justify-center rounded-md'
 
-function buildCommands(env: Env): Array<Cmd> {
+function buildCommands(
+  env: Env,
+  extensions: Array<InstalledExtension>,
+): Array<Cmd> {
   const actions: Array<Cmd> = [
     {
       id: 'new-incident',
@@ -89,6 +102,29 @@ function buildCommands(env: Env): Array<Cmd> {
         nav({ to: '/branches', search: { env, dialog: 'new-branch' } }),
     },
   ]
+  const extensionCmds: Array<Cmd> = extensions
+    .filter((ext) =>
+      (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
+    )
+    .flatMap((ext) =>
+      (ext.manifest.ui?.nav ?? []).map((item): Cmd => ({
+        id: `ext:${ext.name}:${item.to}`,
+        group: 'Navigation',
+        label: item.title,
+        hint: 'Extension',
+        icon: (
+          <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
+            <PuzzleIcon className="size-3.5" />
+          </span>
+        ),
+        run: (nav) =>
+          nav({
+            to: '/extensions/$name',
+            params: { name: ext.name },
+            search: { env },
+          }),
+      })),
+    )
   return [
     ...actions,
     ...navItems.map(({ to, label, Icon }): Cmd => ({
@@ -102,6 +138,7 @@ function buildCommands(env: Env): Array<Cmd> {
       ),
       run: (nav) => nav({ to, search: { env } }),
     })),
+    ...extensionCmds,
   ]
 }
 
@@ -122,10 +159,12 @@ function Highlight({ text, q }: { text: string; q: string }) {
 
 function CommandPalette({
   env,
+  extensions,
   open,
   onOpenChange,
 }: {
   env: Env
+  extensions: Array<InstalledExtension>
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
@@ -215,8 +254,8 @@ function CommandPalette({
     }
   }, [open, env])
   const all = React.useMemo(
-    () => [...buildCommands(env), ...targets],
-    [targets, env],
+    () => [...buildCommands(env, extensions), ...targets],
+    [targets, env, extensions],
   )
   const results = React.useMemo(() => {
     const s = q.trim().toLowerCase()

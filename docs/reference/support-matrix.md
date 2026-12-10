@@ -138,6 +138,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
 - Blockers: none.
 
+### `phlo-catalog-plugin`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-clickhouse`
 
 - Target profile: `optional`; target status: `supported`.
@@ -463,6 +470,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Blockers: none.
 
 ### `alloy-docker`
+
+- Target profile: `optional`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `catalog`
 
 - Target profile: `optional`; target status: `preview`.
 - Current maturity: `preview`; readiness: `not gated`.

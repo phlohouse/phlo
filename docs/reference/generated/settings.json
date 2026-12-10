@@ -1,6 +1,6 @@
 {
-  "field_count": 381,
-  "model_count": 57,
+  "field_count": 383,
+  "model_count": 58,
   "models": [
     {
       "class": "BaseConfig",
@@ -780,6 +780,17 @@
     {
       "class": "Settings",
       "fields": [
+        {
+          "alias": "phlo_catalog_url",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy",
+          "environment_names": [
+            "PHLO_CATALOG_URL"
+          ],
+          "name": "phlo_catalog_url",
+          "required": false
+        },
         {
           "alias": "AliasChoices(choices=['PHLO_DEFAULT_CAPABILITIES'])",
           "annotation": "dict[str, str]",
@@ -2136,6 +2147,27 @@
       "module": "phlo_api.settings",
       "package": "phlo-api",
       "source": "packages/phlo-api/src/phlo_api/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "CatalogSettings",
+      "fields": [
+        {
+          "alias": "phlo_catalog_ingest_token",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional bearer token with catalog.ingest permission for hardened mode",
+          "environment_names": [
+            "PHLO_CATALOG_INGEST_TOKEN"
+          ],
+          "name": "phlo_catalog_ingest_token",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_catalog_plugin.settings",
+      "package": "phlo-catalog-plugin",
+      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/settings.py",
       "status": "introspected"
     },
     {

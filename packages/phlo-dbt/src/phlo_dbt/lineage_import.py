@@ -75,6 +75,42 @@ def load_dbt_manifest(manifest_path: Path) -> dict[str, Any] | None:
     return manifest
 
 
+def collect_asset_relations(
+    manifest: Mapping[str, Any],
+    *,
+    translator: DbtSpecTranslator | None = None,
+) -> dict[str, str]:
+    """Map each dbt asset key to the ``schema.table`` relation behind it.
+
+    Covers built nodes (models, seeds, snapshots) and declared sources, so a
+    metadata consumer can name an asset by the table it reads or writes.
+    """
+    translator = translator or DbtSpecTranslator()
+    relations: dict[str, str] = {}
+    for collection in ("nodes", "sources"):
+        entries = manifest.get(collection) or {}
+        if not isinstance(entries, Mapping):
+            continue
+        for props in entries.values():
+            if not isinstance(props, Mapping):
+                continue
+            resource_type = str(props.get("resource_type") or "")
+            if resource_type not in {"model", "seed", "snapshot", "source"}:
+                continue
+            schema = props.get("schema")
+            table = (
+                props.get("identifier") if resource_type == "source" else props.get("alias")
+            ) or props.get("name")
+            if not isinstance(schema, str) or not isinstance(table, str):
+                continue
+            try:
+                key = str(translator.get_asset_key(props))
+            except Exception:
+                continue
+            relations[key] = f"{schema}.{table}"
+    return relations
+
+
 def collect_asset_lineage(
     manifest: Mapping[str, Any],
     *,

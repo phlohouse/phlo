@@ -22,6 +22,7 @@ build:
 
 uses:
   - object_store
+  - data_catalog
 
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]
@@ -38,6 +39,8 @@ compose:
     phlo.backup.online: "true"
   networks: [default, dagster-code]
   environment:
+    # Dropped unless a data_catalog service (phlo-catalog) is enabled.
+    PHLO_CATALOG_URL: "{{data_catalog.url}}"
     DAGSTER_HOME: /opt/dagster
     PYTHONPATH: /opt/dagster:/app
     MINIO_ROOT_USER: "{{object_store.access_key}}"
