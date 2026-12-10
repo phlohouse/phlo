@@ -75,6 +75,7 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
+from phlo.exceptions import non_retryable_cause
 from phlo.logging import get_logger, setup_logging
 from phlo.runs.capture import capture_user_output, user_error_location
 from phlo.wap_approval import requires_approval
@@ -788,6 +789,35 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     return runtime
 
 
+def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any:
+    """Run the asset; an error a retry cannot fix fails it without its retries."""
+    assert spec.run is not None
+    try:
+        # A run function may be a generator that fails while it is consumed.
+        results = spec.run.fn(runtime)
+        return list(results) if results is not None else None
+    except dg.Failure:
+        raise
+    except Exception as error:
+        cause = non_retryable_cause(error) if spec.run.max_retries else None
+        if cause is None:
+            raise
+        logger.warning(
+            "dagster_adapter_asset_error_not_retried",
+            asset_key=spec.key,
+            error_type=type(cause).__name__,
+            run_id=runtime.run_id,
+        )
+        raise dg.Failure(
+            description=(
+                f"{type(cause).__name__}: {cause} (not retried: the same input fails "
+                "the same way on every attempt)"
+            ),
+            metadata={"error_type": type(cause).__name__, "retryable": False},
+            allow_retries=False,
+        ) from error
+
+
 def _execute_asset(
     context: dg.AssetExecutionContext,
     spec: AssetSpec,
@@ -816,7 +846,7 @@ def _execute_asset(
                         raw_results = (
                             run_results
                             if run_results is not None
-                            else spec.run.fn(runtime)
+                            else _run_without_futile_retries(spec, runtime)
                             if spec.run
                             else None
                         )

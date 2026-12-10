@@ -200,8 +200,21 @@ phlo plugin install minio
 | `MINIO_CONSOLE_PORT`    | `10002`    | Web console host port    |
 | `MINIO_SERVER_URL`      | -          | TLS server URL           |
 | `MINIO_OIDC_CONFIG_URL` | -          | OIDC provider config URL |
-| `MINIO_AUTO_ENCRYPTION` | `off`      | Auto-encryption mode     |
+| `MINIO_AUTO_ENCRYPTION` | `off`      | Encrypt objects at rest  |
+| `MINIO_KMS_SECRET_KEY`  | generated  | Key used for encryption  |
 | `MINIO_AUDIT_ENABLED`   | `off`      | Audit webhook delivery   |
+
+### Encryption at rest
+
+Set `MINIO_AUTO_ENCRYPTION: "on"` under `env:` in `phlo.yaml`. Phlo generates a
+static key, `MINIO_KMS_SECRET_KEY`, into the project's secrets file and passes
+it to MinIO only while encryption is on (MinIO also encrypts its own
+configuration once it has a key). Every object written after that is encrypted
+(SSE-KMS with that key). `phlo backup` keeps the secrets file with the data;
+keep the key wherever you keep backups, because the objects cannot be read
+without it. `phlo secrets rotate` refuses to change it. A static key suits a
+single MinIO; for key rotation or several servers, point MinIO at an external
+KMS in your own `.phlo/overrides/compose.yaml` instead.
 
 ## Auto-Configuration
 
