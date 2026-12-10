@@ -85,3 +85,20 @@ def test_catalog_proxy_forwards_bearer_query_and_body(monkeypatch) -> None:
     assert patch_resp.status_code == 200
     assert patch_resp.json()["description"] == "Human edit"
     assert captured[2].headers["authorization"] == "Bearer dev-jwt"
+
+
+def test_catalog_proxy_refuses_dot_segments(monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    calls: list[httpx.Request] = []
+    transport = httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(200))
+    monkeypatch.setattr(
+        v1_catalog,
+        "_async_client",
+        lambda timeout=15.0: httpx.AsyncClient(transport=transport, timeout=timeout),
+    )
+    client = _build_client()
+    for path in ("/api/v1/catalog/tags/%2E%2E/%2E%2E/healthz", "/api/v1/catalog/assets/..%2Fx"):
+        resp = client.get(path)
+        assert resp.status_code == 400, path
+        assert resp.json()["error"]["code"] == "invalid_catalog_path"
+    assert calls == []

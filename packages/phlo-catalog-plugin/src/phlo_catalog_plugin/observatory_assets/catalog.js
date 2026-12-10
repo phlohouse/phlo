@@ -316,7 +316,7 @@ export function CatalogExtensionPage() {
   const React = typeof globalThis !== 'undefined' ? globalThis.__phloReact : null
   if (!React) return 'React runtime is not available for phlo-catalog extension.'
 
-  const { useCallback, useEffect, useState } = React
+  const { useCallback, useEffect, useRef, useState } = React
   const el = React.createElement
 
   const initialQ =
@@ -371,6 +371,8 @@ export function CatalogExtensionPage() {
     },
     [showColumns],
   )
+  const selectAssetRef = useRef(selectAsset)
+  selectAssetRef.current = selectAsset
 
   useEffect(() => {
     let active = true
@@ -389,7 +391,7 @@ export function CatalogExtensionPage() {
           setSearchResult(assets)
           setTerms(termTree)
           if (assets.items && assets.items.length > 0) {
-            await selectAsset(assets.items[0].id, true)
+            await selectAssetRef.current(assets.items[0].id, true)
           }
         }
       })
@@ -399,7 +401,8 @@ export function CatalogExtensionPage() {
     return () => {
       active = false
     }
-  }, [selectAsset])
+    // Loads once: toggling column lineage must not reset the selection.
+  }, [])
 
   const saveDescription = async (event) => {
     event.preventDefault()

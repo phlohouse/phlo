@@ -232,6 +232,18 @@ async def _proxy(request: Request, subpath: str) -> Response:
             },
         )
 
+    # Only paths under the catalogue API may be reached: no dot segments.
+    if any(segment in {".", ".."} for segment in subpath.replace("\\", "/").split("/")):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": {
+                    "code": "invalid_catalog_path",
+                    "message": "Catalogue paths may not contain '.' or '..' segments.",
+                }
+            },
+        )
+
     target_url = f"{base}/api/v1/catalog/{subpath.lstrip('/')}"
     if request.url.query:
         target_url = f"{target_url}?{request.url.query}"
