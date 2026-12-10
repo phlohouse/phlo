@@ -17,7 +17,7 @@ import yaml
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
-from phlo.plugins.compose.artifacts import render_shared_gitignore
+from phlo.plugins.compose.artifacts import HOST_IDENTITY_SERVICES, render_shared_gitignore
 from phlo.plugins.compose.env import (
     generate_env as _generate_env,
 )
@@ -625,7 +625,7 @@ class ComposeGenerator:
             )
 
     def _apply_host_identity(self, config: dict[str, Any], service: ServiceDefinition) -> None:
-        if service.name in {"dagster", "dagster-daemon", "dagster-code"}:
+        if service.name in HOST_IDENTITY_SERVICES:
             if platform.system() == "Linux":
                 uid, gid = self.host_identity or (os.getuid(), os.getgid())
                 # Start as root so the entrypoint can install the mounted project's

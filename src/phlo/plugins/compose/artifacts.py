@@ -111,6 +111,84 @@ def _ignore_literal(path: str) -> str:
     return "".join("\\" + char if char in "\\*?[] " else char for char in path)
 
 
+# Services that start as root and drop to the host user, so the project files
+# they read (such as the 0600 secrets file) must belong to the same identity.
+HOST_IDENTITY_SERVICES = frozenset({"dagster", "dagster-daemon", "dagster-code"})
+HOST_OVERRIDES = "overrides/compose.host.yaml"
+HOST_OVERRIDES_HEADER = "# Generated host overrides; put personal changes in compose.yaml.\n"
+
+
+def merge_host_overrides(current: dict, generated: dict) -> dict:
+    """Add generated host entries that ``current`` lacks; existing values win.
+
+    Host overrides are generated host data, so a release that brings in a new
+    service must reach a project whose file was written by an older release,
+    without dropping anything the operator changed.
+    """
+    from copy import deepcopy
+
+    merged = deepcopy(current) if isinstance(current, dict) else {}
+    for key, value in (generated or {}).items():
+        if key not in merged or merged[key] is None:
+            merged[key] = deepcopy(value)
+        elif isinstance(value, dict) and isinstance(merged[key], dict):
+            merged[key] = merge_host_overrides(merged[key], value)
+    return merged
+
+
+def missing_host_identity(base: dict, host: dict, identity: tuple[int, int]) -> dict:
+    """Host identity entries for base services the host overrides do not cover."""
+    missing: dict = {}
+    host_services = (host or {}).get("services") or {}
+    for name, config in ((base or {}).get("services") or {}).items():
+        if name not in HOST_IDENTITY_SERVICES or not isinstance(config, dict):
+            continue
+        environment = config.get("environment") or {}
+        if isinstance(environment, list):
+            environment = dict(str(item).partition("=")[::2] for item in environment)
+        override = (host_services.get(name) or {}).get("environment") or {}
+        if isinstance(override, list):
+            override = dict(str(item).partition("=")[::2] for item in override)
+        wanted = {
+            "HOME": "/opt/dagster",
+            "PHLO_RUNTIME_UID": str(identity[0]),
+            "PHLO_RUNTIME_GID": str(identity[1]),
+        }
+        entry = {
+            key: value
+            for key, value in wanted.items()
+            if key not in environment and key not in override
+        }
+        # HOME alone is not host identity; only add it with a missing UID or GID.
+        if entry.keys() - {"HOME"}:
+            missing[name] = {"environment": entry}
+    return missing
+
+
+def repair_host_overrides(phlo_dir: Path, identity: tuple[int, int] | None) -> list[str]:
+    """Give services added since the host overrides were written the host identity.
+
+    Returns the services it added. A project without generated host overrides
+    (not the shared layout, or a production stack) is left alone.
+    """
+    import yaml
+
+    host_path = phlo_dir / HOST_OVERRIDES
+    base_path = phlo_dir / "docker-compose.yml"
+    if identity is None or not host_path.is_file() or not base_path.is_file():
+        return []
+    host = yaml.safe_load(host_path.read_text(encoding="utf-8")) or {}
+    base = yaml.safe_load(base_path.read_text(encoding="utf-8")) or {}
+    missing = missing_host_identity(base, host, identity)
+    if not missing:
+        return []
+    merged = merge_host_overrides(host, {"services": missing})
+    host_path.write_text(
+        HOST_OVERRIDES_HEADER + yaml.safe_dump(merged, sort_keys=False), encoding="utf-8"
+    )
+    return sorted(missing)
+
+
 def split_host_compose(compose: dict) -> tuple[dict, dict]:
     """Separate generated host identity and local Phlo source mounts."""
     import re
@@ -124,7 +202,7 @@ def split_host_compose(compose: dict) -> tuple[dict, dict]:
         changes: dict = {}
         environment = config.get("environment", {})
         keys = {"PHLO_DEV_MODE"}
-        if name in {"dagster", "dagster-daemon", "dagster-code"}:
+        if name in HOST_IDENTITY_SERVICES:
             keys.update({"PHLO_RUNTIME_UID", "PHLO_RUNTIME_GID"})
         if isinstance(environment, dict):
             identities = {key: environment.pop(key) for key in keys if key in environment}
@@ -199,7 +277,7 @@ def write_compose_layers(
     if not marker.exists() or SHARED_LAYOUT_MARKER not in marker.read_text(encoding="utf-8"):
         base.write_text(rendered, encoding="utf-8")
         return
-    host_path = output_dir / "overrides" / "compose.host.yaml"
+    host_path = output_dir / HOST_OVERRIDES
     if production:
         if not preserve_shared or not base.exists():
             base.write_text(rendered, encoding="utf-8")
@@ -217,7 +295,8 @@ def write_compose_layers(
         )
     host_path.parent.mkdir(parents=True, exist_ok=True)
     if changes:
-        header = "# Generated host overrides; put personal changes in compose.yaml.\n"
-        host_path.write_text(header + yaml.safe_dump(changes, sort_keys=False), encoding="utf-8")
+        host_path.write_text(
+            HOST_OVERRIDES_HEADER + yaml.safe_dump(changes, sort_keys=False), encoding="utf-8"
+        )
     else:
         host_path.unlink(missing_ok=True)
