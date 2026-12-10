@@ -36,6 +36,7 @@ def _eligible(spec: AssetSpec) -> bool:
                 run.cron,
                 run.freshness_hours,
                 run.isolated_write,
+                run.watch,
             )
         )
     )

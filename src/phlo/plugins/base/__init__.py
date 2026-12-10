@@ -57,7 +57,12 @@ from __future__ import annotations
 from phlo.plugins.base.catalog import CatalogPlugin
 from phlo.plugins.base.cli import CliCommandPlugin, cli_command_plugin_class
 from phlo.plugins.base.governance import GovernancePlugin
-from phlo.plugins.base.ingestion_provider import IngestionProviderPlugin
+from phlo.plugins.base.ingestion_provider import (
+    ROW_ASSET_OPTIONS,
+    IngestionProviderPlugin,
+    RowAssetRequest,
+    loads_python_rows,
+)
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin, OrchestratorExtensionPlugin
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 from phlo.plugins.base.plugin_api import PLUGIN_API_VERSION
@@ -78,6 +83,9 @@ __all__ = [
     "QualityCheckPlugin",
     "QualityProviderPlugin",
     "IngestionProviderPlugin",
+    "ROW_ASSET_OPTIONS",
+    "RowAssetRequest",
+    "loads_python_rows",
     "TransformationProviderPlugin",
     "ServicePlugin",
     "PackageYamlServicePlugin",

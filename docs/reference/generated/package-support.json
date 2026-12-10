@@ -1,5 +1,5 @@
 {
-  "package_count": 43,
+  "package_count": 44,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -213,6 +213,15 @@
       "default_install": false,
       "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk",
       "name": "phlo-ducklake",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change",
+      "name": "phlo-files",
       "scope": "optional",
       "status": "supported",
       "version": "0.1.0"

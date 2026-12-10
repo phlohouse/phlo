@@ -414,7 +414,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
                 if spec.run and spec.run.cron and spec.run.isolated_write is None
             ]
         )
-        sensors = (
+        sensors: list[dg.SensorDefinition] = (
             [
                 dg.AutomationConditionSensorDefinition(
                     CRON_SENSOR_NAME,
@@ -423,14 +423,22 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
                 )
             ]
             if cron_keys
-            else None
+            else []
         )
+        # A watched asset starts a run when its source changes. Like cron, a
+        # sensor cannot prepare WAP or isolated-write launches.
+        if not load_wap_config().enabled:
+            sensors.extend(
+                _build_watch_sensor(spec)
+                for spec in assets_list
+                if spec.run and spec.run.watch and spec.run.isolated_write is None
+            )
 
         return dg.Definitions(
             assets=asset_defs,
             asset_checks=check_defs,
             resources=resources_map,
-            sensors=sensors,
+            sensors=sensors or None,
         )
 
     def _build_asset(self, spec: AssetSpec) -> dg.AssetsDefinition:
@@ -588,6 +596,39 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
         "automation_condition": automation_condition,
         "freshness_policy": freshness_policy,
     }
+
+
+def _watch_sensor_name(key: str) -> str:
+    """Return a Dagster-safe sensor name for one watched asset."""
+    safe = "".join(char if char.isalnum() or char == "_" else "_" for char in key)
+    return f"phlo_watch_{safe}"
+
+
+def _build_watch_sensor(spec: AssetSpec) -> dg.SensorDefinition:
+    """Start a run of a watched asset whenever its source reports new changes."""
+    assert spec.run is not None and spec.run.watch is not None
+    watch = spec.run.watch
+    selection = [_asset_key_from_string(key) for key in (spec.key, *watch.with_assets)]
+
+    @dg.sensor(
+        name=_watch_sensor_name(spec.key),
+        asset_selection=selection,
+        minimum_interval_seconds=watch.interval_seconds,
+        default_status=dg.DefaultSensorStatus.RUNNING,
+        description=f"Runs {spec.key} when its source changes.",
+    )
+    def watch_sensor(context: dg.SensorEvaluationContext):
+        change_key = watch.fn()
+        if change_key is None:
+            return dg.SkipReason("No changes since the last run.")
+        context.log.info(f"{spec.key}: source changed ({change_key})")
+        return dg.RunRequest(
+            run_key=f"{spec.key}:{change_key}",
+            asset_selection=selection,
+            tags={"phlo/trigger": "watch"},
+        )
+
+    return watch_sensor
 
 
 def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefinition:

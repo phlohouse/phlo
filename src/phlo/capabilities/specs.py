@@ -157,6 +157,26 @@ class RunGroupSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class WatchSpec:
+    """Start a run when an asset's source changes, not only on a schedule.
+
+    ``fn`` looks at the source and returns a key naming the changes still to
+    load, or None when there is nothing new. The orchestrator calls it every
+    ``interval_seconds`` and starts one run per distinct key, so the same
+    pending changes never start a second run. ``with_assets`` are run in the
+    same run (for example a table derived from the watched one).
+    """
+
+    fn: Callable[[], str | None]
+    interval_seconds: int = 60
+    with_assets: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.interval_seconds < 1:
+            raise ValueError("WatchSpec.interval_seconds must be at least 1")
+
+
+@dataclass(frozen=True, slots=True)
 class RunSpec:
     """Execution details for an asset."""
 
@@ -168,6 +188,7 @@ class RunSpec:
     freshness_hours: tuple[int, int] | None = None
     isolated_write: IsolatedWriteSpec | None = None
     group: RunGroupSpec | None = None
+    watch: WatchSpec | None = None
 
 
 @dataclass(frozen=True, slots=True)

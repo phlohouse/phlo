@@ -41,6 +41,7 @@ packages = [
     "phlo-duckdb",
     "phlo-ducklake",
     "phlo-openbao",
+    "phlo-files",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",

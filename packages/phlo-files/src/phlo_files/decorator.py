@@ -1,0 +1,356 @@
+"""``@phlo.ingest.files``: declare a folder, bucket, SFTP site or mailbox as a source.
+
+One declaration makes two ingestion assets, both loaded through the DLT
+engine so every ingestion policy (``pii``, ``retention``, ``approve``, WAP,
+quality checks) works as it does for ``@phlo.ingest.dlt``:
+
+- ``files_<name>`` writes ``<name>_files``, the catalogue: one row per file,
+  attachment and archive member, with its version, parser and metadata.
+- ``files_<name>_content`` writes ``<name>_file_content``: the text and
+  table rows extracted from each file version.
+
+By default a sensor checks the location every minute and runs both when a
+file was added, changed or deleted; ``cron=`` schedules runs as well or
+instead.
+"""
+
+from __future__ import annotations
+
+import itertools
+import re
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import replace
+from datetime import timedelta
+from typing import Any, Literal
+
+from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
+from phlo.contracts import SLA, Consumer
+from phlo.exceptions import PhloConfigError
+from phlo.plugins.base import IngestionProviderPlugin, RowAssetRequest, loads_python_rows
+
+from phlo_files.locations import redact, validate_location
+from phlo_files.source import CATALOGUE_SCHEMA, CONTENT_SCHEMA, FilesSource, FilesSourceConfig
+
+_FILE_ASSETS: list[AssetSpec] = []
+_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+FULL_REFRESH_TAG = "phlo/full_refresh_asset"
+
+
+def get_file_assets() -> list[AssetSpec]:
+    """Return the assets every ``@phlo.ingest.files`` declaration registered."""
+    return list(_FILE_ASSETS)
+
+
+def clear_file_assets() -> None:
+    """Forget registered file assets (plugin reloads and tests)."""
+    _FILE_ASSETS.clear()
+
+
+def row_engine(name: str | None = None) -> IngestionProviderPlugin:
+    """Return the installed ingestion engine that loads the rows phlo-files produces.
+
+    Any engine that declares it can load rows from Python qualifies; the
+    files package names none. With more than one installed, ``engine=``
+    chooses.
+    """
+    from phlo.plugins.discovery._plugin_loading import discover_plugins
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    discover_plugins(plugin_type="ingestion_provider", auto_register=True)
+    registry = get_global_registry()
+    capable = {
+        provider_name: plugin
+        for provider_name in registry.list("ingestion_provider")
+        if (plugin := registry.get("ingestion_provider", provider_name)) is not None
+        and isinstance(plugin, IngestionProviderPlugin)
+        and loads_python_rows(plugin)
+    }
+    if name is not None:
+        if name not in capable:
+            raise PhloConfigError(
+                message=f"files: ingestion engine {name!r} cannot load rows from Python",
+                suggestions=[f"Installed engines that can: {', '.join(sorted(capable)) or 'none'}"],
+            )
+        return capable[name]
+    if len(capable) == 1:
+        return next(iter(capable.values()))
+    if not capable:
+        raise PhloConfigError(
+            message="files: no installed ingestion engine can load rows from Python",
+            suggestions=["Install one, for example `uv add phlo-dlt`"],
+        )
+    raise PhloConfigError(
+        message="files: more than one ingestion engine can load these rows",
+        suggestions=[f"Choose one with engine=, one of: {', '.join(sorted(capable))}"],
+    )
+
+
+def _rows_or_none(rows: Iterator[dict[str, Any]]) -> Iterable[dict[str, Any]] | None:
+    """Return None when there are no rows, so the engine records a run with no data."""
+    first = next(rows, None)
+    if first is None:
+        return None
+    return itertools.chain([first], rows)
+
+
+def _watch_seconds(watch: bool | int | timedelta) -> int | None:
+    if watch is False:
+        return None
+    if watch is True:
+        return 60
+    seconds = int(watch.total_seconds()) if isinstance(watch, timedelta) else int(watch)
+    if seconds < 10:
+        raise PhloConfigError(message="files: watch must be at least 10 seconds")
+    return seconds
+
+
+def _split_policy(
+    policy: Mapping[str, Any] | None, what: str
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Route a column policy to the table or tables that have the column."""
+    if not policy:
+        return None, None
+    catalogue = {key: value for key, value in policy.items() if key in CATALOGUE_SCHEMA.names}
+    content = {key: value for key, value in policy.items() if key in CONTENT_SCHEMA.names}
+    unknown = set(policy) - set(catalogue) - set(content)
+    if unknown:
+        raise PhloConfigError(
+            message=f"files: {what} names {sorted(unknown)[0]!r}, which neither table has",
+            suggestions=[
+                f"Catalogue columns: {', '.join(CATALOGUE_SCHEMA.names)}",
+                f"Content columns: {', '.join(CONTENT_SCHEMA.names)}",
+            ],
+        )
+    return catalogue or None, content or None
+
+
+def _split_retention(
+    retention: Mapping[str, Any] | None,
+) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+    if not retention:
+        return None, None
+    column = retention.get("column")
+    on_catalogue = column in CATALOGUE_SCHEMA.names
+    on_content = column in CONTENT_SCHEMA.names
+    if not on_catalogue and not on_content:
+        raise PhloConfigError(
+            message=f"files: retention column {column!r} is in neither table",
+            suggestions=["Use changed_at for the catalogue or extracted_at for the content table"],
+        )
+    return (retention if on_catalogue else None), (retention if on_content else None)
+
+
+def files(
+    name: str,
+    location: str,
+    *,
+    include: Sequence[str] = (),
+    exclude: Sequence[str] = (),
+    credentials: Mapping[str, str] | None = None,
+    options: Mapping[str, Any] | None = None,
+    parsers: Mapping[str, str] | None = None,
+    group: str = "files",
+    watch: bool | int | timedelta = True,
+    cron: str | None = None,
+    max_file_bytes: int = 100 * 1024 * 1024,
+    max_parts_per_file: int | None = 1_000_000,
+    namespace: str | None = None,
+    owner: str | None = None,
+    consumers: list[Consumer | str] | None = None,
+    sla: SLA | None = None,
+    freshness_hours: tuple[int, int] | None = None,
+    layer: Literal["bronze", "silver", "gold"] | None = None,
+    pii: Mapping[str, Literal["hash", "drop", "redact"]] | None = None,
+    retention: Mapping[str, Any] | None = None,
+    approve: bool = False,
+    capabilities: dict[str, str] | None = None,
+    engine: str | None = None,
+    max_runtime_seconds: int = 3600,
+    max_retries: int = 3,
+    retry_delay_seconds: int = 30,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Declare a location whose files are catalogued and extracted into tables.
+
+    ``location`` is a folder (a relative path is inside the project), or a
+    ``s3://``, ``gs://``, ``az://``, ``sftp://``, ``imaps://`` or ``imap://``
+    URL. ``credentials`` maps credential names to values, normally
+    ``${NAME}`` references to project secrets (``phlo secrets set NAME``);
+    nothing is assumed when it is omitted. ``include`` and ``exclude`` are
+    globs matched against the path inside the location or the file name.
+
+    ``parsers`` maps a glob to an installed parser name, overriding the
+    automatic choice. Files no parser reads are still catalogued, with
+    status ``unparsed``. Files over ``max_file_bytes`` are catalogued with
+    status ``too_large`` and not read.
+
+    ``pii`` and ``retention`` apply to whichever table has the named column,
+    for example ``pii={"text": "redact"}`` or
+    ``retention={"column": "extracted_at", "keep": "400d"}``.
+
+    ``engine`` names the ingestion engine that writes the tables when more
+    than one installed engine can load rows from Python.
+
+    The decorated function is optional work per file: called with the file's
+    :class:`~phlo_files.parsing.FileInfo` and its parsed metadata, it may
+    return more metadata to record (a customer id from the path, say), or
+    None. A function without parameters is never called.
+    """
+    if not isinstance(name, str) or not _NAME.match(name):
+        raise PhloConfigError(
+            message=f"files: name {name!r} must be lower case letters, digits and underscores",
+        )
+    scheme = validate_location(location)
+    watch_seconds = _watch_seconds(watch)
+    if max_file_bytes < 1:
+        raise PhloConfigError(message="files: max_file_bytes must be positive")
+    pii_catalogue, pii_content = _split_policy(pii, "pii")
+    retention_catalogue, retention_content = _split_retention(retention)
+    if parsers:
+        from phlo_files.parsing import ParserRegistry
+
+        from phlo_files.parsing import ParserError
+
+        registry = ParserRegistry.installed()
+        for parser_name in parsers.values():
+            try:
+                registry.get(parser_name)
+            except ParserError as exc:
+                raise PhloConfigError(message=f"files: {exc}") from exc
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        config = FilesSourceConfig(
+            name=name,
+            location=location,
+            include=tuple(include),
+            exclude=tuple(exclude),
+            credentials=dict(credentials or {}),
+            options=dict(options or {}),
+            parsers=dict(parsers or {}),
+            max_file_bytes=max_file_bytes,
+            max_parts_per_file=max_parts_per_file,
+            hook=func,
+        )
+        source = FilesSource(config)
+        catalogue_key = f"files_{name}"
+        content_key = f"files_{name}_content"
+        refresh: dict[str, bool] = {}
+        loader = row_engine(engine)
+
+        def catalogue() -> Iterable[Mapping[str, Any]] | None:
+            return _rows_or_none(
+                source.catalogue_rows(full_refresh=refresh.get("catalogue", False))
+            )
+
+        def content() -> Iterable[Mapping[str, Any]] | None:
+            return _rows_or_none(source.content_rows(full_refresh=refresh.get("content", False)))
+
+        shared: dict[str, Any] = {
+            key: value
+            for key, value in {
+                "namespace": namespace,
+                "owner": owner,
+                "consumers": consumers,
+                "sla": sla,
+                "freshness_hours": freshness_hours,
+                "layer": layer,
+                "approve": approve,
+                "capabilities": capabilities,
+                "max_runtime_seconds": max_runtime_seconds,
+                "max_retries": max_retries,
+                "retry_delay_seconds": retry_delay_seconds,
+            }.items()
+            if value is not None
+        }
+        catalogue_spec = loader.build_row_asset(
+            RowAssetRequest(
+                fn=catalogue,
+                table_name=f"{name}_files",
+                unique_key="file_id",
+                table_schema=CATALOGUE_SCHEMA,
+                asset_key=catalogue_key,
+                group=group,
+                description=func.__doc__
+                or f"Catalogue of the files in {redact(location)}: one row per file.",
+                options={
+                    **shared,
+                    "cron": cron,
+                    "pii": pii_catalogue,
+                    "retention": retention_catalogue,
+                },
+            )
+        )
+        content_spec = loader.build_row_asset(
+            RowAssetRequest(
+                fn=content,
+                table_name=f"{name}_file_content",
+                unique_key="content_id",
+                table_schema=CONTENT_SCHEMA,
+                asset_key=content_key,
+                group=group,
+                description=f"Text and table rows extracted from the files in {redact(location)}.",
+                options={**shared, "pii": pii_content, "retention": retention_content},
+            )
+        )
+        watch_spec = (
+            WatchSpec(
+                fn=source.change_key,
+                interval_seconds=watch_seconds,
+                with_assets=(content_key,),
+            )
+            if watch_seconds is not None
+            else None
+        )
+        common_metadata = {
+            "phlo/source_kind": "files",
+            "files/source": name,
+            "files/location": redact(location),
+            "files/location_scheme": scheme,
+            "files/watch_seconds": watch_seconds,
+        }
+        _FILE_ASSETS.append(
+            _own(catalogue_spec, source, "catalogue", refresh, common_metadata, watch=watch_spec)
+        )
+        _FILE_ASSETS.append(
+            _own(content_spec, source, "content", refresh, common_metadata, deps=[catalogue_key])
+        )
+        setattr(func, "_phlo_files_source", source)
+        setattr(func, "_phlo_asset_keys", (catalogue_key, content_key))
+        return func
+
+    return decorator
+
+
+def _own(
+    spec: AssetSpec,
+    source: FilesSource,
+    part: str,
+    refresh: dict[str, bool],
+    metadata: Mapping[str, Any],
+    *,
+    watch: WatchSpec | None = None,
+    deps: list[str] | None = None,
+) -> AssetSpec:
+    """Make a DLT-built asset a files asset whose state moves only after a good write."""
+    assert spec.run is not None
+    inner = spec.run.fn
+
+    def run(runtime: RuntimeContext) -> Iterator[RunResult]:
+        refresh[part] = runtime.tags.get(FULL_REFRESH_TAG) == spec.key
+        succeeded = False
+        try:
+            yield from inner(runtime)
+            succeeded = True
+        finally:
+            if succeeded:
+                source.commit(part)
+            else:
+                source.discard(part)
+
+    return replace(
+        spec,
+        kinds={"files", "table_store"},
+        tags={**spec.tags, "source": "files", "phlo/full_refresh": "supported"},
+        metadata={**spec.metadata, **metadata, "files/table": part},
+        deps=[*spec.deps, *(deps or [])],
+        run=replace(spec.run, fn=run, watch=watch),
+    )
