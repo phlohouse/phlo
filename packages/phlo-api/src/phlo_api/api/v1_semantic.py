@@ -1,0 +1,341 @@
+"""The project's semantic layer over ``/api/v1/semantic``.
+
+Metrics and dimensions come from the project's ``semantic/*.yml``. A query
+compiles to the selected (or named) query engine's dialect and runs through
+that engine's read-only path, exactly like a query typed into the Query page,
+so access policies, masking, budgets and audit apply. Without a ``semantic/``
+folder the catalogue says the layer is not configured and queries are refused.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any, Literal
+
+from fastapi import APIRouter, Request
+from pydantic import Field
+
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.capabilities.resolver import resolve_read_only_query
+from phlo.semantic.compiler import (
+    SemanticCompiler,
+    SemanticQuery,
+    available_dimensions,
+    join_path,
+    resolve_dimension,
+)
+from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
+from phlo.semantic.errors import SemanticError
+from phlo.semantic.sql import parse_semantic_sql
+from phlo.semantic.run import DEFAULT_ROW_LIMIT, MAX_ROW_LIMIT, SemanticEngine, run_semantic_query
+from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.operation_controls import audit_operation, project_root
+from phlo_api.api.v1 import _target
+from phlo_api.errors import BackendUnavailableError, NotFoundError, UnprocessableInputError
+from phlo_api.v1_contract import Environment, WireModel
+
+router = APIRouter(tags=["v1 semantic layer"])
+
+
+class SemanticDimensionView(WireModel):
+    name: str
+    model: str
+    type: Literal["categorical", "time", "entity"]
+    label: str | None = None
+    description: str | None = None
+    time_granularity: str | None = None
+
+
+class SemanticMetricView(WireModel):
+    name: str
+    type: Literal["simple", "ratio", "derived"]
+    label: str | None = None
+    description: str | None = None
+    models: list[str]
+    dimensions: list[str]
+
+
+class SemanticModelView(WireModel):
+    name: str
+    table: str
+    label: str | None = None
+    description: str | None = None
+    dimensions: list[str]
+    measures: list[str]
+
+
+class SemanticCatalog(WireModel):
+    env: Environment
+    configured: bool
+    files: list[str]
+    models: list[SemanticModelView]
+    metrics: list[SemanticMetricView]
+    dimensions: list[SemanticDimensionView]
+
+
+class SemanticQueryRequest(WireModel):
+    """Metrics by dimensions, or a semantic SELECT in ``sql``."""
+
+    metrics: list[str] = Field(default_factory=list, max_length=50)
+    dimensions: list[str] = Field(default_factory=list, max_length=50)
+    where: list[str] = Field(default_factory=list, max_length=20)
+    having: list[str] = Field(default_factory=list, max_length=20)
+    order_by: list[str] = Field(default_factory=list, max_length=20)
+    limit: int | None = Field(default=None, ge=0, le=MAX_ROW_LIMIT)
+    sql: str | None = Field(default=None, max_length=65536)
+    engine: str | None = Field(default=None, max_length=64)
+
+
+class SemanticColumn(WireModel):
+    name: str
+    kind: Literal["dimension", "metric"]
+    reference: str
+    type: str | None = None
+    label: str | None = None
+    description: str | None = None
+
+
+class SemanticCompiled(WireModel):
+    env: Environment
+    engine: str
+    dialect: str
+    sql: str
+    columns: list[SemanticColumn]
+
+
+class SemanticResult(SemanticCompiled):
+    rows: list[dict[str, Any]]
+    has_more: bool
+
+
+def _layer() -> SemanticLayer | None:
+    try:
+        return project_semantic_layer(project_root())
+    except SemanticError as exc:
+        raise UnprocessableInputError(f"The semantic layer definition is invalid: {exc}") from exc
+
+
+def _require_layer() -> SemanticLayer:
+    layer = _layer()
+    if layer is None:
+        raise NotFoundError(
+            "This project has no semantic layer. Define semantic models and metrics in semantic/*.yml."
+        )
+    return layer
+
+
+def _engine(request: Request, env: Environment, name: str | None) -> SemanticEngine:
+    target = _target(request, env)
+    try:
+        engine_name, engine = resolve_read_only_query(name)
+        scope = engine.scope(env, target.nessie_ref)
+    except ReadOnlyQueryUnavailable as exc:
+        raise BackendUnavailableError(str(exc)) from exc
+    return SemanticEngine(name=engine_name, engine=engine, scope=scope, env=env)
+
+
+def _query(layer: SemanticLayer, payload: SemanticQueryRequest, dialect: str) -> SemanticQuery:
+    if payload.sql is not None:
+        if payload.metrics or payload.dimensions or payload.where or payload.having:
+            raise UnprocessableInputError("Send either sql or metrics and dimensions, not both.")
+        query = parse_semantic_sql(payload.sql, layer, dialect=dialect)
+        if query is None:
+            raise UnprocessableInputError("sql must be a SELECT that reads FROM semantic.metrics.")
+        return query
+    return SemanticQuery(
+        metrics=tuple(payload.metrics),
+        dimensions=tuple(payload.dimensions),
+        where=tuple(payload.where),
+        having=tuple(payload.having),
+        order_by=tuple(payload.order_by),
+        limit=payload.limit,
+    )
+
+
+def _audit(
+    request: Request, env: Environment, engine: str, payload: SemanticQueryRequest, outcome: str
+) -> None:
+    principal = get_request_principal(request)
+    audit_operation(
+        operation="semantic.query",
+        target=f"{env}:{engine}",
+        dry_run=False,
+        auth={"subject": principal.subject if principal else "development:anonymous", "scopes": []},
+        payload={
+            "request_sha256": hashlib.sha256(payload.model_dump_json().encode()).hexdigest(),
+            "metrics": payload.metrics,
+            "dimensions": payload.dimensions,
+        },
+        result={"outcome": outcome},
+    )
+
+
+@router.get("/semantic", response_model=SemanticCatalog)
+async def v1_semantic_catalog(request: Request, env: Environment) -> SemanticCatalog:
+    """The project's semantic models, metrics and the dimensions each metric can use."""
+    _target(request, env)
+    layer = _layer()
+    if layer is None:
+        return SemanticCatalog(
+            env=env, configured=False, files=[], models=[], metrics=[], dimensions=[]
+        )
+    references = available_dimensions(layer)
+    resolved = {reference: resolve_dimension(layer, reference) for reference in references}
+    dimensions = [
+        SemanticDimensionView(
+            name=reference,
+            model=item.model.name,
+            type=(
+                "time"
+                if item.is_time
+                else "entity"
+                if isinstance(item.definition, Entity)
+                else "categorical"
+            ),
+            label=getattr(item.definition, "label", None),
+            description=item.definition.description,
+            time_granularity=item.grain,
+        )
+        for reference, item in resolved.items()
+    ]
+    compiler = SemanticCompiler(layer)
+    metrics = []
+    for metric in layer.metrics:
+        models = list(compiler.compile(SemanticQuery(metrics=(metric.name,))).models)
+        usable = [
+            reference
+            for reference, item in resolved.items()
+            if all(
+                join_path(layer, model, item.model) is not None
+                for model in (layer.model(name) for name in models)
+                if model is not None
+            )
+        ]
+        metrics.append(
+            SemanticMetricView(
+                name=metric.name,
+                type=metric.type,
+                label=metric.label,
+                description=metric.description,
+                models=models,
+                dimensions=usable,
+            )
+        )
+    return SemanticCatalog(
+        env=env,
+        configured=True,
+        files=list(layer.sources),
+        models=[
+            SemanticModelView(
+                name=model.name,
+                table=model.table,
+                label=model.label,
+                description=model.description,
+                dimensions=[dimension.name for dimension in model.dimensions],
+                measures=[measure.name for measure in model.measures],
+            )
+            for model in layer.models
+        ],
+        metrics=metrics,
+        dimensions=dimensions,
+    )
+
+
+def _columns(compiled: Any, result: dict[str, Any] | None) -> list[SemanticColumn]:
+    types = {column["name"]: column.get("type") for column in (result or {}).get("columns", [])}
+    return [
+        SemanticColumn(
+            name=column.name,
+            kind=column.kind,
+            reference=column.reference,
+            type=types.get(column.name),
+            label=column.label,
+            description=column.description,
+        )
+        for column in compiled.columns
+    ]
+
+
+@router.post("/semantic/compile", response_model=SemanticCompiled)
+async def v1_semantic_compile(
+    request: Request, env: Environment, payload: SemanticQueryRequest
+) -> SemanticCompiled:
+    """The SQL a semantic query becomes on the engine, without running it."""
+    layer = _require_layer()
+    engine = _engine(request, env, payload.engine)
+    from phlo.semantic.run import compile_for
+
+    try:
+        compiled, _ = compile_for(layer, _query(layer, payload, engine.engine.sql_dialect), engine)
+    except (SemanticError, ReadOnlyQueryInvalid) as exc:
+        raise UnprocessableInputError(str(exc)) from exc
+    return SemanticCompiled(
+        env=env,
+        engine=engine.name,
+        dialect=engine.engine.sql_dialect,
+        sql=compiled.sql,
+        columns=_columns(compiled, None),
+    )
+
+
+@router.post("/semantic/query", response_model=SemanticResult)
+async def v1_semantic_query(
+    request: Request, env: Environment, payload: SemanticQueryRequest
+) -> SemanticResult:
+    """Compute metrics by dimensions on the engine's read-only path."""
+    layer = _require_layer()
+    engine = _engine(request, env, payload.engine)
+    _audit(request, env, engine.name, payload, "received")
+    try:
+        query = _query(layer, payload, engine.engine.sql_dialect)
+        compiled, result = await run_semantic_query(
+            layer, query, engine, row_limit=payload.limit or DEFAULT_ROW_LIMIT
+        )
+    except (SemanticError, ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
+        _audit(request, env, engine.name, payload, "rejected")
+        raise UnprocessableInputError(str(exc)) from exc
+    except ReadOnlyQueryLimitExceeded as exc:
+        _audit(request, env, engine.name, payload, "limit_exceeded")
+        raise UnprocessableInputError(
+            "The query exceeded the row, time or response limit; narrow it or lower its limit."
+        ) from exc
+    except ReadOnlyQueryUnavailable as exc:
+        _audit(request, env, engine.name, payload, "unavailable")
+        raise BackendUnavailableError("The query engine is unavailable.") from exc
+    _audit(request, env, engine.name, payload, "completed")
+    return SemanticResult(
+        env=env,
+        engine=engine.name,
+        dialect=engine.engine.sql_dialect,
+        sql=compiled.sql,
+        columns=_columns(compiled, result),
+        rows=result["rows"],
+        has_more=result["has_more"],
+    )
+
+
+def rewrite_query_sql(sql: str, engine: ReadOnlyQueryEngine) -> str:
+    """Compile a semantic SELECT (``FROM semantic.metrics``) for ``engine``; other SQL is unchanged.
+
+    The Query page and notebook SQL cells call this before the engine's own
+    validation, so semantic SQL reads the same everywhere.
+    """
+    try:
+        layer = project_semantic_layer(project_root())
+    except SemanticError as exc:
+        if "semantic." in sql.lower():
+            raise ReadOnlyQueryInvalid(f"The semantic layer definition is invalid: {exc}") from exc
+        return sql
+    try:
+        from phlo.semantic.sql import rewrite_semantic_sql
+
+        compiled = rewrite_semantic_sql(sql, layer, dialect=engine.sql_dialect)
+    except SemanticError as exc:
+        raise ReadOnlyQueryInvalid(f"Semantic query: {exc}") from exc
+    return compiled.sql if compiled is not None else sql

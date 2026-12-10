@@ -344,13 +344,46 @@ def add_query_engine_database() -> bool:
     return True
 
 
+def publish_semantic_models() -> bool:
+    """Publish the project's semantic layer (``semantic/*.yml``) as Superset datasets.
+
+    A project without a semantic layer publishes nothing and succeeds. Errors
+    are logged; the return value says whether publication succeeded.
+    """
+    from pathlib import Path
+
+    from phlo.semantic.definitions import project_semantic_layer
+
+    from phlo.semantic.errors import SemanticError
+
+    from phlo_superset.semantic import SupersetSemanticSink
+
+    try:
+        layer = project_semantic_layer(Path.cwd())
+    except SemanticError as exc:
+        logger.error("superset_semantic_definition_invalid", error=str(exc))
+        return False
+    if layer is None:
+        logger.info("superset_semantic_layer_not_configured")
+        return True
+    try:
+        report = SupersetSemanticSink().publish(layer)
+    except SemanticError as exc:
+        logger.error("superset_semantic_publish_failed", error=str(exc))
+        return False
+    logger.info("superset_semantic_published", **report.to_dict())
+    return True
+
+
 if __name__ == "__main__":
     import sys
 
     setup_logging()
 
+    # A non-zero exit makes `phlo services start` report the failure.
     if len(sys.argv) > 1 and sys.argv[1] == "add-database":
-        # A non-zero exit makes `phlo services start` report the failure.
         sys.exit(0 if add_query_engine_database() else 1)
+    elif len(sys.argv) > 1 and sys.argv[1] == "publish-semantic-models":
+        sys.exit(0 if publish_semantic_models() else 1)
     else:
-        logger.info("Usage: python -m phlo_superset.hooks add-database")
+        logger.info("Usage: python -m phlo_superset.hooks add-database | publish-semantic-models")

@@ -90,6 +90,18 @@ class ObservabilityBackendSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class SemanticSinkSpec:
+    """A BI tool that takes the project's semantic models as its own datasets.
+
+    The provider implements ``phlo.capabilities.interfaces.SemanticSink``.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class MonitoringSourceSpec:
     """A monitoring tool that is part of the project.
 

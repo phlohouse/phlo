@@ -1,5 +1,5 @@
 {
-  "command_count": 238,
+  "command_count": 244,
   "commands": [
     {
       "capabilities": {
@@ -9450,6 +9450,554 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo semantic",
+      "description": "Metrics and dimensions defined once in semantic/*.yml, served everywhere.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo semantic compile",
+      "description": "Print the SQL a semantic query becomes.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A metric to compute.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "metrics",
+          "nargs": 1,
+          "options": [
+            "--metric",
+            "-m"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A dimension to group by.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "dimensions",
+          "nargs": 1,
+          "options": [
+            "--by",
+            "-b"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A filter on dimensions.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "where",
+          "nargs": 1,
+          "options": [
+            "--where",
+            "-w"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A filter on the result's columns.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "having",
+          "nargs": 1,
+          "options": [
+            "--having"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Order by a result column; -name for descending.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "order_by",
+          "nargs": 1,
+          "options": [
+            "--order-by"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Rows to return.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "A semantic SELECT … FROM semantic.metrics.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "sql",
+          "nargs": 1,
+          "options": [
+            "--sql"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Environment to read (default: the project's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Query engine (default: the selected one).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "engine",
+          "nargs": 1,
+          "options": [
+            "--engine"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "SQL dialect to write (default: the selected query engine's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "dialect",
+          "nargs": 1,
+          "options": [
+            "--dialect"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo semantic list",
+      "description": "List metrics and the dimensions they can be grouped by.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo semantic publish",
+      "description": "Publish semantic models as datasets in every installed BI tool.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Publish to this BI tool only.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "sink",
+          "nargs": 1,
+          "options": [
+            "--sink"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Report what would change; change nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo semantic query",
+      "description": "Run a semantic query on the selected query engine and print the rows.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A metric to compute.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "metrics",
+          "nargs": 1,
+          "options": [
+            "--metric",
+            "-m"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A dimension to group by.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "dimensions",
+          "nargs": 1,
+          "options": [
+            "--by",
+            "-b"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A filter on dimensions.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "where",
+          "nargs": 1,
+          "options": [
+            "--where",
+            "-w"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "A filter on the result's columns.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "having",
+          "nargs": 1,
+          "options": [
+            "--having"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Order by a result column; -name for descending.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "order_by",
+          "nargs": 1,
+          "options": [
+            "--order-by"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Rows to return.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "A semantic SELECT … FROM semantic.metrics.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "sql",
+          "nargs": 1,
+          "options": [
+            "--sql"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Environment to read (default: the project's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Query engine (default: the selected one).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "engine",
+          "nargs": 1,
+          "options": [
+            "--engine"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the query engine client service.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo semantic validate",
+      "description": "Check every definition in semantic/ and that each metric compiles.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },

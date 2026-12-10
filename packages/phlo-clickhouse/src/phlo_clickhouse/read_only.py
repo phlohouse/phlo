@@ -144,6 +144,9 @@ class ClickHouseReadOnlyQuery:
                 settings={
                     "query_id": query_id,
                     "readonly": 1,
+                    # Standard outer joins: unmatched columns are NULL, not the
+                    # type's default, so a query reads the same as on other engines.
+                    "join_use_nulls": 1,
                     "max_execution_time": max(1, int(budget.seconds)),
                     "max_result_bytes": budget.response_bytes,
                     "result_overflow_mode": "throw",

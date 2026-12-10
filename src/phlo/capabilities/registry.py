@@ -58,6 +58,7 @@ from phlo.capabilities.specs import (
     SchemaMigrationSpec,
     SecretBackendSpec,
     SecurityAdvisorSpec,
+    SemanticSinkSpec,
     SettingsStoreSpec,
     SlingConnectionSpec,
     TableStoreSpec,
@@ -306,6 +307,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=MonitoringSourceSpec,
         key=lambda spec: spec.name,
         provider_method="get_monitoring_sources",
+    ),
+    "semantic_sink": CapabilityFamilyDefinition(
+        name="semantic_sink",
+        spec_type=SemanticSinkSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_semantic_sinks",
     ),
     "regulated_surface": CapabilityFamilyDefinition(
         name="regulated_surface",

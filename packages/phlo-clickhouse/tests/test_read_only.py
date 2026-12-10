@@ -109,6 +109,8 @@ def test_the_row_limit_goes_to_the_server(monkeypatch):
     )
     assert client.queries[0][0] == "SELECT * FROM (SELECT a FROM t) LIMIT 3"
     assert client.queries[0][1]["settings"]["readonly"] == 1
+    # Outer joins give NULL for unmatched rows, as on every other engine.
+    assert client.queries[0][1]["settings"]["join_use_nulls"] == 1
     assert [row["a"] for row in result["rows"]] == [1, 2]
     assert result["has_more"] is True
 

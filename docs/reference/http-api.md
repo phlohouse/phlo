@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (244)
+## Endpoints (247)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -210,6 +210,9 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/schedules` | V1 Schedules | `v1 jobs and runs` |
 | `POST` | `/api/v1/schedules/{schedule_id}/{action}` | V1 Schedule Action | `v1 jobs and runs` |
 | `GET` | `/api/v1/search` | V1 Search | `v1 search` |
+| `GET` | `/api/v1/semantic` | V1 Semantic Catalog | `v1 semantic layer` |
+| `POST` | `/api/v1/semantic/compile` | V1 Semantic Compile | `v1 semantic layer` |
+| `POST` | `/api/v1/semantic/query` | V1 Semantic Query | `v1 semantic layer` |
 | `GET` | `/api/v1/service-definitions` | V1 Get Services | none |
 | `GET` | `/api/v1/service-definitions/{name}` | V1 Get Service Info | none |
 | `GET` | `/api/v1/services` | V1 Services | `v1` |

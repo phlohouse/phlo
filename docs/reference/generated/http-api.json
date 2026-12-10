@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 244,
+  "endpoint_count": 247,
   "endpoints": [
     {
       "deprecated": false,
@@ -1926,6 +1926,36 @@
       "summary": "V1 Search",
       "tags": [
         "v1 search"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_semantic_catalog_api_v1_semantic_get",
+      "path": "/api/v1/semantic",
+      "summary": "V1 Semantic Catalog",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_semantic_compile_api_v1_semantic_compile_post",
+      "path": "/api/v1/semantic/compile",
+      "summary": "V1 Semantic Compile",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_semantic_query_api_v1_semantic_query_post",
+      "path": "/api/v1/semantic/query",
+      "summary": "V1 Semantic Query",
+      "tags": [
+        "v1 semantic layer"
       ]
     },
     {

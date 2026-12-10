@@ -100,6 +100,7 @@ dependencies = [
     "jsonschema>=4.23.0",
     "packaging>=24.0",
     "minio>=7.2.20",
+    "sqlglot>=30.2.1,<31",
 ]
 description = "Lakehouse platform"
 license = "AGPL-3.0-or-later"

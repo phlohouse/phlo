@@ -32,6 +32,7 @@ from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_query_sql import bound_workspace_query
+from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.errors import (
@@ -968,7 +969,9 @@ async def v1_query_submit(
     nessie_ref = workspace.nessie_ref
     try:
         _check_engine(workspace, payload)
-        sql = workspace.engine.validate(payload.sql, workspace.scope)
+        sql = workspace.engine.validate(
+            rewrite_query_sql(payload.sql, workspace.engine), workspace.scope
+        )
     except ReadOnlyQueryInvalid as exc:
         _audit_query(
             request,
@@ -1003,7 +1006,9 @@ async def v1_query_explain(
     try:
         _check_engine(workspace, payload)
         _check_explain(workspace)
-        sql = workspace.engine.validate(payload.sql, workspace.scope)
+        sql = workspace.engine.validate(
+            rewrite_query_sql(payload.sql, workspace.engine), workspace.scope
+        )
     except ReadOnlyQueryInvalid as exc:
         _audit_query(
             request,
