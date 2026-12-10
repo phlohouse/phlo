@@ -10,7 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+from phlo.capabilities import WorkflowWizardContribution
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import AssetProviderPlugin, IngestionProviderPlugin, PluginMetadata
 
@@ -32,7 +33,7 @@ class FilesIngestionProvider(IngestionProviderPlugin):
 
     @property
     def ingestion_support(self) -> IngestionSupport:
-        """Files are parsed in Python and loaded through DLT, so row policies apply in flight."""
+        """Files are parsed in Python and loaded as rows, so row policies apply in flight."""
         return IngestionSupport(policy_application="in_flight")
 
     def get_decorator(self) -> Callable:
@@ -46,6 +47,18 @@ class FilesIngestionProvider(IngestionProviderPlugin):
         from phlo_files.decorator import get_file_assets
 
         return get_file_assets
+
+    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+        """Return the Sources page form for a files source."""
+        from phlo_files.authoring import get_workflow_wizard_contributions
+
+        return get_workflow_wizard_contributions()
+
+    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
+        """Return the provider that writes files sources."""
+        from phlo_files.authoring import get_workflow_authoring_providers
+
+        return get_workflow_authoring_providers()
 
 
 class FilesAssetProvider(AssetProviderPlugin):

@@ -32,7 +32,7 @@ from phlo_files.locations import redact, validate_location
 from phlo_files.source import CATALOGUE_SCHEMA, CONTENT_SCHEMA, FilesSource, FilesSourceConfig
 
 _FILE_ASSETS: list[AssetSpec] = []
-_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 FULL_REFRESH_TAG = "phlo/full_refresh_asset"
 
 
@@ -195,7 +195,7 @@ def files(
     return more metadata to record (a customer id from the path, say), or
     None. A function without parameters is never called.
     """
-    if not isinstance(name, str) or not _NAME.match(name):
+    if not isinstance(name, str) or not NAME_PATTERN.match(name):
         raise PhloConfigError(
             message=f"files: name {name!r} must be lower case letters, digits and underscores",
         )

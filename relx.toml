@@ -365,6 +365,12 @@ when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
+dependency = "phlo-files"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
 dependency = "phlo-sling"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"

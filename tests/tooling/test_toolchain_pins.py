@@ -195,6 +195,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
             for dependency in (
                 "phlo-nessie",
                 "phlo-dlt",
+                "phlo-files",
                 "phlo-sling",
                 "phlo-duckdb",
                 "phlo-ducklake",

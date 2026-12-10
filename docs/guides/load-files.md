@@ -22,6 +22,8 @@ def documents():
     """Documents dropped into the inbox folder."""
 ```
 
+Or open **Sources → Add a source → Files** in Observatory: the tile appears once phlo-files is installed, and its form writes the same module.
+
 A relative `location` is a folder inside the project, so `inbox/` works with no mount or setting. Create it, copy some files in, and run the source once:
 
 ```bash
