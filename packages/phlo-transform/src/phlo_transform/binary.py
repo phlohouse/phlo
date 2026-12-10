@@ -344,7 +344,7 @@ def install_from_source(
         ]
         logger.info("phlo_transform_engine_build_started", revision=rev)
         # reason: cargo is resolved from PATH and the arguments are fixed here.
-        completed = subprocess.run(command, check=False)  # noqa: S603 - fixed cargo invocation
+        completed = subprocess.run(command, check=False)  # noqa: S603
         built = Path(temporary) / "bin" / binary_name()
         if completed.returncode != 0 or not built.is_file():
             raise PhloCapabilitySetupError(

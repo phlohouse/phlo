@@ -77,7 +77,7 @@ def apply_stack(project_dir: Path, stack: ProjectStack) -> None:
 TRANSFORMS = ("dbt", "phlo-transform")
 
 PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in transforms/ or
-# workflows/<name>/transforms/; each file is one model named after its path.
+# workflows/NAME/transforms/; each file is one model named after its path.
 [transform]
 default_materialization = "table"
 

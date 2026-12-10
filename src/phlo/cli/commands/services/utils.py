@@ -221,7 +221,8 @@ def provider_image_build_args() -> dict[str, str]:
         try:
             plugin = entry_point.load()()
             contributed = plugin.get_image_build_args()
-        except Exception:  # noqa: BLE001 - reason: a broken provider must not block services init
+        # reason: a broken provider must not block services init.
+        except Exception:  # noqa: BLE001
             logger.warning(
                 "transformation_provider_build_args_failed",
                 provider=entry_point.name,
