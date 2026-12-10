@@ -269,7 +269,16 @@ export function Sidebar({
           })}
         </div>
 
-        {!calm && incidents.length > 0 ? (
+        {openIncidentCount === null ? (
+          <div className="mt-2 flex flex-col gap-1 border-t border-line-soft pt-2">
+            <div className="px-2.5 text-[10.5px] font-medium tracking-wider uppercase text-text-3">
+              Open incidents
+            </div>
+            <p className="m-0 px-2.5 text-[12.5px] text-text-3">
+              Incident status is unavailable.
+            </p>
+          </div>
+        ) : !calm && incidents.length > 0 ? (
           <div className="mt-2 flex min-h-0 flex-col gap-0.5 border-t border-line-soft pt-2">
             <div className="px-2.5 pb-1 text-[10.5px] font-medium tracking-wider uppercase text-text-3">
               Open incidents
