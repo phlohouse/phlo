@@ -72,6 +72,17 @@ const workflowResultSchema = z.object({
   table: z.string(),
   files: z.array(z.string()),
   next_steps: z.array(z.string()),
+  metadata: z
+    .object({
+      validate: z
+        .object({
+          schemas: z.array(z.string()).default([]),
+          workflows: z.array(z.string()).default([]),
+        })
+        .optional(),
+    })
+    .nullable()
+    .optional(),
 })
 const validationSchema = z.object({
   valid: z.boolean(),
@@ -122,24 +133,32 @@ export const createSourceWorkflow = createServerFn({ method: 'POST' })
         },
       },
     )
+    // Only the files the provider names are validated; a provider without
+    // a matching validator lists none.
+    const declared = result.metadata?.validate
+    const checks = [
+      ...(declared?.schemas ?? []).map((file) => ({
+        file,
+        route: 'api/v1/authoring/schemas/validate',
+      })),
+      ...(declared?.workflows ?? []).map((file) => ({
+        file,
+        route: 'api/v1/authoring/workflows/validate',
+      })),
+    ]
     const validations = await Promise.all(
-      result.files
-        .filter((file) => file.endsWith('.py') && file.startsWith('workflows/'))
-        .map(async (file) => ({
-          file,
-          ...(await phloApi(
-            file.startsWith('workflows/schemas/')
-              ? 'api/v1/authoring/schemas/validate'
-              : 'api/v1/authoring/workflows/validate',
-            validationSchema,
-            { method: 'POST', body: { path: file } },
-          ).catch(() => ({
-            valid: false,
-            errors: [
-              'Files were created, but validation could not be completed. Inspect the files before continuing.',
-            ],
-          }))),
-        })),
+      checks.map(async ({ file, route }) => ({
+        file,
+        ...(await phloApi(route, validationSchema, {
+          method: 'POST',
+          body: { path: file },
+        }).catch(() => ({
+          valid: false,
+          errors: [
+            'Files were created, but validation could not be completed. Inspect the files before continuing.',
+          ],
+        }))),
+      })),
     )
     return { ...result, validations }
   })

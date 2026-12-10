@@ -2670,6 +2670,7 @@ requires-dist = [
     { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-pandera", editable = "../../../packages/phlo-pandera" },
     { name = "phlo-postgres", editable = "../../../packages/phlo-postgres" },
+    { name = "phlo-sling", marker = "extra == 'sling'", editable = "../../../packages/phlo-sling" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
@@ -2681,7 +2682,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "transform", "trino"]
+provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"

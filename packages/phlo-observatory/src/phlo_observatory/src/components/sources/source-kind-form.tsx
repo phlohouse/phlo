@@ -145,6 +145,12 @@ export function SourceKindForm({
               </li>
             ))}
           </ul>
+          {result.validations.length ? null : (
+            <p>
+              Not validated: {kind.package} names no files for an installed
+              validator to check.
+            </p>
+          )}
           {result.validations.map((item) => (
             <p key={item.file}>
               {item.valid ? 'Validation passed' : 'Validation failed'}:{' '}

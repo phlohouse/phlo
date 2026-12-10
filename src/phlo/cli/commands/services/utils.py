@@ -892,11 +892,10 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
 API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
-# phlo-api extras named like the ingestion and quality providers they install, so
-# the source kinds an installed package declares reach the Sources page and the
-# files it writes can be validated there.
-API_AUTHORING_EXTRAS = frozenset({"dlt", "pandera", "sling"})
-_API_AUTHORING_GROUPS = ("phlo.plugins.ingestion_providers", "phlo.plugins.quality_providers")
+# phlo-api extras named like the ingestion providers they install, so the source
+# kinds an installed ingestion package declares reach the Sources page.
+API_AUTHORING_EXTRAS = frozenset({"dlt", "sling"})
+_API_AUTHORING_GROUPS = ("phlo.plugins.ingestion_providers",)
 # Capabilities whose selected provider the API reads tables through.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
 
@@ -924,7 +923,7 @@ def installed_query_engines() -> tuple[str, ...]:
 
 
 def installed_authoring_providers() -> tuple[str, ...]:
-    """Return the installed ingestion and quality providers that phlo-api has extras for."""
+    """Return the installed ingestion providers that phlo-api has extras for."""
     from importlib.metadata import entry_points
 
     return tuple(
@@ -953,10 +952,9 @@ def api_provider_extras(
     table store, catalog and query engine that phlo-api has an extra for is
     added; with nothing selected the default stack's extras are used, so a
     project that picks DuckLake and DuckDB gets an API image without Iceberg,
-    Nessie or Trino. ``installed_engines`` adds every other query engine,
-    ingestion and quality provider the project has installed, so notebooks and
-    the Query page can run on each engine and the Sources page offers and
-    validates each provider's source files.
+    Nessie or Trino. ``installed_engines`` adds every other query engine and
+    ingestion provider the project has installed, so notebooks and the Query
+    page can run on each engine and the Sources page offers each provider.
     """
     selected = _selected_api_extras(config)
     extras = selected.split(",")

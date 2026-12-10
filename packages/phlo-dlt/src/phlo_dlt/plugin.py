@@ -351,6 +351,9 @@ class DltWorkflowAuthoringProvider:
             "table": table,
             "files": files,
             "next_steps": next_steps,
+            # The files a schema/workflow validator understands; callers check
+            # only these rather than guessing from paths.
+            "metadata": {"validate": {"schemas": files[:1], "workflows": files[1:2]}},
         }
 
 

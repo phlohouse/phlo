@@ -1,6 +1,6 @@
 /** Source inventory uses each API's real selectors, including env-only job discovery. */
 import { describe, expect, it, vi } from 'vitest'
-import { getSourceKinds, getSources } from './sources'
+import { createSourceWorkflow, getSourceKinds, getSources } from './sources'
 import { phloApi } from './client'
 
 vi.mock('@tanstack/react-start', () => ({
@@ -40,6 +40,44 @@ describe('source discovery request selectors', () => {
     expect(await getSourceKinds()).toEqual({ items: [] })
     expect(vi.mocked(phloApi).mock.calls.map(([path]) => path)).toEqual([
       'api/v1/authoring/source-kinds',
+    ])
+  })
+  it('validates only the files the provider names', async () => {
+    vi.mocked(phloApi).mockReset()
+    vi.mocked(phloApi).mockImplementation(async (path: string) =>
+      path === 'api/v1/authoring/workflows'
+        ? {
+            workflow_type: 'ingestion',
+            provider: 'example',
+            domain: 'lab',
+            table: 'samples',
+            files: [
+              'workflows/ingestion/lab/samples.py',
+              'tests/test_samples.py',
+            ],
+            next_steps: [],
+            metadata: {
+              validate: {
+                schemas: [],
+                workflows: ['workflows/ingestion/lab/samples.py'],
+              },
+            },
+          }
+        : { valid: true, errors: [] },
+    )
+    const result = await createSourceWorkflow({
+      data: {
+        contribution_id: 'example.rest',
+        provider: 'example',
+        values: { domain: 'lab', table_name: 'samples', unique_key: 'id' },
+      },
+    })
+    expect(result.validations.map((item) => item.file)).toEqual([
+      'workflows/ingestion/lab/samples.py',
+    ])
+    expect(vi.mocked(phloApi).mock.calls.map(([path]) => path)).toEqual([
+      'api/v1/authoring/workflows',
+      'api/v1/authoring/workflows/validate',
     ])
   })
 })

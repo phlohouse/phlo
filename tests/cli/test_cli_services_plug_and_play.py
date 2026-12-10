@@ -78,14 +78,16 @@ def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyP
 def test_installed_authoring_providers_reach_the_api_image(monkeypatch: pytest.MonkeyPatch) -> None:
     """An installed ingestion package's source kinds reach the Sources page."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt", "pandera", "sling"))
+    monkeypatch.setattr(
+        utils_module, "installed_authoring_providers", lambda: ("dlt", "pandera", "sling")
+    )
     result = apply_notebook_defaults([API], {})
-    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},pandera,sling"
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},sling"
 
 
 def test_workspace_ingestion_providers_are_discovered() -> None:
-    """The workspace installs phlo-dlt, phlo-pandera and phlo-sling; each has an API extra."""
-    assert {"dlt", "pandera", "sling"} <= set(utils_module.installed_authoring_providers())
+    """The workspace installs phlo-dlt and phlo-sling; each has an API extra."""
+    assert {"dlt", "sling"} <= set(utils_module.installed_authoring_providers())
 
 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
