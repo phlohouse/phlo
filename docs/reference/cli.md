@@ -1324,6 +1324,8 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset_name` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `partition` | option | `-p` `--partition` | `text` | false | `Sentinel.UNSET` | none |
+| `partition_range` | option | `--partition-range` | `text` | false | `Sentinel.UNSET` | none |
+| `keep_going` | option | `--keep-going` | `boolean` | false | `false` | flag |
 | `no_default_partition` | option | `--no-default-partition` | `boolean` | false | `false` | flag |
 | `select` | option | `--select` | `text` | false | `Sentinel.UNSET` | none |
 | `no_contract_refresh` | option | `--no-contract-refresh` | `boolean` | false | `false` | flag |
@@ -2339,6 +2341,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `allow_default_credentials` | option | `--allow-default-credentials` | `boolean` | false | `false` | flag |
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `tls` | option | `--tls` | `boolean` | false | `false` | flag |
+| `query_auth` | option | `--query-auth` | `boolean` | false | `false` | flag |
 | `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 

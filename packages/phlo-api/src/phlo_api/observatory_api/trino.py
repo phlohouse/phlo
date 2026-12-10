@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 from time import monotonic
 from typing import Any
@@ -25,6 +26,8 @@ _DEFAULT_TRINO_CAPABILITY_NAME = "trino"
 _QUERY_ENGINE_URL_ENV = "PHLO_QUERY_ENGINE_URL"
 _TRINO_USER_ENV = "TRINO_USER"
 _TRINO_ROLE_ENV = "TRINO_ROLE"
+# Set when the project turns on query sign-in (query_auth): this API's identity.
+_TRINO_PASSWORD_ENV = "TRINO_PASSWORD"
 
 
 def quote_identifier(identifier: str) -> str:
@@ -113,9 +116,12 @@ def _build_trino_headers(
 ) -> dict[str, str]:
     """Build Trino request headers with scoped identity and correlation metadata."""
     correlation_id = get_bound_correlation_context().request_id
-    headers = {
-        "X-Trino-User": os.environ.get(_TRINO_USER_ENV, "observatory"),
-    }
+    user = os.environ.get(_TRINO_USER_ENV, "observatory")
+    headers = {"X-Trino-User": user}
+    password = os.environ.get(_TRINO_PASSWORD_ENV)
+    if password:
+        token = base64.b64encode(f"{user}:{password}".encode()).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
     if include_catalog_context and catalog:
         headers["X-Trino-Catalog"] = catalog
     if include_catalog_context and schema:

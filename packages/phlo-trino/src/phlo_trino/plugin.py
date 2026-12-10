@@ -51,6 +51,7 @@ from phlo_trino.query_audit import (
 )
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
+from phlo_trino.sign_in import with_query_auth
 
 TRINO_COMPATIBILITY_METADATA = {
     "target": "apache-iceberg-1.11",
@@ -66,13 +67,16 @@ TRINO_COMPATIBILITY_METADATA = {
 
 
 def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
-    """Guardrail files with the opt-in query audit listener layered over them."""
-    return with_audit_main(
+    """Guardrail files with the opt-in query audit listener and sign-in layered over them."""
+    return with_query_auth(
         project_config,
-        {
-            **guardrails.generate_service_files(project_config),
-            **access_control.generate_service_files(project_config),
-        },
+        with_audit_main(
+            project_config,
+            {
+                **guardrails.generate_service_files(project_config),
+                **access_control.generate_service_files(project_config),
+            },
+        ),
     )
 
 

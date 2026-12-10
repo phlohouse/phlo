@@ -65,6 +65,8 @@ phlo_trino = [
     "audit-service.yaml",
     "audit/*",
     "entrypoint.sh",
+    "phlo-sql.sh",
+    "QueryIdentities.java",
     "jvm.config",
     "config.properties",
     "node.properties",

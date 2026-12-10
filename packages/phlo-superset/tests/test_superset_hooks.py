@@ -275,11 +275,11 @@ def test_a_refused_login_fails_the_hook(monkeypatch) -> None:
     assert hooks.add_query_engine_database() is False
 
 
-def test_an_already_registered_database_is_left_alone(monkeypatch) -> None:
+def test_an_already_registered_database_is_not_created_twice(monkeypatch) -> None:
     session = _signed_in(monkeypatch)
     session.get.return_value.json.return_value = {
         "access_token": "token",
-        "result": [{"database_name": "iceberg"}],
+        "result": [{"database_name": "iceberg", "id": 7}],
     }
 
     assert hooks.add_query_engine_database() is True
@@ -308,3 +308,53 @@ def test_an_unresolvable_database_name_fails_the_hook(monkeypatch) -> None:
     monkeypatch.setattr(hooks, "_superset_database_name", unresolved)
 
     assert hooks.add_query_engine_database() is False
+
+
+def test_an_existing_connection_is_brought_up_to_date(monkeypatch) -> None:
+    """Turning TLS or query sign-in on later updates the registered connection."""
+    session = _signed_in(monkeypatch)
+    session.get.return_value.json.return_value = {
+        "access_token": "token",
+        "result": [{"database_name": "iceberg", "id": 7}],
+    }
+
+    assert hooks.add_query_engine_database() is True
+    assert session.put.call_args.args[0].endswith("/api/v1/database/7")
+
+
+def _project_env(monkeypatch, **env: str) -> None:
+    monkeypatch.setattr(hooks, "load_project_env", lambda: dict(env))
+
+
+def test_the_stack_trino_is_reached_over_https_and_signed_in(monkeypatch) -> None:
+    _project_env(
+        monkeypatch,
+        PHLO_TLS_ENABLED="true",
+        PHLO_QUERY_AUTH="true",
+        SUPERSET_TRINO_PASSWORD="p@ss/word-1234567",
+    )
+
+    uri, extra = hooks._stack_connection("trino://superset@trino:8080/iceberg")
+
+    assert uri == "trino://superset:p%40ss%2Fword-1234567@trino:8080/iceberg"
+    assert extra["engine_params"]["connect_args"] == {
+        "http_scheme": "https",
+        "verify": "/etc/phlo/tls/ca-bundle.crt",
+    }
+    assert hooks._masked(uri) == "trino://superset:***@trino:8080/iceberg"
+
+
+def test_sign_in_without_the_password_names_the_fix(monkeypatch) -> None:
+    _project_env(monkeypatch, PHLO_TLS_ENABLED="true", PHLO_QUERY_AUTH="true")
+
+    with pytest.raises(RuntimeError, match="SUPERSET_TRINO_PASSWORD"):
+        hooks._stack_connection("trino://superset@trino:8080/iceberg")
+
+
+def test_other_databases_are_left_untouched(monkeypatch) -> None:
+    _project_env(monkeypatch, PHLO_TLS_ENABLED="true", PHLO_QUERY_AUTH="true")
+
+    uri, extra = hooks._stack_connection("postgresql://u@postgres:5432/db")
+
+    assert uri == "postgresql://u@postgres:5432/db"
+    assert "engine_params" not in extra

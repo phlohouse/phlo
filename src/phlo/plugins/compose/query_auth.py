@@ -1,0 +1,139 @@
+"""Give a query engine the identities of the stack's services when sign-in is on.
+
+Off unless ``phlo.yaml`` sets ``query_auth: {enabled: true}``; then the render is
+unchanged for every service that declares nothing. Two declarations take part:
+
+* a client lists the identity it connects as, with the access it needs and the
+  generated secret that holds its password::
+
+      query_identity:
+        user: phlo-dagster          # may be ${VARIABLE:-default}
+        access: write               # read: SELECT only; write: everything
+        password: DAGSTER_TRINO_PASSWORD
+
+  The client delivers that password to its own process (usually a
+  ``secret_env`` block conditional on ``PHLO_QUERY_AUTH``).
+
+* an engine that checks passwords names where it reads the identities::
+
+      query_auth:
+        identities: /run/secrets/phlo-query-identities
+
+  The engine receives one tab-separated ``user access password`` line per
+  identity of an enabled service, as a Compose config readable only by its
+  start-up user, and makes its own password and group files from it.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from typing import Any
+
+from phlo.config.query_auth import QUERY_AUTH_ENV
+from phlo.plugins.discovery._service_definition import ServiceDefinition
+
+IDENTITIES_CONFIG = "phlo-query-identities"
+ACCESS_LEVELS = ("read", "write")
+
+_VARIABLE = re.compile(r"[A-Z][A-Z0-9_]*")
+# A literal user name, or one Compose variable with a literal default.
+_USER = re.compile(r"[a-z0-9][a-z0-9_.-]*|\$\{[A-Z][A-Z0-9_]*:-[a-z0-9][a-z0-9_.-]*\}")
+
+
+@dataclass(frozen=True, slots=True)
+class QueryIdentity:
+    """One service's identity on the stack's query engines."""
+
+    service: str
+    user: str
+    access: str
+    password: str
+
+    def line(self) -> str:
+        """The identity as the engine reads it; Compose fills in the password."""
+        missing = f"Run phlo services init to generate {self.password}"
+        return f"{self.user}\t{self.access}\t${{{self.password}:?{missing}}}\n"
+
+
+def parse_query_identity(service: ServiceDefinition) -> QueryIdentity | None:
+    """Return the identity ``service`` declares, or None; reject a malformed one."""
+    declared = service.query_identity
+    if not declared:
+        return None
+    if not isinstance(declared, Mapping) or set(declared) != {"user", "access", "password"}:
+        raise ValueError(f"{service.name}: query_identity takes user, access and password")
+    user, access, password = (str(declared[key]) for key in ("user", "access", "password"))
+    if not _USER.fullmatch(user):
+        raise ValueError(f"{service.name}: query_identity.user is not a valid user name")
+    if access not in ACCESS_LEVELS:
+        raise ValueError(f"{service.name}: query_identity.access must be read or write")
+    metadata = service.env_vars.get(password)
+    if not _VARIABLE.fullmatch(password) or not (
+        isinstance(metadata, Mapping) and metadata.get("secret")
+    ):
+        raise ValueError(
+            f"{service.name}: query_identity.password must name a secret this service declares"
+        )
+    return QueryIdentity(service.name, user, access, password)
+
+
+def query_identities(services: Iterable[ServiceDefinition]) -> list[QueryIdentity]:
+    """Every identity the given services declare, refusing two that share a user."""
+    identities: list[QueryIdentity] = []
+    owners: dict[str, str] = {}
+    for service in services:
+        identity = parse_query_identity(service)
+        if identity is None:
+            continue
+        if identity.user in owners:
+            raise ValueError(
+                f"query identity {identity.user} is declared by both "
+                f"{owners[identity.user]} and {service.name}"
+            )
+        owners[identity.user] = service.name
+        identities.append(identity)
+    return identities
+
+
+def _engine_overlay(service: ServiceDefinition, content: str) -> ServiceDefinition:
+    target = service.query_auth.get("identities")
+    if not isinstance(target, str) or not target.startswith("/"):
+        raise ValueError(f"{service.name}: query_auth.identities must be an absolute path")
+    compose = copy.deepcopy(service.compose)
+    environment = compose.setdefault("environment", {})
+    if not isinstance(environment, dict):
+        raise ValueError(f"{service.name}: query_auth needs a mapping compose.environment")
+    environment[QUERY_AUTH_ENV] = "true"
+    # The engine's start-up user (root, before it drops privileges) reads the file.
+    compose.setdefault("configs", []).append(
+        {"source": IDENTITIES_CONFIG, "target": target, "uid": "0", "gid": "0", "mode": 0o400}
+    )
+    configs: dict[str, dict[str, Any]] = {
+        **service.configs,
+        IDENTITIES_CONFIG: {"content": content},
+    }
+    return replace(service, compose=compose, configs=configs)
+
+
+def apply_query_auth(services: list[ServiceDefinition], enabled: bool) -> list[ServiceDefinition]:
+    """Return ``services`` with every engine given the identities, or unchanged when off.
+
+    Refuses sign-in that no enabled engine can enforce, so turning it on never
+    looks like it protected something it did not.
+    """
+    if not enabled:
+        return services
+    engines = [service for service in services if service.query_auth]
+    if not engines:
+        raise ValueError(
+            "query_auth is enabled, but no enabled service checks query passwords "
+            "(add a query engine that supports sign-in, such as Trino)"
+        )
+    identities = query_identities(services)
+    content = "".join(identity.line() for identity in identities)
+    return [
+        _engine_overlay(service, content) if service.query_auth else service for service in services
+    ]

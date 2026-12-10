@@ -26,7 +26,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
@@ -50,6 +50,17 @@ class TrinoSettings(BaseConfig):
         default="main",
         description="Default branch/tag suffix",
     )
+    # Query sign-in (query_auth in phlo.yaml). A service of the stack gets its own
+    # identity as TRINO_USER and TRINO_PASSWORD; the phlo CLI on the host signs in
+    # as admin with the generated TRINO_ADMIN_PASSWORD.
+    phlo_query_auth: bool = Field(
+        default=False, description="Trino accepts only signed-in identities"
+    )
+    trino_user: str | None = Field(default=None, description="Identity this process signs in as")
+    trino_password: SecretStr | None = Field(default=None, description="That identity's password")
+    trino_admin_password: SecretStr | None = Field(
+        default=None, description="Password of the admin identity, for the phlo CLI"
+    )
 
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization hook to resolve host and port and the TLS choice."""
@@ -67,9 +78,40 @@ class TrinoSettings(BaseConfig):
         """Return the Trino base URL, e.g. ``https://trino:8080``."""
         return f"{self.trino_scheme()}://{self.trino_host}:{self.trino_port}"
 
+    def trino_credentials(self) -> tuple[str, str] | None:
+        """The identity and password to sign in with, or None when Trino needs none.
+
+        Raises when query sign-in is on but this process has no password, so a
+        misconfigured client fails with the fix rather than Trino's bare 401.
+        """
+        if self.trino_password is not None and self.trino_password.get_secret_value():
+            return self.trino_user or "admin", self.trino_password.get_secret_value()
+        if not self.phlo_query_auth:
+            return None
+        if self.trino_admin_password is not None and self.trino_admin_password.get_secret_value():
+            return "admin", self.trino_admin_password.get_secret_value()
+        raise RuntimeError(
+            "Trino accepts only signed-in identities (query_auth in phlo.yaml), but this "
+            "process has no Trino password: set TRINO_USER and TRINO_PASSWORD, or run "
+            "phlo services init to generate TRINO_ADMIN_PASSWORD"
+        )
+
+    def trino_signed_in_user(self, default: str) -> str:
+        """The user to name in requests: the signed-in identity, else ``default``."""
+        credentials = self.trino_credentials()
+        return credentials[0] if credentials else default
+
     def trino_connect_args(self) -> dict[str, Any]:
-        """Extra ``trino.dbapi.connect`` arguments: HTTPS verified against the stack CA."""
+        """Extra ``trino.dbapi.connect`` arguments: HTTPS verified against the stack CA,
+        and the identity's password when query sign-in is on."""
+        credentials = self.trino_credentials()
         if self.trino_scheme() != "https":
+            if credentials is not None:
+                # Trino accepts passwords only over HTTPS; never send one in clear text.
+                raise RuntimeError(
+                    "Trino sign-in needs HTTPS: turn on tls in phlo.yaml (phlo services "
+                    "init --query-auth records both)"
+                )
             return {}
         import requests
 
@@ -79,7 +121,12 @@ class TrinoSettings(BaseConfig):
         session = requests.Session()
         session.trust_env = False
         session.verify = getattr(self, "_ca_file", None) or True
-        return {"http_scheme": "https", "http_session": session}
+        args: dict[str, Any] = {"http_scheme": "https", "http_session": session}
+        if credentials is not None:
+            from trino.auth import BasicAuthentication
+
+            args["auth"] = BasicAuthentication(*credentials)
+        return args
 
     def trino_connection_string(self) -> str:
         """Return the Trino DSN for current settings."""

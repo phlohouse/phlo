@@ -148,6 +148,10 @@ compose:
     - ../:/app
 
 env_vars:
+  DAGSTER_TRINO_PASSWORD:
+    description: Password of Dagster's Trino identity (used once query_auth is on in phlo.yaml)
+    secret: true
+    rotate: restart
   DAGSTER_PORT:
     default: 10006
     description: Dagster webserver host port
@@ -252,6 +256,16 @@ secret_env:
     OBSERVE_HTTP_ENDPOINT:
       OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
       OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"
+    # Query sign-in (query_auth in phlo.yaml): Dagster's own Trino identity.
+    PHLO_QUERY_AUTH:
+      TRINO_USER: ${DAGSTER_TRINO_USER:-phlo-dagster}
+      TRINO_PASSWORD: ${DAGSTER_TRINO_PASSWORD:?Run phlo services init to generate DAGSTER_TRINO_PASSWORD}
+
+# With query sign-in on, Trino accepts Dagster (pipelines, dbt) as this identity.
+query_identity:
+  user: ${DAGSTER_TRINO_USER:-phlo-dagster}
+  access: write
+  password: DAGSTER_TRINO_PASSWORD
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
 # trust the stack CA and reach MinIO, Nessie, Trino and PostgreSQL over TLS.

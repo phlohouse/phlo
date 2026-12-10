@@ -28,6 +28,7 @@ from phlo.capabilities import (
     CapabilitySupport,
     RefQueryCatalogManager,
     RuntimeContext,
+    SessionQueryEngine,
     resolve_capability,
     resolve_runtime_ref,
     routing_from_context,
@@ -110,6 +111,8 @@ class DbtRuntimeConfig:
             "type": self.engine_type,
             "method": self.method,
             "user": self.user,
+            # dbt-trino's ldap method is HTTP basic sign-in, sent only over https.
+            **({"password": self.password} if self.method == "ldap" and self.password else {}),
             "host": self.host,
             "port": self.port,
             "catalog": self.catalog,
@@ -223,22 +226,57 @@ def resolve_dbt_runtime_config(
     cert = ""
     if tls_enabled() and engine_type == "trino" and http_scheme == "http":
         http_scheme, cert = "https", ca_file() or ""
+    user, password, method = (
+        settings.dbt_query_user,
+        settings.dbt_query_password,
+        settings.dbt_query_auth_method,
+    )
+    signed_in = _engine_sign_in(runtime, settings, engine_type)
+    if signed_in is not None:
+        user, password = signed_in
+        method = "ldap"
     return DbtRuntimeConfig(
         profile_name=resolve_dbt_profile_name(project_dir or settings.dbt_project_path),
         target_name=target_name,
         engine_type=engine_type,
-        password=settings.dbt_query_password,
-        user=settings.dbt_query_user,
+        password=password,
+        user=user,
         host=host,
         port=port,
         catalog=catalog,
         schema=schema,
         threads=settings.dbt_query_threads,
         http_scheme=http_scheme,
-        method=settings.dbt_query_auth_method,
+        method=method,
         cert=cert,
         engine_output=engine_output,
     )
+
+
+def _engine_sign_in(
+    runtime: RuntimeContext | None, settings: Any, engine_type: str
+) -> tuple[str, str] | None:
+    """The identity and password the selected engine signs in with, when it has one.
+
+    An engine that checks passwords (query sign-in) hands them out through its
+    session; explicit ``DBT_QUERY_USER`` or ``DBT_QUERY_PASSWORD`` settings win.
+    """
+    explicit = getattr(settings, "model_fields_set", None) or set()
+    if explicit & {"dbt_query_user", "dbt_query_password", "dbt_query_auth_method"}:
+        return None
+    try:
+        resolution = resolve_capability("query_engine", runtime=runtime)
+    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+        return None
+    if resolution is None or str(getattr(resolution, "name", "")).lower() != engine_type.lower():
+        return None
+    provider = resolution.provider
+    if not isinstance(provider, SessionQueryEngine):
+        return None
+    session = provider.engine_session()
+    if session.user and session.password:
+        return session.user, session.password
+    return None
 
 
 def _engine_supplied_output(

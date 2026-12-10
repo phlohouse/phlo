@@ -7,6 +7,8 @@ and that Trino headers carry user, role, catalog/schema, and correlation id.
 
 from __future__ import annotations
 
+import base64
+
 from types import SimpleNamespace
 
 from phlo.capabilities.interfaces import AuthPrincipal
@@ -83,3 +85,19 @@ def test_build_trino_headers_include_role_and_correlation(monkeypatch):
     assert headers["X-Trino-Extra-Credential"] == "phlo.correlation_id=corr-789"
     assert headers["X-Trino-Catalog"] == "iceberg"
     assert headers["X-Trino-Schema"] == "gold"
+
+
+def test_build_trino_headers_sign_in_when_the_api_has_a_password(monkeypatch):
+    monkeypatch.setenv("TRINO_USER", "phlo-api")
+    monkeypatch.setenv("TRINO_PASSWORD", "secret-password-123")
+
+    headers = _build_trino_headers()
+
+    token = base64.b64encode(b"phlo-api:secret-password-123").decode("ascii")
+    assert headers["Authorization"] == f"Basic {token}"
+
+
+def test_build_trino_headers_send_no_password_without_sign_in(monkeypatch):
+    monkeypatch.delenv("TRINO_PASSWORD", raising=False)
+
+    assert "Authorization" not in _build_trino_headers()

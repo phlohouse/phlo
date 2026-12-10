@@ -161,6 +161,8 @@ def test_default_project_plan_is_the_bundled_files(tmp_path: Path) -> None:
     plan = _trino_plan(tmp_path, None)
     assert set(plan.files) == {
         "trino/entrypoint.sh",
+        "trino/phlo-sql.sh",
+        "trino/QueryIdentities.java",
         "trino/jvm.config",
         "trino/config.properties",
         "trino/node.properties",

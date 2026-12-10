@@ -21,6 +21,7 @@ from typing import Any
 import sqlglot
 from sqlglot.errors import SqlglotError
 
+from phlo.config.query_auth import project_query_auth_enabled
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -114,13 +115,61 @@ def render_table_rules(access: AccessPolicies, *, everyone: bool = False) -> lis
     return rules
 
 
-def render_access_control(access: AccessPolicies) -> dict[str, str]:
-    """The file-based access control files for the main Trino."""
-    document = {
-        "tables": [*render_table_rules(access), {"privileges": _PRIVILEGES}],
+# Groups Trino's file group provider reads from the identities the stack's services
+# declare (query_auth); QueryIdentities.java writes them when Trino starts.
+READ_GROUP = "phlo_read"
+WRITE_GROUP = "phlo_write"
+# Trino's own identity for people and the phlo CLI (service.yaml query_identity).
+ADMIN_USER = "admin"
+
+
+def signed_in_rules(table_rules: list[dict[str, Any]]) -> dict[str, Any]:
+    """Rules for a Trino that accepts only the stack's identities.
+
+    Write identities may do everything; read identities may only read; any other
+    name, even one that signed in, may do nothing. A client may act only as the
+    identity it signed in with.
+    """
+    return {
+        "catalogs": [
+            # owner: also create and drop catalogs (WAP and candidate catalogs).
+            {"group": WRITE_GROUP, "allow": "owner"},
+            {"group": READ_GROUP, "allow": "read-only"},
+            {"allow": "none"},
+        ],
+        "schemas": [{"group": WRITE_GROUP, "owner": True}, {"owner": False}],
+        "tables": [
+            *table_rules,
+            {"group": WRITE_GROUP, "privileges": _PRIVILEGES},
+            {"group": READ_GROUP, "privileges": ["SELECT"]},
+        ],
+        "procedures": [{"group": WRITE_GROUP, "privileges": ["EXECUTE"]}],
+        "queries": [
+            {"group": WRITE_GROUP, "allow": ["execute", "kill", "view"]},
+            {"group": READ_GROUP, "allow": ["execute"]},
+        ],
+        # Trino matches these rules by user or role only, not group.
+        "system_information": [{"user": ADMIN_USER, "allow": ["read", "write"]}],
+        "impersonation": [{"original_user": "(.*)", "new_user": "$1", "allow": True}],
     }
+
+
+def render_access_control(
+    access: AccessPolicies | None, *, signed_in: bool = False
+) -> dict[str, str]:
+    """The file-based access control files for the main Trino.
+
+    ``signed_in`` (query_auth) limits every identity to its declared access as well.
+    """
+    table_rules = render_table_rules(access) if access is not None else []
+    if signed_in:
+        document = signed_in_rules(table_rules)
+        source = "phlo.yaml query_auth and access_policies"
+    else:
+        document = {"tables": [*table_rules, {"privileges": _PRIVILEGES}]}
+        source = "phlo.yaml access_policies"
     properties = (
-        "# Generated from phlo.yaml access_policies.\n"
+        f"# Generated from {source}.\n"
         "access-control.name=file\n"
         "security.config-file=/etc/trino/access-control.json\n"
     )
@@ -131,15 +180,16 @@ def render_access_control(access: AccessPolicies) -> dict[str, str]:
 
 
 def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str | None]:
-    """Main Trino files from ``access_policies``; ``None`` removes a stale one.
+    """Main Trino files from ``access_policies`` and ``query_auth``; ``None`` removes a stale one.
 
-    Without the block only the stale files are removed, so a plain project keeps
+    Without either block only the stale files are removed, so a plain project keeps
     the bundled files exactly.
     """
     access = parse_trino_policies(project_config)
-    if access is None:
+    signed_in = project_query_auth_enabled(project_config)
+    if access is None and not signed_in:
         return {ACCESS_CONTROL_PROPERTIES: None, ACCESS_CONTROL_JSON: None}
-    return dict(render_access_control(access))
+    return dict(render_access_control(access, signed_in=signed_in))
 
 
 def preview_table_rules(project_config: Mapping[str, Any]) -> list[dict[str, Any]]:

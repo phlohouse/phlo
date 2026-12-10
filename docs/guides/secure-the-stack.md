@@ -124,6 +124,49 @@ a CA you imported stays trusted; recreate the stack's containers afterwards
 internal TLS off as `info` and any certificate expiring within 30 days as `warn`
 (`tls.internal`).
 
+## Sign-in for the query engine
+
+By default any program that reaches Trino can name any user and run any query.
+To make Trino accept only the stack's own identities, each with its own
+password, turn on query sign-in:
+
+```bash
+phlo services init --query-auth   # records query_auth and tls in phlo.yaml
+phlo services restart
+```
+
+```yaml
+# phlo.yaml
+tls:
+  enabled: true
+query_auth:
+  enabled: true
+```
+
+Trino accepts passwords only over HTTPS, so query sign-in needs internal TLS;
+`--query-auth` records both, and `phlo services init` refuses `query_auth`
+without `tls`. Each service that queries Trino declares an identity and its
+access, and `phlo services init` generates its password:
+
+| Identity | Access | Password |
+| --- | --- | --- |
+| `admin` | write | `TRINO_ADMIN_PASSWORD`, for people and the `phlo` CLI on the host |
+| `phlo-dagster` | write | `DAGSTER_TRINO_PASSWORD`, for pipelines and dbt |
+| `phlo-api` | write | `PHLO_API_TRINO_PASSWORD`, for the Query page and transform candidates |
+| `superset` | read | `SUPERSET_TRINO_PASSWORD`, for charts and SQL Lab |
+
+Write identities may create, change and drop schemas, tables and catalogs. Read
+identities may only select. Any other user, and a request without a password,
+is refused, and an identity may not act as another one. `access_policies` rules
+still apply on top. `phlo trino` signs in as `admin`, and a program on the host
+signs in with `TRINO_USER` and `TRINO_PASSWORD`, or as `admin` when only
+`TRINO_ADMIN_PASSWORD` is set. `phlo secrets rotate` changes any of the four
+passwords.
+
+The passwords are hashed inside the Trino container at start-up; the plain
+values reach it only as a root-owned file. Sign-in for people through your
+identity provider is not part of this yet: people use the `admin` identity.
+
 ## 1. Keep secrets in local configuration
 
 `phlo services init` generates every credential and keeps it in the project's secrets, the highest-precedence project environment layer: `.phlo/secrets/.env`, mode `0600` and ignored by Git. To encrypt them at rest with SOPS and age, so they can be committed, run `phlo secrets encrypt`; the age key stays in your user configuration. Change a value with `phlo secrets set`, which prompts without echoing:
@@ -227,7 +270,8 @@ Behind the gateway by default: Observatory (`3001`), the API (`4000`), Dagster
 Loki and Alloy when you add them. Services with their own login (Superset,
 OpenMetadata, Hasura, PostgREST, ClickStack) and the data ports that programs
 use (PostgreSQL, the S3 API, Trino, Nessie) are not behind the gateway; they
-keep their own generated credentials and stay on loopback.
+keep their own generated credentials and stay on loopback. Trino has none
+unless you turn on [query sign-in](#sign-in-for-the-query-engine).
 
 In development, the stack includes Dex, a small identity provider with one
 generated account, and the API trusts its tokens; see

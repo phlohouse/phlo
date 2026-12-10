@@ -5798,7 +5798,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Partition date (YYYY-MM-DD)",
+          "help": "Partition date (YYYY-MM-DD), or several separated by commas, built in that order",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5811,6 +5811,38 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Build every daily partition from START to END, in order (START..END, both included)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_range",
+          "nargs": 1,
+          "options": [
+            "--partition-range"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With several partitions, carry on after a failed partition",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_going",
+          "nargs": 1,
+          "options": [
+            "--keep-going"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,
@@ -10931,6 +10963,22 @@
           "nargs": 1,
           "options": [
             "--tls"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. Off by default.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "query_auth",
+          "nargs": 1,
+          "options": [
+            "--query-auth"
           ],
           "required": false,
           "secondary_options": [],

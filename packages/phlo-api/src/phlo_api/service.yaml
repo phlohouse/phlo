@@ -206,6 +206,10 @@ compose:
         start_period: 10s
 
 env_vars:
+    PHLO_API_TRINO_PASSWORD:
+        description: Password of the API's Trino identity (used once query_auth is on in phlo.yaml)
+        secret: true
+        rotate: restart
     PHLO_API_EXTRAS:
         default: "dagster,dlt,iceberg,nessie,trino"
         description: Comma-separated API provider extras to install when building; the default gives Observatory the core stack's providers (Dagster, dlt, Iceberg, Nessie, Trino). Set it to an empty value for a minimal image
@@ -484,6 +488,18 @@ secret_env:
         PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
         PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}
         PHLO_V1_PREVIEW_PASSWORD_KEY: ${PHLO_V1_PREVIEW_PASSWORD_KEY:-}
+    conditional_variables:
+        # Query sign-in (query_auth in phlo.yaml): the API's own Trino identity.
+        PHLO_QUERY_AUTH:
+            TRINO_USER: ${PHLO_API_TRINO_USER:-phlo-api}
+            TRINO_PASSWORD: ${PHLO_API_TRINO_PASSWORD:?Run phlo services init to generate PHLO_API_TRINO_PASSWORD}
+
+# With query sign-in on, Trino accepts the API (Query page, transform editor
+# candidates) as this identity. Candidates create catalogs, so it needs write.
+query_identity:
+    user: ${PHLO_API_TRINO_USER:-phlo-api}
+    access: write
+    password: PHLO_API_TRINO_PASSWORD
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
 # the API trusts the stack CA and reaches Trino, Nessie and PostgreSQL over TLS.
