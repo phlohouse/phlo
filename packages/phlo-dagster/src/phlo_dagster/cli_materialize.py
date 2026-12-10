@@ -32,6 +32,8 @@ Example:
 
         phlo materialize dlt_orders
         phlo materialize dlt_orders --partition 2025-01-15
+        phlo materialize dlt_orders --partition 2025-01-15,2025-01-16
+        phlo materialize dlt_orders --partition-range 2025-01-15..2025-01-21 --keep-going
         phlo materialize --select "tag:bronze"
         phlo materialize dlt_orders --dry-run
         phlo materialize dlt_orders --no-contract-refresh
@@ -41,14 +43,17 @@ Example:
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import subprocess
 import sys
 import time
 import uuid
 from collections import deque
+from collections.abc import Sequence
+from datetime import date, timedelta
 from time import sleep as _sleep
-from typing import Optional
+from typing import Any, Optional
 
 import click
 from phlo.application.discovery import discover_capabilities
@@ -70,6 +75,7 @@ from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import wait_for_dagster_http
 from phlo_dagster.settings import get_process_settings
+from phlo_dagster.tagged_materialize import PARTITION_RESULT_PREFIX
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
 from phlo_dagster.wap_launch import WapLaunchError, prepare_wap_launch, submit_wap_launch
 
@@ -95,6 +101,70 @@ def unknown_selection_hint(lines: list[str], selection: str) -> list[str] | None
     if names:
         details.append(f"Did you mean: {', '.join(names[:5])}")
     return details
+
+
+def parse_partitions(partition: str | None, partition_range: str | None) -> list[str]:
+    """The partitions to build, in order, from ``--partition`` or ``--partition-range``.
+
+    ``--partition`` takes one key or a comma-separated list; ``--partition-range``
+    takes ``START..END`` (daily, both ends included).
+    """
+    if partition is not None and partition_range is not None:
+        raise click.UsageError("Pass --partition or --partition-range, not both.")
+    if partition_range is not None:
+        start_text, sep, end_text = partition_range.partition("..")
+        try:
+            if not sep:
+                raise ValueError
+            start = date.fromisoformat(start_text.strip())
+            end = date.fromisoformat(end_text.strip())
+        except ValueError:
+            raise click.UsageError(
+                f"--partition-range {partition_range!r}: expected START..END, "
+                "for example 2026-08-04..2026-08-09."
+            ) from None
+        if end < start:
+            raise click.UsageError(f"--partition-range {partition_range!r}: END is before START.")
+        return [(start + timedelta(days=day)).isoformat() for day in range((end - start).days + 1)]
+    if partition is None:
+        return []
+    keys = [key.strip() for key in partition.split(",")]
+    if any(not key for key in keys):
+        raise click.UsageError(f"--partition {partition!r}: empty partition in the list.")
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    if repeated:
+        raise click.UsageError(f"--partition lists {', '.join(repeated)} more than once.")
+    return keys
+
+
+def partition_outcomes(lines: Sequence[str], partitions: Sequence[str]) -> list[dict[str, str]]:
+    """Each partition's outcome from the command's output, ``not_run`` when it never ran."""
+    reported: dict[str, dict[str, str]] = {}
+    for line in lines:
+        _, marker, payload = line.partition(PARTITION_RESULT_PREFIX)
+        if not marker:
+            continue
+        try:
+            outcome = json.loads(payload)
+        except ValueError:
+            continue
+        if isinstance(outcome, dict) and outcome.get("partition") in partitions:
+            reported[outcome["partition"]] = {
+                str(key): str(value) for key, value in outcome.items()
+            }
+    return [reported.get(key, {"partition": key, "status": "not_run"}) for key in partitions]
+
+
+def partition_summary_lines(outcomes: Sequence[dict[str, str]]) -> list[str]:
+    """One line per partition, for people."""
+    words = {"success": "ok", "failure": "failed", "not_run": "not run"}
+    lines = []
+    for outcome in outcomes:
+        line = f"  {outcome['partition']}  {words.get(outcome['status'], outcome['status'])}"
+        if outcome.get("run_id"):
+            line += f"  (phlo logs --run {outcome['run_id'][:8]})"
+        lines.append(line)
+    return lines
 
 
 def _materialization_failure(
@@ -169,7 +239,20 @@ def wait_for_dagster_runtime(
     cls=PhloCommand, help="Materialize Dagster assets via the configured container backend."
 )
 @click.argument("asset_name", required=False)
-@click.option("-p", "--partition", help="Partition date (YYYY-MM-DD)")
+@click.option(
+    "-p",
+    "--partition",
+    help="Partition date (YYYY-MM-DD), or several separated by commas, built in that order",
+)
+@click.option(
+    "--partition-range",
+    help="Build every daily partition from START to END, in order (START..END, both included)",
+)
+@click.option(
+    "--keep-going",
+    is_flag=True,
+    help="With several partitions, carry on after a failed partition",
+)
 @click.option(
     "--no-default-partition",
     is_flag=True,
@@ -193,6 +276,8 @@ def materialize(
     dry_run: bool,
     output_json: bool = False,
     environment: str | None = None,
+    partition_range: str | None = None,
+    keep_going: bool = False,
 ) -> None:
     """Materialize Dagster assets via the configured container backend.
 
@@ -208,7 +293,11 @@ def materialize(
     """
     if not asset_name and not select:
         raise click.UsageError("Provide ASSET_NAME or --select.")
-    partition_is_default = partition is None and not no_default_partition
+    partitions = parse_partitions(partition, partition_range)
+    if keep_going and len(partitions) < 2:
+        raise click.UsageError("--keep-going needs several partitions.")
+    partition = partitions[0] if len(partitions) == 1 else None
+    partition_is_default = not partitions and not no_default_partition
     if partition_is_default:
         from phlo_dagster.partitions import daily_partition
 
@@ -219,6 +308,11 @@ def materialize(
         if not asset_name or select:
             raise click.UsageError(
                 "WAP is enabled in phlo.yaml and requires one ASSET_NAME; --select is not supported."
+            )
+        if len(partitions) > 1:
+            raise click.UsageError(
+                "WAP is enabled in phlo.yaml: materialize one partition per call, "
+                "or use phlo backfill for several."
             )
         _materialize_wap(wap_config, asset_name, partition, dry_run, output_json, environment)
         return
@@ -232,7 +326,51 @@ def materialize(
         dry_run,
         output_json,
         partition_is_default=partition_is_default,
+        partitions=partitions if len(partitions) > 1 else (),
+        keep_going=keep_going,
     )
+
+
+def _report_partitions(
+    outcomes: list[dict[str, str]],
+    trees: list[RunTree],
+    output: list[str],
+    selection: str,
+    returncode: int,
+    output_json: bool,
+) -> None:
+    """Report a several-partition materialization, one outcome per partition."""
+    failed = [item["partition"] for item in outcomes if item["status"] != "success"]
+    succeeded = returncode == 0 and not failed
+    if output_json:
+        by_run = {tree.run_id: tree for tree in trees}
+        reported: list[dict[str, Any]] = []
+        for item in outcomes:
+            tree = by_run.get(item.get("run_id", ""))
+            cause = tree.cause() if tree is not None and tree.failed else None
+            # The run's own record says why it failed; the process only says that it did.
+            reported.append({**item, "cause": cause.to_dict()} if cause else dict(item))
+        click.echo(
+            json_envelope(
+                data={"selection": selection, "partitions": reported, "returncode": returncode},
+                status="success" if succeeded else "error",
+                reason_code=(
+                    "materialization_completed" if succeeded else "materialization_failed"
+                ),
+                errors=() if succeeded else [f"Not materialized: {', '.join(failed)}"],
+            )
+        )
+        if not succeeded:
+            raise click.exceptions.Exit(1)
+        return
+    # Each run already printed its live lines; one line per partition sums them up.
+    click.echo("\nPartitions:")
+    for line in partition_summary_lines(outcomes):
+        click.echo(line)
+    if succeeded:
+        click.echo(f"\nSuccessfully materialized {selection} for {len(outcomes)} partitions")
+        return
+    raise _materialization_failure(trees, output, selection, returncode or 1, output_json)
 
 
 def _dagster_asset_path(asset_name: str) -> str:
@@ -353,6 +491,8 @@ def _materialize_container(
     output_json: bool,
     *,
     partition_is_default: bool = False,
+    partitions: Sequence[str] = (),
+    keep_going: bool = False,
 ) -> None:
     effective_selection = select or asset_name or ""
 
@@ -386,6 +526,8 @@ def _materialize_container(
             refresh_contracts=not no_contract_refresh,
             partition_is_default=partition_is_default,
             session=session,
+            partitions=partitions,
+            keep_going=keep_going,
         )
 
         if dry_run:
@@ -395,6 +537,7 @@ def _materialize_container(
                         data={
                             "selection": effective_selection,
                             "partition": partition,
+                            **({"partitions": list(partitions)} if partitions else {}),
                             "argv": cmd,
                         },
                         status="planned",
@@ -428,11 +571,15 @@ def _materialize_container(
             text=True,
         )
         recent_output: deque[str] = deque(maxlen=20)
+        partition_lines: list[str] = []
         live = LiveRunView(session, quiet=output_json)
         live.start()
         if process.stdout:
             for line in process.stdout:
                 message = line.rstrip()
+                if message.startswith(PARTITION_RESULT_PREFIX):
+                    partition_lines.append(message)
+                    continue
                 if message:
                     recent_output.append(message)
                     logger.debug(
@@ -442,6 +589,16 @@ def _materialize_container(
                     )
         returncode = process.wait()
         trees = live.finish()
+        if partitions:
+            _report_partitions(
+                partition_outcomes(partition_lines, partitions),
+                trees,
+                list(recent_output),
+                effective_selection,
+                returncode,
+                output_json,
+            )
+            return
         if returncode == 0:
             if output_json:
                 click.echo(
@@ -500,6 +657,9 @@ def _materialize_container(
             exc_info=True,
         )
         raise service_unavailable_error(container_name) from None
+    except click.exceptions.Exit:
+        # A finished command's exit code (click's Exit is a RuntimeError).
+        raise
     except RuntimeError as exc:
         logger.error(
             "dagster_materialize_service_unavailable",

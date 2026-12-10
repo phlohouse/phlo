@@ -210,3 +210,100 @@ def test_entry_point_applies_the_default_partition_only_to_partitioned_assets(
 
     assert tagged_materialize.main(["--default-partition", "2026-02-03", "--"]) == 0
     assert seen == {"partition": expected}
+
+
+def _ordered_defs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str) -> Path:
+    built = tmp_path / "built.txt"
+    (tmp_path / "phlo_ordered_defs.py").write_text(
+        "import dagster as dg\n"
+        "from pathlib import Path\n"
+        "daily = dg.DailyPartitionsDefinition(start_date='2026-01-01')\n"
+        "@dg.asset(partitions_def=daily)\n"
+        "def daily_orders(context) -> None:\n"
+        f"    with Path({str(built)!r}).open('a') as out:\n"
+        "        out.write(context.partition_key + '\\n')\n"
+        f"    if context.partition_key == {failing!r}:\n"
+        "        raise ValueError('bad rows')\n"
+        "defs = dg.Definitions(assets=[daily_orders])\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    monkeypatch.setattr(tagged_materialize.sys, "argv", list(tagged_materialize.sys.argv))
+    import dagster._cli.asset as asset_cli
+
+    # The entry point replaces these for the life of its process; undo that after the test.
+    for name in ("execute_job", "execute_materialize_command"):
+        monkeypatch.setattr(asset_cli, name, getattr(asset_cli, name))
+    return built
+
+
+def _outcomes(output: str) -> list[dict]:
+    import json
+
+    prefix = tagged_materialize.PARTITION_RESULT_PREFIX
+    return [
+        json.loads(line[len(prefix) :]) for line in output.splitlines() if line.startswith(prefix)
+    ]
+
+
+_DAGSTER_CLI_SUPERSEDED = "ignore::dagster_shared.utils.warnings.SupersessionWarning"
+
+
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+@pytest.mark.parametrize(
+    ("keep_going", "built_keys", "statuses"),
+    [
+        (False, ["2026-02-03", "2026-02-01"], ["success", "failure"]),
+        (True, ["2026-02-03", "2026-02-01", "2026-02-02"], ["success", "failure", "success"]),
+    ],
+)
+def test_entry_point_builds_several_partitions_in_order_in_one_process(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_going: bool,
+    built_keys: list[str],
+    statuses: list[str],
+) -> None:
+    """Verify the order given is kept and a failure stops the rest unless told otherwise."""
+    built = _ordered_defs(tmp_path, monkeypatch, failing="2026-02-01")
+    argv = ["--partitions", "2026-02-03,2026-02-01,2026-02-02"]
+    if keep_going:
+        argv.append("--keep-going")
+    argv += ["--", "-m", "phlo_ordered_defs", "-d", str(tmp_path), "--select", "daily_orders"]
+
+    with pytest.raises(SystemExit) as exit_info:
+        tagged_materialize.main(argv)
+
+    assert exit_info.value.code not in (0, None)
+    assert built.read_text().split() == built_keys
+    outcomes = _outcomes(capsys.readouterr().out)
+    assert [item["status"] for item in outcomes] == statuses
+    assert [item["partition"] for item in outcomes] == built_keys
+    assert all(item["run_id"] for item in outcomes)
+    assert "Materialization failed" in outcomes[1]["error"]
+
+
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+def test_entry_point_succeeds_when_every_partition_builds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    built = _ordered_defs(tmp_path, monkeypatch, failing="never")
+    argv = [
+        "--partitions",
+        "2026-02-02,2026-02-03",
+        "--",
+        "-m",
+        "phlo_ordered_defs",
+        "-d",
+        str(tmp_path),
+    ]
+    argv += ["--select", "daily_orders"]
+
+    with pytest.raises(SystemExit) as exit_info:
+        tagged_materialize.main(argv)
+
+    assert exit_info.value.code in (0, None)
+    assert built.read_text().split() == ["2026-02-02", "2026-02-03"]
+    assert [item["status"] for item in _outcomes(capsys.readouterr().out)] == ["success"] * 2

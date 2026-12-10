@@ -20,6 +20,8 @@ Partitioned assets use a daily `PartitionSpec` in the provider asset specificati
 
 `phlo materialize` defaults an omitted partition to the latest complete day of the default daily partitioning (today's partition only exists once the day ends). Pass another completed date with `--partition`, or pass `--no-default-partition` when you explicitly do not want the default.
 
+To build several partitions in one call, pass them in the order you want them built: `--partition 2026-08-04,2026-08-05` or `--partition-range 2026-08-04..2026-08-09` (daily, both ends included). Each partition is its own Dagster run, run one after another in a single process, so the definitions load once. The command stops at the first failed partition; `--keep-going` carries on and still exits non-zero if any partition failed. The output and `--json` report each partition as `success`, `failure` or `not_run`, with its run ID. With WAP enabled, materialize one partition per call or use `phlo backfill`.
+
 ## How a run happens
 
 `phlo materialize` launches a Dagster asset run in the configured container backend. The Dagster UI can launch the same asset from the asset graph, and a provider decorator's `cron` value becomes a Dagster schedule through the definitions builder.

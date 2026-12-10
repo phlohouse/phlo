@@ -5394,7 +5394,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Partition date (YYYY-MM-DD)",
+          "help": "Partition date (YYYY-MM-DD), or several separated by commas, built in that order",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5407,6 +5407,38 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Build every daily partition from START to END, in order (START..END, both included)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_range",
+          "nargs": 1,
+          "options": [
+            "--partition-range"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With several partitions, carry on after a failed partition",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_going",
+          "nargs": 1,
+          "options": [
+            "--keep-going"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,
