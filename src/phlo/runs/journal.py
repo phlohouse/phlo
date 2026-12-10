@@ -1,8 +1,7 @@
 """Run journal: the events of every run, kept as files in the project.
 
-Layout::
-
-    .phlo/runs/journal/<YYYY-MM-DD>/<session>-<host>-<pid>.jsonl
+Files are laid out as
+``.phlo/runs/journal/<YYYY-MM-DD>/<session>-<host>-<pid>.jsonl``.
 
 One line is one event, in the same canonical form the observer receives.
 Each process appends to a file of its own, so concurrent steps never share a
