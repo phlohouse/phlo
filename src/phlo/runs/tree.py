@@ -216,7 +216,9 @@ def _summary(name: str, attrs: Mapping[str, Any], event: Mapping[str, Any]) -> s
     if name == LOG_EVENT:
         return str(attrs.get("message") or "")
     if name == STAGE_EVENT:
-        return str(attrs.get("detail") or "")
+        rows = attrs.get("rows")
+        counted = f"{_number(rows)} rows" if isinstance(rows, int) else ""
+        return "  ".join(part for part in (str(attrs.get("detail") or ""), counted) if part)
     if name == "iceberg.commit":
         parts = [str(attrs.get("table") or correlation.get("table") or "")]
         if attrs.get("branch"):

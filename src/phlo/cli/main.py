@@ -118,6 +118,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.services.logs:logs_cmd",
         "View logs from Phlo infrastructure services.",
     ),
+    "why": (
+        "phlo.cli.commands.why:why_cmd",
+        "Say why an asset or a run failed, from what its runs recorded.",
+    ),
     "upgrade": (
         "phlo.cli.commands.upgrade:upgrade_group",
         "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",

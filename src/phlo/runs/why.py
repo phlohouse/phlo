@@ -1,0 +1,213 @@
+"""Say why an asset or a run is in the state it is in.
+
+The answer keeps recorded facts and guesses apart. ``Cause`` is the error the
+run recorded. ``Probably`` is a ranked guess, drawn from what differs from
+earlier good runs, and is always labelled as one. Nothing is stated that the
+run journal does not hold.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from phlo.runs import journal
+from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
+from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
+
+MAX_GUESSES = 3
+
+
+@dataclass
+class Answer:
+    """Why a subject (an asset or a run) is as it is."""
+
+    subject: str
+    status: str
+    run_id: str
+    headline: str
+    cause: list[str] = field(default_factory=list)
+    probably: list[str] = field(default_factory=list)
+    not_cause: list[str] = field(default_factory=list)
+    effect: list[str] = field(default_factory=list)
+    next_steps: list[tuple[str, str]] = field(default_factory=list)
+    note: str = ""
+    since: str = ""
+    diff: RunDiff | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        return {
+            "subject": self.subject,
+            "status": self.status,
+            "run_id": self.run_id,
+            "headline": self.headline,
+            "failing_since": self.since or None,
+            "note": self.note or None,
+            "cause": self.cause,
+            "probably": self.probably,
+            "not": self.not_cause,
+            "effect": self.effect,
+            "next": [{"run": command, "for": purpose} for command, purpose in self.next_steps],
+            "diff": self.diff.to_dict() if self.diff else None,
+        }
+
+
+def find_subject(root: Path, reference: str) -> tuple[journal.RunSummary, str | None] | None:
+    """The run a reference means, and the asset when the reference names one.
+
+    An asset name means its most recent run. Anything else is read as a run:
+    an id, the start of one, ``last`` or ``last-failed``.
+    """
+    for summary in journal.list_runs(root):
+        if reference in summary.assets:
+            return summary, reference
+    summary = journal.resolve_run(root, reference)
+    return (summary, None) if summary is not None else None
+
+
+def _failing_since(root: Path, tree: RunTree, asset: str | None) -> tuple[str, int]:
+    """When the current streak of failed runs began, and how many runs it holds."""
+    since, count = tree.started_at, 1
+    for summary in journal.list_runs(root):
+        if summary.run_id == tree.run_id or summary.started_at >= tree.started_at:
+            continue
+        if asset is not None and asset not in summary.assets:
+            continue
+        if summary.status != "failed":
+            break
+        since, count = summary.started_at, count + 1
+    return since, count
+
+
+def _local(moment: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+    except ValueError:
+        return moment or "an unknown time"
+    return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def _commits(node: Node, found: list[Node]) -> list[Node]:
+    for child in node.children:
+        if child.kind == "commit" and not child.failed:
+            found.append(child)
+        _commits(child, found)
+    return found
+
+
+def _cause_lines(cause: Cause) -> list[str]:
+    kind = f"{cause.error_type}: " if cause.error_type else ""
+    lines = [f"{kind}{cause.message}"]
+    where = []
+    if cause.file:
+        location = f"{cause.file}:{cause.line}" if cause.line else cause.file
+        where.append(f"at {location}" + (f" in {cause.function}" if cause.function else ""))
+    if cause.stage:
+        where.append(f"during {cause.stage}")
+    if where:
+        lines.append(", ".join(where))
+    if cause.attempts > 1:
+        if cause.same_error_attempts == cause.attempts:
+            lines.append(f"the same error on all {cause.attempts} attempts")
+        else:
+            lines.append(
+                f"{cause.same_error_attempts} of {cause.attempts} attempts ended in this error"
+            )
+    return lines
+
+
+def _guesses(diff: RunDiff | None, cause: Cause) -> list[str]:
+    if diff is None:
+        return []
+    measured = [c for c in ranked(diff.changed) if c.measure not in {"outcome", "attempts"}]
+    guesses = [f"{c.title}: {c.measure} {c.now}, {c.was}" for c in measured[:MAX_GUESSES]]
+    guesses.extend(
+        f'warned for the first time: "{message}"' for message in diff.new_warnings[:MAX_GUESSES]
+    )
+    if not guesses:
+        guesses.append(
+            "nothing this run measured differs from the last good run, which points outside "
+            "the run: the source, a service, or the code"
+        )
+    if cause.attempts > 1 and cause.same_error_attempts == cause.attempts:
+        guesses.append("not a passing fault: retrying did not help")
+    return guesses
+
+
+def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
+    lines: list[str] = []
+    for step in tree.steps:
+        if asset is not None and step.key != asset:
+            continue
+        written = _commits(step.last.node, [])
+        if written:
+            lines.extend(f"committed before the failure: {node.summary}" for node in written)
+            continue
+        if not step.failed:
+            continue
+        lines.append(f"{step.key}: no table commit was recorded in this run")
+        for run in good:
+            before = [
+                node
+                for earlier in run.steps
+                if earlier.key == step.key
+                for node in _commits(earlier.last.node, [])
+            ]
+            if before:
+                table = before[-1].attributes.get("table") or "its table"
+                lines.append(f"{table} was last committed by run {run.run_id[:8]}")
+                break
+    return lines
+
+
+def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answer:
+    """Build the answer for one run, about one asset when one was named."""
+    tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    subject = asset or f"run {tree.run_id[:8]}"
+    short = tree.run_id[:8]
+    if tree.status != "failed":
+        state = "is running" if tree.status == "running" else "succeeded"
+        return Answer(
+            subject=subject,
+            status=tree.status,
+            run_id=tree.run_id,
+            headline=f"{subject} {state} in its most recent run ({short}).",
+            next_steps=[(f"phlo logs --run {short}", "the full run")],
+        )
+    good = earlier_good_runs(root, tree)
+    diff = compare(tree, good) if good else None
+    cause = tree.cause()
+    since, runs = _failing_since(root, tree, asset)
+    attempts = cause.attempts if cause else 1
+    answer = Answer(
+        subject=subject,
+        status="failed",
+        run_id=tree.run_id,
+        headline=(
+            f"{subject} has failed since {_local(since)} ({attempts} attempt"
+            f"{'s' if attempts != 1 else ''} in the last run, {runs} run"
+            f"{'s' if runs != 1 else ''})."
+        ),
+        since=since,
+        diff=diff,
+    )
+    if diff is None:
+        answer.note = "No earlier successful run is on record, so there is nothing to compare with."
+    else:
+        answer.note = "Cause is the error the run recorded. Probably is a guess from what changed."
+    if cause is not None:
+        answer.cause = _cause_lines(cause)
+        answer.probably = _guesses(diff, cause)
+    if diff is not None and diff.same:
+        answer.not_cause = [f"as in the last good run: {', '.join(diff.same)}"]
+    answer.effect = _effect(tree, good, asset)
+    answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
+    if diff is not None:
+        answer.next_steps.append((f"phlo logs --run {short} --diff", "against the last good run"))
+    target = asset or (tree.steps[0].key if tree.steps else None)
+    if target:
+        answer.next_steps.append((f"phlo materialize {target}", "try again"))
+    return answer

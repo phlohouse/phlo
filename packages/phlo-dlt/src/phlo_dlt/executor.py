@@ -56,6 +56,7 @@ Example:
 from __future__ import annotations
 
 import time
+from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
@@ -141,6 +142,14 @@ def validate_runtime_options(
         raise PhloConfigError(message=f"Unknown validation mode: {validation_mode}")
     if validation_batch_size <= 0 or validation_sample_size <= 0:
         raise PhloConfigError(message="Validation batch and sample sizes must be positive")
+
+
+def _note_extracted(stage: Any, parquet_paths: list[Path]) -> None:
+    """Record how much the extract stage produced, where that is known."""
+    with suppress(Exception):
+        counts = [item.get("record_count") for item in staged_object_inventory(parquet_paths)]
+        if counts and all(isinstance(value, int) for value in counts):
+            stage.set(rows=sum(counts), files=len(parquet_paths))
 
 
 @dataclass
@@ -726,7 +735,7 @@ class DltIngester(BaseIngester):
         try:
             pii_policy = self.table_config.pii
             pii_key = resolve_pii_key() if pii_policy else None
-            with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)):
+            with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)) as extract_stage:
                 dlt_source = self._create_source(partition_key, routing)
                 source_identity = normalize_source_identity(
                     dlt_source, parameters.get("source_identity")
@@ -768,6 +777,7 @@ class DltIngester(BaseIngester):
                     ) from staging_exc
                 parquet_paths = staged.parquet_paths
                 dlt_elapsed = staged.elapsed_seconds
+                _note_extracted(extract_stage, parquet_paths)
 
             if not parquet_paths:
                 return self._no_data_result(

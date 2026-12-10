@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
+from phlo.runs.diff import Change, RunDiff, ranked
 from phlo.runs.journal import RunSummary
 from phlo.runs.tree import Attempt, Node, RunTree, Step
+from phlo.runs.why import Answer
 
 Style = Callable[..., str]
 _LOG_LEVELS = {"debug": 10, "info": 20, "warn": 30, "warning": 30, "error": 40, "critical": 50}
@@ -255,3 +257,66 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
 def live_line(node: Node, *, depth: int, style: Style = plain) -> str:
     """One finished piece of work, for the live view of a running command."""
     return f"{'  ' * depth}{clock(node.at)}  {_line(node, style)}"
+
+
+def _when(moment: str) -> str:
+    return _started(moment) if moment else "-"
+
+
+def _section(name: str, entries: list[str], style: Style, **colour: object) -> list[str]:
+    lines = []
+    for index, entry in enumerate(entries):
+        head = style(f"{name:<9}", **colour) if index == 0 else " " * 9
+        lines.append(f"  {head} {entry}")
+    return lines
+
+
+def describe_change(change: Change) -> str:
+    """One changed number or outcome, as a phrase."""
+    if change.measure == "outcome":
+        return f"{change.title}: {change.now}, {change.was}"
+    return f"{change.title}: {change.measure} {change.now}, {change.was}"
+
+
+def render_diff(diff: RunDiff, *, style: Style = plain) -> list[str]:
+    """What differs between a run and the last good run of the same steps."""
+    took = duration(diff.baseline_duration_ms)
+    head = f"run {diff.run_id[:8]} against run {diff.baseline_id[:8]}"
+    head += f"  started {_when(diff.baseline_started_at)}"
+    if took:
+        head += f"  succeeded in {took}"
+    lines = [head]
+    if diff.history > 1:
+        lines.append(f"numbers are judged against the last {diff.history} good runs")
+    lines.append("")
+    if diff.same:
+        lines.extend(_section("same", [" · ".join(diff.same)], style, fg="green"))
+    changed = [describe_change(c) for c in ranked(diff.changed)]
+    lines.extend(_section("changed", changed, style, fg="yellow"))
+    said = [f'"{message}"' for message in diff.new_messages]
+    lines.extend(_section("new", [*diff.new, *said], style, fg="red"))
+    lines.extend(_section("missing", diff.missing, style, fg="red"))
+    if not (changed or diff.new or said or diff.missing):
+        lines.append("  Nothing this run recorded differs from the last good run.")
+    return lines
+
+
+def render_answer(answer: Answer, *, style: Style = plain) -> list[str]:
+    """The answer to ``phlo why``: facts and guesses, labelled apart."""
+    colour = {"failed": "red", "ok": "green"}.get(answer.status, "cyan")
+    lines = [style(answer.headline, fg=colour, bold=True)]
+    if answer.status != "failed":
+        lines.append("")
+    else:
+        lines.append("")
+        lines.extend(_section("Cause", answer.cause, style, bold=True))
+        lines.extend(_section("Probably", answer.probably, style, bold=True))
+        lines.extend(_section("Not", answer.not_cause, style, bold=True))
+        lines.extend(_section("Effect", answer.effect, style, bold=True))
+        if answer.note:
+            lines.extend(["", f"  {answer.note}"])
+        lines.append("")
+    width = max((len(command) for command, _ in answer.next_steps), default=0)
+    steps = [f"{command:<{width}}  {purpose}" for command, purpose in answer.next_steps]
+    lines.extend(_section("Next", steps, style, bold=True))
+    return lines

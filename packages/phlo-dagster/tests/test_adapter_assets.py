@@ -592,3 +592,28 @@ def test_check_only_selection_is_rejected_before_provider_execution():
         failure.description
         == "Select each check's asset too; attached checks execute with their asset"
     )
+
+
+def test_a_step_retried_inside_a_run_is_a_new_attempt():
+    """Regression: every in-run retry reported attempt 1, so its evidence clashed."""
+    observed = []
+
+    @dg.asset(retry_policy=dg.RetryPolicy(max_retries=2))
+    def flaky(context):
+        observed.append(adapter.DagsterRuntime(context).routing.attempt)
+        if len(observed) < 3:
+            raise RuntimeError("try again")
+
+    assert dg.materialize([flaky]).success
+    assert observed == [1, 2, 3]
+
+
+def test_an_explicit_attempt_tag_wins_over_the_retry_count():
+    observed = []
+
+    @dg.asset
+    def tagged(context):
+        observed.append(adapter.DagsterRuntime(context).routing.attempt)
+
+    assert dg.materialize([tagged], tags={"phlo/attempt": "4"}).success
+    assert observed == [4]

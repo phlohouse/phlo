@@ -55,6 +55,55 @@ Your own output is part of the run. Inside an asset, `phlo.log("fetched page", p
 
 The run journal lives in `.phlo/runs` and is kept for 14 days (`PHLO_RUN_JOURNAL_DAYS`). It needs no extra service. Set `PHLO_RUN_JOURNAL=false` in `.phlo/.env.local` to turn it off.
 
+### Ask why
+
+`phlo why` answers for an asset (its most recent run) or a run:
+
+```bash
+phlo why dlt_events
+phlo why last-failed
+```
+
+```text
+dlt_events has failed since 2026-12-10 02:00 (4 attempts in the last run, 1 run).
+
+  Cause     PanderaContractValidationError: Pandera contract validation failed: 171 of 1,200 rows failed
+            during validate
+            the same error on all 4 attempts
+  Probably  dlt_events > extract: rows 1,200, usually 96 to 104
+            warned for the first time: "vendor payload is Nx its usual size"
+            not a passing fault: retrying did not help
+  Effect    dlt_events: no table commit was recorded in this run
+            raw.events was last committed by run a1fbd5bd
+
+  Cause is the error the run recorded. Probably is a guess from what changed.
+
+  Next      phlo logs --run 0f67cf3f         the full run
+            phlo logs --run 0f67cf3f --diff  against the last good run
+            phlo materialize dlt_events      try again
+```
+
+**Cause** is what the run recorded. **Probably** is a guess and is labelled as one: the numbers furthest from what earlier good runs had, and warnings that had not been seen before. With no earlier good run there is nothing to compare, and `phlo why` says so and makes no guess.
+
+### Compare with the last good run
+
+```bash
+phlo logs --run last-failed --diff
+```
+
+```text
+run 0f67cf3f against run a1fbd5bd  started 2026-12-09 02:00:04  succeeded in 7.5s
+numbers are judged against the last 3 good runs
+
+  changed   dlt_events > validate: failed, was ok
+            dlt_events > extract: rows 1,200, usually 96 to 104
+            dlt_events: attempts 4, was 1
+  new       "vendor payload is Nx its usual size"
+  missing   dlt_events > write
+```
+
+The run is compared with the last successful run of the same steps. A number is listed as changed only when it is well outside the range of up to ten earlier good runs. `new` holds work and messages that no earlier good run had; `missing` holds work the last good run did and this one did not. Both commands take `--json`.
+
 Dagster at `http://localhost:10006` shows the same runs with its own step logs and asset checks.
 
 ## 3. Read the raw service output

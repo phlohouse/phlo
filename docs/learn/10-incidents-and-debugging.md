@@ -44,10 +44,17 @@ http://localhost:10006
 
 Open **Runs** and select the failed run. Read the failed step log and note the asset, partition, and error before changing anything.
 
-Read the run as a tree, ending with the cause of the failure:
+Ask why it failed. The answer gives the recorded error, labelled guesses from what changed since the last good run, and whether anything was written:
+
+```bash
+phlo why last-failed
+```
+
+Read the run as a tree, ending with the cause of the failure, and compare it with the last good run:
 
 ```bash
 phlo logs --run last-failed
+phlo logs --run last-failed --diff
 ```
 
 Read the raw output of a service when the run points at one:
