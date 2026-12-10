@@ -43,7 +43,8 @@ def test_the_switch_reads_phlo_yaml_and_the_environment() -> None:
     assert not project_query_auth_enabled({})
     assert not project_query_auth_enabled({"query_auth": {"enabled": False}})
     assert project_query_auth_enabled({"query_auth": {"enabled": True}})
-    assert project_query_auth_enabled({"query_auth": True})
+    # phlo.yaml takes only the block form, so a bare true is not the switch.
+    assert not project_query_auth_enabled({"query_auth": True})
     assert query_auth_enabled({"PHLO_QUERY_AUTH": "true"})
     assert not query_auth_enabled({})
 
