@@ -25,6 +25,7 @@
 /packages/phlo-ducklake/ @iamgp
 /packages/phlo-openbao/ @iamgp
 /packages/phlo-files/ @iamgp
+/packages/phlo-fivetran/ @iamgp
 /packages/phlo-minio/ @iamgp
 /packages/phlo-rustfs/ @iamgp
 /packages/phlo-nessie/ @iamgp

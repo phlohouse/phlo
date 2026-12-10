@@ -33,6 +33,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-sling` | Sling replication |
 | `phlo-traefik` | Reverse proxy |
 | `phlo-airbyte` | Airbyte integration |
+| `phlo-fivetran` | Fivetran integration |
 | `phlo-alloy` | Telemetry collector |
 | `phlo-clickhouse` | ClickHouse storage |
 | `phlo-clickstack` | ClickHouse observability stack |
@@ -171,6 +172,12 @@ Provides Traefik reverse-proxy service metadata. Install with `uv add phlo-traef
 Provides Airbyte control-plane integration and the `airbyte` CLI group. Install with `uv add phlo-airbyte`. Support tier: preview. Settings class: `AirbyteSettings`.
 
 **Enable:** Run `phlo services add --service airbyte`. **Settings:** Set `AIRBYTE_PORT`, default `10020`, through `AirbyteSettings`. **Runs through Dagster as:** Airbyte assets declared in workflows. The `phlo airbyte` group calls the control plane directly.
+
+## phlo-fivetran
+
+Runs or records syncs of connections set up in Fivetran and records the tables they land. Install with `uv add phlo-fivetran` (or `phlo[fivetran]`). Support tier: preview. Settings class: `FivetranSettings`.
+
+**Enable:** Install it, set `FIVETRAN_API_KEY` and `FIVETRAN_API_SECRET` with `phlo secrets set`, and declare connections with `@phlo.ingest.fivetran("<connection id>")` or the Sources page. **Settings:** `FIVETRAN_API_URL` (default `https://api.fivetran.com`), `FIVETRAN_POLL_INTERVAL_SECONDS` (default `15`). **Runs through Dagster as:** one asset per connection, `fivetran_<name>`, started by `cron=`, `phlo materialize`, or (with `schedule="fivetran"`) a sensor that records Fivetran's own syncs. The `phlo fivetran` group lists connections and their tables.
 
 ## phlo-alloy
 
@@ -312,6 +319,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-traefik` | Reverse-proxy service | [README](../../packages/phlo-traefik/README.md) |
 | `phlo-transform` | SQL transform capability | [README](../../packages/phlo-transform/README.md) |
 | `phlo-airbyte` | Airbyte CLI and integration | [README](../../packages/phlo-airbyte/README.md) |
+| `phlo-fivetran` | Fivetran syncs and CLI | [README](../../packages/phlo-fivetran/README.md) |
 | `phlo-alloy` | Telemetry service | [README](../../packages/phlo-alloy/README.md) |
 | `phlo-clickhouse` | ClickHouse CLI and service | [README](../../packages/phlo-clickhouse/README.md) |
 | `phlo-clickstack` | ClickStack CLI and service | [README](../../packages/phlo-clickstack/README.md) |

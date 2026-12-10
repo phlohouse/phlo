@@ -16,6 +16,7 @@ dev = [
     "phlo-ducklake>=0.1.0",
     "phlo-openbao>=0.1.0",
     "phlo-files>=0.1.0",
+    "phlo-fivetran>=0.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "sqlfluff>=4.2.0",
@@ -164,6 +165,7 @@ ducklake = [
     "phlo-openbao>=0.1.0",
 ]
 files = ["phlo-files>=0.1.0"]
+fivetran = ["phlo-fivetran>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
@@ -218,6 +220,7 @@ root_packages = [
     "phlo_ducklake",
     "phlo_openbao",
     "phlo_files",
+    "phlo_fivetran",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -334,6 +337,7 @@ modules = [
     "phlo_ducklake",
     "phlo_openbao",
     "phlo_files",
+    "phlo_fivetran",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -380,6 +384,7 @@ forbidden_modules = [
     "phlo_ducklake",
     "phlo_openbao",
     "phlo_files",
+    "phlo_fivetran",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -511,6 +516,7 @@ extra-paths = [
     "packages/phlo-ducklake/src",
     "packages/phlo-openbao/src",
     "packages/phlo-files/src",
+    "packages/phlo-fivetran/src",
     "packages/phlo-dlt/src",
     "packages/phlo-sling/src",
     "packages/phlo-grafana/src",
@@ -605,6 +611,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-files]
+workspace = true
+
+[tool.uv.sources.phlo-fivetran]
 workspace = true
 
 [tool.uv.sources.phlo-dlt]
