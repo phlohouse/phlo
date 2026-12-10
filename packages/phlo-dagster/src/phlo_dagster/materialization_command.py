@@ -32,11 +32,13 @@ def build_materialization_command(
     *,
     refresh_contracts: bool | None = None,
     partition_is_default: bool = False,
+    session: str | None = None,
 ) -> list[str]:
     """Build an exec command for a selected container without discovering services.
 
     ``partition_is_default`` marks a partition the CLI chose itself; it is
-    passed on as a default that only partitioned selections use.
+    passed on as a default that only partitioned selections use. ``session``
+    names this command in the run journal so the caller can follow its events.
     """
     host_platform = platform.system()
     exec_env = {
@@ -52,6 +54,11 @@ def build_materialization_command(
             exec_env[pretty_var] = project_env[pretty_var]
     # Record the ref the run writes and its code location, so phlo-api shows
     # the run in its environment like runs launched from Observatory.
+    # The run journal is what `phlo logs --run` and the live view read; the
+    # project can turn it off with PHLO_RUN_JOURNAL=false.
+    exec_env["PHLO_RUN_JOURNAL"] = project_env.get("PHLO_RUN_JOURNAL") or "true"
+    if session:
+        exec_env["PHLO_RUN_SESSION"] = session
     target = _default_run_target()
     default_partition = partition if partition and partition_is_default else None
     # The tagged entry point also records which process runs the run, so a run

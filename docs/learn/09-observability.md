@@ -14,7 +14,7 @@ Use the signals in that order when a user reports a problem. First identify the 
 
 ## How Phlo approaches it
 
-Dagster is the first place to inspect an asset run. The Runs view shows status, partition, steps, and logs. The asset page shows materialisations and checks. `phlo status` reads asset and service state, while `phlo logs` reads infrastructure service logs.
+Dagster is the first place to inspect an asset run. The Runs view shows status, partition, steps, and logs. The asset page shows materialisations and checks. `phlo status` reads asset and service state, `phlo logs --run last` shows a run as a tree of steps, stages and the work under each, and `phlo logs --all` reads infrastructure service logs.
 
 Observatory provides a user-facing view of platform and run information. The `phlo-observatory` package supplies the UI and routes. The default `phlo-observe-plugin` package translates events for its Observatory service. Run evidence can use local `.phlo/run-evidence.sqlite` storage or PostgreSQL when `PHLO_RUN_EVIDENCE_DB_URL` is set.
 

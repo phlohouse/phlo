@@ -162,6 +162,14 @@ class _MergeKeyPredicate(In):
         return bound
 
 
+def _snapshot_stamp() -> dict[str, Any]:
+    """Write arguments naming the run and step doing this write, if any."""
+    stamp = phlo_observe.work_stamp()
+    if not stamp:
+        return {}
+    return {"snapshot_properties": {f"phlo.{key}": value for key, value in stamp.items()}}
+
+
 def _write_arrow_table(
     table: Table,
     arrow_table: pa.Table,
@@ -183,12 +191,15 @@ def _write_arrow_table(
         # Alignment fixes key types before conversion; additive schema retries
         # cannot change an existing key field's type.
         keys = aligned.column(unique_key).unique().to_pylist()
+    # The snapshot says which run and step wrote it, so the table's own
+    # history answers "what produced this" without a lookup elsewhere.
+    stamp = _snapshot_stamp()
     for attempt in range(3):
         rows_deleted = 0
         try:
             with transaction as writer:
                 if operation == "overwrite":
-                    writer.overwrite(aligned)
+                    writer.overwrite(aligned, **stamp)
                 else:
                     if operation == "merge" and keys:
                         assert unique_key is not None
@@ -201,10 +212,11 @@ def _write_arrow_table(
                                 category=UserWarning,
                             )
                             writer.delete(
-                                _MergeKeyPredicate(term=Reference(unique_key), values=set(keys))
+                                _MergeKeyPredicate(term=Reference(unique_key), values=set(keys)),
+                                **stamp,
                             )
                         rows_deleted = len(keys)
-                    writer.append(aligned)
+                    writer.append(aligned, **stamp)
             return rows_deleted
         except CommitFailedException as exc:
             # Ordinary data conflicts remain explicit failures as in #1064. Only

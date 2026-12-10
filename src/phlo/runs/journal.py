@@ -1,0 +1,367 @@
+"""Run journal: the events of every run, kept as files in the project.
+
+Layout::
+
+    .phlo/runs/journal/<YYYY-MM-DD>/<session>-<host>-<pid>.jsonl
+
+One line is one event, in the same canonical form the observer receives.
+Each process appends to a file of its own, so concurrent steps never share a
+file handle and a reader can follow a file while it is written. Whole days
+are deleted once they are older than the retention period.
+
+The writer is a drain for the telemetry runtime (see :mod:`phlo.telemetry`),
+so the journal holds exactly what an observer would be sent. It never raises
+into the work it records: a journal that cannot be written is skipped.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import shutil
+import socket
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from phlo.config.env import resolve_project_root
+
+DEFAULT_RETENTION_DAYS = 14
+_SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+
+
+def journal_root(project_root: Path | str | None = None) -> Path | None:
+    """The journal directory of a project, or None outside a project.
+
+    A directory without ``.phlo`` is not a phlo project, and nothing is
+    written there.
+    """
+    try:
+        phlo_dir = resolve_project_root(project_root) / ".phlo"
+    except (OSError, ValueError):
+        return None
+    if not phlo_dir.is_dir():
+        return None
+    return phlo_dir / "runs" / "journal"
+
+
+def _safe(value: str, fallback: str) -> str:
+    cleaned = "".join(ch if ch in _SAFE else "_" for ch in value)[:48]
+    return cleaned or fallback
+
+
+def _day(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%d")
+
+
+def prune(root: Path, *, keep_days: int, now: datetime | None = None) -> list[str]:
+    """Delete whole journal days older than ``keep_days``. Returns what went."""
+    cutoff = _day((now or datetime.now(UTC)) - timedelta(days=keep_days))
+    removed: list[str] = []
+    try:
+        days = sorted(p for p in root.iterdir() if p.is_dir())
+    except OSError:
+        return removed
+    for day in days:
+        if len(day.name) == 10 and day.name < cutoff:
+            shutil.rmtree(day, ignore_errors=True)
+            removed.append(day.name)
+    return removed
+
+
+def _make_dir(path: Path) -> None:
+    """Create a journal directory owned by whoever owns the project.
+
+    Service containers often run as root while one-off commands run as the
+    host user. A directory left owned by root would lock that user out of
+    their own journal, so each new directory takes its parent's owner. Only
+    root can change an owner; for anyone else the directory is already theirs.
+    """
+    missing = []
+    current = path
+    while not current.exists():
+        missing.append(current)
+        current = current.parent
+    for directory in reversed(missing):
+        directory.mkdir(exist_ok=True)
+        with contextlib.suppress(OSError, AttributeError):
+            owner = directory.parent.stat()
+            os.chown(directory, owner.st_uid, owner.st_gid)
+
+
+class RunJournalDrain:
+    """Telemetry drain appending each event to this process's journal file."""
+
+    name = "journal"
+    is_remote = False
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        session: str | None = None,
+        keep_days: int = DEFAULT_RETENTION_DAYS,
+    ) -> None:
+        self.root = root
+        self._session = _safe(session or "run", "run")
+        self._host = _safe(socket.gethostname(), "host")
+        self._lock = threading.Lock()
+        self._day: str | None = None
+        self._fh: Any = None
+        self._pid: int | None = None
+        self._broken = False
+        try:
+            _make_dir(root)
+            prune(root, keep_days=keep_days)
+        except OSError:
+            self._broken = True
+
+    def _handle(self) -> Any:
+        """The open file for today and this process, reopened after a fork."""
+        today = _day(datetime.now(UTC))
+        pid = os.getpid()
+        if self._fh is not None and self._day == today and self._pid == pid:
+            return self._fh
+        if self._fh is not None and self._pid == pid:
+            self._fh.close()
+        directory = self.root / today
+        _make_dir(directory)
+        self._fh = (directory / f"{self._session}-{self._host}-{pid}.jsonl").open("ab")
+        self._day = today
+        self._pid = pid
+        return self._fh
+
+    def _append(self, payloads: Sequence[bytes]) -> None:
+        if self._broken or not payloads:
+            return
+        with self._lock:
+            try:
+                handle = self._handle()
+                for payload in payloads:
+                    handle.write(payload if payload.endswith(b"\n") else payload + b"\n")
+                # Flushed per batch so a reader following the file sees a
+                # step while it is still running.
+                handle.flush()
+            except OSError:
+                # A journal that cannot be written must not fail the run.
+                self._broken = True
+
+    def emit_batch(self, events: Sequence[Any]) -> None:
+        """Append each event as one line."""
+        self._append([event.payload for event in events])
+
+    def emit_raw(self, payloads: Sequence[bytes]) -> None:
+        """Append already-serialized events."""
+        self._append(list(payloads))
+
+    def flush(self) -> None:
+        """Flush buffered writes."""
+        with self._lock:
+            if self._fh is not None and self._pid == os.getpid():
+                with contextlib.suppress(OSError, ValueError):
+                    self._fh.flush()
+
+    def close(self) -> None:
+        """Close the file; later events reopen it."""
+        with self._lock:
+            if self._fh is not None and self._pid == os.getpid():
+                with contextlib.suppress(OSError, ValueError):
+                    self._fh.close()
+            self._fh = None
+
+
+# -- reading -------------------------------------------------------------------
+
+
+def _files(root: Path, *, since_day: str | None = None, session: str | None = None) -> list[Path]:
+    """Journal files, oldest first."""
+    try:
+        days = sorted(p for p in root.iterdir() if p.is_dir())
+    except OSError:
+        return []
+    prefix = f"{_safe(session, 'run')}-" if session else None
+    found: list[Path] = []
+    for day in days:
+        if since_day is not None and day.name < since_day:
+            continue
+        try:
+            names = sorted(p for p in day.iterdir() if p.suffix == ".jsonl")
+        except OSError:
+            continue
+        found.extend(p for p in names if prefix is None or p.name.startswith(prefix))
+    return found
+
+
+def _parse(line: bytes) -> dict[str, Any] | None:
+    try:
+        event = json.loads(line)
+    except ValueError:
+        return None
+    return event if isinstance(event, dict) else None
+
+
+def iter_events(
+    root: Path,
+    *,
+    contains: str | None = None,
+    since: datetime | None = None,
+) -> Iterator[dict[str, Any]]:
+    """Every journal event, oldest file first.
+
+    ``contains`` skips lines without that text before parsing them, which is
+    what makes looking up one run cheap.
+    """
+    needle = contains.encode() if contains else None
+    since_day = _day(since - timedelta(days=1)) if since else None
+    for path in _files(root, since_day=since_day):
+        try:
+            with path.open("rb") as handle:
+                for line in handle:
+                    if needle is not None and needle not in line:
+                        continue
+                    event = _parse(line)
+                    if event is not None:
+                        yield event
+        except OSError:
+            continue
+
+
+def event_run_id(event: Mapping[str, Any]) -> str | None:
+    """The run an event belongs to."""
+    correlation = event.get("correlation")
+    run_id = correlation.get("run_id") if isinstance(correlation, Mapping) else None
+    return str(run_id) if run_id else None
+
+
+def event_time(event: Mapping[str, Any]) -> str:
+    """Sortable time of an event: when it started, else when it was seen."""
+    return str(event.get("started_at") or event.get("observed_at") or "")
+
+
+def run_events(root: Path, run_id: str) -> list[dict[str, Any]]:
+    """All events of one run, in time order."""
+    events = [e for e in iter_events(root, contains=run_id) if event_run_id(e) == run_id]
+    events.sort(key=lambda e: (event_time(e), str(e.get("event_id") or "")))
+    return events
+
+
+@dataclass
+class RunSummary:
+    """One line about a run, for lists and for resolving short ids."""
+
+    run_id: str
+    started_at: str = ""
+    ended_at: str = ""
+    assets: list[str] = field(default_factory=list)
+    partition: str | None = None
+    failed: bool = False
+    finished: bool = False
+    errors: int = 0
+    events: int = 0
+
+    @property
+    def status(self) -> str:
+        """``failed``, ``ok`` or ``running``."""
+        if self.failed:
+            return "failed"
+        return "ok" if self.finished else "running"
+
+
+_STEP_EVENTS = {"pipeline.step", "pipeline.run"}
+
+
+def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
+    """Runs in the journal, newest first."""
+    runs: dict[str, RunSummary] = {}
+    last_step_failed: dict[tuple[str, str], bool] = {}
+    for event in iter_events(root, since=since):
+        run_id = event_run_id(event)
+        if run_id is None:
+            continue
+        summary = runs.setdefault(run_id, RunSummary(run_id=run_id))
+        moment = event_time(event)
+        summary.events += 1
+        if moment and (not summary.started_at or moment < summary.started_at):
+            summary.started_at = moment
+        ended = str(event.get("ended_at") or event.get("observed_at") or moment)
+        if ended > summary.ended_at:
+            summary.ended_at = ended
+        correlation = event.get("correlation") or {}
+        asset = correlation.get("asset_key")
+        if asset and asset not in summary.assets:
+            summary.assets.append(str(asset))
+        if correlation.get("partition_key") and summary.partition is None:
+            summary.partition = str(correlation["partition_key"])
+        if event.get("severity") in {"error", "critical"}:
+            summary.errors += 1
+        name = event.get("event")
+        if name in _STEP_EVENTS:
+            failed = event.get("outcome") == "failure"
+            if name == "pipeline.run":
+                summary.finished = True
+                summary.failed = failed
+            else:
+                # A step that failed and then passed on a retry did not fail.
+                step = str(asset or (event.get("attributes") or {}).get("dagster_op") or "")
+                last_step_failed[(run_id, step)] = failed
+                summary.finished = True
+    for (run_id, _step), failed in last_step_failed.items():
+        if failed:
+            runs[run_id].failed = True
+    return sorted(runs.values(), key=lambda r: r.started_at, reverse=True)
+
+
+def resolve_run(root: Path, reference: str) -> RunSummary | None:
+    """Find a run by full id, unique prefix, ``last`` or ``last-failed``."""
+    runs = list_runs(root)
+    if reference in {"last", "latest"}:
+        return runs[0] if runs else None
+    if reference in {"last-failed", "failed"}:
+        return next((run for run in runs if run.failed), None)
+    matches = [run for run in runs if run.run_id.startswith(reference)]
+    if len(matches) == 1:
+        return matches[0]
+    exact = [run for run in matches if run.run_id == reference]
+    return exact[0] if exact else None
+
+
+def follow(
+    root: Path,
+    *,
+    session: str,
+    stop: Callable[[], bool],
+    poll_seconds: float = 0.2,
+) -> Iterator[dict[str, Any]]:
+    """Yield a session's events as they are written, until ``stop()`` is true.
+
+    One more pass runs after ``stop()`` so the last lines are not missed.
+    """
+    offsets: dict[Path, int] = {}
+    since_day = _day(datetime.now(UTC) - timedelta(days=1))
+    final = False
+    while True:
+        for path in _files(root, since_day=since_day, session=session):
+            try:
+                with path.open("rb") as handle:
+                    handle.seek(offsets.get(path, 0))
+                    while True:
+                        line = handle.readline()
+                        if not line.endswith(b"\n"):
+                            break
+                        offsets[path] = handle.tell()
+                        event = _parse(line)
+                        if event is not None:
+                            yield event
+            except OSError:
+                continue
+        if final:
+            return
+        if stop():
+            final = True
+            continue
+        time.sleep(poll_seconds)

@@ -1,5 +1,5 @@
 {
-  "field_count": 370,
+  "field_count": 373,
   "model_count": 56,
   "models": [
     {
@@ -1035,6 +1035,39 @@
             "PHLO_OBSERVE_PRETTY_VERBOSE"
           ],
           "name": "pretty_verbose",
+          "required": false
+        },
+        {
+          "alias": "PHLO_RUN_JOURNAL",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Keep the run journal under .phlo/runs that `phlo logs --run` reads; stripped lowercase 1/true/yes/on enable. Orchestrator services set it to true.",
+          "environment_names": [
+            "PHLO_RUN_JOURNAL"
+          ],
+          "name": "run_journal",
+          "required": false
+        },
+        {
+          "alias": "PHLO_RUN_JOURNAL_DAYS",
+          "annotation": "<class 'int'>",
+          "default": 14,
+          "description": "Days of run journal to keep before whole days are deleted.",
+          "environment_names": [
+            "PHLO_RUN_JOURNAL_DAYS"
+          ],
+          "name": "run_journal_days",
+          "required": false
+        },
+        {
+          "alias": "PHLO_RUN_SESSION",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Name of the command that started this process's runs, so that command can follow its own events in the run journal.",
+          "environment_names": [
+            "PHLO_RUN_SESSION"
+          ],
+          "name": "run_session",
           "required": false
         }
       ],

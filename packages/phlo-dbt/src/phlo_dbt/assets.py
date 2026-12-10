@@ -290,6 +290,8 @@ def _build_project_asset_specs(
             capability="dbt",
             reason="project_missing",
             dbt_project_path=str(project_path),
+            # A notice about how the project is set up, not about one run.
+            standing=True,
         )
         return [], {}
 
