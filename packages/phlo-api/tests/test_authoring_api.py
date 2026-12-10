@@ -285,3 +285,14 @@ def test_authoring_doctor_uses_configured_project_root(monkeypatch, tmp_path) ->
     assert captured == {"cwd": project_root, "verbose": True}
     assert Path.cwd() == service_cwd
     assert response.json()["checks"][0]["message"] == "phlo.yaml parsed"
+
+
+def test_source_kinds_route_lists_installed_ingestion_packages() -> None:
+    """The workspace installs phlo-dlt and phlo-sling, so both declare their kinds."""
+    response = authenticated_client("operator").get("/api/v1/authoring/source-kinds")
+
+    assert response.status_code == 200, response.text
+    kinds = {item["id"]: item for item in response.json()["items"]}
+    assert kinds["dlt.reviewed-csv-upload"]["flow"] == "file-upload"
+    assert kinds["dlt.rest-api-source"]["provider"] == "dlt"
+    assert kinds["sling.replication-source"]["provider"] == "sling"

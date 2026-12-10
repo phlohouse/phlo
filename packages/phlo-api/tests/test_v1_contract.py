@@ -252,6 +252,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/staging/promotions/candidate/checks",
         "/api/v1/staging/resync",
         "/api/v1/authoring/schemas/validate",
+        "/api/v1/authoring/source-kinds",
         "/api/v1/authoring/workflows",
         "/api/v1/authoring/doctor",
         "/api/v1/authoring/project/lint",

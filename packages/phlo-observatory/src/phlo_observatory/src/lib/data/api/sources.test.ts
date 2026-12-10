@@ -3,31 +3,31 @@ import { describe, expect, it } from 'vitest'
 import { sourceJobIds, sourceWorkflowInputSchema } from './sources'
 
 const input = {
-  domain: 'lab',
-  table: 'samples',
-  unique_key: 'sample_id',
-  api_base_url: 'https://example.org/api',
-  fields: ['sample_id:str', 'result:float?'],
+  contribution_id: 'example.rest',
+  provider: 'example',
+  values: {
+    domain: 'lab',
+    table_name: 'samples',
+    unique_key: 'sample_id',
+    api_base_url: 'https://example.org/api',
+    fields: ['sample_id:str', 'result:float?'],
+  },
 }
 describe('source authoring inputs', () => {
-  it('accepts a bounded typed source and rejects credentials, unsupported types and unsafe paths', () => {
+  it('accepts declared values and rejects unsafe target names or unbounded values', () => {
     expect(sourceWorkflowInputSchema.parse(input)).toEqual(input)
-    for (const api_base_url of [
-      'https://user:password@example.org',
-      'https://example.org?token=secret',
-      'file:///tmp/data',
-      'javascript:alert(1)',
+    for (const values of [
+      { ...input.values, domain: '../outside' },
+      { ...input.values, table_name: 'Samples' },
+      { ...input.values, unique_key: undefined },
+      { ...input.values, note: 'x'.repeat(2001) },
+      { ...input.values, nested: { a: 1 } },
     ])
       expect(
-        sourceWorkflowInputSchema.safeParse({ ...input, api_base_url }).success,
-      ).toBe(false)
-    for (const fields of [['id:object'], ['id:str;import os'], []])
-      expect(
-        sourceWorkflowInputSchema.safeParse({ ...input, fields }).success,
+        sourceWorkflowInputSchema.safeParse({ ...input, values }).success,
       ).toBe(false)
     expect(
-      sourceWorkflowInputSchema.safeParse({ ...input, domain: '../outside' })
-        .success,
+      sourceWorkflowInputSchema.safeParse({ ...input, extra: true }).success,
     ).toBe(false)
   })
   it('matches every key segment when linking registered sources to pipelines', () => {

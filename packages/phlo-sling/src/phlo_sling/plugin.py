@@ -63,14 +63,14 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Stream, table, or file path to replicate.",
                 ),
                 WorkflowWizardField(
-                    name="target_table",
-                    label="Target table",
+                    name="table_name",
+                    label="Table name",
                     required=True,
                     description="Destination table and generated asset name.",
                 ),
                 WorkflowWizardField(
-                    name="primary_key",
-                    label="Primary key",
+                    name="unique_key",
+                    label="Unique key",
                     required=True,
                     default="id",
                     description="Column used for incremental replication and deduplication.",
@@ -88,7 +88,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     name="update_key",
                     label="Update key",
                     required=False,
-                    description="Optional cursor column for incremental streams.",
+                    description="Timestamp or incrementing column; required for incremental mode.",
                 ),
                 WorkflowWizardField(
                     name="schedule",
@@ -229,12 +229,18 @@ class SlingWorkflowAuthoringProvider:
 
         domain = _slug(str(values.get("domain") or request.get("domain") or ""))
         table = _slug(
-            str(values.get("target_table") or values.get("table") or request.get("table") or "")
+            str(
+                values.get("table_name")
+                or values.get("target_table")
+                or values.get("table")
+                or request.get("table")
+                or ""
+            )
         )
         source_name = str(values.get("source_name") or "")
         source_stream = str(values.get("source_stream") or table)
         primary_key = str(
-            values.get("primary_key") or values.get("unique_key") or request.get("unique_key") or ""
+            values.get("unique_key") or values.get("primary_key") or request.get("unique_key") or ""
         )
         replication_mode = str(values.get("replication_mode") or "incremental")
         update_key = str(values.get("update_key") or "")
@@ -242,7 +248,12 @@ class SlingWorkflowAuthoringProvider:
 
         if not domain or not table or not source_name or not source_stream or not primary_key:
             raise ValueError(
-                "Sling workflow creation requires domain, target_table, source_name, source_stream, and primary_key."
+                "Sling workflow creation requires domain, table_name, source_name, source_stream, and unique_key."
+            )
+        if replication_mode == "incremental" and not update_key:
+            raise ValueError(
+                "Incremental Sling replication needs an update key: a timestamp or "
+                "incrementing column. Set update_key or choose full-refresh or snapshot."
             )
 
         asset_path = project_root / "workflows" / "ingestion" / domain / f"{table}_sling.py"
@@ -256,7 +267,14 @@ class SlingWorkflowAuthoringProvider:
 
         asset_path.write_text(
             _render_sling_asset(
-                domain, table, primary_key, source_name, source_stream, replication_mode, cron
+                domain,
+                table,
+                primary_key,
+                source_name,
+                source_stream,
+                replication_mode,
+                cron,
+                update_key,
             ),
             encoding="utf-8",
         )
@@ -294,23 +312,27 @@ def _render_sling_asset(
     source_stream: str,
     replication_mode: str,
     cron: str,
+    update_key: str = "",
 ) -> str:
+    # Values come from people (CLI or Observatory), so they are written as
+    # Python string literals and never spliced into code.
+    update_key_line = f"    update_key={update_key!r},\n" if update_key else ""
     return f'''"""Sling replication asset for {domain}.{table}."""
 
 from phlo_sling import phlo_sling_replication
 
 
 @phlo_sling_replication(
-    stream_name="{source_stream}",
-    table_name="{table}",
-    source_conn="{source_name}",
-    group="{domain}",
-    mode="{replication_mode}",
-    primary_key="{primary_key}",
-    cron="{cron}",
+    stream_name={source_stream!r},
+    table_name={table!r},
+    source_conn={source_name!r},
+    group={domain!r},
+    mode={replication_mode!r},
+    primary_key={primary_key!r},
+{update_key_line}    cron={cron!r},
 )
 def {table}_sling():
-    return "{table}_sling.yml"
+    return {f"{table}_sling.yml"!r}
 '''
 
 
@@ -322,14 +344,18 @@ def _render_sling_config(
     replication_mode: str,
     update_key: str,
 ) -> str:
-    update_key_line = f'    update_key: "{update_key}"\n' if update_key else ""
-    return f"""source: {source_name}
-streams:
-  {source_stream}:
-    object: {table}
-    mode: {replication_mode}
-    primary_key: "{primary_key}"
-{update_key_line}"""
+    import yaml
+
+    stream: dict[str, str] = {
+        "object": table,
+        "mode": replication_mode,
+        "primary_key": primary_key,
+    }
+    if update_key:
+        stream["update_key"] = update_key
+    return yaml.safe_dump(
+        {"source": source_name, "streams": {source_stream: stream}}, sort_keys=False
+    )
 
 
 def _slug(value: str) -> str:

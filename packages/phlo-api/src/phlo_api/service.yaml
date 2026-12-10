@@ -145,6 +145,23 @@ compose:
           target: /app/workflows/uploads
           bind:
               create_host_path: false
+        # Sources page: reviewed source workflow files the installed ingestion
+        # packages write (workflow, schema contract and test).
+        - type: bind
+          source: ../workflows/ingestion
+          target: /app/workflows/ingestion
+          bind:
+              create_host_path: false
+        - type: bind
+          source: ../workflows/schemas
+          target: /app/workflows/schemas
+          bind:
+              create_host_path: false
+        - type: bind
+          source: ../tests
+          target: /app/tests
+          bind:
+              create_host_path: false
         # Observatory notebooks write only here; the rest of the project stays read-only.
         - type: bind
           source: ../notebooks

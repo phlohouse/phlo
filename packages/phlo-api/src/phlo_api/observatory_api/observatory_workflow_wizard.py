@@ -33,11 +33,14 @@ from phlo.capabilities import (
     detect_file_conflicts,
     validate_proposal_request,
 )
+from phlo.logging import get_logger
 from pydantic import BaseModel, Field
 
 from phlo_api.api.operation_controls import operation_exclusion
 from phlo_api.errors import UnsupportedCapabilityError
 from phlo_api.settings import get_process_settings
+
+logger = get_logger(__name__)
 
 _fcntl: Any = None
 try:
@@ -69,14 +72,10 @@ WORKFLOW_WIZARD_PLUGIN_TYPES = (
     "resource_provider",
     "service",
 )
-WORKFLOW_WIZARD_FALLBACK_MODULES = (
-    "phlo_dlt.plugin",
-    "phlo_sling.plugin",
-    "phlo_dbt.plugin",
-    "phlo_pandera.plugin",
-    "phlo_openmetadata.plugin",
-    "phlo_dagster.plugin",
-)
+SOURCE_KIND_FLOWS = ("fields", "file-upload")
+# Fields every form-based source contribution declares, so the authoring
+# request can name its target without knowing the provider.
+SOURCE_KIND_TARGET_FIELDS = ("domain", "table_name", "unique_key")
 
 
 class ObservatoryWorkflowWizardSelection(BaseModel):
@@ -187,14 +186,66 @@ def list_workflow_wizard_contributions() -> list[dict[str, Any]]:
                     module = None
                 loader = getattr(module, "get_workflow_wizard_contributions", None)
             _append_workflow_contributions(loader, contributions, seen_ids)
-    for module_name in WORKFLOW_WIZARD_FALLBACK_MODULES:
-        try:
-            module = importlib.import_module(module_name)
-        except Exception:
-            continue
-        loader = getattr(module, "get_workflow_wizard_contributions", None)
-        _append_workflow_contributions(loader, contributions, seen_ids)
     return contributions
+
+
+def _authoring_providers_by_contribution() -> dict[str, str]:
+    """Map each contribution id to the workflow authoring provider that writes it."""
+
+    from phlo.application.discovery import discover_capabilities
+    from phlo.capabilities.registry import get_capability_registry
+
+    discover_capabilities()
+    providers: dict[str, str] = {}
+    for spec in get_capability_registry().list("workflow_authoring"):
+        metadata = dict(getattr(spec, "metadata", None) or {})
+        declared = metadata.get("contribution_ids") or [metadata.get("contribution_id")]
+        for contribution_id in declared:
+            if contribution_id:
+                providers.setdefault(str(contribution_id), str(spec.name))
+    return providers
+
+
+def list_source_kinds() -> list[dict[str, Any]]:
+    """Return the source kinds the installed packages can add, for the Sources page.
+
+    A kind is a source-stage workflow contribution. A contribution that uses
+    the generic field form is listed only when an installed workflow
+    authoring provider declares it, so every listed kind can be created.
+    """
+
+    providers = _authoring_providers_by_contribution()
+    kinds: list[dict[str, Any]] = []
+    for contribution in list_workflow_wizard_contributions():
+        if contribution.get("stage") != "source" or not contribution.get("id"):
+            continue
+        metadata = contribution.get("metadata") or {}
+        flow = str(metadata.get("browser_flow") or "fields")
+        if flow not in SOURCE_KIND_FLOWS:
+            continue
+        provider = providers.get(str(contribution["id"]))
+        if flow == "fields":
+            names = {str(item.get("name")) for item in contribution.get("fields") or []}
+            if provider is None or not set(SOURCE_KIND_TARGET_FIELDS) <= names:
+                logger.warning(
+                    "source_kind_skipped",
+                    contribution_id=contribution["id"],
+                    has_provider=provider is not None,
+                    missing_fields=sorted(set(SOURCE_KIND_TARGET_FIELDS) - names),
+                )
+                continue
+        kinds.append(
+            {
+                "id": contribution["id"],
+                "package": contribution.get("package") or "",
+                "label": contribution.get("label") or contribution["id"],
+                "description": contribution.get("description") or "",
+                "flow": flow,
+                "provider": provider,
+                "fields": contribution.get("fields") or [],
+            }
+        )
+    return sorted(kinds, key=lambda kind: (kind["flow"] != "file-upload", kind["label"].lower()))
 
 
 def build_workflow_proposal(

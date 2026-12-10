@@ -95,15 +95,10 @@ def test_discovery_keeps_first_ids_and_partial_loader_results(monkeypatch):
 
     monkeypatch.setattr(discovery, "discover_plugins", discover)
     monkeypatch.setattr(wizard, "WORKFLOW_WIZARD_PLUGIN_TYPES", ("broken", "working"))
-    monkeypatch.setattr(
-        wizard, "WORKFLOW_WIZARD_FALLBACK_MODULES", ("missing", "no-loader", "fallback")
-    )
 
     def import_module(name):
         if name == "missing":
             raise ImportError(name)
-        if name == "no-loader":
-            return SimpleNamespace()
         return SimpleNamespace(
             get_workflow_wizard_contributions=lambda: [
                 item("shared", "duplicate"),
@@ -150,10 +145,93 @@ def test_missing_plugin_module_is_ignored(monkeypatch):
         lambda: SimpleNamespace(list=lambda kind: ["plugin"], get=lambda *args: SimpleNamespace()),
     )
     monkeypatch.setattr(wizard, "WORKFLOW_WIZARD_PLUGIN_TYPES", ("working",))
-    monkeypatch.setattr(wizard, "WORKFLOW_WIZARD_FALLBACK_MODULES", ())
 
     def missing(name):
         raise ImportError(name)
 
     monkeypatch.setattr(wizard.importlib, "import_module", missing)
     assert wizard.list_workflow_wizard_contributions() == []
+
+
+def _field(name):
+    return {
+        "name": name,
+        "label": name,
+        "field_type": "text",
+        "required": True,
+        "description": None,
+        "default": None,
+        "options": [],
+        "secret": False,
+    }
+
+
+def _contribution(identifier, *, stage="source", fields=(), metadata=None):
+    return {
+        "id": identifier,
+        "package": f"pkg-{identifier}",
+        "stage": stage,
+        "label": identifier.title(),
+        "description": f"{identifier} source",
+        "fields": [_field(name) for name in fields],
+        "metadata": metadata or {},
+    }
+
+
+def test_source_kinds_come_only_from_installed_contributions(monkeypatch):
+    target = ("domain", "table_name", "unique_key")
+    contributions = [
+        _contribution("authored", fields=(*target, "extra")),
+        _contribution("upload", metadata={"browser_flow": "file-upload"}),
+        _contribution("unauthored", fields=target),
+        _contribution("no-target", fields=("domain",)),
+        _contribution("transform", stage="transform", fields=target),
+        _contribution("unknown-flow", fields=target, metadata={"browser_flow": "wizard"}),
+    ]
+    monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", lambda: contributions)
+    monkeypatch.setattr(
+        wizard,
+        "_authoring_providers_by_contribution",
+        lambda: {"authored": "alpha", "no-target": "alpha", "unknown-flow": "alpha"},
+    )
+
+    kinds = wizard.list_source_kinds()
+
+    assert [(kind["id"], kind["flow"], kind["provider"]) for kind in kinds] == [
+        ("upload", "file-upload", None),
+        ("authored", "fields", "alpha"),
+    ]
+    assert [field["name"] for field in kinds[1]["fields"]] == [*target, "extra"]
+
+
+def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):
+    monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", lambda: [])
+    monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", lambda: {})
+    assert wizard.list_source_kinds() == []
+
+
+def test_authoring_providers_map_every_declared_contribution(monkeypatch):
+    from phlo.application import discovery
+    from phlo.capabilities.registry import clear_capabilities, register_capability
+    from phlo.capabilities.specs import WorkflowAuthoringSpec
+
+    monkeypatch.setattr(discovery, "discover_capabilities", lambda: None)
+    clear_capabilities("workflow_authoring")
+    try:
+        for name, metadata in (
+            ("one", {"contribution_ids": ["a", "b"]}),
+            ("two", {"contribution_id": "c"}),
+            ("three", {"contribution_id": "a"}),
+            ("four", {}),
+        ):
+            register_capability(
+                "workflow_authoring",
+                WorkflowAuthoringSpec(name=name, provider=SimpleNamespace(), metadata=metadata),
+            )
+        assert wizard._authoring_providers_by_contribution() == {
+            "a": "one",
+            "b": "one",
+            "c": "two",
+        }
+    finally:
+        clear_capabilities("workflow_authoring")

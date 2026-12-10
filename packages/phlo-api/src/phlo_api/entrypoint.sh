@@ -34,12 +34,13 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
     DEV_INSTALL_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/phlo-dev-install.XXXXXX")"
     mkdir -p "$DEV_INSTALL_ROOT/packages"
     mkdir -p "$DEV_INSTALL_ROOT/site-packages"
-    packages="phlo-postgres phlo-api"
+    # phlo-api's own provider dependencies, so they match the workspace phlo.
+    packages="phlo-postgres phlo-pandera phlo-api"
     # Extras of phlo-api itself, as opposed to provider packages.
     api_extras=""
     for extra in $(printf '%s' "${PHLO_API_EXTRAS:-}" | tr ',' ' '); do
         case "$extra" in
-            clickhouse|dagster|dlt|duckdb|ducklake|grafana|iceberg|lineage|loki|nessie|prometheus|transform|trino) packages="$packages phlo-$extra" ;;
+            clickhouse|dagster|dlt|duckdb|ducklake|grafana|iceberg|lineage|loki|nessie|prometheus|sling|transform|trino) packages="$packages phlo-$extra" ;;
             # ClickStack's provider depends on the exporter package, which must
             # come from the workspace too, so it is installed first.
             clickstack) packages="$packages phlo-otel phlo-clickstack" ;;

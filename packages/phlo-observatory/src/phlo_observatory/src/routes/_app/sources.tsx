@@ -1,21 +1,18 @@
 /** Source inventory and explicit provider-backed authoring entry points. */
-import * as React from 'react'
 import {
   Link,
   createFileRoute,
   redirect,
   useRouter,
 } from '@tanstack/react-router'
-import {
-  BracesIcon,
-  DatabaseIcon,
-  FileIcon,
-  FolderIcon,
-  MailIcon,
-  UploadIcon,
-} from 'lucide-react'
+import { DatabaseIcon, UploadIcon } from 'lucide-react'
 import { z } from 'zod'
-import { getSources, sourceJobIds } from '@/lib/data/api/sources'
+import {
+  getSourceKinds,
+  getSources,
+  sourceJobIds,
+} from '@/lib/data/api/sources'
+import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { getLoads } from '@/lib/data/api/loads'
 import { LoadsInventory } from '@/components/sources/loads'
@@ -25,7 +22,7 @@ import {
 } from '@/lib/data/api/uploads'
 import { CsvUploadReview } from '@/components/sources/csv-upload'
 import { UploadInventory } from '@/components/sources/upload-history'
-import { RestApiForm } from '@/components/sources/rest-api-form'
+import { SourceKindPicker } from '@/components/sources/source-kinds'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 
@@ -50,6 +47,7 @@ export const Route = createFileRoute('/_app/sources')({
   }),
   loader: async ({ deps }) => ({
     ...(await getSources({ data: { env: deps.env, cursor: deps.cursor } })),
+    kinds: await readSourceKinds(),
     loads:
       deps.tab === 'loads' ? await getLoads({ data: { env: deps.env } }) : null,
     retained:
@@ -74,75 +72,21 @@ export const Route = createFileRoute('/_app/sources')({
   head: () => ({ meta: [{ title: 'Sources · phlo' }] }),
   component: SourcesPage,
 })
-const groups = [
-  {
-    title: 'Files',
-    description: 'One-off loads or a folder Phlo watches',
-    items: [
-      {
-        name: 'Upload a file',
-        icon: FileIcon,
-        description:
-          'UTF-8 CSV, up to 10 MiB. Review columns and load a separate candidate.',
-        reason:
-          'Retain a CSV, validate every row and confirm a one-off candidate load.',
-      },
-      {
-        name: 'Watch a folder',
-        icon: FolderIcon,
-        description: 'Network share or SFTP folder.',
-        reason: 'Folder configuration is not available in the browser.',
-      },
-      {
-        name: 'Object storage',
-        icon: DatabaseIcon,
-        description: 'S3, Azure Blob or Google Cloud Storage.',
-        reason: 'Requires a configured ingestion provider.',
-      },
-      {
-        name: 'Email inbox',
-        icon: MailIcon,
-        description: 'Attachments from suppliers.',
-        reason: 'No email ingestion provider is exposed.',
-      },
-    ],
-  },
-  {
-    title: 'Lab and manufacturing systems',
-    description: 'Validated systems require an approved source contract',
-    items: ['LIMS', 'Plate readers', 'Process historian', 'ELN'].map(
-      (name) => ({
-        name,
-        icon: DatabaseIcon,
-        description: 'Connect through a reviewed source-specific workflow.',
-        reason: 'No configured connector authoring contract is exposed.',
-      }),
-    ),
-  },
-  {
-    title: 'Databases',
-    description:
-      'Replication requires a configured connection and ingestion provider',
-    items: [
-      'PostgreSQL',
-      'SQL Server',
-      'Oracle',
-      'Another Iceberg catalog',
-    ].map((name) => ({
-      name,
-      icon: DatabaseIcon,
-      description:
-        'Inspect and configure a source through the project workflow.',
-      reason: 'Connection authoring is not available in the browser.',
-    })),
-  },
-]
+function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
+  return (
+    kinds.state === 'available' &&
+    kinds.data.items.some((kind) => kind.flow === 'file-upload')
+  )
+}
+function readSourceKinds() {
+  return optionalRead(getSourceKinds())
+}
 function SourcesPage() {
   const data = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const [showForm, setShowForm] = React.useState(false)
+  const canUpload = hasUploadKind(data.kinds)
   if (search.tab === 'retained' && data.retained)
     return (
       <>
@@ -231,14 +175,16 @@ function SourcesPage() {
         title="Sources"
         meta="Where your data comes from, and how it gets into bronze"
         actions={
-          <Button
-            onClick={() =>
-              void navigate({ search: { env: data.env, tab: 'upload' } })
-            }
-          >
-            <UploadIcon />
-            Upload a file
-          </Button>
+          canUpload ? (
+            <Button
+              onClick={() =>
+                void navigate({ search: { env: data.env, tab: 'upload' } })
+              }
+            >
+              <UploadIcon />
+              Upload a file
+            </Button>
+          ) : undefined
         }
       />
       <div
@@ -399,70 +345,12 @@ function SourcesPage() {
             </section>
           ) : (
             <>
-              {showForm ? (
-                <RestApiForm onClose={() => setShowForm(false)} />
-              ) : null}
-              {groups.map((group) => (
-                <section key={group.title}>
-                  <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 className="text-[12px] tracking-wide text-muted-foreground uppercase">
-                      {group.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {group.description}
-                    </p>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                    {group.items.map((item) => (
-                      <button
-                        key={item.name}
-                        type="button"
-                        disabled={item.name !== 'Upload a file'}
-                        onClick={() =>
-                          void navigate({
-                            search: { env: data.env, tab: 'upload' },
-                          })
-                        }
-                        title={item.reason}
-                        className="flex min-h-32 flex-col gap-2 rounded-xl border border-line p-3.5 text-left disabled:cursor-not-allowed"
-                      >
-                        <span className="flex items-center gap-2 text-sm">
-                          <item.icon className="size-4 text-muted-foreground" />
-                          {item.name}
-                        </span>
-                        <span className="text-xs leading-relaxed text-muted-foreground">
-                          {item.description}
-                        </span>
-                        <span className="mt-auto text-[11px] text-muted-foreground">
-                          {item.name === 'Upload a file'
-                            ? 'Retain and check columns'
-                            : 'Not available here'}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              ))}
-              <section>
-                <h2 className="mb-2.5 text-[12px] tracking-wide text-muted-foreground uppercase">
-                  Business apps and APIs
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowForm(true)}
-                  className="flex w-full flex-col gap-2 rounded-xl border border-line p-4 text-left hover:border-border-strong sm:max-w-sm"
-                >
-                  <span className="flex items-center gap-2 text-sm">
-                    <BracesIcon className="size-4" />
-                    REST API
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Create actual DLT workflow and schema files for review.
-                    Project write permission and the DLT provider are required.
-                  </span>
-                  <span className="text-xs text-link">Configure workflow</span>
-                </button>
-              </section>
+              <SourceKindPicker
+                kinds={data.kinds}
+                onUpload={() =>
+                  void navigate({ search: { env: data.env, tab: 'upload' } })
+                }
+              />
             </>
           )}
         </div>

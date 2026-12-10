@@ -22,29 +22,46 @@ const sourcePageSchema = z.object({
   next_cursor: z.string().nullable(),
 })
 export type Source = z.infer<typeof sourceSchema>
+const identifier = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/)
+const sourceKindFieldSchema = z.object({
+  name: z.string(),
+  label: z.string(),
+  field_type: z.enum(['text', 'textarea', 'select', 'checkbox', 'fields']),
+  required: z.boolean(),
+  description: z.string().nullable().optional(),
+  default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+  options: z.array(z.string()),
+  secret: z.boolean(),
+})
+const sourceKindSchema = z.object({
+  id: z.string(),
+  package: z.string(),
+  label: z.string(),
+  description: z.string(),
+  flow: z.enum(['fields', 'file-upload']),
+  provider: z.string().nullable(),
+  fields: z.array(sourceKindFieldSchema),
+})
+const sourceKindPageSchema = z.object({ items: z.array(sourceKindSchema) })
+export type SourceKind = z.infer<typeof sourceKindSchema>
+export type SourceKindField = z.infer<typeof sourceKindFieldSchema>
+const sourceValueSchema = z.union([
+  z.string().max(2000),
+  z.boolean(),
+  z.array(z.string().max(200)).max(100),
+])
+/** Values for one installed source kind; the provider validates the rest. */
 export const sourceWorkflowInputSchema = z
   .object({
-    domain: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    table: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    unique_key: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
-    api_base_url: z.url().refine((value) => {
-      const url = new URL(value)
-      return (
-        ['http:', 'https:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash
-      )
-    }, 'Use an HTTP URL without credentials, query parameters or fragments.'),
-    fields: z
-      .array(
-        z
-          .string()
-          .regex(/^[a-z][a-z0-9_]*:(str|int|float|bool|datetime|date)\??$/),
-      )
-      .min(1)
-      .max(100),
+    contribution_id: z.string().min(1).max(200),
+    provider: z.string().min(1).max(100),
+    values: z
+      .object({
+        domain: identifier,
+        table_name: identifier,
+        unique_key: identifier,
+      })
+      .catchall(sourceValueSchema),
   })
   .strict()
 export type SourceWorkflowInput = z.infer<typeof sourceWorkflowInputSchema>
@@ -55,6 +72,17 @@ const workflowResultSchema = z.object({
   table: z.string(),
   files: z.array(z.string()),
   next_steps: z.array(z.string()),
+  metadata: z
+    .object({
+      validate: z
+        .object({
+          schemas: z.array(z.string()).default([]),
+          workflows: z.array(z.string()).default([]),
+        })
+        .optional(),
+    })
+    .nullable()
+    .optional(),
 })
 const validationSchema = z.object({
   valid: z.boolean(),
@@ -81,6 +109,11 @@ export const getSources = createServerFn({ method: 'GET' })
     return { ...sources, jobs }
   })
 
+/** Source kinds declared by the installed ingestion packages. */
+export const getSourceKinds = createServerFn({ method: 'GET' }).handler(
+  async () => phloApi('api/v1/authoring/source-kinds', sourceKindPageSchema),
+)
+
 export const createSourceWorkflow = createServerFn({ method: 'POST' })
   .inputValidator(sourceWorkflowInputSchema)
   .handler(async ({ data }) => {
@@ -90,34 +123,54 @@ export const createSourceWorkflow = createServerFn({ method: 'POST' })
       {
         method: 'POST',
         body: {
-          ...data,
           workflow_type: 'ingestion',
-          provider: 'dlt',
-          contribution_id: 'dlt.rest-api-source',
+          provider: data.provider,
+          contribution_id: data.contribution_id,
+          domain: data.values.domain,
+          table: data.values.table_name,
+          unique_key: data.values.unique_key,
+          values: data.values,
         },
       },
     )
-    const validations = await Promise.all(
-      result.files
-        .filter((file) => file.endsWith('.py') && file.startsWith('workflows/'))
-        .map(async (file) => ({
+    // Only the files the provider names are validated; a provider without
+    // a matching validator lists none.
+    const declared = result.metadata?.validate
+    const validations = await Promise.all([
+      ...(declared?.schemas ?? []).map((file) =>
+        validated(
           file,
-          ...(await phloApi(
-            file.startsWith('workflows/schemas/')
-              ? 'api/v1/authoring/schemas/validate'
-              : 'api/v1/authoring/workflows/validate',
-            validationSchema,
-            { method: 'POST', body: { path: file } },
-          ).catch(() => ({
-            valid: false,
-            errors: [
-              'Files were created, but validation could not be completed. Inspect the files before continuing.',
-            ],
-          }))),
-        })),
-    )
+          phloApi('api/v1/authoring/schemas/validate', validationSchema, {
+            method: 'POST',
+            body: { path: file },
+          }),
+        ),
+      ),
+      ...(declared?.workflows ?? []).map((file) =>
+        validated(
+          file,
+          phloApi('api/v1/authoring/workflows/validate', validationSchema, {
+            method: 'POST',
+            body: { path: file },
+          }),
+        ),
+      ),
+    ])
     return { ...result, validations }
   })
+
+async function validated(
+  file: string,
+  check: Promise<z.infer<typeof validationSchema>>,
+) {
+  const outcome = await check.catch(() => ({
+    valid: false,
+    errors: [
+      'Files were created, but validation could not be completed. Inspect the files before continuing.',
+    ],
+  }))
+  return { file, ...outcome }
+}
 
 export function sourceJobIds(
   source: Source,
