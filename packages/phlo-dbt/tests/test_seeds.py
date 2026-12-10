@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,6 +47,15 @@ def test_seed_is_unchanged_only_for_the_recorded_target_and_fingerprint(tmp_path
     assert (
         unchanged_seeds(tmp_path, "dev", {"seed.p.countries": _seed(quote_columns=True)}) == set()
     )
+
+
+def test_concurrent_seed_runs_keep_every_record(tmp_path: Path) -> None:
+    nodes = {f"seed.p.s{index}": _seed(f"c{index}") for index in range(40)}
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda uid: record_seed_loads(tmp_path, "dev", nodes, {uid}), nodes))
+
+    assert unchanged_seeds(tmp_path, "dev", nodes) == set(nodes)
 
 
 def test_models_and_seeds_without_a_checksum_are_never_unchanged(tmp_path: Path) -> None:
