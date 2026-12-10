@@ -8,6 +8,7 @@
 - phlo-clickstack: depends on phlo-otel, the exporter that feeds it
 - phlo-api: no longer names ClickStack in its service manifest. It is a client of whichever telemetry service the stack runs (`client_of: [telemetry, observability]`), and its image gets a provider extra for each such service the project runs
 - phlo-otel: requires OpenTelemetry 1.36 or newer
+- services: a service hands settings to its clients only when it starts with the project. Every installed profile service is rendered into the Compose file, so an installed monitoring package the project never added no longer points Dagster or the API at an address nobody answers. Add it with `phlo services add` (or `phlo services init --profile`) to switch it on
 
 ### Fixed
 - phlo-otel: log export crashed on every record with OpenTelemetry 1.46 (`LogRecord` no longer takes `trace_id`); trace ids are now passed as a context, which every supported release accepts

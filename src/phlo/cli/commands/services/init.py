@@ -1130,6 +1130,18 @@ def _select_initial_services(
         profiles=requested_profiles,
         requested_names=[],
     )
+    # A profile asked for here is switched on in phlo.yaml once selection is
+    # done; the same must hold for this pass, so those services count as
+    # running when their clients are given settings.
+    profile_selected = sorted(
+        service.name
+        for service in selection_plan.selected_services
+        if service.profile in requested_profiles
+    )
+    if profile_selected:
+        listed = existing_config.setdefault("services", {}).get("enabled")
+        already = [str(name) for name in listed] if isinstance(listed, list) else []
+        existing_config["services"]["enabled"] = sorted({*already, *profile_selected})
     deduped_services: dict[str, ServiceDefinition] = {}
     for service in [*selection_plan.selected_services, *inline_services]:
         deduped_services[service.name] = service

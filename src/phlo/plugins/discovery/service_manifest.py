@@ -187,6 +187,7 @@ class ServiceManifestResolver:
             [service_by_name[service.name] for service in services],
             service_by_name.values(),
             excluded=excluded,
+            enabled=_enabled_names(project_config),
         )
 
         def include(service: ServiceDefinition) -> None:
@@ -237,6 +238,16 @@ class ServiceManifestResolver:
                 selected[companion.name] = roles.bind(companion) if bind_roles else companion
 
         return resolve_service_dependencies(list(selected.values()))
+
+
+def _enabled_names(project_config: Mapping[str, Any] | None) -> frozenset[str] | None:
+    """Return the services the project switched on, or None when there is no project config."""
+    if project_config is None:
+        return None
+    from phlo.config.project import get_enabled_disabled_service_names
+
+    enabled, disabled = get_enabled_disabled_service_names(dict(project_config))
+    return frozenset(enabled - disabled)
 
 
 def _is_enabled(service: ServiceDefinition, project_config: Mapping[str, Any]) -> bool:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import socket
+from dataclasses import replace
 from pathlib import Path
 
 import click
@@ -87,6 +88,23 @@ def test_a_service_the_api_has_an_extra_for_reaches_the_api_image(
 
     with_notebooks = apply_notebook_defaults([API, KERNELS, clickstack], {})
     assert with_notebooks["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
+
+
+def test_an_installed_profile_service_brings_its_extra_only_once_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Installed profile services are all rendered; only the enabled ones run."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    clickstack = replace(_service("clickstack"), profile="observability")
+
+    idle = apply_notebook_defaults([API, KERNELS, clickstack], {}, {"services": {}})
+    assert idle["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
+
+    enabled = apply_notebook_defaults(
+        [API, KERNELS, clickstack], {}, {"services": {"enabled": ["clickstack"]}}
+    )
+    assert enabled["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
+    assert utils_module.selected_service_extras([clickstack]) == ("clickstack",)
 
 
 def test_service_extras_need_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
