@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (247)
+## Endpoints (258)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -78,6 +78,17 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `POST` | `/api/v1/branches/{branch_name}/rebase` | V1 Branch Rebase | `v1 branches` |
 | `GET` | `/api/v1/branches/{branch_name}/schema-diff` | V1 Branch Schema Diff | `v1 branches` |
 | `POST` | `/api/v1/branches/{branch_name}/trial-merge` | V1 Branch Trial Merge | `v1 branches` |
+| `GET` | `/api/v1/catalog/assets` | V1 Catalog Search Assets | `v1 catalog` |
+| `GET` | `/api/v1/catalog/assets/{asset_id}` | V1 Catalog Get Asset | `v1 catalog` |
+| `PATCH` | `/api/v1/catalog/assets/{asset_id}` | V1 Catalog Patch Asset | `v1 catalog` |
+| `GET` | `/api/v1/catalog/assets/{asset_id}/lineage` | V1 Catalog Get Lineage | `v1 catalog` |
+| `GET` | `/api/v1/catalog/changes` | V1 Catalog List Changes | `v1 catalog` |
+| `GET` | `/api/v1/catalog/status` | V1 Catalog Status | `v1 catalog` |
+| `GET` | `/api/v1/catalog/terms/tree` | V1 Catalog Term Tree | `v1 catalog` |
+| `DELETE` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Delete | `v1 catalog` |
+| `GET` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Read | `v1 catalog` |
+| `PATCH` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Patch | `v1 catalog` |
+| `POST` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Post | `v1 catalog` |
 | `GET` | `/api/v1/config` | V1 Get Config | none |
 | `POST` | `/api/v1/continuity/apply` | V1 Post Continuity Apply | `continuity` |
 | `GET` | `/api/v1/continuity/operations` | V1 List Continuity Operations | `continuity` |

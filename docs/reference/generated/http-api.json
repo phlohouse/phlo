@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 247,
+  "endpoint_count": 258,
   "endpoints": [
     {
       "deprecated": false,
@@ -620,6 +620,116 @@
       "summary": "V1 Branch Trial Merge",
       "tags": [
         "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_search_assets_api_v1_catalog_assets_get",
+      "path": "/api/v1/catalog/assets",
+      "summary": "V1 Catalog Search Assets",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_get_asset_api_v1_catalog_assets__asset_id__get",
+      "path": "/api/v1/catalog/assets/{asset_id}",
+      "summary": "V1 Catalog Get Asset",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "v1_catalog_patch_asset_api_v1_catalog_assets__asset_id__patch",
+      "path": "/api/v1/catalog/assets/{asset_id}",
+      "summary": "V1 Catalog Patch Asset",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_get_lineage_api_v1_catalog_assets__asset_id__lineage_get",
+      "path": "/api/v1/catalog/assets/{asset_id}/lineage",
+      "summary": "V1 Catalog Get Lineage",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_list_changes_api_v1_catalog_changes_get",
+      "path": "/api/v1/catalog/changes",
+      "summary": "V1 Catalog List Changes",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_status_api_v1_catalog_status_get",
+      "path": "/api/v1/catalog/status",
+      "summary": "V1 Catalog Status",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_term_tree_api_v1_catalog_terms_tree_get",
+      "path": "/api/v1/catalog/terms/tree",
+      "summary": "V1 Catalog Term Tree",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_catalog_proxy_delete_api_v1_catalog__subpath__delete",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Delete",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_proxy_read_api_v1_catalog__subpath__get",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Read",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "v1_catalog_proxy_patch_api_v1_catalog__subpath__patch",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Patch",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_catalog_proxy_post_api_v1_catalog__subpath__post",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Post",
+      "tags": [
+        "v1 catalog"
       ]
     },
     {

@@ -70,6 +70,9 @@ _HELP = {
     "phlo_clickstack.cli_plugin:ClickStackCliPlugin": {
         "clickstack": "Query and inspect the ClickStack service."
     },
+    "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin": {
+        "catalogue": "Manage and synchronize the Phlo data catalogue."
+    },
 }
 
 

@@ -1,5 +1,5 @@
 {
-  "command_count": 244,
+  "command_count": 248,
   "commands": [
     {
       "capabilities": {
@@ -2089,6 +2089,197 @@
         "json": false
       },
       "command": "phlo catalog",
+      "description": "Manage the lakehouse catalog (Nessie-backed).",
+      "kind": "group",
+      "package": "phlo-nessie",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalog describe",
+      "description": "Show detailed table metadata.",
+      "kind": "command",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "help": "Nessie branch/tag reference",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalog history",
+      "description": "Show table snapshot history.",
+      "kind": "command",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": 10,
+          "envvar": null,
+          "help": "Number of snapshots to show",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "help": "Nessie branch/tag reference",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "help": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_format",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalog tables",
+      "description": "List all Iceberg tables in the catalog.",
+      "kind": "command",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Filter by namespace (e.g., raw, bronze)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "namespace",
+          "nargs": 1,
+          "options": [
+            "--namespace"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "help": "Nessie branch/tag reference",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "help": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_format",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalogue",
       "description": "Manage and synchronize the Phlo data catalogue.",
       "kind": "group",
       "package": "phlo-catalog-plugin",
@@ -2100,7 +2291,7 @@
         "dry_run": false,
         "json": false
       },
-      "command": "phlo catalog export-yaml",
+      "command": "phlo catalogue export-yaml",
       "description": "Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.",
       "kind": "command",
       "package": "phlo-catalog-plugin",
@@ -2162,7 +2353,7 @@
         "dry_run": false,
         "json": false
       },
-      "command": "phlo catalog status",
+      "command": "phlo catalogue status",
       "description": "Check phlo-catalog health.",
       "kind": "command",
       "package": "phlo-catalog-plugin",
@@ -2207,7 +2398,7 @@
         "dry_run": false,
         "json": false
       },
-      "command": "phlo catalog sync",
+      "command": "phlo catalogue sync",
       "description": "Push the full discovered asset graph to phlo-catalog (idempotent).",
       "kind": "command",
       "package": "phlo-catalog-plugin",
