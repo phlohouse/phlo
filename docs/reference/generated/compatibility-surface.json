@@ -3719,6 +3719,36 @@
           "type": "text"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_range",
+          "nargs": 1,
+          "options": [
+            "--partition-range"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_going",
+          "nargs": 1,
+          "options": [
+            "--keep-going"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

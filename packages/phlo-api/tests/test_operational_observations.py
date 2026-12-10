@@ -207,6 +207,9 @@ def test_freshness_precedence_boundaries_future_and_missing():
     assert v1_assets._declared_asset_policy(node) == ("bronze", 14400)
     node["metadataEntries"] = []
     assert v1_assets._declared_asset_policy(node) == (None, 7200)
+    # Any ingestion asset without a declared layer lands in bronze.
+    node["metadataEntries"] = [{"label": "asset_type", "text": "ingestion"}]
+    assert v1_assets._declared_asset_policy(node) == ("bronze", 7200)
 
 
 def test_snapshot_freshness_is_separate_from_failed_or_missing_materialization():

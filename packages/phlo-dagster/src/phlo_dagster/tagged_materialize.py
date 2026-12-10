@@ -13,12 +13,18 @@ process died (see ``phlo_dagster.run_worker_health``).
 user names none. It applies only when the selected assets are partitioned, so an
 unpartitioned asset still runs (Dagster refuses ``--partition`` for those).
 
+``--partitions K1,K2,...`` runs one run per partition, in the order given, in
+this one process, so the definitions load once. It stops at the first failed
+partition unless ``--keep-going`` is given, and prints one
+``PARTITION_RESULT_PREFIX`` line per partition for ``phlo materialize`` to read.
+
 Usage: ``python -m phlo_dagster.tagged_materialize [--location NAME]
-[--default-partition KEY] KEY=VALUE [...] -- <args>``
+[--default-partition KEY] [--partitions K1,K2] [--keep-going] KEY=VALUE [...] -- <args>``
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Sequence
@@ -28,10 +34,12 @@ from typing import Any
 import yaml
 
 _USAGE = (
-    "usage: tagged_materialize [--location NAME] [--default-partition KEY] KEY=VALUE [...]"
-    " -- <materialize args>"
+    "usage: tagged_materialize [--location NAME] [--default-partition KEY]"
+    " [--partitions K1,K2] [--keep-going] KEY=VALUE [...] -- <materialize args>"
 )
-_OPTIONS = ("--location", "--default-partition")
+_OPTIONS = ("--location", "--default-partition", "--partitions")
+_FLAGS = ("--keep-going",)
+PARTITION_RESULT_PREFIX = "phlo-partition-result "
 
 
 def _split(argv: Sequence[str]) -> tuple[dict[str, str], dict[str, str], list[str]]:
@@ -41,8 +49,14 @@ def _split(argv: Sequence[str]) -> tuple[dict[str, str], dict[str, str], list[st
     index = items.index("--")
     head, rest = items[:index], items[index + 1 :]
     options: dict[str, str] = {}
-    while head[:1] and head[0] in _OPTIONS:
-        if len(head) < 2 or not head[1] or head[1] in _OPTIONS or head[0] in options:
+    while head[:1] and head[0] in (*_OPTIONS, *_FLAGS):
+        if head[0] in options:
+            raise SystemExit(_USAGE)
+        if head[0] in _FLAGS:
+            options[head[0]] = "true"
+            head = head[1:]
+            continue
+        if len(head) < 2 or not head[1] or head[1] in (*_OPTIONS, *_FLAGS):
             raise SystemExit(_USAGE)
         options[head[0]] = head[1]
         head = head[2:]
@@ -129,11 +143,47 @@ def _fail_orphaned_runs(fail: Any) -> None:
         return
 
 
+def _error_text(error: BaseException) -> str:
+    message = getattr(error, "message", None) or str(error)
+    return f"{type(error).__name__}: {message}" if message else type(error).__name__
+
+
+def _each_partition(
+    execute: Any, keys: Sequence[str], *, keep_going: bool, run_ids: list[str]
+) -> Any:
+    """Run ``execute`` (Dagster's materialize) once per partition key, in order."""
+
+    def materialize_each(**kwargs: Any) -> None:
+        import click
+
+        failed: list[str] = []
+        for key in keys:
+            started = len(run_ids)
+            outcome: dict[str, Any] = {"partition": key, "status": "success"}
+            try:
+                execute(**{**kwargs, "partition": key, "partition_range": None})
+            except Exception as error:
+                outcome.update(status="failure", error=_error_text(error))
+                failed.append(key)
+            if len(run_ids) > started:
+                outcome["run_id"] = run_ids[-1]
+            print(PARTITION_RESULT_PREFIX + json.dumps(outcome), flush=True)
+            if failed and not keep_going:
+                break
+        if failed:
+            raise click.ClickException(f"Materialization failed for {', '.join(failed)}.")
+
+    return materialize_each
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Start the Dagster materialize command as a tagged run of the workspace location."""
     options, tags, rest = _split(sys.argv[1:] if argv is None else argv)
     location = options.get("--location")
     default_partition = options.get("--default-partition")
+    partitions = [key for key in (options.get("--partitions") or "").split(",") if key]
+    if partitions and default_partition is not None:
+        raise SystemExit(_USAGE)
     server = None
     if location is not None or tags:
         workspace = Path(os.environ.get("DAGSTER_HOME", "/opt/dagster")) / "workspace.yaml"
@@ -154,10 +204,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     create_run_for_job = DagsterInstance.create_run_for_job
     extra = {RUN_WORKER_TAG: cli_worker_id(), **tags}
     _fail_orphaned_runs(fail_orphaned_cli_runs)
+    run_ids: list[str] = []
 
     def tagged_execute_job(*args: Any, tags: dict[str, str] | None = None, **kwargs: Any) -> Any:
         # Tags the CLI computed itself, such as the partition, win.
-        return execute_job(*args, tags={**extra, **(tags or {})}, **kwargs)
+        result = execute_job(*args, tags={**extra, **(tags or {})}, **kwargs)
+        if getattr(result, "run_id", None):
+            run_ids.append(str(result.run_id))
+        return result
 
     def defaulted_materialize(**kwargs: Any) -> Any:
         if (
@@ -183,6 +237,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         replacements.append((DagsterInstance, "create_run_for_job", located_create_run))
     if default_partition is not None:
         replacements.append((asset_cli, "execute_materialize_command", defaulted_materialize))
+    if partitions:
+        each = _each_partition(
+            execute_materialize,
+            partitions,
+            keep_going="--keep-going" in options,
+            run_ids=run_ids,
+        )
+        replacements.append((asset_cli, "execute_materialize_command", each))
     for owner, name, replacement in replacements:
         setattr(owner, name, replacement)
     sys.argv = ["dagster", "asset", "materialize", *rest]

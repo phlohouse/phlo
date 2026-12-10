@@ -544,14 +544,23 @@ function BranchesPage() {
                       · exact revision pinned
                     </div>
                   </div>
-                  <BranchActions
-                    selected={selected}
-                    target={target}
-                    busy={busy}
-                    env={env}
-                    run={run}
-                    refresh={refresh}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      render={<Link to="/query" search={{ env }} />}
+                    >
+                      Query branch
+                    </Button>
+                    <BranchActions
+                      selected={selected}
+                      target={target}
+                      busy={busy}
+                      env={env}
+                      run={run}
+                      refresh={refresh}
+                    />
+                  </div>
                 </div>
                 <div className="px-4 pb-6 lg:px-7">
                   <BranchEvidence

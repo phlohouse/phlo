@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
+export type NavSection = 'observe' | 'data' | 'build' | 'footer'
+
 type NavItem = {
   to:
     | '/'
@@ -32,6 +34,7 @@ type NavItem = {
   label: string
   Icon: LucideIcon
   exact: boolean
+  section: NavSection
   /** Shown in the phone tab bar */
   mobile: boolean
 }
@@ -42,6 +45,7 @@ export const navItems: Array<NavItem> = [
     label: 'Overview',
     Icon: LayoutGridIcon,
     exact: true,
+    section: 'observe',
     mobile: true,
   },
   {
@@ -49,6 +53,15 @@ export const navItems: Array<NavItem> = [
     label: 'Incidents',
     Icon: TriangleAlertIcon,
     exact: false,
+    section: 'observe',
+    mobile: true,
+  },
+  {
+    to: '/pipelines',
+    label: 'Pipelines',
+    Icon: WorkflowIcon,
+    exact: false,
+    section: 'observe',
     mobile: true,
   },
   {
@@ -56,6 +69,7 @@ export const navItems: Array<NavItem> = [
     label: 'Assets',
     Icon: DatabaseIcon,
     exact: false,
+    section: 'data',
     mobile: true,
   },
   {
@@ -63,6 +77,7 @@ export const navItems: Array<NavItem> = [
     label: 'Sources',
     Icon: DownloadIcon,
     exact: false,
+    section: 'data',
     mobile: false,
   },
   {
@@ -70,6 +85,7 @@ export const navItems: Array<NavItem> = [
     label: 'Data products',
     Icon: BoxIcon,
     exact: false,
+    section: 'data',
     mobile: false,
   },
   {
@@ -77,6 +93,7 @@ export const navItems: Array<NavItem> = [
     label: 'Metrics',
     Icon: BarChart3Icon,
     exact: false,
+    section: 'data',
     mobile: false,
   },
   {
@@ -84,6 +101,7 @@ export const navItems: Array<NavItem> = [
     label: 'Query',
     Icon: SquareTerminalIcon,
     exact: false,
+    section: 'build',
     mobile: false,
   },
   {
@@ -91,20 +109,15 @@ export const navItems: Array<NavItem> = [
     label: 'Notebooks',
     Icon: NotebookIcon,
     exact: false,
+    section: 'build',
     mobile: false,
-  },
-  {
-    to: '/pipelines',
-    label: 'Pipelines',
-    Icon: WorkflowIcon,
-    exact: false,
-    mobile: true,
   },
   {
     to: '/transform',
     label: 'Transform',
     Icon: SparklesIcon,
     exact: false,
+    section: 'build',
     mobile: false,
   },
   {
@@ -112,6 +125,7 @@ export const navItems: Array<NavItem> = [
     label: 'Branches',
     Icon: GitBranchIcon,
     exact: false,
+    section: 'build',
     mobile: false,
   },
   {
@@ -119,6 +133,7 @@ export const navItems: Array<NavItem> = [
     label: 'Settings',
     Icon: SlidersHorizontalIcon,
     exact: false,
+    section: 'footer',
     mobile: false,
   },
 ]

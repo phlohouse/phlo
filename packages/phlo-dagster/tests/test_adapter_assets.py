@@ -595,6 +595,22 @@ def test_check_only_selection_is_rejected_before_provider_execution():
     )
 
 
+def test_unpartitioned_asset_has_no_partition_in_a_partitioned_run():
+    """A seed next to daily models runs once, with no partition of its own."""
+    seen: dict[str, str | None] = {}
+
+    @dg.asset
+    def seed(context):
+        seen["seed"] = adapter.DagsterRuntime(context).partition_key
+
+    @dg.asset(partitions_def=dg.DailyPartitionsDefinition(start_date="2026-01-01"), deps=[seed])
+    def model(context):
+        seen["model"] = adapter.DagsterRuntime(context).partition_key
+
+    assert dg.materialize([seed, model], partition_key="2026-02-01").success
+    assert seen == {"seed": None, "model": "2026-02-01"}
+
+
 def _attempts_until_failure(error: Exception) -> tuple[int, dg.ExecuteInProcessResult]:
     attempts = []
 

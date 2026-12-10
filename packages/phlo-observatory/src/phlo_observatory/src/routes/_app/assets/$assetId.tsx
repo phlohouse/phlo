@@ -12,6 +12,7 @@ import {
   getAssetDetail,
 } from '@/lib/data/api/assets'
 import { PageHeader } from '@/components/phlo/page'
+import { ExtensionSlots } from '@/components/phlo/extension-slots'
 import { LayerSwatch, Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -127,6 +128,10 @@ function AssetPage() {
             >
               <CodeIcon /> Query
             </Link>
+            <ExtensionSlots
+              slotId="asset.detail.actions"
+              props={{ asset, env }}
+            />
             <Button
               disabled={asset.is_source || !jobs.length}
               onClick={() =>

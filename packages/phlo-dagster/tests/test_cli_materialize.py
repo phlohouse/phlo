@@ -631,3 +631,125 @@ def test_materialize_json_dry_run_preserves_selection_partition_and_backend(
     else:
         assert "--user" not in argv
     assert argv[-4:] == ["--select", "tag:silver", "--partition", "2026-02-03"]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (("2026-08-04", None), ["2026-08-04"]),
+        (("2026-08-05, 2026-08-04", None), ["2026-08-05", "2026-08-04"]),
+        ((None, "2026-08-04..2026-08-06"), ["2026-08-04", "2026-08-05", "2026-08-06"]),
+        ((None, "2026-08-04..2026-08-04"), ["2026-08-04"]),
+        ((None, None), []),
+    ],
+)
+def test_partitions_come_in_the_order_given(args, expected) -> None:
+    from phlo_dagster.cli_materialize import parse_partitions
+
+    assert parse_partitions(*args) == expected
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("2026-08-04", "2026-08-04..2026-08-05"),
+        ("2026-08-04,,2026-08-05", None),
+        ("2026-08-04,2026-08-04", None),
+        (None, "2026-08-04"),
+        (None, "2026-08-05..2026-08-04"),
+        (None, "yesterday..today"),
+    ],
+)
+def test_malformed_partition_lists_are_refused(args) -> None:
+    import click
+
+    from phlo_dagster.cli_materialize import parse_partitions
+
+    with pytest.raises(click.UsageError):
+        parse_partitions(*args)
+
+
+@patch("phlo_dagster.cli_materialize.find_dagster_container", return_value="mock-container")
+@patch("phlo_dagster.cli_materialize.get_project_name", return_value="mock-project")
+def test_several_partitions_run_in_one_command(mock_project, mock_container) -> None:
+    result = CliRunner().invoke(
+        materialize,
+        ["dlt_orders", "--dry-run", "--partition-range", "2026-01-02..2026-01-04", "--keep-going"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "--partitions 2026-01-02,2026-01-03,2026-01-04 --keep-going" in result.output
+    assert "--partition " not in result.output
+    assert "--default-partition" not in result.output
+
+
+@patch("phlo_dagster.cli_materialize.find_dagster_container", return_value="mock-container")
+@patch("phlo_dagster.cli_materialize.get_project_name", return_value="mock-project")
+def test_keep_going_needs_several_partitions(mock_project, mock_container) -> None:
+    result = CliRunner().invoke(materialize, ["dlt_orders", "-p", "2026-01-02", "--keep-going"])
+
+    assert result.exit_code != 0
+    assert "--keep-going needs several partitions" in result.output
+
+
+def test_wap_materializes_one_partition_per_call(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "phlo_dagster.cli_materialize.load_wap_config",
+        lambda: type("Config", (), {"enabled": True})(),
+    )
+    result = CliRunner().invoke(materialize, ["dlt_orders", "-p", "2026-01-02,2026-01-03"])
+
+    assert result.exit_code != 0
+    assert "use phlo backfill for several" in result.output
+
+
+@pytest.mark.parametrize("output_json", [False, True])
+@patch("phlo_dagster.cli_materialize.find_dagster_container", return_value="mock-container")
+@patch("phlo_dagster.cli_materialize.get_project_name", return_value="mock-project")
+def test_each_partition_reports_its_own_outcome(
+    mock_project, mock_container, monkeypatch, output_json
+) -> None:
+    from phlo_dagster.tagged_materialize import PARTITION_RESULT_PREFIX
+
+    lines = [
+        PARTITION_RESULT_PREFIX
+        + json.dumps({"partition": "2026-01-02", "status": "success", "run_id": "aaaa1111bbbb"}),
+        "Dagster chatter\n",
+        PARTITION_RESULT_PREFIX
+        + json.dumps({"partition": "2026-01-03", "status": "failure", "error": "boom"}),
+    ]
+
+    class FakeProcess:
+        stdout = iter(line + "\n" for line in lines)
+
+        def wait(self) -> int:
+            return 1
+
+    monkeypatch.setattr(
+        "phlo_dagster.cli_materialize.subprocess.Popen", lambda *_args, **_kwargs: FakeProcess()
+    )
+    monkeypatch.setattr(
+        "phlo_dagster.materialization_command.container_host_identity",
+        lambda _backend: (1000, 1000),
+    )
+    monkeypatch.setattr(
+        "phlo_dagster.cli_materialize.wait_for_dagster_runtime", lambda *args, **kwargs: None
+    )
+    args = ["dlt_orders", "-p", "2026-01-02,2026-01-03,2026-01-04"]
+    result = CliRunner().invoke(materialize, [*args, "--json"] if output_json else args)
+
+    assert result.exit_code == 1
+    if output_json:
+        payload = json.loads(result.output)
+        assert payload["status"] == "error"
+        assert [item["status"] for item in payload["data"]["partitions"]] == [
+            "success",
+            "failure",
+            "not_run",
+        ]
+        assert payload["data"]["partitions"][1]["error"] == "boom"
+    else:
+        assert "2026-01-02  ok  (phlo logs --run aaaa1111)" in result.output
+        assert "2026-01-03  failed" in result.output
+        assert "2026-01-04  not run" in result.output
+        assert PARTITION_RESULT_PREFIX not in result.output

@@ -319,9 +319,13 @@ export function CatalogExtensionPage() {
   const { useCallback, useEffect, useRef, useState } = React
   const el = React.createElement
 
+  const initialQ =
+    typeof window !== 'undefined' && window.location.search
+      ? new URLSearchParams(window.location.search).get('q') || ''
+      : ''
   const [status, setStatus] = useState(null)
   const [view, setView] = useState('search')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQ)
   const [activeFacet, setActiveFacet] = useState('')
   const [searchResult, setSearchResult] = useState({ items: [], total: 0, facets: {} })
   const [terms, setTerms] = useState([])
@@ -377,8 +381,10 @@ export function CatalogExtensionPage() {
         if (!active) return
         setStatus(st)
         if (st.enabled && st.status === 'ok') {
+          const params = new URLSearchParams({ limit: '50' })
+          if (initialQ.trim()) params.set('q', initialQ.trim())
           const [assets, termTree] = await Promise.all([
-            apiFetch('/api/v1/catalog/assets?limit=50'),
+            apiFetch(`/api/v1/catalog/assets?${params.toString()}`),
             apiFetch('/api/v1/catalog/terms/tree'),
           ])
           if (!active) return
@@ -1289,5 +1295,136 @@ export function CatalogExtensionPage() {
                 ),
           ),
         ),
+  )
+}
+
+/** Extension slot button rendered inside Observatory's asset detail header. */
+export function CatalogAssetActionSlot({ asset, env }) {
+  const React = typeof globalThis !== 'undefined' ? globalThis.__phloReact : null
+  if (!React) return null
+  const el = React.createElement
+  const target = (asset && (asset.relation || asset.id)) || ''
+  const params = new URLSearchParams()
+  if (env) params.set('env', String(env))
+  if (target) params.set('q', String(target))
+  const href = `/extensions/catalog?${params.toString()}`
+  return el(
+    'a',
+    {
+      href,
+      style: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        height: '32px',
+        padding: '0 12px',
+        borderRadius: '8px',
+        border: '1px solid var(--border, #e5e7eb)',
+        background: 'var(--card, transparent)',
+        color: 'var(--foreground, inherit)',
+        fontSize: '13px',
+        fontWeight: 500,
+        textDecoration: 'none',
+        whiteSpace: 'nowrap',
+      },
+    },
+    'Catalogue ↗',
+  )
+}
+
+/** Extension settings panel rendered inside Observatory Settings. */
+export function CatalogSettingsPanel({ env }) {
+  const React = typeof globalThis !== 'undefined' ? globalThis.__phloReact : null
+  if (!React) return null
+  const { useEffect, useState } = React
+  const el = React.createElement
+  const [info, setInfo] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      apiFetch('/api/v1/catalog/status').catch(() => null),
+      apiFetch('/api/v1/catalog/assets?limit=1').catch(() => null),
+    ]).then(([st, assets]) => {
+      if (!active) return
+      setInfo({ status: st, total: assets && typeof assets.total === 'number' ? assets.total : null })
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const healthy = Boolean(info && info.status && info.status.enabled && info.status.status === 'ok')
+  const href = env ? `/extensions/catalog?env=${encodeURIComponent(env)}` : '/extensions/catalog'
+
+  return el(
+    'section',
+    {
+      style: {
+        border: '1px solid var(--border-card, var(--border, #e5e7eb))',
+        borderRadius: '12px',
+        background: 'var(--card, transparent)',
+        padding: '16px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+      },
+    },
+    el(
+      'div',
+      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+      el(
+        'div',
+        null,
+        el('div', { style: { fontSize: '14px', fontWeight: 600 } }, 'Catalogue service'),
+        el(
+          'div',
+          { style: { fontSize: '13px', color: 'var(--muted-foreground, #6b7280)', marginTop: '2px' } },
+          'Live status from phlo-catalog extension.',
+        ),
+      ),
+      el(
+        'a',
+        {
+          href,
+          style: {
+            border: '1px solid var(--border, #e5e7eb)',
+            borderRadius: '8px',
+            padding: '6px 12px',
+            fontSize: '13px',
+            fontWeight: 500,
+            color: 'var(--foreground, inherit)',
+            textDecoration: 'none',
+          },
+        },
+        'Open Catalogue ↗',
+      ),
+    ),
+    el(
+      'div',
+      { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' } },
+      el(
+        'div',
+        { style: { border: '1px solid var(--border, #e5e7eb)', borderRadius: '8px', padding: '8px 12px' } },
+        el('div', { style: { fontSize: '11.5px', color: 'var(--muted-foreground, #6b7280)' } }, 'Status'),
+        el('div', { style: { fontSize: '13.5px', fontWeight: 600, marginTop: '2px' } }, !info ? 'Checking…' : healthy ? 'Connected' : 'Unavailable'),
+      ),
+      el(
+        'div',
+        { style: { border: '1px solid var(--border, #e5e7eb)', borderRadius: '8px', padding: '8px 12px' } },
+        el('div', { style: { fontSize: '11.5px', color: 'var(--muted-foreground, #6b7280)' } }, 'Version'),
+        el(
+          'div',
+          { style: { fontSize: '13.5px', fontWeight: 600, fontFamily: 'ui-monospace, monospace', marginTop: '2px' } },
+          (info && info.status && ((info.status.service && info.status.service.version) || info.status.version)) || '—',
+        ),
+      ),
+      el(
+        'div',
+        { style: { border: '1px solid var(--border, #e5e7eb)', borderRadius: '8px', padding: '8px 12px' } },
+        el('div', { style: { fontSize: '11.5px', color: 'var(--muted-foreground, #6b7280)' } }, 'Indexed assets'),
+        el('div', { style: { fontSize: '13.5px', fontWeight: 600, marginTop: '2px' } }, info && info.total !== null ? String(info.total) : '—'),
+      ),
+    ),
   )
 }

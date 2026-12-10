@@ -545,15 +545,31 @@ const desktopCellRenderers: Record<string, DesktopCellRenderer> = {
     )
   },
   freshness: (asset) => <FreshnessCell asset={asset} />,
-  lastMaterialized: (asset) => (
-    <time
-      dateTime={asset.last_materialization_at ?? undefined}
-      title={asset.last_materialization_at ?? undefined}
-      className="block whitespace-pre-line leading-tight"
-    >
-      {formatAssetTimestamp(asset.last_materialization_at).replace(', ', '\n')}
-    </time>
-  ),
+  lastMaterialized: (asset) => {
+    const ts = asset.last_materialization_at ?? asset.freshness_observed_at
+    const isSnapshotFallback =
+      !asset.last_materialization_at && Boolean(asset.freshness_observed_at)
+    return (
+      <time
+        dateTime={ts ?? undefined}
+        title={
+          ts
+            ? isSnapshotFallback
+              ? `Observed via ${asset.freshness_source ?? 'table snapshot'}: ${ts}`
+              : ts
+            : undefined
+        }
+        className="block whitespace-pre-line leading-tight"
+      >
+        {formatAssetTimestamp(ts).replace(', ', '\n')}
+        {isSnapshotFallback ? (
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">
+            Snapshot
+          </span>
+        ) : null}
+      </time>
+    )
+  },
   rowCount: (asset) =>
     asset.row_count == null ? (
       asset.table_metadata_error ? (

@@ -1323,6 +1323,8 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset_name` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `partition` | option | `-p` `--partition` | `text` | false | `Sentinel.UNSET` | none |
+| `partition_range` | option | `--partition-range` | `text` | false | `Sentinel.UNSET` | none |
+| `keep_going` | option | `--keep-going` | `boolean` | false | `false` | flag |
 | `no_default_partition` | option | `--no-default-partition` | `boolean` | false | `false` | flag |
 | `select` | option | `--select` | `text` | false | `Sentinel.UNSET` | none |
 | `no_contract_refresh` | option | `--no-contract-refresh` | `boolean` | false | `false` | flag |
