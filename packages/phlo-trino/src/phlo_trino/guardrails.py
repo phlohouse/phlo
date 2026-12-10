@@ -18,6 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from phlo.config.tls import project_tls_enabled
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -253,9 +254,15 @@ def _warn_heap(guardrails: Guardrails) -> None:
         )
 
 
-def render_config_properties(guardrails: Guardrails) -> str:
-    """Return the bundled coordinator properties with the guardrail limits applied."""
-    lines = _bundled("config.properties").splitlines()
+def bundled_config_properties(project_config: Mapping[str, Any]) -> str:
+    """The bundled coordinator properties the project runs: the HTTPS ones with TLS on."""
+    tls = project_tls_enabled(project_config)
+    return _bundled("tls/config.properties" if tls else "config.properties")
+
+
+def render_config_properties(guardrails: Guardrails, base: str | None = None) -> str:
+    """Return the coordinator properties (bundled by default) with the guardrail limits applied."""
+    lines = (base if base is not None else _bundled("config.properties")).splitlines()
     if guardrails.query_max_memory_per_node:
         lines = [
             f"query.max-memory-per-node={guardrails.query_max_memory_per_node}"
@@ -359,7 +366,9 @@ def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str |
     if guardrails is None:
         return {RESOURCE_GROUPS_PROPERTIES: None, RESOURCE_GROUPS_JSON: None}
     generated: dict[str, str | None] = {
-        CONFIG_PROPERTIES: render_config_properties(guardrails),
+        CONFIG_PROPERTIES: render_config_properties(
+            guardrails, bundled_config_properties(project_config)
+        ),
         RESOURCE_GROUPS_PROPERTIES: None,
         RESOURCE_GROUPS_JSON: None,
     }

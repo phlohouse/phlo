@@ -31,6 +31,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `backup` | `BackupConfig` | `BackupConfig()` | Backup settings. Absent means sets stay in `.phlo/backups`. |
 | `retention` | `dict[str, RetentionRuleConfig]` | `{}` | Per-table data retention, keyed by table name, for tables Phlo did not create. Absent means nothing is deleted. See [Delete data past its retention window](../guides/retain-data.md). |
 | `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
+| `query_auth` | `QueryAuthConfig` | `QueryAuthConfig()` | Opt-in sign-in for the stack's query engines. |
 | `alerts` | `AlertsConfig \| None` | `None` | Opt-in alerting. Absent means phlo sends no alerts. See [Send alerts](../guides/send-alerts.md). |
 
 ### NotebooksConfig
@@ -83,6 +84,12 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `enabled` | `bool` | `false` | Generate a local CA and per-service certificates in `.phlo/certs` and serve PostgreSQL, MinIO, Nessie and Trino over TLS with the stack's clients verifying them. `phlo services init --tls` sets it. See [Secure the stack](../guides/secure-the-stack.md#encrypt-traffic-inside-the-stack). |
+
+### QueryAuthConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | `bool` | `false` | Query engines that check passwords (Trino) accept only the identities the stack's services declare, each with a generated password and read or write access. Needs `tls`. `phlo services init --query-auth` records both. See [Secure the stack](../guides/secure-the-stack.md#sign-in-for-the-query-engine). |
 
 ### AlertsConfig
 

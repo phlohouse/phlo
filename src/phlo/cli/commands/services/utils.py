@@ -29,6 +29,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config.query_auth import QUERY_AUTH_ENV, project_query_auth_enabled
 from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
 from phlo.config_schema import KERNEL_NETWORK_MODES
 from phlo.hooks.emitters import ServiceLifecycleEventContext
@@ -376,13 +377,16 @@ def detect_phlo_source_path() -> str | None:
 def _get_env_overrides(config: dict) -> dict[str, object]:
     """Return the service environment override mapping from loaded configuration.
 
-    ``tls: {enabled: true}`` contributes ``PHLO_TLS_ENABLED`` so generation and
-    every client of the stack read one switch.
+    ``tls: {enabled: true}`` contributes ``PHLO_TLS_ENABLED`` and
+    ``query_auth: {enabled: true}`` contributes ``PHLO_QUERY_AUTH``, so generation
+    and every client of the stack read one switch for each.
     """
     env_overrides = config.get("env", {})
     env_overrides = env_overrides if isinstance(env_overrides, dict) else {}
     if project_tls_enabled(config):
-        return {**env_overrides, TLS_ENABLED_ENV: "true"}
+        env_overrides = {**env_overrides, TLS_ENABLED_ENV: "true"}
+    if project_query_auth_enabled(config):
+        env_overrides = {**env_overrides, QUERY_AUTH_ENV: "true"}
     return env_overrides
 
 
@@ -869,15 +873,31 @@ def apply_project_tls(
 ) -> list[ServiceDefinition]:
     """Apply the TLS overlay when ``phlo.yaml`` turns TLS on, issuing missing certificates.
 
+    Query sign-in (``query_auth``) rides on TLS, so its overlay is applied here too.
+
     With TLS off the services come back untouched, so the render is identical to a
     project that never heard of TLS. ``force`` reissues every leaf (rotation); the CA
     is kept unless missing.
     """
+    from phlo.plugins.compose.query_auth import apply_query_auth
     from phlo.plugins.compose.tls import apply_tls, tls_services
 
+    query_auth = project_query_auth_enabled(config)
     if not project_tls_enabled(config):
+        if query_auth:
+            # Query passwords never cross the network in clear text.
+            raise user_error(
+                "query_auth needs TLS",
+                details={
+                    "Fix": "set tls: {enabled: true} in phlo.yaml, or run "
+                    "phlo services init --query-auth, which records both"
+                },
+            )
         return services
-    overlaid = apply_tls(services, True)
+    try:
+        overlaid = apply_query_auth(apply_tls(services, True), query_auth)
+    except ValueError as exc:
+        raise user_error("query sign-in cannot be set up", details={"Error": str(exc)}) from exc
     if issue:
         from phlo.cli.infrastructure.tls_certs import ensure_certificates
 

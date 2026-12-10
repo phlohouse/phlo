@@ -38,7 +38,34 @@ if [ "$(id -u)" = 0 ]; then
         /etc/trino/node.properties \
         /etc/trino/catalog/iceberg.properties \
         /etc/trino/catalog/iceberg_dev.properties \
-        /etc/trino/catalog/delta.properties
+        /etc/trino/catalog/delta.properties \
+        /etc/trino/QueryIdentities.java
+
+    # Files phlo.yaml settings add (access_policies, query_auth) exist only then.
+    for config in /etc/trino/access-control.properties /etc/trino/access-control.json \
+        /etc/trino/password-authenticator.properties /etc/trino/group-provider.properties; do
+        if [ -e "$config" ] || [ -L "$config" ]; then
+            prepare_config_access "$config"
+        fi
+    done
+
+    # Query sign-in: Trino accepts only the stack's identities. Their passwords
+    # arrive in a file only root can read and become hashes in a directory only
+    # Trino's user can read; the passwords themselves are never written anywhere.
+    if [ "${PHLO_QUERY_AUTH:-}" = true ]; then
+        identities=/run/secrets/phlo-query-identities
+        auth_dir=/run/phlo-query-auth
+        if [ ! -f "$identities" ]; then
+            echo "trino: query_auth is on but $identities is missing; run phlo services init" >&2
+            exit 1
+        fi
+        rm -rf "$auth_dir"
+        mkdir -m 0700 "$auth_dir"
+        (umask 077 && java /etc/trino/QueryIdentities.java "$identities" "$auth_dir")
+        chown -R trino:trino "$auth_dir"
+        chmod 0500 "$auth_dir"
+        chmod 0400 "$auth_dir"/*
+    fi
 
     # Preserve the bind mount's group so the host can still regenerate config.
     # Leave all other catalog files and their permissions unchanged.

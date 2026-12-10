@@ -18,6 +18,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.logging import get_logger
+from phlo_trino.guardrails import bundled_config_properties
 
 logger = get_logger(__name__)
 
@@ -132,7 +133,7 @@ def with_audit_main(
     if parse_audit_log(project_config) is None:
         result[MAIN_LISTENER] = None
         return result
-    config = result.get(_MAIN_CONFIG) or _bundled("config.properties")
+    config = result.get(_MAIN_CONFIG) or bundled_config_properties(project_config)
     result[_MAIN_CONFIG] = _register(config)
     result[MAIN_LISTENER] = listener_properties("trino")
     return result

@@ -296,6 +296,10 @@ class TrinoResource:
     ref: str | None = None
     runtime: RuntimeContext | None = None
 
+    def _signed_in_user(self) -> str:
+        """The user requests name: the signed-in identity when query sign-in is on."""
+        return get_trino_settings().trino_signed_in_user(self.user)
+
     def wap_backend_identity(self) -> dict[str, Any]:
         """Expose the effective process connection without credentials."""
         return {
@@ -376,7 +380,7 @@ class TrinoResource:
         bootstrap = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
-            user=self.user,
+            user=self._signed_in_user(),
             catalog="system",
             schema="runtime",
             **get_trino_settings().trino_connect_args(),
@@ -427,7 +431,7 @@ class TrinoResource:
         bootstrap = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
-            user=self.user,
+            user=self._signed_in_user(),
             catalog="system",
             schema="runtime",
             **get_trino_settings().trino_connect_args(),
@@ -461,7 +465,7 @@ class TrinoResource:
         connection = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
-            user=self.user,
+            user=self._signed_in_user(),
             catalog=self._resolved_catalog(),
             schema=schema,
             **get_trino_settings().trino_connect_args(),
@@ -532,7 +536,7 @@ class TrinoResource:
         bootstrap = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
-            user=self.user,
+            user=self._signed_in_user(),
             catalog="system",
             schema="runtime",
             **get_trino_settings().trino_connect_args(),
@@ -600,10 +604,12 @@ class TrinoResource:
         settings = get_trino_settings()
         host = self.host or config.trino_host
         port = self.port or config.trino_port
+        credentials = settings.trino_credentials()
         return EngineSession(
             dialect="trino",
             endpoint=f"{settings.trino_scheme()}://{host}:{port}",
-            user=self.user,
+            user=credentials[0] if credentials else self.user,
+            password=credentials[1] if credentials else None,
             catalog=self.catalog or config.trino_catalog,
             ca_file=getattr(settings, "_ca_file", None) or None,
         )

@@ -52,6 +52,16 @@ def test_dead_trino_settings_no_longer_count_as_hardening() -> None:
     assert checks["trino.https"].state is AdvisorState.INFO
 
 
+def test_query_sign_in_is_authentication() -> None:
+    checks = _states({"PHLO_QUERY_AUTH": "true"}, ports={"trino": ("8080:8080",)})
+
+    assert checks["trino.authentication"].state is AdvisorState.OK
+
+
+def test_missing_authentication_points_to_query_sign_in() -> None:
+    assert "--query-auth" in (_states({})["trino.authentication"].fix or "")
+
+
 def test_internal_tls_is_https() -> None:
     assert _states({"PHLO_TLS_ENABLED": "true"})["trino.https"].state is AdvisorState.OK
 

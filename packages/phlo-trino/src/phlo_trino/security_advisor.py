@@ -16,6 +16,7 @@ from phlo.security.advisor import (
     ok,
 )
 
+from phlo.config.query_auth import query_auth_enabled
 from phlo_trino.guardrails import parse_guardrails
 from phlo_trino.query_audit import parse_audit_log
 
@@ -33,18 +34,7 @@ class TrinoSecurityAdvisor:
                 )
             ]
         results: list[AdvisorCheck] = []
-        # Phlo does not configure Trino authentication: a Trino user name is
-        # whatever the client says, so exposure decides how much that matters.
-        results.append(
-            finding(
-                "trino.authentication",
-                context.severity_by_exposure(),
-                "Trino accepts queries without authentication: a client can name any user.",
-                "Keep Trino's port on loopback (the default). access_policies in phlo.yaml "
-                "restrict what each named user sees, but cannot stop a client naming another user.",
-                source=_SOURCE,
-            )
-        )
+        results.append(_authentication_check(context))
         if (context.env.get("PHLO_TLS_ENABLED") or "").strip().lower() in {
             "true",
             "1",
@@ -65,6 +55,26 @@ class TrinoSecurityAdvisor:
         results.append(_guardrails_check(context))
         results.append(_audit_log_check(context))
         return results
+
+
+def _authentication_check(context: AdvisorContext) -> AdvisorCheck:
+    if query_auth_enabled(context.env):
+        return ok(
+            "trino.authentication",
+            "Trino accepts only the stack's signed-in identities (query_auth).",
+            source=_SOURCE,
+        )
+    # Without query_auth a Trino user name is whatever the client says, so
+    # exposure decides how much that matters.
+    return finding(
+        "trino.authentication",
+        context.severity_by_exposure(),
+        "Trino accepts queries without authentication: a client can name any user.",
+        "Run `phlo services init --query-auth` so Trino accepts only the stack's identities, "
+        "each with its own password. access_policies in phlo.yaml restrict what each named "
+        "user sees, but cannot stop a client naming another user.",
+        source=_SOURCE,
+    )
 
 
 def _guardrails_check(context: AdvisorContext) -> AdvisorCheck:

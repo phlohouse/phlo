@@ -7525,6 +7525,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "query_auth",
+          "nargs": 1,
+          "options": [
+            "--query-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "encrypt_secrets",
           "nargs": 1,
           "options": [
