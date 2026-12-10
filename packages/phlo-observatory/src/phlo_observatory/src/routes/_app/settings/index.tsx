@@ -484,6 +484,9 @@ function SettingsPage() {
               {error}
             </div>
           ) : null}
+          {tab !== 'health' ? (
+            <ReadinessAlertBanner readiness={readiness} />
+          ) : null}
 
           {tab === 'features' ? (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -850,6 +853,35 @@ function ServiceHealthCard({
         )}
       </div>
     </SettingsCard>
+  )
+}
+
+function ReadinessAlertBanner({
+  readiness,
+}: {
+  readiness: Awaited<
+    ReturnType<typeof optionalRead<Awaited<ReturnType<typeof getReadiness>>>>
+  >
+}) {
+  if (readiness.state !== 'available') return null
+  const issues = Object.entries(readiness.data.capabilities).flatMap(
+    ([name, checks]) =>
+      checks
+        .filter((check) => check.state !== 'ready')
+        .map((check) => ({ name, check })),
+  )
+  if (!issues.length) return null
+  return (
+    <div className="flex flex-col gap-2">
+      {issues.map(({ name, check }, index) => (
+        <PanelUnavailable
+          key={`${name}:${index}`}
+          title={name.replaceAll('_', ' ')}
+          status={check.state}
+          message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
+        />
+      ))}
+    </div>
   )
 }
 
