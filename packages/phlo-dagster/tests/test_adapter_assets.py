@@ -9,6 +9,7 @@ import dagster as dg
 import pytest
 from phlo_dagster import adapter
 
+from phlo.exceptions import NonRetryableError
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -617,3 +618,48 @@ def test_an_explicit_attempt_tag_wins_over_the_retry_count():
 
     assert dg.materialize([tagged], tags={"phlo/attempt": "4"}).success
     assert observed == [4]
+
+
+def _attempts_until_failure(error: Exception) -> tuple[int, dg.ExecuteInProcessResult]:
+    attempts = []
+
+    def run(runtime):
+        # Like dlt ingestion: a generator that fails while it is consumed.
+        attempts.append(runtime.run_id)
+        raise error
+        yield
+
+    spec = AssetSpec(
+        key="rejected",
+        group=None,
+        description=None,
+        run=RunSpec(fn=run, max_retries=2, retry_delay_seconds=1),
+    )
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[spec], checks=[], resources=[]
+    )
+    result = dg.materialize([definitions.resolve_assets_def("rejected")], raise_on_error=False)
+    return len(attempts), result
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("row 3: amount is not a number"),
+        NonRetryableError("export is empty"),
+    ],
+)
+def test_an_error_a_retry_cannot_fix_fails_once_with_its_message(error):
+    attempts, result = _attempts_until_failure(error)
+    assert attempts == 1
+    assert not result.success
+    (failure,) = [event for event in result.all_events if event.is_step_failure]
+    message = failure.step_failure_data.user_failure_data.description
+    assert message.startswith(f"{type(error).__name__}: {error}")
+    assert "not retried" in message
+
+
+def test_a_transient_error_is_still_retried():
+    attempts, result = _attempts_until_failure(ConnectionError("source reset the connection"))
+    assert attempts == 3
+    assert not result.success

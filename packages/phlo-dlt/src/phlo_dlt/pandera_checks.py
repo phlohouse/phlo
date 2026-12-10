@@ -35,6 +35,7 @@ from typing import Any
 
 import pandas as pd
 
+from phlo.exceptions import NonRetryableError
 from phlo.capabilities.specs import CheckResult
 from phlo.operations.parquet_validation import (
     ValidationMode,
@@ -125,7 +126,7 @@ class PanderaContractEvaluation:
 
 
 @dataclass(frozen=True, slots=True)
-class PanderaContractValidationError(RuntimeError):
+class PanderaContractValidationError(NonRetryableError, RuntimeError):
     """Raised when strict Pandera validation fails before a visible write.
 
     Raised when strict validation is enabled and the contract check fails;

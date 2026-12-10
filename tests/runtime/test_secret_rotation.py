@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import sys
 import types
 from dataclasses import dataclass, field
@@ -186,6 +187,27 @@ def test_rotation_applies_restarts_verifies_and_cleans_up(root, calls):
         "OTHER": "kept",
     }
     assert not (root / rotation.JOURNAL).exists()
+
+
+def test_a_rotated_secret_keeps_its_declared_format(root):
+    write(root, {"KMS": "phlo-minio-key:old"})
+    definition = ServiceDefinition(
+        name="app",
+        description="app",
+        env_vars={
+            "KMS": {
+                "secret": True,
+                "generate": {"format": "phlo-minio-key:{base64:32}"},
+                "rotate": "restart",
+            }
+        },
+    )
+
+    rotation.rotate(root, plan(root, [definition]), stack=FakeStack(running=["app"]))
+
+    value = store.read_project_secrets(root / ".phlo")["KMS"]
+    assert value.startswith("phlo-minio-key:") and value != "phlo-minio-key:old"
+    assert len(base64.b64decode(value.removeprefix("phlo-minio-key:"))) == 32
 
 
 def test_a_failed_apply_undoes_what_was_already_changed(root, calls):
