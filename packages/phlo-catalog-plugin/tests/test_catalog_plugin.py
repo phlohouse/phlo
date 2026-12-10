@@ -177,3 +177,209 @@ def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
     asset = ext.asset_root.joinpath("catalog.js")
     assert asset.is_file()
     assert "CatalogExtensionPage" in asset.read_text(encoding="utf-8")
+
+
+def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
+    from phlo_catalog_plugin.cli import _client_from_options
+    from phlo_catalog_plugin.cli_plugin import CatalogCliPlugin
+    from phlo_catalog_plugin.client import catalog_base_url, catalog_ingest_token
+
+    cli_plugin = CatalogCliPlugin()
+    assert cli_plugin.metadata.name == "catalog"
+    assert [cmd.name for cmd in cli_plugin.get_cli_commands()] == ["catalogue"]
+
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085/")
+    monkeypatch.setenv("PHLO_CATALOG_INGEST_TOKEN", "  tok-123  ")
+    assert catalog_base_url() == "http://catalog.internal:8085"
+    assert catalog_ingest_token() == "tok-123"
+
+    built = _client_from_options(None, None)
+    assert built.base_url == "http://catalog.internal:8085"
+    assert built.token == "tok-123"
+
+    # Empty push_events short-circuits without network I/O.
+    assert built.push_events([]) == {"accepted": 0}
+
+    # Sync payload includes optional lineage, signals, and prune flags.
+    seen_payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/catalog/sync":
+            seen_payloads.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(200, json={"upserted": 1, "pruned": 0})
+        if request.url.path == "/api/v1/catalog/export/yaml":
+            return httpx.Response(200, text="version: 1\nassets: []\n")
+        return httpx.Response(404)
+
+    mock_client = CatalogClient(
+        "http://catalog:8085", client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    sync_res = mock_client.sync(
+        assets=[{"urn": "phlo:acme:gold.orders"}],
+        lineage=[
+            {"upstream_urn": "phlo:acme:bronze.orders", "downstream_urn": "phlo:acme:gold.orders"}
+        ],
+        signals=[{"urn": "phlo:acme:gold.orders", "kind": "last_run", "status": "success"}],
+        prune_missing=True,
+    )
+    assert sync_res["upserted"] == 1
+    assert seen_payloads[0]["prune_missing"] is True
+    assert len(seen_payloads[0]["lineage"]) == 1
+    assert len(seen_payloads[0]["signals"]) == 1
+
+    # export-yaml -o writes file to disk.
+    monkeypatch.setattr("phlo_catalog_plugin.cli._client_from_options", lambda u, t: mock_client)
+    out_file = tmp_path / "nested" / "catalog.yaml"
+    res = CliRunner().invoke(catalog_group, ["export-yaml", "-o", str(out_file)])
+    assert res.exit_code == 0
+    assert out_file.read_text(encoding="utf-8") == "version: 1\nassets: []\n"
+
+
+def test_cli_sync_discovers_metadata_and_table_store_assets(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    class FakeMetadataProvider:
+        def list_catalog_assets(self):
+            return [{"urn": "bronze.orders", "kind": "table", "name": "orders"}]
+
+        def list_catalog_lineage(self):
+            return [{"upstream_urn": "bronze.orders", "downstream_urn": "gold.orders"}]
+
+    class FakeTableStoreProvider:
+        ref = "main"
+
+        def list_namespaces(self):
+            return [("bronze",), ("gold",), ""]
+
+        def list_tables(self, *, namespace: str):
+            if namespace == "bronze":
+                return [("bronze", "orders")]
+            return ["revenue"]
+
+    monkeypatch.setattr(
+        "phlo_catalog_plugin.cli.list_capabilities",
+        lambda kind: [
+            SimpleNamespace(provider=None),
+            SimpleNamespace(provider=FakeMetadataProvider()),
+        ],
+    )
+    monkeypatch.setattr(
+        "phlo_catalog_plugin.cli.resolve_capability",
+        lambda kind: SimpleNamespace(name="iceberg", provider=FakeTableStoreProvider()),
+    )
+    monkeypatch.setattr(
+        "phlo_catalog_plugin.cli._observe_table_columns",
+        lambda table, branch_name=None: [{"name": "id", "data_type": "int64", "nullable": False}],
+    )
+
+    synced: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        synced.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"upserted": 2})
+
+    mock_client = CatalogClient(
+        "http://catalog:8085", client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    monkeypatch.setattr("phlo_catalog_plugin.cli._client_from_options", lambda u, t: mock_client)
+
+    res = CliRunner().invoke(catalog_group, ["sync", "--project", "acme", "--prune"])
+    assert res.exit_code == 0
+    assert '"upserted": 2' in res.output
+    urns = [a["urn"] for a in synced[0]["assets"]]
+    assert urns == ["phlo:acme:bronze.orders", "phlo:acme:gold.revenue"]
+    assert synced[0]["lineage"][0]["downstream_urn"] == "phlo:acme:gold.orders"
+    assert synced[0]["prune_missing"] is True
+
+
+def test_hooks_plugin_edge_cases_and_column_observation(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from phlo_catalog_plugin.hooks_plugin import (
+        _default_project_name,
+        _observe_table_columns,
+        _split_namespace_name,
+    )
+
+    monkeypatch.setenv("PHLO_PROJECT_NAME", "demo_proj")
+    assert _default_project_name() == "demo_proj"
+    assert _split_namespace_name("orders") == ("", "orders")
+
+    # Observe columns from mock table_store capability.
+    fake_schema = [
+        SimpleNamespace(name="id", type="int64", nullable=False, metadata={b"doc": b"Primary key"}),
+        SimpleNamespace(name="amt", type="double", nullable=True, metadata={"doc": "Amount"}),
+    ]
+    fake_cap = SimpleNamespace(
+        provider=SimpleNamespace(
+            observe_table_schema=lambda table_name, override_ref=None: fake_schema
+        )
+    )
+    monkeypatch.setattr("phlo.capabilities.resolve_capability", lambda kind: fake_cap)
+    cols = _observe_table_columns("bronze.orders", branch_name="main")
+    assert len(cols) == 2
+    assert cols[0]["description"] == "Primary key"
+    assert cols[1]["description"] == "Amount"
+
+    # Inline quality checks on IngestionEvent emit an additional quality signal.
+    ing_with_checks = IngestionEvent(
+        event_type="ingestion.end",
+        asset_key="bronze.orders",
+        table_name="bronze.orders",
+        group_name="bronze",
+        status="success",
+        metrics={
+            "quality_checks": [
+                {"check_name": "not_null_id", "passed": True},
+                {"check_name": "positive_amt", "passed": False},
+            ]
+        },
+    )
+    evts = translate_hook_event(ing_with_checks, project="acme", columns=cols)
+    assert len(evts) == 3
+    assert evts[0]["data"]["columns"] == cols
+    assert evts[2]["data"]["kind"] == "quality"
+    assert evts[2]["data"]["status"] == "failing"
+
+    # Empty targets and __pipeline__ synthetic checks are ignored.
+    assert (
+        translate_hook_event(
+            IngestionEvent(event_type="ingestion.end", asset_key="", table_name="", group_name="")
+        )
+        == []
+    )
+    assert translate_hook_event(TransformEvent(event_type="transform.end", tool="dbt")) == []
+    assert (
+        translate_hook_event(
+            QualityResultEvent(
+                event_type="quality.result",
+                asset_key="__pipeline__",
+                check_name="synthetic",
+                passed=True,
+            )
+        )
+        == []
+    )
+    assert (
+        translate_hook_event(
+            IngestionEvent(
+                event_type="ingestion.start",
+                asset_key="bronze.orders",
+                table_name="bronze.orders",
+                group_name="bronze",
+            )
+        )
+        == []
+    )
+
+    # CatalogHookPlugin metadata, hooks, and fail-open when PHLO_CATALOG_URL is unset.
+    monkeypatch.delenv("PHLO_CATALOG_URL", raising=False)
+    plugin = CatalogHookPlugin()
+    assert plugin.metadata.name == "catalog"
+    assert len(plugin.get_hooks()) == 1
+    assert plugin._resolve_client() is None
+    plugin._handle(ing_with_checks)
+
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog:8085")
+    resolved = plugin._resolve_client()
+    assert resolved is not None and resolved.base_url == "http://catalog:8085"
