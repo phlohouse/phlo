@@ -1,5 +1,5 @@
 {
-  "command_count": 249,
+  "command_count": 253,
   "commands": [
     {
       "capabilities": {
@@ -2270,6 +2270,220 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalogue",
+      "description": "Manage and synchronize the Phlo data catalogue.",
+      "kind": "group",
+      "package": "phlo-catalog-plugin",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalogue export-yaml",
+      "description": "Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.",
+      "kind": "command",
+      "package": "phlo-catalog-plugin",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_URL.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "url",
+          "nargs": 1,
+          "options": [
+            "--url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_INGEST_TOKEN.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "token",
+          "nargs": 1,
+          "options": [
+            "--token"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Output file path.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output",
+          "nargs": 1,
+          "options": [
+            "-o",
+            "--output"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "path"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalogue status",
+      "description": "Check phlo-catalog health.",
+      "kind": "command",
+      "package": "phlo-catalog-plugin",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_URL.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "url",
+          "nargs": 1,
+          "options": [
+            "--url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_INGEST_TOKEN.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "token",
+          "nargs": 1,
+          "options": [
+            "--token"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo catalogue sync",
+      "description": "Push every table the active table store lists to phlo-catalog (idempotent).",
+      "kind": "command",
+      "package": "phlo-catalog-plugin",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_URL.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "url",
+          "nargs": 1,
+          "options": [
+            "--url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Override PHLO_CATALOG_INGEST_TOKEN.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "token",
+          "nargs": 1,
+          "options": [
+            "--token"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Project name used in phlo:<project>:... URNs.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "project",
+          "nargs": 1,
+          "options": [
+            "--project"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Table-store branch/ref to inspect (defaults to main).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Soft-delete missing phlo:* assets.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "prune",
+          "nargs": 1,
+          "options": [
+            "--prune"
+          ],
+          "required": false,
+          "secondary_options": [
+            "--no-prune"
+          ],
+          "type": "boolean"
         }
       ]
     },

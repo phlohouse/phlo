@@ -64,6 +64,9 @@ PY
 fi
 
 # Optionally install extra local packages in dev mode
+if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "${PHLO_CATALOG_URL:-}" ] && [ -d /opt/phlo-dev/packages/phlo-catalog-plugin ]; then
+    PHLO_DEV_EXTRA_PACKAGES="${PHLO_DEV_EXTRA_PACKAGES:+$PHLO_DEV_EXTRA_PACKAGES,}phlo-catalog-plugin"
+fi
 if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "$PHLO_DEV_EXTRA_PACKAGES" ]; then
     echo "Dev mode: installing extra packages: $PHLO_DEV_EXTRA_PACKAGES"
     for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do

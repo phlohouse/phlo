@@ -26,6 +26,7 @@ import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
 import { Route as AppDataProductsIndexRouteImport } from './routes/_app/data-products/index'
 import { Route as AppDataProductsProductIdRouteImport } from './routes/_app/data-products/$productId'
+import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.$name'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
 import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
@@ -121,6 +122,11 @@ const AppDataProductsProductIdRoute =
     path: '/data-products/$productId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppExtensionsNameRoute = AppExtensionsNameRouteImport.update({
+  id: '/extensions/$name',
+  path: '/extensions/$name',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIncidentsIndexRoute = AppIncidentsIndexRouteImport.update({
   id: '/incidents/',
   path: '/incidents/',
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/transform': typeof AppTransformRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
+  '/extensions/$name': typeof AppExtensionsNameRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
+  '/extensions/$name': typeof AppExtensionsNameRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/data-products/$productId': typeof AppDataProductsProductIdRoute
+  '/_app/extensions/$name': typeof AppExtensionsNameRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/transform'
     | '/assets/$assetId'
     | '/data-products/$productId'
+    | '/extensions/$name'
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/'
     | '/assets/$assetId'
     | '/data-products/$productId'
+    | '/extensions/$name'
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/assets/$assetId'
     | '/_app/data-products/$productId'
+    | '/_app/extensions/$name'
     | '/_app/incidents/$incidentId'
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
@@ -462,6 +474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDataProductsProductIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/extensions/$name': {
+      id: '/_app/extensions/$name'
+      path: '/extensions/$name'
+      fullPath: '/extensions/$name'
+      preLoaderRoute: typeof AppExtensionsNameRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/incidents/': {
       id: '/_app/incidents/'
       path: '/incidents'
@@ -542,6 +561,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppDataProductsProductIdRoute: typeof AppDataProductsProductIdRoute
+  AppExtensionsNameRoute: typeof AppExtensionsNameRoute
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
@@ -569,6 +589,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppDataProductsProductIdRoute: AppDataProductsProductIdRoute,
+  AppExtensionsNameRoute: AppExtensionsNameRoute,
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,

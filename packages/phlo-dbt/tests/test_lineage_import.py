@@ -173,3 +173,32 @@ def test_extract_column_lineage_uses_same_name_heuristic() -> None:
             "source_type": "dbt_heuristic",
         },
     ]
+
+
+def test_collect_asset_relations_names_models_and_sources_by_their_tables() -> None:
+    from phlo_dbt.lineage_import import collect_asset_relations
+
+    manifest = {
+        "nodes": {
+            "model.p.stg": {
+                "resource_type": "model",
+                "name": "stg",
+                "schema": "silver",
+                "alias": "stg_orders",
+            },
+            "test.p.t": {"resource_type": "test", "name": "t", "schema": "silver"},
+        },
+        "sources": {
+            "source.p.raw.orders": {
+                "resource_type": "source",
+                "name": "orders",
+                "schema": "raw",
+                "identifier": "orders_v1",
+            }
+        },
+    }
+    translator = SimpleNamespace(get_asset_key=lambda props: f"key_{props['name']}")
+    assert collect_asset_relations(manifest, translator=translator) == {
+        "key_stg": "silver.stg_orders",
+        "key_orders": "raw.orders_v1",
+    }

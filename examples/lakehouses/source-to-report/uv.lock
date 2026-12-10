@@ -1995,6 +1995,7 @@ dev = [
     { name = "phlo-alerting", editable = "../../../packages/phlo-alerting" },
     { name = "phlo-alloy", editable = "../../../packages/phlo-alloy" },
     { name = "phlo-api", extras = ["notebook-host", "notebooks"], editable = "../../../packages/phlo-api" },
+    { name = "phlo-catalog-plugin", editable = "../../../packages/phlo-catalog-plugin" },
     { name = "phlo-clickhouse", editable = "../../../packages/phlo-clickhouse" },
     { name = "phlo-clickstack", editable = "../../../packages/phlo-clickstack" },
     { name = "phlo-core-plugins", editable = "../../../packages/phlo-core-plugins" },

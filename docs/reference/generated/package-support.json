@@ -1,5 +1,5 @@
 {
-  "package_count": 45,
+  "package_count": 46,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -171,6 +171,15 @@
       "scope": "optional",
       "status": "preview",
       "version": "0.16.2"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo",
+      "name": "phlo-catalog-plugin",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",

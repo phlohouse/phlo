@@ -13,6 +13,24 @@ const adminSettingsSchema = z.object({
   version: z.number().int().nonnegative(),
   values: z.record(z.string(), settingValueSchema),
 })
+export { adminSettingsSchema }
+
+export const workspaceFeaturesSchema = z.object({
+  notebooks: z.boolean(),
+  dataProducts: z.boolean(),
+  metrics: z.boolean(),
+  query: z.boolean(),
+  transform: z.boolean(),
+})
+export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>
+
+export const defaultWorkspaceFeatures: WorkspaceFeatures = {
+  notebooks: true,
+  dataProducts: true,
+  metrics: true,
+  query: true,
+  transform: true,
+}
 
 const wholeNumber = (max: number) =>
   z
@@ -62,6 +80,8 @@ export const settingsSchema = z.object({
   signTags: z.boolean(),
   secondReviewer: z.boolean(),
   retention: wholeNumber(100),
+  features: workspaceFeaturesSchema,
+  disabledExtensions: z.array(z.string()),
 })
 export type Settings = z.infer<typeof settingsSchema>
 
@@ -83,6 +103,8 @@ export const emptySettings: Settings = {
   signTags: false,
   secondReviewer: false,
   retention: '',
+  features: { ...defaultWorkspaceFeatures },
+  disabledExtensions: [],
 }
 
 const prefix = 'observatory.settings.'
@@ -106,7 +128,35 @@ const keys = {
   signTags: `${prefix}audit.sign_release_tags`,
   secondReviewer: `${prefix}audit.second_gold_reviewer`,
   retention: `${prefix}audit.retention_years`,
+  featureNotebooks: `${prefix}features.notebooks`,
+  featureDataProducts: `${prefix}features.data_products`,
+  featureMetrics: `${prefix}features.metrics`,
+  featureQuery: `${prefix}features.query`,
+  featureTransform: `${prefix}features.transform`,
+  disabledExtensions: `${prefix}extensions.disabled`,
 } as const
+
+export function decodeWorkspaceFeatureState(
+  values: Record<string, string | number | boolean | null>,
+): { features: WorkspaceFeatures; disabledExtensions: Array<string> } {
+  const defaultTrue = (key: string) => values[key] !== false
+  const disabledValue = values[keys.disabledExtensions]
+  const rawDisabled = typeof disabledValue === 'string' ? disabledValue : ''
+  const disabledExtensions = rawDisabled
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+  return {
+    features: {
+      notebooks: defaultTrue(keys.featureNotebooks),
+      dataProducts: defaultTrue(keys.featureDataProducts),
+      metrics: defaultTrue(keys.featureMetrics),
+      query: defaultTrue(keys.featureQuery),
+      transform: defaultTrue(keys.featureTransform),
+    },
+    disabledExtensions,
+  }
+}
 
 function decode(
   values: Record<string, string | number | boolean | null>,
@@ -140,6 +190,7 @@ function decode(
     signTags: flag(keys.signTags),
     secondReviewer: flag(keys.secondReviewer),
     retention: text(keys.retention),
+    ...decodeWorkspaceFeatureState(values),
   }
 }
 
@@ -164,6 +215,12 @@ function encode(settings: Settings): Record<string, string | boolean> {
     [keys.signTags]: settings.signTags,
     [keys.secondReviewer]: settings.secondReviewer,
     [keys.retention]: settings.retention,
+    [keys.featureNotebooks]: settings.features.notebooks,
+    [keys.featureDataProducts]: settings.features.dataProducts,
+    [keys.featureMetrics]: settings.features.metrics,
+    [keys.featureQuery]: settings.features.query,
+    [keys.featureTransform]: settings.features.transform,
+    [keys.disabledExtensions]: settings.disabledExtensions.join(','),
   }
 }
 
