@@ -54,7 +54,11 @@ from phlo.hooks.emitters import (
 from phlo.hooks.events import HookCorrelation
 from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.discovery import get_dbt_project_dir
-from phlo_dbt.lineage_import import collect_asset_lineage, load_dbt_manifest
+from phlo_dbt.lineage_import import (
+    collect_asset_lineage,
+    collect_asset_relations,
+    load_dbt_manifest,
+)
 from phlo_dbt.translator import DbtSpecTranslator
 from phlo_dbt.runtime_config import ensure_dbt_profile
 
@@ -259,6 +263,14 @@ def ensure_compiled(
     return isinstance(manifest_payload, Mapping)
 
 
+def _asset_relations(manifest_path: Path, translator: DbtSpecTranslator) -> dict[str, str]:
+    """Map dbt asset keys to ``schema.table`` relations from the build's manifest."""
+    manifest = load_dbt_manifest(manifest_path)
+    if manifest is None:
+        return {}
+    return collect_asset_relations(manifest, translator=translator)
+
+
 def _emit_dbt_lineage(
     manifest_path: Path,
     translator: DbtSpecTranslator,
@@ -276,7 +288,11 @@ def _emit_dbt_lineage(
         lineage_emitter.emit_edges(
             edges=edges,
             asset_keys=target_keys,
-            metadata={"source": "dbt", "manifest_path": str(manifest_path)},
+            metadata={
+                "source": "dbt",
+                "manifest_path": str(manifest_path),
+                "relations": collect_asset_relations(manifest, translator=translator),
+            },
             operation_id=f"manifest:{manifest_path}",
         )
 
@@ -538,7 +554,17 @@ class DbtTransformer(BaseTransformer):
                 elapsed = time.time() - start_time
 
                 # 2. Emit success metrics.
-                emitter.emit_end(status="success", metrics={"dbt_args": build_args})
+                # Relations let metadata consumers (catalogues) read each built
+                # model's columns from the table store.
+                emitter.emit_end(
+                    status="success",
+                    metrics={
+                        "dbt_args": build_args,
+                        "relations": _asset_relations(
+                            artifact_path / "manifest.json", self.translator
+                        ),
+                    },
+                )
                 telemetry.emit_metric(
                     name="transform.duration_seconds",
                     value=elapsed,

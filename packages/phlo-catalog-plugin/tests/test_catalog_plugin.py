@@ -498,3 +498,52 @@ def test_quality_signal_is_the_worst_check_of_the_run() -> None:
     assert later["payload"]["check_count"] == 2
     # A new run starts from its own checks.
     assert check("unique", True, "r2")["status"] == "passing"
+
+
+def test_transform_columns_are_read_from_the_relation_each_model_builds(monkeypatch) -> None:
+    looked_up: list[str] = []
+
+    def observe(table_name: str, branch_name: str | None = None) -> list[dict]:
+        looked_up.append(table_name)
+        return [{"name": "id", "data_type": "int64"}]
+
+    monkeypatch.setattr("phlo_catalog_plugin.hooks_plugin._observe_table_columns", observe)
+    client, sent = _recording_client(lambda events: 202)
+    CatalogHookPlugin(client=client)._handle(
+        TransformEvent(
+            event_type="transform.end",
+            tool="dbt",
+            model_names=["stg_events"],
+            status="success",
+            metrics={"relations": {"stg_events": "raw.stg_events"}},
+        )
+    )
+    assert looked_up == ["raw.stg_events"]
+    assert sent[0][0]["data"]["urn"].endswith(":raw.stg_events")
+    upsert, signal = sent[0]
+    assert upsert["data"]["columns"] == [{"name": "id", "data_type": "int64"}]
+    assert "relations" not in signal["data"]["payload"]
+
+
+def test_models_and_lineage_are_named_by_the_tables_behind_them() -> None:
+    relations = {"stg_events": "raw.stg_events", "dlt_events": "raw.events"}
+    tx = TransformEvent(
+        event_type="transform.end",
+        tool="dbt",
+        model_names=["stg_events"],
+        status="success",
+        metrics={"relations": relations},
+    )
+    upsert = translate_hook_event(tx, project="acme", store="iceberg")[0]["data"]
+    assert upsert["urn"] == "phlo:acme:raw.stg_events"
+    assert (upsert["namespace"], upsert["name"], upsert["kind"]) == ("raw", "stg_events", "model")
+    assert upsert["metadata"]["asset_key"] == "stg_events"
+
+    lin = LineageEvent(
+        event_type="lineage.edges",
+        edges=[("dlt_events", "stg_events")],
+        metadata={"source": "dbt", "relations": relations},
+    )
+    edge = translate_hook_event(lin, project="acme")[0]["data"]
+    assert edge["upstream_urn"] == "phlo:acme:raw.events"
+    assert edge["downstream_urn"] == "phlo:acme:raw.stg_events"

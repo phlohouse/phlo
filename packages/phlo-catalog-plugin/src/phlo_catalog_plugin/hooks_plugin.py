@@ -200,6 +200,14 @@ def _observe_table_columns(
         return []
 
 
+def _relations(container: Any) -> dict[str, str]:
+    """Return the asset-key -> ``schema.table`` map an event may carry."""
+    raw = container.get("relations") if isinstance(container, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k): str(v) for k, v in raw.items() if isinstance(v, str) and v}
+
+
 def _status(raw: str | None) -> str:
     return "success" if str(raw or "").lower() in _SUCCESS_STATUSES else "failed"
 
@@ -314,10 +322,13 @@ def translate_hook_event(
         if not models:
             return []
         observed = columns if isinstance(columns, dict) else {}
+        relations = _relations(event.metrics)
         out: list[dict[str, Any]] = []
         for model in models:
-            urn = build_asset_urn(model, project=project)
-            namespace, name = _split_namespace_name(model)
+            # Name the model by the table it builds, as ingestion and sync do.
+            relation = relations.get(model, model)
+            urn = build_asset_urn(relation, project=project)
+            namespace, name = _split_namespace_name(relation)
             out.append(
                 _asset_upsert(
                     urn=urn,
@@ -326,7 +337,11 @@ def translate_hook_event(
                     namespace=namespace,
                     engine=event.tool or "",
                     store=store_name,
-                    metadata={"target": event.target, "project_dir": event.project_dir},
+                    metadata={
+                        "target": event.target,
+                        "project_dir": event.project_dir,
+                        "asset_key": model if relation != model else None,
+                    },
                     columns=observed.get(model),
                 )
             )
@@ -340,7 +355,7 @@ def translate_hook_event(
                         "payload": {
                             "tool": event.tool,
                             "status": event.status,
-                            **(event.metrics or {}),
+                            **{k: v for k, v in (event.metrics or {}).items() if k != "relations"},
                         },
                     },
                 }
@@ -376,7 +391,12 @@ def translate_hook_event(
 
     if isinstance(event, LineageEvent) and event.edges:
         out = []
-        for upstream, downstream, external in _collapse_content_addressed(list(event.edges)):
+        relations = _relations(event.metadata)
+        edges = [
+            (relations.get(str(up), str(up)), relations.get(str(down), str(down)))
+            for up, down in event.edges
+        ]
+        for upstream, downstream, external in _collapse_content_addressed(edges):
             upstream_urn = (
                 _external_source_urn(upstream)
                 if external
@@ -530,11 +550,14 @@ class CatalogHookPlugin(HookPlugin):
         ):
             observed = _observe_table_columns(event.table_name, event.branch_name)
         elif isinstance(event, TransformEvent) and event.event_type == "transform.end":
-            observed = {
-                model: cols
-                for model in event.model_names
-                if "." in model and (cols := _observe_table_columns(model))
-            }
+            # A transform may report the ``schema.table`` each model builds;
+            # otherwise only a qualified model name can be looked up.
+            relations = _relations(event.metrics)
+            observed = {}
+            for model in event.model_names:
+                relation = relations.get(model) or (model if "." in model else None)
+                if isinstance(relation, str) and (cols := _observe_table_columns(relation)):
+                    observed[model] = cols
         payloads = translate_hook_event(event, columns=observed, quality_ledger=self._quality)
         if payloads:
             push_translated_events(client, payloads)
