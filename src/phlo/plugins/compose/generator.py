@@ -119,10 +119,9 @@ def _secret_env_declaration(
     conditional = declaration.pop("conditional_variables", None) or {}
     variables = dict(declaration.get("variables") or {})
     for trigger, entries in conditional.items():
-        value = ComposeGenerator._normalise_optional_environment_value(
-            env_values.get(str(trigger), "")
-        )
-        if value and isinstance(entries, dict):
+        if ComposeGenerator._trigger_is_set(env_values.get(str(trigger), "")) and isinstance(
+            entries, dict
+        ):
             variables.update(entries)
     declaration["variables"] = variables
     return declaration
@@ -690,10 +689,9 @@ class ComposeGenerator:
         environment = config.get("environment")
         for trigger, entries in conditional_environment.items():
             trigger_name = str(trigger)
-            trigger_value = self._normalise_optional_environment_value(
-                env_values.get(trigger_name, "")
-            )
-            if not trigger_value or not isinstance(entries, dict):
+            if not self._trigger_is_set(env_values.get(trigger_name, "")) or not isinstance(
+                entries, dict
+            ):
                 continue
             if environment is None:
                 environment = {}
@@ -708,6 +706,12 @@ class ComposeGenerator:
         """Treat CMD's literal quoted-empty values as an unset optional value."""
         normalised = str(value).strip()
         return "" if normalised in {'""', "''"} else normalised
+
+    @classmethod
+    def _trigger_is_set(cls, value: Any) -> bool:
+        """A conditional block's trigger is set unless empty or an off switch."""
+        normalised = cls._normalise_optional_environment_value(value)
+        return normalised.lower() not in {"", "off", "false", "0", "no"}
 
     @staticmethod
     def _is_windows_quoted_empty(value: Any) -> bool:
