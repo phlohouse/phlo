@@ -69,7 +69,7 @@ class ClickStackObservabilityBackend(DefaultObservabilityBackend):
     def _resolve_clickstack_query_auth(self) -> tuple[str, str] | None:
         user = os.environ.get(_CLICKSTACK_QUERY_USER_ENV)
         password = os.environ.get(_CLICKSTACK_QUERY_PASSWORD_ENV)
-        if user is None:
+        if not user:
             return None
         return (user, password or "")
 

@@ -684,9 +684,7 @@ class OtelHookPlugin(HookPlugin):
         log_record = LogRecord(
             timestamp=self._datetime_to_unix_nanos(event.timestamp),
             observed_timestamp=self._datetime_to_unix_nanos(datetime.now(event.timestamp.tzinfo)),
-            trace_id=trace_id,
-            span_id=span_id,
-            trace_flags=trace_flags,
+            context=self._log_context(trace_id, span_id, trace_flags),
             severity_text=event.level.upper(),
             severity_number=self._map_severity(event.level),
             body=event.message,
@@ -696,6 +694,27 @@ class OtelHookPlugin(HookPlugin):
         if emitter is None:
             return
         emitter.emit(log_record)
+
+    @staticmethod
+    def _log_context(
+        trace_id: int | None, span_id: int | None, trace_flags: Any | None
+    ) -> Context | None:
+        """Carry a log's trace ids as a context, the only form current SDKs accept.
+
+        Without both ids the record takes the active context, as the SDK does
+        by default.
+        """
+        if trace_id is None or span_id is None:
+            return None
+        span_context = SpanContext(
+            trace_id=trace_id,
+            span_id=span_id,
+            is_remote=True,
+            trace_flags=trace_flags if trace_flags is not None else TraceFlags(0x01),
+        )
+        if not span_context.is_valid:
+            return None
+        return set_span_in_context(NonRecordingSpan(span_context))
 
     def _get_counter(self, name: str, *, description: str, unit: str = "") -> Any:
         """Return the cached counter for name and unit, creating it on first use."""

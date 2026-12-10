@@ -81,8 +81,12 @@ class RoleBinder:
         available: Iterable[ServiceDefinition],
         *,
         excluded: Collection[str] = (),
+        enabled: Collection[str] | None = None,
     ) -> None:
         self._requested = list(requested)
+        # Names the project switched on; None when the caller has no project
+        # to ask, in which case every requested service counts as running.
+        self._enabled = None if enabled is None else frozenset(enabled)
         self._available = [service for service in available if service.name not in excluded]
         self._bound: dict[str, ServiceDefinition] = {}
 
@@ -187,7 +191,13 @@ class RoleBinder:
         )
 
     def _with_client_settings(self, service: ServiceDefinition) -> ServiceDefinition:
-        """Return ``service`` with the settings each enabled service hands its kind of client."""
+        """Return ``service`` with the settings each running service hands its kind of client.
+
+        A service that is rendered but does not start with the project (see
+        ``starts_with_project``) hands out nothing: its clients would be
+        pointed at an address nobody answers. The result no longer lists
+        ``client_of``, so binding it again changes nothing.
+        """
         if not service.client_of:
             return service
         environment: dict[str, str] = {}
@@ -195,12 +205,14 @@ class RoleBinder:
         for provider in sorted(_unique(self._requested), key=lambda item: item.name):
             if provider.name == service.name:
                 continue
+            if not starts_with_project(provider, self._enabled):
+                continue
             for kind in service.client_of:
                 settings = provider.client_settings.get(kind, {})
                 environment.update(settings.get("environment", {}))
                 secret_env.update(settings.get("secret_env", {}))
         if not environment and not secret_env:
-            return service
+            return replace(service, client_of=[])
         compose = dict(service.compose)
         if environment:
             current = compose.get("environment") or {}
@@ -214,7 +226,19 @@ class RoleBinder:
         if secret_env:
             variables = dict(merged_secret_env.get("variables") or {})
             merged_secret_env["variables"] = {**secret_env, **variables}
-        return replace(service, compose=compose, secret_env=merged_secret_env)
+        return replace(service, compose=compose, secret_env=merged_secret_env, client_of=[])
+
+
+def starts_with_project(service: ServiceDefinition, enabled: Collection[str] | None) -> bool:
+    """True when a plain ``phlo services start`` runs ``service``.
+
+    Every installed service with a Compose profile is rendered, so that
+    ``--profile`` can start it, but only those the project enabled
+    (``phlo services add``, ``phlo services init --profile``) start by
+    default. ``enabled`` is the project's enabled names, or None when there is
+    no project to ask and every service given counts as running.
+    """
+    return enabled is None or not service.profile or service.name in enabled
 
 
 def _unique(services: Iterable[ServiceDefinition]) -> list[ServiceDefinition]:

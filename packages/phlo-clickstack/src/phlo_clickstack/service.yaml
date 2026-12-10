@@ -6,18 +6,41 @@ profile: observability
 
 image: docker.io/hyperdx/hyperdx-all-in-one:2.31.0@sha256:b01cc48cb5aaf30d630865a88217c826ab86fb9828374201f6cd7c539d5beed1
 
+# Telemetry clients: every service that lists `telemetry` under client_of
+# exports its logs, traces and metrics here, without naming ClickStack.
+client_settings:
+  telemetry:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4317
+      OTEL_LOGS_EXPORTER: otlp
+    secret_env:
+      OTEL_EXPORTER_OTLP_HEADERS: authorization=${CLICKSTACK_INGESTION_API_KEY:?Run phlo services init to generate CLICKSTACK_INGESTION_API_KEY}
+  # Readers of that telemetry (the API serving run traces) get the read-only
+  # account this project generated.
+  observability:
+    environment:
+      CLICKSTACK_QUERY_URL: http://clickstack:8123
+      CLICKSTACK_QUERY_USER: phlo_reader
+    secret_env:
+      CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:?Run phlo services init to generate CLICKSTACK_QUERY_PASSWORD}
+
 compose:
   mem_limit: 4g
   restart: unless-stopped
   user: "0"
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  entrypoint: ["sh", "/etc/local/entry.sh"]
   environment:
     FRONTEND_URL: ${CLICKSTACK_PUBLIC_URL:-}
   ports:
     - "${CLICKSTACK_PORT:-18080}:8080"
     - "${CLICKSTACK_HTTP_PORT:-18123}:8123"
     - "${CLICKSTACK_NATIVE_PORT:-19002}:9000"
+    - "${CLICKSTACK_OTLP_GRPC_PORT:-14317}:4317"
+    - "${CLICKSTACK_OTLP_HTTP_PORT:-14318}:4318"
   volumes:
     - clickstack-data:/var/lib/clickhouse
+    - ./clickstack/conf/phlo-users.xml:/etc/clickhouse-server/users.d/phlo-users.xml:ro
   healthcheck:
     test:
       [
@@ -32,7 +55,27 @@ compose:
     timeout: 5s
     retries: 10
 
+files:
+  - source: conf
+    dest: clickstack/conf
+
 env_vars:
+  CLICKSTACK_QUERY_PASSWORD:
+    description: Password of the read-only account Phlo queries ClickStack's telemetry with
+    secret: true
+    # ClickStack's database reads it from the environment when it starts.
+    rotate: restart
+  CLICKSTACK_INGESTION_API_KEY:
+    description: Key telemetry clients present to ClickStack's OpenTelemetry collector
+    secret: true
+    # The collector and its clients all read it when they start.
+    rotate: restart
+  CLICKSTACK_OTLP_GRPC_PORT:
+    default: 14317
+    description: Host port of the OpenTelemetry collector (OTLP over gRPC)
+  CLICKSTACK_OTLP_HTTP_PORT:
+    default: 14318
+    description: Host port of the OpenTelemetry collector (OTLP over HTTP)
   CLICKSTACK_PORT:
     default: 18080
     description: ClickStack UI port
@@ -54,3 +97,11 @@ env_vars:
   CLICKSTACK_DASHBOARDS_PATH:
     default: "/"
     description: Path used to build ClickStack dashboard links
+
+# The collector accepts telemetry from the first start only when the image is
+# given an ingestion key; without one it listens for nothing until a user has
+# registered in the UI.
+secret_env:
+  variables:
+    INGESTION_API_KEY: ${CLICKSTACK_INGESTION_API_KEY:?Run phlo services init to generate CLICKSTACK_INGESTION_API_KEY}
+    CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:?Run phlo services init to generate CLICKSTACK_QUERY_PASSWORD}

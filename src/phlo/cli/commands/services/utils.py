@@ -892,9 +892,8 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
 API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
-# phlo-api extras named like the ingestion providers they install, so the source
-# kinds an installed ingestion package declares reach the Sources page.
-API_AUTHORING_EXTRAS = frozenset({"dlt", "sling"})
+# Installed ingestion providers get the phlo-api extra of the same name when
+# phlo-api publishes one, so the source kinds they declare reach the Sources page.
 _API_AUTHORING_GROUPS = ("phlo.plugins.ingestion_providers",)
 # Capabilities whose selected provider the API reads tables through.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
@@ -923,24 +922,64 @@ def installed_query_engines() -> tuple[str, ...]:
 
 
 def installed_authoring_providers() -> tuple[str, ...]:
-    """Return the installed ingestion providers that phlo-api has extras for."""
-    from importlib.metadata import entry_points
+    """Return the installed ingestion providers that phlo-api publishes an extra for.
 
+    The extras are read from phlo-api's metadata, so nothing here names a provider.
+    """
+    from importlib.metadata import PackageNotFoundError, entry_points, metadata
+
+    try:
+        published = set(metadata("phlo-api").get_all("Provides-Extra") or [])
+    except PackageNotFoundError:
+        return ()
     return tuple(
         sorted(
             {
                 entry_point.name
                 for group in _API_AUTHORING_GROUPS
                 for entry_point in entry_points(group=group)
-                if entry_point.name in API_AUTHORING_EXTRAS
+                if entry_point.name in published
             }
         )
     )
 
 
 def installed_api_extras() -> tuple[str, ...]:
-    """Return every installed provider that phlo-api has an extra for."""
+    """Return every installed query engine and ingestion provider phlo-api has an extra for."""
     return (*installed_query_engines(), *installed_authoring_providers())
+
+
+def selected_service_extras(
+    services: Sequence[object], config: Mapping[str, object] | None = None
+) -> tuple[str, ...]:
+    """Return the phlo-api extras named after services the project runs.
+
+    A service the API talks to through its own provider package (an
+    observability backend the API queries traces from, say) ships that
+    provider as a phlo-api extra of the same name. Nothing here names such a
+    service: the extras phlo-api publishes are read from its metadata. A
+    service that is rendered but does not start with the project (an
+    installed profile service nobody enabled) brings no extra.
+    """
+    from importlib.metadata import PackageNotFoundError, metadata
+
+    try:
+        published = set(metadata("phlo-api").get_all("Provides-Extra") or [])
+    except PackageNotFoundError:
+        return ()
+    enabled: frozenset[str] | None = None
+    if config is not None:
+        enabled_names, disabled_names = get_enabled_disabled_service_names(dict(config))
+        enabled = frozenset(enabled_names - disabled_names)
+    names = {
+        name
+        for name, profile in (
+            (str(getattr(service, "name", "")), getattr(service, "profile", None))
+            for service in services
+        )
+        if enabled is None or not profile or name in enabled
+    }
+    return tuple(sorted(names & published))
 
 
 def api_provider_extras(
@@ -958,9 +997,18 @@ def api_provider_extras(
     """
     selected = _selected_api_extras(config)
     extras = selected.split(",")
-    known = API_PROVIDER_EXTRAS | API_AUTHORING_EXTRAS
-    extras.extend(name for name in installed_engines if name in known and name not in extras)
+    extras.extend(
+        name
+        for name in installed_engines
+        if name not in extras
+        and (name in API_PROVIDER_EXTRAS or name in installed_authoring_providers())
+    )
     return ",".join(extras)
+
+
+def _with_extras(extras: str, more: Sequence[str]) -> str:
+    names = extras.split(",")
+    return ",".join([*names, *(name for name in more if name not in names)])
 
 
 def _selected_api_extras(config: Mapping[str, object] | None) -> str:
@@ -1038,7 +1086,10 @@ def apply_notebook_defaults(
     kernel_network = notebook_kernel_network(config, env_overrides)
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
-        selected = api_provider_extras(config, installed_api_extras())
+        selected = _with_extras(
+            api_provider_extras(config, installed_api_extras()),
+            selected_service_extras(services, config),
+        )
         if selected != DEFAULT_API_EXTRAS:
             result["PHLO_API_EXTRAS"] = selected
     if not any(service.name == "phlo-notebook-kernels" for service in services):
@@ -1056,7 +1107,10 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = api_provider_extras(config, installed_api_extras())
+        configured = _with_extras(
+            api_provider_extras(config, installed_api_extras()),
+            selected_service_extras(services, config),
+        )
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])

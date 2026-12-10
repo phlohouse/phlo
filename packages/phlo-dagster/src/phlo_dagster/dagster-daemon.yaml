@@ -19,6 +19,9 @@ build:
 uses:
   - object_store
 
+# Exports telemetry to whichever collector the stack runs, when it runs one.
+client_of: [telemetry]
+
 depends_on:
   - dagster
 

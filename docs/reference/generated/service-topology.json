@@ -197,6 +197,20 @@
           "host_ip": null,
           "host_port": 19002,
           "protocol": "tcp"
+        },
+        {
+          "container_port": 4317,
+          "env_var": "CLICKSTACK_OTLP_GRPC_PORT",
+          "host_ip": null,
+          "host_port": 14317,
+          "protocol": "tcp"
+        },
+        {
+          "container_port": 4318,
+          "env_var": "CLICKSTACK_OTLP_HTTP_PORT",
+          "host_ip": null,
+          "host_port": 14318,
+          "protocol": "tcp"
         }
       ],
       "profile": "observability",

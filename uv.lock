@@ -4065,6 +4065,9 @@ dependencies = [
 clickhouse = [
     { name = "phlo-clickhouse" },
 ]
+clickstack = [
+    { name = "phlo-clickstack" },
+]
 dagster = [
     { name = "phlo-dagster" },
 ]
@@ -4124,6 +4127,7 @@ requires-dist = [
     { name = "pandas", marker = "extra == 'notebook-host'", specifier = ">=2.2" },
     { name = "phlo", editable = "." },
     { name = "phlo-clickhouse", marker = "extra == 'clickhouse'", editable = "packages/phlo-clickhouse" },
+    { name = "phlo-clickstack", marker = "extra == 'clickstack'", editable = "packages/phlo-clickstack" },
     { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "packages/phlo-dagster" },
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "packages/phlo-dlt" },
     { name = "phlo-duckdb", marker = "extra == 'duckdb'", editable = "packages/phlo-duckdb" },
@@ -4145,7 +4149,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "sling", "transform", "trino"]
+provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "notebook-host", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"
@@ -4189,6 +4193,7 @@ version = "0.16.2"
 source = { editable = "packages/phlo-clickstack" }
 dependencies = [
     { name = "phlo" },
+    { name = "phlo-otel" },
     { name = "requests" },
 ]
 
@@ -4201,6 +4206,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "." },
+    { name = "phlo-otel", editable = "packages/phlo-otel" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
@@ -4951,9 +4957,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "opentelemetry-api", specifier = ">=1.27.0" },
-    { name = "opentelemetry-exporter-otlp-proto-grpc", specifier = ">=1.27.0" },
-    { name = "opentelemetry-sdk", specifier = ">=1.27.0" },
+    { name = "opentelemetry-api", specifier = ">=1.36.0" },
+    { name = "opentelemetry-exporter-otlp-proto-grpc", specifier = ">=1.36.0" },
+    { name = "opentelemetry-sdk", specifier = ">=1.36.0" },
     { name = "phlo", editable = "." },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },

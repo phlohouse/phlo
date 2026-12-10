@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
-from phlo.plugins.discovery.service_roles import ServiceRoleError
+from phlo.plugins.discovery.service_roles import RoleBinder, ServiceRoleError
 
 
 def _store(name: str, *, default: bool) -> ServiceDefinition:
@@ -265,6 +267,55 @@ def test_an_installed_engine_that_is_not_enabled_hands_nothing() -> None:
     )
     assert services[0].secret_env == CLIENT.secret_env
     assert services[0].compose == CLIENT.compose
+
+
+def test_a_rendered_profile_engine_hands_settings_only_once_the_project_enables_it() -> None:
+    """Every installed profile service is rendered; only enabled ones start by default."""
+    optional = replace(
+        _engine_service("warehouse", secret_env={"WAREHOUSE_PASSWORD": "${W:?}"}),
+        profile="analytics",
+    )
+    always = _engine_service("lake", environment={"LAKE_URL": "http://lake"})
+
+    def api_for(config: dict | None) -> ServiceDefinition:
+        services = ServiceManifestResolver.expand_dependencies(
+            [CLIENT, optional, always],
+            available_services=[CLIENT, optional, always],
+            project_config=config,
+        )
+        return next(service for service in services if service.name == "api")
+
+    idle = api_for({"services": {"enabled": []}})
+    assert "WAREHOUSE_PASSWORD" not in idle.secret_env["variables"]
+    assert idle.compose["environment"]["LAKE_URL"] == "http://lake"
+
+    for config in (
+        {"services": {"enabled": ["warehouse"]}},
+        {"services": {"warehouse": {"enabled": True}}},
+        None,  # no project to ask: every service given counts as running
+    ):
+        assert "WAREHOUSE_PASSWORD" in api_for(config).secret_env["variables"]
+
+
+def test_binding_a_client_again_adds_nothing() -> None:
+    """Compose generation binds roles a second time, without the project's selection."""
+    optional = replace(
+        _engine_service("warehouse", environment={"WAREHOUSE_DB": "default"}), profile="analytics"
+    )
+    services = [CLIENT, optional]
+    (api,) = (
+        service
+        for service in ServiceManifestResolver.expand_dependencies(
+            services, available_services=services, project_config={"services": {}}
+        )
+        if service.name == "api"
+    )
+
+    again = RoleBinder([api, optional], [api, optional]).bind(api)
+
+    assert api.client_of == []
+    assert again.compose == api.compose
+    assert "WAREHOUSE_DB" not in again.compose["environment"]
 
 
 @pytest.mark.parametrize(

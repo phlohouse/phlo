@@ -4,6 +4,8 @@ Covers service definition metadata, pinned upstream images, and CLI rejection
 of commands without an initialized .phlo directory.
 """
 
+from pathlib import Path
+
 from click.testing import CliRunner
 
 from phlo_clickstack.cli import clickstack_group
@@ -20,9 +22,46 @@ def test_clickstack_service_definition() -> None:
     assert "${CLICKSTACK_PORT:-18080}:8080" in defn["compose"]["ports"]
     assert "${CLICKSTACK_HTTP_PORT:-18123}:8123" in defn["compose"]["ports"]
     assert "${CLICKSTACK_NATIVE_PORT:-19002}:9000" in defn["compose"]["ports"]
-    assert not any("4317" in port or "4318" in port for port in defn["compose"]["ports"])
+    assert "${CLICKSTACK_OTLP_GRPC_PORT:-14317}:4317" in defn["compose"]["ports"]
+    assert "${CLICKSTACK_OTLP_HTTP_PORT:-14318}:4318" in defn["compose"]["ports"]
     assert "clickstack-data:/var/lib/clickhouse" in defn["compose"]["volumes"]
     assert "./volumes/clickstack:/var/lib/clickhouse" not in defn["compose"]["volumes"]
+
+
+def test_clickstack_accepts_telemetry_from_the_first_start() -> None:
+    """The collector only listens at boot when the image is given an ingestion key."""
+    defn = ClickStackServicePlugin().service_definition
+
+    assert defn["env_vars"]["CLICKSTACK_INGESTION_API_KEY"]["secret"] is True
+    assert "INGESTION_API_KEY" in defn["secret_env"]["variables"]
+    assert "INGESTION_API_KEY" not in defn["compose"]["environment"]
+    telemetry = defn["client_settings"]["telemetry"]
+    assert telemetry["environment"] == {
+        "OTEL_EXPORTER_OTLP_ENDPOINT": "http://clickstack:4317",
+        "OTEL_LOGS_EXPORTER": "otlp",
+    }
+    assert telemetry["secret_env"]["OTEL_EXPORTER_OTLP_HEADERS"].startswith(
+        "authorization=${CLICKSTACK_INGESTION_API_KEY:?"
+    )
+
+
+def test_clickstack_replaces_the_published_accounts_with_a_generated_reader() -> None:
+    defn = ClickStackServicePlugin().service_definition
+    users = (Path(__file__).parents[1] / "src/phlo_clickstack/conf/phlo-users.xml").read_text(
+        encoding="utf-8"
+    )
+
+    assert '<api remove="1"/>' in users and '<worker remove="1"/>' in users
+    assert '<password from_env="CLICKSTACK_QUERY_PASSWORD"/>' in users
+    assert "<readonly>1</readonly>" in users
+    assert defn["env_vars"]["CLICKSTACK_QUERY_PASSWORD"]["secret"] is True
+    assert (
+        "./clickstack/conf/phlo-users.xml:/etc/clickhouse-server/users.d/phlo-users.xml:ro"
+        in defn["compose"]["volumes"]
+    )
+    reader = defn["client_settings"]["observability"]
+    assert reader["environment"]["CLICKSTACK_QUERY_USER"] == "phlo_reader"
+    assert "CLICKSTACK_QUERY_PASSWORD" in reader["secret_env"]
 
 
 def test_clickstack_uses_pinned_upstream_image() -> None:

@@ -34,6 +34,13 @@ from phlo.hooks.events import (
 from phlo_otel.hooks_plugin import OtelHookPlugin
 
 
+def _log_span_context(record):
+    """The trace ids a log record carries, read the way the exporter reads them."""
+    from opentelemetry.trace import get_current_span
+
+    return get_current_span(record.context).get_span_context()
+
+
 @pytest.fixture()
 def plugin() -> OtelHookPlugin:
     """Create a fresh OtelHookPlugin instance for testing."""
@@ -820,7 +827,7 @@ class TestOtelHookPlugin:
         emitted_record = mock_emitter.emit.call_args.args[0]
         assert emitted_record.body == "lag spike detected"
         assert emitted_record.severity_text == "WARNING"
-        assert emitted_record.trace_id == int("abc123", 16)
+        assert _log_span_context(emitted_record).trace_id == int("abc123", 16)
         assert emitted_record.attributes["phlo.stage"] == "log"
         assert emitted_record.attributes["phlo.service"] == "phlo-worker"
         assert emitted_record.attributes["phlo.system"] == "phlo-worker"
@@ -871,8 +878,8 @@ class TestOtelHookPlugin:
         plugin._handle_log_record(event)
 
         emitted_record = mock_emitter.emit.call_args.args[0]
-        assert emitted_record.trace_id == int("abc123", 16)
-        assert emitted_record.span_id == int("def456", 16)
+        assert _log_span_context(emitted_record).trace_id == int("abc123", 16)
+        assert _log_span_context(emitted_record).span_id == int("def456", 16)
         assert emitted_record.attributes["phlo.run_id"] == "run-42"
         assert emitted_record.attributes["phlo.asset_key"] == "silver.orders"
 
@@ -893,8 +900,7 @@ class TestOtelHookPlugin:
         plugin._handle_log_record(event)
 
         emitted_record = mock_emitter.emit.call_args.args[0]
-        assert emitted_record.trace_id is not None
-        assert emitted_record.span_id is not None
+        assert _log_span_context(emitted_record).is_valid
         assert emitted_record.attributes["phlo.run_id"] == "run-777"
 
     def test_parse_trace_identifier_treats_all_digit_strings_as_hex(self, plugin):
