@@ -1,0 +1,26 @@
+<clickhouse>
+    <!--
+        The image ships two accounts with published passwords (api, worker)
+        that anything on the network can use, and nothing in the image uses
+        them: its own processes connect as the local-only default user. They
+        are removed, and Phlo reads through one account whose password this
+        project generated.
+    -->
+    <profiles>
+        <phlo_reader>
+            <readonly>1</readonly>
+        </phlo_reader>
+    </profiles>
+    <users>
+        <api remove="1"/>
+        <worker remove="1"/>
+        <phlo_reader>
+            <password from_env="CLICKSTACK_QUERY_PASSWORD"/>
+            <profile>phlo_reader</profile>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <quota>default</quota>
+        </phlo_reader>
+    </users>
+</clickhouse>

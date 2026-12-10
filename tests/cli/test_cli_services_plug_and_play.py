@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import socket
+from dataclasses import replace
 from pathlib import Path
 
 import click
@@ -71,6 +72,51 @@ def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ("duckdb", "trino"))
     result = apply_notebook_defaults([API], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
+
+
+def test_a_service_the_api_has_an_extra_for_reaches_the_api_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Running ClickStack gives the API its provider; an unrelated service adds nothing."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    clickstack = _service("clickstack")
+    hasura = _service("hasura")
+
+    result = apply_notebook_defaults([API, clickstack, hasura], {})
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack"
+    assert "PHLO_API_EXTRAS" not in apply_notebook_defaults([API, hasura], {})
+
+    with_notebooks = apply_notebook_defaults([API, KERNELS, clickstack], {})
+    assert with_notebooks["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
+
+
+def test_an_installed_profile_service_brings_its_extra_only_once_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Installed profile services are all rendered; only the enabled ones run."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    clickstack = replace(_service("clickstack"), profile="observability")
+
+    idle = apply_notebook_defaults([API, KERNELS, clickstack], {}, {"services": {}})
+    assert idle["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
+
+    enabled = apply_notebook_defaults(
+        [API, KERNELS, clickstack], {}, {"services": {"enabled": ["clickstack"]}}
+    )
+    assert enabled["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
+    assert utils_module.selected_service_extras([clickstack]) == ("clickstack",)
+
+
+def test_service_extras_need_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without phlo-api installed there are no extras to choose from."""
+    import importlib.metadata
+
+    def missing(name: str) -> None:
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "metadata", missing)
+    clickstack = _service("clickstack")
+    assert utils_module.selected_service_extras([clickstack]) == ()
 
 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:

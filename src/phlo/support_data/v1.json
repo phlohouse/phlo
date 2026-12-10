@@ -148,6 +148,7 @@
         "package:phlo-mcp",
         "package:phlo-rustfs",
         "package:phlo-superset",
+        "package:phlo-clickstack",
         "service:hasura",
         "service:postgrest",
         "service:alerts-docker",
@@ -158,16 +159,16 @@
         "service:rustfs",
         "service:rustfs-setup",
         "service:rustfs-volume-setup",
-        "service:superset"
+        "service:superset",
+        "service:clickstack"
       ],
-      "reason": "These optional packages are proven by a nightly live run in a fresh project (phlo-otel by focused tests until its live run lands); identity, ingress, or production gates still apply."
+      "reason": "These optional packages are proven by a nightly live run in a fresh project; identity, ingress, or production gates still apply."
     },
     "preview": {
       "status": "available_without_v1_guarantee",
       "components": [
         "package:phlo-airbyte",
         "package:phlo-alloy",
-        "package:phlo-clickstack",
         "package:phlo-delta",
         "package:phlo-grafana",
         "package:phlo-kafka",
@@ -200,7 +201,6 @@
         "service:openmetadata-admin-setup",
         "service:openmetadata-mysql",
         "service:openmetadata-elasticsearch",
-        "service:clickstack",
         "service:phlo-observer",
         "service:phlo-observer-db-setup"
       ],
@@ -423,10 +423,11 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Current package code and focused tests substantiate the v1-target capability; the shared release gates still control readiness.",
+      "reason": "A nightly live run in a fresh project checks that a pipeline run's logs, traces and metrics reach ClickStack with no telemetry setting, and that the API serves the run trace back. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-otel/pyproject.toml",
-        "packages/phlo-otel/tests"
+        "packages/phlo-otel/tests/test_live_otel.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -524,12 +525,13 @@
     {
       "name": "phlo-clickstack",
       "scope": "optional",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Repository package exists, but it is outside the tested v1 support contract.",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts it in a fresh project, sends it telemetry, and checks its database refuses the image's published accounts. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-clickstack/pyproject.toml",
-        "packages/phlo-clickstack/tests"
+        "packages/phlo-clickstack/tests/test_live_clickstack.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -1351,11 +1353,12 @@
       "package": "phlo-clickstack",
       "source": "packages/phlo-clickstack/src/phlo_clickstack/service.yaml",
       "scope": "optional",
-      "target_status": "preview",
-      "current_maturity": "preview",
-      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply.",
       "evidence": [
-        "packages/phlo-clickstack/src/phlo_clickstack/service.yaml"
+        "packages/phlo-clickstack/src/phlo_clickstack/service.yaml",
+        "packages/phlo-clickstack/tests/test_live_clickstack.py"
       ]
     },
     {

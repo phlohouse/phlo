@@ -950,12 +950,8 @@ def test_supported_component_maturity_requires_production_ready_blessed_core() -
 
 
 # Supported optional packages that have no live proof yet. Each entry is a
-# debt with a reason; the list only shrinks.
-LIVE_PROOF_PENDING = {
-    # The ClickStack all-in-one image accepts no telemetry until a team is
-    # registered, so there is nothing for an out-of-the-box run to assert yet.
-    "phlo-otel",
-}
+# debt with a reason; the list only shrinks, and it is empty now.
+LIVE_PROOF_PENDING: set[str] = set()
 
 
 def test_supported_optional_packages_carry_live_proof() -> None:

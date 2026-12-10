@@ -22,7 +22,7 @@ depends_on:
 
 # Each enabled query engine service hands the API what its read-only path
 # needs (for example credentials) through client_settings.query_engine.
-client_of: [query_engine]
+client_of: [query_engine, telemetry, observability]
 
 # With the sign-in gateway in the stack, the Phlo API is published through it
 # and only after sign-in.
@@ -92,8 +92,6 @@ compose:
         TRINO_PORT: ${PHLO_API_TRINO_PORT:-8080}
         DAGSTER_GRAPHQL_URL: ${DAGSTER_GRAPHQL_URL:-http://dagster:3000/graphql}
         NESSIE_URL: ${NESSIE_URL:-http://nessie:19120/api/v2}
-        CLICKSTACK_QUERY_URL: ${CLICKSTACK_QUERY_URL:-}
-        CLICKSTACK_QUERY_USER: ${CLICKSTACK_QUERY_USER:-}
         PHLO_PROJECT_PATH: /app
         # Observatory notebooks. Kernels run on the phlo-notebook-kernels service
         # (profile notebooks), never in this container; everything is off unless set.
@@ -455,7 +453,6 @@ secret_env:
         PHLO_V1_GIT_REVIEW_TOKEN: ${PHLO_V1_GIT_REVIEW_TOKEN:-}
         PHLO_API_OPERATION_CONTROLS_DB_URL: ${PHLO_API_OPERATION_CONTROLS_DB_URL:-}
         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-        CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
         PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
         PHLO_NOTEBOOK_GATEWAY_TOKEN: ${PHLO_NOTEBOOK_GATEWAY_TOKEN:-}
         PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}

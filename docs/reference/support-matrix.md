@@ -147,8 +147,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-clickstack`
 
-- Target profile: `optional`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -471,8 +471,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `clickstack`
 
-- Target profile: `optional`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

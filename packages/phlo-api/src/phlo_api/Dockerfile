@@ -29,7 +29,7 @@ ARG PHLO_API_EXTRAS=dagster,dlt,iceberg,nessie,trino
 
 ENV PHLO_API_EXTRAS=${PHLO_API_EXTRAS}
 
-RUN python -c 'import os; extras = set(filter(None, os.environ["PHLO_API_EXTRAS"].split(","))); unknown = extras - {"clickhouse", "dagster", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "transform", "trino"}; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
+RUN python -c 'import os; extras = set(filter(None, os.environ["PHLO_API_EXTRAS"].split(","))); unknown = extras - {"clickhouse", "clickstack", "dagster", "dlt", "duckdb", "ducklake", "iceberg", "lineage", "nessie", "notebooks", "transform", "trino"}; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
 
 # Extra certificate authorities (for example a corporate TLS-inspecting proxy)
 # come from the project's .phlo/certs/*.crt; the directory is usually empty.
@@ -56,6 +56,8 @@ COPY --from=phlo-build-context /opt/phlo-build-context/wheelhouse /opt/phlo-whee
 # Phlo currently pins the unpublished observe packages by URL. uv requires
 # transitive URL dependencies to be repeated as direct installation inputs.
 # Keep the if block outside an && chain, which would disable set -e inside it.
+# Dependencies resolve with if-necessary-or-explicit: some extras pull in
+# packages that only publish pre-releases (OpenTelemetry semantic conventions).
 RUN set -eux; \
     PHLO_REQUIREMENT="phlo"; \
     if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo==$PHLO_VERSION"; fi; \
@@ -66,12 +68,12 @@ RUN set -eux; \
         test -d /opt/phlo-wheelhouse; \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
         python -c 'import importlib.metadata as md; print("\n".join(r.split(";", 1)[0].strip() for r in (md.metadata("phlo").get_all("Requires-Dist") or []) if " @ " in r))' > /tmp/phlo-url-requirements.txt; \
-        uv pip install --system --prerelease explicit --find-links /opt/phlo-wheelhouse --requirement /tmp/phlo-url-requirements.txt "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
+        uv pip install --system --prerelease if-necessary-or-explicit --find-links /opt/phlo-wheelhouse --requirement /tmp/phlo-url-requirements.txt "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
     elif [ -n "$PHLO_VERSION" ]; then \
         uv pip install --system --no-deps --prerelease explicit "$PHLO_REQUIREMENT"; \
         python -c 'import importlib.metadata as md; print("\n".join(r.split(";", 1)[0].strip() for r in (md.metadata("phlo").get_all("Requires-Dist") or []) if " @ " in r))' > /tmp/phlo-url-requirements.txt; \
-        uv pip install --system --prerelease explicit --requirement /tmp/phlo-url-requirements.txt "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
+        uv pip install --system --prerelease if-necessary-or-explicit --requirement /tmp/phlo-url-requirements.txt "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
     else \
         uv pip install --system --no-deps phlo; \
         python -c 'import importlib.metadata as md; print("\n".join(r.split(";", 1)[0].strip() for r in (md.metadata("phlo").get_all("Requires-Dist") or []) if " @ " in r))' > /tmp/phlo-url-requirements.txt; \
