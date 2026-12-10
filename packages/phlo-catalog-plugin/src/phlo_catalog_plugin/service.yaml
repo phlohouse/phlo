@@ -8,6 +8,12 @@ image: ghcr.io/phlohouse/phlo-catalog:main@sha256:1ea6b68e70b8c4b5f1e5c9e101d1bd
 depends_on:
   - postgres
 
+# Services that `use` data_catalog (phlo-api, Dagster) get this address only
+# while the catalogue is enabled; none of them names this service.
+provides:
+  data_catalog:
+    url: http://catalog:8085
+
 compose:
   entrypoint: ["/usr/local/bin/phlo-catalog"]
   command: ["serve"]
@@ -39,7 +45,7 @@ env_vars:
     description: Host port for the phlo-catalog HTTP service
   PHLO_CATALOG_URL:
     default: "http://localhost:8085"
-    description: Base URL of phlo-catalog used by Phlo hooks, CLI, and phlo-api proxy
+    description: Base URL of phlo-catalog for host-side `phlo catalogue` commands (containers get the in-network address)
   PHLO_CATALOG_AUTH_MODE:
     default: "dev"
     description: Auth mode (dev or hardened)

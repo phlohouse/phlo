@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import click
-from phlo.capabilities import list_capabilities, resolve_capability
+from phlo.capabilities import resolve_capability
 
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
 from phlo_catalog_plugin.hooks_plugin import _observe_table_columns, build_asset_urn
@@ -39,7 +39,7 @@ def _discover_table_store_assets(
         return []
     discovered: list[dict[str, Any]] = []
     seen = seen_urns if seen_urns is not None else set()
-    store_name = str(getattr(cap, "name", "") or "iceberg")
+    store_name = str(getattr(cap, "name", "") or "")
     resolved_ref = ref or getattr(provider, "ref", None) or "main"
     try:
         namespaces = list(provider.list_namespaces(ref=resolved_ref) or [])
@@ -71,45 +71,12 @@ def _discover_table_store_assets(
                     "kind": "table",
                     "name": full_name.rsplit(".", 1)[-1],
                     "namespace": full_name.rsplit(".", 1)[0] if "." in full_name else ns,
-                    "engine": "phlo",
+                    "engine": "",
                     "store": store_name,
                     "columns": columns,
                 }
             )
     return discovered
-
-
-def _discover_catalog_assets(
-    project: str | None = None,
-    ref: str | None = None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Discover assets from `catalog_metadata` providers and the active `table_store`."""
-    assets: list[dict[str, Any]] = []
-    lineage: list[dict[str, Any]] = []
-    seen_urns: set[str] = set()
-
-    try:
-        metadata_caps = list(list_capabilities("catalog_metadata"))
-    except ValueError:
-        metadata_caps = []
-    for cap in metadata_caps:
-        provider = getattr(cap, "provider", None)
-        if provider is None or not hasattr(provider, "list_catalog_assets"):
-            continue
-        for item in provider.list_catalog_assets():
-            raw = dict(item)
-            raw["urn"] = build_asset_urn(str(raw["urn"]), project=project)
-            seen_urns.add(raw["urn"])
-            assets.append(raw)
-        if hasattr(provider, "list_catalog_lineage"):
-            for edge in provider.list_catalog_lineage():
-                e = dict(edge)
-                e["upstream_urn"] = build_asset_urn(str(e["upstream_urn"]), project=project)
-                e["downstream_urn"] = build_asset_urn(str(e["downstream_urn"]), project=project)
-                lineage.append(e)
-
-    assets.extend(_discover_table_store_assets(project=project, seen_urns=seen_urns, ref=ref))
-    return assets, lineage
 
 
 @click.group(name="catalogue", help="Manage and synchronize the Phlo data catalogue.")
@@ -136,10 +103,10 @@ def catalog_status(url: str | None, token: str | None) -> None:
 def catalog_sync(
     url: str | None, token: str | None, project: str | None, ref: str | None, prune: bool
 ) -> None:
-    """Push the full discovered asset graph to phlo-catalog (idempotent)."""
+    """Push every table the active table store lists to phlo-catalog (idempotent)."""
     client = _client_from_options(url, token)
-    assets, lineage = _discover_catalog_assets(project=project, ref=ref)
-    result = client.sync(assets=assets, lineage=lineage, prune_missing=prune)
+    assets = _discover_table_store_assets(project=project, ref=ref)
+    result = client.sync(assets=assets, prune_missing=prune)
     click.echo(json.dumps(result, indent=2))
 
 

@@ -235,15 +235,8 @@ def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
     assert out_file.read_text(encoding="utf-8") == "version: 1\nassets: []\n"
 
 
-def test_cli_sync_discovers_metadata_and_table_store_assets(monkeypatch) -> None:
+def test_cli_sync_discovers_table_store_assets(monkeypatch) -> None:
     from types import SimpleNamespace
-
-    class FakeMetadataProvider:
-        def list_catalog_assets(self):
-            return [{"urn": "bronze.orders", "kind": "table", "name": "orders"}]
-
-        def list_catalog_lineage(self):
-            return [{"upstream_urn": "bronze.orders", "downstream_urn": "gold.orders"}]
 
     class FakeTableStoreProvider:
         ref = "main"
@@ -256,13 +249,6 @@ def test_cli_sync_discovers_metadata_and_table_store_assets(monkeypatch) -> None
                 return [("bronze", "orders")]
             return ["revenue"]
 
-    monkeypatch.setattr(
-        "phlo_catalog_plugin.cli.list_capabilities",
-        lambda kind: [
-            SimpleNamespace(provider=None),
-            SimpleNamespace(provider=FakeMetadataProvider()),
-        ],
-    )
     monkeypatch.setattr(
         "phlo_catalog_plugin.cli.resolve_capability",
         lambda kind: SimpleNamespace(name="iceberg", provider=FakeTableStoreProvider()),
@@ -288,7 +274,8 @@ def test_cli_sync_discovers_metadata_and_table_store_assets(monkeypatch) -> None
     assert '"upserted": 2' in res.output
     urns = [a["urn"] for a in synced[0]["assets"]]
     assert urns == ["phlo:acme:bronze.orders", "phlo:acme:gold.revenue"]
-    assert synced[0]["lineage"][0]["downstream_urn"] == "phlo:acme:gold.orders"
+    assert {a["store"] for a in synced[0]["assets"]} == {"iceberg"}
+    assert synced[0]["lineage"] == []
     assert synced[0]["prune_missing"] is True
 
 
@@ -383,3 +370,131 @@ def test_hooks_plugin_edge_cases_and_column_observation(monkeypatch) -> None:
     monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog:8085")
     resolved = plugin._resolve_client()
     assert resolved is not None and resolved.base_url == "http://catalog:8085"
+
+
+def _recording_client(status_for):
+    """Client whose responses come from ``status_for(events)``; records each request."""
+    sent: list[list[dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        events = json.loads(request.content.decode("utf-8"))["events"]
+        sent.append(events)
+        code = status_for(events)
+        return httpx.Response(code, json={"accepted": len(events)} if code < 400 else {})
+
+    return CatalogClient(
+        "http://catalog:8085", client=httpx.Client(transport=httpx.MockTransport(handler))
+    ), sent
+
+
+def test_engine_and_store_come_from_the_event_and_capability_not_constants() -> None:
+    ing = IngestionEvent(
+        event_type="ingestion.end",
+        producer="phlo-sling",
+        asset_key="orders",
+        table_name="bronze.orders",
+        group_name="bronze",
+        status="success",
+    )
+    upsert = translate_hook_event(ing, project="acme", store="delta")[0]["data"]
+    assert (upsert["engine"], upsert["store"]) == ("sling", "delta")
+
+    tx = TransformEvent(
+        event_type="transform.end", tool="sqlmesh", target="dev", model_names=["gold.x"]
+    )
+    upsert = translate_hook_event(tx, project="acme", store="ducklake")[0]["data"]
+    assert (upsert["engine"], upsert["store"]) == ("sqlmesh", "ducklake")
+    assert upsert["metadata"]["target"] == "dev"
+
+
+def test_upsert_without_observed_columns_never_wipes_known_columns() -> None:
+    tx = TransformEvent(
+        event_type="transform.end", tool="dbt", model_names=["gold.a", "gold.b"], status="ok"
+    )
+    payloads = translate_hook_event(
+        tx, project="acme", store="iceberg", columns={"gold.b": [{"name": "id"}]}
+    )
+    assert "columns" not in payloads[0]["data"]
+    assert payloads[2]["data"]["columns"] == [{"name": "id"}]
+
+    # gold.a already exists: only its signal is sent. gold.b has columns: upsert + signal.
+    client, sent = _recording_client(lambda events: 202)
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
+
+    push_translated_events(client, payloads)
+    assert [[e["event_type"] for e in batch] for batch in sent] == [
+        ["catalog.signal.recorded"],
+        ["catalog.asset.upserted", "catalog.signal.recorded"],
+    ]
+
+    # gold.a is new: the signal 404s, so the asset is created and the signal resent.
+    client, sent = _recording_client(
+        lambda events: 404 if events[0]["event_type"] == "catalog.signal.recorded" else 202
+    )
+    push_translated_events(client, payloads[:2])
+    assert [[e["event_type"] for e in batch] for batch in sent] == [
+        ["catalog.signal.recorded"],
+        ["catalog.asset.upserted", "catalog.signal.recorded"],
+    ]
+
+
+def test_dlt_lineage_goes_through_staged_objects_to_an_external_source() -> None:
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
+
+    lin = LineageEvent(
+        event_type="lineage.edges",
+        producer="phlo-dlt",
+        edges=[
+            ("sha256:aaa", "bronze.events"),
+            ("sha256:bbb", "bronze.events"),
+            ("https://api.example.com/events", "sha256:aaa"),
+            ("https://api.example.com/events", "sha256:bbb"),
+        ],
+    )
+    payloads = translate_hook_event(lin, project="acme")
+    assert [p["event_type"] for p in payloads] == [
+        "catalog.asset.upserted",
+        "catalog.lineage.recorded",
+    ]
+    assert payloads[0]["data"]["urn"] == "ext:source:https://api.example.com/events"
+    assert payloads[0]["data"]["kind"] == "source"
+    assert payloads[0]["data"]["engine"] == "dlt"
+    assert payloads[1]["data"] == {
+        "upstream_urn": "ext:source:https://api.example.com/events",
+        "downstream_urn": "phlo:acme:bronze.events",
+        "source": "phlo",
+    }
+
+    # An edge to an asset the catalogue has not seen is skipped, not the whole batch.
+    dbt = LineageEvent(
+        event_type="lineage.edges", edges=[("missing.a", "gold.x"), ("silver.y", "gold.x")]
+    )
+    client, sent = _recording_client(
+        lambda events: 404 if events[0]["data"]["upstream_urn"].endswith("missing.a") else 202
+    )
+    push_translated_events(client, translate_hook_event(dbt, project="acme"))
+    assert len(sent) == 2
+
+
+def test_quality_signal_is_the_worst_check_of_the_run() -> None:
+    from phlo_catalog_plugin.hooks_plugin import _QualityLedger
+
+    ledger = _QualityLedger()
+
+    def check(name: str, passed: bool, run_id: str) -> dict:
+        event = QualityResultEvent(
+            event_type="quality.result",
+            asset_key="gold.orders",
+            check_name=name,
+            passed=passed,
+            correlation=HookCorrelation(asset_key="gold.orders", run_id=run_id),
+        )
+        return translate_hook_event(event, project="acme", quality_ledger=ledger)[0]["data"]
+
+    assert check("not_null", False, "r1")["status"] == "failing"
+    later = check("unique", True, "r1")
+    assert later["status"] == "failing"
+    assert later["payload"]["failed_checks"] == ["not_null"]
+    assert later["payload"]["check_count"] == 2
+    # A new run starts from its own checks.
+    assert check("unique", True, "r2")["status"] == "passing"
