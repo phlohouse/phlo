@@ -164,3 +164,21 @@ def test_start_repair_leaves_projects_without_host_overrides_alone(tmp_path):
     (state / "docker-compose.yml").write_text(yaml.safe_dump({"services": {"dagster": {}}}))
     assert repair_host_overrides(state, (1000, 1000)) == []
     assert not (state / "overrides/compose.host.yaml").exists()
+
+
+def test_start_repair_adds_a_missing_group_next_to_an_existing_user(tmp_path):
+    state = tmp_path / ".phlo"
+    (state / "overrides").mkdir(parents=True)
+    (state / "docker-compose.yml").write_text(yaml.safe_dump({"services": {"dagster": {}}}))
+    host = state / "overrides/compose.host.yaml"
+    host.write_text(
+        yaml.safe_dump(
+            {"services": {"dagster": {"environment": {"HOME": "/h", "PHLO_RUNTIME_UID": "7"}}}}
+        )
+    )
+    assert repair_host_overrides(state, (1000, 1001)) == ["dagster"]
+    assert yaml.safe_load(host.read_text())["services"]["dagster"]["environment"] == {
+        "HOME": "/h",
+        "PHLO_RUNTIME_UID": "7",
+        "PHLO_RUNTIME_GID": "1001",
+    }

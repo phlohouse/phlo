@@ -149,12 +149,19 @@ def missing_host_identity(base: dict, host: dict, identity: tuple[int, int]) -> 
         override = (host_services.get(name) or {}).get("environment") or {}
         if isinstance(override, list):
             override = dict(str(item).partition("=")[::2] for item in override)
-        if "PHLO_RUNTIME_UID" in environment or "PHLO_RUNTIME_UID" in override:
-            continue
-        entry = {"PHLO_RUNTIME_UID": str(identity[0]), "PHLO_RUNTIME_GID": str(identity[1])}
-        if "HOME" not in environment and "HOME" not in override:
-            entry = {"HOME": "/opt/dagster", **entry}
-        missing[name] = {"environment": entry}
+        wanted = {
+            "HOME": "/opt/dagster",
+            "PHLO_RUNTIME_UID": str(identity[0]),
+            "PHLO_RUNTIME_GID": str(identity[1]),
+        }
+        entry = {
+            key: value
+            for key, value in wanted.items()
+            if key not in environment and key not in override
+        }
+        # HOME alone is not host identity; only add it with a missing UID or GID.
+        if entry.keys() - {"HOME"}:
+            missing[name] = {"environment": entry}
     return missing
 
 
