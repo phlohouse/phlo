@@ -75,6 +75,12 @@ logger = get_logger(__name__)
 @click.option(
     "-v", "--verbose", is_flag=True, help="With --run: include bookkeeping events and library logs."
 )
+@click.option(
+    "--diff",
+    "show_diff",
+    is_flag=True,
+    help="With --run: what differs from the last good run of the same steps.",
+)
 @click.option("--json", "output_json", is_flag=True, help="With --run or --runs: emit JSON.")
 @click.option(
     "--all",
@@ -97,6 +103,7 @@ def logs_cmd(
     attempt: int | None = None,
     level: str = "info",
     verbose: bool = False,
+    show_diff: bool = False,
     output_json: bool = False,
     raw_output: bool = False,
 ):
@@ -109,6 +116,7 @@ def logs_cmd(
         phlo logs --backend podman --since 10m postgres
         phlo logs --run last-failed
         phlo logs --run 4e09d3ba --attempt 1
+        phlo logs --run last-failed --diff
         phlo logs --runs
         phlo logs --all trino
     """
@@ -120,12 +128,15 @@ def logs_cmd(
             attempt=attempt,
             level=level,
             verbose=verbose,
+            show_diff=show_diff,
             output_json=output_json,
             color=not no_color,
         )
         return
-    if attempt is not None or verbose or output_json:
-        raise click.UsageError("--attempt, --verbose and --json go with --run or --runs.")
+    if attempt is not None or verbose or output_json or show_diff:
+        raise click.UsageError(
+            "--attempt, --verbose and --json go with --run or --runs; --diff goes with --run."
+        )
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
@@ -194,6 +205,7 @@ def _show_runs(
     attempt: int | None,
     level: str,
     verbose: bool,
+    show_diff: bool,
     output_json: bool,
     color: bool,
 ) -> None:
@@ -210,6 +222,8 @@ def _show_runs(
             details=["Run the command from the project folder (the one holding .phlo)."],
         )
     style = click.style if color and sys.stdout.isatty() else plain
+    if show_diff and run_ref is None:
+        raise click.UsageError("--diff compares one run; name it with --run.")
     if run_ref is None:
         runs = journal.list_runs(root)[:30]
         if output_json:
@@ -230,8 +244,33 @@ def _show_runs(
             run="phlo logs --runs",
         )
     tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    if show_diff:
+        _show_diff(root, tree, output_json=output_json, style=style)
+        return
     if output_json:
         click.echo(json.dumps(tree.to_dict(), default=str))
         return
     for line in render_tree(tree, style=style, attempt=attempt, verbose=verbose, level=level):
+        click.echo(line)
+
+
+def _show_diff(root, tree, *, output_json: bool, style) -> None:
+    """Print what differs between a run and the last good run of its steps."""
+    from phlo.cli.output import user_error
+    from phlo.runs.diff import compare, earlier_good_runs
+    from phlo.runs.render import render_diff
+
+    good = earlier_good_runs(root, tree)
+    if not good:
+        raise user_error(
+            f"no earlier successful run of {', '.join(s.key for s in tree.steps) or 'these steps'}"
+            " to compare with",
+            details=["Runs are kept in .phlo/runs for 14 days."],
+            run=f"phlo logs --run {tree.run_id[:8]}",
+        )
+    diff = compare(tree, good)
+    if output_json:
+        click.echo(json.dumps(diff.to_dict(), default=str))
+        return
+    for line in render_diff(diff, style=style):
         click.echo(line)

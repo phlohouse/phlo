@@ -152,8 +152,15 @@ class PanderaContractValidationError(NonRetryableError, RuntimeError):
     check_results: tuple[CheckResult, ...] = ()
 
     def __post_init__(self) -> None:
-        """Initialize the RuntimeError base class with a standard message."""
-        RuntimeError.__init__(self, "Pandera contract validation failed")
+        """Initialize the RuntimeError base class with a message that counts the failures.
+
+        Only counts are included: the failing values stay in ``evaluation``.
+        """
+        message = "Pandera contract validation failed"
+        failed, total = self.evaluation.failed_count, self.evaluation.total_count
+        if failed > 0 and total > 0:
+            message += f": {failed:,} of {total:,} rows failed"
+        RuntimeError.__init__(self, message)
 
 
 def _nullable_series_for_schema_column(column: Any, size: int) -> pd.Series[Any]:

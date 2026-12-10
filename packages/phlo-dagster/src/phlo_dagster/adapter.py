@@ -266,6 +266,16 @@ class DagsterRuntime(RuntimeContext):
             resource_map[name] = value
         return resource_map
 
+    def _step_retry_number(self) -> int:
+        """How many times the orchestrator has retried this step in this run."""
+        try:
+            number = self.context.retry_number
+        except Exception:  # noqa: BLE001  # reason: contexts without a step have no retry count
+            return 0
+        return (
+            number if isinstance(number, int) and not isinstance(number, bool) and number > 0 else 0
+        )
+
     @property
     def routing(self) -> RuntimeRouting:
         """Return canonical runtime routing information."""
@@ -277,6 +287,10 @@ class DagsterRuntime(RuntimeContext):
         }
         capability_overrides = capability_overrides_from_tags(tags)
         attempt, attempt_error = attempt_from_tags(tags)
+        if "phlo/attempt" not in tags:
+            # Retries of a step inside one run are attempts too; without this
+            # every retry would repeat attempt 1 and its evidence would clash.
+            attempt = self._step_retry_number() + 1
         project = resolve_project_identity(tags, configured_project_id())
         for capability_type, provider_name in self.asset_capability_overrides.items():
             capability_overrides.setdefault(capability_type, provider_name)

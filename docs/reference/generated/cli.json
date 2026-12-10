@@ -1,5 +1,5 @@
 {
-  "command_count": 253,
+  "command_count": 254,
   "commands": [
     {
       "capabilities": {
@@ -5727,6 +5727,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "With --run: what differs from the last good run of the same steps.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "With --run or --runs: emit JSON.",
           "is_flag": true,
           "kind": "option",
@@ -11317,6 +11333,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "With --run: what differs from the last good run of the same steps.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "With --run or --runs: emit JSON.",
           "is_flag": true,
           "kind": "option",
@@ -14198,6 +14230,61 @@
           "nargs": 1,
           "options": [
             "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo why",
+      "description": "Say why an asset or a run failed, from what its runs recorded.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "subject",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Disable coloured output.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_color",
+          "nargs": 1,
+          "options": [
+            "--no-color"
           ],
           "required": false,
           "secondary_options": [],

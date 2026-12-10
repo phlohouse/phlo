@@ -456,3 +456,37 @@ def test_successful_write_with_contradictory_readback_stays_successful(
     output = next(resource for resource in captured[0]["resources"] if resource["role"] == "output")
     assert output["metadata"]["outcome"] == "contradictory"
     assert output["metadata"]["evidence_completeness"] == "incomplete"
+
+
+def test_contract_error_counts_failed_rows_without_their_values() -> None:
+    from phlo_dlt.pandera_checks import PanderaContractEvaluation
+
+    error = PanderaContractValidationError(
+        evaluation=PanderaContractEvaluation(
+            passed=False,
+            failed_count=1430,
+            total_count=5000,
+            sample=[{"column": "value", "failure_case": "secret"}],
+            error="non-nullable series 'value' contains null values",
+        ),
+        parquet_paths=(),
+    )
+
+    assert str(error) == "Pandera contract validation failed: 1,430 of 5,000 rows failed"
+
+
+def test_extract_stage_records_rows_and_files(tmp_path) -> None:
+    from phlo_dlt.executor import _note_extracted
+
+    path = tmp_path / "part.parquet"
+    pd.DataFrame({"id": [1, 2, 3]}).to_parquet(path)
+    noted: dict[str, Any] = {}
+
+    _note_extracted(SimpleNamespace(set=noted.update), [path])
+    assert noted == {"rows": 3, "files": 1}
+
+    # A stage that cannot be annotated never breaks the ingestion.
+    _note_extracted(object(), [path])
+    noted.clear()
+    _note_extracted(SimpleNamespace(set=noted.update), [tmp_path / "missing.parquet"])
+    assert noted == {}

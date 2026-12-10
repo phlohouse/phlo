@@ -3662,6 +3662,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -7854,6 +7869,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -9456,6 +9486,52 @@
       ]
     },
     {
+      "command": "phlo why",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "subject",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_color",
+          "nargs": 1,
+          "options": [
+            "--no-color"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo workflow",
       "package": "phlo",
       "parameters": []
@@ -9656,7 +9732,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 184,
+    "cli_commands": 185,
     "entry_point_groups": 14,
     "entry_points": 60,
     "hook_event_types": 11,

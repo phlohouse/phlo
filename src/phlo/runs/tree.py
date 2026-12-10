@@ -125,6 +125,21 @@ class RunTree:
             return "failed"
         return "ok" if self.finished else "running"
 
+    def only(self, keys: set[str]) -> RunTree:
+        """This run narrowed to some of its steps, judged on those steps alone."""
+        steps = [step for step in self.steps if step.key in keys]
+        return RunTree(
+            run_id=self.run_id,
+            steps=steps,
+            started_at=self.started_at,
+            ended_at=self.ended_at,
+            duration_ms=self.duration_ms,
+            partition=self.partition,
+            job=self.job,
+            finished=self.finished,
+            run_failed=any(step.failed for step in steps),
+        )
+
     def cause(self) -> Cause | None:
         """The error that failed the run, with where it was raised."""
         for step in self.steps:
@@ -216,7 +231,9 @@ def _summary(name: str, attrs: Mapping[str, Any], event: Mapping[str, Any]) -> s
     if name == LOG_EVENT:
         return str(attrs.get("message") or "")
     if name == STAGE_EVENT:
-        return str(attrs.get("detail") or "")
+        rows = attrs.get("rows")
+        counted = f"{_number(rows)} rows" if isinstance(rows, int) else ""
+        return "  ".join(part for part in (str(attrs.get("detail") or ""), counted) if part)
     if name == "iceberg.commit":
         parts = [str(attrs.get("table") or correlation.get("table") or "")]
         if attrs.get("branch"):

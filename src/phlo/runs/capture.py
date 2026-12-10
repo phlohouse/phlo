@@ -19,8 +19,6 @@ import logging
 import sys
 import threading
 import traceback
-from collections.abc import Iterator
-from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
@@ -186,36 +184,54 @@ def _user_loggers(root: Path | None) -> list[logging.Logger]:
     return found
 
 
-@contextmanager
-def capture_user_output() -> Iterator[None]:
-    """Capture the project's log lines and prints for the enclosed step."""
-    from phlo import telemetry
+class _Capture:
+    """Context manager that captures the project's log lines and prints.
 
-    if _CAPTURING.get() or not telemetry.enabled():
-        yield
-        return
-    root = _project_root()
-    root_logger = logging.getLogger()
-    handler = _UserLogHandler(root, routed_from=root_logger.getEffectiveLevel())
-    lowered = [
-        logger for logger in _user_loggers(root) if logger.getEffectiveLevel() > logging.INFO
-    ]
-    stdout, tee = sys.stdout, _Tee(sys.stdout, "stdout")
-    token = _CAPTURING.set(True)
-    root_logger.addHandler(handler)
-    for logger in lowered:
-        logger.setLevel(logging.INFO)
-    sys.stdout = tee
-    try:
-        yield
-    finally:
-        if sys.stdout is tee:
-            sys.stdout = stdout
-        tee.finish()
+    Written as a class, not a generator: a generator-based context manager
+    assigns ``__traceback__`` on the error passing through it, which fails for
+    immutable exception types and would replace the step's real error.
+    """
+
+    def __init__(self) -> None:
+        self._undo: list[Any] = []
+
+    def __enter__(self) -> None:
+        from phlo import telemetry
+
+        if _CAPTURING.get() or not telemetry.enabled():
+            return
+        root = _project_root()
+        root_logger = logging.getLogger()
+        handler = _UserLogHandler(root, routed_from=root_logger.getEffectiveLevel())
+        lowered = [
+            logger for logger in _user_loggers(root) if logger.getEffectiveLevel() > logging.INFO
+        ]
+        stdout, tee = sys.stdout, _Tee(sys.stdout, "stdout")
+        token = _CAPTURING.set(True)
+        root_logger.addHandler(handler)
         for logger in lowered:
-            logger.setLevel(logging.NOTSET)
-        root_logger.removeHandler(handler)
-        _CAPTURING.reset(token)
+            logger.setLevel(logging.INFO)
+        sys.stdout = tee
+
+        def undo() -> None:
+            if sys.stdout is tee:
+                sys.stdout = stdout
+            tee.finish()
+            for logger in lowered:
+                logger.setLevel(logging.NOTSET)
+            root_logger.removeHandler(handler)
+            _CAPTURING.reset(token)
+
+        self._undo.append(undo)
+
+    def __exit__(self, *_: object) -> None:
+        while self._undo:
+            self._undo.pop()()
+
+
+def capture_user_output() -> _Capture:
+    """Capture the project's log lines and prints for the enclosed step."""
+    return _Capture()
 
 
 def user_error_location(error: BaseException) -> dict[str, Any]:
