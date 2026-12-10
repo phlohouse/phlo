@@ -600,7 +600,7 @@ class DltIngester(BaseIngester):
         check_results: Sequence[CheckResult],
         run_id: str | None,
         partition_key: str | None,
-        correlation: HookCorrelation,
+        correlation: HookCorrelation | None,
     ) -> None:
         if not check_results:
             return
