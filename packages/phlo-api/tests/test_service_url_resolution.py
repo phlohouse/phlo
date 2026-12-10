@@ -16,7 +16,7 @@ import yaml
 
 from phlo.plugins.compose import ComposeGenerator
 from phlo.plugins.discovery import ServiceDefinition
-from phlo_api.observatory_api import dagster, loki, trino
+from phlo_api.observatory_api import dagster, trino
 from phlo_api.observatory_api.observatory_models import ObservatoryExternalLink
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth
 from phlo_api.observatory_api.observatory_services import (
@@ -59,7 +59,6 @@ def test_observatory_api_urls_use_project_port_overrides(tmp_path, monkeypatch) 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", _raise_unresolvable)
 
     assert dagster.resolve_dagster_url() == "http://localhost:3300/graphql"
-    assert loki.resolve_loki_url() == "http://localhost:13100"
 
 
 def test_resolve_trino_url_uses_project_port_for_capability_metadata(tmp_path, monkeypatch) -> None:

@@ -202,6 +202,9 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-trino",
                 "phlo-clickhouse",
                 "phlo-clickstack",
+                "phlo-grafana",
+                "phlo-loki",
+                "phlo-prometheus",
             )
         ],
     ]

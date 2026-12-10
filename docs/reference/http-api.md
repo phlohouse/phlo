@@ -122,12 +122,12 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/jobs/{job_id}/summary` | V1 Job Summary | `v1 jobs and runs` |
 | `GET` | `/api/v1/layers` | V1 Layers | `v1 assets` |
 | `GET` | `/api/v1/loads` | V1 Loads | `v1 load observations` |
-| `GET` | `/api/v1/logs/assets/{asset_key}` | V1 Query Asset Logs | `loki` |
-| `GET` | `/api/v1/logs/connection` | V1 Check Connection | `loki` |
-| `GET` | `/api/v1/logs/labels` | V1 Get Log Labels | `loki` |
-| `GET` | `/api/v1/logs/query` | V1 Query Logs | `loki` |
-| `GET` | `/api/v1/logs/runs/{run_id}` | V1 Query Run Logs | `loki` |
-| `GET` | `/api/v1/logs/runs/{run_id}/stream` | V1 Stream Run Logs | `loki` |
+| `GET` | `/api/v1/logs/assets/{asset_key}` | V1 Query Asset Logs | `logs` |
+| `GET` | `/api/v1/logs/connection` | V1 Check Connection | `logs` |
+| `GET` | `/api/v1/logs/labels` | V1 Get Log Labels | `logs` |
+| `GET` | `/api/v1/logs/query` | V1 Query Logs | `logs` |
+| `GET` | `/api/v1/logs/runs/{run_id}` | V1 Query Run Logs | `logs` |
+| `GET` | `/api/v1/logs/runs/{run_id}/stream` | V1 Stream Run Logs | `logs` |
 | `GET` | `/api/v1/maintenance-windows` | V1 Maintenance Windows | `v1 jobs and runs` |
 | `GET` | `/api/v1/maintenance/metrics` | V1 Get Maintenance Metrics | `maintenance` |
 | `GET` | `/api/v1/maintenance/status` | V1 Get Maintenance Status | `maintenance` |

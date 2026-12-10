@@ -3,8 +3,8 @@
 Endpoints for platform observability backed by the observability backend capability.
 
 This module provides a unified interface to query platform health, service status,
-metrics, alerts, and dashboard links from various observability backends like
-Prometheus, Grafana, and the ClickHouse-based observability stack.
+metrics, alerts, and dashboard links from whichever observability backend and
+monitoring sources the project has installed.
 
 Key Endpoints:
     GET /health: Get overall platform health summary.

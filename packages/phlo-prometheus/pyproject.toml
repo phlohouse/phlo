@@ -16,6 +16,9 @@ version = "0.16.2"
 email = "team@phlo.dev"
 name = "Phlo Team"
 
+[project.entry-points."phlo.plugins.resources"]
+prometheus = "phlo_prometheus.monitoring:PrometheusResourceProvider"
+
 [project.entry-points."phlo.plugins.services"]
 prometheus = "phlo_prometheus.plugin:PrometheusServicePlugin"
 

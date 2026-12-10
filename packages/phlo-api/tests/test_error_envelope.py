@@ -13,14 +13,14 @@ import json
 import types
 import typing
 
-import httpx
 import pytest
 from fastapi.routing import APIRoute
 
 from phlo_api.api import maintenance, observability
+from phlo.capabilities import LogStoreResponseError, LogStoreUnavailableError, MonitoringSourceSpec
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.main import app
-from phlo_api.observatory_api import loki
+from phlo_api.observatory_api import logs
 
 from security_test_support import authenticated_client
 
@@ -95,10 +95,31 @@ _LOKI_PATHS = [
 ]
 
 
+class _FailingLogReader:
+    """A log reader whose every call fails with the given error."""
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def log_store_status(self) -> typing.NoReturn:
+        raise self._error
+
+    def read_logs(self, query: object) -> typing.NoReturn:
+        raise self._error
+
+    def log_labels(self) -> typing.NoReturn:
+        raise self._error
+
+
+def _install_log_reader(monkeypatch, error: Exception) -> None:
+    specs = [MonitoringSourceSpec(name="tool", provider=_FailingLogReader(error))]
+    monkeypatch.setattr("phlo.application.observability.monitoring_sources", lambda: specs)
+
+
 @pytest.mark.parametrize("path", _LOKI_PATHS)
-def test_loki_backend_failure_returns_typed_503(path: str, monkeypatch) -> None:
-    """A Loki that cannot be configured yields the 503 envelope, not internals."""
-    monkeypatch.setattr(loki, "resolve_loki_url", _raises_runtime)
+def test_log_store_failure_returns_typed_503(path: str, monkeypatch) -> None:
+    """A log store that cannot be reached yields the 503 envelope, not internals."""
+    _install_log_reader(monkeypatch, LogStoreUnavailableError(_SECRET))
 
     response = authenticated_client("admin").get(path)
 
@@ -107,8 +128,18 @@ def test_loki_backend_failure_returns_typed_503(path: str, monkeypatch) -> None:
     assert _SECRET not in response.text
 
 
-def test_loki_connection_failure_returns_typed_503(monkeypatch) -> None:
-    monkeypatch.setattr(loki, "resolve_loki_url", _raises_runtime)
+def test_no_log_store_returns_typed_503(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.application.observability.monitoring_sources", lambda: [])
+    monkeypatch.setattr(logs, "monitoring_sources", lambda: [])
+
+    response = authenticated_client("admin").get("/api/v1/logs/connection")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "backend_unavailable"
+
+
+def test_log_store_connection_failure_returns_typed_503(monkeypatch) -> None:
+    _install_log_reader(monkeypatch, RuntimeError(_SECRET))
 
     response = authenticated_client("admin").get("/api/v1/logs/connection")
 
@@ -117,19 +148,8 @@ def test_loki_connection_failure_returns_typed_503(monkeypatch) -> None:
     assert _SECRET not in response.text
 
 
-def test_loki_connection_upstream_error_returns_typed_502(monkeypatch) -> None:
-    async_client = httpx.AsyncClient
-    monkeypatch.setattr(loki, "resolve_loki_url", lambda: "http://loki.internal:3100")
-    monkeypatch.setattr(
-        loki.httpx,
-        "AsyncClient",
-        lambda **kwargs: async_client(
-            transport=httpx.MockTransport(
-                lambda request: httpx.Response(503, text=_SECRET, request=request)
-            ),
-            **kwargs,
-        ),
-    )
+def test_log_store_upstream_error_returns_typed_502(monkeypatch) -> None:
+    _install_log_reader(monkeypatch, LogStoreResponseError(_SECRET))
 
     response = authenticated_client("admin").get("/api/v1/logs/connection")
 
@@ -138,11 +158,11 @@ def test_loki_connection_upstream_error_returns_typed_502(monkeypatch) -> None:
     assert _SECRET not in response.text
 
 
-def test_loki_stream_initial_failure_returns_typed_503(monkeypatch) -> None:
+def test_log_stream_initial_failure_returns_typed_503(monkeypatch) -> None:
     async def fail_query(**kwargs: object) -> typing.NoReturn:
-        raise BackendUnavailableError("Loki backend is unavailable.")
+        raise BackendUnavailableError("The log store is unavailable.")
 
-    monkeypatch.setattr(loki, "fetch_run_log_entries", fail_query)
+    monkeypatch.setattr(logs, "fetch_run_log_entries", fail_query)
 
     response = authenticated_client("admin").get("/api/v1/logs/runs/run-1/stream")
 
@@ -150,20 +170,22 @@ def test_loki_stream_initial_failure_returns_typed_503(monkeypatch) -> None:
     assert response.json()["error"]["code"] == "backend_unavailable"
 
 
-def test_loki_stream_later_failure_uses_safe_sse_error(monkeypatch) -> None:
+def test_log_stream_later_failure_uses_safe_sse_error(monkeypatch) -> None:
     calls = 0
 
-    async def query(**kwargs: object) -> loki.LogQueryResult:
+    async def query(**kwargs: object) -> logs.LogQueryResult:
         nonlocal calls
         calls += 1
         if calls == 2:
-            raise BackendUnavailableError("Loki backend is unavailable.") from RuntimeError(_SECRET)
-        return loki.LogQueryResult(
-            entries=[loki.LogEntry(timestamp="1", level="info", message="first", metadata={})],
+            raise BackendUnavailableError("The log store is unavailable.") from RuntimeError(
+                _SECRET
+            )
+        return logs.LogQueryResult(
+            entries=[logs.LogEntry(timestamp="1", level="info", message="first", metadata={})],
             has_more=False,
         )
 
-    monkeypatch.setattr(loki, "fetch_run_log_entries", query)
+    monkeypatch.setattr(logs, "fetch_run_log_entries", query)
 
     response = authenticated_client("admin").get(
         "/api/v1/logs/runs/run-1/stream", params={"interval_seconds": "0.25"}

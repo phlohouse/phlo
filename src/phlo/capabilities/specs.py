@@ -90,6 +90,20 @@ class ObservabilityBackendSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class MonitoringSourceSpec:
+    """A monitoring tool that is part of the project.
+
+    The provider implements whichever optional monitoring protocols its tool
+    supports (``MonitoringLinks``, ``LogReader``). Several sources can be
+    installed at once; each answers for its own tool.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class PartitionSpec:
     """Partitioning metadata for an asset."""
 

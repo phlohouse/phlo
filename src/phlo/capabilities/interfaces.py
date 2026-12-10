@@ -180,6 +180,25 @@ class EngineAttachableTableStore(Protocol):
         ...
 
 
+@runtime_checkable
+class FileTableRegistrar(Protocol):
+    """Optional query-engine capability: make a table that lives as files queryable by name.
+
+    Some table formats keep everything in the table's own directory and have no
+    catalog service (Delta Lake, for one). A table store for such a format
+    announces each table it creates, and an engine that implements this makes
+    it queryable. Neither names the other.
+    """
+
+    def register_file_table(self, *, table_format: str, table_name: str, location: str) -> bool:
+        """Make ``table_name`` (``namespace.table``) at ``location`` queryable.
+
+        Returns ``False`` when the engine cannot read ``table_format``.
+        Registering a table that is already registered is not an error.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class TableExport:
     """One table's current rows, written as Parquet files by its table store.
@@ -1248,6 +1267,41 @@ class DashboardLink:
 
 
 @dataclass(frozen=True)
+class LogQuery:
+    """What to read from a log store: a time window and optional correlation filters."""
+
+    start: datetime
+    end: datetime
+    run_id: str | None = None
+    asset_key: str | None = None
+    job_name: str | None = None
+    partition_key: str | None = None
+    check_name: str | None = None
+    level: str | None = None
+    service: str | None = None
+    limit: int = 100
+
+
+@dataclass(frozen=True)
+class LogRecord:
+    """One log line from a log store, newest first in a result."""
+
+    timestamp: str
+    level: str
+    message: str
+    metadata: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class LogStoreStatus:
+    """Whether a log store answered, and which version it reported."""
+
+    connected: bool
+    version: str | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
 class TraceSpan:
     """Trace span row from an observability backend."""
 
@@ -1486,6 +1540,40 @@ class ObservabilityBackend(Protocol):
     def metrics_query_link(self, metric: str | None = None) -> str | None: ...
     def run_trace_spans(self, run_id: str, limit: int = 500) -> list[TraceSpan]: ...
     def trace_spans(self, filters: TraceSpanFilter) -> list[TraceSpan]: ...
+
+
+@runtime_checkable
+class MonitoringLinks(Protocol):
+    """Optional monitoring-source capability: links into a monitoring tool's own UI.
+
+    A source answers for what its tool shows and returns nothing for the rest.
+    """
+
+    def dashboard_links(self) -> list[DashboardLink]: ...
+    def logs_query_link(self, service: str | None = None) -> str | None: ...
+    def metrics_query_link(self, metric: str | None = None) -> str | None: ...
+
+
+@runtime_checkable
+class LogReader(Protocol):
+    """Optional monitoring-source capability: read the logs a tool has collected.
+
+    ``read_logs`` returns records newest first. A store that cannot be reached
+    raises ``LogStoreUnavailableError``; one that answers with something
+    unusable raises ``LogStoreResponseError``.
+    """
+
+    def log_store_status(self) -> LogStoreStatus: ...
+    def read_logs(self, query: LogQuery) -> list[LogRecord]: ...
+    def log_labels(self) -> list[str]: ...
+
+
+class LogStoreUnavailableError(RuntimeError):
+    """The log store could not be reached."""
+
+
+class LogStoreResponseError(RuntimeError):
+    """The log store answered with an error or an unreadable reply."""
 
 
 @runtime_checkable

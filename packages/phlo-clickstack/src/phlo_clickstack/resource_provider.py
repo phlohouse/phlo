@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
+from phlo_clickstack.monitoring import build_clickstack_monitoring_spec
 from phlo_clickstack.observability_backend import build_clickstack_observability_spec
 
 
@@ -34,3 +35,7 @@ class ClickStackResourceProvider(ResourceProviderPlugin):
     def get_observability_backends(self):
         """Return the ClickStack observability backend spec."""
         return [build_clickstack_observability_spec()]
+
+    def get_monitoring_sources(self):
+        """Return ClickStack as a monitoring source: links and collected logs."""
+        return [build_clickstack_monitoring_spec()]

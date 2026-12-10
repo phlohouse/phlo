@@ -51,6 +51,14 @@ compose:
     timeout: 5s
     retries: 5
 
+# What the API needs to link to (and read from) this service when the
+# project runs it.
+client_settings:
+  observability:
+    environment:
+      GRAFANA_PORT: ${GRAFANA_PORT:-3003}
+      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-}
+
 env_vars:
   GRAFANA_VERSION:
     default: "13.1.1"

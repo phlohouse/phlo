@@ -41,12 +41,12 @@ class ClickStackObservabilityBackend(DefaultObservabilityBackend):
 
         Raises requests.HTTPError when the query request fails.
         """
-        query_url = self._resolve_clickstack_query_url()
+        query_url = clickstack_query_url()
         query = _build_trace_spans_query(filters)
         response = requests.post(
             query_url,
             data=query.encode("utf-8"),
-            auth=self._resolve_clickstack_query_auth(),
+            auth=clickstack_query_auth(),
             timeout=10,
         )
         response.raise_for_status()
@@ -57,21 +57,25 @@ class ClickStackObservabilityBackend(DefaultObservabilityBackend):
             spans.append(TraceSpan(**json.loads(line)))
         return spans
 
-    def _resolve_clickstack_query_url(self) -> str:
-        query_url = os.environ.get(_CLICKSTACK_QUERY_URL_ENV)
-        if query_url:
-            return query_url.rstrip("/")
-        if _running_in_container():
-            return _CONTAINER_CLICKSTACK_QUERY_URL
-        port = os.environ.get(_CLICKSTACK_HTTP_PORT_ENV, _DEFAULT_CLICKSTACK_HTTP_PORT)
-        return f"http://127.0.0.1:{port}"
 
-    def _resolve_clickstack_query_auth(self) -> tuple[str, str] | None:
-        user = os.environ.get(_CLICKSTACK_QUERY_USER_ENV)
-        password = os.environ.get(_CLICKSTACK_QUERY_PASSWORD_ENV)
-        if not user:
-            return None
-        return (user, password or "")
+def clickstack_query_url() -> str:
+    """Return ClickStack's HTTP query endpoint for this process."""
+    query_url = os.environ.get(_CLICKSTACK_QUERY_URL_ENV)
+    if query_url:
+        return query_url.rstrip("/")
+    if _running_in_container():
+        return _CONTAINER_CLICKSTACK_QUERY_URL
+    port = os.environ.get(_CLICKSTACK_HTTP_PORT_ENV, _DEFAULT_CLICKSTACK_HTTP_PORT)
+    return f"http://127.0.0.1:{port}"
+
+
+def clickstack_query_auth() -> tuple[str, str] | None:
+    """Return the read account this process was given, if any."""
+    user = os.environ.get(_CLICKSTACK_QUERY_USER_ENV)
+    password = os.environ.get(_CLICKSTACK_QUERY_PASSWORD_ENV)
+    if not user:
+        return None
+    return (user, password or "")
 
 
 def _build_trace_spans_query(filters: TraceSpanFilter) -> str:
@@ -138,7 +142,6 @@ def build_clickstack_observability_spec() -> ObservabilityBackendSpec:
         name="default",
         provider=ClickStackObservabilityBackend(),
         metadata={
-            "default_stack": ["phlo-observe", "phlo-clickstack"],
             "service_dependencies": ["clickstack"],
             "backend": "clickstack",
         },

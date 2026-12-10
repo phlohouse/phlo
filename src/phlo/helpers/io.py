@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.interfaces import QueryEngine
+from phlo.capabilities.interfaces import FileTableRegistrar, QueryEngine
 from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.partitions import PartitionScope
@@ -41,6 +41,27 @@ def resolve_query_engine(name: str | None = None, *, runtime: Any = None) -> Que
             suggestions=["Register a provider implementing the QueryEngine protocol."],
         )
     return resolution.provider
+
+
+def announce_file_table(
+    *, table_format: str, table_name: str, location: str, runtime: Any = None
+) -> bool:
+    """Tell the selected query engine about a table that lives only as files.
+
+    Returns whether the engine made it queryable. A project with no query
+    engine, or one whose engine cannot read ``table_format``, gets ``False``:
+    the table is still written, it is just not queryable through an engine.
+    An engine that can read the format and fails to register raises, so a
+    table never goes missing from queries silently.
+    """
+    resolution = resolve_capability("query_engine", runtime=runtime)
+    if resolution is None or not isinstance(resolution.provider, FileTableRegistrar):
+        return False
+    return bool(
+        resolution.provider.register_file_table(
+            table_format=table_format, table_name=table_name, location=location
+        )
+    )
 
 
 def safe_query(

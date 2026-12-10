@@ -191,12 +191,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "preview",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "Delta Lake table-store capability plugin for Phlo",
       "name": "phlo-delta",
-      "scope": "outside_v1",
-      "status": "preview",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.18.0"
     },
     {

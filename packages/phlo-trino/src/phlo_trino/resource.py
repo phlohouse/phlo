@@ -62,6 +62,8 @@ logger = get_logger(__name__)
 _MAINTENANCE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CATALOG_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _OWNED_WAP_REF_PREFIX = "pipeline-run-"
+# Table formats with no catalog service, and the bundled catalog that reads each.
+_FILE_TABLE_CATALOGS = {"delta": "delta"}
 
 TRINO_QUERY_ENGINE_SUPPORT = CapabilitySupport(
     supports_refs=True,
@@ -514,6 +516,68 @@ class TrinoResource:
             if cursor.description is None:
                 return []
             return cursor.fetchall()
+
+    def _catalog_bookkeeping(self, sql: str, params: Iterable[object] | None = None) -> list[Any]:
+        """Run one catalog bookkeeping statement on an ungoverned system connection."""
+        bootstrap = connect(
+            host=self.host or config.trino_host,
+            port=self.port or config.trino_port,
+            user=self.user,
+            catalog="system",
+            schema="runtime",
+            **get_trino_settings().trino_connect_args(),
+        )
+        try:
+            with bootstrap.cursor() as cursor:
+                cursor.execute(sql, list(params or []))
+                if cursor.description is None:
+                    return []
+                return cursor.fetchall()
+        finally:
+            bootstrap.close()
+
+    def register_file_table(self, *, table_format: str, table_name: str, location: str) -> bool:
+        """Make a table that lives only as files queryable (``FileTableRegistrar``).
+
+        Trino reads such a table through the catalog whose connector reads its
+        format, once the table is registered there. Registering again is a no-op.
+
+        Registration is catalog bookkeeping, not a write to governed data: the
+        files already exist and no table content changes. It therefore runs
+        like catalog provisioning does, outside the main-write protection that
+        guards workload SQL, so a project that protects main can still query
+        the file tables it writes.
+        """
+        catalog = _FILE_TABLE_CATALOGS.get(table_format)
+        if catalog is None:
+            return False
+        namespace, separator, table = table_name.partition(".")
+        if not separator or not namespace or not table or "." in table:
+            raise ValueError(f"Table name must be namespace.table, got: {table_name}")
+        quoted_catalog = self._quote_catalog_identifier(catalog)
+        quoted_namespace = self._quote_catalog_identifier(namespace)
+        self._catalog_bookkeeping(
+            f"CREATE SCHEMA IF NOT EXISTS {quoted_catalog}.{quoted_namespace}"
+        )
+        known = self._catalog_bookkeeping(
+            f"SELECT 1 FROM {quoted_catalog}.information_schema.tables "
+            "WHERE table_schema = ? AND table_name = ?",
+            [namespace, table],
+        )
+        if known:
+            return True
+        try:
+            self._catalog_bookkeeping(
+                f"CALL {quoted_catalog}.system.register_table("
+                f"schema_name => {self._quote_sql_literal(namespace)}, "
+                f"table_name => {self._quote_sql_literal(table)}, "
+                f"table_location => {self._quote_sql_literal(location)})"
+            )
+        except Exception as exc:
+            # Two writers can announce a new table at the same moment.
+            if "already exists" not in str(exc).lower():
+                raise
+        return True
 
     def query(self, sql: str) -> QueryRows:
         """Run one statement and return its columns, Trino type names and rows."""

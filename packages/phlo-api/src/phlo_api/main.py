@@ -175,7 +175,7 @@ _ROUTERS = [
     ("phlo_api.api.continuity", "/api/continuity"),
     ("phlo_api.api.maintenance", "/api/maintenance"),
     ("phlo_api.api.observability", "/api/observability"),
-    ("phlo_api.observatory_api.loki", "/api/loki"),
+    ("phlo_api.observatory_api.logs", "/api/loki"),
     ("phlo_api.observatory_api.run_report", ""),
 ]
 
