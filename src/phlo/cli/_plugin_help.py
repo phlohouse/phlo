@@ -28,6 +28,9 @@ _HELP = {
     "phlo_airbyte.cli_plugin:AirbyteCliPlugin": {
         "airbyte": "Interact with the Airbyte control plane (status, connections, sync)."
     },
+    "phlo_fivetran.cli_plugin:FivetranCliPlugin": {
+        "fivetran": "Fivetran connections: list them, show their tables and status, sync one."
+    },
     "phlo_pandera.cli_plugin:PanderaCliPlugin": {
         "schema": "Manage Pandera schemas and schema validation.",
         "validate-schema": "Validate a Pandera schema file for valid DataFrameModel syntax, field descriptions, constraints, and type annotations; exits 0 when valid and 1 when issues are found.",

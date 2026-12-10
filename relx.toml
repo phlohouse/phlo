@@ -43,6 +43,7 @@ packages = [
     "phlo-ducklake",
     "phlo-openbao",
     "phlo-files",
+    "phlo-fivetran",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",
@@ -367,6 +368,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-files"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-fivetran"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"
