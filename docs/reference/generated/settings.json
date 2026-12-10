@@ -1,6 +1,6 @@
 {
-  "field_count": 370,
-  "model_count": 56,
+  "field_count": 374,
+  "model_count": 57,
   "models": [
     {
       "class": "BaseConfig",
@@ -3036,6 +3036,60 @@
       "module": "phlo_ducklake.settings",
       "package": "phlo-ducklake",
       "source": "packages/phlo-ducklake/src/phlo_ducklake/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "FivetranSettings",
+      "fields": [
+        {
+          "alias": "fivetran_api_url",
+          "annotation": "<class 'str'>",
+          "default": "https://api.fivetran.com",
+          "description": "Base URL of the Fivetran REST API (without /v1)",
+          "environment_names": [
+            "FIVETRAN_API_URL"
+          ],
+          "name": "fivetran_api_url",
+          "required": false
+        },
+        {
+          "alias": "fivetran_poll_interval_seconds",
+          "annotation": "<class 'int'>",
+          "default": 15,
+          "description": "Seconds between connection status polls during a sync",
+          "environment_names": [
+            "FIVETRAN_POLL_INTERVAL_SECONDS"
+          ],
+          "name": "fivetran_poll_interval_seconds",
+          "required": false
+        },
+        {
+          "alias": "fivetran_request_max_retries",
+          "annotation": "<class 'int'>",
+          "default": 3,
+          "description": "Retries of a Fivetran API request that hit a rate limit or server error",
+          "environment_names": [
+            "FIVETRAN_REQUEST_MAX_RETRIES"
+          ],
+          "name": "fivetran_request_max_retries",
+          "required": false
+        },
+        {
+          "alias": "fivetran_request_timeout_seconds",
+          "annotation": "<class 'int'>",
+          "default": 60,
+          "description": "Seconds before one Fivetran API request times out",
+          "environment_names": [
+            "FIVETRAN_REQUEST_TIMEOUT_SECONDS"
+          ],
+          "name": "fivetran_request_timeout_seconds",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_fivetran.settings",
+      "package": "phlo-fivetran",
+      "source": "packages/phlo-fivetran/src/phlo_fivetran/settings.py",
       "status": "introspected"
     },
     {
