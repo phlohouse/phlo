@@ -34,6 +34,9 @@ That is the whole setup. From the first start:
   generated ingestion key; nothing is set in `phlo.yaml`.
 - The API serves run traces back from ClickStack (`/api/v1/observability/traces`),
   which Observatory shows on a run.
+- The API serves run and asset logs from ClickStack (`/api/v1/logs/runs/<run id>`,
+  `/api/v1/logs/assets/<asset key>`), and links to the ClickStack UI
+  (`/api/v1/observability/dashboards`).
 - The UI is on `http://localhost:18080`. It asks you to create its first
   account when you open it.
 

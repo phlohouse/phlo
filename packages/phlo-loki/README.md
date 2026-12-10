@@ -33,6 +33,10 @@ This package is **fully auto-configured**:
 | **Metrics Labels**     | Exposes Loki metrics for Prometheus            |
 | **Grafana Datasource** | Pre-configured in Grafana as "Loki" datasource |
 | **Alloy Integration**  | Receives logs from Alloy                       |
+| **Log API**            | `/api/v1/logs` reads from Loki once `phlo services add loki` has run |
+
+When the project also runs another log store (ClickStack, for one), say which
+to read with `?store=loki`.
 
 ## Usage
 

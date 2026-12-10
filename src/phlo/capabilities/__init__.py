@@ -109,11 +109,18 @@ from phlo.capabilities.interfaces import (
     ExecutableQualityCheck,
     FileTableRegistrar,
     LogoutResult,
+    LogQuery,
+    LogReader,
+    LogRecord,
+    LogStoreResponseError,
+    LogStoreStatus,
+    LogStoreUnavailableError,
     MaintenanceDiscovery,
     MaintenanceExecutor,
     MaintenanceReadModel,
     MaintenanceRetentionStore,
     MaintenanceTableStore,
+    MonitoringLinks,
     NamespaceResolver,
     ObjectInventoryStore,
     OperationControlStoreProvider,
@@ -224,6 +231,7 @@ from phlo.capabilities.specs import (
     MaintenanceReadModelSpec,
     MaterializeResult,
     MetadataCatalogSpec,
+    MonitoringSourceSpec,
     NamespaceResolverSpec,
     NormalizedSchema,
     ObjectStoreSpec,
@@ -276,21 +284,30 @@ from phlo.capabilities.workflow_wizard import (
 if TYPE_CHECKING:
     from phlo.application.observability import (
         DefaultObservabilityBackend,
+        ServiceWebAddress,
+        monitoring_sources,
         register_default_capability_providers,
+        resolve_log_reader,
     )
+
+_APPLICATION_EXPORTS = frozenset(
+    {
+        "DefaultObservabilityBackend",
+        "ServiceWebAddress",
+        "monitoring_sources",
+        "resolve_log_reader",
+        "register_default_capability_providers",
+    }
+)
 
 
 def __getattr__(name: str) -> Any:
     """Resolve outward application exports after foundational capabilities load."""
-    if name in {"DefaultObservabilityBackend", "register_default_capability_providers"}:
-        from phlo.application.observability import (
-            DefaultObservabilityBackend,
-            register_default_capability_providers,
-        )
+    if name in _APPLICATION_EXPORTS:
+        from phlo.application import observability
 
         globals().update(
-            DefaultObservabilityBackend=DefaultObservabilityBackend,
-            register_default_capability_providers=register_default_capability_providers,
+            {export: getattr(observability, export) for export in _APPLICATION_EXPORTS}
         )
         return globals()[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
@@ -353,6 +370,9 @@ __all__ = [
     "MaintenanceTableStore",
     "MaintenanceExecutorSpec",
     "DefaultObservabilityBackend",
+    "ServiceWebAddress",
+    "monitoring_sources",
+    "resolve_log_reader",
     "FieldSpec",
     "get_telemetry_path",
     "GovernanceBackendSpec",
@@ -369,12 +389,20 @@ __all__ = [
     "NamespaceResolverSpec",
     "NormalizedSchema",
     "ObjectStoreSpec",
+    "MonitoringSourceSpec",
     "ObservabilityBackendSpec",
     "OrchestratorOperationsProvider",
     "OrchestratorOperationsSpec",
     "PartitionSpec",
     "Principal",
     "TraceSpan",
+    "LogQuery",
+    "LogReader",
+    "LogRecord",
+    "LogStoreResponseError",
+    "LogStoreStatus",
+    "LogStoreUnavailableError",
+    "MonitoringLinks",
     "TraceSpanFilter",
     "PublishTargetSpec",
     "QueryEngine",

@@ -127,8 +127,8 @@ def test_read_surfaces_use_their_specific_canonical_actions() -> None:
     )
 
 
-def test_loki_routes_keep_auth_and_reject_override_parameter() -> None:
-    """Loki routes remain classified; request loki_url is not part of auth identity."""
+def test_log_routes_keep_auth_and_the_store_choice_is_not_identity() -> None:
+    """Log routes remain classified; the store parameter is not part of auth identity."""
     resolved = {spec.operation_name: spec for spec in validate_manifest(app)}
     for name in (
         "v1_check_connection",
@@ -139,7 +139,7 @@ def test_loki_routes_keep_auth_and_reject_override_parameter() -> None:
         "v1_get_log_labels",
     ):
         spec = resolved[name]
-        assert "loki_url" not in spec.resource_keys
+        assert "store" not in spec.resource_keys
         assert spec.action in {"observability.read", "audit.read"}
         assert spec.path is not None
         assert spec.path.startswith("/api/v1/logs")

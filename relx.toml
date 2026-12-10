@@ -399,6 +399,24 @@ dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
+[[workspace.dependencies.rules]]
+dependency = "phlo-grafana"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-loki"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-prometheus"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
 [prerelease]
 enabled = true
 

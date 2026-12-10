@@ -21,6 +21,9 @@ client_settings:
     environment:
       CLICKSTACK_QUERY_URL: http://clickstack:8123
       CLICKSTACK_QUERY_USER: phlo_reader
+      # Where a browser reaches the ClickStack UI, for links to it.
+      CLICKSTACK_PORT: ${CLICKSTACK_PORT:-18080}
+      CLICKSTACK_PUBLIC_URL: ${CLICKSTACK_PUBLIC_URL:-}
     secret_env:
       CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:?Run phlo services init to generate CLICKSTACK_QUERY_PASSWORD}
 

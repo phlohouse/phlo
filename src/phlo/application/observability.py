@@ -1,8 +1,8 @@
-"""Default observability provider composed with installed service manifests.
+"""Default observability provider composed from the project's monitoring sources.
 
-Resolves public URLs for dashboards, logs, metrics, and query endpoints from
-environment overrides with service-discovery fallbacks, and registers these
-default providers when no plugin supplies its own.
+Health, metrics and alerts come from the maintenance read model. Links to
+dashboards, logs and metrics, and log reading, come from whichever monitoring
+sources are installed; this module names none of them.
 
 The capability package root preserves the public provider exports; defining
 domain modules do not depend on this application composition.
@@ -10,8 +10,8 @@ domain modules do not depend on this application composition.
 
 from __future__ import annotations
 
-import json
 import os
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -19,6 +19,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from phlo.capabilities.interfaces import (
     AlertSummary,
     DashboardLink,
+    LogReader,
+    MonitoringLinks,
     PlatformHealthSummary,
     PlatformMetricsSummary,
     ServiceStatus,
@@ -27,38 +29,100 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.capabilities.maintenance import DefaultMaintenanceReadModel
 from phlo.capabilities.registry import (
+    get_capability_registry,
     register_capability,
 )
-from phlo.capabilities.specs import MaintenanceReadModelSpec, ObservabilityBackendSpec
+from phlo.capabilities.specs import (
+    MaintenanceReadModelSpec,
+    MonitoringSourceSpec,
+    ObservabilityBackendSpec,
+)
 from phlo.capabilities.support import CapabilitySupport
 from phlo.config.process import get_process_settings
 
 _PUBLIC_HOST_ENV = "PHLO_OBSERVABILITY_PUBLIC_HOST"
 _PUBLIC_SCHEME_ENV = "PHLO_OBSERVABILITY_PUBLIC_SCHEME"
-_CLICKSTACK_PUBLIC_URL_ENV = "CLICKSTACK_PUBLIC_URL"
-_CLICKSTACK_DASHBOARDS_PATH_ENV = "CLICKSTACK_DASHBOARDS_PATH"
-_CLICKSTACK_LOGS_PATH_ENV = "CLICKSTACK_LOGS_PATH"
-_CLICKSTACK_METRICS_PATH_ENV = "CLICKSTACK_METRICS_PATH"
-_GRAFANA_PUBLIC_URL_ENV = "GRAFANA_PUBLIC_URL"
-_GRAFANA_DASHBOARD_PATH_TEMPLATE_ENV = "GRAFANA_DASHBOARD_PATH_TEMPLATE"
-_PROMETHEUS_PUBLIC_URL_ENV = "PROMETHEUS_PUBLIC_URL"
-_PROMETHEUS_QUERY_PATH_ENV = "PROMETHEUS_QUERY_PATH"
-_LOKI_PUBLIC_URL_ENV = "LOKI_PUBLIC_URL"
-_LOKI_LOGS_PATH_ENV = "LOKI_LOGS_PATH"
+
+
+@dataclass(frozen=True)
+class ServiceWebAddress:
+    """Where a person's browser reaches a bundled service.
+
+    A monitoring source builds its links from this. The address comes from the
+    service's public URL setting when one is set, else from its published
+    port on the project's public host. A service that is not installed has no
+    address, so its source offers no links.
+    """
+
+    service: str
+    public_url_env: str
+    port_env: str
+
+    def setting(self, key: str) -> str | None:
+        """Return one of the service's settings: the environment, else its manifest default."""
+        env_value = os.environ.get(key)
+        if env_value:
+            return env_value
+        definition = _discover_service(self.service)
+        if definition is None:
+            return None
+        default = definition.env_vars.get(key, {}).get("default")
+        if default in (None, ""):
+            return None
+        return str(default)
+
+    def base_url(self) -> str | None:
+        """Return the service's browser-facing base URL, or None when it has none."""
+        public_url = self.setting(self.public_url_env)
+        if public_url:
+            return public_url.rstrip("/")
+        port = self.setting(self.port_env)
+        if port is None:
+            return None
+        host = get_process_settings().get(_PUBLIC_HOST_ENV, "localhost")
+        scheme = get_process_settings().get(_PUBLIC_SCHEME_ENV, "http")
+        return f"{scheme}://{host}:{port}"
+
+    def url(self, path: str = "/", **params: str | None) -> str | None:
+        """Return a link to ``path`` on the service, with the given query parameters."""
+        base_url = self.base_url()
+        if base_url is None:
+            return None
+        return _append_query_params(_join_url(base_url, path), **params)
+
+    def source_path(self) -> Path | None:
+        """Return the directory the service's packaged files live in, when installed."""
+        definition = _discover_service(self.service)
+        return None if definition is None else definition.source_path
+
+
+def monitoring_sources() -> list[MonitoringSourceSpec]:
+    """Return the project's monitoring sources in name order."""
+    specs = get_capability_registry().list("monitoring_source")
+    return sorted(specs, key=lambda spec: spec.name)
+
+
+def resolve_log_reader(name: str | None = None) -> tuple[str, LogReader] | None:
+    """Return the monitoring source that reads logs, as ``(name, reader)``.
+
+    With no name, the project must have exactly one such source; with several
+    the caller has to say which. Returns None when nothing matches, so the
+    caller can say what is installed.
+    """
+    readers = [
+        (spec.name, spec.provider)
+        for spec in monitoring_sources()
+        if isinstance(spec.provider, LogReader)
+    ]
+    if name is not None:
+        return next((reader for reader in readers if reader[0] == name), None)
+    return readers[0] if len(readers) == 1 else None
 
 
 class DefaultObservabilityBackend:
     """Default observability backend composing metrics, logs, and dashboards."""
 
-    def __init__(
-        self,
-        grafana_url: str | None = None,
-        prometheus_url: str | None = None,
-        loki_url: str | None = None,
-    ):
-        self._grafana_url = grafana_url
-        self._prometheus_url = prometheus_url
-        self._loki_url = loki_url
+    def __init__(self) -> None:
         self._maintenance = DefaultMaintenanceReadModel()
 
     def health_summary(self) -> PlatformHealthSummary:
@@ -147,77 +211,27 @@ class DefaultObservabilityBackend:
             return []
 
     def dashboard_links(self) -> list[DashboardLink]:
-        """Return dashboard links, preferring ClickStack and falling back to Grafana."""
-        clickstack_url = self._resolve_clickstack_url()
-        if clickstack_url is not None:
-            dashboards_path = (
-                _service_env_value("clickstack", _CLICKSTACK_DASHBOARDS_PATH_ENV) or "/"
-            )
-            return [
-                DashboardLink(
-                    title="ClickStack",
-                    url=_join_url(clickstack_url, dashboards_path),
-                    category="overview",
-                )
-            ]
-
-        grafana_url = self._grafana_url or _resolve_service_base_url(
-            "grafana",
-            public_url_env=_GRAFANA_PUBLIC_URL_ENV,
-            port_env_key="GRAFANA_PORT",
-        )
-        if grafana_url is None:
-            return []
-
-        path_template = (
-            _service_env_value("grafana", _GRAFANA_DASHBOARD_PATH_TEMPLATE_ENV) or "/d/{uid}"
-        )
-        return [
-            DashboardLink(
-                title=dashboard["title"],
-                url=f"{grafana_url}{path_template.format(uid=dashboard['uid'])}",
-                category=_dashboard_category(dashboard["title"]),
-            )
-            for dashboard in _discover_grafana_dashboards()
-        ]
+        """Return the dashboards of every monitoring source in the project."""
+        links: list[DashboardLink] = []
+        for source in _link_sources():
+            links.extend(source.dashboard_links())
+        return links
 
     def logs_query_link(self, service: str | None = None) -> str | None:
-        """Build a logs query URL for the service via ClickStack or Loki."""
-        clickstack_url = self._resolve_clickstack_url()
-        if clickstack_url is not None:
-            logs_path = _service_env_value("clickstack", _CLICKSTACK_LOGS_PATH_ENV) or "/"
-            return _append_query_params(_join_url(clickstack_url, logs_path), service=service)
-
-        loki_url = self._loki_url or _resolve_service_base_url(
-            "loki",
-            public_url_env=_LOKI_PUBLIC_URL_ENV,
-            port_env_key="LOKI_PORT",
-        )
-        if loki_url is None:
-            return None
-        logs_path = _service_env_value("loki", _LOKI_LOGS_PATH_ENV) or "/logs"
-        if service:
-            return f"{loki_url}{logs_path}?service={service}"
-        return f"{loki_url}{logs_path}"
+        """Return a link to the service's logs in the first source that shows logs."""
+        for source in _link_sources():
+            link = source.logs_query_link(service)
+            if link is not None:
+                return link
+        return None
 
     def metrics_query_link(self, metric: str | None = None) -> str | None:
-        """Build a metrics query URL for the metric via ClickStack or Prometheus."""
-        clickstack_url = self._resolve_clickstack_url()
-        if clickstack_url is not None:
-            metrics_path = _service_env_value("clickstack", _CLICKSTACK_METRICS_PATH_ENV) or "/"
-            return _append_query_params(_join_url(clickstack_url, metrics_path), metric=metric)
-
-        prometheus_url = self._prometheus_url or _resolve_service_base_url(
-            "prometheus",
-            public_url_env=_PROMETHEUS_PUBLIC_URL_ENV,
-            port_env_key="PROMETHEUS_PORT",
-        )
-        if prometheus_url is None:
-            return None
-        query_path = _service_env_value("prometheus", _PROMETHEUS_QUERY_PATH_ENV) or "/graph"
-        if metric:
-            return f"{prometheus_url}{query_path}?g0.expr={metric}"
-        return f"{prometheus_url}{query_path}"
+        """Return a link to the metric in the first source that shows metrics."""
+        for source in _link_sources():
+            link = source.metrics_query_link(metric)
+            if link is not None:
+                return link
+        return None
 
     def run_trace_spans(self, run_id: str, limit: int = 500) -> list[TraceSpan]:
         """Return no trace spans by default.
@@ -233,12 +247,11 @@ class DefaultObservabilityBackend:
             return self.run_trace_spans(filters.run_id, limit=filters.limit)
         return []
 
-    def _resolve_clickstack_url(self) -> str | None:
-        return _resolve_service_base_url(
-            "clickstack",
-            public_url_env=_CLICKSTACK_PUBLIC_URL_ENV,
-            port_env_key="CLICKSTACK_PORT",
-        )
+
+def _link_sources() -> list[MonitoringLinks]:
+    return [
+        spec.provider for spec in monitoring_sources() if isinstance(spec.provider, MonitoringLinks)
+    ]
 
 
 def register_default_capability_providers() -> None:
@@ -255,10 +268,6 @@ def register_default_capability_providers() -> None:
         ObservabilityBackendSpec(
             name="default",
             provider=DefaultObservabilityBackend(),
-            metadata={
-                "default_stack": ["phlo-observe", "phlo-clickstack"],
-                "service_dependencies": ["clickstack"],
-            },
             support=CapabilitySupport(
                 supports_metrics=True,
                 supports_logs=True,
@@ -269,41 +278,6 @@ def register_default_capability_providers() -> None:
     )
 
 
-def _resolve_service_base_url(
-    service_name: str,
-    *,
-    public_url_env: str,
-    port_env_key: str,
-) -> str | None:
-    public_url = _service_env_value(service_name, public_url_env)
-    if public_url:
-        return public_url.rstrip("/")
-
-    port = _service_env_value(service_name, port_env_key)
-    if port is None:
-        return None
-
-    host = get_process_settings().get(_PUBLIC_HOST_ENV, "localhost")
-    scheme = get_process_settings().get(_PUBLIC_SCHEME_ENV, "http")
-    return f"{scheme}://{host}:{port}"
-
-
-def _service_env_value(service_name: str, key: str) -> str | None:
-    env_value = os.environ.get(key)
-    if env_value:
-        return env_value
-
-    service = _discover_service(service_name)
-    if service is None:
-        return None
-
-    payload = service.env_vars.get(key, {})
-    default = payload.get("default")
-    if default in (None, ""):
-        return None
-    return str(default)
-
-
 def _discover_service(service_name: str):
     try:
         from phlo.plugins.discovery.services import ServiceDiscovery
@@ -311,46 +285,6 @@ def _discover_service(service_name: str):
         return ServiceDiscovery().get_service(service_name)
     except Exception:
         return None
-
-
-def _discover_grafana_dashboards() -> list[dict[str, str]]:
-    service = _discover_service("grafana")
-    if service is None or service.source_path is None:
-        return []
-
-    dashboards_dir = service.source_path / "dashboards"
-    if not dashboards_dir.exists():
-        return []
-
-    dashboards: list[dict[str, str]] = []
-    for dashboard_path in sorted(dashboards_dir.glob("*.json")):
-        payload = _load_dashboard_payload(dashboard_path)
-        if payload is None:
-            continue
-        uid = payload.get("uid")
-        title = payload.get("title")
-        if isinstance(uid, str) and isinstance(title, str):
-            dashboards.append({"uid": uid, "title": title})
-    return dashboards
-
-
-def _load_dashboard_payload(path: Path) -> dict[str, object] | None:
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
-    if not isinstance(payload, dict):
-        return None
-    return payload
-
-
-def _dashboard_category(title: str) -> str:
-    lowered = title.lower()
-    if "overview" in lowered:
-        return "overview"
-    if "infrastructure" in lowered:
-        return "infrastructure"
-    return "dashboard"
 
 
 def _join_url(base_url: str, path: str) -> str:

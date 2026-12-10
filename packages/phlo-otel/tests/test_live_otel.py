@@ -71,3 +71,43 @@ def test_the_api_serves_the_run_trace_from_clickstack(project: LiveProject) -> N
     payload = response.json()
     spans = payload["items"] if isinstance(payload, dict) else payload
     assert any(span.get("span_name") == "ingestion.raw.events" for span in spans), spans[:3]
+
+
+def _api(project: LiveProject, path: str, **params: object) -> requests.Response:
+    return requests.get(project.url("phlo-api", path), params=params, timeout=30)
+
+
+def test_the_api_reads_the_run_logs_from_clickstack(project: LiveProject) -> None:
+    """ClickStack is the project's only log store, so the API needs no store named."""
+    _arrived(project, "otel_logs", "ServiceName = 'phlo'")
+
+    connection = _api(project, "/api/v1/logs/connection")
+    assert connection.status_code == 200, connection.text
+    assert connection.json()["connected"] is True
+    assert connection.json()["store"] == "clickstack"
+
+    asset_logs = _api(project, "/api/v1/logs/assets/dlt_events", limit=50)
+    assert asset_logs.status_code == 200, asset_logs.text
+    entries = asset_logs.json()["entries"]
+    assert entries, "no log entries for the ingestion asset"
+    run_ids = {entry["metadata"].get("run_id") for entry in entries} - {None}
+    assert run_ids, entries[:2]
+
+    run_logs = _api(project, f"/api/v1/logs/runs/{sorted(run_ids)[0]}", limit=50)
+    assert run_logs.status_code == 200, run_logs.text
+    assert all(
+        entry["metadata"].get("run_id") in run_ids or sorted(run_ids)[0] in entry["message"]
+        for entry in run_logs.json()["entries"]
+    )
+    assert run_logs.json()["entries"]
+
+
+def test_monitoring_links_point_at_clickstack_only(project: LiveProject) -> None:
+    """Other monitoring packages are installed here but were never added to the project."""
+    dashboards = _api(project, "/api/v1/observability/dashboards")
+    assert dashboards.status_code == 200, dashboards.text
+    assert [link["title"] for link in dashboards.json()] == ["ClickStack"]
+
+    logs_link = _api(project, "/api/v1/observability/links/logs", service="dagster").json()["url"]
+    assert logs_link.endswith("?service=dagster")
+    assert logs_link.startswith(dashboards.json()[0]["url"])

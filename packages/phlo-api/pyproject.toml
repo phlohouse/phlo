@@ -56,8 +56,11 @@ dev = [
 dlt = ["phlo-dlt>=0.18.0,<0.19"]
 duckdb = ["phlo-duckdb>=0.1.0,<0.2"]
 ducklake = ["phlo-ducklake>=0.1.0,<0.2"]
+# Monitoring sources, each installed when the project runs that service.
+grafana = ["phlo-grafana>=0.18.0,<0.19"]
 iceberg = ["phlo-iceberg>=0.18.0,<0.19"]
 lineage = ["phlo-lineage>=0.1.0"]
+loki = ["phlo-loki>=0.16.2,<0.17"]
 nessie = ["phlo-nessie>=0.18.0,<0.19"]
 # The API side of notebooks only: kernels run on the notebook kernel host image.
 notebooks = [
@@ -72,6 +75,7 @@ notebook-host = [
     "matplotlib>=3.9",
     "pandas>=2.2",
 ]
+prometheus = ["phlo-prometheus>=0.16.2,<0.17"]
 transform = ["phlo-transform>=0.2.0,<0.3"]
 trino = ["phlo-trino>=0.18.0,<0.19"]
 
