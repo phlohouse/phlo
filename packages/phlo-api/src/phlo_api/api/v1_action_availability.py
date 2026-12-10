@@ -21,6 +21,7 @@ from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.observatory_api.v1_preview import preview_catalog, resolve_trino_url
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
@@ -161,6 +162,22 @@ def _lifecycle_prerequisites(request: Request, operation: str) -> None:
         import_module("phlo_transform.editor")
 
 
+def _csv_prerequisites(request: Request, operation: str) -> None:
+    if file_upload_source_kind() is None:
+        raise BackendUnavailableError(
+            "No installed ingestion package can load CSV uploads. "
+            "Install one that offers an upload source."
+        )
+    if operation != "v1_csv_candidate_preview":
+        require_scope(request, "project:write")
+    if operation in {"v1_csv_destination", "v1_csv_candidate_plan", "v1_csv_candidate_load"}:
+        _require_single_replica_actions()
+        require_scope(request, "lakehouse:operate")
+        import_module("phlo_api.candidate_runtime").preflight_candidate()
+    if operation == "v1_csv_candidate_load":
+        _require_load_runtime()
+
+
 def _local_prerequisites(
     request: Request, env: Environment, target: EnvironmentTarget, operation: str
 ) -> None:
@@ -176,15 +193,7 @@ def _local_prerequisites(
         if operation in {"v1_branch_checks", "v1_branch_trial_merge", "v1_branch_merge"}:
             _check_job_names(env)
     if operation in _CSV:
-        import_module("phlo_dlt.csv_upload")
-        if operation != "v1_csv_candidate_preview":
-            require_scope(request, "project:write")
-        if operation in {"v1_csv_destination", "v1_csv_candidate_plan", "v1_csv_candidate_load"}:
-            _require_single_replica_actions()
-            require_scope(request, "lakehouse:operate")
-            import_module("phlo_api.candidate_runtime").preflight_candidate()
-        if operation == "v1_csv_candidate_load":
-            _require_load_runtime()
+        _csv_prerequisites(request, operation)
     if operation in _TRANSFORM:
         import_module("phlo_transform.editor")
         if operation in {"v1_transform_model_draft_save", "v1_transform_model_execute"}:

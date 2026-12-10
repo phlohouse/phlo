@@ -1,0 +1,70 @@
+"""DLT's own checks for ingestion workflow files.
+
+Shared validation (``phlo.workflow_validation``) imports the workflow file
+and checks what every provider has in common; these are the checks only DLT
+can make about its ``@phlo.ingest.dlt`` functions.
+"""
+
+from __future__ import annotations
+
+import inspect
+import re
+from collections.abc import Callable
+from typing import Any
+
+from phlo.plugins.base import IngestionWorkflow, WorkflowFinding
+
+_SNAKE_CASE = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def check_dlt_workflow(workflow: IngestionWorkflow) -> list[WorkflowFinding]:
+    """Check the DLT functions a workflow file defines."""
+    findings: list[WorkflowFinding] = []
+    freshness = {
+        asset.key: asset.run.freshness_hours if asset.run is not None else None
+        for asset in workflow.assets
+    }
+    for name, func, config in _dlt_functions(workflow.module):
+        key = config.asset_key or f"dlt_{config.table_name}"
+        for label, value in (("table_name", config.table_name), ("unique_key", config.unique_key)):
+            if not _is_snake_case(value):
+                findings.append(
+                    WorkflowFinding("error", f"{label} {value!r} must be snake_case", key)
+                )
+        if not _accepts_partition_date(func):
+            findings.append(
+                WorkflowFinding(
+                    "error",
+                    f"{name} must accept a partition_date argument: DLT calls "
+                    "it with the partition being loaded.",
+                    key,
+                )
+            )
+        if key in freshness and freshness[key] is None:
+            findings.append(
+                WorkflowFinding(
+                    "warning", "No freshness_hours: the table has no freshness check.", key
+                )
+            )
+    return findings
+
+
+def _dlt_functions(module: Any) -> list[tuple[str, Callable[..., Any], Any]]:
+    """Functions in the module that ``@phlo.ingest.dlt`` decorated, with their config."""
+    return [
+        (name, value, config)
+        for name, value in vars(module).items()
+        if callable(value) and (config := getattr(value, "_phlo_table_config", None)) is not None
+    ]
+
+
+def _accepts_partition_date(func: Callable[..., Any]) -> bool:
+    try:
+        inspect.signature(func).bind(partition_date="2026-01-01")
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _is_snake_case(value: str) -> bool:
+    return bool(_SNAKE_CASE.match(value)) and "__" not in value

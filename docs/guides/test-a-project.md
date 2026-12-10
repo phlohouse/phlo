@@ -90,7 +90,7 @@ phlo validate-schema workflows/schemas/csv.py
 phlo validate-workflow workflows/ingestion/csv/events.py
 ```
 
-The schema gate reports syntax and integration issues, while the workflow gate checks the file path and discovered asset structure without requiring a full materialisation.
+The schema gate reports syntax and integration issues. The workflow gate imports the file, finds the assets it defines with any installed ingestion provider (DLT, Sling, files or a third-party package), checks their cron expressions, and runs that provider's own checks, without requiring a full materialisation. `phlo workflow check` runs the same check.
 
 ## Verify
 

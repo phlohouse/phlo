@@ -215,3 +215,15 @@ def test_native_and_csv_preflights_require_exact_preview_binding_and_candidate_r
     assert actions["v1_csv_candidate_load"]["allowed"] is True
     catalog.write_text(catalog.read_text() + "iceberg.security=READ_ONLY\n")
     assert client.get(path).json()["actions"]["v1_csv_candidate_load"]["allowed"] is False
+
+
+def test_csv_actions_need_an_installed_upload_source_not_a_named_package(configured, monkeypatch):
+    path = "/api/v1/action-availability?env=prod"
+    client = authenticated_client("operator")
+    assert client.get(path).json()["actions"]["v1_csv_upload"]["allowed"] is True
+
+    monkeypatch.setattr(availability, "file_upload_source_kind", lambda: None)
+    action = client.get(path).json()["actions"]["v1_csv_upload"]
+
+    assert action["allowed"] is False
+    assert "No installed ingestion package can load CSV uploads" in action["reason"]

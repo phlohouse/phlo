@@ -63,8 +63,10 @@ from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoring
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
+    IngestionWorkflow,
     PluginMetadata,
     RowAssetRequest,
+    WorkflowFinding,
 )
 
 
@@ -262,6 +264,12 @@ class DLTIngestionProvider(IngestionProviderPlugin):
         from phlo_dlt import phlo_ingestion
 
         return phlo_ingestion
+
+    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
+        """Check the DLT functions a workflow file defines."""
+        from phlo_dlt.workflow_checks import check_dlt_workflow
+
+        return check_dlt_workflow(workflow)
 
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return the callable that lists registered ingestion assets."""

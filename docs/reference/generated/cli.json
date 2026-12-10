@@ -12699,7 +12699,7 @@
         "json": false
       },
       "command": "phlo validate-workflow",
-      "description": "Validate a workflow asset file for decorator usage, unique_key presence, cron validity, function signature, and return types before deployment; exits 0 when valid and 1 when issues are found.",
+      "description": "Validate ingestion workflow files with the ingestion provider that defines them (DLT, Sling, files or any installed provider); exits 0 when valid and 1 when issues are found.",
       "kind": "command",
       "package": "phlo-pandera",
       "parameters": [
@@ -12716,7 +12716,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Auto-fix issues where possible",
+          "help": "Has no effect; nothing is changed automatically.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

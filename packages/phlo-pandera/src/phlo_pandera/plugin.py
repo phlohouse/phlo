@@ -430,14 +430,7 @@ from phlo_pandera.schemas import PhloSchema
 
 
 class PanderaWorkflowValidator:
-    """Validate workflow and schema files with Pandera's existing CLI helpers."""
-
-    def validate_workflow_file(self, path: Path) -> None:
-        """Validate a workflow file's quality checks, failing when the file
-        does not define a workflow."""
-        from phlo_pandera.cli_validate import validate_workflow_file
-
-        validate_workflow_file(path, require_workflow=True)
+    """Validate Pandera schema files; workflow files are checked by their ingestion provider."""
 
     def validate_schema_file(self, path: Path) -> None:
         """Validate that a schema file parses as a Pandera schema module."""

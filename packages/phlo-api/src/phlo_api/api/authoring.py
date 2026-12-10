@@ -27,13 +27,11 @@ from phlo_api.api.operation_controls import (
 from phlo_api.pagination import paginate_items
 
 from phlo.cli.commands.doctor import _run_diagnostics_quietly, render_json
-from phlo.cli.commands.workflow import (
-    _validate_schema_file,
-    _validate_workflow_file,
-)
+from phlo.cli.commands.workflow import _validate_schema_file
 from phlo.cli.templates.registry import list_templates as list_project_templates
 from phlo.config.process import get_process_settings
 from phlo.workflow_authoring import WorkflowAuthoringError, create_workflow_with_provider
+from phlo.workflow_validation import check_workflow_file, findings_text
 
 router = APIRouter(tags=["authoring"])
 _project_cwd_lock = Lock()
@@ -180,8 +178,16 @@ def validate_workflow(request: PathValidationRequest, http_request: Request) -> 
         return {"valid": False, "errors": ["workflow_path is required"]}
     try:
         resolved = _resolve_project_path(workflow_path)
-        _validate_workflow_file(str(resolved))
-        payload = {"valid": True, "workflow_path": str(resolved), "errors": []}
+        with _project_cwd():
+            check = check_workflow_file(resolved)
+        payload = {
+            "valid": check.valid,
+            "workflow_path": str(resolved),
+            "errors": findings_text(check.errors),
+            "warnings": findings_text(check.warnings),
+            "providers": list(check.providers),
+            "asset_keys": list(check.asset_keys),
+        }
     except Exception as exc:
         payload = {"valid": False, "workflow_path": workflow_path, "errors": [str(exc)]}
     audit_operation(

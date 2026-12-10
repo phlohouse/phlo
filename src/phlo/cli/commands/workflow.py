@@ -4,7 +4,8 @@ create scaffolds a workflow through the lazily resolved authoring provider and
 prints next steps; check validates workflow and schema files, optionally
 emitting JSON.
 Imported by src/phlo/cli/main.py and phlo_api.api.authoring (the workflow authoring API).
-Resolves workflow validators through phlo.application.discovery.
+Validates workflow files through phlo.workflow_validation and schema files
+through the workflow_validation capability.
 """
 
 from __future__ import annotations
@@ -21,6 +22,12 @@ from phlo.capabilities.resolver import resolve_capability
 from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
 from phlo.workflow_authoring import WorkflowCreateResult, create_workflow_with_provider
+from phlo.workflow_validation import (
+    WorkflowCheck,
+    WorkflowValidationError,
+    findings_text,
+    validate_workflow_file,
+)
 
 logger = get_logger(__name__)
 
@@ -56,14 +63,20 @@ def _asset_key_from_workflow_path(workflow_path: Path) -> str:
     return workflow_path.stem
 
 
-def _validate_workflow_file(path: str) -> None:
-    """Validate a workflow file through the resolved validation capability."""
-    validator = _resolve_workflow_validator()
-    validator.validate_workflow_file(Path(path))
+def _validate_workflow_file(path: str) -> WorkflowCheck:
+    """Validate a workflow file with every ingestion provider it uses."""
+    try:
+        return validate_workflow_file(Path(path))
+    except WorkflowValidationError as exc:
+        raise user_error(
+            "workflow is not valid",
+            details=findings_text(exc.check.errors),
+            run=f"phlo workflow check {path}",
+        ) from exc
 
 
 def _resolve_workflow_validator() -> WorkflowValidator:
-    """Resolve the installed workflow validation capability."""
+    """Resolve the installed schema validation capability."""
     discover_capabilities()
     resolution = resolve_capability("workflow_validation")
     if resolution is None:
@@ -242,13 +255,17 @@ def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
 
     if output_json:
         with redirect_stdout(io.StringIO()):
-            _validate_workflow_file(str(workflow_path))
+            check = _validate_workflow_file(str(workflow_path))
     else:
-        _validate_workflow_file(str(workflow_path))
+        check = _validate_workflow_file(str(workflow_path))
 
     if not output_json:
-        click.echo(f"Workflow valid: {workflow_path}")
+        click.echo(f"Workflow valid: {workflow_path} ({', '.join(check.providers)})")
+        for warning in findings_text(check.warnings):
+            click.echo(f"  Warning: {warning}")
 
+    # Only providers that validate rows against a schema file generate one;
+    # a workflow without it (Sling, files) is still complete.
     schema_validated = False
     if schema_path and schema_path.exists():
         try:
@@ -266,15 +283,17 @@ def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
         schema_validated = True
         if not output_json:
             click.echo(f"Schema valid: {schema_path}")
-    elif schema_path:
-        raise click.ClickException(f"Inferred schema file not found: {schema_path}")
 
-    asset_key = _asset_key_from_workflow_path(workflow_path)
+    asset_keys = list(check.asset_keys)
+    asset_key = asset_keys[0] if asset_keys else _asset_key_from_workflow_path(workflow_path)
     payload = {
         "valid": True,
         "workflow_path": str(workflow_path),
-        "schema_path": str(schema_path) if schema_path else None,
+        "schema_path": str(schema_path) if schema_path and schema_path.exists() else None,
         "schema_validated": schema_validated,
+        "providers": list(check.providers),
+        "asset_keys": asset_keys,
+        "warnings": findings_text(check.warnings),
         "asset_key": asset_key,
         "next_command": f"phlo materialize {asset_key}",
     }

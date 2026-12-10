@@ -60,7 +60,9 @@ from phlo.plugins.base.governance import GovernancePlugin
 from phlo.plugins.base.ingestion_provider import (
     ROW_ASSET_OPTIONS,
     IngestionProviderPlugin,
+    IngestionWorkflow,
     RowAssetRequest,
+    WorkflowFinding,
     loads_python_rows,
 )
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin, OrchestratorExtensionPlugin
@@ -83,8 +85,10 @@ __all__ = [
     "QualityCheckPlugin",
     "QualityProviderPlugin",
     "IngestionProviderPlugin",
+    "IngestionWorkflow",
     "ROW_ASSET_OPTIONS",
     "RowAssetRequest",
+    "WorkflowFinding",
     "loads_python_rows",
     "TransformationProviderPlugin",
     "ServicePlugin",

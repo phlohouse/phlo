@@ -27,6 +27,9 @@ class WorkflowCreationView(WireModel):
 class ValidationView(WireModel):
     valid: bool
     errors: list[str]
+    warnings: list[str] = []
+    providers: list[str] = []
+    asset_keys: list[str] = []
     workflow_path: str | None = None
     schema_path: str | None = None
 

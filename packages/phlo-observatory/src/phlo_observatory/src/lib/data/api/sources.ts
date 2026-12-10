@@ -87,6 +87,7 @@ const workflowResultSchema = z.object({
 const validationSchema = z.object({
   valid: z.boolean(),
   errors: z.array(z.string()),
+  warnings: z.array(z.string()).default([]),
   workflow_path: z.string().nullable().optional(),
   schema_path: z.string().nullable().optional(),
 })
@@ -165,6 +166,7 @@ async function validated(
 ) {
   const outcome = await check.catch(() => ({
     valid: false,
+    warnings: [] as Array<string>,
     errors: [
       'Files were created, but validation could not be completed. Inspect the files before continuing.',
     ],

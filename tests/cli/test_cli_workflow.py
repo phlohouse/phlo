@@ -10,6 +10,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from phlo.cli.main import cli
+from phlo.workflow_validation import WorkflowCheck
 
 
 def test_authoring_commands_remain_discoverable() -> None:
@@ -375,6 +376,11 @@ def test_workflow_create_reports_scaffold_failures(monkeypatch) -> None:
     assert "Run: phlo workflow create --help" in result.output
 
 
+def _valid_check(path: str) -> WorkflowCheck:
+    """A passing check of a file that defines no named asset."""
+    return WorkflowCheck(path=Path(path), workflows=(), findings=())
+
+
 def test_workflow_check_delegates_to_existing_validators(monkeypatch, tmp_path) -> None:
     """Checks the workflow and inferred schema before materialization."""
     workflow_file = tmp_path / "workflows" / "ingestion" / "weather" / "observations.py"
@@ -390,8 +396,9 @@ def test_workflow_check_delegates_to_existing_validators(monkeypatch, tmp_path) 
     def fake_validate_schema(path: str) -> None:
         calls.append(("schema", path))
 
-    def fake_validate_workflow(path: str) -> None:
+    def fake_validate_workflow(path: str) -> WorkflowCheck:
         calls.append(("workflow", path))
+        return _valid_check(path)
 
     monkeypatch.setattr("phlo.cli.commands.workflow._validate_schema_file", fake_validate_schema)
     monkeypatch.setattr(
@@ -419,8 +426,9 @@ def test_workflow_check_json_suppresses_validator_chatter(monkeypatch, tmp_path)
     def fake_validate_schema(path: str) -> None:
         print(f"schema validator chatter for {path}")
 
-    def fake_validate_workflow(path: str) -> None:
+    def fake_validate_workflow(path: str) -> WorkflowCheck:
         print(f"workflow validator chatter for {path}")
+        return _valid_check(path)
 
     monkeypatch.setattr("phlo.cli.commands.workflow._validate_schema_file", fake_validate_schema)
     monkeypatch.setattr(
@@ -452,10 +460,14 @@ def test_workflow_check_missing_file_is_actionable(tmp_path, monkeypatch) -> Non
 def test_workflow_check_missing_pandera_dependency_is_actionable(tmp_path, monkeypatch) -> None:
     """Reports the optional validator dependency without a traceback."""
     workflow_file = tmp_path / "workflows" / "ingestion" / "weather" / "observations.py"
+    schema_file = tmp_path / "workflows" / "schemas" / "weather.py"
     workflow_file.parent.mkdir(parents=True)
+    schema_file.parent.mkdir(parents=True)
     workflow_file.write_text("import phlo\n")
+    schema_file.write_text("class WeatherSchema: pass\n")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("phlo.cli.commands.workflow.discover_capabilities", lambda: None)
+    monkeypatch.setattr("phlo.cli.commands.workflow._validate_workflow_file", _valid_check)
     from phlo.capabilities import clear_capabilities
 
     clear_capabilities("workflow_validation")
@@ -484,7 +496,7 @@ def test_workflow_check_rejects_files_without_ingestion_workflow(tmp_path, monke
     result = CliRunner().invoke(cli, ["workflow", "check", str(workflow_file)])
 
     assert result.exit_code != 0
-    assert "No @phlo.ingest.dlt decorated workflow found" in result.output
+    assert "defines no ingestion workflow" in result.output
     assert "phlo materialize" not in result.output
 
 
@@ -518,7 +530,7 @@ def helper(partition_date: str) -> None:
     result = CliRunner().invoke(cli, ["workflow", "check", str(workflow_file)])
 
     assert result.exit_code != 0
-    assert "No @phlo.ingest.dlt decorated workflow found" in result.output
+    assert "defines no ingestion workflow" in result.output
     assert "phlo materialize" not in result.output
 
 
@@ -532,8 +544,8 @@ def test_workflow_check_wraps_schema_validation_failures(monkeypatch, tmp_path) 
     schema_file.write_text("not valid python")
     monkeypatch.chdir(tmp_path)
 
-    def fake_validate_workflow(path: str) -> None:
-        return None
+    def fake_validate_workflow(path: str) -> WorkflowCheck:
+        return _valid_check(path)
 
     def fake_validate_schema(path: str) -> None:
         raise ValueError("schema syntax exploded")

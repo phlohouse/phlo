@@ -14,6 +14,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from phlo.workflow_validation import WorkflowCheck
 from phlo_api.main import app
 from security_test_support import authenticated_client
 
@@ -186,7 +187,7 @@ def test_authoring_write_routes_require_project_write_scope(
     )
     workflow_file = tmp_path / "workflow.py"
     workflow_file.write_text("# workflow\n", encoding="utf-8")
-    monkeypatch.setattr(authoring, "_validate_workflow_file", lambda path: None)
+    monkeypatch.setattr(authoring, "check_workflow_file", lambda path: WorkflowCheck(path, (), ()))
 
     client = authenticated_client("operator")
     missing = TestClient(app).post(
@@ -229,7 +230,7 @@ def test_authoring_validation_rejects_paths_outside_project(
         "PHLO_API_TOKENS",
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
-    monkeypatch.setattr(authoring, "_validate_workflow_file", lambda path: None)
+    monkeypatch.setattr(authoring, "check_workflow_file", lambda path: WorkflowCheck(path, (), ()))
 
     response = authenticated_client("operator").post(
         f"{authoring_base}/workflows/validate",

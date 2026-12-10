@@ -12,7 +12,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
@@ -45,6 +46,38 @@ class RowAssetRequest:
     group: str
     description: str | None = None
     options: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class WorkflowFinding:
+    """One problem or suggestion from checking an ingestion workflow file.
+
+    ``error`` makes the workflow invalid; ``warning`` is worth a look but does
+    not block it.
+    """
+
+    severity: Literal["error", "warning"]
+    message: str
+    asset_key: str | None = None
+
+    def text(self) -> str:
+        """Render the finding as one line."""
+        return f"{self.asset_key}: {self.message}" if self.asset_key else self.message
+
+
+@dataclass(frozen=True)
+class IngestionWorkflow:
+    """The assets one workflow file defined with one ingestion provider.
+
+    Shared validation imports the file once and hands each provider only the
+    assets it registered, so a provider can check its own workflows without
+    importing the file again.
+    """
+
+    path: Path
+    provider: str
+    module: Any
+    assets: tuple[AssetSpec, ...]
 
 
 ROW_ASSET_OPTIONS = frozenset(
@@ -134,6 +167,17 @@ class IngestionProviderPlugin(Plugin, ABC):
         overrides it; :func:`loads_python_rows` tells shared code whether it did.
         """
         raise NotImplementedError(f"{self.metadata.name} cannot load rows from Python")
+
+    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
+        """Check the assets a workflow file defined with this provider.
+
+        Optional. Shared validation has already imported the file, found these
+        assets and checked what every provider has in common (cron
+        expressions); a provider adds checks only it can make, such as whether
+        its source configuration is complete. Return no findings when there is
+        nothing to report.
+        """
+        return ()
 
     @abstractmethod
     def get_asset_retriever(self) -> Callable[[], list[Any]]:

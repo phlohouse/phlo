@@ -156,6 +156,9 @@ export function SourceKindForm({
               {item.valid ? 'Validation passed' : 'Validation failed'}:{' '}
               <code>{item.file}</code>
               {item.errors.length ? ` · ${item.errors.join('; ')}` : ''}
+              {item.warnings.length
+                ? ` · Review: ${item.warnings.join('; ')}`
+                : ''}
             </p>
           ))}
           <p className="text-muted-foreground">
