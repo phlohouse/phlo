@@ -5,6 +5,7 @@ is left unset unless the caller explicitly enables or disables it.
 """
 
 import platform
+from collections.abc import Sequence
 
 from phlo.cli.infrastructure.container_backend import ContainerBackend, container_host_identity
 from phlo.config.env import load_project_env
@@ -33,13 +34,19 @@ def build_materialization_command(
     refresh_contracts: bool | None = None,
     partition_is_default: bool = False,
     session: str | None = None,
+    partitions: Sequence[str] = (),
+    keep_going: bool = False,
 ) -> list[str]:
     """Build an exec command for a selected container without discovering services.
 
     ``partition_is_default`` marks a partition the CLI chose itself; it is
     passed on as a default that only partitioned selections use. ``session``
     names this command in the run journal so the caller can follow its events.
+    ``partitions`` (two or more) runs one run per partition, in order, in one
+    process; ``keep_going`` carries on after a failed partition.
     """
+    if len(partitions) > 1 and (partition or partition_is_default):
+        raise ValueError("Pass either one partition or several partitions, not both")
     host_platform = platform.system()
     exec_env = {
         "PHLO_HOST_PLATFORM": host_platform,
@@ -68,6 +75,12 @@ def build_materialization_command(
         launcher.extend(["--location", target[1]])
     if default_partition is not None:
         launcher.extend(["--default-partition", default_partition])
+    if len(partitions) > 1:
+        launcher.extend(["--partitions", ",".join(partitions)])
+        if keep_going:
+            launcher.append("--keep-going")
+    elif partitions and not partition:
+        partition = partitions[0]
     if target is not None:
         launcher.append(f"phlo/ref={target[0]}")
     launcher.append("--")
