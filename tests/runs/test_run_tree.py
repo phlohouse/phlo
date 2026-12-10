@@ -211,6 +211,25 @@ def test_a_failed_run_names_the_cause_and_every_attempt() -> None:
     assert json.dumps(tree.to_dict())
 
 
+def test_level_hides_your_own_lines_below_it() -> None:
+    tree = build_run_tree(RUN, _failed_attempt(30, 0))
+
+    assert "calling the vendor" in "\n".join(render_tree(tree))
+    assert "calling the vendor" not in "\n".join(render_tree(tree, level="warn"))
+    assert "vendor API refused" in "\n".join(render_tree(tree, level="error"))
+
+
+def test_a_run_with_no_readable_start_time_is_still_listed() -> None:
+    runs = [
+        journal.RunSummary(run_id="a" * 32),
+        journal.RunSummary(run_id="b" * 32, started_at="?"),
+    ]
+
+    lines = render_runs(runs)
+
+    assert [line[:8] for line in lines] == ["a" * 8, "b" * 8]
+
+
 def test_a_step_that_passes_on_retry_did_not_fail() -> None:
     events = _failed_attempt(30, 0) + [
         _event("pipeline.step", at="40.000", span="ok", duration_ms=100, retry=1)

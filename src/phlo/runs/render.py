@@ -42,6 +42,15 @@ def clock(moment: str) -> str:
     return parsed.astimezone().strftime("%H:%M:%S")
 
 
+def _started(moment: str) -> str:
+    """Local date and time a run started, or a dash when it is not known."""
+    try:
+        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+    except ValueError:
+        return "-"
+    return parsed.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
 def _outcome(node: Node, style: Style) -> str:
     if node.failed:
         return style("failed", fg="red", bold=True)
@@ -59,7 +68,7 @@ def _visible(node: Node, *, verbose: bool, min_level: int) -> bool:
     if node.kind == "log":
         level = _LOG_LEVELS.get(node.label, 20)
         if node.attributes.get("origin") == "user":
-            return level >= min(min_level, 20)
+            return level >= min_level
         # phlo's and libraries' own lines: warnings and worse only, unless
         # more was asked for.
         return level >= (10 if verbose else max(min_level, 30))
@@ -236,12 +245,10 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
             "ok": style(f"{'ok':<7}", fg="green"),
             "running": style(f"{'running':<7}", fg="cyan"),
         }[run.status]
-        when = datetime.fromisoformat(run.started_at.replace("Z", "+00:00")).astimezone()
+        when = _started(run.started_at)
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
         partition = f"  partition {run.partition}" if run.partition else ""
-        lines.append(
-            f"{run.run_id[:8]}  {status}  {when:%Y-%m-%d %H:%M:%S}  {assets or '-'}{partition}"
-        )
+        lines.append(f"{run.run_id[:8]}  {status}  {when:<19}  {assets or '-'}{partition}")
     return lines
 
 
