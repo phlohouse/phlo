@@ -79,7 +79,9 @@ def _trino_exec_base(*, tty: bool) -> list[str]:
     cmd.append("exec")
     if not tty:
         cmd.append("-T")
-    cmd.extend(["trino", "trino"])
+    # The wrapper reaches this coordinator over HTTPS with TLS on, and as the
+    # admin identity with query sign-in on.
+    cmd.extend(["trino", "sh", "/etc/trino/phlo-sql.sh"])
     return cmd
 
 

@@ -292,6 +292,17 @@ def _production_env_overrides(
     ),
 )
 @click.option(
+    "--query-auth",
+    "query_auth",
+    is_flag=True,
+    help=(
+        "Make the query engine (Trino) accept only the stack's own identities, each "
+        "with a generated password and read or write access, and record "
+        "`query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the "
+        "passwords. Off by default."
+    ),
+)
+@click.option(
     "--encrypt-secrets",
     is_flag=True,
     help="Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, "
@@ -319,6 +330,7 @@ def init_cmd(
     allow_default_credentials: bool,
     allow_insecure: bool,
     tls: bool,
+    query_auth: bool,
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
@@ -352,6 +364,7 @@ def init_cmd(
         phlo services init --no-auth --publish-all-interfaces  # No sign-in, on the LAN
         phlo services init --tls  # TLS inside the stack (CA in .phlo/certs/ca.crt)
         phlo services init --tls --force  # Reissue leaf certificates
+        phlo services init --query-auth  # Trino accepts only the stack's identities
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
@@ -421,6 +434,7 @@ def init_cmd(
         sys.exit(1)
 
     _record_tls(config_file, requested=tls)
+    _record_query_auth(config_file, requested=query_auth)
 
     # Load existing phlo.yaml config for user overrides
     existing_config = _load_existing_project_config(config_file)
@@ -728,23 +742,43 @@ def _rewrite_tls_files(plan, services: list[ServiceDefinition], config: dict) ->
 
 def _record_tls(config_file: Path, *, requested: bool) -> None:
     """Record ``tls: {enabled: true}`` in phlo.yaml so later regenerations keep TLS on."""
+    _record_enabled(
+        config_file,
+        "tls",
+        requested=requested,
+        comment="TLS inside the stack (certificates in .phlo/certs)",
+    )
+
+
+def _record_query_auth(config_file: Path, *, requested: bool) -> None:
+    """Record ``query_auth: {enabled: true}``, and TLS, which carries the passwords."""
+    _record_tls(config_file, requested=requested)
+    _record_enabled(
+        config_file,
+        "query_auth",
+        requested=requested,
+        comment="Query engines accept only the stack's identities, each with its own password",
+    )
+
+
+def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: str) -> None:
+    """Record ``<key>: {enabled: true}`` in phlo.yaml, keeping any other settings of it."""
     if not requested:
         return
     config = _load_existing_project_config(config_file)
-    block = config.get("tls")
+    block = config.get(key)
     if isinstance(block, dict) and block.get("enabled") is True:
         return
-    if "tls" in config:
-        config["tls"] = {**(block if isinstance(block, dict) else {}), "enabled": True}
+    if key in config:
+        config[key] = {**(block if isinstance(block, dict) else {}), "enabled": True}
         config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     else:
         text = config_file.read_text(encoding="utf-8")
         config_file.write_text(
-            f"{text.rstrip()}\n\n# TLS inside the stack (certificates in .phlo/certs)\n"
-            "tls:\n  enabled: true\n",
+            f"{text.rstrip()}\n\n# {comment}\n{key}:\n  enabled: true\n",
             encoding="utf-8",
         )
-    click.echo(f"Enabled in {PHLO_CONFIG_FILE}: tls")
+    click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {key}")
 
 
 def _record_profile_services(

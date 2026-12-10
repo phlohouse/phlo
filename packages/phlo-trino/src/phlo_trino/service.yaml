@@ -9,7 +9,8 @@ upgrade:
   # phlo upgrade counts every Iceberg table before and after and refuses to
   # call the upgrade done if any count changed.
   row_check:
-    command: [trino, --output-format, CSV_UNQUOTED, --execute]
+    # phlo-sql.sh picks HTTPS and the admin identity when TLS or sign-in is on.
+    command: [sh, /etc/trino/phlo-sql.sh, --output-format, CSV_UNQUOTED, --execute]
     tables: >-
       SELECT table_schema || '.' || table_name FROM iceberg.information_schema.tables
       WHERE table_schema <> 'information_schema' ORDER BY 1
@@ -80,6 +81,11 @@ env_vars:
     secret: true
     rotate:
       refuse: it unlocks a keystore you supply; re-key the keystore, then set the new password with phlo secrets set
+  TRINO_ADMIN_PASSWORD:
+    default: ""
+    description: "Password of Trino's admin identity, for people and the phlo CLI (used once query_auth is on in phlo.yaml)"
+    secret: true
+    rotate: restart
   # Query result caching (requires Trino Enterprise or equivalent setup)
   TRINO_QUERY_CACHE_ENABLED:
     default: "false"
@@ -95,9 +101,9 @@ env_vars:
 # one stops phlo services init and start, so it cannot look like it secured Trino.
 unsupported_env:
   TRINO_AUTH_TYPE: &auth >-
-    phlo does not configure Trino authentication, so any client that reaches
-    Trino's port can name any user. Keep the port on loopback (the default)
-    and use access_policies in phlo.yaml with except_users for pipelines.
+    turn on sign-in with `phlo services init --query-auth` (query_auth:
+    {enabled: true} in phlo.yaml): Trino then accepts only the stack's own
+    identities, each with a generated password and read or write access.
   TRINO_LDAP_URL: *auth
   TRINO_LDAP_USER_BIND_PATTERN: *auth
   TRINO_OAUTH2_ISSUER: *auth
@@ -127,6 +133,21 @@ files:
     dest: trino/catalog/iceberg_dev.properties
   - source: catalog/delta.properties
     dest: trino/catalog/delta.properties
+  - source: QueryIdentities.java
+    dest: trino/QueryIdentities.java
+  - source: phlo-sql.sh
+    dest: trino/phlo-sql.sh
+
+# With `query_auth: {enabled: true}` in phlo.yaml (phlo services init --query-auth)
+# Trino accepts only the identities the stack's services declare. The admin
+# identity is for people and the phlo CLI on the host. The entrypoint turns the
+# identities file into Trino's password and group files when the container starts.
+query_identity:
+  user: admin
+  access: write
+  password: TRINO_ADMIN_PASSWORD
+query_auth:
+  identities: /run/secrets/phlo-query-identities
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
 # Trino serves HTTPS on its usual port and no longer answers plain HTTP. It

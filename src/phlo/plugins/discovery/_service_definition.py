@@ -337,6 +337,12 @@ class ServiceDefinition:
     # Overlay applied only when the project turns on internal TLS
     # (phlo.plugins.compose.tls); absent means the service has nothing to change.
     tls: dict[str, Any] = field(default_factory=dict)
+    # The identity this service signs in to the stack's query engines with when
+    # the project turns on query sign-in (phlo.plugins.compose.query_auth).
+    query_identity: dict[str, Any] = field(default_factory=dict)
+    # Declared by a query engine that checks passwords: where it reads the
+    # stack's identities when query sign-in is on.
+    query_auth: dict[str, Any] = field(default_factory=dict)
     # Overlays applied only when the project turns on a backup feature in
     # phlo.yaml (phlo.plugins.compose.backup), keyed by feature (``pitr``).
     backup: dict[str, Any] = field(default_factory=dict)
@@ -489,6 +495,8 @@ class ServiceDefinition:
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
+            query_identity=data.get("query_identity") or {},
+            query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},
@@ -532,6 +540,8 @@ class ServiceDefinition:
             configs=data.get("configs", {}),
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
+            query_identity=data.get("query_identity") or {},
+            query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},

@@ -74,6 +74,13 @@ env_vars:
   SUPERSET_ADMIN_EMAIL:
     default: admin@example.com
     description: Superset admin email
+  SUPERSET_TRINO_PASSWORD:
+    default: ""
+    description: Password of Superset's read-only Trino identity (used once query_auth is on in phlo.yaml)
+    secret: true
+    # Superset stores it with the connection: change it there, then restart Trino.
+    rotate:
+      apply: phlo_superset.rotation:set_trino_password
 
 hooks:
   post_start:
@@ -109,3 +116,15 @@ secret_env:
     SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Run phlo services init to generate SUPERSET_SECRET_KEY}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Run phlo services init to generate SUPERSET_ADMIN_PASSWORD}
+
+# With query sign-in on, Trino accepts Superset as this read-only identity. The
+# post_start hook puts its password into the stored connection.
+query_identity:
+  user: superset
+  access: read
+  password: SUPERSET_TRINO_PASSWORD
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml: trust the stack CA, which
+# the stored Trino connection verifies HTTPS against.
+tls:
+  client: true

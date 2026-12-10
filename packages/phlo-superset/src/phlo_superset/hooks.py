@@ -17,12 +17,18 @@ Provisions Superset databases from query engines discovered through phlo.applica
 
 from __future__ import annotations
 
+import json
 import os
 import time
+from typing import Any
 
 import requests
+from urllib.parse import quote, urlsplit, urlunsplit
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import resolve_capability
+from phlo.config.env import load_project_env
+from phlo.config.query_auth import query_auth_enabled
+from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger, setup_logging
 
 from phlo_superset.settings import get_settings
@@ -162,6 +168,54 @@ def _discover_query_engine_database_uri() -> str:
     )
 
 
+# Where the stack CA is mounted in the Superset container with TLS on.
+_CONTAINER_CA_BUNDLE = "/etc/phlo/tls/ca-bundle.crt"
+
+
+def _stack_connection(uri: str) -> tuple[str, dict[str, Any]]:
+    """The URI and ``extra`` for the stack's own Trino: HTTPS with TLS, signed in with query_auth.
+
+    Leaves any other database untouched. The password goes into the URI, which
+    Superset stores encrypted and shows masked.
+    """
+    extra: dict[str, Any] = {"allows_virtual_table_explore": True}
+    parts = urlsplit(uri)
+    if parts.scheme != "trino" or parts.hostname != "trino":
+        return uri, extra
+    env = load_project_env()
+    if tls_enabled(env):
+        extra["engine_params"] = {
+            "connect_args": {"http_scheme": "https", "verify": _CONTAINER_CA_BUNDLE}
+        }
+    if query_auth_enabled(env) and parts.password is None:
+        password = env.get("SUPERSET_TRINO_PASSWORD", "")
+        if not password:
+            raise RuntimeError(
+                "Trino accepts only signed-in identities (query_auth), but "
+                "SUPERSET_TRINO_PASSWORD is not set: run phlo services init"
+            )
+        user = parts.username or "superset"
+        port = f":{parts.port}" if parts.port else ""
+        netloc = f"{user}:{quote(password, safe='')}@{parts.hostname}{port}"
+        uri = urlunsplit(parts._replace(netloc=netloc))
+    return uri, extra
+
+
+def _masked(uri: str) -> str:
+    parts = urlsplit(uri)
+    if parts.password is None:
+        return uri
+    return uri.replace(f":{parts.password}@", ":***@", 1)
+
+
+def _existing_database_id(session: requests.Session, superset_url: str, name: str) -> int | None:
+    response = session.get(f"{superset_url}/api/v1/database/", timeout=10)
+    for database in response.json().get("result", []):
+        if database.get("database_name") == name:
+            return int(database["id"])
+    return None
+
+
 def add_query_engine_database() -> bool:
     """Provision the configured query-engine database connection in Superset:
     wait for health (up to 60 seconds), authenticate, fetch a CSRF token, then
@@ -268,7 +322,6 @@ def add_query_engine_database() -> bool:
             error=str(exc),
         )
 
-    # Check if query-engine database already exists
     try:
         database_name = _superset_database_name()
     except RuntimeError as exc:
@@ -276,29 +329,23 @@ def add_query_engine_database() -> bool:
         return False
 
     try:
-        dbs_resp = session.get(f"{superset_url}/api/v1/database/", timeout=10)
-        existing_dbs = dbs_resp.json().get("result", [])
-        for db in existing_dbs:
-            if db.get("database_name") == database_name:
-                logger.info(
-                    "superset_query_engine_database_exists",
-                    superset_url=superset_url,
-                    database_name=database_name,
-                    elapsed_ms=round((time.perf_counter() - start) * 1000, 2),
-                )
-                return True
+        configured_uri = _configured_database_uri() or _discover_query_engine_database_uri()
+        database_uri, extra = _stack_connection(configured_uri)
+    except RuntimeError as exc:
+        logger.error("superset_database_uri_resolution_failed", error=str(exc))
+        return False
+
+    # An existing connection is brought up to date, so turning TLS or query
+    # sign-in on later still reaches Trino.
+    try:
+        existing_id = _existing_database_id(session, superset_url, database_name)
     except requests.RequestException as exc:
         logger.warning(
             "superset_database_list_failed",
             superset_url=superset_url,
             error=str(exc),
         )
-
-    try:
-        database_uri = _configured_database_uri() or _discover_query_engine_database_uri()
-    except RuntimeError as exc:
-        logger.error("superset_database_uri_resolution_failed", error=str(exc))
-        return False
+        existing_id = None
 
     database_payload = {
         "database_name": database_name,
@@ -310,15 +357,19 @@ def add_query_engine_database() -> bool:
         "allow_ctas": False,
         "allow_cvas": False,
         "allow_dml": False,
-        "extra": '{"allows_virtual_table_explore": true}',
+        "extra": json.dumps(extra),
     }
+    if existing_id is not None:
+        return _update_database(
+            session, superset_url, existing_id, database_name, database_payload, start
+        )
 
     try:
         logger.info(
             "superset_query_engine_database_create_started",
             superset_url=superset_url,
             database_name=database_name,
-            sqlalchemy_uri=database_uri,
+            sqlalchemy_uri=_masked(database_uri),
         )
         resp = session.post(
             f"{superset_url}/api/v1/database/",
@@ -341,6 +392,36 @@ def add_query_engine_database() -> bool:
             elapsed_ms=round((time.perf_counter() - start) * 1000, 2),
         )
         return False
+    return True
+
+
+def _update_database(
+    session: requests.Session,
+    superset_url: str,
+    database_id: int,
+    database_name: str,
+    payload: dict[str, Any],
+    start: float,
+) -> bool:
+    """Bring an existing connection's URI and engine settings up to date."""
+    update = {key: payload[key] for key in ("sqlalchemy_uri", "extra")}
+    try:
+        resp = session.put(f"{superset_url}/api/v1/database/{database_id}", json=update, timeout=30)
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        logger.error(
+            "superset_query_engine_database_update_failed",
+            superset_url=superset_url,
+            database_name=database_name,
+            error=str(exc),
+        )
+        return False
+    logger.info(
+        "superset_query_engine_database_exists",
+        superset_url=superset_url,
+        database_name=database_name,
+        elapsed_ms=round((time.perf_counter() - start) * 1000, 2),
+    )
     return True
 
 
