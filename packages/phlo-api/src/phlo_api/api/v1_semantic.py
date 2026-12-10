@@ -207,7 +207,12 @@ async def v1_semantic_catalog(request: Request, env: Environment) -> SemanticCat
     compiler = SemanticCompiler(layer)
     metrics = []
     for metric in layer.metrics:
-        models = list(compiler.compile(SemanticQuery(metrics=(metric.name,))).models)
+        try:
+            models = list(compiler.compile(SemanticQuery(metrics=(metric.name,))).models)
+        except SemanticError as exc:
+            raise UnprocessableInputError(
+                f"The semantic layer definition is invalid: metric {metric.name!r}: {exc}"
+            ) from exc
         usable = [
             reference
             for reference, item in resolved.items()

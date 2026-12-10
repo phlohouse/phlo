@@ -93,7 +93,7 @@ class ObservabilityBackendSpec:
 class SemanticSinkSpec:
     """A BI tool that takes the project's semantic models as its own datasets.
 
-    The provider implements ``phlo.capabilities.interfaces.SemanticSink``.
+    The provider implements ``phlo.semantic.sinks.SemanticSink``.
     """
 
     name: str

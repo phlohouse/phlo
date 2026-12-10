@@ -235,3 +235,14 @@ def test_invalid_definitions_are_reported_not_ignored(semantic_api) -> None:
     response = client.get("/api/v1/semantic?env=prod")
     assert response.status_code == 422
     assert "unknown measure" in response.json()["error"]["message"]
+
+
+def test_a_metric_filter_the_compiler_refuses_is_a_definition_error(semantic_api) -> None:
+    client, _, project, _ = semantic_api
+    _define(
+        project,
+        LAYER + '  - {name: odd, type: simple, measure: order_total, filter: "nope(status) = 1"}\n',
+    )
+    response = client.get("/api/v1/semantic?env=prod")
+    assert response.status_code == 422
+    assert "metric 'odd'" in response.json()["error"]["message"]
