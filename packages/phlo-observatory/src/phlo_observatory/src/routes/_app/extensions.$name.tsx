@@ -93,31 +93,38 @@ function ExtensionHostPage() {
       return JSON.parse(res.text) as unknown
     }
 
-    const blob = new Blob([data.moduleSource], { type: 'text/javascript' })
-    const url = URL.createObjectURL(blob)
-
-    import(/* @vite-ignore */ url)
-      .then((mod: Record<string, unknown>) => {
-        if (!active) return
-        const candidate =
-          (data.exportName ? mod[data.exportName] : undefined) ?? mod.default
-        if (typeof candidate === 'function') {
-          setComponent(() => candidate as React.ComponentType)
-        } else {
-          setLoadError(
-            `Extension module did not export component '${data.exportName ?? 'default'}'.`,
-          )
-        }
-      })
-      .catch((err: unknown) => {
-        if (!active) return
+    const blobUrl = URL.createObjectURL(
+      new Blob([data.moduleSource], { type: 'text/javascript' }),
+    )
+    const id = `__phlo_ext_${crypto.randomUUID().replaceAll('-', '_')}`
+    const g = globalThis as Record<string, unknown>
+    const script = document.createElement('script')
+    script.type = 'module'
+    const cleanup = () => {
+      URL.revokeObjectURL(blobUrl)
+      script.remove()
+      delete g[id]
+    }
+    g[id] = (mod: Record<string, unknown>) => {
+      cleanup()
+      if (!active) return
+      const candidate =
+        (data.exportName ? mod[data.exportName] : undefined) ?? mod.default
+      if (typeof candidate === 'function') {
+        setComponent(() => candidate as React.ComponentType)
+      } else {
         setLoadError(
-          err instanceof Error ? err.message : 'Failed to load extension.',
+          `Extension module did not export component '${data.exportName ?? 'default'}'.`,
         )
-      })
-      .finally(() => {
-        URL.revokeObjectURL(url)
-      })
+      }
+    }
+    script.textContent = `import * as m from ${JSON.stringify(blobUrl)}; globalThis[${JSON.stringify(id)}]?.(m);`
+    script.onerror = () => {
+      cleanup()
+      if (!active) return
+      setLoadError('Failed to load extension.')
+    }
+    document.head.appendChild(script)
 
     return () => {
       active = false

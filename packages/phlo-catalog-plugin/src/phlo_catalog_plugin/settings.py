@@ -20,7 +20,7 @@ class CatalogSettings(BaseConfig):
     )
     phlo_project_name: str | None = Field(
         default=None,
-        description="Explicit Phlo project name used when minting phlo:<project>:... URNs",
+        description="Explicit Phlo project name used when minting catalogue asset URNs",
     )
     phlo_project: str | None = Field(
         default=None,

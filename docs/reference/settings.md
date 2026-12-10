@@ -324,7 +324,7 @@ Source: `packages/phlo-catalog-plugin/src/phlo_catalog_plugin/settings.py`
 | `phlo_catalog_ingest_token` | `["PHLO_CATALOG_INGEST_TOKEN"]` | `str \| None` | false | `none` | Optional bearer token with catalog.ingest permission for hardened mode |
 | `phlo_catalog_url` | `["PHLO_CATALOG_URL"]` | `str \| None` | false | `none` | Base URL of the phlo-catalog service (e.g. http://catalog:8085) |
 | `phlo_project` | `["PHLO_PROJECT"]` | `str \| None` | false | `none` | Fallback Phlo project identifier used when phlo_project_name is unset |
-| `phlo_project_name` | `["PHLO_PROJECT_NAME"]` | `str \| None` | false | `none` | Explicit Phlo project name used when minting phlo:<project>:... URNs |
+| `phlo_project_name` | `["PHLO_PROJECT_NAME"]` | `str \| None` | false | `none` | Explicit Phlo project name used when minting catalogue asset URNs |
 
 ## `phlo-clickhouse`: `ClickHouseSettings`
 

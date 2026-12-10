@@ -59,9 +59,9 @@ function AppLayout() {
     incidents,
     panelErrors,
     availability,
-    extensions,
+    extensions = [],
     workspaceFeatures,
-    disabledExtensions,
+    disabledExtensions = [],
   } = Route.useLoaderData()
   const enabledExtensions = extensions.filter(
     (ext) => !disabledExtensions.includes(ext.name),

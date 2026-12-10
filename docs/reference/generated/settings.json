@@ -2156,7 +2156,7 @@
           "alias": "phlo_project_name",
           "annotation": "str | None",
           "default": null,
-          "description": "Explicit Phlo project name used when minting phlo:<project>:... URNs",
+          "description": "Explicit Phlo project name used when minting catalogue asset URNs",
           "environment_names": [
             "PHLO_PROJECT_NAME"
           ],
