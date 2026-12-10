@@ -2320,3 +2320,18 @@ def test_off_values_of_retired_trino_settings_are_allowed(tmp_path, monkeypatch)
     )
     result = CliRunner().invoke(init_cmd, ["--no-dev"])
     assert result.exit_code == 0, result.output
+
+
+def test_a_project_from_an_earlier_release_keeps_starting(tmp_path, monkeypatch):
+    # Earlier releases generated TRINO_OAUTH2_CLIENT_SECRET in every project; on
+    # its own it never did anything, so an upgraded project must not be refused.
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    secrets = tmp_path / ".phlo" / "secrets"
+    secrets.mkdir(parents=True)
+    (secrets / ".env").write_text("TRINO_OAUTH2_CLIENT_SECRET=generated-long-ago-0123456789\n")
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo"}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev", "--force"])
+    assert "TRINO_OAUTH2_CLIENT_SECRET" not in result.output
+    assert result.exit_code == 0, result.output

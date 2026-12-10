@@ -93,6 +93,8 @@ env_vars:
 
 # Settings earlier releases listed that phlo never applied to Trino. Setting
 # one stops phlo services init and start, so it cannot look like it secured Trino.
+# TRINO_OAUTH2_CLIENT_SECRET is left out: earlier releases generated a value for
+# it in every project, and without the settings above it never did anything.
 unsupported_env:
   TRINO_AUTH_TYPE: &auth >-
     phlo does not configure Trino authentication, so any client that reaches
@@ -102,7 +104,6 @@ unsupported_env:
   TRINO_LDAP_USER_BIND_PATTERN: *auth
   TRINO_OAUTH2_ISSUER: *auth
   TRINO_OAUTH2_CLIENT_ID: *auth
-  TRINO_OAUTH2_CLIENT_SECRET: *auth
   TRINO_HTTPS_ENABLED: &https >-
     serve Trino over HTTPS with `phlo services init --tls` (tls: {enabled: true}
     in phlo.yaml), which also gives Phlo's own clients the certificate.
