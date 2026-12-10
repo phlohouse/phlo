@@ -153,6 +153,7 @@ class _ObservedCursor:
                 evt.set(
                     query_id=getattr(self._cursor, "query_id", None),
                     row_count=getattr(self._cursor, "rowcount", None),
+                    **_query_stats(getattr(self._cursor, "stats", None)),
                 )
         self._exit_scope(scope, exc_info)
 
@@ -449,6 +450,14 @@ class TrinoResource:
         extra: dict[str, Any] = {}
         if session_properties:
             extra["session_properties"] = dict(session_properties)
+        # Queries carry the run and step that asked for them, so Trino's own
+        # query list and event listener can be read by run.
+        stamp = phlo_observe.work_stamp()
+        if stamp:
+            extra["client_tags"] = [
+                f"phlo_{key}={value.replace(',', '_')}" for key, value in stamp.items()
+            ]
+            extra["source"] = "phlo"
         connection = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
@@ -921,6 +930,26 @@ class TrinoResource:
             timeout_seconds=timeout,
         )
         raise TimeoutError(f"Trino not ready after {timeout:.1f}s") from last_error
+
+
+_QUERY_STATS = {
+    "processedRows": "rows_read",
+    "processedBytes": "bytes_read",
+    "peakMemoryBytes": "peak_memory_bytes",
+    "queuedTimeMillis": "queued_ms",
+    "cpuTimeMillis": "cpu_ms",
+}
+
+
+def _query_stats(stats: Any) -> dict[str, Any]:
+    """What Trino reports it did for a finished query."""
+    if not isinstance(stats, dict):
+        return {}
+    return {
+        name: stats[key]
+        for key, name in _QUERY_STATS.items()
+        if isinstance(stats.get(key), int | float)
+    }
 
 
 def _is_transient_trino_error(exc: Exception) -> bool:
