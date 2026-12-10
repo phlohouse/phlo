@@ -101,8 +101,8 @@ def test_release_set_may_publish_non_core_manifest_packages_without_promoting_th
     manifest = _manifest()
     names = {entry["name"] for entry in manifest["release_set"]["packages"]}
 
-    assert "phlo-transform" in names
-    assert _package(manifest, "phlo-transform")["scope"] == "outside_v1"
+    assert "phlo-kafka" in names
+    assert _package(manifest, "phlo-kafka")["scope"] == "outside_v1"
     assert validate_manifest(manifest) == []
 
 

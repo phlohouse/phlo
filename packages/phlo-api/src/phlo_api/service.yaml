@@ -16,6 +16,10 @@ build:
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
         PHLO_TRANSFORM_BINARY: ${PHLO_TRANSFORM_BINARY:-}
         PHLO_TRANSFORM_SHA256: ${PHLO_TRANSFORM_SHA256:-}
+        # Set by `phlo services init` when phlo-transform is installed: the
+        # engine is compiled in from this revision and the image built here.
+        PHLO_TRANSFORM_REF: ${PHLO_TRANSFORM_REF:-}
+    local_args: [PHLO_TRANSFORM_REF]
 
 depends_on:
     - postgres

@@ -19,6 +19,10 @@ build:
     PHLO_DAGSTER_VERSION: ${PHLO_DAGSTER_VERSION:-}
     PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
     PHLO_UV_LOCKED: ${PHLO_UV_LOCKED:-}
+    # Set by `phlo services init` when a provider compiles a native engine in
+    # (phlo-transform); the image is then built here, not pulled.
+    PHLO_TRANSFORM_REF: ${PHLO_TRANSFORM_REF:-}
+  local_args: [PHLO_TRANSFORM_REF]
 
 uses:
   - object_store

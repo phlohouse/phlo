@@ -31,11 +31,16 @@ def _release_archive(name: str = "phlo-transform", contents: bytes = b"#!/bin/sh
     return buffer.getvalue()
 
 
+ELF = b"\x7fELF\x02\x01\x01\x00"
+MACH_O = b"\xcf\xfa\xed\xfe\x07\x00\x00\x01"
+
+
 def test_find_binary_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
     installed = tmp_path / ".phlo" / "bin" / binary_name()
     installed.parent.mkdir(parents=True)
-    installed.write_text("#!/bin/sh\n")
+    installed.write_bytes(ELF)
+    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
 
     assert find_binary(tmp_path, TransformSettings(_project_root=tmp_path)) == installed
 
@@ -48,10 +53,56 @@ def test_find_binary_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 def test_find_binary_falls_back_to_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
     on_path = tmp_path / "path-bin"
-    on_path.write_text("#!/bin/sh\n")
+    on_path.write_bytes(ELF)
+    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
     monkeypatch.setattr(binary_module.shutil, "which", lambda name: str(on_path))
 
     assert find_binary(tmp_path, TransformSettings(_project_root=tmp_path)) == on_path
+
+
+def test_a_host_binary_for_another_os_does_not_shadow_the_image_engine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A macOS .phlo/bin seen through the project mount in a Linux container is skipped."""
+    monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
+    host = tmp_path / ".phlo" / "bin" / binary_name()
+    host.parent.mkdir(parents=True)
+    host.write_bytes(MACH_O)
+    image = tmp_path / "usr-local-bin"
+    image.write_bytes(ELF)
+    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(binary_module.shutil, "which", lambda name: str(image))
+
+    assert find_binary(tmp_path, TransformSettings(_project_root=tmp_path)) == image
+
+
+def test_install_from_source_needs_cargo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(binary_module.shutil, "which", lambda name: None)
+    with pytest.raises(PhloCapabilitySetupError, match="needs Rust's cargo"):
+        binary_module.install_from_source(tmp_path, TransformSettings(_project_root=tmp_path))
+
+
+def test_install_from_source_builds_the_pinned_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str]] = []
+
+    def fake_run(command, check):
+        seen.append(command)
+        root = Path(command[command.index("--root") + 1])
+        (root / "bin").mkdir(parents=True)
+        (root / "bin" / binary_name()).write_bytes(ELF)
+        return binary_module.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(binary_module.shutil, "which", lambda name: "/usr/bin/cargo")
+    monkeypatch.setattr(binary_module.subprocess, "run", fake_run)
+
+    built = binary_module.install_from_source(tmp_path, TransformSettings(_project_root=tmp_path))
+
+    assert built == tmp_path / ".phlo" / "bin" / binary_name()
+    assert built.read_bytes() == ELF
+    assert seen[0][seen[0].index("--rev") + 1] == binary_module.ENGINE_REVISION
+    assert seen[0][seen[0].index("--git") + 1] == binary_module.SOURCE_REPOSITORY
 
 
 def test_require_binary_explains_installation(

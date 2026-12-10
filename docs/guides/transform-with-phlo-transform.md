@@ -4,22 +4,37 @@ This guide adds a native [Phlo Transform](https://github.com/phlohouse/phlo-tran
 
 Phlo Transform is a workspace-native SQL compiler and engine. Unlike dbt, it infers dependencies from SQL relations, stores content-addressed state per model, and treats planning, tests, lineage, and promotion as engine primitives. A dbt project remains useful as a migration source: the engine ships a one-way translator and reports every resource as `CLEAN`, `REVIEW`, or `UNSUPPORTED`.
 
-## Prerequisites
+phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. dbt stays the default.
 
-- A Phlo project with `phlo-dagster` and a query engine (`phlo-trino`).
-- `phlo-transform` in the project dependencies.
-- The engine binary. Install the pinned portable release into the project:
+## Start a project on phlo-transform
 
 ```bash
-uv add phlo-transform
-uv run phlo transform install
+phlo init shop --transform phlo-transform            # Trino, Iceberg, Nessie
+phlo init notes --stack ducklake --transform phlo-transform
+cd shop && uv sync
+phlo services init && phlo services start
 ```
 
-`phlo transform install` verifies the release checksum and writes `.phlo/bin/phlo-transform`. If you build the engine from source, put `phlo-transform` on `PATH` or set `PHLO_TRANSFORM_BIN`.
+`--transform phlo-transform` adds the `phlo[transform]` extra, selects phlo-transform as the transformation provider in `phlo.yaml`, and writes an empty `phlo.toml` workspace with a `transforms/` folder for models.
+
+You do not install the engine yourself. When phlo-transform is installed, `phlo services init` sets `PHLO_TRANSFORM_REF` to the engine revision the package is tested against. The Dagster and API images then compile that revision in, so they are built locally rather than pulled. The first build compiles the engine and takes 15 to 20 minutes; later builds reuse the cached layer.
+
+The provider takes its target from the project's query engine through the `SessionQueryEngine` capability, so there is nothing to configure:
+
+- On Trino, models build in the engine's catalog. A non-main runtime ref gets its own catalog first. The Trino password, when there is one, is passed to the engine in its environment, never on the command line.
+- On DuckLake, the engine opens an in-memory DuckDB, attaches the project's lake and builds the models into it. The engine bundles DuckDB 2.0, which must match the DuckDB the project resolves, because DuckLake catalogs refuse readers of another format version.
+
+Not yet supported: partitioned models, and native full refresh.
+
+### Engine on the host
+
+`phlo transform check|plan|run` on your own machine need the engine on the host too. `phlo transform install` builds the pinned revision with Rust's `cargo` into `.phlo/bin`. `phlo transform install --release 0.1.0` downloads a published release instead. A binary in `.phlo/bin` built for another operating system, such as a macOS build seen from a Linux container, is ignored, so it never shadows the engine in the images.
+
+To add phlo-transform to an existing project, run `uv add "phlo[transform]"`, create `phlo.toml` as below, and run `phlo transform use phlo-transform` and `phlo services init`.
 
 ## 1. Create a workspace
 
-A workspace is a directory containing `phlo.toml`. The default locations are `transforms/`, `workflows/transforms/`, or any `phlo.toml` below them. Set `PHLO_TRANSFORM_ROOT` in `phlo.yaml` when you keep it elsewhere:
+A workspace is a directory containing `phlo.toml`. `phlo init --transform phlo-transform` puts it at the project root, with models in `transforms/` or `workflows/<name>/transforms/`. Other default locations are `transforms/`, `workflows/transforms/`, or any `phlo.toml` below them. Set `PHLO_TRANSFORM_ROOT` in `phlo.yaml` when you keep it elsewhere:
 
 ```yaml
 env:
@@ -77,13 +92,13 @@ phlo transform run --select analytics.orders --adapter duckdb
 phlo transform test --select analytics.orders --adapter duckdb
 ```
 
-The DuckDB adapter runs in-process, so this needs no services. To target the project's Trino:
+`--adapter duckdb` without a DuckLake project builds into a local scratch DuckDB file, which needs no services. Without `--adapter`, the CLI targets the project's query engine, as orchestrated runs do:
 
 ```bash
 phlo transform run --select analytics.orders
 ```
 
-In orchestrated runs the provider resolves the Trino endpoint, catalog, and runtime ref from the active query-engine capability; a non-main ref is provisioned through `RefQueryCatalogManager` before the engine runs.
+In orchestrated runs the provider asks the active query engine for its session (`SessionQueryEngine`); a non-main ref is provisioned through `RefQueryCatalogManager` before the engine runs.
 
 Materialise the assets through Dagster:
 
@@ -149,7 +164,8 @@ The script prints row counts and unmatched rows per table, then exits non-zero i
 ## Troubleshooting
 
 - `no phlo-transform workspace found`: set `PHLO_TRANSFORM_ROOT` or create `phlo.toml`.
-- `phlo-transform executable is missing`: run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
+- `phlo-transform executable is missing`: in the stack, run `phlo services init` and `phlo services start --build` so the images compile the engine in. On the host, run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
+- `DuckLake catalog version mismatch`: the engine's bundled DuckDB and the project's `duckdb` package write different DuckLake formats. Keep the project on the DuckDB release the engine bundles (2.0).
 - `multiple phlo-transform workspaces found`: keep one workspace per project, or point `PHLO_TRANSFORM_ROOT` at the intended one.
 - `asset key collision`: two models share a leaf name. Set `PHLO_TRANSFORM_ASSET_KEY=logical`, or rename a model.
 - The orchestrated graph did not change after `phlo transform use`: restart the Dagster service so definitions reload.

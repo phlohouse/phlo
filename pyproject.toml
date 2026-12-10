@@ -167,6 +167,8 @@ files = ["phlo-files>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
+# SQL models on the Phlo Transform engine instead of dbt (`phlo init --transform phlo-transform`).
+transform = ["phlo-transform>=0.2.0"]
 runtime = [
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",

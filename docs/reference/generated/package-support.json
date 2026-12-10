@@ -389,12 +389,12 @@
       "version": "0.16.2"
     },
     {
-      "current_maturity": "development_only",
+      "current_maturity": "alpha",
       "default_install": false,
       "description": "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine",
       "name": "phlo-transform",
-      "scope": "outside_v1",
-      "status": "development_only",
+      "scope": "optional",
+      "status": "supported",
       "version": "0.2.0"
     }
   ],

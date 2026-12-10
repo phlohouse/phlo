@@ -39,7 +39,7 @@ def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_workspace):
 def test_check_forwards_json_flag(monkeypatch: pytest.MonkeyPatch, cli_env: Path) -> None:
     calls: list[tuple[list[str], list[str] | None]] = []
 
-    def fake_run_cli(binary, args, *, settings, root, extra_args=None):
+    def fake_run_cli(binary, args, *, settings, root, extra_args=None, environment=None):
         calls.append((list(args), extra_args))
         return _invocation('{"ok": true}\n')
 
@@ -57,7 +57,7 @@ def test_run_forwards_selection_and_exit_code(
 ) -> None:
     calls: list[list[str]] = []
 
-    def fake_run_cli(binary, args, *, settings, root, extra_args=None):
+    def fake_run_cli(binary, args, *, settings, root, extra_args=None, environment=None):
         calls.append(list(args))
         return _invocation("run failed", returncode=3)
 
@@ -146,7 +146,16 @@ def test_install_reports_the_installed_binary(
     monkeypatch: pytest.MonkeyPatch, cli_env: Path
 ) -> None:
     binary = cli_env / "phlo-transform"
-    monkeypatch.setattr(cli_plugin, "install_binary", lambda *args, **kwargs: binary)
+    built: list[bool] = []
+    downloaded: list[str] = []
+    monkeypatch.setattr(
+        cli_plugin, "install_from_source", lambda *args, **kwargs: built.append(True) or binary
+    )
+    monkeypatch.setattr(
+        cli_plugin,
+        "install_binary",
+        lambda *args, version, **kwargs: downloaded.append(version) or binary,
+    )
     monkeypatch.setattr(
         cli_plugin, "binary_version", lambda *args, **kwargs: "phlo-transform 0.1.0"
     )
@@ -156,6 +165,11 @@ def test_install_reports_the_installed_binary(
     assert result.exit_code == 0, result.output
     assert "Installed" in result.output
     assert "phlo-transform 0.1.0" in result.output
+    assert built == [True] and downloaded == []
+
+    result = CliRunner().invoke(cli_plugin.transform_group, ["install", "--release", "0.1.0"])
+    assert result.exit_code == 0, result.output
+    assert downloaded == ["0.1.0"]
 
 
 def test_use_unset_removes_the_marker(cli_env: Path) -> None:

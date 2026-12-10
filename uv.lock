@@ -4168,6 +4168,9 @@ runtime = [
     { name = "pandera" },
     { name = "psycopg2-binary" },
 ]
+transform = [
+    { name = "phlo-transform" },
+]
 
 [package.dev-dependencies]
 coverage-report = [
@@ -4297,6 +4300,7 @@ requires-dist = [
     { name = "phlo-postgres", marker = "extra == 'core-services'", editable = "packages/phlo-postgres" },
     { name = "phlo-postgres", marker = "extra == 'defaults'", editable = "packages/phlo-postgres" },
     { name = "phlo-postgres", marker = "extra == 'ducklake'", editable = "packages/phlo-postgres" },
+    { name = "phlo-transform", marker = "extra == 'transform'", editable = "packages/phlo-transform" },
     { name = "phlo-trino", marker = "extra == 'core-services'", editable = "packages/phlo-trino" },
     { name = "phlo-trino", marker = "extra == 'defaults'", editable = "packages/phlo-trino" },
     { name = "psycopg2-binary", marker = "extra == 'runtime'", specifier = ">=2.9.11" },
@@ -4308,7 +4312,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "files", "observe", "openbao", "openmetadata", "runtime"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "files", "observe", "openbao", "openmetadata", "transform", "runtime"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]

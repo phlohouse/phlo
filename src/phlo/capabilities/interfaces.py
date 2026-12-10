@@ -913,6 +913,44 @@ class TabularQueryEngine(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class EngineSession:
+    """How an external SQL tool opens its own session on the project's query engine.
+
+    ``dialect`` names the SQL dialect and wire protocol (the engine's own name,
+    for example ``"trino"``), so a tool can pick its matching adapter without
+    knowing which plugin supplied the engine. A service engine fills
+    ``endpoint`` (with ``user``/``password`` and ``ca_file`` when it has
+    them); an in-process engine leaves it empty and lists ``setup_sql``, the
+    statements that attach the project's tables and make them the default.
+    ``setup_sql`` may carry credentials: pass it through the environment or a
+    private file, never on a command line or in logs.
+    """
+
+    dialect: str
+    endpoint: str | None = None
+    user: str | None = None
+    password: str | None = None
+    catalog: str | None = None
+    schema: str | None = None
+    ca_file: str | None = None
+    setup_sql: tuple[str, ...] = ()
+
+
+@runtime_checkable
+class SessionQueryEngine(Protocol):
+    """Optional query-engine capability: describe a session another tool can open.
+
+    Tools that run SQL in their own process (a transformation engine, a
+    notebook kernel) ask the selected engine for an ``EngineSession`` instead
+    of naming engines or reading their settings.
+    """
+
+    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+        """Return how to open a session; ``read_only`` asks for one that cannot write."""
+        ...
+
+
 @runtime_checkable
 class RefQueryCatalogManager(Protocol):
     """Provider-neutral lifecycle for query catalogs owned by one runtime ref.

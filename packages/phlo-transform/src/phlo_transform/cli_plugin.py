@@ -23,12 +23,13 @@ from phlo.config.transformation import (
     set_active_transformation_provider,
 )
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_transform.assets import adapter_args
+from phlo_transform.assets import adapter_invocation
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (
     binary_version,
     find_binary,
     install_binary,
+    install_from_source,
     run_cli,
 )
 from phlo_transform.settings import TransformSettings, get_settings
@@ -70,19 +71,22 @@ def _forward(
     include_adapter: bool = False,
     adapter_override: str | None = None,
 ) -> None:
+    environment: dict[str, str | None] = {}
     if include_adapter:
         effective = (
             settings.model_copy(update={"adapter": adapter_override})
             if adapter_override
             else settings
         )
-        args = [*args, *adapter_args(None, effective, infer=False)]
+        adapter, environment = adapter_invocation(None, effective, infer=False, discover=True)
+        args = [*args, *adapter]
     invocation = run_cli(
         workspace.binary,
         [command, *args],
         settings=settings,
         root=workspace.root,
         extra_args=["--json"] if as_json else None,
+        environment=environment,
     )
     if invocation.stdout:
         click.echo(invocation.stdout.rstrip())
@@ -98,13 +102,23 @@ def transform_group() -> None:
 
 
 @transform_group.command("install")
-@click.option("--version", default=None, help="Release version to download (default: settings).")
+@click.option(
+    "--release",
+    "release",
+    default=None,
+    help="Download this published release instead of building the pinned engine revision.",
+)
+@click.option("--version", "legacy_version", default=None, hidden=True)
 @click.option("--force", is_flag=True, help="Replace an already installed binary.")
-def install_cmd(version: str | None, force: bool) -> None:
-    """Download the pinned portable engine binary into .phlo/bin."""
+def install_cmd(release: str | None, legacy_version: str | None, force: bool) -> None:
+    """Install the engine into .phlo/bin: the pinned revision, built with cargo."""
     enforce_surface_mutation_authorization("transform.install", get_transform_adapter)
     settings = _settings()
-    binary = install_binary(_project_root(), settings, version=version, force=force)
+    release = release or legacy_version
+    if release:
+        binary = install_binary(_project_root(), settings, version=release, force=force)
+    else:
+        binary = install_from_source(_project_root(), settings, force=force)
     reported = binary_version(binary, settings)
     click.echo(f"Installed {binary}")
     if reported:
