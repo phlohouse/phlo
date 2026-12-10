@@ -237,3 +237,35 @@ def test_hook_bus_filter_with_no_tags_passes_all_events() -> None:
     )
     bus.emit(event)
     assert calls == ["called"]
+
+
+def test_concurrent_first_use_registers_each_hook_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Discovery runs without a lock (it logs, and logging routes through the bus),
+    # so two threads can both discover; only one may register.
+    import threading
+
+    import phlo.hooks.bus as bus_module
+    import phlo.plugins.discovery.registry as registry_module
+    from phlo.hooks.bus import HookBus
+    from phlo.plugins.hooks import HookProvider
+
+    class Provider(HookProvider):
+        def get_hooks(self):
+            return [HookRegistration(hook_name="counted", handler=lambda event: None)]
+
+    class Registry:
+        def iter_plugins(self):
+            return [Provider()]
+
+    both_discovering = threading.Barrier(2, timeout=5)
+    monkeypatch.setattr(bus_module, "discover_plugins", lambda **_: both_discovering.wait())
+    monkeypatch.setattr(registry_module, "get_global_registry", lambda: Registry())
+
+    bus = HookBus()
+    threads = [threading.Thread(target=bus._ensure_discovered) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert [hook.hook_name for hook in bus._hooks].count("counted") == 1

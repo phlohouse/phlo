@@ -504,3 +504,54 @@ def test_bound_correlation_uses_only_a_valid_active_otel_span() -> None:
     assert correlation.trace_id == "a" * 32
     assert correlation.span_id == "b" * 16
     assert correlation.trace_flags == "01"
+
+
+def test_log_router_does_not_deadlock_with_plugin_discovery_on_another_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A thread dispatching to the bus must not stop another thread from logging.
+
+    The nightly hung here: an HTTP worker's debug log made the bus discover
+    plugins (waiting for the registry's lock) while holding the handler's lock,
+    and the main thread, holding the registry's lock, logged and waited for the
+    handler's lock.
+    """
+    import threading
+
+    registry_lock = threading.RLock()
+    worker_in_bus = threading.Event()
+
+    class DiscoveringBus(RecordingBus):
+        def emit(self, event: Any) -> None:
+            if threading.current_thread().name == "worker":
+                worker_in_bus.set()
+                with registry_lock:  # plugin discovery
+                    pass
+            self.events.append(event)
+
+    bus = DiscoveringBus()
+    monkeypatch.setattr("phlo.hooks.bus.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.telemetry.emit", lambda name, **fields: None)
+    handler = LogRouterHandler(service_name="router-service")
+
+    main_logged = threading.Event()
+
+    def main_thread_registering_plugins() -> None:
+        handler.handle(_make_record(msg="plugin_registered"))
+        main_logged.set()
+
+    with registry_lock:
+        worker = threading.Thread(
+            target=lambda: handler.handle(_make_record(msg="connect_tcp.started")),
+            name="worker",
+            daemon=True,
+        )
+        worker.start()
+        assert worker_in_bus.wait(5)
+        registering = threading.Thread(target=main_thread_registering_plugins, daemon=True)
+        # The lock is re-entrant, so log from a thread that does not hold it
+        # while this one does: that is the main thread's position in the hang.
+        registering.start()
+        assert main_logged.wait(5), "logging blocked behind the worker's bus dispatch"
+    worker.join(5)
+    assert not worker.is_alive()
