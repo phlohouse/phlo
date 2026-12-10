@@ -813,13 +813,13 @@ def test_upgrade_policies_are_validated(value) -> None:
 
 
 def test_upgrade_adds_new_services_to_older_host_overrides(tmp_path, monkeypatch):
+    # Host identity overrides are generated on Linux hosts only.
+    monkeypatch.setattr("platform.system", lambda: "Linux")
     # Host overrides from a release without dagster-code, rewritten since the
     # baseline was recorded (as `phlo services add` does), plus a personal value.
     root = _init(tmp_path, monkeypatch)
     host = root / ".phlo/overrides/compose.host.yaml"
     data = yaml.safe_load(host.read_text())
-    if "dagster-code" not in data["services"]:
-        pytest.skip("no host identity on this platform")
     expected = data["services"]["dagster-code"]
     del data["services"]["dagster-code"]
     data["services"]["dagster"]["environment"]["PERSONAL"] = "kept"
