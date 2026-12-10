@@ -152,3 +152,37 @@ def test_delta_resource_retries_an_announcement_that_failed(
         resource.ensure_table(table_name="raw.events", schema=schema)
 
     assert announcements.call_count == 2
+
+
+def test_delta_resource_asks_again_when_no_engine_took_the_table(
+    announcements: MagicMock,
+) -> None:
+    resource = DeltaResource()
+    schema = pa.schema([pa.field("id", pa.int64())])
+    announcements.side_effect = [False, True, True]
+
+    with patch("phlo_delta.resource.ensure_table", return_value=MagicMock()):
+        resource.ensure_table(table_name="raw.events", schema=schema)
+        resource.ensure_table(table_name="raw.events", schema=schema)
+        resource.ensure_table(table_name="raw.events", schema=schema)
+
+    assert announcements.call_count == 2
+
+
+def test_delta_resource_announces_the_same_name_at_another_location(
+    announcements: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    resource = DeltaResource()
+    schema = pa.schema([pa.field("id", pa.int64())])
+
+    with patch("phlo_delta.resource.ensure_table", return_value=MagicMock()):
+        resource.ensure_table(table_name="raw.events", schema=schema)
+        monkeypatch.setattr(
+            DeltaResource, "table_uri", lambda self, name: f"s3://other-lake/{name}"
+        )
+        resource.ensure_table(table_name="raw.events", schema=schema)
+
+    assert [call.kwargs["location"] for call in announcements.call_args_list][1] == (
+        "s3://other-lake/raw.events"
+    )
+    assert announcements.call_count == 2

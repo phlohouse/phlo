@@ -133,7 +133,7 @@ def _partition_columns_from_spec(
     return partition_columns
 
 
-# Tables this process has already announced to the query engine.
+# Table locations this process has already made queryable through the query engine.
 _ANNOUNCED: set[str] = set()
 
 
@@ -237,13 +237,14 @@ class DeltaResource:
         been told about. Which engine that is, and how it registers the
         table, is the engine's business.
         """
-        if table_name in _ANNOUNCED:
+        location = self.table_uri(table_name)
+        if location in _ANNOUNCED:
             return
-        if announce_file_table(
-            table_format="delta", table_name=table_name, location=self.table_uri(table_name)
-        ):
+        if announce_file_table(table_format="delta", table_name=table_name, location=location):
             logger.info("delta_table_registered_with_query_engine", table_name=table_name)
-        _ANNOUNCED.add(table_name)
+            # Only a table the engine took is done; a project whose engine is
+            # not there yet is asked again on the next write.
+            _ANNOUNCED.add(location)
 
     def append_parquet(
         self,
