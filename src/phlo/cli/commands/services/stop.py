@@ -230,7 +230,10 @@ def _stop_compose_services(
         volumes=volumes,
     )
 
-    result = run_compose(cmd, check=False, capture_output=False)
+    from phlo.runs.recorder import Asked
+
+    with Asked("stop", services_list):
+        result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode == 0:
         remaining = (
             [] if services_list else _remaining_project_containers(project_name, backend_name)

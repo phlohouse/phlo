@@ -34,6 +34,7 @@ from phlo.infrastructure.container_activity import (
     ContainerEvent,
 )
 from phlo.runs import journal, recorder
+from phlo.runs.normal import level_of
 
 EVENT = "service.event"
 OUTPUT = "service.output"
@@ -53,21 +54,6 @@ _LINE_LENGTH = 400
 
 # Actions that take a service away, in the order they explain a failure.
 DOWN_ACTIONS = ("out_of_memory", "killed", "died", "not_running")
-
-_ERROR = re.compile(
-    r"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b|level=(error|fatal)|\"level\":\s*\"(error|fatal)\""
-    r"|Traceback \(most recent call last\)|OutOfMemoryError|Out of memory",
-)
-_WARN = re.compile(r"\b(WARN|WARNING)\b|level=warn|\"level\":\s*\"warn", re.IGNORECASE)
-
-
-def level_of(text: str) -> str | None:
-    """``error`` or ``warn`` when a service's line reads as one, else None."""
-    if _ERROR.search(text):
-        return "error"
-    if _WARN.search(text):
-        return "warn"
-    return None
 
 
 @dataclass
@@ -372,6 +358,7 @@ def read_activity(
     run_hosts: Iterable[str] = (),
     own_messages: Iterable[str] = (),
     root: Path | None = None,
+    with_output: bool = True,
 ) -> ServiceReport:
     """Everything known about the project's services between two moments.
 
@@ -421,7 +408,7 @@ def read_activity(
     )
     ran_run = {d.service for d in details if d.hostname in hosts}
     ran_run |= {event.service for event in report.events if event.ran_the_run}
-    if isinstance(backend, ContainerActivity) and details:
+    if with_output and isinstance(backend, ContainerActivity) and details:
         report.lines = _output(backend, details, report, ran_run, own_messages, since, until)
     return report
 

@@ -5555,7 +5555,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Show logs since a timestamp or duration supported by Compose.",
+          "help": "How far back to look: a duration such as 10m or 2h. Raw output also takes any timestamp Compose supports.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5743,7 +5743,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "With --run or --runs: emit JSON.",
+          "help": "Emit JSON instead of text (not raw output).",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -11161,7 +11161,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Show logs since a timestamp or duration supported by Compose.",
+          "help": "How far back to look: a duration such as 10m or 2h. Raw output also takes any timestamp Compose supports.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -11349,7 +11349,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "With --run or --runs: emit JSON.",
+          "help": "Emit JSON instead of text (not raw output).",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

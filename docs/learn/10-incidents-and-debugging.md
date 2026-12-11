@@ -50,6 +50,12 @@ Ask why it failed. The answer gives the recorded error, labelled guesses from wh
 phlo why last-failed
 ```
 
+See what is running now and what is unusual in the last hour (failed runs, numbers outside their normal range, services that went down or wrote something new):
+
+```bash
+phlo logs
+```
+
 Read the run as a tree, ending with the cause of the failure, and compare it with the last good run. The tree also lists any service whose container was killed, ran out of memory or restarted while the run was going:
 
 ```bash

@@ -4,7 +4,9 @@ A container runtime keeps only its most recent events, and a busy stack pushes
 a memory kill out of that list within a few minutes. So while a project's
 services are up, one small process on the host follows the runtime's event
 stream and appends each exit, kill, memory kill, restart and health change to
-the run journal as a ``service.event`` line.
+the run journal as a ``service.event`` line. The same process reads each
+service's new output every half minute to learn what is normal for it (see
+:mod:`phlo.runs.normal`).
 
 There is one recorder per project. Any phlo command that works with the
 running stack makes sure it is there; it stops by itself once the project has
@@ -36,7 +38,7 @@ from phlo.infrastructure.container_activity import (
     ContainerEvent,
     parse_event,
 )
-from phlo.runs import journal
+from phlo.runs import journal, normal
 
 HEARTBEAT_SECONDS = 10.0
 # A recorder that has not written for this long is gone.
@@ -45,6 +47,10 @@ _EMPTY_CHECKS_BEFORE_EXIT = 3
 _CHECK_SECONDS = 60.0
 _PERIODS_KEPT_DAYS = journal.DEFAULT_RETENTION_DAYS
 SESSION = "services"
+# How often each service's new output is read to learn what is normal for it.
+LEARN_SECONDS = 30.0
+_LEARN_LOOK_BACK = timedelta(days=3)
+_LEARN_LINES = 5000
 
 
 def state_path(root: Path) -> Path:
@@ -219,6 +225,41 @@ class Recorder:
             self._stop.wait(HEARTBEAT_SECONDS)
         self.stop()
 
+    def learn_once(self, now: datetime | None = None) -> int:
+        """Read each running service's new output into its record of what is normal."""
+        now = now or _now()
+        taken = 0
+        by_service: dict[str, list[ContainerDetail]] = {}
+        for detail in list(self._details.values()):
+            if detail.status == "running":
+                by_service.setdefault(detail.service, []).append(detail)
+        for service, details in by_service.items():
+            known = normal.load(self.root, service)
+            read = 0
+            for detail in details:
+                cursor = _parse(known.read_to.get(detail.name, ""))
+                lines = self.backend.container_output(
+                    detail.name,
+                    since=cursor or now - _LEARN_LOOK_BACK,
+                    until=now,
+                    limit=_LEARN_LINES,
+                )
+                read += known.learn(
+                    detail.name,
+                    ((line.at, line.text) for line in lines),
+                    up_since=detail.started_at,
+                )
+            if read:
+                normal.save(self.root, known)
+            taken += read
+        return taken
+
+    def _learn(self) -> None:
+        while not self._stop.is_set():
+            with contextlib.suppress(Exception):
+                self.learn_once()
+            self._stop.wait(LEARN_SECONDS)
+
     def stop(self) -> None:
         """End the recorder and the event stream it follows."""
         self._stop.set()
@@ -247,6 +288,7 @@ class Recorder:
             return
         self._note_running()
         threading.Thread(target=self._keep_alive, daemon=True).start()
+        threading.Thread(target=self._learn, daemon=True).start()
         failures = 0
         while not self._stop.is_set() and failures < 5:
             began = time.monotonic()
@@ -270,6 +312,72 @@ class Recorder:
         self.stop()
         self._beat()
         self._drain.close()
+
+
+ASKED_EVENT = "service.asked"
+
+
+class Asked:
+    """Note in the journal that a command is stopping or restarting services.
+
+    A service that goes down because someone asked for it is not unusual, and
+    only the command that asked can know. Used as a context manager around
+    the runtime call; never raises. A class, not a generator: an exception
+    passing through a generator context manager gets its traceback set, which
+    frozen exception types refuse.
+    """
+
+    def __init__(self, action: str, service_names: list[str] | tuple[str, ...] = ()) -> None:
+        self.action = action
+        self.service_names = list(service_names)
+        self._began = _now()
+
+    def __enter__(self) -> Asked:
+        self._began = _now()
+        return self
+
+    def __exit__(self, *raised: object) -> None:
+        with contextlib.suppress(Exception):
+            root = journal.journal_root()
+            if root is None or not (root.parent / "recorder.json").exists():
+                return
+            ended = _now()
+            record = {
+                "schema_version": "2.0",
+                "event_id": uuid.uuid4().hex,
+                "event": ASKED_EVENT,
+                "category": "infrastructure",
+                "outcome": "success",
+                "severity": "info",
+                "observed_at": _stamp(ended),
+                "correlation": {},
+                "attributes": {
+                    "action": self.action,
+                    "services": self.service_names,
+                    "from": _stamp(self._began),
+                    "to": _stamp(ended),
+                },
+            }
+            drain = journal.RunJournalDrain(root, session=SESSION)
+            drain.emit_raw([json.dumps(record, separators=(",", ":")).encode()])
+            drain.close()
+
+
+def asked(root: Path, since: datetime, until: datetime) -> list[tuple[str, str, list[str]]]:
+    """The times a command stopped or restarted services, as ``(from, to, services)``.
+
+    An empty list of services means all of them.
+    """
+    found = []
+    for event in journal.iter_events(root, since=since, session=SESSION, contains=ASKED_EVENT):
+        attributes = event.get("attributes") or {}
+        if event.get("event") != ASKED_EVENT:
+            continue
+        begin, end = str(attributes.get("from") or ""), str(attributes.get("to") or "")
+        if begin and end and end >= _stamp(since) and begin <= _stamp(until):
+            names = attributes.get("services")
+            found.append((begin, end, [str(n) for n in names] if isinstance(names, list) else []))
+    return found
 
 
 def enabled(project_config: Mapping[str, Any] | None) -> bool:

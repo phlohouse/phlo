@@ -378,18 +378,31 @@ def resolve_run(root: Path, reference: str) -> RunSummary | None:
 def follow(
     root: Path,
     *,
-    session: str,
+    session: str | None,
     stop: Callable[[], bool],
     poll_seconds: float = 0.2,
+    from_now: bool = False,
+    beat_seconds: float | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Yield a session's events as they are written, until ``stop()`` is true.
 
     One more pass runs after ``stop()`` so the last lines are not missed.
+    With no session every process's events are followed. ``from_now`` skips
+    what is already written. ``beat_seconds`` yields an empty event whenever
+    that long passes, so a caller can do periodic work while nothing happens.
     """
     offsets: dict[Path, int] = {}
     since_day = _day(datetime.now(UTC) - timedelta(days=1))
+    if from_now:
+        for path in _files(root, since_day=since_day, session=session):
+            with contextlib.suppress(OSError):
+                offsets[path] = path.stat().st_size
     final = False
+    last_beat = time.monotonic()
     while True:
+        if beat_seconds is not None and time.monotonic() - last_beat >= beat_seconds:
+            last_beat = time.monotonic()
+            yield {}
         for path in _files(root, since_day=since_day, session=session):
             try:
                 with path.open("rb") as handle:
