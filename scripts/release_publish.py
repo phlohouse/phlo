@@ -262,7 +262,7 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
         new = new_pypi_projects(release, files)
         if new and _dry(runner):
             print(
-                "first upload to PyPI, so each needs a pending trusted publisher "
+                "first upload to PyPI, so each needs a trusted publisher "
                 f"(see RELEASING.md) before release: {', '.join(new)}",
                 flush=True,
             )
