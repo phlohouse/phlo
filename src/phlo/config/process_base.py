@@ -8,6 +8,11 @@ from typing import cast, overload
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
 
+from phlo.config import source_cache
+
+# Every settings model reads through the unchanged-input caches; see source_cache.
+source_cache.install()
+
 
 def process_override(
     model: type[BaseSettings], name: str, *, alias: str | None = None
