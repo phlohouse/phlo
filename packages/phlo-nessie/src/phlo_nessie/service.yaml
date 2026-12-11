@@ -63,7 +63,9 @@ compose:
     interval: 10s
     timeout: 5s
     retries: 10
-    start_period: 30s
+    # Quarkus with the JDBC store took 116s to serve on a 4-CPU Colima VM;
+    # probes that succeed earlier still mark it healthy at once.
+    start_period: 120s
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).
