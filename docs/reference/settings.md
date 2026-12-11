@@ -321,9 +321,9 @@ Source: `packages/phlo-api/src/phlo_api/settings.py`
 | `phlo_api_rate_limit_mutation` | `["PHLO_API_RATE_LIMIT_MUTATION"]` | `<class 'int'>` | false | `60` | Other mutation requests allowed per principal per minute |
 | `phlo_api_rate_limit_retry` | `["PHLO_API_RATE_LIMIT_RETRY"]` | `<class 'int'>` | false | `30` | Failed-run retry requests allowed per principal per minute |
 
-## `phlo-catalog`: `CatalogSettings`
+## `phlo-catalog-plugin`: `CatalogSettings`
 
-Source: `packages/phlo-catalog/src/phlo_catalog/settings.py`
+Source: `packages/phlo-catalog-plugin/src/phlo_catalog_plugin/settings.py`
 
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |

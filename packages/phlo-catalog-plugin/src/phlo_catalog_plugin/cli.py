@@ -9,9 +9,9 @@ from typing import Any
 import click
 from phlo.capabilities import resolve_capability
 
-from phlo_catalog.asset_facts import AssetFacts, column_masks, registered_asset_facts
-from phlo_catalog.client import CatalogClient, catalog_base_url, catalog_ingest_token
-from phlo_catalog.hooks_plugin import _asset_upsert, _observe_table_columns, build_asset_urn
+from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
+from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
+from phlo_catalog_plugin.hooks_plugin import _asset_upsert, _observe_table_columns, build_asset_urn
 
 
 def _client_from_options(url: str | None, token: str | None) -> CatalogClient:

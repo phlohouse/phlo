@@ -1,4 +1,4 @@
-"""Unit tests for phlo-catalog service, hooks, ADR 0072 schema, and CLI."""
+"""Unit tests for phlo-catalog-plugin service, hooks, ADR 0072 schema, and CLI."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ from phlo.hooks.events import (
     TransformEvent,
 )
 
-from phlo_catalog.cli import catalog_group
-from phlo_catalog.client import CatalogClient
-from phlo_catalog.hooks_plugin import (
+from phlo_catalog_plugin.cli import catalog_group
+from phlo_catalog_plugin.client import CatalogClient
+from phlo_catalog_plugin.hooks_plugin import (
     CatalogHookPlugin,
     build_asset_urn,
     translate_hook_event,
 )
-from phlo_catalog.metadata_schema import CATALOG
-from phlo_catalog.plugin import PhloCatalogServicePlugin
+from phlo_catalog_plugin.metadata_schema import CATALOG
+from phlo_catalog_plugin.plugin import PhloCatalogServicePlugin
 
 
 def test_service_plugin_declares_catalog_service_and_backup_label() -> None:
@@ -156,7 +156,7 @@ def test_cli_export_yaml_and_status(monkeypatch) -> None:
 
     transport = httpx.MockTransport(handler)
     mock_client = CatalogClient("http://catalog:8085", client=httpx.Client(transport=transport))
-    monkeypatch.setattr("phlo_catalog.cli._client_from_options", lambda u, t: mock_client)
+    monkeypatch.setattr("phlo_catalog_plugin.cli._client_from_options", lambda u, t: mock_client)
 
     runner = CliRunner()
     res_status = runner.invoke(catalog_group, ["status"])
@@ -169,7 +169,7 @@ def test_cli_export_yaml_and_status(monkeypatch) -> None:
 
 
 def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
-    from phlo_catalog.observatory_plugin import CatalogObservatoryExtension
+    from phlo_catalog_plugin.observatory_plugin import CatalogObservatoryExtension
 
     ext = CatalogObservatoryExtension()
     assert ext.metadata.name == "catalog"
@@ -184,9 +184,9 @@ def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
 
 
 def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
-    from phlo_catalog.cli import _client_from_options
-    from phlo_catalog.cli_plugin import CatalogCliPlugin
-    from phlo_catalog.client import catalog_base_url, catalog_ingest_token
+    from phlo_catalog_plugin.cli import _client_from_options
+    from phlo_catalog_plugin.cli_plugin import CatalogCliPlugin
+    from phlo_catalog_plugin.client import catalog_base_url, catalog_ingest_token
 
     cli_plugin = CatalogCliPlugin()
     assert cli_plugin.metadata.name == "catalog"
@@ -232,7 +232,7 @@ def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
     assert len(seen_payloads[0]["signals"]) == 1
 
     # export-yaml -o writes file to disk.
-    monkeypatch.setattr("phlo_catalog.cli._client_from_options", lambda u, t: mock_client)
+    monkeypatch.setattr("phlo_catalog_plugin.cli._client_from_options", lambda u, t: mock_client)
     out_file = tmp_path / "nested" / "catalog.yaml"
     res = CliRunner().invoke(catalog_group, ["export-yaml", "-o", str(out_file)])
     assert res.exit_code == 0
@@ -254,11 +254,11 @@ def test_cli_sync_discovers_table_store_assets(monkeypatch) -> None:
             return ["revenue"]
 
     monkeypatch.setattr(
-        "phlo_catalog.cli.resolve_capability",
+        "phlo_catalog_plugin.cli.resolve_capability",
         lambda kind: SimpleNamespace(name="iceberg", provider=FakeTableStoreProvider()),
     )
     monkeypatch.setattr(
-        "phlo_catalog.cli._observe_table_columns",
+        "phlo_catalog_plugin.cli._observe_table_columns",
         lambda table, branch_name=None: [{"name": "id", "data_type": "int64", "nullable": False}],
     )
 
@@ -271,7 +271,7 @@ def test_cli_sync_discovers_table_store_assets(monkeypatch) -> None:
     mock_client = CatalogClient(
         "http://catalog:8085", client=httpx.Client(transport=httpx.MockTransport(handler))
     )
-    monkeypatch.setattr("phlo_catalog.cli._client_from_options", lambda u, t: mock_client)
+    monkeypatch.setattr("phlo_catalog_plugin.cli._client_from_options", lambda u, t: mock_client)
 
     res = CliRunner().invoke(catalog_group, ["sync", "--project", "acme", "--prune"])
     assert res.exit_code == 0
@@ -286,7 +286,7 @@ def test_cli_sync_discovers_table_store_assets(monkeypatch) -> None:
 def test_hooks_plugin_edge_cases_and_column_observation(monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from phlo_catalog.hooks_plugin import (
+    from phlo_catalog_plugin.hooks_plugin import (
         _default_project_name,
         _observe_table_columns,
         _split_namespace_name,
@@ -427,7 +427,7 @@ def test_upsert_without_observed_columns_never_wipes_known_columns() -> None:
 
     # One batch per hook event; events the catalogue could not apply are logged.
     client, sent = _recording_client(lambda events: 207)
-    from phlo_catalog.hooks_plugin import push_translated_events
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
 
     push_translated_events(client, payloads)
     assert [[e["event_type"] for e in batch] for batch in sent] == [
@@ -441,7 +441,7 @@ def test_upsert_without_observed_columns_never_wipes_known_columns() -> None:
 
 
 def test_refused_events_are_logged_not_raised(caplog) -> None:
-    from phlo_catalog.hooks_plugin import push_translated_events
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -465,7 +465,7 @@ def test_refused_events_are_logged_not_raised(caplog) -> None:
 def test_declared_metadata_reaches_the_upsert_and_columns() -> None:
     from phlo.capabilities.specs import AssetSpec
 
-    from phlo_catalog.asset_facts import facts_from_specs
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
 
     specs = [
         AssetSpec(
@@ -552,7 +552,7 @@ def test_declared_metadata_reaches_the_upsert_and_columns() -> None:
 
 
 def test_column_masks_come_from_access_policies() -> None:
-    from phlo_catalog.asset_facts import column_masks
+    from phlo_catalog_plugin.asset_facts import column_masks
 
     config = {
         "access_policies": [
@@ -567,8 +567,8 @@ def test_column_masks_come_from_access_policies() -> None:
 def test_sync_sends_declared_lineage_between_catalogued_tables() -> None:
     from phlo.capabilities.specs import AssetSpec
 
-    from phlo_catalog.asset_facts import facts_from_specs
-    from phlo_catalog.cli import _declared_lineage
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
+    from phlo_catalog_plugin.cli import _declared_lineage
 
     facts = facts_from_specs(
         [
@@ -594,7 +594,7 @@ def test_sync_sends_declared_lineage_between_catalogued_tables() -> None:
 
 
 def test_dlt_lineage_goes_through_staged_objects_to_an_external_source() -> None:
-    from phlo_catalog.hooks_plugin import push_translated_events
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
 
     lin = LineageEvent(
         event_type="lineage.edges",
@@ -634,7 +634,7 @@ def test_dlt_lineage_goes_through_staged_objects_to_an_external_source() -> None
 
 
 def test_quality_signal_is_the_worst_check_of_the_run() -> None:
-    from phlo_catalog.hooks_plugin import _QualityLedger
+    from phlo_catalog_plugin.hooks_plugin import _QualityLedger
 
     ledger = _QualityLedger()
 
@@ -664,7 +664,7 @@ def test_transform_columns_are_read_from_the_relation_each_model_builds(monkeypa
         looked_up.append(table_name)
         return [{"name": "id", "data_type": "int64"}]
 
-    monkeypatch.setattr("phlo_catalog.hooks_plugin._observe_table_columns", observe)
+    monkeypatch.setattr("phlo_catalog_plugin.hooks_plugin._observe_table_columns", observe)
     client, sent = _recording_client(lambda events: 202)
     CatalogHookPlugin(client=client)._handle(
         TransformEvent(
@@ -709,7 +709,7 @@ def test_models_and_lineage_are_named_by_the_tables_behind_them() -> None:
 def test_a_model_declared_to_read_nothing_clears_its_lineage() -> None:
     from phlo.capabilities.specs import AssetSpec
 
-    from phlo_catalog.asset_facts import facts_from_specs
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
 
     facts = facts_from_specs(
         [
