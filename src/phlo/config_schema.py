@@ -487,8 +487,9 @@ class InfrastructureConfig(BaseModel):
         default=True,
         description=(
             "Keep a record of container exits, kills, memory kills and restarts while "
-            "services are up, so `phlo logs --run` and `phlo why` can show them; false "
-            "turns the background recorder off."
+            "services are up, and learn what each service normally writes, so `phlo logs`, "
+            "`phlo logs --run` and `phlo why` can show what is unusual; false turns the "
+            "background recorder off."
         ),
     )
 

@@ -7,6 +7,7 @@ from datetime import datetime
 
 from phlo.runs.diff import Change, RunDiff, ranked, template
 from phlo.runs.journal import RunSummary
+from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
 from phlo.runs.tree import Attempt, Node, RunTree, Step
 from phlo.runs.why import Answer
@@ -420,4 +421,86 @@ def render_answer(answer: Answer, *, style: Style = plain) -> list[str]:
     width = max((len(command) for command, _ in answer.next_steps), default=0)
     steps = [f"{command:<{width}}  {purpose}" for command, purpose in answer.next_steps]
     lines.extend(_section("Next", steps, style, bold=True))
+    return lines
+
+
+# -- now and unusual -------------------------------------------------------------
+
+_KIND_COLOURS = {
+    "failed": "red",
+    "down": "red",
+    "silent": "red",
+    "new": "magenta",
+    "changed": "yellow",
+    "stopped": "yellow",
+    "restarted": "yellow",
+    "unhealthy": "yellow",
+}
+
+
+def window_name(seconds: float) -> str:
+    """A window as people say it: last hour, last 10 minutes, last 2 days."""
+    for size, one, many in (
+        (86400, "day", "days"),
+        (3600, "hour", "hours"),
+        (60, "minute", "minutes"),
+    ):
+        if seconds >= size and seconds % size == 0:
+            count = int(seconds // size)
+            return f"last {one}" if count == 1 else f"last {count} {many}"
+    return f"last {int(seconds)} seconds"
+
+
+def running_line(run: Running, style: Style = plain) -> str:
+    """One run that is under way."""
+    parts = [style(run.what, bold=True)]
+    if run.partition:
+        parts.append(f"partition {run.partition}")
+    parts.append(run.doing)
+    took = f"{duration(run.elapsed_ms)} so far" + (f" ({run.usual})" if run.usual else "")
+    parts.append(style(took, fg="yellow") if run.slow else took)
+    return (
+        f"  {style('▶', fg='cyan')} {' · '.join(parts)}  {style('run ' + run.run_id[:8], dim=True)}"
+    )
+
+
+def unusual_lines(items: list[Unusual], style: Style = plain) -> list[str]:
+    """Unusual things, one per line, in aligned columns."""
+    width = min(max((len(item.subject) for item in items), default=0), 28)
+    lines = []
+    for item in items:
+        kind = style(f"{item.kind:<9}", fg=_KIND_COLOURS.get(item.kind))
+        hint = f"  {style(item.hint, dim=True)}" if item.hint else ""
+        when = clock(item.at) or "        "
+        lines.append(
+            f"  {style(when, dim=True)}  {kind}  {item.subject:<{width}}  {item.text}{hint}"
+        )
+    return lines
+
+
+def render_view(view: View, *, style: Style = plain) -> list[str]:
+    """What ``phlo logs`` shows by default: now, unusual, quiet."""
+    lines = [style("NOW", bold=True)]
+    lines.extend(running_line(run, style) for run in view.now)
+    if not view.now:
+        lines.append("  nothing is running")
+    lines.extend(["", style(f"UNUSUAL · {window_name(view.window_seconds)}", bold=True)])
+    lines.extend(unusual_lines(view.unusual, style))
+    if not view.unusual:
+        lines.append("  nothing")
+    footer = []
+    if view.quiet:
+        footer.append(
+            f"{style('QUIET', bold=True)}  {' · '.join(view.quiet)}:"
+            f" nothing unusual in {view.quiet_lines:,} lines"
+        )
+    if view.learning:
+        footer.append(
+            f"{style('LEARNING', bold=True)}  {' · '.join(view.learning)}:"
+            " watched for under an hour, so nothing they write is called new yet"
+        )
+    if view.note:
+        footer.append(style(view.note, dim=True))
+    if footer:
+        lines.extend(["", *footer])
     return lines

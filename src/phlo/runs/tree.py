@@ -29,6 +29,7 @@ STEP_EVENT = "pipeline.step"
 STAGE_EVENT = "pipeline.stage"
 RUN_EVENT = "pipeline.run"
 LOG_EVENT = "application.log"
+STARTED_EVENT = "work.started"
 
 # Bookkeeping events: kept in the journal, shown only when asked for.
 _DETAIL_EVENTS = {"phlo.observation", "phlo.lineage", "ingestion.extract", "ingestion.load"}
@@ -71,6 +72,17 @@ class Node:
             "error": self.error,
             "children": [child.to_dict() for child in self.children],
         }
+
+
+@dataclass
+class Started:
+    """A note that a step or a stage began; its result is a separate event."""
+
+    at: str
+    kind: str
+    name: str
+    step: str
+    span: str = ""
 
 
 @dataclass
@@ -120,6 +132,21 @@ class RunTree:
     run_failed: bool | None = None
     services: ServiceReport = field(default_factory=ServiceReport)
     assets: list[str] = field(default_factory=list)
+    started: list[Started] = field(default_factory=list)
+    # Spans of the operations that have reported their result, with when.
+    reported: dict[str, str] = field(default_factory=dict)
+
+    def open_work(self, moment: str | None = None) -> list[Started]:
+        """Work that began (by ``moment``, if given) and has not reported a result."""
+        return [
+            note
+            for note in self.started
+            if (moment is None or note.at <= moment)
+            and (
+                note.span not in self.reported
+                or (moment is not None and self.reported[note.span] > moment)
+            )
+        ]
 
     @property
     def lost_to(self) -> ServiceEvent | None:
@@ -174,6 +201,11 @@ class RunTree:
                 path = _under_way(attempt.node, moment)
                 if path is not None:
                     return " > ".join([step.key, *path])
+        # Work that never reported back is only known by the note that it began.
+        unfinished = self.open_work(moment)
+        stages = [note for note in unfinished if note.kind == "stage"]
+        for note in reversed(stages or unfinished):
+            return note.step if note.kind == "step" else f"{note.step} > {note.name}"
         return None
 
     def last_work(self, moment: str) -> str | None:
@@ -437,10 +469,25 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         _note_run_facts(tree, event)
         if event.get("event") == RUN_EVENT:
             continue
+        if event.get("event") == STARTED_EVENT:
+            attrs = _attributes(event)
+            tree.started.append(
+                Started(
+                    at=_time(event),
+                    kind=str(attrs.get("kind") or ""),
+                    name=str(attrs.get("name") or ""),
+                    step=step_key(event),
+                    span=str(_correlation(event).get("span_id") or ""),
+                )
+            )
+            continue
         node = event_node(event)
         nodes.append((event, node))
         span = _correlation(event).get("span_id")
         if span and _is_operation(event):
+            tree.reported[str(span)] = str(
+                event.get("ended_at") or event.get("observed_at") or _time(event)
+            )
             current = owner_events.get(str(span))
             # Two operations cannot share a span; if events claim to, the
             # longest one is the span and the rest are its contents.

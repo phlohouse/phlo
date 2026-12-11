@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import sys
 import threading
+from collections.abc import Callable
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import click
@@ -20,6 +23,7 @@ from phlo.runs.render import Style, clock, duration, plain, render_tree
 from phlo.runs.tree import (
     LOG_EVENT,
     STAGE_EVENT,
+    STARTED_EVENT,
     STEP_EVENT,
     RunTree,
     build_run_tree,
@@ -136,3 +140,48 @@ def run_result_lines(trees: list[RunTree]) -> list[str]:
 def run_failure_lines(tree: RunTree) -> list[str]:
     """The failed run in full, ending on why it failed."""
     return render_tree(tree, style=_style())
+
+
+def follow_everything(
+    root: Path,
+    *,
+    window: timedelta,
+    shown: set[tuple[str, str, str]],
+    stop: Callable[[], bool] = lambda: False,
+    refresh_seconds: float = 15.0,
+    style: Style | None = None,
+) -> None:
+    """Print what every run does as it happens, and each new unusual thing once.
+
+    ``shown`` holds the unusual things already printed, so the view printed
+    before following is not repeated.
+    """
+    from phlo.runs import now as now_view
+    from phlo.runs.render import unusual_lines
+
+    style = style or _style()
+    for event in journal.follow(
+        root, session=None, stop=stop, from_now=True, beat_seconds=refresh_seconds
+    ):
+        if not event:
+            fresh = [
+                item
+                for item in now_view.build_view(root, window=window).unusual
+                if item.key not in shown
+            ]
+            shown.update(item.key for item in fresh)
+            for line in unusual_lines(list(reversed(fresh)), style):
+                click.echo(line)
+            continue
+        if event.get("event") == STARTED_EVENT:
+            attributes = event.get("attributes") or {}
+            if attributes.get("kind") == "step":
+                when = style(clock(str(event.get("observed_at") or "")) or "        ", dim=True)
+                run = style(f"run {str(journal.event_run_id(event) or '')[:8]}", dim=True)
+                click.echo(
+                    f"{when}  {style('▶', fg='cyan')} {style(step_key(event), bold=True)}  {run}"
+                )
+            continue
+        line = _live_line(event, style)
+        if line is not None:
+            click.echo(line)

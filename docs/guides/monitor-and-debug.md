@@ -20,7 +20,47 @@ phlo services status
 
 `doctor` summarises environment and live checks, `status` reports assets and runs, and `services status` prints Docker service names, health, and ports. A healthy tutorial stack reports `Summary: 14 ok, 0 warnings, 0 failures, 0 skipped`.
 
-## 2. Read the run
+## 2. See what is happening and what is unusual
+
+`phlo logs` with nothing else answers two questions: what is running now, and what is not as it normally is.
+
+```bash
+phlo logs
+```
+
+```text
+NOW
+  ▶ dlt_events · partition 2026-12-10 · write · 31.0s so far (usually 1.0s to 1.2s)  run ff0ef1d8
+
+UNUSUAL · last hour
+  14:53:41  new        dagster-daemon      code server: no heartbeat in 20 seconds, shutting down
+  14:52:10  changed    dlt_events > extract  rows 1,204 (usually 90 to 110)  phlo logs --run ff0ef1d8 --diff
+  14:41:07  failed     dlt_orders          failed: ConnectionError: connection refused  phlo why dlt_orders
+  14:40:58  down       nessie              was killed (exit 137) and came back
+
+QUIET  minio · postgres · trino: nothing unusual in 3,112 lines
+```
+
+| Kind | Meaning |
+| --- | --- |
+| `failed` | A run failed. The line ends with the `phlo why` command that explains it. |
+| `changed` | A number is outside the range it had in earlier good runs of the same step, or a service is writing far more than it usually does. |
+| `new` | A service wrote a kind of line it has never written before. |
+| `stopped` | Something regular has gone missing: a line a service wrote at steady intervals, or an asset that ran on a steady schedule. |
+| `down`, `restarted`, `unhealthy` | What a service's container did. |
+| `silent` | A run stopped reporting in the middle of a stage and gave no result. |
+
+Nothing here is a list of patterns. Normal for a run is what earlier good runs of the same step did; normal for a service is what it wrote before. That takes history: a number is called changed after three good runs, and a service's lines are judged after it has been watched for an hour (for the first day, only lines that read as warnings or errors are called new). Services still being learned are listed under `LEARNING`.
+
+Not reported: a container that ran and exited cleanly, and a service you stopped or restarted with `phlo services stop` or `phlo services restart`.
+
+| Option | Effect |
+| --- | --- |
+| `--since 6h` | Look further back than the last hour (`10m`, `2h`, `1d`). |
+| `--follow` | Keep going: print every run's stages and your own log lines as they happen, and each new unusual thing once. |
+| `--json` | Emit the view as JSON. |
+
+## 3. Read the run
 
 Every run is recorded in the project, and `phlo logs` reads it back as a tree:
 
@@ -154,7 +194,7 @@ infrastructure:
 
 Dagster at `http://localhost:10006` shows the same runs with its own step logs and asset checks.
 
-## 3. Read the raw service output
+## 4. Read the raw service output
 
 When the question is about a service rather than a run, read what the containers wrote:
 
@@ -163,7 +203,7 @@ phlo logs --all --lines 100 --timestamps
 phlo logs --all trino --since 10m
 ```
 
-`--all` is optional; without `--run` or `--runs`, `phlo logs` shows service output.
+Naming a service, or passing any of the options below except `--since` and `--follow`, also gives raw output, as does `phlo services logs`.
 
 | Option | Effect |
 | --- | --- |
@@ -174,7 +214,7 @@ phlo logs --all trino --since 10m
 | `--follow` | Keep printing new lines. |
 | `--backend NAME` | Select the container backend (`docker`, `podman`). |
 
-## 4. Inspect lineage, metrics, and the catalog
+## 5. Inspect lineage, metrics, and the catalog
 
 Use metadata commands to establish whether the failure occurred before or after a table commit:
 
@@ -187,7 +227,7 @@ phlo catalog history raw.events
 
 Lineage shows upstream and downstream assets, metrics summarises platform measurements, and catalog history proves whether a successful snapshot was committed.
 
-## 5. Reproduce one partition
+## 6. Reproduce one partition
 
 Materialise the failed asset with its exact partition instead of selecting every asset:
 
@@ -197,7 +237,7 @@ phlo materialize dlt_events --partition 2025-01-15
 
 The streamed log identifies the first failing step. A successful retry ends with `Successfully materialized dlt_events` and adds a catalog snapshot.
 
-## 6. Open Observatory when enabled
+## 7. Open Observatory when enabled
 
 Observatory is the optional browser surface for asset health, lineage, table previews, quality evidence, and service status. Enable it and regenerate the stack:
 

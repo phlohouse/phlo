@@ -128,7 +128,10 @@ def restart_cmd(
         service_names=services_list,
     )
 
-    result = run_compose(cmd, check=False, capture_output=False)
+    from phlo.runs.recorder import Asked
+
+    with Asked("restart", services_list):
+        result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode != 0:
         logger.warning(
             "services_restart_stop_failed",

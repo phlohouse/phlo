@@ -70,6 +70,7 @@ _enabled_override: bool | None = None
 _pretty_drain_attached = False
 _pretty_attach_attempted = False
 _journal_drain_attached = False
+_journal_drain: Any = None
 _logging_context_tokens: ContextVar[tuple[Any, ...]] = ContextVar(
     "phlo_logging_context_tokens", default=()
 )
@@ -340,12 +341,12 @@ def _attach_journal_drain(runtime: Any, journal_dir: Any) -> None:
         return
     from phlo.runs.journal import RunJournalDrain
 
+    global _journal_drain
     settings = TelemetryProcessSettings()
-    add_drain(
-        RunJournalDrain(
-            journal_dir, session=settings.run_session, keep_days=settings.run_journal_days
-        )
+    _journal_drain = RunJournalDrain(
+        journal_dir, session=settings.run_session, keep_days=settings.run_journal_days
     )
+    add_drain(_journal_drain)
     _journal_drain_attached = True
 
 
@@ -353,7 +354,9 @@ def reset_for_tests() -> None:
     """Reset cached SDK/config state and the process runtime. Intended for tests only."""
     global _configured, _configure_failed, _sdk_checked, _enabled_override
     global _pretty_drain_attached, _pretty_attach_attempted, _journal_drain_attached
+    global _journal_drain
     _journal_drain_attached = False
+    _journal_drain = None
     _configured = False
     _configure_failed = False
     _enabled_override = None
@@ -424,7 +427,71 @@ def stage(name: str, *, detail: str | None = None, **attributes: Any) -> Any:
     attrs = {"stage": name, **{k: v for k, v in attributes.items() if v is not None}}
     if detail:
         attrs["detail"] = detail
-    return observe("pipeline.stage", category="pipeline", attributes=attrs)
+    return _Announced(
+        observe("pipeline.stage", category="pipeline", attributes=attrs), "stage", name
+    )
+
+
+class _Announced:
+    """A scope that notes in the run journal that its work has begun.
+
+    Events are written when work ends, so without this note nothing says what
+    a run is doing right now. A class, not a generator: an exception passing
+    through a generator context manager gets its traceback set, which frozen
+    exception types refuse.
+    """
+
+    def __init__(self, scope: Any, kind: str, name: str | None = None) -> None:
+        self._scope = scope
+        self._kind = kind
+        self._name = name
+
+    def __enter__(self) -> Any:
+        entered = self._scope.__enter__()
+        _note_started(self._kind, self._name)
+        return entered
+
+    def __exit__(self, *raised: Any) -> Any:
+        return self._scope.__exit__(*raised)
+
+
+def _note_started(kind: str, name: str | None) -> None:
+    """Append a ``work.started`` line to the run journal (never raises)."""
+    drain = _journal_drain
+    if drain is None:
+        return
+    effective = _import_optional("observe_core.context", "effective_correlation")
+    if effective is None:
+        return
+    try:
+        import json
+        import uuid
+        from datetime import UTC, datetime
+
+        correlation = {
+            key: value
+            for key, value in dict(effective()).items()
+            if isinstance(value, str | int | float | bool)
+        }
+        if not correlation.get("run_id"):
+            return
+        now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        label = name or correlation.get("asset_key") or correlation.get("step_key") or kind
+        record = {
+            "schema_version": "2.0",
+            "event_id": uuid.uuid4().hex,
+            "event": "work.started",
+            "category": "pipeline",
+            "outcome": "success",
+            "severity": "info",
+            "observed_at": now,
+            "started_at": now,
+            "correlation": correlation,
+            "attributes": {"kind": kind, "name": str(label)},
+        }
+        drain.emit_raw([json.dumps(record, separators=(",", ":")).encode()])
+    except Exception:  # noqa: BLE001  # reason: a progress note must never fail the work
+        return
 
 
 def flush(timeout: float = 2.0) -> None:
@@ -1018,7 +1085,7 @@ def dagster_step(context: Any, **kwargs: Any) -> Any:
     if step is None:
         return _null_scope()
     try:
-        return step(_guarded(context), **kwargs)
+        return _Announced(step(_guarded(context), **kwargs), "step")
     except Exception:  # noqa: BLE001
         return _null_scope()
 

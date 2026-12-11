@@ -1,19 +1,28 @@
-"""Logs command: what a run did, or the raw output of the services.
+"""Logs command: what is happening, what a run did, or the services' raw output.
+
+``phlo logs`` with nothing else says what is running now and what is unusual:
+failed runs, numbers outside their normal range, services that went down or
+wrote something they never wrote before, and regular things that have gone
+missing. ``--follow`` keeps it going.
 
 ``phlo logs --run <id>`` reads the project's run journal and prints the run
 as a tree: each step, every attempt, the stages inside it, and the log lines,
 queries and commits that happened under each stage. ``--runs`` lists recent
 runs. Neither needs a container backend.
 
-Without those flags (or with ``--all``) the command is a thin pass-through to
-the container backend's compose logs: service selection, tailing, time
-windows, and formatting options map directly to compose flags.
+``phlo logs --all``, naming a service, a raw-output option (``--tail``,
+``--until``, ``--timestamps``, ``--backend``) or ``phlo services logs`` is a
+thin pass-through to the container backend's compose logs: service selection,
+tailing, time windows, and formatting options map directly to compose flags.
 """
 
 import json
+import re
 import sys
+from datetime import timedelta
 
 import click
+from click.core import ParameterSource
 
 from phlo.cli.commands.services.common import parse_service_args, run_compose
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
@@ -45,7 +54,11 @@ logger = get_logger(__name__)
     show_default=True,
     help="Number of recent lines to show before streaming.",
 )
-@click.option("--since", help="Show logs since a timestamp or duration supported by Compose.")
+@click.option(
+    "--since",
+    help="How far back to look: a duration such as 10m or 2h. Raw output also takes"
+    " any timestamp Compose supports.",
+)
 @click.option("--until", help="Show logs before a timestamp or duration supported by Compose.")
 @click.option("--timestamps", is_flag=True, help="Show log timestamps.")
 @click.option("--no-color", is_flag=True, help="Disable colored log output where supported.")
@@ -81,7 +94,9 @@ logger = get_logger(__name__)
     is_flag=True,
     help="With --run: what differs from the last good run of the same steps.",
 )
-@click.option("--json", "output_json", is_flag=True, help="With --run or --runs: emit JSON.")
+@click.option(
+    "--json", "output_json", is_flag=True, help="Emit JSON instead of text (not raw output)."
+)
 @click.option(
     "--all",
     "raw_output",
@@ -110,6 +125,9 @@ def logs_cmd(
     """View logs from Phlo infrastructure services.
 
     Examples:
+        phlo logs
+        phlo logs --follow
+        phlo logs --since 6h
         phlo services logs
         phlo services logs dagster trino
         phlo logs --service dagster --service trino --follow --lines 200
@@ -133,10 +151,15 @@ def logs_cmd(
             color=not no_color,
         )
         return
-    if attempt is not None or verbose or output_json or show_diff:
+    if attempt is not None or verbose or show_diff:
         raise click.UsageError(
-            "--attempt, --verbose and --json go with --run or --runs; --diff goes with --run."
+            "--attempt and --verbose go with --run or --runs; --diff goes with --run."
         )
+    if not (raw_output or services or service_options or _raw_asked()):
+        _show_now(since, follow=follow, output_json=output_json, color=not no_color)
+        return
+    if output_json:
+        raise click.UsageError("--json does not go with raw output.")
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
@@ -197,6 +220,74 @@ def logs_cmd(
             project_name=project_name,
             service_names=selected_services,
         )
+
+
+_RAW_OPTIONS = ("tail", "until", "timestamps", "backend_name")
+_DURATION = re.compile(r"^(\d+)\s*(s|m|h|d)$")
+_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def _raw_asked() -> bool:
+    """Whether the command line asks for the containers' own output."""
+    ctx = click.get_current_context()
+    if ctx.parent is not None and ctx.parent.command.name == "services":
+        return True
+    return any(
+        ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE for name in _RAW_OPTIONS
+    )
+
+
+def _window(since: str | None) -> timedelta:
+    from phlo.runs.now import DEFAULT_WINDOW
+
+    if since is None:
+        return DEFAULT_WINDOW
+    match = _DURATION.match(since.strip().lower())
+    if match is None or int(match[1]) == 0:
+        raise click.UsageError(
+            "--since takes a duration here, such as 10m, 2h or 1d."
+            " For raw output since a timestamp, add --all."
+        )
+    return timedelta(seconds=int(match[1]) * _UNIT_SECONDS[match[2]])
+
+
+def _show_now(since: str | None, *, follow: bool, output_json: bool, color: bool) -> None:
+    """Print what is running and what is unusual; with ``follow``, keep going."""
+    from phlo.cli.output import user_error
+    from phlo.runs import journal
+    from phlo.runs.live import follow_everything
+    from phlo.runs.now import build_view
+    from phlo.runs.render import plain, render_view
+
+    root = journal.journal_root()
+    if root is None:
+        raise user_error(
+            "this directory is not a phlo project",
+            details=["Run the command from the project folder (the one holding .phlo)."],
+        )
+    window = _window(since)
+    if follow and output_json:
+        raise click.UsageError("--follow prints as things happen; it does not go with --json.")
+    view = build_view(root, window=window)
+    if output_json:
+        click.echo(json.dumps(view.to_dict(), default=str))
+        return
+    style = click.style if color and sys.stdout.isatty() else plain
+    for line in render_view(view, style=style):
+        click.echo(line)
+    if not follow:
+        click.echo(
+            "\nphlo logs --follow  keep watching    phlo logs --runs  recent runs"
+            "    phlo logs --all  raw output"
+        )
+        return
+    click.echo(f"\n{style('FOLLOWING', bold=True)}  ctrl-c to stop")
+    try:
+        follow_everything(
+            root, window=window, shown={item.key for item in view.unusual}, style=style
+        )
+    except KeyboardInterrupt:
+        return
 
 
 def _show_runs(

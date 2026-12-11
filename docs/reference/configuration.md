@@ -110,7 +110,7 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 | `network` | `NetworkConfig` | `NetworkConfig()` | Generated network settings. |
 | `logging` | `LogRotationConfig \| bool` | `true` | Rotate every service's container logs (`max_size: 10m`, `max_files: 3` by default). `false` leaves the container engine's own logging untouched. |
 | `memory_limits` | `bool` | `true` | Apply the memory limit each service package declares. `false` removes them; `services.<name>.memory` still applies. |
-| `record_service_events` | `bool` | `true` | While services are up, record container exits, kills, memory kills and restarts to the run journal so `phlo logs --run` and `phlo why` can show them. `false` turns the background recorder off. |
+| `record_service_events` | `bool` | `true` | While services are up, record container exits, kills, memory kills and restarts to the run journal, and learn what each service normally writes, so `phlo logs`, `phlo logs --run` and `phlo why` can show what is unusual. `false` turns the background recorder off. |
 
 ### LogRotationConfig
 
