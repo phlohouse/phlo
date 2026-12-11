@@ -455,6 +455,38 @@ class _Announced:
         return self._scope.__exit__(*raised)
 
 
+def current_correlation() -> dict[str, Any]:
+    """The run, step and span the calling code is in; empty outside a run."""
+    effective = _import_optional("observe_core.context", "effective_correlation")
+    if effective is None or _journal_drain is None:
+        return {}
+    try:
+        correlation = dict(effective())
+    except Exception:  # noqa: BLE001  # reason: reading the context is best-effort
+        return {}
+    return correlation if correlation.get("run_id") else {}
+
+
+def keeps_debug_on_failure() -> bool:
+    """Whether a failed step's debug detail is written to the run journal."""
+    return _journal_drain is not None and TelemetryProcessSettings().run_keep_debug
+
+
+def write_to_journal(records: list[dict[str, Any]]) -> None:
+    """Append ready-made events to the run journal only (never raises)."""
+    drain = _journal_drain
+    if drain is None or not records:
+        return
+    try:
+        import json
+
+        drain.emit_raw(
+            [json.dumps(record, separators=(",", ":"), default=str).encode() for record in records]
+        )
+    except Exception:  # noqa: BLE001  # reason: the journal must never fail the work
+        return
+
+
 def _note_started(kind: str, name: str | None) -> None:
     """Append a ``work.started`` line to the run journal (never raises)."""
     drain = _journal_drain

@@ -64,6 +64,8 @@ def build_materialization_command(
     # The run journal is what `phlo logs --run` and the live view read; the
     # project can turn it off with PHLO_RUN_JOURNAL=false.
     exec_env["PHLO_RUN_JOURNAL"] = project_env.get("PHLO_RUN_JOURNAL") or "true"
+    if project_env.get("PHLO_RUN_KEEP_DEBUG"):
+        exec_env["PHLO_RUN_KEEP_DEBUG"] = project_env["PHLO_RUN_KEEP_DEBUG"]
     if session:
         exec_env["PHLO_RUN_SESSION"] = session
     target = _default_run_target()

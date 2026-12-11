@@ -547,7 +547,7 @@ def _expected(event: services.ServiceEvent, on_request: list[tuple[str, str, lis
     A job that ran and exited cleanly is, and so is a service stopped by a
     phlo command.
     """
-    if event.action in {"died", "not_running"} and not event.exit_code:
+    if event.action in {"died", "not_running"} and event.exit_code == 0:
         return True
     at = normal.parse_time(event.at)
     for begin, end, names in on_request:

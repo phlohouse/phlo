@@ -8,10 +8,11 @@ fall out of a small record of what is normal.
 
 While a project's services are up, the background recorder reads each
 container's new output every half minute and folds it into one file per
-service, ``.phlo/runs/normal/<service>.json``. Lines are not kept, only their
+service, ``.phlo/runs/normal/<service>.json``. The output itself is not kept, only its
 shapes: each line is reduced to a template (numbers and ids removed) and the
-file holds, per template, how often it was seen, when first and last, and how
-far apart and how evenly spaced its sightings are. It also holds how many lines the
+file holds, per template, how often it was seen, when first and last, how
+far apart and how evenly spaced its sightings are, and one example line (the
+first seen) so a finding can be shown in the service's own words. It also holds how many lines the
 service wrote in each ten minutes of the last few days.
 
 Nothing here names a service. Every service is learned the same way.

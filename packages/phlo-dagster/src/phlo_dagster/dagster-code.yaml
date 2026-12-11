@@ -109,6 +109,7 @@ compose:
     PHLO_PROJECT_PATH: /app
     # Keep the run journal (.phlo/runs) that `phlo logs --run` reads.
     PHLO_RUN_JOURNAL: ${PHLO_RUN_JOURNAL:-true}
+    PHLO_RUN_KEEP_DEBUG: ${PHLO_RUN_KEEP_DEBUG:-true}
     PHLO_PROJECT: ${PHLO_PROJECT:-}
     PHLO_HOST_PLATFORM: ${PHLO_HOST_PLATFORM:-}
     DISABLE_PANDERA_IMPORT_WARNING: "True"

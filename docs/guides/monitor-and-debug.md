@@ -95,6 +95,27 @@ Your own output is part of the run. Inside an asset, `phlo.log("fetched page", p
 
 The run journal lives in `.phlo/runs` and is kept for 14 days (`PHLO_RUN_JOURNAL_DAYS`). It needs no extra service. Set `PHLO_RUN_JOURNAL=false` in `.phlo/.env.local` to turn it off.
 
+### Read the debug detail of a failed run
+
+You do not need to run a failed step again with debug logging switched on. While a step runs, phlo holds its debug-level log lines (phlo's own and your project's) in memory. A step that succeeds throws them away; a step that fails writes them to the run. The tree says so on its last line:
+
+```text
+6 lines of debug detail were kept because the run failed: phlo logs --run f545206d --verbose
+```
+
+```bash
+phlo logs --run last-failed --verbose
+```
+
+```text
+dlt_nightly_events  failed  1.5s
+├─ debug nessie_resource_initialized  base_url=http://nessie:19120 explicit_base_url=False
+├─ debug capability_resolved  capability_type=table_store capability_name=iceberg
+├─ extract  1,200 rows  ok  423ms
+```
+
+Each line sits under the stage it was written in, with its original time. `--level debug` shows them without the rest of `--verbose`. Successful runs stay as short as before, and nothing extra is printed to the console or written to log files. Third-party libraries keep their own log level. The newest 2,000 lines per step are held. Set `PHLO_RUN_KEEP_DEBUG=false` in `.phlo/.env.local` to turn this off.
+
 ### Ask why
 
 `phlo why` answers for an asset (its most recent run) or a run:

@@ -38,6 +38,11 @@ class TelemetryProcessSettings(BaseSettings):
         validation_alias="PHLO_RUN_JOURNAL_DAYS",
         description="Days of run journal to keep before whole days are deleted.",
     )
+    run_keep_debug: bool = Field(
+        True,
+        validation_alias="PHLO_RUN_KEEP_DEBUG",
+        description="Hold each step's debug-level log lines in memory and write them to the run journal only if the step fails; stripped lowercase 1/true/yes/on enable, other strings disable.",
+    )
     run_session: str | None = Field(
         None,
         validation_alias="PHLO_RUN_SESSION",
@@ -56,7 +61,9 @@ class TelemetryProcessSettings(BaseSettings):
             else process_override(Settings, "phlo_log_level") or ""
         )
 
-    @field_validator("enabled", "pretty", "pretty_verbose", "run_journal", mode="before")
+    @field_validator(
+        "enabled", "pretty", "pretty_verbose", "run_journal", "run_keep_debug", mode="before"
+    )
     @classmethod
     def _flag(cls, value: object) -> object:
         return (
@@ -74,6 +81,11 @@ class TelemetryProcessSettings(BaseSettings):
             "PHLO_OBSERVE_PRETTY_VERBOSE": env.get("PHLO_OBSERVE_PRETTY_VERBOSE", False),
             "PHLO_RUN_JOURNAL": env.get("PHLO_RUN_JOURNAL", False),
             "PHLO_RUN_SESSION": env.get("PHLO_RUN_SESSION"),
+            **(
+                {"PHLO_RUN_KEEP_DEBUG": env["PHLO_RUN_KEEP_DEBUG"]}
+                if env.get("PHLO_RUN_KEEP_DEBUG")
+                else {}
+            ),
             **(
                 {"PHLO_RUN_JOURNAL_DAYS": env["PHLO_RUN_JOURNAL_DAYS"]}
                 if env.get("PHLO_RUN_JOURNAL_DAYS")
