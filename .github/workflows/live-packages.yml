@@ -28,6 +28,10 @@ concurrency:
 jobs:
   select:
     name: live / select packages
+    # The release PR pins every image to versions that are not on PyPI until
+    # it merges, so this lane cannot build there; the release rehearsal
+    # proves that PR with images built from its own wheels instead.
+    if: github.head_ref != 'relx/release/monorepo/main-release-set'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -93,8 +97,8 @@ jobs:
 
   status:
     name: live / status
-    if: always()
-    needs: live
+    if: always() && needs.select.result != 'skipped'
+    needs: [select, live]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
