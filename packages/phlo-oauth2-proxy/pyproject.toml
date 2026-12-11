@@ -6,20 +6,20 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.19.0,<0.20"]
+dependencies = ["phlo>=0.20.0,<0.21"]
 description = "oauth2-proxy service plugin for Phlo"
 name = "phlo-oauth2-proxy"
 requires-python = ">=3.12"
-version = "0.18.0"
+version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
 
 [project.entry-points."phlo.plugins.services"]
-oauth2-proxy = "phlo_oauth2_proxy.plugin:Oauth2ProxyServicePlugin"
 dex = "phlo_oauth2_proxy.plugin:DexServicePlugin"
 gateway = "phlo_oauth2_proxy.plugin:GatewayServicePlugin"
+oauth2-proxy = "phlo_oauth2_proxy.plugin:Oauth2ProxyServicePlugin"
 
 [project.license]
 text = "MIT"
@@ -42,7 +42,12 @@ target-version = "py312"
 include-package-data = true
 
 [tool.setuptools.package-data]
-phlo_oauth2_proxy = ["service.yaml", "dex.yaml", "gateway.yaml", "dex-config.yaml.tpl"]
+phlo_oauth2_proxy = [
+    "service.yaml",
+    "dex.yaml",
+    "gateway.yaml",
+    "dex-config.yaml.tpl",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"
