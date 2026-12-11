@@ -31,7 +31,7 @@ packages = [
     "phlo-alerting",
     "phlo-alloy",
     "phlo-api",
-    "phlo-catalog-plugin",
+    "phlo-catalog",
     "phlo-clickhouse",
     "phlo-clickstack",
     "phlo-core-plugins",

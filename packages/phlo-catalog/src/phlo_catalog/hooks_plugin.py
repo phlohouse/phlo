@@ -8,7 +8,7 @@ event on its own and reports the ones it could not apply, which are logged.
 A field an upsert leaves out keeps its stored value, so columns are only sent
 when the active ``table_store`` observed them. Descriptions, owners, ``pii``
 columns, column docs and masks come from the project's asset declarations
-(see :mod:`phlo_catalog_plugin.asset_facts`). Lineage is sent as the complete
+(see :mod:`phlo_catalog.asset_facts`). Lineage is sent as the complete
 upstream set of each downstream asset, so an input a model stops reading
 disappears from the catalogue.
 """
@@ -36,13 +36,13 @@ from phlo.hooks.events import (
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 
-from phlo_catalog_plugin.asset_facts import (
+from phlo_catalog.asset_facts import (
     AssetFacts,
     column_masks,
     enrich_columns,
     registered_asset_facts,
 )
-from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
+from phlo_catalog.client import CatalogClient, catalog_base_url, catalog_ingest_token
 
 
 def _default_project_name() -> str:

@@ -47,7 +47,7 @@ def project() -> Iterator[LiveProject]:
         "catalog",
         template="csv-batch",
         dev=True,
-        packages=["phlo-catalog-plugin"],
+        packages=["phlo-catalog"],
         configure=_mask,
     ) as project:
         _declare(project)
