@@ -2,7 +2,7 @@
 
 Registered under the ``phlo.plugins.observatory`` entry point so Observatory
 discovers the ``Catalogue`` sidebar item and loads its UI module dynamically
-only when ``phlo-catalog`` is installed.
+only when ``phlo-catalog-plugin`` is installed.
 """
 
 from __future__ import annotations
@@ -73,4 +73,4 @@ class CatalogObservatoryExtension(ObservatoryExtensionPlugin):
 
     @property
     def asset_root(self) -> Traversable:
-        return resources.files("phlo_catalog").joinpath("observatory_assets")
+        return resources.files("phlo_catalog_plugin").joinpath("observatory_assets")

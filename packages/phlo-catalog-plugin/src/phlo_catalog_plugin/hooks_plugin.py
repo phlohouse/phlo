@@ -31,7 +31,7 @@ from phlo.hooks.events import (
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 
-from phlo_catalog.client import CatalogClient, catalog_base_url, catalog_ingest_token
+from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
 
 
 def _default_project_name() -> str:

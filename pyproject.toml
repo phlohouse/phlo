@@ -9,7 +9,7 @@ dev = [
     "phlo-alloy>=0.1.0",
     "phlo-airbyte>=0.1.0",
     "phlo-api[notebook-host,notebooks]>=0.1.0",
-    "phlo-catalog>=0.1.0",
+    "phlo-catalog-plugin>=0.1.0",
     "phlo-core-plugins>=0.1.0",
     "phlo-dagster>=0.3.2",
     "phlo-delta>=0.1.0",
@@ -584,7 +584,7 @@ workspace = true
 [tool.uv.sources.phlo-api]
 workspace = true
 
-[tool.uv.sources.phlo-catalog]
+[tool.uv.sources.phlo-catalog-plugin]
 workspace = true
 
 [tool.uv.sources.phlo-clickhouse]

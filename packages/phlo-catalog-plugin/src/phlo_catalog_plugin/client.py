@@ -8,7 +8,7 @@ import httpx
 
 from phlo.config.settings import Settings
 
-from phlo_catalog.settings import get_catalog_settings
+from phlo_catalog_plugin.settings import get_catalog_settings
 
 
 def catalog_base_url() -> str | None:

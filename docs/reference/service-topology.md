@@ -15,7 +15,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `alerts-docker` | [phlo-alerting](../../packages/phlo-alerting/src/phlo_alerting/alerts-docker.yaml) | none | none | none | none | none | false |
 | `alloy` | [phlo-alloy](../../packages/phlo-alloy/src/phlo_alloy/service.yaml) | `alloy-docker`, `loki` | none | none | 12345 → 12345/tcp (ALLOY_PORT) | observability | false |
 | `alloy-docker` | [phlo-alloy](../../packages/phlo-alloy/src/phlo_alloy/alloy-docker-daemon.yaml) | none | none | none | none | observability | false |
-| `catalog` | [phlo-catalog](../../packages/phlo-catalog/src/phlo_catalog/service.yaml) | `postgres` | none | `data_catalog` | 8085 → 8085/tcp (PHLO_CATALOG_PORT) | none | false |
+| `catalog` | [phlo-catalog-plugin](../../packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml) | `postgres` | none | `data_catalog` | 8085 → 8085/tcp (PHLO_CATALOG_PORT) | none | false |
 | `clickhouse` | [phlo-clickhouse](../../packages/phlo-clickhouse/src/phlo_clickhouse/service.yaml) | none | none | none | 8123 → 8123/tcp (CLICKHOUSE_HTTP_PORT); 19000 → 9000/tcp (CLICKHOUSE_NATIVE_PORT); 9363 → 9363/tcp (CLICKHOUSE_METRICS_PORT) | none | false |
 | `clickhouse-setup` | [phlo-clickhouse](../../packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml) | `clickhouse` | none | none | none | none | false |
 | `clickstack` | [phlo-clickstack](../../packages/phlo-clickstack/src/phlo_clickstack/service.yaml) | none | none | none | 18080 → 8080/tcp (CLICKSTACK_PORT); 18123 → 8123/tcp (CLICKSTACK_HTTP_PORT); 19002 → 9000/tcp (CLICKSTACK_NATIVE_PORT); 14317 → 4317/tcp (CLICKSTACK_OTLP_GRPC_PORT); 14318 → 4318/tcp (CLICKSTACK_OTLP_HTTP_PORT) | observability | false |
