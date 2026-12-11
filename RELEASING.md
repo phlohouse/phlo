@@ -20,7 +20,7 @@ rehearsal's `release-set-<sha>` artifact and run
 `python3 scripts/release_publish.py publish --candidate <dir> --dry-run`. It
 reads the tag, PyPI, the registry and GitHub releases, prints every command a
 release would run, and names any project that is new to PyPI and so needs a
-pending trusted publisher first.
+trusted publisher first (see below).
 
 Merging the PR from `relx/release/monorepo/main-release-set` into `main` starts
 **Release** (`release-promotion.yml`). It runs on every push to `main` and
@@ -128,8 +128,16 @@ registered with these exact values:
 
 Every workspace package is in the release set and publishes with each release;
 `validate_support_manifest.py` fails if one is missing. Publication does not
-extend the support promise: each package's scope does that. Register any new
-project before its first release, using a pending publisher.
+extend the support promise: each package's scope does that.
+
+Register any new project before its first release. PyPI keeps one pending
+publisher per owner, repository, workflow and environment, so only one new
+project at a time can use a pending publisher with the values above; a second
+is refused with "has already been registered for a different project name".
+When a release adds more than one new project, create the others first by
+uploading a `0.0.0` placeholder for each with a one-off account-scoped API
+token (`uvx twine upload`, then delete the token), add the trusted publisher
+on each project's publishing settings, and yank the placeholder.
 List the release set with:
 
 ```bash

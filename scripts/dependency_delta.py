@@ -4,6 +4,10 @@ Never install or execute either revision. Existing package versions share one
 query result across base and head, so advisory churn cannot make them a delta.
 All newly introduced vulnerable versions block, regardless of severity.
 
+Queue mode (merge queue and the daily scan) also blocks existing findings
+that have a fixed version and no active waiver; existing findings with no fix
+yet are reported under ``unfixed`` as notices.
+
 Release mode assesses only the lockfiles whose packages ship in the release,
 and blocks fixable critical or high findings there that no active waiver in
 ``security/dependency-risks.json`` covers (ADR 0063).
@@ -308,6 +312,32 @@ def assess_existing(
     return unaccepted
 
 
+def split_unfixed(
+    findings: list[dict], detail: Callable[[str], dict] | None = None
+) -> tuple[list[dict], list[dict]]:
+    """Separate advisories that have a fixed version from those that do not.
+
+    The queue and daily scans block an existing advisory only once a fix exists
+    to move to; until then it is reported as a notice (like unfixed container
+    findings) and still tracked by the triage issue.
+    """
+    detail = detail or advisory_detail
+    details: dict[str, dict] = {}
+    fixable: list[dict] = []
+    unfixed: list[dict] = []
+    for finding in findings:
+        for advisory in finding["advisories"]:
+            if advisory not in details:
+                # One advisory often affects many lockfiles; read it once.
+                details[advisory] = detail(advisory)
+            entry = {**finding, "advisories": [advisory]}
+            if advisory_fixable(details[advisory], finding["ecosystem"], finding["name"]):
+                fixable.append(entry)
+            else:
+                unfixed.append(entry)
+    return fixable, unfixed
+
+
 def release_blocking(
     findings: list[dict], detail: Callable[[str], dict] | None = None
 ) -> list[dict]:
@@ -354,7 +384,8 @@ def main() -> int:
             report["release_blocking"] = assess_existing(shipped, args.ledger)
             status = int(bool(report["release_blocking"]))
         elif args.mode == "queue":
-            report["unaccepted"] = assess_existing(report["existing"], args.ledger)
+            fixable, report["unfixed"] = split_unfixed(report["existing"])
+            report["unaccepted"] = assess_existing(fixable, args.ledger)
             status = int(bool(report["introduced"] or report["unaccepted"]))
     except (
         ValueError,

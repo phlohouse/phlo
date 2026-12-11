@@ -316,7 +316,7 @@ def test_dry_run_reads_public_state_and_changes_nothing(
         "gh release create",
     ):
         assert f"would run: {action}" in planned
-    assert "pending trusted publisher" not in planned
+    assert "needs a trusted publisher" not in planned
 
 
 def test_dry_run_plans_a_rehearsal_set_but_publishing_refuses_it(
@@ -338,7 +338,7 @@ def test_dry_run_names_projects_that_need_a_pending_publisher(
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
     monkeypatch.setattr(publish, "run", lambda command: "")
     publish.publish_pypi(publish.Release(candidate(tmp_path)), publish.DryRun(), lambda *_: {})
-    assert "needs a pending trusted publisher (see RELEASING.md) before release: phlo" in (
+    assert "needs a trusted publisher (see RELEASING.md) before release: phlo" in (
         capsys.readouterr().out
     )
 

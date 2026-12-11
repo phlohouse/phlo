@@ -37,6 +37,7 @@ _READ_ACTIONS = {
     CanonicalAction.SETTINGS_READ.value,
     CanonicalAction.OBJECT_READ.value,
     CanonicalAction.CATALOG_READ.value,
+    CanonicalAction.DATA_CATALOG_READ.value,
     CanonicalAction.PLATFORM_METADATA_READ.value,
     CanonicalAction.OBSERVABILITY_READ.value,
     CanonicalAction.MAINTENANCE_READ.value,
@@ -52,6 +53,7 @@ _OPERATOR_ACTIONS = _ANALYST_ACTIONS | {
     CanonicalAction.SETTINGS_MANAGE.value,
     CanonicalAction.OBJECT_WRITE.value,
     CanonicalAction.CATALOG_MANAGE.value,
+    CanonicalAction.DATA_CATALOG_EDIT.value,
     CanonicalAction.RUN_EXECUTE.value,
     CanonicalAction.RUN_MANAGE.value,
 }

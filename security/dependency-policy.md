@@ -13,8 +13,9 @@ the OSV registry assessment. Unsupported registry sources fail closed.
 `scripts/dependency_delta.py --base <SHA> --head <SHA> --output <file>` queries
 each distinct registry version once, sharing advisory results between revisions.
 Introduced vulnerable versions block at every severity. `--mode queue` performs
-a fresh full assessment and additionally blocks all existing findings without a
-valid waiver. `--mode release` reads only the shipped lockfiles (`uv.lock` and
+a fresh full assessment and additionally blocks existing findings that have a
+fixed version and no valid waiver. Existing findings with no fixed version yet
+are listed under `unfixed` as notices and block once a fix is published. `--mode release` reads only the shipped lockfiles (`uv.lock` and
 the Observatory frontend lock) and blocks their fixable critical, high or
 unrated findings without a valid waiver; the result is under `release_blocking`.
 Exit codes are 0 (accepted), 1 (risk blocks), 2 (assessment unavailable).
