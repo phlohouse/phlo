@@ -39,6 +39,7 @@ def test_clickstack_accepts_telemetry_from_the_first_start() -> None:
     assert telemetry["environment"] == {
         "OTEL_EXPORTER_OTLP_ENDPOINT": "http://clickstack:4317",
         "OTEL_LOGS_EXPORTER": "otlp",
+        "PHLO_LOG_EXPORT_LEVEL": "INFO",
     }
     assert telemetry["secret_env"]["OTEL_EXPORTER_OTLP_HEADERS"].startswith(
         "authorization=${CLICKSTACK_INGESTION_API_KEY:?"
