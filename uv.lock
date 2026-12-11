@@ -22,7 +22,7 @@ members = [
     "phlo-alerting",
     "phlo-alloy",
     "phlo-api",
-    "phlo-catalog",
+    "phlo-catalog-plugin",
     "phlo-clickhouse",
     "phlo-clickstack",
     "phlo-core-plugins",
@@ -4198,7 +4198,7 @@ dev = [
     { name = "phlo-alerting" },
     { name = "phlo-alloy" },
     { name = "phlo-api", extra = ["notebook-host", "notebooks"] },
-    { name = "phlo-catalog" },
+    { name = "phlo-catalog-plugin" },
     { name = "phlo-clickhouse" },
     { name = "phlo-clickstack" },
     { name = "phlo-core-plugins" },
@@ -4341,7 +4341,7 @@ dev = [
     { name = "phlo-alerting", editable = "packages/phlo-alerting" },
     { name = "phlo-alloy", editable = "packages/phlo-alloy" },
     { name = "phlo-api", extras = ["notebook-host", "notebooks"], editable = "packages/phlo-api" },
-    { name = "phlo-catalog", editable = "packages/phlo-catalog" },
+    { name = "phlo-catalog-plugin", editable = "packages/phlo-catalog-plugin" },
     { name = "phlo-clickhouse", editable = "packages/phlo-clickhouse" },
     { name = "phlo-clickstack", editable = "packages/phlo-clickstack" },
     { name = "phlo-core-plugins", editable = "packages/phlo-core-plugins" },
@@ -4600,9 +4600,9 @@ requires-dist = [
 provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "grafana", "iceberg", "lineage", "loki", "nessie", "notebooks", "notebook-host", "prometheus", "sling", "transform", "trino"]
 
 [[package]]
-name = "phlo-catalog"
+name = "phlo-catalog-plugin"
 version = "0.1.0"
-source = { editable = "packages/phlo-catalog" }
+source = { editable = "packages/phlo-catalog-plugin" }
 dependencies = [
     { name = "click" },
     { name = "httpx" },

@@ -211,7 +211,7 @@
     {
       "applicable_gates": [],
       "blockers": [],
-      "component": "package:phlo-catalog",
+      "component": "package:phlo-catalog-plugin",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "outside_v1",
