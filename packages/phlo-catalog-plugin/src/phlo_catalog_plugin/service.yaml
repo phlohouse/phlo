@@ -3,7 +3,7 @@ description: Lightweight Rust data catalogue for Phlo lakehouses (phlo-catalog)
 category: metadata
 default: false
 
-image: ghcr.io/phlohouse/phlo-catalog:sha-36694f5@sha256:a8bab3902b6c23ea9f8003f930be1eaf5b9b148d1ad0b26c427dacf744407740
+image: ghcr.io/phlohouse/phlo-catalog:sha-af65f0e@sha256:4e4f2fabdc0cb73e80f30e181346cc043bf80edaecd05c90851aa2ecd0e5b586
 
 depends_on:
   - postgres
@@ -25,10 +25,14 @@ compose:
   environment:
     PHLO_CATALOG_HOST: "0.0.0.0"
     PHLO_CATALOG_PORT: "8085"
-    PHLO_CATALOG_AUTH_MODE: ${PHLO_CATALOG_AUTH_MODE:-dev}
-    PHLO_JWKS_URL: ${PHLO_JWKS_URL:-}
-    PHLO_JWT_ISSUER: ${PHLO_JWT_ISSUER:-}
-    PHLO_JWT_AUDIENCE: ${PHLO_JWT_AUDIENCE:-}
+    # Unset follows the lakehouse's sign-in: hardened once `phlo services
+    # init --auth` (or any sign-in provider) is on, open otherwise.
+    PHLO_CATALOG_AUTH_MODE: ${PHLO_CATALOG_AUTH_MODE:-}
+    PHLO_AUTHENTICATION_PROVIDER: ${PHLO_AUTHENTICATION_PROVIDER:-}
+    PHLO_JWKS_URL: ${PHLO_JWKS_URL:-${PHLO_AUTH_JWT_JWKS_URL:-}}
+    PHLO_JWT_ISSUER: ${PHLO_JWT_ISSUER:-${PHLO_AUTH_JWT_ISSUER:-}}
+    PHLO_JWT_AUDIENCE: ${PHLO_JWT_AUDIENCE:-${PHLO_AUTH_JWT_AUDIENCE:-}}
+    PHLO_CATALOG_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
     PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS: ${PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:-90}
   ports:
     - "${PHLO_CATALOG_PORT:-8085}:8085"
@@ -47,8 +51,8 @@ env_vars:
     default: "http://localhost:8085"
     description: Base URL of phlo-catalog for host-side `phlo catalogue` commands (containers get the in-network address)
   PHLO_CATALOG_AUTH_MODE:
-    default: "dev"
-    description: Auth mode (dev or hardened)
+    default: ""
+    description: Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in)
   PHLO_CATALOG_INGEST_TOKEN:
     default: ""
     description: Service token Phlo hooks and the `phlo catalogue` CLI push metadata with (catalog.ingest)
