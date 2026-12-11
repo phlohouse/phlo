@@ -71,6 +71,9 @@ def _visible(node: Node, *, verbose: bool, min_level: int) -> bool:
         return False
     if node.kind == "log":
         level = _LOG_LEVELS.get(node.label, 20)
+        if node.attributes.get("kept"):
+            # Debug detail kept because the step failed: shown when asked for.
+            return verbose or min_level <= 10
         if node.attributes.get("origin") == "user":
             return level >= min_level
         # phlo's and libraries' own lines: warnings and worse only, unless
@@ -290,6 +293,17 @@ def service_lines(tree: RunTree, *, style: Style = plain, verbose: bool = False)
     return lines
 
 
+def _kept(node: Node) -> int:
+    own = 1 if node.kind == "log" and node.attributes.get("kept") else 0
+    return own + sum(_kept(child) for child in node.children)
+
+
+def kept_detail(tree: RunTree) -> int:
+    """How many lines of debug detail the run kept because a step failed."""
+    in_steps = sum(_kept(attempt.node) for step in tree.steps for attempt in step.attempts)
+    return in_steps + sum(_kept(node) for node in tree.loose)
+
+
 def render_tree(
     tree: RunTree,
     *,
@@ -333,6 +347,15 @@ def render_tree(
     if cause:
         lines.extend(cause)
         lines.append("")
+    kept = kept_detail(tree)
+    if kept and not verbose and min_level > 10:
+        lines.append(
+            style(
+                f"{kept:,} lines of debug detail were kept because the run failed:"
+                f" phlo logs --run {short} --verbose",
+                dim=True,
+            )
+        )
     if not tree.steps and not loose and not cause:
         lines.append("No steps were recorded for this run.")
     while lines and not lines[-1]:

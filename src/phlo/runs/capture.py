@@ -155,6 +155,28 @@ class _UserLogHandler(logging.Handler):
             )
 
 
+# Fields every structured line carries, which the run view already shows.
+_NOT_DETAIL = {"logger", "level", "timestamp", "service", "tags", "origin", "standing"}
+
+
+def _held_message(record: logging.LogRecord) -> str:
+    """A record as one line: its message, then the fields logged with it."""
+    from phlo.logging import _extract_message_and_extra
+
+    try:
+        message, fields = _extract_message_and_extra(record)
+    except Exception:  # noqa: BLE001  # reason: a bad format string is the line as written
+        return str(record.msg)
+    shown = [
+        f"{key}={value}"
+        for key, value in fields.items()
+        if key not in _NOT_DETAIL
+        and value is not None
+        and isinstance(value, str | int | float | bool)
+    ]
+    return "  ".join(part for part in (message or "", " ".join(shown)) if part)
+
+
 class _HeldDetail(logging.Handler):
     """Hold the records nothing else keeps, until the step is known to have failed."""
 
@@ -179,10 +201,9 @@ class _HeldDetail(logging.Handler):
             correlation = telemetry.current_correlation()
             if not correlation:
                 return
-            try:
-                message = record.getMessage()
-            except Exception:  # noqa: BLE001  # reason: a bad format string is the line as written
-                message = str(record.msg)
+            message = _held_message(record)
+            if not message:
+                return
             attributes: dict[str, Any] = {
                 "message": redact_sensitive_text(message)[:_HELD_MESSAGE],
                 "level": record.levelname.upper(),

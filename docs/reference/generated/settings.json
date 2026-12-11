@@ -1,5 +1,5 @@
 {
-  "field_count": 383,
+  "field_count": 384,
   "model_count": 58,
   "models": [
     {
@@ -1068,6 +1068,17 @@
             "PHLO_RUN_JOURNAL_DAYS"
           ],
           "name": "run_journal_days",
+          "required": false
+        },
+        {
+          "alias": "PHLO_RUN_KEEP_DEBUG",
+          "annotation": "<class 'bool'>",
+          "default": true,
+          "description": "Hold each step's debug-level log lines in memory and write them to the run journal only if the step fails; stripped lowercase 1/true/yes/on enable, other strings disable.",
+          "environment_names": [
+            "PHLO_RUN_KEEP_DEBUG"
+          ],
+          "name": "run_keep_debug",
           "required": false
         },
         {

@@ -52,6 +52,9 @@ def _live_line(event: dict[str, Any], style: Style) -> str | None:
         user = node.attributes.get("origin") == "user"
         if not user and level not in {"warn", "warning", "error", "critical"}:
             return None
+        if node.attributes.get("kept"):
+            # Debug detail written after a failure is read with the run, not live.
+            return None
         if node.attributes.get("standing") or not journal.event_run_id(event):
             # Setup notices and lines from outside any run are not this run's story.
             return None
