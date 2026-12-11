@@ -502,6 +502,29 @@ class TestStatusEdgeCases:
 
         assert status_module._latest_runs("http://dagster", [["dlt_events"]]) == {}
 
+    @pytest.mark.parametrize("body", [["not", "an", "object"], "text", None])
+    def test_a_body_that_is_not_an_object_leaves_assets_unknown(
+        self, monkeypatch: pytest.MonkeyPatch, body
+    ):
+        """Any JSON body other than an object reports no evidence."""
+
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return body
+
+        monkeypatch.setattr(status_module.http_requests, "post", lambda *_a, **_k: FakeResponse())
+
+        assert status_module._latest_runs("http://dagster", [["dlt_events"]]) == {}
+
+    @pytest.mark.parametrize("value", ["1e300", "nan", "inf", 10**20])
+    def test_an_impossible_timestamp_reads_as_none(self, value):
+        """A timestamp outside the datetime range reads as missing, not as an error."""
+        assert status_module._from_epoch(value) is None
+        assert status_module._from_epoch(value, milliseconds=True) is None
+
     def test_unwired_assets_are_excluded_from_stale_filter(self, monkeypatch: pytest.MonkeyPatch):
         """Unknown evidence never satisfies the --stale filter."""
 

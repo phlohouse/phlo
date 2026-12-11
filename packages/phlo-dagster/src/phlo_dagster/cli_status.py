@@ -430,7 +430,8 @@ def _latest_runs(dagster_url: str, paths: list[list[str]]) -> dict[str, AssetRun
         (payload.get("data") or {}).get("assetsLatestInfo") if isinstance(payload, dict) else None
     )
     if not isinstance(infos, list):
-        logger.warning("dagster_status_latest_runs_unanswered", errors=payload.get("errors"))
+        errors = payload.get("errors") if isinstance(payload, dict) else None
+        logger.warning("dagster_status_latest_runs_unanswered", errors=errors)
         return {}
     evidence: dict[str, AssetRunEvidence] = {}
     for info in infos:
@@ -476,9 +477,9 @@ def _from_epoch(value: Any, *, milliseconds: bool = False) -> datetime | None:
     """A Dagster timestamp (seconds, or milliseconds as a string) as a UTC datetime."""
     try:
         number = float(value)
-    except (TypeError, ValueError):
+        return datetime.fromtimestamp(number / 1000 if milliseconds else number, tz=timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
         return None
-    return datetime.fromtimestamp(number / 1000 if milliseconds else number, tz=timezone.utc)
 
 
 def _check_if_stale(last_run: dict[str, Any] | None) -> bool:
