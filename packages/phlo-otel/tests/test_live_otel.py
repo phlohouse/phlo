@@ -15,6 +15,10 @@ from phlo_testing.live import LiveProject, live_project, wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
+# `phlo materialize` runs in the Dagster containers, which report themselves
+# by their service name (dagster, dagster-code, dagster-daemon).
+RUN_LOGS = "startsWith(ServiceName, 'dagster')"
+
 
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
@@ -45,7 +49,7 @@ def test_run_traces_reach_clickstack(project: LiveProject) -> None:
 
 
 def test_run_logs_reach_clickstack_with_their_trace(project: LiveProject) -> None:
-    assert _arrived(project, "otel_logs", "ServiceName = 'phlo'")
+    assert _arrived(project, "otel_logs", RUN_LOGS)
     assert _arrived(project, "otel_logs", "TraceId != ''")
 
 
@@ -79,7 +83,7 @@ def _api(project: LiveProject, path: str, **params: object) -> requests.Response
 
 def test_the_api_reads_the_run_logs_from_clickstack(project: LiveProject) -> None:
     """ClickStack is the project's only log store, so the API needs no store named."""
-    _arrived(project, "otel_logs", "ServiceName = 'phlo'")
+    _arrived(project, "otel_logs", RUN_LOGS)
 
     connection = _api(project, "/api/v1/logs/connection")
     assert connection.status_code == 200, connection.text

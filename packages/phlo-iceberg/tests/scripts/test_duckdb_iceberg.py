@@ -72,12 +72,21 @@ def test_duckdb_iceberg_extension_and_s3_session():
     assert not conn.execute("SELECT current_setting('s3_use_ssl')").fetchone()[0]
 
 
-def test_duckdb_reads_phlo_iceberg_tables():
+def test_duckdb_reads_phlo_iceberg_tables(monkeypatch, request):
     """iceberg_scan reads raw.entries through Nessie/MinIO with working projection."""
     conn = _connect_duckdb()
     _configure_s3_session(conn)
 
     from phlo_iceberg.catalog import get_catalog
+    from phlo_iceberg.settings import get_settings
+
+    # The catalog reads MinIO with the same credentials as the DuckDB session.
+    # A shell without a generated project has none, and the catalog fails
+    # closed on a missing secret before it ever contacts Nessie.
+    if not get_settings().iceberg_s3_secret_key:
+        monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", os.getenv("MINIO_ROOT_PASSWORD", "minio123"))
+        get_settings.cache_clear()
+        request.addfinalizer(get_settings.cache_clear)
 
     try:
         catalog = get_catalog(ref="main")
