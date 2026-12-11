@@ -704,3 +704,33 @@ def test_models_and_lineage_are_named_by_the_tables_behind_them() -> None:
     edge = translate_hook_event(lin, project="acme")[0]["data"]
     assert edge["upstreams"] == [{"urn": "phlo:acme:raw.events"}]
     assert edge["downstream_urn"] == "phlo:acme:raw.stg_events"
+
+
+def test_a_model_declared_to_read_nothing_clears_its_lineage() -> None:
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
+
+    facts = facts_from_specs(
+        [
+            AssetSpec(
+                key="seeded",
+                group=None,
+                description=None,
+                tags={"asset_type": "transform"},
+                metadata={"phlo/relation": "gold.seeded"},
+            )
+        ]
+    )
+    tx = TransformEvent(
+        event_type="transform.end",
+        tool="dbt",
+        model_names=["seeded"],
+        status="ok",
+        metrics={"relations": {"seeded": "gold.seeded"}},
+    )
+    payloads = translate_hook_event(tx, project="acme", store="iceberg", facts=facts)
+    assert payloads[-1] == {
+        "event_type": "catalog.lineage.replaced",
+        "data": {"downstream_urn": "phlo:acme:gold.seeded", "source": "phlo", "upstreams": []},
+    }

@@ -405,6 +405,15 @@ def _transform_events(event: TransformEvent, ctx: _Translation) -> list[dict[str
                 },
             }
         )
+        if model_facts is not None and not model_facts.deps:
+            # A lineage event names only models that read something, so a
+            # model declared to read nothing clears its lineage here.
+            out.append(
+                {
+                    "event_type": "catalog.lineage.replaced",
+                    "data": {"downstream_urn": urn, "source": "phlo", "upstreams": []},
+                }
+            )
     return out
 
 
