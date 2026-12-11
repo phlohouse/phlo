@@ -11,6 +11,7 @@ auto-discovery, service loading, and the manifest resolver.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from phlo.config.settings import get_settings
@@ -202,6 +203,19 @@ def _plugin_api_refused(
     return True
 
 
+def load_named_plugins(
+    plugin_type: str, names: Collection[str], *, failure_level: str = "error"
+) -> list[Plugin]:
+    """Load and register only the named entry points of one plugin family.
+
+    For callers that know which plugin they need (the CLI resolving one
+    command): importing a whole family can take seconds. The family's
+    discovery cache is left alone, so a later full discovery still loads the
+    rest.
+    """
+    return _load_plugins(plugin_type, True, failure_level=failure_level, only=names)[plugin_type]
+
+
 def _load_plugins(
     plugin_type: str | None = None,
     auto_register: bool = True,
@@ -209,6 +223,7 @@ def _load_plugins(
     failure_level: str = "error",
     failure_sink: list[dict[str, str]] | None = None,
     strict: bool = False,
+    only: Collection[str] | None = None,
 ) -> dict[str, list[Plugin]]:
     """Discover installed Phlo plugins from entry points.
 
@@ -249,6 +264,8 @@ def _load_plugins(
             for entry_point in entry_points:
                 try:
                     if not is_plugin_allowed(entry_point.name):
+                        continue
+                    if only is not None and entry_point.name not in only:
                         continue
 
                     logger.info(

@@ -1,5 +1,5 @@
 {
-  "field_count": 384,
+  "field_count": 385,
   "model_count": 58,
   "models": [
     {
@@ -815,6 +815,17 @@
           "required": false
         },
         {
+          "alias": "phlo_log_export_level",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Lowest log level sent to log destinations that subscribe to Phlo's logs (OpenTelemetry, so ClickStack), when lower than PHLO_LOG_LEVEL; the console and log files keep PHLO_LOG_LEVEL. Unset sends what the console shows. A telemetry service (ClickStack) sets INFO for the services that export to it.",
+          "environment_names": [
+            "PHLO_LOG_EXPORT_LEVEL"
+          ],
+          "name": "phlo_log_export_level",
+          "required": false
+        },
+        {
           "alias": "phlo_log_file_template",
           "annotation": "<class 'str'>",
           "default": ".phlo/logs/{YMD}.log",
@@ -859,11 +870,13 @@
           "required": false
         },
         {
-          "alias": "phlo_log_service_name",
+          "alias": "AliasChoices(choices=['PHLO_SERVICE_NAME', 'OTEL_SERVICE_NAME', 'PHLO_LOG_SERVICE_NAME'])",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": "Default service name for log records",
+          "description": "Name this process reports itself by in logs, telemetry and OpenTelemetry resources; first present of PHLO_SERVICE_NAME, OTEL_SERVICE_NAME, PHLO_LOG_SERVICE_NAME. Generated service containers set PHLO_SERVICE_NAME to their service name; elsewhere (the host CLI) it is phlo.",
           "environment_names": [
+            "PHLO_SERVICE_NAME",
+            "OTEL_SERVICE_NAME",
             "PHLO_LOG_SERVICE_NAME"
           ],
           "name": "phlo_log_service_name",

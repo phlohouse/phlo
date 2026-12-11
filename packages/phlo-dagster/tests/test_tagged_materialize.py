@@ -307,3 +307,45 @@ def test_entry_point_succeeds_when_every_partition_builds(
     assert exit_info.value.code in (0, None)
     assert built.read_text().split() == ["2026-02-02", "2026-02-03"]
     assert [item["status"] for item in _outcomes(capsys.readouterr().out)] == ["success"] * 2
+
+
+@pytest.mark.parametrize(
+    ("rest", "single"),
+    [
+        (["-m", "defs", "--select", "dlt_events"], True),
+        (["-m", "defs", "--select=group/dlt_events"], True),
+        (["-m", "defs", "--select", "a,b"], False),
+        (["-m", "defs", "--select", "tag:bronze"], False),
+        (["-m", "defs", "--select", "dlt_events+"], False),
+        (["-m", "defs", "--select", "*"], False),
+        (["-m", "defs"], False),
+    ],
+)
+def test_one_named_asset_runs_in_process(
+    monkeypatch: pytest.MonkeyPatch, rest: list[str], single: bool
+) -> None:
+    """One asset is one step: no worker process that loads every definition again."""
+    for name in tagged_materialize._EXECUTOR_OVERRIDES:
+        monkeypatch.delenv(name, raising=False)
+
+    tagged_materialize._run_one_step_in_process(rest)
+
+    import os
+
+    assert (os.environ.get("PHLO_FORCE_IN_PROCESS_EXECUTOR") == "true") is single
+
+
+def test_a_chosen_executor_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PHLO_FORCE_IN_PROCESS_EXECUTOR", raising=False)
+    monkeypatch.setenv("PHLO_FORCE_MULTIPROCESS_EXECUTOR", "true")
+
+    tagged_materialize._run_one_step_in_process(["--select", "dlt_events"])
+
+    import os
+
+    assert "PHLO_FORCE_IN_PROCESS_EXECUTOR" not in os.environ
+
+
+@pytest.mark.parametrize(("code", "expected"), [(None, 0), (0, 0), (3, 3), ("boom", 1)])
+def test_exit_codes_survive_the_fast_exit(code: object, expected: int) -> None:
+    assert tagged_materialize._exit_code(code) == expected

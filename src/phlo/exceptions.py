@@ -401,16 +401,32 @@ def is_sensitive_key(key: str) -> bool:
 class NonRetryableError(Exception):
     """Raise from an asset to fail it at once, without the asset's retries.
 
-    Use it for errors the same input repeats on every attempt, such as rows a
-    source validation rejects. Phlo already treats common deterministic errors
-    (``ValueError``, ``TypeError``, ``KeyError``, validation and configuration
-    errors) this way; raise this for anything else.
+    Phlo already fails at once on any error that is not a known temporary
+    failure; raise this to stop a retry even when the error wraps one (for
+    example a timeout that will recur because the export is too large).
 
     Example:
         from phlo.exceptions import NonRetryableError
 
         if not rows:
             raise NonRetryableError("The export is empty; fix the source file")
+    """
+
+
+class RetryableError(Exception):
+    """Raise from an asset to have the asset's retries try it again.
+
+    An asset with retries is retried only for temporary failures Phlo
+    recognises: a dropped connection, a timeout, a busy or failing server
+    (HTTP 5xx, 408, 425, 429) or a database connection error. Any other error
+    fails the asset at once. Raise this (or chain the error from it) for a
+    failure you know is temporary.
+
+    Example:
+        from phlo.exceptions import RetryableError
+
+        if response.json().get("status") == "warming_up":
+            raise RetryableError("The source is still warming up")
     """
 
 
@@ -425,6 +441,30 @@ _DETERMINISTIC_ERRORS: tuple[type[BaseException], ...] = (
 _DETERMINISTIC_ERROR_NAMES = frozenset({"SchemaError", "SchemaErrors"})  # pandera
 # Client errors an HTTP retry cannot fix; 408 and 429 ask the client to retry.
 _RETRYABLE_CLIENT_STATUSES = frozenset({408, 425, 429})
+# Operating-system errors the same input repeats: a missing or unreadable file.
+_LASTING_OS_ERRORS: tuple[type[BaseException], ...] = (
+    FileNotFoundError,
+    FileExistsError,
+    IsADirectoryError,
+    NotADirectoryError,
+    PermissionError,
+)
+# Temporary failures of client libraries that do not derive from OSError,
+# matched by name so Phlo needs none of these libraries installed.
+_TRANSIENT_ERROR_NAMES = frozenset(
+    {
+        "OperationalError",  # DB-API (psycopg, sqlite, SQLAlchemy): connection lost
+        "InterfaceError",  # DB-API: connection closed under the client
+        "EndpointConnectionError",  # botocore
+        "ConnectTimeoutError",  # botocore, urllib3
+        "ReadTimeoutError",  # botocore, urllib3
+        "ConnectionClosedError",  # botocore
+        "ProtocolError",  # urllib3: connection broken mid-response
+        "IncompleteRead",  # http.client
+        "ServiceUnavailable",
+        "TrinoConnectionError",
+    }
+)
 
 
 def _error_chain(error: BaseException) -> list[BaseException]:
@@ -448,35 +488,68 @@ def _error_chain(error: BaseException) -> list[BaseException]:
 
 def _http_status(error: BaseException) -> int | None:
     response = getattr(error, "response", None)
-    status = getattr(response, "status_code", None) or getattr(error, "status_code", None)
+    if isinstance(response, dict):
+        # botocore's ClientError keeps the parsed response as a dict.
+        metadata = response.get("ResponseMetadata")
+        status = metadata.get("HTTPStatusCode") if isinstance(metadata, dict) else None
+    else:
+        status = getattr(response, "status_code", None) or getattr(error, "status_code", None)
     return status if isinstance(status, int) else None
 
 
-def non_retryable_cause(error: BaseException) -> BaseException | None:
-    """Return the error in ``error``'s chain that a retry cannot fix, or None.
+def _is_transient(error: BaseException) -> bool:
+    """Whether ``error`` is a temporary failure a later attempt may not repeat."""
+    if isinstance(error, RetryableError):
+        return True
+    status = _http_status(error)
+    if status is not None:
+        return status >= 500 or status in _RETRYABLE_CLIENT_STATUSES
+    if isinstance(error, (ConnectionError, TimeoutError)):
+        return True
+    if isinstance(error, OSError) and not isinstance(error, _LASTING_OS_ERRORS):
+        # Socket and network errors (requests' and httpx's included) are OSErrors.
+        return True
+    return type(error).__name__ in _TRANSIENT_ERROR_NAMES
 
-    A ``NonRetryableError`` always wins. Otherwise a transient error anywhere
-    in the chain (connection, timeout, an HTTP 5xx, 408 or 429) keeps the
-    error retryable; a deterministic one (``ValueError``, ``TypeError``,
-    ``KeyError``, Phlo validation or configuration errors, pandera schema
-    errors, an HTTP 4xx) does not. Anything else stays retryable.
+
+def non_retryable_cause(error: BaseException) -> BaseException | None:
+    """Return the error in ``error``'s chain that stops a retry, or None to retry.
+
+    A ``NonRetryableError`` anywhere in the chain always stops a retry. A
+    temporary failure anywhere in the chain (a ``RetryableError``, a dropped
+    connection, a timeout, an HTTP 5xx, 408, 425 or 429, a database connection
+    error) allows one. Anything else, known or unknown, stops it: retrying
+    an error nobody recognised as temporary repeats the same failure and
+    hides it behind "Exceeded max_retries".
     """
     chain = _error_chain(error)
     for item in chain:
         if isinstance(item, NonRetryableError):
             return item
+    if any(_is_transient(item) for item in chain):
+        return None
     for item in chain:
-        status = _http_status(item)
-        if status is not None and (status >= 500 or status in _RETRYABLE_CLIENT_STATUSES):
-            return None
-        if isinstance(item, (OSError, TimeoutError)) and status is None:
-            return None
-    for item in chain:
-        status = _http_status(item)
-        if status is not None and 400 <= status < 500:
+        if _is_lasting(item):
             return item
-        if isinstance(item, (PhloValidationError, PhloConfigError, *_DETERMINISTIC_ERRORS)):
-            return item
-        if type(item).__name__ in _DETERMINISTIC_ERROR_NAMES:
-            return item
-    return None
+    return error
+
+
+def _is_lasting(error: BaseException) -> bool:
+    """Whether the same input is known to fail with ``error`` on every attempt."""
+    status = _http_status(error)
+    return (
+        isinstance(error, (NonRetryableError, PhloValidationError, PhloConfigError))
+        or isinstance(error, _DETERMINISTIC_ERRORS + _LASTING_OS_ERRORS)
+        or type(error).__name__ in _DETERMINISTIC_ERROR_NAMES
+        or (status is not None and 400 <= status < 500)
+    )
+
+
+def retry_refusal(cause: BaseException) -> str:
+    """Say why ``cause`` (from :func:`non_retryable_cause`) was not retried."""
+    if _is_lasting(cause):
+        return "the same input fails the same way on every attempt"
+    return (
+        "it is not a known temporary failure such as a dropped connection or a "
+        "timeout; raise phlo.exceptions.RetryableError to have it retried"
+    )

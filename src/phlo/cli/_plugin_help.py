@@ -91,3 +91,15 @@ def get_plugin_help() -> dict[str, str]:
         for name, description in _HELP.get(entry_point.value, {}).items():
             result.setdefault(name, description)
     return result
+
+
+def plugins_providing(command: str) -> set[str]:
+    """Names of the installed, enabled entry points whose bundled help lists ``command``."""
+    settings = get_settings()
+    if not settings.plugins_enabled:
+        return set()
+    return {
+        entry_point.name
+        for entry_point in entry_points_for_group("phlo.plugins.cli")
+        if is_plugin_allowed(entry_point.name) and command in _HELP.get(entry_point.value, {})
+    }

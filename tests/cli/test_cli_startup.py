@@ -176,3 +176,32 @@ def test_scoped_command_inspection_leaves_unrelated_commands_unloaded() -> None:
     assert described[0]["capabilities"]["json"] is True
     assert "broken" in group.lazy_commands
     assert loads == []
+
+
+def test_a_known_extension_command_loads_only_its_extension() -> None:
+    """An extension command named in the bundled help skips the full extension scan."""
+    group = LazyPhloGroup("phlo")
+    loads: list[str] = []
+
+    @click.command("external")
+    def external() -> None:
+        click.echo("ran")
+
+    def load_for(name: str) -> None:
+        loads.append(f"for:{name}")
+        group.add_command(external)
+
+    group.load_plugins_for = load_for
+    group.load_plugins = lambda: loads.append("all")
+
+    result = CliRunner().invoke(group, ["external"])
+
+    assert result.exit_code == 0, result.output
+    assert loads == ["for:external"]
+
+
+def test_plugins_providing_names_the_dagster_extension_for_materialize() -> None:
+    from phlo.cli._plugin_help import plugins_providing
+
+    assert plugins_providing("materialize") == {"dagster"}
+    assert plugins_providing("no-such-command") == set()

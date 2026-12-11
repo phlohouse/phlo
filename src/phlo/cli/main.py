@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
 from typing import cast
@@ -138,14 +139,38 @@ cli.lazy_commands.update(_BUILTIN_COMMANDS)
 
 
 def _load_cli_plugin_commands() -> None:
-    from phlo.plugins.base.cli import CliCommandPlugin
     from phlo.plugins.discovery.registry import get_global_registry
 
     logger.debug("cli_plugin_discovery_started")
     discover_plugins(plugin_type="cli_command", auto_register=True, failure_level="debug")
+    _add_plugin_commands(get_global_registry().list("cli_command"))
+
+
+def _load_cli_plugin_commands_for(command: str) -> None:
+    """Load only the extensions whose bundled help names ``command``.
+
+    Importing every CLI extension costs seconds; a command an extension is
+    known to provide needs only that one. Unknown commands fall back to the
+    full scan.
+    """
+    from phlo.cli._plugin_help import plugins_providing
+    from phlo.plugins.discovery._plugin_loading import load_named_plugins
+
+    names = plugins_providing(command)
+    if names:
+        _add_plugin_commands(
+            plugin.metadata.name
+            for plugin in load_named_plugins("cli_command", names, failure_level="debug")
+        )
+
+
+def _add_plugin_commands(plugin_names: Iterable[str]) -> None:
+    from phlo.plugins.base.cli import CliCommandPlugin
+    from phlo.plugins.discovery.registry import get_global_registry
+
     registry = get_global_registry()
     added_count = 0
-    for name in registry.list("cli_command"):
+    for name in plugin_names:
         plugin = registry.get("cli_command", name)
         if plugin is None:
             logger.warning("cli_plugin_missing_in_registry", plugin_name=name)
@@ -172,6 +197,7 @@ def _plugin_help() -> dict[str, str]:
 
 
 cli.load_plugins = _load_cli_plugin_commands
+cli.load_plugins_for = _load_cli_plugin_commands_for
 cli.plugin_help = _plugin_help
 
 

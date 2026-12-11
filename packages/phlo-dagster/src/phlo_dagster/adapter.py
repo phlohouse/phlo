@@ -75,7 +75,7 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
-from phlo.exceptions import non_retryable_cause
+from phlo.exceptions import non_retryable_cause, retry_refusal
 from phlo.logging import get_logger, setup_logging
 from phlo.runs.capture import capture_user_output, user_error_location
 from phlo.wap_approval import requires_approval
@@ -833,8 +833,7 @@ def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any
         )
         raise dg.Failure(
             description=(
-                f"{type(cause).__name__}: {cause} (not retried: the same input fails "
-                "the same way on every attempt)"
+                f"{type(cause).__name__}: {cause} (not retried: {retry_refusal(cause)})"
             ),
             metadata={"error_type": type(cause).__name__, "retryable": False},
             allow_retries=False,

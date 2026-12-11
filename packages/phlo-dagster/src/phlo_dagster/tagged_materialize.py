@@ -176,9 +176,40 @@ def _each_partition(
     return materialize_each
 
 
+_EXECUTOR_OVERRIDES = ("PHLO_FORCE_IN_PROCESS_EXECUTOR", "PHLO_FORCE_MULTIPROCESS_EXECUTOR")
+# Selection syntax that can name more than one asset.
+_MANY_ASSETS = frozenset(",*+:= ")
+
+
+def _single_asset(rest: Sequence[str]) -> bool:
+    """Whether the materialize arguments select exactly one asset by name."""
+    items = list(rest)
+    for index, item in enumerate(items):
+        value = None
+        if item == "--select" and index + 1 < len(items):
+            value = items[index + 1]
+        elif item.startswith("--select="):
+            value = item.partition("=")[2]
+        if value is not None:
+            return bool(value) and not _MANY_ASSETS.intersection(value)
+    return False
+
+
+def _run_one_step_in_process(rest: Sequence[str]) -> None:
+    """Run a one-asset materialization in this process unless the user chose an executor.
+
+    One asset is one step, so the multiprocess executor gains nothing from a
+    worker process and costs one: the worker starts Python and loads every
+    definition again, seconds before the asset's own work begins.
+    """
+    if _single_asset(rest) and not any(os.environ.get(name) for name in _EXECUTOR_OVERRIDES):
+        os.environ["PHLO_FORCE_IN_PROCESS_EXECUTOR"] = "true"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Start the Dagster materialize command as a tagged run of the workspace location."""
     options, tags, rest = _split(sys.argv[1:] if argv is None else argv)
+    _run_one_step_in_process(rest)
     location = options.get("--location")
     default_partition = options.get("--default-partition")
     partitions = [key for key in (options.get("--partitions") or "").split(",") if key]
@@ -252,5 +283,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     return int(result or 0)
 
 
+def _exit_now(code: int) -> None:
+    """Exit after the exit handlers, skipping the interpreter's teardown.
+
+    Tearing down an interpreter that loaded Dagster, dlt and every definition
+    takes over a second and does nothing the run needs: the exit handlers
+    (which flush logs and telemetry) and the output streams are run and
+    flushed first.
+    """
+    import atexit
+
+    atexit._run_exitfuncs()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    os._exit(code)
+
+
+def _exit_code(code: object) -> int:
+    if code is None:
+        return 0
+    if isinstance(code, int):
+        return code
+    print(code, file=sys.stderr)
+    return 1
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        returned = main()
+    except SystemExit as exit_:
+        returned = _exit_code(exit_.code)
+    _exit_now(returned)
