@@ -113,6 +113,30 @@ def test_release_rewrites_every_bounded_workspace_requirement() -> None:
                 assert matching[0]["range"] == ">={version},<{next_minor}"
 
 
+def test_dependency_groups_never_cap_workspace_packages() -> None:
+    """The release rewrites only [project] ranges, so a capped group pin goes stale.
+
+    A `phlo-dlt>=0.18.0,<0.19` dev pin in phlo-files kept its range in the
+    0.20.0 release PR and failed the version drift check there.
+    """
+    versions = _workspace_versions()
+    manifests = [ROOT / "pyproject.toml", *sorted((ROOT / "packages").glob("*/pyproject.toml"))]
+    capped = []
+    for path in manifests:
+        groups = tomllib.loads(path.read_text(encoding="utf-8")).get("dependency-groups", {})
+        for group, specs in groups.items():
+            for spec in specs:
+                if not isinstance(spec, str):
+                    continue
+                requirement = Requirement(spec)
+                if requirement.name in versions and any(
+                    item.operator in {"<", "<=", "==", "~=", "==="}
+                    for item in requirement.specifier
+                ):
+                    capped.append(f"{path.relative_to(ROOT)} [{group}]: {spec}")
+    assert not capped, "dependency groups must not cap workspace packages:\n" + "\n".join(capped)
+
+
 def test_release_replaces_every_lakehouse_workspace_pin() -> None:
     versions = _workspace_versions()
     replacements = _replacements()

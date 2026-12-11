@@ -24,10 +24,13 @@ name = "phlo-files"
 requires-python = ">=3.12"
 version = "0.1.0"
 
+# Unbounded on purpose: these resolve to the workspace packages, and the
+# release tool only rewrites ranges in [project] dependencies, so a bound here
+# goes stale at every release (version drift check).
 [dependency-groups]
 dev = [
-    "phlo-dlt>=0.18.0,<0.19",
-    "phlo-iceberg>=0.18.0,<0.19",
+    "phlo-dlt",
+    "phlo-iceberg",
 ]
 
 [[project.authors]]
