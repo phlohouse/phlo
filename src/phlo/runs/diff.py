@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from phlo.runs import journal
+from phlo.runs import journal, services
 from phlo.runs.tree import Node, RunTree, build_run_tree
 
 HISTORY_RUNS = 10
@@ -331,7 +331,9 @@ def earlier_good_runs(root: Path, tree: RunTree, *, limit: int = HISTORY_RUNS) -
             continue
         if summary.assets and not wanted <= set(summary.assets):
             continue
-        candidate = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+        candidate = build_run_tree(
+            summary.run_id, services.recorded_run_events(root, summary.run_id)
+        )
         if not wanted <= {step.key for step in candidate.steps}:
             continue
         candidate = candidate.only(wanted)

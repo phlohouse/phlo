@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from time import monotonic as _monotonic
@@ -31,6 +32,15 @@ from phlo.config.project_secrets import (
     render_dotenv,
     secrets_form,
     service_secrets,
+)
+from phlo.infrastructure.container_activity import (
+    ContainerDetail,
+    ContainerEvent,
+    ContainerLine,
+    read_details,
+    read_events,
+    read_output,
+    watch_command,
 )
 from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
@@ -564,6 +574,26 @@ class DockerBackend:
         cmd.extend(command)
         return cmd
 
+    def project_events(
+        self, project_name: str, *, since: datetime, until: datetime
+    ) -> list[ContainerEvent]:
+        """Container starts, exits, kills and memory kills between two moments."""
+        return read_events("docker", project_name, since=since, until=until)
+
+    def project_container_details(self, project_name: str) -> list[ContainerDetail]:
+        """The present state and limits of every project container."""
+        return read_details("docker", project_name)
+
+    def container_output(
+        self, container: str, *, since: datetime, until: datetime, limit: int
+    ) -> list[ContainerLine]:
+        """The last ``limit`` lines a container wrote between two moments."""
+        return read_output("docker", container, since=since, until=until, limit=limit)
+
+    def watch_events_command(self) -> list[str]:
+        """Command that streams container events, one JSON object per line."""
+        return watch_command("docker")
+
 
 def _uses_docker_compose_provider(version: subprocess.CompletedProcess[str]) -> bool:
     """True when `podman compose` delegates to docker-compose rather than podman-compose."""
@@ -764,6 +794,26 @@ class PodmanBackend:
         cmd.append(container_name)
         cmd.extend(command)
         return cmd
+
+    def project_events(
+        self, project_name: str, *, since: datetime, until: datetime
+    ) -> list[ContainerEvent]:
+        """Container starts, exits, kills and memory kills between two moments."""
+        return read_events("podman", project_name, since=since, until=until)
+
+    def project_container_details(self, project_name: str) -> list[ContainerDetail]:
+        """The present state and limits of every project container."""
+        return read_details("podman", project_name)
+
+    def container_output(
+        self, container: str, *, since: datetime, until: datetime, limit: int
+    ) -> list[ContainerLine]:
+        """The last ``limit`` lines a container wrote between two moments."""
+        return read_output("podman", container, since=since, until=until, limit=limit)
+
+    def watch_events_command(self) -> list[str]:
+        """Command that streams container events, one JSON object per line."""
+        return watch_command("podman")
 
 
 def select_container_backend(

@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from phlo.runs.diff import Change, RunDiff, ranked
+from phlo.runs.diff import Change, RunDiff, ranked, template
 from phlo.runs.journal import RunSummary
+from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
 from phlo.runs.tree import Attempt, Node, RunTree, Step
 from phlo.runs.why import Answer
 
@@ -180,7 +181,9 @@ def render_cause(tree: RunTree, style: Style = plain) -> list[str]:
     if where:
         lines.append(f"       {' '.join(where)}")
     if cause.attempts > 1:
-        if cause.same_error_attempts == cause.attempts:
+        if cause.error_type in {"OutOfMemory", "ContainerStopped"}:
+            lines.append(f"       {cause.attempts} times in this run")
+        elif cause.same_error_attempts == cause.attempts:
             lines.append(f"       the same error on all {cause.attempts} attempts")
         else:
             lines.append(
@@ -189,6 +192,100 @@ def render_cause(tree: RunTree, style: Style = plain) -> list[str]:
             )
     if cause.not_run:
         lines.append(f"       did not run: {', '.join(cause.not_run)}")
+    if cause.last_work:
+        lines.append(f"       last heard from the run: {cause.last_work}")
+    return lines
+
+
+_CONTEXT_SHOWN = 5
+
+
+def _repeats(lines: list[ServiceLine]) -> list[tuple[ServiceLine, int]]:
+    """Lines that say the same thing, as one line and a count."""
+    grouped: dict[tuple[str | None, str], tuple[ServiceLine, int]] = {}
+    for line in lines:
+        key = (line.level, template(line.text))
+        first, count = grouped.get(key, (line, 0))
+        grouped[key] = (first, count + 1)
+    return list(grouped.values())
+
+
+def _service_events(tree: RunTree, style: Style, verbose: bool) -> dict[str, list[str]]:
+    """Per service, what its container did: going down first, then anything else."""
+    report = tree.services
+    entries: dict[str, list[str]] = {}
+    for event in report.went_down:
+        same = [
+            other
+            for other in report.events
+            if other.service == event.service and other.action == event.action
+        ]
+        text = style(describe(event), fg="red")
+        if event.action == "not_running":
+            text += f"  since {clock(event.at)}"
+        elif len(same) > 1:
+            text += f"  {len(same)} times, {clock(same[0].at)} to {clock(same[-1].at)}"
+        else:
+            where = tree.at_work(event.at)
+            text += f"  {style(clock(event.at), dim=True)}" + (f"  during {where}" if where else "")
+            if event.action != "out_of_memory" and not report.came_back(event):
+                text += "  and did not come back"
+        if event.ran_the_run:
+            text += "  (this run was running in it)"
+        entries.setdefault(event.service, []).append(text)
+    for event in report.events:
+        if event.action in DOWN_ACTIONS or (event.action == "started" and not verbose):
+            continue
+        text = f"{style(describe(event), fg='yellow')}  {style(clock(event.at), dim=True)}"
+        entries.setdefault(event.service, []).append(text)
+    return entries
+
+
+def _service_output(written: list[ServiceLine], style: Style, verbose: bool) -> list[str]:
+    """A service's last words before it went down, then its warnings and errors."""
+    entries = []
+    context = [line for line in written if line.context]
+    if context:
+        entries.append(style("its last lines before that:", dim=True))
+        shown = context if verbose else context[-_CONTEXT_SHOWN:]
+        entries.extend(style(f"  {line.text}", dim=True) for line in shown)
+    for line, count in _repeats([line for line in written if not line.context]):
+        colour = "red" if line.level == "error" else "yellow"
+        times = f"  x{count}" if count > 1 else ""
+        entries.append(style(f"{line.level:<5} {line.text}", fg=colour) + times)
+    return entries
+
+
+def service_lines(tree: RunTree, *, style: Style = plain, verbose: bool = False) -> list[str]:
+    """What the project's services did while the run was going."""
+    report = tree.services
+    if not report.swept:
+        if not tree.failed:
+            return []
+        return [style("services  what they did during this run is not known", dim=True)]
+    by_service = _service_events(tree, style, verbose)
+    for service in report.services:
+        written = [line for line in report.lines if line.service == service]
+        said = _service_output(written, style, verbose)
+        if said:
+            by_service.setdefault(service, []).extend(said)
+    quiet = [service for service in report.services if service not in by_service]
+    if not by_service:
+        if report.recorded:
+            return [style(f"services  nothing to report from {len(quiet)} services", dim=True)]
+        if not tree.failed:
+            return []
+        text = "services  nothing found, but they were not being watched for the whole run"
+        return [style(text, dim=True)]
+    lines = [style("services during this run", bold=True)]
+    names = list(by_service)
+    for index, service in enumerate(names):
+        last = index == len(names) - 1 and not quiet
+        entries = by_service[service]
+        lines.append(f"{'└─ ' if last else '├─ '}{style(service, bold=True)}  {entries[0]}")
+        lines.extend(f"{'   ' if last else '│  '}{entry}" for entry in entries[1:])
+    if quiet:
+        lines.append("└─ " + style(f"{len(quiet)} others had nothing to report", dim=True))
     return lines
 
 
@@ -227,11 +324,15 @@ def render_tree(
         for index, node in enumerate(loose):
             lines.append(f"{'└─ ' if index == len(loose) - 1 else '├─ '}{_line(node, style)}")
         lines.append("")
+    about_services = service_lines(tree, style=style, verbose=verbose)
+    if about_services:
+        lines.extend(about_services)
+        lines.append("")
     cause = render_cause(tree, style)
     if cause:
         lines.extend(cause)
         lines.append("")
-    if not tree.steps and not loose:
+    if not tree.steps and not loose and not cause:
         lines.append("No steps were recorded for this run.")
     while lines and not lines[-1]:
         lines.pop()

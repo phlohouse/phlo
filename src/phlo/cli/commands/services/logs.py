@@ -243,7 +243,9 @@ def _show_runs(
             details=["Runs are kept in .phlo/runs for 14 days."],
             run="phlo logs --runs",
         )
-    tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    from phlo.runs import services as run_services
+
+    tree = build_run_tree(summary.run_id, run_services.run_events(root, summary.run_id))
     if show_diff:
         _show_diff(root, tree, output_json=output_json, style=style)
         return

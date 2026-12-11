@@ -1368,6 +1368,11 @@ def _wait_and_report_start(
         project_root=Path.cwd(),
     )
 
+    from phlo.runs import recorder
+
+    # From here on, what the containers do is kept for `phlo logs --run`.
+    recorder.ensure_running()
+
     click.echo("")
     click.echo("Phlo infrastructure started.")
     if started_services:

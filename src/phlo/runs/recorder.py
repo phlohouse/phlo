@@ -1,0 +1,347 @@
+"""Background recorder of what the project's containers do.
+
+A container runtime keeps only its most recent events, and a busy stack pushes
+a memory kill out of that list within a few minutes. So while a project's
+services are up, one small process on the host follows the runtime's event
+stream and appends each exit, kill, memory kill, restart and health change to
+the run journal as a ``service.event`` line.
+
+There is one recorder per project. Any phlo command that works with the
+running stack makes sure it is there; it stops by itself once the project has
+no containers left. It keeps a state file, ``.phlo/runs/recorder.json``, with
+the periods it was watching, so a run can say whether its whole time window
+was recorded.
+
+Run as ``python -m phlo.runs.recorder <project root>``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from phlo.infrastructure.container_activity import (
+    ContainerActivity,
+    ContainerDetail,
+    ContainerEvent,
+    parse_event,
+)
+from phlo.runs import journal
+
+HEARTBEAT_SECONDS = 10.0
+# A recorder that has not written for this long is gone.
+STALE_SECONDS = 45.0
+_EMPTY_CHECKS_BEFORE_EXIT = 3
+_CHECK_SECONDS = 60.0
+_PERIODS_KEPT_DAYS = journal.DEFAULT_RETENTION_DAYS
+SESSION = "services"
+
+
+def state_path(root: Path) -> Path:
+    """The recorder's state file for a journal directory."""
+    return root.parent / "recorder.json"
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _parse(moment: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(moment.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def read_state(root: Path) -> dict[str, Any]:
+    """The recorder's state, or an empty one when there is none to read."""
+    try:
+        state = json.loads(state_path(root).read_text())
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _write_state(root: Path, state: Mapping[str, Any]) -> None:
+    path = state_path(root)
+    temporary = path.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(state))
+    temporary.replace(path)
+
+
+def is_running(root: Path, *, now: datetime | None = None) -> bool:
+    """Whether a recorder has written its heartbeat recently."""
+    alive = _parse(str(read_state(root).get("alive_at") or ""))
+    return alive is not None and ((now or _now()) - alive).total_seconds() < STALE_SECONDS
+
+
+def periods(root: Path) -> list[tuple[datetime, datetime]]:
+    """The periods a recorder was watching, oldest first."""
+    found = []
+    for entry in read_state(root).get("periods") or []:
+        if not isinstance(entry, list | tuple) or len(entry) != 2:
+            continue
+        start, end = _parse(str(entry[0])), _parse(str(entry[1]))
+        if start is not None and end is not None:
+            found.append((start, end))
+    return sorted(found)
+
+
+def covered(root: Path, start: datetime, end: datetime) -> bool:
+    """Whether one watching period spans the whole of ``start`` to ``end``."""
+    slack = timedelta(seconds=HEARTBEAT_SECONDS + 2)
+    return any(begin <= start and finish + slack >= end for begin, finish in periods(root))
+
+
+def event_record(event: ContainerEvent, detail: ContainerDetail | None) -> bytes:
+    """The journal line for one container event."""
+    attributes = {
+        "service": event.service,
+        "action": event.action,
+        "at": event.at,
+        "exit_code": event.exit_code,
+        "signal": event.signal,
+        "container_id": event.container_id,
+        "hostname": detail.hostname if detail else event.container_id[:12],
+        "memory_limit": detail.memory_limit if detail else None,
+    }
+    down = event.action in {"out_of_memory", "killed", "died"}
+    return json.dumps(
+        {
+            "schema_version": "2.0",
+            "event_id": uuid.uuid4().hex,
+            "event": "service.event",
+            "category": "infrastructure",
+            "outcome": "failure" if down else "success",
+            "severity": "error" if down else "info",
+            "observed_at": event.at,
+            "correlation": {},
+            "attributes": attributes,
+        },
+        separators=(",", ":"),
+    ).encode()
+
+
+class Recorder:
+    """Follow a project's container events until its containers are gone."""
+
+    def __init__(self, root: Path, backend: ContainerActivity, project_name: str) -> None:
+        self.root = root
+        self.backend = backend
+        self.project_name = project_name
+        self.token = uuid.uuid4().hex
+        self._stop = threading.Event()
+        self._started = _now()
+        self._process: subprocess.Popen[str] | None = None
+        self._details: dict[str, ContainerDetail] = {}
+        self._drain = journal.RunJournalDrain(root, session=SESSION)
+
+    def _beat(self) -> bool:
+        """Write the heartbeat; False when another recorder has taken over."""
+        state = read_state(self.root)
+        mine = state.get("token") == self.token
+        if not mine and is_running(self.root):
+            return False
+        now = _now()
+        cutoff = now - timedelta(days=_PERIODS_KEPT_DAYS)
+        kept = [
+            list(entry)
+            for entry in state.get("periods") or []
+            if isinstance(entry, list)
+            and len(entry) == 2
+            and (_parse(str(entry[1])) or cutoff) >= cutoff
+        ]
+        if mine and kept:
+            kept[-1] = [_stamp(self._started), _stamp(now)]
+        else:
+            kept.append([_stamp(self._started), _stamp(now)])
+        with contextlib.suppress(OSError):
+            _write_state(
+                self.root,
+                {
+                    "token": self.token,
+                    "pid": os.getpid(),
+                    "project": self.project_name,
+                    "alive_at": _stamp(now),
+                    "periods": kept,
+                },
+            )
+        return True
+
+    def _refresh(self) -> int:
+        details = self.backend.project_container_details(self.project_name)
+        self._details = {detail.container_id: detail for detail in details}
+        return len(details)
+
+    def _note_running(self) -> None:
+        """Record the containers already up, whose starts happened before the watch began."""
+        records = []
+        for detail in self._details.values():
+            started = _parse(detail.started_at[:23].rstrip("Z") + "+00:00")
+            if detail.status != "running" or started is None:
+                continue
+            event = ContainerEvent(
+                service=detail.service,
+                container=detail.name,
+                container_id=detail.container_id,
+                action="started",
+                at=_stamp(started),
+            )
+            records.append(event_record(event, detail))
+        self._drain.emit_raw(records)
+
+    def _keep_alive(self) -> None:
+        """Heartbeat, and stop once the project has had no containers for a while."""
+        empty = 0
+        last_check = 0.0
+        while not self._stop.is_set():
+            if not self._beat():
+                break
+            if time.monotonic() - last_check >= _CHECK_SECONDS:
+                last_check = time.monotonic()
+                empty = 0 if self._refresh() else empty + 1
+                if empty >= _EMPTY_CHECKS_BEFORE_EXIT:
+                    break
+            self._stop.wait(HEARTBEAT_SECONDS)
+        self.stop()
+
+    def stop(self) -> None:
+        """End the recorder and the event stream it follows."""
+        self._stop.set()
+        process = self._process
+        if process is not None and process.poll() is None:
+            with contextlib.suppress(OSError):
+                process.terminate()
+
+    def _record(self, line: str) -> None:
+        try:
+            raw = json.loads(line)
+        except ValueError:
+            return
+        event = parse_event(raw) if isinstance(raw, dict) else None
+        if event is None or event.project != self.project_name:
+            return
+        detail = self._details.get(event.container_id)
+        if detail is None:
+            self._refresh()
+            detail = self._details.get(event.container_id)
+        self._drain.emit_raw([event_record(event, detail)])
+
+    def run(self) -> None:
+        """Record until stopped, restarting the stream if the runtime drops it."""
+        if not self._beat() or not self._refresh():
+            return
+        self._note_running()
+        threading.Thread(target=self._keep_alive, daemon=True).start()
+        failures = 0
+        while not self._stop.is_set() and failures < 5:
+            began = time.monotonic()
+            try:
+                self._process = subprocess.Popen(
+                    self.backend.watch_events_command(),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    errors="replace",
+                )
+            except OSError:
+                break
+            assert self._process.stdout is not None
+            for line in self._process.stdout:
+                self._record(line)
+            self._process.wait()
+            # A stream that ended at once means the runtime is not answering.
+            failures = failures + 1 if time.monotonic() - began < 30 else 0
+            self._stop.wait(5.0)
+        self.stop()
+        self._beat()
+        self._drain.close()
+
+
+def enabled(project_config: Mapping[str, Any] | None) -> bool:
+    """Whether phlo.yaml leaves the recorder on (it is on unless turned off)."""
+    infrastructure = (project_config or {}).get("infrastructure")
+    if not isinstance(infrastructure, Mapping):
+        return True
+    return infrastructure.get("record_service_events") is not False
+
+
+def ensure_running(
+    project_root: Path | None = None,
+    *,
+    backend: object | None = None,
+    project_name: str | None = None,
+) -> bool:
+    """Start the project's recorder unless one is already watching.
+
+    Returns whether a recorder is, or was just, started. Never raises: a
+    command must not fail because its services could not be watched.
+    """
+    try:
+        from phlo.infrastructure.utils import get_project_config, get_project_name
+
+        root = journal.journal_root(project_root)
+        if root is None or not enabled(get_project_config()):
+            return False
+        if is_running(root):
+            return True
+        if backend is None:
+            from phlo.infrastructure.container_backend import select_project_container_backend
+
+            backend = select_project_container_backend()
+        if not isinstance(backend, ContainerActivity):
+            return False
+        if not backend.project_container_details(project_name or get_project_name()):
+            return False
+        root.mkdir(parents=True, exist_ok=True)
+        with (root.parent / "recorder.log").open("ab") as log:
+            options: dict[str, Any] = (
+                {"creationflags": 0x00000008 | 0x00000200}  # detached, own process group
+                if os.name == "nt"
+                else {"start_new_session": True}
+            )
+            subprocess.Popen(
+                [sys.executable, "-m", "phlo.runs.recorder", str(root.parent.parent.parent)],
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                cwd=str(root.parent.parent.parent),
+                **options,
+            )
+        return True
+    except Exception:  # noqa: BLE001  # reason: watching services must never fail the command
+        return False
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point of the recorder process."""
+    arguments = sys.argv[1:] if argv is None else argv
+    project_root = Path(arguments[0]) if arguments else Path.cwd()
+    os.chdir(project_root)
+    from phlo.infrastructure.container_backend import select_project_container_backend
+    from phlo.infrastructure.utils import get_project_name
+
+    root = journal.journal_root(project_root)
+    backend = select_project_container_backend()
+    if root is None or not isinstance(backend, ContainerActivity):
+        return 1
+    Recorder(root, backend, get_project_name()).run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

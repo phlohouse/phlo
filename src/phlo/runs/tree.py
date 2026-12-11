@@ -17,6 +17,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from phlo.runs.services import (
+    SERVICE_EVENTS,
+    ServiceEvent,
+    ServiceReport,
+    describe,
+    report_from_events,
+)
+
 STEP_EVENT = "pipeline.step"
 STAGE_EVENT = "pipeline.stage"
 RUN_EVENT = "pipeline.run"
@@ -110,13 +118,30 @@ class RunTree:
     job: str | None = None
     finished: bool = False
     run_failed: bool | None = None
+    services: ServiceReport = field(default_factory=ServiceReport)
+    assets: list[str] = field(default_factory=list)
+
+    @property
+    def lost_to(self) -> ServiceEvent | None:
+        """The event that took away the container this run was running in.
+
+        Only read as the end of the run when the run gave no verdict of its
+        own, and either memory ran out or no step had reported: a container
+        stopped by hand after the last step is not a failed run.
+        """
+        if self.run_failed is False:
+            return None
+        for event in self.services.went_down:
+            if event.ran_the_run and (event.action == "out_of_memory" or not self.steps):
+                return event
+        return None
 
     @property
     def failed(self) -> bool:
         """Whether the run failed (its own verdict, else its steps')."""
         if self.run_failed is not None:
             return self.run_failed
-        return any(step.failed for step in self.steps)
+        return any(step.failed for step in self.steps) or self.lost_to is not None
 
     @property
     def status(self) -> str:
@@ -138,14 +163,54 @@ class RunTree:
             job=self.job,
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
+            services=self.services,
+            assets=[asset for asset in self.assets if asset in keys],
         )
+
+    def at_work(self, moment: str) -> str | None:
+        """The deepest piece of work under way at a moment, as a path."""
+        for step in self.steps:
+            for attempt in reversed(step.attempts):
+                path = _under_way(attempt.node, moment)
+                if path is not None:
+                    return " > ".join([step.key, *path])
+        return None
+
+    def last_work(self, moment: str) -> str | None:
+        """The last thing the run recorded before a moment: work done or a line logged."""
+        best: tuple[str, str] | None = None
+        for step in self.steps:
+            for attempt in step.attempts:
+                for at, text in _recorded(attempt.node, [step.key]):
+                    if at <= moment and (best is None or at >= best[0]):
+                        best = (at, text)
+        for node in self.loose:
+            if not node.detail and node.at <= moment and (best is None or node.at >= best[0]):
+                best = (node.at, _said(node, []))
+        return best[1] if best else None
 
     def cause(self) -> Cause | None:
         """The error that failed the run, with where it was raised."""
         for step in self.steps:
             if step.failed:
                 return _cause(step)
-        return None
+        lost = self.lost_to
+        if lost is None:
+            return None
+        times = sum(
+            1
+            for event in self.services.events
+            if event.service == lost.service and event.action == lost.action
+        )
+        return Cause(
+            step=self.at_work(lost.at) or (self.assets[0] if len(self.assets) == 1 else "run"),
+            stage=None,
+            error_type={"out_of_memory": "OutOfMemory"}.get(lost.action, "ContainerStopped"),
+            message=f"the {lost.service} container, which was running this run, {describe(lost)}",
+            last_work=self.last_work(lost.at),
+            attempts=times,
+            same_error_attempts=times,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
@@ -159,6 +224,7 @@ class RunTree:
             "partition": self.partition,
             "job": self.job,
             "cause": cause.to_dict() if cause else None,
+            "services": self.services.to_dict(),
             "steps": [
                 {
                     "key": step.key,
@@ -188,6 +254,7 @@ class Cause:
     attempts: int = 1
     same_error_attempts: int = 1
     not_run: list[str] = field(default_factory=list)
+    last_work: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
@@ -334,6 +401,9 @@ def step_key(event: Mapping[str, Any]) -> str:
 def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     """Fold one event into the run's own facts: when, which partition, verdict."""
     correlation = _correlation(event)
+    asset = correlation.get("asset_key")
+    if asset and str(asset) not in tree.assets:
+        tree.assets.append(str(asset))
     if correlation.get("partition_key") and tree.partition is None:
         tree.partition = str(correlation["partition_key"])
     if correlation.get("job_id") and tree.job is None:
@@ -352,8 +422,13 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
 
 def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
     """Build the tree of one run from its events."""
-    ordered = sorted(events, key=lambda e: (_time(e), str(e.get("event_id") or "")))
-    tree = RunTree(run_id=run_id)
+    everything = list(events)
+    about_services = [e for e in everything if e.get("event") in SERVICE_EVENTS]
+    ordered = sorted(
+        (e for e in everything if e.get("event") not in SERVICE_EVENTS),
+        key=lambda e: (_time(e), str(e.get("event_id") or "")),
+    )
+    tree = RunTree(run_id=run_id, services=report_from_events(about_services))
     owners: dict[str, Node] = {}
     owner_events: dict[str, Mapping[str, Any]] = {}
     nodes: list[tuple[Mapping[str, Any], Node]] = []
@@ -419,6 +494,48 @@ def _attach_loose(
         step.last.node.children.append(node)
     else:
         tree.loose.append(node)
+
+
+def _end(node: Node) -> str:
+    """When a node's work ended, as a sortable time."""
+    from datetime import datetime, timedelta
+
+    if node.duration_ms is None:
+        return node.at
+    try:
+        start = datetime.fromisoformat(node.at.replace("Z", "+00:00"))
+    except ValueError:
+        return node.at
+    ended = start + timedelta(milliseconds=float(node.duration_ms))
+    return ended.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _under_way(node: Node, moment: str) -> list[str] | None:
+    """Path of labels to the deepest work under ``node`` running at ``moment``."""
+    if node.duration_ms is None or not node.at <= moment <= _end(node):
+        return None
+    for child in node.children:
+        deeper = _under_way(child, moment)
+        if deeper is not None:
+            return [child.label, *deeper] if child.kind != "step" else deeper
+    return []
+
+
+def _said(node: Node, path: list[str]) -> str:
+    if node.kind == "log":
+        return f'"{node.summary}"'
+    return " > ".join([*path, node.label])
+
+
+def _recorded(node: Node, path: list[str]) -> list[tuple[str, str]]:
+    """Everything under ``node`` with the time it was recorded."""
+    found = []
+    for child in node.children:
+        if child.detail:
+            continue
+        found.append((_end(child), _said(child, path)))
+        found.extend(_recorded(child, [*path, child.label]))
+    return found
 
 
 def _sort(node: Node) -> None:
