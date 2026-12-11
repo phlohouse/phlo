@@ -150,7 +150,7 @@ jobs:
             digest="$(jq -r .digest <<< "$target")"
             safe="$(tr -d '\n' <<< "$image" | tr '/:@' '___')"
             report="reports/${safe}.json"
-            if ! docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD:/work" -w /work aquasec/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+            if ! docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD:/work" -w /work ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
               image --format json --output "/work/$report" --scanners vuln "$image@$digest"; then
               echo "::error::Scanner failed for $image@$digest"
               failed=1
