@@ -1,4 +1,4 @@
-"""Typed settings for phlo-catalog-plugin."""
+"""Typed settings for phlo-catalog."""
 
 from __future__ import annotations
 
@@ -17,5 +17,5 @@ class CatalogSettings(BaseConfig):
 
 
 def get_catalog_settings() -> CatalogSettings:
-    """Return current phlo-catalog-plugin settings."""
+    """Return current phlo-catalog settings."""
     return CatalogSettings()

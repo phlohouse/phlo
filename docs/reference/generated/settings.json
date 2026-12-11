@@ -2176,9 +2176,9 @@
         }
       ],
       "inherited_fields": {},
-      "module": "phlo_catalog_plugin.settings",
-      "package": "phlo-catalog-plugin",
-      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/settings.py",
+      "module": "phlo_catalog.settings",
+      "package": "phlo-catalog",
+      "source": "packages/phlo-catalog/src/phlo_catalog/settings.py",
       "status": "introspected"
     },
     {

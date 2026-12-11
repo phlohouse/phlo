@@ -2282,7 +2282,7 @@
       "command": "phlo catalogue",
       "description": "Manage and synchronize the Phlo data catalogue.",
       "kind": "group",
-      "package": "phlo-catalog-plugin",
+      "package": "phlo-catalog",
       "parameters": []
     },
     {
@@ -2294,7 +2294,7 @@
       "command": "phlo catalogue export-yaml",
       "description": "Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.",
       "kind": "command",
-      "package": "phlo-catalog-plugin",
+      "package": "phlo-catalog",
       "parameters": [
         {
           "default": null,
@@ -2356,7 +2356,7 @@
       "command": "phlo catalogue status",
       "description": "Check phlo-catalog health.",
       "kind": "command",
-      "package": "phlo-catalog-plugin",
+      "package": "phlo-catalog",
       "parameters": [
         {
           "default": null,
@@ -2401,7 +2401,7 @@
       "command": "phlo catalogue sync",
       "description": "Push every table the active table store lists to phlo-catalog (idempotent).",
       "kind": "command",
-      "package": "phlo-catalog-plugin",
+      "package": "phlo-catalog",
       "parameters": [
         {
           "default": null,
