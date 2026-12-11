@@ -325,8 +325,10 @@ def test_one_named_asset_runs_in_process(
     monkeypatch: pytest.MonkeyPatch, rest: list[str], single: bool
 ) -> None:
     """One asset is one step: no worker process that loads every definition again."""
-    for name in tagged_materialize._EXECUTOR_OVERRIDES:
-        monkeypatch.delenv(name, raising=False)
+    for name in ("PHLO_FORCE_IN_PROCESS_EXECUTOR", "PHLO_FORCE_MULTIPROCESS_EXECUTOR"):
+        # Set first so the variable the function writes is restored afterwards.
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
 
     tagged_materialize._run_one_step_in_process(rest)
 
@@ -336,7 +338,8 @@ def test_one_named_asset_runs_in_process(
 
 
 def test_a_chosen_executor_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("PHLO_FORCE_IN_PROCESS_EXECUTOR", raising=False)
+    monkeypatch.setenv("PHLO_FORCE_IN_PROCESS_EXECUTOR", "")
+    monkeypatch.delenv("PHLO_FORCE_IN_PROCESS_EXECUTOR")
     monkeypatch.setenv("PHLO_FORCE_MULTIPROCESS_EXECUTOR", "true")
 
     tagged_materialize._run_one_step_in_process(["--select", "dlt_events"])

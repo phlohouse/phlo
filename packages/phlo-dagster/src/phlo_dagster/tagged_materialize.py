@@ -176,7 +176,6 @@ def _each_partition(
     return materialize_each
 
 
-_EXECUTOR_OVERRIDES = ("PHLO_FORCE_IN_PROCESS_EXECUTOR", "PHLO_FORCE_MULTIPROCESS_EXECUTOR")
 # Selection syntax that can name more than one asset.
 _MANY_ASSETS = frozenset(",*+:= ")
 
@@ -202,7 +201,12 @@ def _run_one_step_in_process(rest: Sequence[str]) -> None:
     worker process and costs one: the worker starts Python and loads every
     definition again, seconds before the asset's own work begins.
     """
-    if _single_asset(rest) and not any(os.environ.get(name) for name in _EXECUTOR_OVERRIDES):
+    if not _single_asset(rest):
+        return
+    from phlo_dagster.settings import DagsterSettings
+
+    chosen = DagsterSettings()
+    if not (chosen.phlo_force_in_process_executor or chosen.phlo_force_multiprocess_executor):
         os.environ["PHLO_FORCE_IN_PROCESS_EXECUTOR"] = "true"
 
 

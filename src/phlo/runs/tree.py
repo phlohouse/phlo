@@ -611,7 +611,11 @@ def _error_text(node: Node) -> tuple[str | None, str]:
     code = error.get("code")
     if not error_type and isinstance(code, str) and code:
         error_type = code
-    return (str(error_type) if error_type else None), str(error.get("message") or "")
+    message = str(error.get("message") or "")
+    if error_type and message.startswith(f"{error_type}: "):
+        # A message that already names its type (a step failure's description).
+        message = message[len(f"{error_type}: ") :]
+    return (str(error_type) if error_type else None), message
 
 
 def _failed_stage(node: Node) -> Node | None:

@@ -43,6 +43,7 @@ import json
 from pathlib import Path
 import phlo
 from dagster import asset
+from phlo.exceptions import RetryableError
 
 @asset
 def observed_stars():
@@ -65,7 +66,7 @@ def survey(context):
     same_run_attempts = sum(json.loads(line)["run_id"] == context.run_id for line in attempts)
     if mode == "fail" or (mode == "retry" and same_run_attempts == 1):
         if {failure!r} == "writer":
-            raise RuntimeError("summary writer failed")
+            raise RetryableError("summary writer failed")
         return
     (context.staging_dir / "summary.json").write_text(context.run_id, encoding="utf-8")
 """,
@@ -91,6 +92,16 @@ def survey(context):
         assert failed.get_asset_materialization_events()  # upstream still succeeded
         assert not failed.asset_materializations_for_node("survey")
         assert resolve_export_manifest(destination, "survey") == prior
+        if failure == "missing":
+            # A missing output is not a temporary failure: it fails at once.
+            unretried = dg.materialize(
+                assets, instance=instance, tags={"test/mode": "retry"}, raise_on_error=False
+            )
+            assert not unretried.success
+            lines = attempts_path.read_text().splitlines()
+            assert sum(json.loads(line)["run_id"] == unretried.run_id for line in lines) == 1
+            assert resolve_export_manifest(destination, "survey") == prior
+            return
         result = dg.materialize(assets, instance=instance, tags={"test/mode": "retry"})
         assert result.success
     manifest = resolve_export_manifest(destination, "survey")
