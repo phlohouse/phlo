@@ -7,15 +7,14 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
-    # The exporter that sends pipeline telemetry to the collector this package runs.
+    "phlo>=0.20.0,<0.21",
     "phlo-otel>=0.16.2",
     "requests>=2.32.5",
 ]
 description = "clickstack service plugin for Phlo"
 name = "phlo-clickstack"
 requires-python = ">=3.12"
-version = "0.16.2"
+version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -51,7 +50,10 @@ target-version = "py312"
 include-package-data = true
 
 [tool.setuptools.package-data]
-phlo_clickstack = ["service.yaml", "conf/*.xml"]
+phlo_clickstack = [
+    "service.yaml",
+    "conf/*.xml",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"

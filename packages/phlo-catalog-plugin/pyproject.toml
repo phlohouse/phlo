@@ -7,18 +7,21 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "click>=8.3.0",
     "httpx>=0.28.0",
 ]
 description = "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo"
 name = "phlo-catalog-plugin"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
+
+[project.entry-points."phlo.metadata_schema"]
+phlo-catalog = "phlo_catalog_plugin.metadata_schema:COMPONENTS"
 
 [project.entry-points."phlo.plugins.cli"]
 catalog = "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin"
@@ -31,9 +34,6 @@ catalog = "phlo_catalog_plugin.observatory_plugin:CatalogObservatoryExtension"
 
 [project.entry-points."phlo.plugins.services"]
 catalog = "phlo_catalog_plugin.plugin:PhloCatalogServicePlugin"
-
-[project.entry-points."phlo.metadata_schema"]
-phlo-catalog = "phlo_catalog_plugin.metadata_schema:COMPONENTS"
 
 [project.license]
 text = "Apache-2.0"

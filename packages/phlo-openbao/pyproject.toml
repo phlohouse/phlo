@@ -7,13 +7,13 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "httpx>=0.28.1",
 ]
 description = "OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine"
 name = "phlo-openbao"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
