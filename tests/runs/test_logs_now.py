@@ -270,6 +270,18 @@ def _ticks(known: normal.Normal, start: datetime, end: datetime, every: int = 30
     known.learn("c", lines)
 
 
+def test_lines_that_come_in_clumps_are_not_regular() -> None:
+    known = normal.Normal(service="trino")
+    lines = []
+    for burst in range(40):
+        begin = NOW - timedelta(hours=5) + timedelta(minutes=7 * burst)
+        lines.extend(
+            (_at(begin + timedelta(seconds=n)), f"query {burst}{n} done") for n in range(4)
+        )
+    known.learn("c", lines)
+    assert known.missing(NOW + timedelta(hours=2)) == []
+
+
 def test_a_regular_line_that_goes_quiet_is_missing() -> None:
     known = normal.Normal(service="daemon")
     _ticks(known, NOW - timedelta(hours=3), NOW - timedelta(minutes=4))
@@ -288,7 +300,17 @@ def test_a_burst_of_activity_is_not_a_rhythm() -> None:
     assert known.missing(NOW) == []
 
 
-def test_a_restart_does_not_stretch_the_longest_silence() -> None:
+def test_an_outage_does_not_teach_that_silence_is_normal() -> None:
+    known = normal.Normal(service="daemon")
+    _ticks(known, NOW - timedelta(hours=6), NOW - timedelta(hours=3))
+    # Twenty minutes of nothing, then ticking again until four minutes ago.
+    _ticks(known, NOW - timedelta(hours=2, minutes=40), NOW - timedelta(minutes=4))
+    seen = next(iter(known.templates.values()))
+    assert 29 < seen.every < 32
+    assert [round(usual) for _seen, usual, _silent in known.missing(NOW)] == [30]
+
+
+def test_a_restart_is_not_a_silence() -> None:
     known = normal.Normal(service="daemon")
     _ticks(known, NOW - timedelta(hours=9), NOW - timedelta(hours=7))
     # Down for five hours, then up again and ticking.
@@ -298,7 +320,7 @@ def test_a_restart_does_not_stretch_the_longest_silence() -> None:
         lines.append((_at(moment), f"sensor tick {int(moment.timestamp())}"))
         moment += timedelta(seconds=30)
     known.learn("c", lines, up_since=_at(back))
-    assert next(iter(known.templates.values())).gap < 60
+    assert round(next(iter(known.templates.values())).every) == 30
     # A service that has only just come back is given time to settle.
     assert known.missing(NOW, up_since=_at(NOW - timedelta(seconds=30))) == []
 

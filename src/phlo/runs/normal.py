@@ -10,8 +10,8 @@ While a project's services are up, the background recorder reads each
 container's new output every half minute and folds it into one file per
 service, ``.phlo/runs/normal/<service>.json``. Lines are not kept, only their
 shapes: each line is reduced to a template (numbers and ids removed) and the
-file holds, per template, how often it was seen, when first and last, and the
-longest silence between two sightings. It also holds how many lines the
+file holds, per template, how often it was seen, when first and last, and how
+far apart and how evenly spaced its sightings are. It also holds how many lines the
 service wrote in each ten minutes of the last few days.
 
 Nothing here names a service. Every service is learned the same way.
@@ -40,9 +40,14 @@ _REGULAR_SIGHTINGS = 20
 # ... over at least this long, so a burst of activity is not taken for a rhythm.
 _REGULAR_FOR = timedelta(hours=1)
 _REGULAR_EVERY = timedelta(minutes=10)
-_REGULAR_SPREAD = 10.0
-_MISSING_AFTER_GAPS = 4.0
+# ... whose sightings stray from their usual spacing by no more than this share.
+_REGULAR_SPREAD = 0.5
+_MISSING_AFTER_GAPS = 5.0
 _MISSING_AT_LEAST = timedelta(minutes=2)
+# How fast the usual spacing follows new sightings, and how far one silence
+# may pull it: an outage must not teach that long silences are normal.
+_SPACING_WEIGHT = 0.1
+_SPACING_CLIP = 5.0
 # How much more than its busiest earlier hour a service must write to be noisy.
 _NOISY_TIMES = 3.0
 _NOISY_AT_LEAST = 200
@@ -159,10 +164,23 @@ class Seen:
     count: int = 0
     first: str = ""
     last: str = ""
-    # The longest silence between two sightings, in seconds.
-    gap: float = 0.0
+    # The usual time between two sightings, in seconds, and how far sightings
+    # usually stray from it. Both follow recent sightings.
+    every: float = 0.0
+    spread: float = 0.0
     level: str | None = None
     sample: str = ""
+
+    def space(self, gap: float) -> None:
+        """Fold the time since the last sighting into the usual spacing."""
+        if gap < 0:
+            return
+        if self.every <= 0 and self.spread <= 0 and self.count <= 1:
+            self.every = gap
+            return
+        gap = min(gap, _SPACING_CLIP * self.every) if self.every > 0 else gap
+        self.spread += _SPACING_WEIGHT * (abs(gap - self.every) - self.spread)
+        self.every += _SPACING_WEIGHT * (gap - self.every)
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for the file."""
@@ -170,7 +188,8 @@ class Seen:
             "n": self.count,
             "first": self.first,
             "last": self.last,
-            "gap": round(self.gap, 1),
+            "every": round(self.every, 2),
+            "spread": round(self.spread, 2),
             "level": self.level,
             "sample": self.sample,
         }
@@ -223,7 +242,7 @@ class Normal:
             else:
                 previous = parse_time(seen.last)
                 if previous is not None and (restarted is None or previous >= restarted):
-                    seen.gap = max(seen.gap, (moment - previous).total_seconds())
+                    seen.space((moment - previous).total_seconds())
                 if level in {"error", "warn"} and seen.level != "error":
                     seen.level = level
             seen.count += 1
@@ -290,15 +309,15 @@ class Normal:
             first, last = parse_time(seen.first), parse_time(seen.last)
             if first is None or last is None or last - first < _REGULAR_FOR:
                 continue
-            usual = (last - first).total_seconds() / (seen.count - 1)
-            if usual > _REGULAR_EVERY.total_seconds() or seen.gap > _REGULAR_SPREAD * usual:
+            usual = seen.every
+            if not 0 < usual <= _REGULAR_EVERY.total_seconds():
+                continue
+            if seen.spread > _REGULAR_SPREAD * usual:
                 continue
             # A service that has just come back is given time to settle.
             quiet_from = max(last, started) if started is not None else last
             silent = (now - quiet_from).total_seconds()
-            allowed = max(
-                _MISSING_AFTER_GAPS * max(seen.gap, usual), _MISSING_AT_LEAST.total_seconds()
-            )
+            allowed = max(_MISSING_AFTER_GAPS * usual, _MISSING_AT_LEAST.total_seconds())
             if silent > allowed:
                 found.append((seen, usual, (now - last).total_seconds()))
         return sorted(found, key=lambda item: item[2])
@@ -332,7 +351,8 @@ def _seen(raw: Mapping[str, Any]) -> Seen:
         count=int(raw.get("n") or 0),
         first=str(raw.get("first") or ""),
         last=str(raw.get("last") or ""),
-        gap=float(raw.get("gap") or 0.0),
+        every=float(raw.get("every") or 0.0),
+        spread=float(raw.get("spread") or 0.0),
         level=raw.get("level") if isinstance(raw.get("level"), str) else None,
         sample=str(raw.get("sample") or ""),
     )
