@@ -9,8 +9,9 @@ from typing import Any
 import click
 from phlo.capabilities import resolve_capability
 
+from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
-from phlo_catalog_plugin.hooks_plugin import _observe_table_columns, build_asset_urn
+from phlo_catalog_plugin.hooks_plugin import _asset_upsert, _observe_table_columns, build_asset_urn
 
 
 def _client_from_options(url: str | None, token: str | None) -> CatalogClient:
@@ -19,18 +20,34 @@ def _client_from_options(url: str | None, token: str | None) -> CatalogClient:
     return CatalogClient(resolved_url, token=resolved_token)
 
 
-def _discover_table_store_assets(
-    project: str | None = None,
-    seen_urns: set[str] | None = None,
-    ref: str | None = None,
-) -> list[dict[str, Any]]:
-    """Discover live tables and columns from the active ``table_store`` capability."""
+def _load_project_assets() -> dict[str, AssetFacts]:
+    """Register the installed capabilities and the project's workflows; return their facts."""
     try:
         from phlo.application.discovery import discover_capabilities
 
         discover_capabilities()
     except Exception:
         pass
+    try:
+        from phlo.orchestrators.selection import get_active_orchestrator
+
+        get_active_orchestrator().load_user_workflows()
+    except Exception as exc:
+        click.echo(f"Project workflows not loaded ({exc}); declared metadata is skipped.", err=True)
+    return registered_asset_facts()
+
+
+def _discover_table_store_assets(
+    project: str | None = None,
+    seen_urns: set[str] | None = None,
+    ref: str | None = None,
+    facts: dict[str, AssetFacts] | None = None,
+) -> list[dict[str, Any]]:
+    """Discover live tables and columns from the active ``table_store`` capability.
+
+    Each table is described by the asset that declares it, when one does.
+    """
+    facts = facts or {}
     cap = resolve_capability("table_store")
     if cap is None:
         return []
@@ -66,17 +83,39 @@ def _discover_table_store_assets(
             seen.add(urn)
             columns = _observe_table_columns(full_name, branch_name=resolved_ref)
             discovered.append(
-                {
-                    "urn": urn,
-                    "kind": "table",
-                    "name": full_name.rsplit(".", 1)[-1],
-                    "namespace": full_name.rsplit(".", 1)[0] if "." in full_name else ns,
-                    "engine": "",
-                    "store": store_name,
-                    "columns": columns,
-                }
+                _asset_upsert(
+                    urn=urn,
+                    kind="table",
+                    name=full_name.rsplit(".", 1)[-1],
+                    namespace=full_name.rsplit(".", 1)[0] if "." in full_name else ns,
+                    engine="",
+                    store=store_name,
+                    metadata=None,
+                    columns=columns,
+                    facts=facts.get(full_name),
+                    masks=column_masks(full_name) if columns else None,
+                )["data"]
             )
     return discovered
+
+
+def _declared_lineage(
+    facts: dict[str, AssetFacts], known_urns: set[str], project: str | None
+) -> list[dict[str, Any]]:
+    """Edges from each catalogued asset to the assets it declares it reads."""
+    edges: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in facts.values():
+        downstream = build_asset_urn(item.relation, project=project)
+        if downstream not in known_urns:
+            continue
+        for dep in item.deps:
+            upstream = build_asset_urn(dep, project=project)
+            if (upstream, downstream) in seen or upstream == downstream:
+                continue
+            seen.add((upstream, downstream))
+            edges.append({"upstream_urn": upstream, "downstream_urn": downstream, "source": "phlo"})
+    return edges
 
 
 @click.group(name="catalogue", help="Manage and synchronize the Phlo data catalogue.")
@@ -103,11 +142,19 @@ def catalog_status(url: str | None, token: str | None) -> None:
 def catalog_sync(
     url: str | None, token: str | None, project: str | None, ref: str | None, prune: bool
 ) -> None:
-    """Push every table the active table store lists to phlo-catalog (idempotent)."""
+    """Push every table the active table store lists to phlo-catalog (idempotent).
+
+    Descriptions, owners, contracts, ``pii`` columns, column docs, masks and
+    upstream assets come from the project's asset declarations.
+    """
     client = _client_from_options(url, token)
-    assets = _discover_table_store_assets(project=project, ref=ref)
-    result = client.sync(assets=assets, prune_missing=prune)
+    facts = _load_project_assets()
+    assets = _discover_table_store_assets(project=project, ref=ref, facts=facts)
+    lineage = _declared_lineage(facts, {asset["urn"] for asset in assets}, project)
+    result = client.sync(assets=assets, lineage=lineage, prune_missing=prune)
     click.echo(json.dumps(result, indent=2))
+    if result.get("errors"):
+        raise SystemExit(1)
 
 
 @catalog_group.command("export-yaml")

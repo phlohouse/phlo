@@ -37,11 +37,12 @@ def test_service_plugin_declares_catalog_service_and_backup_label() -> None:
 
 def test_adr_0072_schema_component_checksum_matches_rust_service() -> None:
     assert CATALOG.name == "phlo-catalog"
-    assert len(CATALOG.steps) == 1
-    step = CATALOG.steps[0]
-    assert step.version == 1
-    assert step.name == "initial_catalog"
-    assert step.checksum.startswith("16d15a0de231afb3")
+    assert [(step.version, step.name) for step in CATALOG.steps] == [
+        (1, "initial_catalog"),
+        (2, "column_human_tags"),
+    ]
+    assert CATALOG.steps[0].checksum.startswith("16d15a0de231afb3")
+    assert CATALOG.steps[1].checksum.startswith("d265da7278ea357d")
 
 
 def test_hook_event_translation_covers_ingestion_transform_quality_lineage_and_schema() -> None:
@@ -88,9 +89,12 @@ def test_hook_event_translation_covers_ingestion_transform_quality_lineage_and_s
         edges=[("bronze.orders", "gold.orders")],
     )
     lin_events = translate_hook_event(lin, project="acme")
-    assert lin_events[0]["event_type"] == "catalog.lineage.recorded"
-    assert lin_events[0]["data"]["upstream_urn"] == "phlo:acme:bronze.orders"
-    assert lin_events[0]["data"]["downstream_urn"] == "phlo:acme:gold.orders"
+    assert lin_events[0]["event_type"] == "catalog.lineage.replaced"
+    assert lin_events[0]["data"] == {
+        "downstream_urn": "phlo:acme:gold.orders",
+        "source": "phlo",
+        "upstreams": [{"urn": "phlo:acme:bronze.orders"}],
+    }
 
     mig = SchemaMigrationEvent(
         event_type="schema.migration",
@@ -412,29 +416,175 @@ def test_upsert_without_observed_columns_never_wipes_known_columns() -> None:
         event_type="transform.end", tool="dbt", model_names=["gold.a", "gold.b"], status="ok"
     )
     payloads = translate_hook_event(
-        tx, project="acme", store="iceberg", columns={"gold.b": [{"name": "id"}]}
+        tx,
+        project="acme",
+        store="iceberg",
+        columns={"gold.b": [{"name": "id"}]},
+        masks=lambda relation: {},
     )
     assert "columns" not in payloads[0]["data"]
     assert payloads[2]["data"]["columns"] == [{"name": "id"}]
 
-    # gold.a already exists: only its signal is sent. gold.b has columns: upsert + signal.
-    client, sent = _recording_client(lambda events: 202)
+    # One batch per hook event; events the catalogue could not apply are logged.
+    client, sent = _recording_client(lambda events: 207)
     from phlo_catalog_plugin.hooks_plugin import push_translated_events
 
     push_translated_events(client, payloads)
     assert [[e["event_type"] for e in batch] for batch in sent] == [
-        ["catalog.signal.recorded"],
-        ["catalog.asset.upserted", "catalog.signal.recorded"],
+        [
+            "catalog.asset.upserted",
+            "catalog.signal.recorded",
+            "catalog.asset.upserted",
+            "catalog.signal.recorded",
+        ]
     ]
 
-    # gold.a is new: the signal 404s, so the asset is created and the signal resent.
-    client, sent = _recording_client(
-        lambda events: 404 if events[0]["event_type"] == "catalog.signal.recorded" else 202
+
+def test_refused_events_are_logged_not_raised(caplog) -> None:
+    from phlo_catalog_plugin.hooks_plugin import push_translated_events
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            207, json={"accepted": 2, "errors": [{"index": 1, "message": "bad signal"}]}
+        )
+
+    client = CatalogClient(
+        "http://catalog:8085", client=httpx.Client(transport=httpx.MockTransport(handler))
     )
-    push_translated_events(client, payloads[:2])
-    assert [[e["event_type"] for e in batch] for batch in sent] == [
-        ["catalog.signal.recorded"],
-        ["catalog.asset.upserted", "catalog.signal.recorded"],
+    with caplog.at_level("WARNING"):
+        push_translated_events(
+            client,
+            [
+                {"event_type": "catalog.asset.upserted", "data": {}},
+                {"event_type": "catalog.signal.recorded", "data": {}},
+            ],
+        )
+    assert "catalog.signal.recorded not applied: bad signal" in caplog.text
+
+
+def test_declared_metadata_reaches_the_upsert_and_columns() -> None:
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
+
+    specs = [
+        AssetSpec(
+            key="dlt_customers",
+            group="crm",
+            description="Customers from the CRM.",
+            tags={"asset_type": "ingestion"},
+            metadata={
+                "phlo/relation": "raw.customers",
+                "owner": "crm-team",
+                "pii": {"email": "hash"},
+                "sla": {"freshness_hours": 24},
+                "phlo/layer": "bronze",
+            },
+        ),
+        AssetSpec(
+            key="stg_customers",
+            group="staging",
+            description="",
+            tags={"asset_type": "transform"},
+            metadata={
+                "schema": "staging",
+                "table": "stg_customers",
+                "phlo/column_schema": [{"name": "id", "type": "int", "description": "Row id"}],
+            },
+            deps=["dlt_customers"],
+        ),
+        AssetSpec(key="report", group=None, description="no table"),
+    ]
+    facts = facts_from_specs(specs)
+    assert set(facts) == {"raw.customers", "dlt_customers", "staging.stg_customers", "stg_customers"}
+    assert facts["stg_customers"].deps == ("raw.customers",)
+    assert facts["stg_customers"].kind == "model"
+
+    ing = IngestionEvent(
+        event_type="ingestion.end",
+        asset_key="dlt_customers",
+        table_name="raw.customers",
+        group_name="crm",
+        status="success",
+    )
+    upsert = translate_hook_event(
+        ing,
+        project="acme",
+        store="iceberg",
+        columns=[{"name": "email", "data_type": "string"}, {"name": "id", "data_type": "int"}],
+        facts=facts,
+        masks=lambda relation: {"email": "'***'"} if relation == "raw.customers" else {},
+    )[0]["data"]
+    assert upsert["description"] == "Customers from the CRM."
+    assert upsert["metadata"]["owner"] == "crm-team"
+    assert upsert["metadata"]["layer"] == "bronze"
+    assert upsert["metadata"]["group_name"] == "crm"
+    email, other = upsert["columns"]
+    assert (email["classification"], email["tags"], email["masked_by"]) == (
+        "pii",
+        ["pii:hash"],
+        "'***'",
+    )
+    assert "classification" not in other and "masked_by" not in other
+
+    tx = TransformEvent(
+        event_type="transform.end",
+        tool="dbt",
+        model_names=["stg_customers"],
+        status="ok",
+        metrics={"relations": {"stg_customers": "staging.stg_customers"}},
+    )
+    model = translate_hook_event(
+        tx,
+        project="acme",
+        store="iceberg",
+        columns={"stg_customers": [{"name": "id", "data_type": "int"}]},
+        facts=facts,
+        masks=lambda relation: {},
+    )[0]["data"]
+    assert "description" not in model
+    assert model["columns"][0]["description"] == "Row id"
+
+
+def test_column_masks_come_from_access_policies() -> None:
+    from phlo_catalog_plugin.asset_facts import column_masks
+
+    config = {
+        "access_policies": [
+            {"table": "raw.customers", "users": ["analyst"], "column_masks": {"email": "'***'"}}
+        ]
+    }
+    assert column_masks("raw.customers", config) == {"email": "'***'"}
+    assert column_masks("iceberg.raw.customers", config) == {"email": "'***'"}
+    assert column_masks("raw.orders", config) == {}
+
+
+def test_sync_sends_declared_lineage_between_catalogued_tables() -> None:
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
+    from phlo_catalog_plugin.cli import _declared_lineage
+
+    facts = facts_from_specs(
+        [
+            AssetSpec(key="a", group=None, description=None, metadata={"phlo/relation": "raw.a"}),
+            AssetSpec(
+                key="b",
+                group=None,
+                description=None,
+                metadata={"phlo/relation": "stg.b"},
+                deps=["a", "dbt_source_x"],
+            ),
+        ]
+    )
+    edges = _declared_lineage(facts, {"phlo:acme:raw.a", "phlo:acme:stg.b"}, "acme")
+    assert edges == [
+        {"upstream_urn": "phlo:acme:raw.a", "downstream_urn": "phlo:acme:stg.b", "source": "phlo"},
+        {
+            "upstream_urn": "phlo:acme:dbt_source_x",
+            "downstream_urn": "phlo:acme:stg.b",
+            "source": "phlo",
+        },
     ]
 
 
@@ -454,26 +604,28 @@ def test_dlt_lineage_goes_through_staged_objects_to_an_external_source() -> None
     payloads = translate_hook_event(lin, project="acme")
     assert [p["event_type"] for p in payloads] == [
         "catalog.asset.upserted",
-        "catalog.lineage.recorded",
+        "catalog.lineage.replaced",
     ]
     assert payloads[0]["data"]["urn"] == "ext:source:https://api.example.com/events"
     assert payloads[0]["data"]["kind"] == "source"
     assert payloads[0]["data"]["engine"] == "dlt"
     assert payloads[1]["data"] == {
-        "upstream_urn": "ext:source:https://api.example.com/events",
         "downstream_urn": "phlo:acme:bronze.events",
         "source": "phlo",
+        "upstreams": [{"urn": "ext:source:https://api.example.com/events"}],
     }
 
-    # An edge to an asset the catalogue has not seen is skipped, not the whole batch.
+    # Every upstream of a downstream goes in one replace, in one request.
     dbt = LineageEvent(
         event_type="lineage.edges", edges=[("missing.a", "gold.x"), ("silver.y", "gold.x")]
     )
-    client, sent = _recording_client(
-        lambda events: 404 if events[0]["data"]["upstream_urn"].endswith("missing.a") else 202
-    )
+    client, sent = _recording_client(lambda events: 202)
     push_translated_events(client, translate_hook_event(dbt, project="acme"))
-    assert len(sent) == 2
+    assert len(sent) == 1
+    assert [u["urn"] for u in sent[0][0]["data"]["upstreams"]] == [
+        "phlo:acme:missing.a",
+        "phlo:acme:silver.y",
+    ]
 
 
 def test_quality_signal_is_the_worst_check_of_the_run() -> None:
@@ -545,5 +697,5 @@ def test_models_and_lineage_are_named_by_the_tables_behind_them() -> None:
         metadata={"source": "dbt", "relations": relations},
     )
     edge = translate_hook_event(lin, project="acme")[0]["data"]
-    assert edge["upstream_urn"] == "phlo:acme:raw.events"
+    assert edge["upstreams"] == [{"urn": "phlo:acme:raw.events"}]
     assert edge["downstream_urn"] == "phlo:acme:raw.stg_events"

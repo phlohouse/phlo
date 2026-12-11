@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import httpx
+import jwt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from phlo.capabilities.interfaces import AuthPrincipal
 from phlo_api.api import v1_catalog
 
 
@@ -32,8 +34,10 @@ def test_catalog_proxy_returns_503_when_unconfigured(monkeypatch) -> None:
     assert resp.json()["error"]["code"] == "catalog_unavailable"
 
 
-def test_catalog_proxy_forwards_bearer_query_and_body(monkeypatch) -> None:
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+_KEY = "k" * 40
+
+
+def _capture(monkeypatch) -> list[httpx.Request]:
     captured: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -52,19 +56,27 @@ def test_catalog_proxy_forwards_bearer_query_and_body(monkeypatch) -> None:
         "_async_client",
         lambda timeout=15.0: httpx.AsyncClient(transport=transport, timeout=timeout),
     )
+    return captured
 
+
+def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    monkeypatch.setenv("PHLO_CATALOG_PROXY_KEY", _KEY)
+    monkeypatch.setattr(
+        v1_catalog,
+        "get_request_principal",
+        lambda request: AuthPrincipal(subject="u-1", principal_type="user", email="ana@example.org"),
+    )
+    captured = _capture(monkeypatch)
     client = _build_client()
 
-    # Status check
     status_resp = client.get("/api/v1/catalog/status")
-    assert status_resp.status_code == 200
     assert status_resp.json()["enabled"] is True
     assert status_resp.json()["status"] == "ok"
 
-    # GET proxy with query + bearer token (and no spoofed proxy headers)
     read_resp = client.get(
         "/api/v1/catalog/assets?q=orders&facets=kind:table",
-        headers={"Authorization": "Bearer test-jwt-123"},
+        headers={"Authorization": "Bearer caller-jwt", "X-Phlo-User": "spoof"},
     )
     assert read_resp.status_code == 200
     assert read_resp.json()["total"] == 1
@@ -73,18 +85,46 @@ def test_catalog_proxy_forwards_bearer_query_and_body(monkeypatch) -> None:
         str(read_req.url)
         == "http://catalog.internal:8085/api/v1/catalog/assets?q=orders&facets=kind:table"
     )
-    assert read_req.headers["authorization"] == "Bearer test-jwt-123"
     assert "x-phlo-user" not in read_req.headers
+    scheme, token = read_req.headers["authorization"].split(" ", 1)
+    assert scheme == "Bearer" and token != "caller-jwt"
+    claims = jwt.decode(token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api")
+    assert claims["sub"] == "ana@example.org"
+    assert claims["actions"] == ["catalog.read"]
+    assert claims["exp"] - claims["iat"] <= 60
 
-    # PATCH proxy
     patch_resp = client.patch(
         "/api/v1/catalog/assets/0193a2c0-7f00-7000-8000-000000000001",
-        headers={"Authorization": "Bearer dev-jwt"},
+        headers={"Authorization": "Bearer caller-jwt"},
         json={"description": "Human edit"},
     )
     assert patch_resp.status_code == 200
-    assert patch_resp.json()["description"] == "Human edit"
-    assert captured[2].headers["authorization"] == "Bearer dev-jwt"
+    token = captured[2].headers["authorization"].split(" ", 1)[1]
+    claims = jwt.decode(token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api")
+    assert claims["actions"] == ["catalog.edit"]
+
+
+def test_catalog_proxy_without_a_key_sends_no_credentials(monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    monkeypatch.delenv("PHLO_CATALOG_PROXY_KEY", raising=False)
+    monkeypatch.delenv("PHLO_CATALOG_PROXY_KEY_FILE", raising=False)
+    captured = _capture(monkeypatch)
+    resp = _build_client().get(
+        "/api/v1/catalog/assets", headers={"Authorization": "Bearer caller-jwt"}
+    )
+    assert resp.status_code == 200
+    assert "authorization" not in captured[0].headers
+
+
+def test_catalog_proxy_key_file_wins_and_short_keys_are_ignored(monkeypatch, tmp_path) -> None:
+    from phlo_api.settings import ApiDeploymentSettings
+
+    key_file = tmp_path / "key"
+    key_file.write_text(_KEY + "\n", encoding="utf-8")
+    monkeypatch.setenv("PHLO_CATALOG_PROXY_KEY", "short")
+    assert ApiDeploymentSettings().catalog_proxy_key() is None
+    monkeypatch.setenv("PHLO_CATALOG_PROXY_KEY_FILE", str(key_file))
+    assert ApiDeploymentSettings().catalog_proxy_key() == _KEY
 
 
 def test_catalog_proxy_refuses_dot_segments(monkeypatch) -> None:

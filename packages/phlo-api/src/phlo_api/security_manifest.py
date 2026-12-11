@@ -602,8 +602,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_catalog_term_tree",
             "v1_catalog_proxy_read",
         ),
-        action=CanonicalAction.CATALOG_READ.value,
-        resource_type="catalog",
+        action=CanonicalAction.DATA_CATALOG_READ.value,
+        resource_type="data_catalog",
     ),
     *_specs(
         (
@@ -612,8 +612,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_catalog_proxy_patch",
             "v1_catalog_proxy_delete",
         ),
-        action=CanonicalAction.CATALOG_MANAGE.value,
-        resource_type="catalog",
+        action=CanonicalAction.DATA_CATALOG_EDIT.value,
+        resource_type="data_catalog",
     ),
     *_specs(
         ("v1_quality_checks",),

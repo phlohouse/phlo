@@ -3,10 +3,14 @@
 Fail-open by design (``FailurePolicy.LOG``): if ``PHLO_CATALOG_URL`` is unset or
 the catalogue service is unreachable, pipeline execution continues unaffected.
 
-Pushes are grouped per asset so one unknown asset never drops the rest of a
-run's events. An asset upsert replaces the asset's column list, so it is only
-sent with columns the active ``table_store`` observed; when none were observed
-the asset is created only if the catalogue does not know it yet.
+Each hook event goes to the catalogue as one batch; the catalogue applies every
+event on its own and reports the ones it could not apply, which are logged.
+A field an upsert leaves out keeps its stored value, so columns are only sent
+when the active ``table_store`` observed them. Descriptions, owners, ``pii``
+columns, column docs and masks come from the project's asset declarations
+(see :mod:`phlo_catalog_plugin.asset_facts`). Lineage is sent as the complete
+upstream set of each downstream asset, so an input a model stops reading
+disappears from the catalogue.
 """
 
 from __future__ import annotations
@@ -16,7 +20,6 @@ import threading
 from collections import OrderedDict
 from typing import Any
 
-import httpx
 
 from phlo.config.process import CoreProcessSettings
 from phlo.config.settings import Settings
@@ -31,6 +34,12 @@ from phlo.hooks.events import (
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
 
+from phlo_catalog_plugin.asset_facts import (
+    AssetFacts,
+    column_masks,
+    enrich_columns,
+    registered_asset_facts,
+)
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
 
 
@@ -239,20 +248,27 @@ def _asset_upsert(
     store: str,
     metadata: dict[str, Any] | None,
     columns: list[dict[str, Any]] | None,
+    facts: AssetFacts | None = None,
+    masks: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    data: dict[str, Any] = {
-        "urn": urn,
-        "kind": kind,
-        "name": name,
-        "namespace": namespace,
-        "engine": engine,
-        "store": store,
-        "metadata": {k: v for k, v in (metadata or {}).items() if v is not None},
-    }
-    # Omitting ``columns`` marks the column list as unknown: the push only
-    # creates the asset when it is missing, so known columns are never wiped.
+    merged = {k: v for k, v in (metadata or {}).items() if v is not None}
+    if facts is not None:
+        merged.update(facts.metadata)
+        if facts.group and "group_name" not in merged:
+            merged["group_name"] = facts.group
+        merged.setdefault("asset_key", facts.asset_key)
+    data: dict[str, Any] = {"urn": urn, "kind": facts.kind if facts else kind, "name": name}
+    # A field left out keeps what the catalogue has, so an engine or store
+    # this process cannot name never blanks one another process reported.
+    for field_name, value in (("namespace", namespace), ("engine", engine), ("store", store)):
+        if value:
+            data[field_name] = value
+    if facts is not None and facts.description:
+        data["description"] = facts.description
+    if merged:
+        data["metadata"] = merged
     if columns:
-        data["columns"] = list(columns)
+        data["columns"] = enrich_columns(list(columns), facts, masks or {})
     return {"event_type": "catalog.asset.upserted", "data": data}
 
 
@@ -263,12 +279,25 @@ def translate_hook_event(
     columns: list[dict[str, Any]] | dict[str, list[dict[str, Any]]] | None = None,
     store: str | None = None,
     quality_ledger: _QualityLedger | None = None,
+    facts: dict[str, AssetFacts] | None = None,
+    masks: Any = None,
 ) -> list[dict[str, Any]]:
     """Translate one Phlo hook event into zero or more phlo-catalog push events.
 
     ``columns`` maps model or table names to observed columns for transform
     events; for ingestion events it may be the observed column list itself.
+    ``facts`` indexes asset declarations by relation and asset key; ``masks``
+    maps a relation to its masked columns (defaults to ``access_policies``).
     """
+    facts = facts or {}
+    mask_for = masks if callable(masks) else column_masks
+
+    def facts_for(*names: Any) -> AssetFacts | None:
+        for item in names:
+            if item and (found := facts.get(str(item))) is not None:
+                return found
+        return None
+
     corr = getattr(event, "correlation", None)
     asset_key = getattr(corr, "asset_key", None) or getattr(event, "asset_key", None)
     store_name = _active_table_store_name() if store is None else store
@@ -279,6 +308,8 @@ def translate_hook_event(
             return []
         urn = build_asset_urn(str(target), project=project)
         namespace, name = _split_namespace_name(str(target))
+        asset_facts = facts_for(target, event.asset_key, asset_key)
+        observed_columns = columns if isinstance(columns, list) else None
         events_out: list[dict[str, Any]] = [
             _asset_upsert(
                 urn=urn,
@@ -287,12 +318,15 @@ def translate_hook_event(
                 namespace=namespace or (event.group_name or ""),
                 engine=_engine_from_producer(event.producer),
                 store=store_name,
+                # Run context (such as the branch) goes on the run signal, so
+                # the asset's own fields match what `phlo catalogue sync` sends.
                 metadata={
                     "group_name": event.group_name,
-                    "branch_name": event.branch_name,
                     "asset_key": event.asset_key or None,
                 },
-                columns=columns if isinstance(columns, list) else None,
+                columns=observed_columns,
+                facts=asset_facts,
+                masks=mask_for(str(target)) if observed_columns else None,
             ),
             {
                 "event_type": "catalog.signal.recorded",
@@ -300,7 +334,11 @@ def translate_hook_event(
                     "urn": urn,
                     "kind": "last_run",
                     "status": _status(event.status),
-                    "payload": {"status": event.status, **(event.metrics or {})},
+                    "payload": {
+                        "status": event.status,
+                        **({"branch_name": event.branch_name} if event.branch_name else {}),
+                        **(event.metrics or {}),
+                    },
                 },
             },
         ]
@@ -329,6 +367,8 @@ def translate_hook_event(
             relation = relations.get(model, model)
             urn = build_asset_urn(relation, project=project)
             namespace, name = _split_namespace_name(relation)
+            model_facts = facts_for(relation, model)
+            model_columns = observed.get(model)
             out.append(
                 _asset_upsert(
                     urn=urn,
@@ -342,7 +382,9 @@ def translate_hook_event(
                         "project_dir": event.project_dir,
                         "asset_key": model if relation != model else None,
                     },
-                    columns=observed.get(model),
+                    columns=model_columns,
+                    facts=model_facts,
+                    masks=mask_for(relation) if model_columns else None,
                 )
             )
             out.append(
@@ -396,6 +438,7 @@ def translate_hook_event(
             (relations.get(str(up), str(up)), relations.get(str(down), str(down)))
             for up, down in event.edges
         ]
+        upstreams: OrderedDict[str, list[str]] = OrderedDict()
         for upstream, downstream, external in _collapse_content_addressed(edges):
             upstream_urn = (
                 _external_source_urn(upstream)
@@ -415,16 +458,19 @@ def translate_hook_event(
                         columns=None,
                     )
                 )
-            out.append(
-                {
-                    "event_type": "catalog.lineage.recorded",
-                    "data": {
-                        "upstream_urn": upstream_urn,
-                        "downstream_urn": build_asset_urn(downstream, project=project),
-                        "source": "phlo",
-                    },
-                }
-            )
+            found = upstreams.setdefault(build_asset_urn(downstream, project=project), [])
+            if upstream_urn not in found:
+                found.append(upstream_urn)
+        run_id = getattr(corr, "run_id", None)
+        for downstream_urn, upstream_urns in upstreams.items():
+            data: dict[str, Any] = {
+                "downstream_urn": downstream_urn,
+                "source": "phlo",
+                "upstreams": [{"urn": urn} for urn in upstream_urns],
+            }
+            if run_id:
+                data["run_id"] = str(run_id)
+            out.append({"event_type": "catalog.lineage.replaced", "data": data})
         return out
 
     if isinstance(event, SchemaMigrationEvent) and event.table_name:
@@ -449,60 +495,27 @@ def translate_hook_event(
     return []
 
 
-def _event_urn(payload: dict[str, Any]) -> str | None:
-    data = payload.get("data") or {}
-    return data.get("urn") or data.get("downstream_urn")
-
-
-def _is_not_found(exc: Exception) -> bool:
-    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404
-
-
 def push_translated_events(client: CatalogClient, payloads: list[dict[str, Any]]) -> None:
-    """Push translated events grouped per asset, isolating unknown assets.
+    """Push one hook event's catalogue events as one batch and log any it refused.
 
-    The catalogue applies a batch in order and stops at the first unknown
-    asset, so each asset's events go in their own request. An upsert without
-    ``columns`` is only sent when the catalogue answers 404 for that asset.
-    Lineage to an asset the catalogue has not seen yet is skipped and logged.
+    The catalogue applies each event on its own (an unknown lineage end becomes
+    a placeholder asset), so one bad event never drops the rest.
     """
-    groups: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
-    lineage: list[dict[str, Any]] = []
-    for payload in payloads:
-        if payload.get("event_type") == "catalog.lineage.recorded":
-            lineage.append(payload)
-            continue
-        groups.setdefault(str(_event_urn(payload)), []).append(payload)
-
-    for group in groups.values():
-        create_if_missing = [
-            p
-            for p in group
-            if p["event_type"] == "catalog.asset.upserted" and "columns" not in p["data"]
-        ]
-        first_try = [p for p in group if p not in create_if_missing]
-        if not first_try:
-            first_try = create_if_missing
-            create_if_missing = []
-        try:
-            client.push_events(first_try)
-        except Exception as exc:
-            if not (_is_not_found(exc) and create_if_missing):
-                raise
-            client.push_events(create_if_missing + first_try)
-
-    for edge in lineage:
-        try:
-            client.push_events([edge])
-        except Exception as exc:
-            if not _is_not_found(exc):
-                raise
-            logger.info(
-                "phlo-catalog: skipped lineage %s -> %s: %s",
-                edge["data"].get("upstream_urn"),
-                edge["data"].get("downstream_urn"),
-                exc.response.text if isinstance(exc, httpx.HTTPStatusError) else exc,
-            )
+    if not payloads:
+        return
+    result = client.push_events(payloads)
+    for error in (result or {}).get("errors") or []:
+        index = error.get("index") if isinstance(error, dict) else None
+        event_type = (
+            payloads[index].get("event_type")
+            if isinstance(index, int) and 0 <= index < len(payloads)
+            else "event"
+        )
+        logger.warning(
+            "phlo-catalog: %s not applied: %s",
+            event_type,
+            error.get("message") if isinstance(error, dict) else error,
+        )
 
 
 class CatalogHookPlugin(HookPlugin):
@@ -558,6 +571,11 @@ class CatalogHookPlugin(HookPlugin):
                 relation = relations.get(model) or (model if "." in model else None)
                 if isinstance(relation, str) and (cols := _observe_table_columns(relation)):
                     observed[model] = cols
-        payloads = translate_hook_event(event, columns=observed, quality_ledger=self._quality)
+        payloads = translate_hook_event(
+            event,
+            columns=observed,
+            quality_ledger=self._quality,
+            facts=registered_asset_facts(),
+        )
         if payloads:
             push_translated_events(client, payloads)

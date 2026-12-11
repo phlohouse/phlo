@@ -49,12 +49,16 @@ env_vars:
   PHLO_CATALOG_AUTH_MODE:
     default: "dev"
     description: Auth mode (dev or hardened)
-  PHLO_CATALOG_INGEST_TOKENS:
-    default: ""
-    description: Comma-separated service tokens accepted for catalog.ingest in hardened mode
   PHLO_CATALOG_INGEST_TOKEN:
     default: ""
-    description: Bearer token sent by Phlo hooks and CLI when pushing to phlo-catalog
+    description: Service token Phlo hooks and the `phlo catalogue` CLI push metadata with (catalog.ingest)
+    secret: true
+    rotate: restart
+  PHLO_CATALOG_PROXY_KEY:
+    default: ""
+    description: Key phlo-api signs proxied catalogue requests with, naming the caller and the action phlo RBAC allowed
+    secret: true
+    rotate: restart
   PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:
     default: 90
     description: Days before soft-deleted catalogue assets are permanently purged
@@ -63,4 +67,5 @@ secret_env:
   user: "10001:10001"
   variables:
     DATABASE_URL: postgres://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
-    PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKENS:-}
+    PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKEN:?Run phlo services init to generate PHLO_CATALOG_INGEST_TOKEN}
+    PHLO_CATALOG_PROXY_KEY: ${PHLO_CATALOG_PROXY_KEY:?Run phlo services init to generate PHLO_CATALOG_PROXY_KEY}
