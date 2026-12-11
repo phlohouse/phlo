@@ -580,10 +580,15 @@ def test_a_job_that_finished_and_a_stop_that_was_asked_for_are_not_unusual(
             _down("minio-setup", NOW - timedelta(minutes=12), exit_code=0),
             _down("nessie", NOW - timedelta(minutes=10), exit_code=143),
             _down("trino", NOW - timedelta(minutes=10), exit_code=1),
+            # No exit code is not a clean exit: nothing says it went well.
+            _down("postgres", NOW - timedelta(minutes=8), exit_code=None),
         ],
     )
     _watched(monkeypatch, runtime)
-    assert [(item.kind, item.subject) for item in _view(root).unusual] == [("down", "trino")]
+    assert sorted((item.kind, item.subject) for item in _view(root).unusual) == [
+        ("down", "postgres"),
+        ("down", "trino"),
+    ]
 
 
 def test_what_a_service_never_wrote_before_is_new(tmp_path: Path, monkeypatch) -> None:
