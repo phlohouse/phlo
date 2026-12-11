@@ -5,6 +5,7 @@
   "phlo-api:4": "6fb86f043954331ac6a99c8973ee8b119b3887ed0f3fb9d9b3d3a50917fbe45a",
   "phlo-api:5": "d2608fd3f78fcef4bb2ecf81d5348d97c1175b367b46f0b108fd49b0d9faf5e7",
   "phlo-catalog:1": "16d15a0de231afb3b1c4be3df4dd76f7c95483fd0c3d3c07c12a2f7fa8e8e564",
+  "phlo-catalog:2": "d265da7278ea357d92a059ca4bf4af6a469e77544bb00121172f47512e8eedae",
   "phlo-lineage:1": "5c70c93aab2a0b69a1c12fda00aa70086d6d74b9ec06e9431c39a2a0676ca02a",
   "phlo-lineage:2": "ecea7d3ea86e3a39dca435b33b758642893860cfe933f8b2730f576c427b9206",
   "phlo-postgres.ingestion-checkpoints:1": "8b9e8daa8c41d33fc9762ac588e2c4ab1ca99e91292e4e887978810c5f1a66d4",
