@@ -261,12 +261,29 @@ jobs:
               echo "expected two architecture digests for $service, found ${#refs[@]}" >&2
               exit 1
             fi
-            docker buildx imagetools create --tag "$image" "${refs[@]}"
-            digest="$(
-              docker buildx imagetools inspect \
-                --format '{{json .Manifest.Digest}}' \
-                "$image" | jq -r .
-            )"
+            # GHCR can answer "not found" for a manifest pushed a moment
+            # ago (imagetools reads back what it pushed), so try again briefly.
+            for delay in 2 4 8 0; do
+              if docker buildx imagetools create --tag "$image" "${refs[@]}" \
+                2> "$RUNNER_TEMP/create-error"; then
+                break
+              fi
+              cat "$RUNNER_TEMP/create-error" >&2
+              if [[ "$delay" = 0 ]] || ! grep -Eqi 'not found|manifest unknown' "$RUNNER_TEMP/create-error"; then
+                exit 1
+              fi
+              sleep "$delay"
+            done
+            digest=""
+            for delay in 2 4 8 0; do
+              digest="$(
+                docker buildx imagetools inspect \
+                  --format '{{json .Manifest.Digest}}' \
+                  "$image" | jq -r .
+              )" && break
+              [[ "$delay" = 0 ]] && exit 1
+              sleep "$delay"
+            done
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             jq -n \
               --arg image "$image" \

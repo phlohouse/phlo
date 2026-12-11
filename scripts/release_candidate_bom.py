@@ -25,8 +25,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -155,14 +157,24 @@ class ReleaseTree:
         return references
 
 
-def resolve_image_digest(reference: str) -> str:
+# A registry may answer "not found" for a manifest pushed a moment ago
+# (GHCR has done so for under a second), so a miss is asked again briefly.
+_NOT_FOUND_RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0)
+
+
+def resolve_image_digest(reference: str, *, sleep: Callable[[float], object] = time.sleep) -> str:
     """Resolve a registry image reference to its immutable manifest digest."""
-    result = subprocess.run(
-        ["docker", "buildx", "imagetools", "inspect", reference],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    for delay in (*_NOT_FOUND_RETRY_DELAYS, None):
+        result = subprocess.run(
+            ["docker", "buildx", "imagetools", "inspect", reference],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        missing = re.search(r"not found|manifest unknown", result.stderr, re.IGNORECASE)
+        if not (result.returncode and missing and delay is not None):
+            break
+        sleep(delay)
     if result.returncode:
         raise BomError(
             f"could not resolve digest for {reference!r}: "

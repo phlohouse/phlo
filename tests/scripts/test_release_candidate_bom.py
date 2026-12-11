@@ -337,3 +337,54 @@ def test_pypi_missing_release_is_only_tolerated_for_explicit_404(monkeypatch, st
     else:
         with pytest.raises(release_candidate_bom.BomError):
             release_candidate_bom._pypi_release_files("phlo", "0.14.0", allow_missing=True)
+
+
+def _inspect_results(*answers: tuple[int, str, str]):
+    calls: list[list[str]] = []
+    queue = list(answers)
+
+    def run(cmd, **_kwargs):
+        calls.append(cmd)
+        code, out, err = queue.pop(0)
+        return subprocess.CompletedProcess(cmd, code, stdout=out, stderr=err)
+
+    return calls, run
+
+
+def test_resolve_image_digest_asks_again_for_a_manifest_pushed_a_moment_ago(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    digest = "sha256:" + "a" * 64
+    calls, run = _inspect_results(
+        (1, "", "ERROR: ghcr.io/x/y:tag: not found"),
+        (0, f"Name: ghcr.io/x/y:tag\nDigest: {digest}\n", ""),
+    )
+    monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
+
+    assert (
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
+        == digest
+    )
+    assert len(calls) == 2
+
+
+def test_resolve_image_digest_does_not_retry_other_registry_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls, run = _inspect_results((1, "", "ERROR: unauthorized"))
+    monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
+
+    with pytest.raises(release_candidate_bom.BomError, match="unauthorized"):
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
+    assert len(calls) == 1
+
+
+def test_resolve_image_digest_gives_up_on_a_missing_manifest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls, run = _inspect_results(*[(1, "", "manifest unknown")] * 5)
+    monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
+
+    with pytest.raises(release_candidate_bom.BomError, match="manifest unknown"):
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
+    assert len(calls) == 5
