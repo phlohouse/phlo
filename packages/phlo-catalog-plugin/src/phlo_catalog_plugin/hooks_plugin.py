@@ -18,6 +18,8 @@ from __future__ import annotations
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -272,6 +274,236 @@ def _asset_upsert(
     return {"event_type": "catalog.asset.upserted", "data": data}
 
 
+@dataclass
+class _Translation:
+    """What translating one hook event needs besides the event."""
+
+    project: str | None
+    columns: Any
+    store_name: str
+    quality_ledger: _QualityLedger | None
+    facts: dict[str, AssetFacts]
+    mask_for: Callable[[str], dict[str, str]]
+    corr: Any
+    asset_key: str | None
+
+    def facts_for(self, *names: Any) -> AssetFacts | None:
+        for item in names:
+            if item and (found := self.facts.get(str(item))) is not None:
+                return found
+        return None
+
+
+def _ingestion_events(event: IngestionEvent, ctx: _Translation) -> list[dict[str, Any]]:
+    project = ctx.project
+    columns = ctx.columns
+    store_name = ctx.store_name
+    asset_key = ctx.asset_key
+    facts_for = ctx.facts_for
+    mask_for = ctx.mask_for
+    target = event.table_name or asset_key
+    if not target:
+        return []
+    urn = build_asset_urn(str(target), project=project)
+    namespace, name = _split_namespace_name(str(target))
+    asset_facts = facts_for(target, event.asset_key, asset_key)
+    observed_columns = columns if isinstance(columns, list) else None
+    events_out: list[dict[str, Any]] = [
+        _asset_upsert(
+            urn=urn,
+            kind="table",
+            name=name,
+            namespace=namespace or (event.group_name or ""),
+            engine=_engine_from_producer(event.producer),
+            store=store_name,
+            # Run context (such as the branch) goes on the run signal, so
+            # the asset's own fields match what `phlo catalogue sync` sends.
+            metadata={
+                "group_name": event.group_name,
+                "asset_key": event.asset_key or None,
+            },
+            columns=observed_columns,
+            facts=asset_facts,
+            masks=mask_for(str(target)) if observed_columns else None,
+        ),
+        {
+            "event_type": "catalog.signal.recorded",
+            "data": {
+                "urn": urn,
+                "kind": "last_run",
+                "status": _status(event.status),
+                "payload": {
+                    "status": event.status,
+                    **({"branch_name": event.branch_name} if event.branch_name else {}),
+                    **(event.metrics or {}),
+                },
+            },
+        },
+    ]
+    inline_checks = (
+        (event.metrics or {}).get("quality_checks") if isinstance(event.metrics, dict) else None
+    )
+    if isinstance(inline_checks, list) and inline_checks:
+        checks = [item for item in inline_checks if isinstance(item, dict)]
+        if checks:
+            events_out.append(_quality_signal(urn, checks))
+    return events_out
+
+
+def _transform_events(event: TransformEvent, ctx: _Translation) -> list[dict[str, Any]]:
+    project = ctx.project
+    columns = ctx.columns
+    store_name = ctx.store_name
+    asset_key = ctx.asset_key
+    facts_for = ctx.facts_for
+    mask_for = ctx.mask_for
+    models = (
+        list(event.model_names) if event.model_names else ([str(asset_key)] if asset_key else [])
+    )
+    if not models:
+        return []
+    observed = columns if isinstance(columns, dict) else {}
+    relations = _relations(event.metrics)
+    out: list[dict[str, Any]] = []
+    for model in models:
+        # Name the model by the table it builds, as ingestion and sync do.
+        relation = relations.get(model, model)
+        urn = build_asset_urn(relation, project=project)
+        namespace, name = _split_namespace_name(relation)
+        model_facts = facts_for(relation, model)
+        model_columns = observed.get(model)
+        out.append(
+            _asset_upsert(
+                urn=urn,
+                kind="model",
+                name=name,
+                namespace=namespace,
+                engine=event.tool or "",
+                store=store_name,
+                metadata={
+                    "target": event.target,
+                    "project_dir": event.project_dir,
+                    "asset_key": model if relation != model else None,
+                },
+                columns=model_columns,
+                facts=model_facts,
+                masks=mask_for(relation) if model_columns else None,
+            )
+        )
+        out.append(
+            {
+                "event_type": "catalog.signal.recorded",
+                "data": {
+                    "urn": urn,
+                    "kind": "last_run",
+                    "status": _status(event.status),
+                    "payload": {
+                        "tool": event.tool,
+                        "status": event.status,
+                        **{k: v for k, v in (event.metrics or {}).items() if k != "relations"},
+                    },
+                },
+            }
+        )
+    return out
+
+
+def _quality_events(event: QualityResultEvent, ctx: _Translation) -> list[dict[str, Any]]:
+    project = ctx.project
+    corr = ctx.corr
+    asset_key = ctx.asset_key
+    quality_ledger = ctx.quality_ledger
+    meta_table = (event.metadata or {}).get("table") if isinstance(event.metadata, dict) else None
+    target = meta_table or asset_key
+    if not target or str(target) == "__pipeline__":
+        return []
+    urn = build_asset_urn(str(target), project=project)
+    result = {
+        "check_name": event.check_name,
+        "check_type": event.check_type,
+        "passed": event.passed,
+        "severity": event.severity,
+    }
+    run_id = getattr(corr, "run_id", None)
+    if quality_ledger is not None:
+        merged = quality_ledger.record(urn, run_id, event.check_name, event.passed)
+        checks = [{"check_name": n, "passed": p} for n, p in merged.items()]
+        checks = [result if c["check_name"] == event.check_name else c for c in checks]
+    else:
+        checks = [result]
+    signal = _quality_signal(urn, checks)
+    signal["data"]["payload"].update(
+        {"last_check": {**result, **(event.metadata or {})}, "run_id": run_id}
+    )
+    return [signal]
+
+
+def _lineage_events(event: LineageEvent, ctx: _Translation) -> list[dict[str, Any]]:
+    project = ctx.project
+    corr = ctx.corr
+    out = []
+    relations = _relations(event.metadata)
+    edges = [
+        (relations.get(str(up), str(up)), relations.get(str(down), str(down)))
+        for up, down in event.edges
+    ]
+    upstreams: OrderedDict[str, list[str]] = OrderedDict()
+    for upstream, downstream, external in _collapse_content_addressed(edges):
+        upstream_urn = (
+            _external_source_urn(upstream)
+            if external
+            else build_asset_urn(upstream, project=project)
+        )
+        if external:
+            out.append(
+                _asset_upsert(
+                    urn=upstream_urn,
+                    kind="source",
+                    name=upstream,
+                    namespace="",
+                    engine=_engine_from_producer(event.producer),
+                    store="",
+                    metadata=None,
+                    columns=None,
+                )
+            )
+        found = upstreams.setdefault(build_asset_urn(downstream, project=project), [])
+        if upstream_urn not in found:
+            found.append(upstream_urn)
+    run_id = getattr(corr, "run_id", None)
+    for downstream_urn, upstream_urns in upstreams.items():
+        data: dict[str, Any] = {
+            "downstream_urn": downstream_urn,
+            "source": "phlo",
+            "upstreams": [{"urn": urn} for urn in upstream_urns],
+        }
+        if run_id:
+            data["run_id"] = str(run_id)
+        out.append({"event_type": "catalog.lineage.replaced", "data": data})
+    return out
+
+
+def _schema_events(event: SchemaMigrationEvent, ctx: _Translation) -> list[dict[str, Any]]:
+    project = ctx.project
+    urn = build_asset_urn(event.table_name, project=project)
+    return [
+        {
+            "event_type": "catalog.signal.recorded",
+            "data": {
+                "urn": urn,
+                "kind": "contract",
+                "status": "passing"
+                if str(event.status or "").lower() in {"applied", "ok", "success"}
+                else str(event.status or "unknown"),
+                "payload": {
+                    "classification": event.classification,
+                    "change_count": event.change_count,
+                },
+            },
+        }
+    ]
+
+
 def translate_hook_event(
     event: HookEvent,
     *,
@@ -289,209 +521,28 @@ def translate_hook_event(
     ``facts`` indexes asset declarations by relation and asset key; ``masks``
     maps a relation to its masked columns (defaults to ``access_policies``).
     """
-    facts = facts or {}
-    mask_for = masks if callable(masks) else column_masks
-
-    def facts_for(*names: Any) -> AssetFacts | None:
-        for item in names:
-            if item and (found := facts.get(str(item))) is not None:
-                return found
-        return None
-
     corr = getattr(event, "correlation", None)
-    asset_key = getattr(corr, "asset_key", None) or getattr(event, "asset_key", None)
-    store_name = _active_table_store_name() if store is None else store
+    ctx = _Translation(
+        project=project,
+        columns=columns,
+        store_name=_active_table_store_name() if store is None else store,
+        quality_ledger=quality_ledger,
+        facts=facts or {},
+        mask_for=masks if callable(masks) else column_masks,
+        corr=corr,
+        asset_key=getattr(corr, "asset_key", None) or getattr(event, "asset_key", None),
+    )
 
     if isinstance(event, IngestionEvent) and event.event_type == "ingestion.end":
-        target = event.table_name or asset_key
-        if not target:
-            return []
-        urn = build_asset_urn(str(target), project=project)
-        namespace, name = _split_namespace_name(str(target))
-        asset_facts = facts_for(target, event.asset_key, asset_key)
-        observed_columns = columns if isinstance(columns, list) else None
-        events_out: list[dict[str, Any]] = [
-            _asset_upsert(
-                urn=urn,
-                kind="table",
-                name=name,
-                namespace=namespace or (event.group_name or ""),
-                engine=_engine_from_producer(event.producer),
-                store=store_name,
-                # Run context (such as the branch) goes on the run signal, so
-                # the asset's own fields match what `phlo catalogue sync` sends.
-                metadata={
-                    "group_name": event.group_name,
-                    "asset_key": event.asset_key or None,
-                },
-                columns=observed_columns,
-                facts=asset_facts,
-                masks=mask_for(str(target)) if observed_columns else None,
-            ),
-            {
-                "event_type": "catalog.signal.recorded",
-                "data": {
-                    "urn": urn,
-                    "kind": "last_run",
-                    "status": _status(event.status),
-                    "payload": {
-                        "status": event.status,
-                        **({"branch_name": event.branch_name} if event.branch_name else {}),
-                        **(event.metrics or {}),
-                    },
-                },
-            },
-        ]
-        inline_checks = (
-            (event.metrics or {}).get("quality_checks") if isinstance(event.metrics, dict) else None
-        )
-        if isinstance(inline_checks, list) and inline_checks:
-            checks = [item for item in inline_checks if isinstance(item, dict)]
-            if checks:
-                events_out.append(_quality_signal(urn, checks))
-        return events_out
-
+        return _ingestion_events(event, ctx)
     if isinstance(event, TransformEvent) and event.event_type == "transform.end":
-        models = (
-            list(event.model_names)
-            if event.model_names
-            else ([str(asset_key)] if asset_key else [])
-        )
-        if not models:
-            return []
-        observed = columns if isinstance(columns, dict) else {}
-        relations = _relations(event.metrics)
-        out: list[dict[str, Any]] = []
-        for model in models:
-            # Name the model by the table it builds, as ingestion and sync do.
-            relation = relations.get(model, model)
-            urn = build_asset_urn(relation, project=project)
-            namespace, name = _split_namespace_name(relation)
-            model_facts = facts_for(relation, model)
-            model_columns = observed.get(model)
-            out.append(
-                _asset_upsert(
-                    urn=urn,
-                    kind="model",
-                    name=name,
-                    namespace=namespace,
-                    engine=event.tool or "",
-                    store=store_name,
-                    metadata={
-                        "target": event.target,
-                        "project_dir": event.project_dir,
-                        "asset_key": model if relation != model else None,
-                    },
-                    columns=model_columns,
-                    facts=model_facts,
-                    masks=mask_for(relation) if model_columns else None,
-                )
-            )
-            out.append(
-                {
-                    "event_type": "catalog.signal.recorded",
-                    "data": {
-                        "urn": urn,
-                        "kind": "last_run",
-                        "status": _status(event.status),
-                        "payload": {
-                            "tool": event.tool,
-                            "status": event.status,
-                            **{k: v for k, v in (event.metrics or {}).items() if k != "relations"},
-                        },
-                    },
-                }
-            )
-        return out
-
+        return _transform_events(event, ctx)
     if isinstance(event, QualityResultEvent):
-        meta_table = (
-            (event.metadata or {}).get("table") if isinstance(event.metadata, dict) else None
-        )
-        target = meta_table or asset_key
-        if not target or str(target) == "__pipeline__":
-            return []
-        urn = build_asset_urn(str(target), project=project)
-        result = {
-            "check_name": event.check_name,
-            "check_type": event.check_type,
-            "passed": event.passed,
-            "severity": event.severity,
-        }
-        run_id = getattr(corr, "run_id", None)
-        if quality_ledger is not None:
-            merged = quality_ledger.record(urn, run_id, event.check_name, event.passed)
-            checks = [{"check_name": n, "passed": p} for n, p in merged.items()]
-            checks = [result if c["check_name"] == event.check_name else c for c in checks]
-        else:
-            checks = [result]
-        signal = _quality_signal(urn, checks)
-        signal["data"]["payload"].update(
-            {"last_check": {**result, **(event.metadata or {})}, "run_id": run_id}
-        )
-        return [signal]
-
+        return _quality_events(event, ctx)
     if isinstance(event, LineageEvent) and event.edges:
-        out = []
-        relations = _relations(event.metadata)
-        edges = [
-            (relations.get(str(up), str(up)), relations.get(str(down), str(down)))
-            for up, down in event.edges
-        ]
-        upstreams: OrderedDict[str, list[str]] = OrderedDict()
-        for upstream, downstream, external in _collapse_content_addressed(edges):
-            upstream_urn = (
-                _external_source_urn(upstream)
-                if external
-                else build_asset_urn(upstream, project=project)
-            )
-            if external:
-                out.append(
-                    _asset_upsert(
-                        urn=upstream_urn,
-                        kind="source",
-                        name=upstream,
-                        namespace="",
-                        engine=_engine_from_producer(event.producer),
-                        store="",
-                        metadata=None,
-                        columns=None,
-                    )
-                )
-            found = upstreams.setdefault(build_asset_urn(downstream, project=project), [])
-            if upstream_urn not in found:
-                found.append(upstream_urn)
-        run_id = getattr(corr, "run_id", None)
-        for downstream_urn, upstream_urns in upstreams.items():
-            data: dict[str, Any] = {
-                "downstream_urn": downstream_urn,
-                "source": "phlo",
-                "upstreams": [{"urn": urn} for urn in upstream_urns],
-            }
-            if run_id:
-                data["run_id"] = str(run_id)
-            out.append({"event_type": "catalog.lineage.replaced", "data": data})
-        return out
-
+        return _lineage_events(event, ctx)
     if isinstance(event, SchemaMigrationEvent) and event.table_name:
-        urn = build_asset_urn(event.table_name, project=project)
-        return [
-            {
-                "event_type": "catalog.signal.recorded",
-                "data": {
-                    "urn": urn,
-                    "kind": "contract",
-                    "status": "passing"
-                    if str(event.status or "").lower() in {"applied", "ok", "success"}
-                    else str(event.status or "unknown"),
-                    "payload": {
-                        "classification": event.classification,
-                        "change_count": event.change_count,
-                    },
-                },
-            }
-        ]
-
+        return _schema_events(event, ctx)
     return []
 
 

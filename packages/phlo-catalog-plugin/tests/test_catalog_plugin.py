@@ -496,7 +496,12 @@ def test_declared_metadata_reaches_the_upsert_and_columns() -> None:
         AssetSpec(key="report", group=None, description="no table"),
     ]
     facts = facts_from_specs(specs)
-    assert set(facts) == {"raw.customers", "dlt_customers", "staging.stg_customers", "stg_customers"}
+    assert set(facts) == {
+        "raw.customers",
+        "dlt_customers",
+        "staging.stg_customers",
+        "stg_customers",
+    }
     assert facts["stg_customers"].deps == ("raw.customers",)
     assert facts["stg_customers"].kind == "model"
 

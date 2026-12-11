@@ -1218,17 +1218,17 @@ export function CatalogExtensionPage() {
                                 editingCol === c.name
                                   ? el(
                                       'div',
-                                      { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+                                      { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', minWidth: '260px' } },
                                       el('input', {
                                         className: 'phlo-cat-input',
-                                        style: { padding: '4px 8px', fontSize: '12px' },
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '1 1 100%' },
                                         value: draftColDesc,
                                         placeholder: 'Column description…',
                                         onChange: (e) => setDraftColDesc(e.target.value),
                                       }),
                                       el('input', {
                                         className: 'phlo-cat-input',
-                                        style: { padding: '4px 8px', fontSize: '12px', width: '110px', flex: '0 0 auto' },
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '1 1 90px' },
                                         value: draftColClass,
                                         placeholder: 'Classification',
                                         'aria-label': 'Classification',
@@ -1236,7 +1236,7 @@ export function CatalogExtensionPage() {
                                       }),
                                       el('input', {
                                         className: 'phlo-cat-input',
-                                        style: { padding: '4px 8px', fontSize: '12px', width: '140px', flex: '0 0 auto' },
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '2 1 140px' },
                                         value: draftColTags,
                                         placeholder: 'Tags, comma separated',
                                         'aria-label': 'Tags',

@@ -65,7 +65,9 @@ def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypat
     monkeypatch.setattr(
         v1_catalog,
         "get_request_principal",
-        lambda request: AuthPrincipal(subject="u-1", principal_type="user", email="ana@example.org"),
+        lambda request: AuthPrincipal(
+            subject="u-1", principal_type="user", email="ana@example.org"
+        ),
     )
     captured = _capture(monkeypatch)
     client = _build_client()
@@ -88,7 +90,9 @@ def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypat
     assert "x-phlo-user" not in read_req.headers
     scheme, token = read_req.headers["authorization"].split(" ", 1)
     assert scheme == "Bearer" and token != "caller-jwt"
-    claims = jwt.decode(token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api")
+    claims = jwt.decode(
+        token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api"
+    )
     assert claims["sub"] == "ana@example.org"
     assert claims["actions"] == ["catalog.read"]
     assert claims["exp"] - claims["iat"] <= 60
@@ -100,7 +104,9 @@ def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypat
     )
     assert patch_resp.status_code == 200
     token = captured[2].headers["authorization"].split(" ", 1)[1]
-    claims = jwt.decode(token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api")
+    claims = jwt.decode(
+        token, _KEY, algorithms=["HS256"], audience="phlo-catalog", issuer="phlo-api"
+    )
     assert claims["actions"] == ["catalog.edit"]
 
 
