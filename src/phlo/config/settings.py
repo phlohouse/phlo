@@ -48,6 +48,10 @@ class Settings(BaseConfig):
         default="WARNING",
         description="Resolved default log level for Phlo. Telemetry also projects the exact process override alone: absent is blank, stripped uppercase DEBUG preserves framework logs; no dotenv fallback in that projection.",
     )
+    phlo_log_export_level: str | None = Field(
+        default=None,
+        description="Lowest log level sent to log destinations that subscribe to Phlo's logs (OpenTelemetry, so ClickStack), when lower than PHLO_LOG_LEVEL; the console and log files keep PHLO_LOG_LEVEL. Unset sends what the console shows. A telemetry service (ClickStack) sets INFO for the services that export to it.",
+    )
     phlo_log_format: str = Field(
         default="auto",
         description="Log format (auto|json|console)",
@@ -58,7 +62,10 @@ class Settings(BaseConfig):
     )
     phlo_log_service_name: str = Field(
         default="phlo",
-        description="Default service name for log records",
+        validation_alias=AliasChoices(
+            "PHLO_SERVICE_NAME", "OTEL_SERVICE_NAME", "PHLO_LOG_SERVICE_NAME"
+        ),
+        description="Name this process reports itself by in logs, telemetry and OpenTelemetry resources; first present of PHLO_SERVICE_NAME, OTEL_SERVICE_NAME, PHLO_LOG_SERVICE_NAME. Generated service containers set PHLO_SERVICE_NAME to their service name; elsewhere (the host CLI) it is phlo.",
     )
     phlo_log_file_template: str = Field(
         default=".phlo/logs/{YMD}.log",

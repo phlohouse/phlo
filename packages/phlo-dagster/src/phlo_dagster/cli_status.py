@@ -5,9 +5,9 @@ into Dagster asset materialization status, freshness, and service health.
 It queries the Dagster GraphQL API to retrieve real-time state information.
 
 Features:
-    - Asset status: Materialization state, last run time, and freshness
-      indicators derived only from wired evidence sources; assets without a
-      wired evidence source report unknown
+    - Asset status: last run (success, failure, cancelled or running), when
+      it last wrote, and freshness, from Dagster's record of every run;
+      assets Dagster gives no answer for report unknown
     - Service health: Dagster, plus Trino, MinIO and Nessie when the
       project's stack runs them
     - Filtering: By asset group, stale status
@@ -290,9 +290,16 @@ def _get_asset_status(
             ):
                 raise click.ClickException("Dagster did not return an asset status result.")
             if result and "data" in result:
-                for asset in result["data"].get("assetsOrError", {}).get("nodes", []):
-                    if not isinstance(asset, dict):
-                        continue
+                nodes = [
+                    asset
+                    for asset in result["data"].get("assetsOrError", {}).get("nodes", [])
+                    if isinstance(asset, dict)
+                ]
+                latest = _latest_runs(
+                    dagster_url,
+                    [(asset.get("key") or {}).get("path") or [] for asset in nodes],
+                )
+                for asset in nodes:
                     asset_key = asset.get("key") or {}
                     asset_definition = asset.get("definition") or {}
                     asset_path = asset_key.get("path", [])
@@ -302,8 +309,7 @@ def _get_asset_status(
                     if group and asset_group != group:
                         continue
 
-                    # Get last materialization from the wired evidence source
-                    evidence = _get_asset_last_run(asset_name)
+                    evidence = latest.get(asset_name, AssetRunEvidence(available=False))
                     if evidence.available:
                         last_run = evidence.last_run
                         is_stale: bool | None = _check_if_stale(last_run)
@@ -312,8 +318,8 @@ def _get_asset_status(
                         )
                         freshness = _get_freshness_indicator(last_run)
                     else:
-                        # No wired evidence source: report unknown, never a
-                        # stub-derived never_run/stale state.
+                        # Dagster could not say: report unknown, never a
+                        # made-up never_run/stale state.
                         last_run = None
                         is_stale = None
                         status_value = "unknown"
@@ -372,25 +378,108 @@ def _get_asset_status(
 class AssetRunEvidence:
     """Per-asset run evidence behind the status report.
 
-    ``available`` is False when no wired evidence source backs the asset. An
-    unwired asset must display as unknown and must never inherit
-    ``never_run``/``stale`` from a stub, a default, or an empty snapshot. When
-    ``available`` is True, ``last_run`` is the wired record, or None when the
-    wired source has no run for the asset (a legitimate ``never_run``).
+    ``available`` is False when Dagster gave no answer for the asset. Such an
+    asset displays as unknown and never inherits ``never_run``/``stale`` from
+    a default or an empty snapshot. When ``available`` is True, ``last_run`` is
+    the asset's last run, or None when it has never run (a real ``never_run``).
     """
 
     available: bool
     last_run: dict[str, Any] | None = None
 
 
-def _get_asset_last_run(asset_name: str) -> AssetRunEvidence:
-    """Return the wired run evidence for an asset.
+_LATEST_RUNS_QUERY = """
+query PhloStatusLatestRuns($keys: [AssetKeyInput!]!) {
+    assetsLatestInfo(assetKeys: $keys) {
+        assetKey { path }
+        inProgressRunIds
+        latestMaterialization { runId timestamp }
+        latestRun { id status startTime endTime }
+    }
+}
+"""
 
-    No per-asset run-evidence source is wired into this command yet. The
-    command therefore reports unknown instead of fabricating ``never_run`` or
-    ``stale`` for every asset.
+# Dagster run statuses that ended without the asset being written.
+_UNSUCCESSFUL_RUN_STATUSES = {"FAILURE": "failure", "CANCELED": "cancelled"}
+
+
+def _latest_runs(dagster_url: str, paths: list[list[str]]) -> dict[str, AssetRunEvidence]:
+    """Ask Dagster for each asset's latest run and materialization.
+
+    Dagster records every run, whichever way it was started (``phlo
+    materialize``, a schedule, a sensor or the UI), so it is the evidence
+    behind the status report. An asset Dagster gives no answer for, or a
+    query that fails, leaves the asset unknown.
     """
-    return AssetRunEvidence(available=False)
+    keys = [{"path": path} for path in paths if path]
+    if not keys:
+        return {}
+    try:
+        response = http_requests.post(
+            dagster_url,
+            json={"query": _LATEST_RUNS_QUERY, "variables": {"keys": keys}},
+            headers=gateway_auth_headers(dagster_url),
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (requests_exceptions.RequestException, ValueError) as exc:
+        logger.warning("dagster_status_latest_runs_failed", error=str(exc))
+        return {}
+    infos = (
+        (payload.get("data") or {}).get("assetsLatestInfo") if isinstance(payload, dict) else None
+    )
+    if not isinstance(infos, list):
+        errors = payload.get("errors") if isinstance(payload, dict) else None
+        logger.warning("dagster_status_latest_runs_unanswered", errors=errors)
+        return {}
+    evidence: dict[str, AssetRunEvidence] = {}
+    for info in infos:
+        if not isinstance(info, dict):
+            continue
+        path = (info.get("assetKey") or {}).get("path") or []
+        if path:
+            evidence["/".join(path)] = AssetRunEvidence(available=True, last_run=_last_run(info))
+    return evidence
+
+
+def _last_run(info: dict[str, Any]) -> dict[str, Any] | None:
+    """The asset's last run as the report shows it, or None if it never ran."""
+    materialization = info.get("latestMaterialization") or {}
+    run = info.get("latestRun") or {}
+    materialized_at = _from_epoch(materialization.get("timestamp"), milliseconds=True)
+    if info.get("inProgressRunIds"):
+        return {
+            "status": "running",
+            "run_id": info["inProgressRunIds"][0],
+            "timestamp": _from_epoch(run.get("startTime")) if run else None,
+            # Freshness still reflects the last write while a new run is under way.
+            "written_at": materialized_at,
+        }
+    unsuccessful = _UNSUCCESSFUL_RUN_STATUSES.get(str(run.get("status") or ""))
+    if unsuccessful and run.get("id") != materialization.get("runId"):
+        return {
+            "status": unsuccessful,
+            "run_id": run.get("id"),
+            "timestamp": _from_epoch(run.get("endTime") or run.get("startTime")),
+            "written_at": materialized_at,
+        }
+    if materialization:
+        return {
+            "status": "success",
+            "run_id": materialization.get("runId"),
+            "timestamp": materialized_at,
+        }
+    return None
+
+
+def _from_epoch(value: Any, *, milliseconds: bool = False) -> datetime | None:
+    """A Dagster timestamp (seconds, or milliseconds as a string) as a UTC datetime."""
+    try:
+        number = float(value)
+        return datetime.fromtimestamp(number / 1000 if milliseconds else number, tz=timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
 
 
 def _check_if_stale(last_run: dict[str, Any] | None) -> bool:
@@ -401,13 +490,20 @@ def _check_if_stale(last_run: dict[str, Any] | None) -> bool:
     if last_run.get("status") == "failure":
         return True
 
-    last_run_time = last_run.get("timestamp")
+    last_run_time = _written_at(last_run)
     if not last_run_time:
         return True
 
     # Check if older than 24 hours
     age = datetime.now(timezone.utc) - last_run_time
     return age > timedelta(hours=24)
+
+
+def _written_at(last_run: dict[str, Any]) -> datetime | None:
+    """When the asset was last written: a run that wrote nothing keeps the earlier write."""
+    if "written_at" in last_run:
+        return last_run["written_at"]
+    return last_run.get("timestamp")
 
 
 def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
@@ -418,9 +514,9 @@ def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
     if last_run.get("status") == "failure":
         return "failed"
 
-    last_run_time = last_run.get("timestamp")
+    last_run_time = _written_at(last_run)
     if not last_run_time:
-        return "unknown"
+        return "never_run" if "written_at" in last_run else "unknown"
 
     age = datetime.now(timezone.utc) - last_run_time
 
@@ -603,6 +699,22 @@ def _jsonable(value):
     return value
 
 
+_STATUS_CELLS = {
+    "success": "[green]✓ success[/green]",
+    "failure": "[red]✗ failed[/red]",
+    "running": "[cyan]… running[/cyan]",
+    "cancelled": "[yellow]■ cancelled[/yellow]",
+    "never_run": "[dim]never run[/dim]",
+}
+_FRESHNESS_CELLS = {
+    "fresh": "[green]Fresh[/green]",
+    "okay": "[yellow]Okay[/yellow]",
+    "stale": "[red]Stale[/red]",
+    "failed": "[red]Failed[/red]",
+    "unknown": "[dim]— unknown[/dim]",
+}
+
+
 def _display_asset_status(
     assets: list[dict[str, Any]],
     group: str | None = None,
@@ -622,30 +734,10 @@ def _display_asset_status(
     table.add_column("Freshness", style="yellow")
 
     for asset in sorted(assets, key=lambda a: a["name"]):
-        # Status color
-        asset_status = asset["status"]
-        if asset_status == "success":
-            status_str = "[green]✓ success[/green]"
-        elif asset_status == "failure":
-            status_str = "[red]✗ failed[/red]"
-        else:
-            status_str = "[yellow]⚠ unknown[/yellow]"
-
-        # Freshness color
+        status_str = _STATUS_CELLS.get(asset["status"], "[yellow]⚠ unknown[/yellow]")
         freshness = asset["freshness"]
-        if freshness == "fresh":
-            freshness_str = "[green]Fresh[/green]"
-        elif freshness == "okay":
-            freshness_str = "[yellow]Okay[/yellow]"
-        elif freshness == "stale":
-            freshness_str = "[red]Stale[/red]"
-        elif freshness == "failed":
-            freshness_str = "[red]Failed[/red]"
-        elif freshness == "unknown":
-            # No wired evidence source: never present unknown as never-run.
-            freshness_str = "[dim]— unknown[/dim]"
-        else:
-            freshness_str = "[dim]Never run[/dim]"
+        # Dagster gave no answer: never present unknown as never-run.
+        freshness_str = _FRESHNESS_CELLS.get(freshness, "[dim]Never run[/dim]")
 
         # Last run time
         last_run = asset.get("last_run")

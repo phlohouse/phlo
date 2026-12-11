@@ -523,8 +523,9 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         for attempt in step.attempts:
             _sort(attempt.node)
     if tree.steps and not tree.finished:
-        # No run verdict yet (it is written by a sensor a little later):
-        # every step having reported is as finished as this view can know.
+        # No run verdict yet (the run's executor notes it as the run ends;
+        # a run cut off before that only gets the sensor's, later): every
+        # step having reported is as finished as this view can know.
         tree.finished = True
     if tree.duration_ms is None and tree.steps:
         tree.duration_ms = _span_ms(tree.started_at, tree.ended_at)
@@ -611,7 +612,11 @@ def _error_text(node: Node) -> tuple[str | None, str]:
     code = error.get("code")
     if not error_type and isinstance(code, str) and code:
         error_type = code
-    return (str(error_type) if error_type else None), str(error.get("message") or "")
+    message = str(error.get("message") or "")
+    if error_type and message.startswith(f"{error_type}: "):
+        # A message that already names its type (a step failure's description).
+        message = message[len(f"{error_type}: ") :]
+    return (str(error_type) if error_type else None), message
 
 
 def _failed_stage(node: Node) -> Node | None:

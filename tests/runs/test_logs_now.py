@@ -764,3 +764,31 @@ def test_no_note_is_written_outside_a_run(tmp_path: Path, monkeypatch) -> None:
     telemetry._note_started("stage", "extract")
     drain.close()
     assert list(journal.iter_events(root)) == []
+
+
+def test_a_run_whose_executor_noted_its_end_is_not_running(tmp_path: Path, monkeypatch) -> None:
+    """The run's own result, noted as it ends, ends it at once in the view."""
+    _no_services(monkeypatch)
+    began = NOW - timedelta(seconds=10)
+    steps_only = [event for event in _run("done", began) if event["event"] != "pipeline.run"]
+    (tmp_path / "without").mkdir()
+    (tmp_path / "with").mkdir()
+    without = _project(tmp_path / "without", *_history(), steps_only)
+    # Steps alone may still be followed by more: the view waits a little.
+    assert [running.run_id for running in _view(without).now] == ["done"]
+
+    noted = _event("pipeline.run", began, run="done", duration_ms=3000)
+    noted["attributes"] = {"noted_by": "executor"}
+    root = _project(tmp_path / "with", *_history(), [*steps_only, noted])
+    assert _view(root).now == []
+
+
+def test_a_result_reported_twice_counts_once(tmp_path: Path) -> None:
+    """The executor's note and the sensor's later report are one verdict."""
+    events = _run("twice", NOW - timedelta(minutes=5), failed=True)
+    sensor = dict(events[-1], event_id="sensor-report")
+    root = _project(tmp_path, [*events, sensor])
+    (run,) = journal.list_runs(root)
+    assert run.failed
+    # The failed stage, the failed step and one failed run.
+    assert run.errors == 3

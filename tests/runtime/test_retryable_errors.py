@@ -8,7 +8,9 @@ from phlo.exceptions import (
     DLTPipelineError,
     NonRetryableError,
     PhloValidationError,
+    RetryableError,
     non_retryable_cause,
+    retry_refusal,
 )
 
 
@@ -47,11 +49,41 @@ def _wrapped(error: Exception) -> Exception:
         NonRetryableError("export is empty"),
         NonRetryableError("wraps a timeout"),
         _HttpError(404),
+        FileNotFoundError("data/missing.csv"),
+        PermissionError("data/locked.csv"),
     ],
 )
 def test_deterministic_errors_are_not_retried_even_when_wrapped(error):
     assert non_retryable_cause(error) is error
     assert non_retryable_cause(_wrapped(error)) is error
+    assert retry_refusal(error) == "the same input fails the same way on every attempt"
+
+
+class OperationalError(Exception):
+    """Named like a DB-API driver's connection error."""
+
+
+class _ClientError(Exception):
+    """Like botocore's ClientError: the parsed response is a dict."""
+
+    def __init__(self, status: int):
+        super().__init__(f"S3 said {status}")
+        self.response = {"ResponseMetadata": {"HTTPStatusCode": status}}
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("worker process crashed"),
+        Exception("something unknown"),
+        MemoryError(),
+    ],
+)
+def test_unknown_errors_are_not_retried(error):
+    """Only recognised temporary failures are retried; an unknown error fails at once."""
+    assert non_retryable_cause(error) is error
+    assert non_retryable_cause(_wrapped(error)) is not None
+    assert "RetryableError" in retry_refusal(error)
 
 
 @pytest.mark.parametrize(
@@ -61,10 +93,12 @@ def test_deterministic_errors_are_not_retried_even_when_wrapped(error):
         TimeoutError("read timed out"),
         _HttpError(503),
         _HttpError(429),
-        RuntimeError("something unknown"),
+        RetryableError("source is warming up"),
+        OperationalError("server closed the connection unexpectedly"),
+        _ClientError(503),
     ],
 )
-def test_transient_and_unknown_errors_stay_retryable(error):
+def test_transient_errors_stay_retryable(error):
     assert non_retryable_cause(error) is None
     assert non_retryable_cause(_wrapped(error)) is None
 
@@ -83,3 +117,18 @@ def test_non_retryable_error_wins_over_a_transient_cause():
     error = NonRetryableError("give up")
     error.__cause__ = TimeoutError("slow")
     assert non_retryable_cause(error) is error
+
+
+def test_a_client_error_with_a_4xx_status_is_not_retried():
+    error = _ClientError(403)
+    assert non_retryable_cause(error) is error
+
+
+def test_retryable_error_can_mark_an_unknown_error_temporary():
+    try:
+        try:
+            raise RuntimeError("upstream job not finished")
+        except RuntimeError as unknown:
+            raise RetryableError("try again shortly") from unknown
+    except RetryableError as error:
+        assert non_retryable_cause(error) is None

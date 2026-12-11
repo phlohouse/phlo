@@ -50,6 +50,7 @@ from phlo_dagster.asset_diagnostics import merge_definitions_with_duplicate_diag
 from phlo_dagster.framework.asset_check_inventory import add_asset_check_inventory
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
 from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
+from phlo_dagster.run_end import noting_run_end
 from phlo_dagster.settings import get_settings
 from phlo.logging import get_logger, setup_logging
 
@@ -143,12 +144,12 @@ def _default_executor() -> dg.ExecutorDefinition | None:
     # Priority 1: Explicit force in-process
     if settings.phlo_force_in_process_executor:
         logger.info("Using in-process executor (forced via PHLO_FORCE_IN_PROCESS_EXECUTOR)")
-        return dg.in_process_executor
+        return noting_run_end(dg.in_process_executor)
 
     # Priority 2: Explicit force multiprocess
     if settings.phlo_force_multiprocess_executor:
         logger.info("Using multiprocess executor (forced via PHLO_FORCE_MULTIPROCESS_EXECUTOR)")
-        return dg.multiprocess_executor.configured({"max_concurrent": 4})
+        return noting_run_end(dg.multiprocess_executor).configured({"max_concurrent": 4})
 
     # Priority 3: Check host platform (for Docker on macOS detection)
     host_platform = settings.phlo_host_platform
@@ -162,11 +163,11 @@ def _default_executor() -> dg.ExecutorDefinition | None:
     # Use in-process executor if host is macOS
     if host_platform == "Darwin":
         logger.info("Using in-process executor (host platform: Darwin/macOS)")
-        return dg.in_process_executor
+        return noting_run_end(dg.in_process_executor)
 
     # Default: multiprocess executor for Linux
     logger.info("using_multiprocess_executor", host_platform=host_platform)
-    return dg.multiprocess_executor.configured({"max_concurrent": 4})
+    return noting_run_end(dg.multiprocess_executor).configured({"max_concurrent": 4})
 
 
 def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:

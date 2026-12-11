@@ -334,9 +334,13 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
             if event.get("event") == "service.event" and attributes.get("ran_the_run"):
                 lost.setdefault(run_id, set()).add(str(attributes.get("action")))
             continue
+        name = event.get("event")
+        if name == "pipeline.run" and run_id in verdicts:
+            # The run's own process notes its result as it ends and the
+            # orchestrator's sensor reports it again later: count it once.
+            continue
         summary = runs.setdefault(run_id, RunSummary(run_id=run_id))
         asset = _note_event(summary, event)
-        name = event.get("event")
         if name in _STEP_EVENTS:
             failed = event.get("outcome") == "failure"
             if name == "pipeline.run":

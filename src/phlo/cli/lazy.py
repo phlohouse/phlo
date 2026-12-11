@@ -24,6 +24,8 @@ class LazyPhloGroup(PhloGroup):
         self.lazy_commands: dict[str, tuple[str, str]] = {}
         self.plugin_help: Callable[[], dict[str, str]] = dict
         self.load_plugins: Callable[[], None] | None = None
+        # Loads only the extensions known to provide a command, before the full scan.
+        self.load_plugins_for: Callable[[str], None] | None = None
 
     def list_commands(self, ctx: click.Context) -> list[str]:
         return sorted(set(self.commands) | self.lazy_commands.keys() | self.plugin_help().keys())
@@ -40,6 +42,9 @@ class LazyPhloGroup(PhloGroup):
                 self.add_command(command, cmd_name)
                 del self.lazy_commands[cmd_name]
             command = super().get_command(ctx, cmd_name)
+            if command is None and self.load_plugins_for is not None:
+                self.load_plugins_for(cmd_name)
+                command = super().get_command(ctx, cmd_name)
             if command is None and self.load_plugins is not None:
                 self.load_plugins()
                 command = super().get_command(ctx, cmd_name)

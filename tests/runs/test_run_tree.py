@@ -547,3 +547,19 @@ def test_new_journal_directories_take_the_project_owner(
     assert [name for name, _, _ in changed][:2] == ["runs", "journal"]
     assert len(changed) == 3  # plus the day directory
     assert {(uid, gid) for _, uid, gid in changed} == {(owner.st_uid, owner.st_gid)}
+
+
+def test_an_error_message_that_names_its_type_is_not_doubled() -> None:
+    from phlo.runs.tree import Node, _error_text
+
+    node = Node(
+        kind="step",
+        event="pipeline.step",
+        label="broken",
+        error={
+            "exception_type": "RuntimeError",
+            "message": "RuntimeError: worker crashed (not retried: ...)",
+        },
+    )
+
+    assert _error_text(node) == ("RuntimeError", "worker crashed (not retried: ...)")
