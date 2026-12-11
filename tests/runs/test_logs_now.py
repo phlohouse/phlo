@@ -626,8 +626,11 @@ def test_the_view_says_when_the_services_were_not_looked_at(tmp_path: Path, monk
     root = _project(tmp_path)
     _no_services(monkeypatch)
     assert "no container runtime" in _view(root).note
-    _watched(monkeypatch, FakeRuntime([]))
-    assert _view(root).note == "the services are not running"
+    off = FakeRuntime([], events=[_down("trino", NOW - timedelta(minutes=10), exit_code=143)])
+    _watched(monkeypatch, off)
+    view = _view(root)
+    assert view.note == "the services are not running"
+    assert view.unusual == []
 
 
 def test_windows_are_named_as_people_say_them() -> None:
