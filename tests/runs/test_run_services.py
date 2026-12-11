@@ -78,17 +78,37 @@ def _failed_run(run: str = RUN, minute: int = 0) -> list[dict[str, Any]]:
     error = {"message": "connection refused", "exception_type": "ConnectionError"}
     common = {"run": run, "minute": minute}
     return [
-        _event("pipeline.step", 1, span="s", duration_ms=30000, outcome="failure", error=error, **common),
         _event(
-            "pipeline.stage", 1, span="x", parent="s", duration_ms=25000,
-            attributes={"stage": "extract"}, **common,
+            "pipeline.step",
+            1,
+            span="s",
+            duration_ms=30000,
+            outcome="failure",
+            error=error,
+            **common,
         ),
         _event(
-            "pipeline.stage", 27, span="w", parent="s", duration_ms=100, outcome="failure",
-            attributes={"stage": "write"}, error=error, **common,
+            "pipeline.stage",
+            1,
+            span="x",
+            parent="s",
+            duration_ms=25000,
+            attributes={"stage": "extract"},
+            **common,
+        ),
+        _event(
+            "pipeline.stage",
+            27,
+            span="w",
+            parent="s",
+            duration_ms=100,
+            outcome="failure",
+            attributes={"stage": "write"},
+            error=error,
+            **common,
         ),
         _event("pipeline.run", 31, duration_ms=30000, outcome="failure", **common),
-    ]  # fmt: skip
+    ]
 
 
 def _good_run(run: str, minute: int) -> list[dict[str, Any]]:
@@ -96,15 +116,25 @@ def _good_run(run: str, minute: int) -> list[dict[str, Any]]:
     return [
         _event("pipeline.step", 1, span="s", duration_ms=3000, **common),
         _event(
-            "pipeline.stage", 1, span="x", parent="s", duration_ms=1000,
-            attributes={"stage": "extract"}, **common,
+            "pipeline.stage",
+            1,
+            span="x",
+            parent="s",
+            duration_ms=1000,
+            attributes={"stage": "extract"},
+            **common,
         ),
         _event(
-            "pipeline.stage", 2, span="w", parent="s", duration_ms=1000,
-            attributes={"stage": "write"}, **common,
+            "pipeline.stage",
+            2,
+            span="w",
+            parent="s",
+            duration_ms=1000,
+            attributes={"stage": "write"},
+            **common,
         ),
         _event("pipeline.run", 5, duration_ms=3000, **common),
-    ]  # fmt: skip
+    ]
 
 
 def _project(tmp_path: Path, *runs: list[dict[str, Any]], host: str = HOST) -> Path:
@@ -292,15 +322,21 @@ def test_a_service_already_down_is_reported_as_not_running(tmp_path: Path) -> No
         [
             _detail("dagster", HOST),
             _detail(
-                "nessie", "bbbbbbbbbbbb", status="exited", exit_code=137,
+                "nessie",
+                "bbbbbbbbbbbb",
+                status="exited",
+                exit_code=137,
                 finished_at="2026-12-10T13:58:00.000000000Z",
             ),
             _detail(
-                "minio-setup", "cccccccccccc", status="exited", exit_code=0,
+                "minio-setup",
+                "cccccccccccc",
+                status="exited",
+                exit_code=0,
                 finished_at="2026-12-10T13:00:05.000000000Z",
             ),
         ]
-    )  # fmt: skip
+    )
 
     tree = _with_services(root, runtime)
 
