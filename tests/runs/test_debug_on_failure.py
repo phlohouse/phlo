@@ -132,6 +132,18 @@ def test_a_step_that_fails_keeps_its_debug_detail(step: Any) -> None:
     assert [record.getMessage() for record in step.console] == ["vendor answered slowly"]
 
 
+def test_the_projects_own_lines_still_reach_the_run(
+    step: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, Any]] = []
+    monkeypatch.setattr(
+        telemetry, "emit", lambda name, **kw: sent.append((name, kw.get("attributes")))
+    )
+    with capture.capture_user_output():
+        _work(step)
+    assert [attributes["message"] for _name, attributes in sent] == ["fetched 500 rows"]
+
+
 def test_only_the_newest_lines_are_held(step: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(capture, "HELD_LINES", 3)
     with pytest.raises(ValueError, match="boom"), capture.capture_user_output():

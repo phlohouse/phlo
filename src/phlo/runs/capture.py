@@ -280,8 +280,13 @@ def _hold_detail(
     handler = _HeldDetail(root, routed_from)
     # The lowered loggers pass their records on to the root logger's handlers.
     # Any of those with no level of its own is pinned to the configured one,
-    # so nothing more reaches the console or a file.
-    pinned = [h for h in root_logger.handlers if h.level < routed_from]
+    # so nothing more reaches the console or a file. The handler that puts the
+    # project's own lines in the run is left alone: it has its own, lower bar.
+    pinned = [
+        h
+        for h in root_logger.handlers
+        if h.level < routed_from and not isinstance(h, _UserLogHandler)
+    ]
     levels = [h.level for h in pinned]
     for existing in pinned:
         existing.setLevel(routed_from)
