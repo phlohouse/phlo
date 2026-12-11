@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from phlo.runs import journal
+from phlo.runs import journal, services
 from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
 
@@ -90,6 +90,14 @@ def _local(moment: str) -> str:
     return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
 
 
+def _clock(moment: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+    except ValueError:
+        return moment
+    return parsed.astimezone().strftime("%H:%M:%S")
+
+
 def _commits(node: Node, found: list[Node]) -> list[Node]:
     for child in node.children:
         if child.kind == "commit" and not child.failed:
@@ -110,20 +118,50 @@ def _cause_lines(cause: Cause) -> list[str]:
     if where:
         lines.append(", ".join(where))
     if cause.attempts > 1:
-        if cause.same_error_attempts == cause.attempts:
+        if cause.error_type in {"OutOfMemory", "ContainerStopped"}:
+            lines.append(f"{cause.attempts} times in this run")
+        elif cause.same_error_attempts == cause.attempts:
             lines.append(f"the same error on all {cause.attempts} attempts")
         else:
             lines.append(
                 f"{cause.same_error_attempts} of {cause.attempts} attempts ended in this error"
             )
+    if cause.last_work:
+        lines.append(f"last heard from the run: {cause.last_work}")
     return lines
 
 
-def _guesses(diff: RunDiff | None, cause: Cause) -> list[str]:
+def _service_guesses(tree: RunTree, good: list[RunTree]) -> tuple[list[str], list[str]]:
+    """Services that went down during the run, and those that were down in a good run too.
+
+    The service that is the recorded cause is left out of both.
+    """
+    lost = tree.lost_to
+    before = {(e.service, e.action) for e in good[0].services.went_down} if good else set()
+    guesses, ruled_out = [], []
+    for event in tree.services.went_down:
+        if lost is not None and event.service == lost.service:
+            continue
+        if (event.service, event.action) in before:
+            ruled_out.append(f"{event.service} {services.describe(event)} in the last good run too")
+            continue
+        where = tree.at_work(event.at)
+        when = "since" if event.action == "not_running" else "at"
+        guesses.append(
+            f"{event.service} {services.describe(event)} {when} {_clock(event.at)}"
+            + (f", during {where}" if where else "")
+        )
+    return guesses, ruled_out
+
+
+def _guesses(diff: RunDiff | None, cause: Cause, about_services: list[str]) -> list[str]:
     if diff is None:
-        return []
+        return about_services
     measured = [c for c in ranked(diff.changed) if c.measure not in {"outcome", "attempts"}]
-    guesses = [f"{c.title}: {c.measure} {c.now}, {c.was}" for c in measured[:MAX_GUESSES]]
+    guesses = [
+        *about_services,
+        *(f"{c.title}: {c.measure} {c.now}, {c.was}" for c in measured[:MAX_GUESSES]),
+    ]
     guesses.extend(
         f'warned for the first time: "{message}"' for message in diff.new_warnings[:MAX_GUESSES]
     )
@@ -165,13 +203,16 @@ def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
 
 def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answer:
     """Build the answer for one run, about one asset when one was named."""
-    tree = build_run_tree(summary.run_id, journal.run_events(root, summary.run_id))
+    tree = build_run_tree(summary.run_id, services.run_events(root, summary.run_id))
+    cut_off = False
     if asset is not None:
-        # Other assets in the same run have their own answer.
-        tree = tree.only({asset})
+        # Other assets in the same run have their own answer. A run cut off
+        # by its container has no step for the asset, only the asset's name.
+        cut_off = tree.lost_to is not None and asset in tree.assets and not tree.steps
+        tree = tree if cut_off else tree.only({asset})
     subject = asset or f"run {tree.run_id[:8]}"
     short = tree.run_id[:8]
-    if asset is not None and not tree.steps:
+    if asset is not None and not tree.steps and not cut_off:
         return Answer(
             subject=subject,
             status="not_run",
@@ -209,11 +250,18 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         answer.note = "No earlier successful run is on record, so there is nothing to compare with."
     else:
         answer.note = "Cause is the error the run recorded. Probably is a guess from what changed."
+    about_services, ruled_out = _service_guesses(tree, good)
     if cause is not None:
         answer.cause = _cause_lines(cause)
-        answer.probably = _guesses(diff, cause)
+        answer.probably = _guesses(diff, cause, about_services)
+        if tree.lost_to is not None and not any(step.failed for step in tree.steps):
+            answer.note = (
+                "Cause is what the container runtime recorded: the run itself was cut off "
+                "before it could report an error."
+            )
     if diff is not None and diff.same:
         answer.not_cause = [f"as in the last good run: {', '.join(diff.same)}"]
+    answer.not_cause.extend(ruled_out)
     answer.effect = _effect(tree, good, asset)
     answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
     if diff is not None:

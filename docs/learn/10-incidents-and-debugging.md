@@ -50,7 +50,7 @@ Ask why it failed. The answer gives the recorded error, labelled guesses from wh
 phlo why last-failed
 ```
 
-Read the run as a tree, ending with the cause of the failure, and compare it with the last good run:
+Read the run as a tree, ending with the cause of the failure, and compare it with the last good run. The tree also lists any service whose container was killed, ran out of memory or restarted while the run was going:
 
 ```bash
 phlo logs --run last-failed

@@ -101,6 +101,57 @@ numbers are judged against the last 3 good runs
 
 The run is compared with the last successful run of the same steps. A number is listed as changed only when it is well outside the range of up to ten earlier good runs. `new` holds work and messages that no earlier good run had; `missing` holds work the last good run did and this one did not. Both commands take `--json`.
 
+### See what the services did during the run
+
+A run's own events cannot say that its container was killed for memory, or that the catalogue went away halfway through. `phlo logs --run` adds what the containers did while the run was going:
+
+```text
+run 01dee0d7  failed  after 3m 33s  partition 2026-12-10  started 02:00:41
+
+dlt_events
+├─ attempt 1 of 4  failed  26.3s  02:00:41
+...
+└─ attempt 4 of 4  failed  26.3s  02:03:48
+   ├─ extract  50 rows  ok  25.3s
+   └─ write  merge into raw.events  failed  108ms
+      └─ error ConnectionError: ... Connection refused
+
+services during this run
+├─ nessie  was killed (signal 9, exit code 137)  02:01:01  during dlt_events > extract  and did not come back
+│  its last lines before that:
+│    2026-12-10 02:00:57,836 INFO  [io.quarkus.http.access-log] ... "GET /api/v1/config HTTP/1.1" 200 62
+└─ 13 others had nothing to report
+
+Cause  ConnectionError: ... Connection refused
+       during write
+       the same error on all 4 attempts
+```
+
+A service is listed when its container exited, was killed, ran out of memory, restarted or turned unhealthy, when it was already down as the run began, or when it wrote lines that read as warnings or errors in the run's time window. `phlo why` puts a service that went down under **Probably**, and under **Not** when it was just as down in the last good run.
+
+When the container the run itself was in runs out of memory, the run cannot report anything. The services can, and that becomes the cause:
+
+```text
+run 4598ec1b  failed  partition 2026-12-10  started 02:53:16
+
+services during this run
+├─ dagster  ran out of memory (limit 4 GB)  4 times, 02:53:21 to 02:55:25  (this run was running in it)
+└─ 13 others had nothing to report
+
+Cause  OutOfMemory: the dagster container, which was running this run, ran out of memory (limit 4 GB)
+       4 times in this run
+       last heard from the run: "building the vendor payload in memory"
+```
+
+Raise the limit with `services.<name>.memory` in `phlo.yaml` (see [the configuration reference](../reference/configuration.md)), or make the step hold less in memory at once.
+
+Container runtimes forget their events within minutes, so while services are up a small background process on the host records them to `.phlo/runs`. `phlo services start`, `phlo materialize`, `phlo logs --run` and `phlo why` start it when it is not running, and it stops by itself once the project has no containers. A run says "nothing to report" only when it was watched from start to end; otherwise it says what is not known. To turn the recorder off:
+
+```yaml
+infrastructure:
+  record_service_events: false
+```
+
 Dagster at `http://localhost:10006` shows the same runs with its own step logs and asset checks.
 
 ## 3. Read the raw service output

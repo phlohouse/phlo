@@ -15,7 +15,7 @@ from typing import Any
 
 import click
 
-from phlo.runs import journal
+from phlo.runs import journal, services
 from phlo.runs.render import Style, clock, duration, plain, render_tree
 from phlo.runs.tree import (
     LOG_EVENT,
@@ -108,6 +108,17 @@ class LiveRunView:
             if run_id:
                 by_run.setdefault(run_id, []).append(event)
         return [build_run_tree(run_id, events) for run_id, events in by_run.items()]
+
+
+def with_service_activity(trees: list[RunTree]) -> list[RunTree]:
+    """The same runs, read again with what the services did while they ran."""
+    root = journal.journal_root()
+    if root is None:
+        return trees
+    return [
+        build_run_tree(tree.run_id, services.run_events(root, tree.run_id, finished=True))
+        for tree in trees
+    ]
 
 
 def run_result_lines(trees: list[RunTree]) -> list[str]:

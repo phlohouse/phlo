@@ -483,6 +483,15 @@ class InfrastructureConfig(BaseModel):
         ),
     )
 
+    record_service_events: StrictBool = Field(
+        default=True,
+        description=(
+            "Keep a record of container exits, kills, memory kills and restarts while "
+            "services are up, so `phlo logs --run` and `phlo why` can show them; false "
+            "turns the background recorder off."
+        ),
+    )
+
     @field_validator("services", mode="before")
     @classmethod
     def default_service_names(cls, value: Any) -> Any:

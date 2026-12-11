@@ -68,7 +68,13 @@ from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import display_command
-from phlo.runs.live import LiveRunView, run_failure_lines, run_result_lines
+from phlo.runs import recorder
+from phlo.runs.live import (
+    LiveRunView,
+    run_failure_lines,
+    run_result_lines,
+    with_service_activity,
+)
 from phlo.runs.tree import RunTree
 
 from phlo_dagster.containers import find_dagster_container
@@ -175,6 +181,8 @@ def _materialization_failure(
     output_json: bool,
 ) -> click.ClickException:
     """The error for a failed materialization, from the best evidence there is."""
+    # A run cut off by its container cannot say so itself; the services can.
+    trees = with_service_activity(trees)
     failed = next((tree for tree in trees if tree.failed), None)
     if failed is not None:
         if not output_json:
@@ -347,6 +355,7 @@ def _run_streaming(
     )
     recent_output: deque[str] = deque(maxlen=20)
     partition_lines: list[str] = []
+    recorder.ensure_running()
     live = LiveRunView(session, quiet=output_json)
     live.start()
     if process.stdout:

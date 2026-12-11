@@ -209,6 +209,7 @@ def iter_events(
     *,
     contains: str | None = None,
     since: datetime | None = None,
+    session: str | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Every journal event, oldest file first.
 
@@ -217,7 +218,7 @@ def iter_events(
     """
     needle = contains.encode() if contains else None
     since_day = _day(since - timedelta(days=1)) if since else None
-    for path in _files(root, since_day=since_day):
+    for path in _files(root, since_day=since_day, session=session):
         try:
             with path.open("rb") as handle:
                 for line in handle:
@@ -228,6 +229,27 @@ def iter_events(
                         yield event
         except OSError:
             continue
+
+
+def run_hosts(root: Path, run_id: str) -> set[str]:
+    """The machines (for a service, its container) whose processes wrote a run's events.
+
+    A journal file is named ``<session>-<host>-<pid>.jsonl``, and none of the
+    three parts holds a dash.
+    """
+    needle = run_id.encode()
+    hosts: set[str] = set()
+    for path in _files(root):
+        parts = path.stem.split("-")
+        if len(parts) != 3 or parts[0] == "services" or parts[1] in hosts:
+            continue
+        try:
+            with path.open("rb") as handle:
+                if any(needle in line for line in handle):
+                    hosts.add(parts[1])
+        except OSError:
+            continue
+    return hosts
 
 
 def event_run_id(event: Mapping[str, Any]) -> str | None:
@@ -271,37 +293,54 @@ class RunSummary:
         return "ok" if self.finished else "running"
 
 
+_DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
+
+
+def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
+    """Fold one event into a run's times, assets and counts; return its asset."""
+    moment = event_time(event)
+    summary.events += 1
+    if moment and (not summary.started_at or moment < summary.started_at):
+        summary.started_at = moment
+    ended = str(event.get("ended_at") or event.get("observed_at") or moment)
+    if ended > summary.ended_at:
+        summary.ended_at = ended
+    correlation = event.get("correlation") or {}
+    asset = correlation.get("asset_key")
+    if asset and asset not in summary.assets:
+        summary.assets.append(str(asset))
+    if correlation.get("partition_key") and summary.partition is None:
+        summary.partition = str(correlation["partition_key"])
+    if event.get("severity") in {"error", "critical"}:
+        summary.errors += 1
+    return asset
 
 
 def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
     """Runs in the journal, newest first."""
     runs: dict[str, RunSummary] = {}
     last_step_failed: dict[tuple[str, str], bool] = {}
+    lost: dict[str, set[str]] = {}
+    verdicts: set[str] = set()
     for event in iter_events(root, since=since):
         run_id = event_run_id(event)
         if run_id is None:
             continue
+        if str(event.get("event") or "").startswith("service."):
+            # What the services did is added to a run afterwards; it is not
+            # part of when the run happened or how many events it wrote.
+            attributes = event.get("attributes") or {}
+            if event.get("event") == "service.event" and attributes.get("ran_the_run"):
+                lost.setdefault(run_id, set()).add(str(attributes.get("action")))
+            continue
         summary = runs.setdefault(run_id, RunSummary(run_id=run_id))
-        moment = event_time(event)
-        summary.events += 1
-        if moment and (not summary.started_at or moment < summary.started_at):
-            summary.started_at = moment
-        ended = str(event.get("ended_at") or event.get("observed_at") or moment)
-        if ended > summary.ended_at:
-            summary.ended_at = ended
-        correlation = event.get("correlation") or {}
-        asset = correlation.get("asset_key")
-        if asset and asset not in summary.assets:
-            summary.assets.append(str(asset))
-        if correlation.get("partition_key") and summary.partition is None:
-            summary.partition = str(correlation["partition_key"])
-        if event.get("severity") in {"error", "critical"}:
-            summary.errors += 1
+        asset = _note_event(summary, event)
         name = event.get("event")
         if name in _STEP_EVENTS:
             failed = event.get("outcome") == "failure"
             if name == "pipeline.run":
+                verdicts.add(run_id)
                 summary.finished = True
                 summary.failed = failed
             else:
@@ -312,6 +351,13 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
     for (run_id, _step), failed in last_step_failed.items():
         if failed:
             runs[run_id].failed = True
+    for run_id, actions in lost.items():
+        # The container the run was in went down before the run gave a verdict.
+        summary = runs.get(run_id)
+        if summary is None or run_id in verdicts:
+            continue
+        if "out_of_memory" in actions or (not summary.finished and actions & _DOWN):
+            summary.failed = True
     return sorted(runs.values(), key=lambda r: r.started_at, reverse=True)
 
 
