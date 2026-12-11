@@ -832,9 +832,7 @@ def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any
             run_id=runtime.run_id,
         )
         raise dg.Failure(
-            description=(
-                f"{type(cause).__name__}: {cause} (not retried: {retry_refusal(cause)})"
-            ),
+            description=(f"{type(cause).__name__}: {cause} (not retried: {retry_refusal(cause)})"),
             metadata={"error_type": type(cause).__name__, "retryable": False},
             allow_retries=False,
         ) from error

@@ -426,7 +426,9 @@ def _latest_runs(dagster_url: str, paths: list[list[str]]) -> dict[str, AssetRun
     except (requests_exceptions.RequestException, ValueError) as exc:
         logger.warning("dagster_status_latest_runs_failed", error=str(exc))
         return {}
-    infos = (payload.get("data") or {}).get("assetsLatestInfo") if isinstance(payload, dict) else None
+    infos = (
+        (payload.get("data") or {}).get("assetsLatestInfo") if isinstance(payload, dict) else None
+    )
     if not isinstance(infos, list):
         logger.warning("dagster_status_latest_runs_unanswered", errors=payload.get("errors"))
         return {}
@@ -696,6 +698,22 @@ def _jsonable(value):
     return value
 
 
+_STATUS_CELLS = {
+    "success": "[green]✓ success[/green]",
+    "failure": "[red]✗ failed[/red]",
+    "running": "[cyan]… running[/cyan]",
+    "cancelled": "[yellow]■ cancelled[/yellow]",
+    "never_run": "[dim]never run[/dim]",
+}
+_FRESHNESS_CELLS = {
+    "fresh": "[green]Fresh[/green]",
+    "okay": "[yellow]Okay[/yellow]",
+    "stale": "[red]Stale[/red]",
+    "failed": "[red]Failed[/red]",
+    "unknown": "[dim]— unknown[/dim]",
+}
+
+
 def _display_asset_status(
     assets: list[dict[str, Any]],
     group: str | None = None,
@@ -715,36 +733,10 @@ def _display_asset_status(
     table.add_column("Freshness", style="yellow")
 
     for asset in sorted(assets, key=lambda a: a["name"]):
-        # Status color
-        asset_status = asset["status"]
-        if asset_status == "success":
-            status_str = "[green]✓ success[/green]"
-        elif asset_status == "failure":
-            status_str = "[red]✗ failed[/red]"
-        elif asset_status == "running":
-            status_str = "[cyan]… running[/cyan]"
-        elif asset_status == "cancelled":
-            status_str = "[yellow]■ cancelled[/yellow]"
-        elif asset_status == "never_run":
-            status_str = "[dim]never run[/dim]"
-        else:
-            status_str = "[yellow]⚠ unknown[/yellow]"
-
-        # Freshness color
+        status_str = _STATUS_CELLS.get(asset["status"], "[yellow]⚠ unknown[/yellow]")
         freshness = asset["freshness"]
-        if freshness == "fresh":
-            freshness_str = "[green]Fresh[/green]"
-        elif freshness == "okay":
-            freshness_str = "[yellow]Okay[/yellow]"
-        elif freshness == "stale":
-            freshness_str = "[red]Stale[/red]"
-        elif freshness == "failed":
-            freshness_str = "[red]Failed[/red]"
-        elif freshness == "unknown":
-            # Dagster gave no answer: never present unknown as never-run.
-            freshness_str = "[dim]— unknown[/dim]"
-        else:
-            freshness_str = "[dim]Never run[/dim]"
+        # Dagster gave no answer: never present unknown as never-run.
+        freshness_str = _FRESHNESS_CELLS.get(freshness, "[dim]Never run[/dim]")
 
         # Last run time
         last_run = asset.get("last_run")

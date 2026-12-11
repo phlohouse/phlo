@@ -565,7 +565,8 @@ def test_export_level_sends_info_to_destinations_while_the_console_shows_warning
     observed: list[str] = []
     monkeypatch.setattr("phlo.hooks.bus.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo.telemetry.emit", lambda name, **fields: observed.append(fields["attributes"]["message"])
+        "phlo.telemetry.emit",
+        lambda name, **fields: observed.append(fields["attributes"]["message"]),
     )
     settings = LoggingSettings(
         level="WARNING", export_level="INFO", log_format="console", router_enabled=True
@@ -576,8 +577,7 @@ def test_export_level_sends_info_to_destinations_while_the_console_shows_warning
         console = next(
             handler
             for handler in logging.root.handlers
-            if getattr(handler, "_phlo_handler", False)
-            and type(handler) is logging.StreamHandler
+            if getattr(handler, "_phlo_handler", False) and type(handler) is logging.StreamHandler
         )
 
         assert logging.root.level == logging.INFO

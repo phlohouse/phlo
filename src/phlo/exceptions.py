@@ -538,8 +538,16 @@ def _is_lasting(error: BaseException) -> bool:
     """Whether the same input is known to fail with ``error`` on every attempt."""
     status = _http_status(error)
     return (
-        isinstance(error, (NonRetryableError, PhloValidationError, PhloConfigError))
-        or isinstance(error, _DETERMINISTIC_ERRORS + _LASTING_OS_ERRORS)
+        isinstance(
+            error,
+            (
+                NonRetryableError,
+                PhloValidationError,
+                PhloConfigError,
+                *_DETERMINISTIC_ERRORS,
+                *_LASTING_OS_ERRORS,
+            ),
+        )
         or type(error).__name__ in _DETERMINISTIC_ERROR_NAMES
         or (status is not None and 400 <= status < 500)
     )

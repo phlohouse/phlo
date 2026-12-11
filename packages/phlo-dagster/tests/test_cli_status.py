@@ -412,7 +412,11 @@ class TestStatusEdgeCases:
                                     "runId": "r1",
                                     "timestamp": "1765400000000",
                                 },
-                                "latestRun": {"id": "r1", "status": "SUCCESS", "endTime": 1765400001.0},
+                                "latestRun": {
+                                    "id": "r1",
+                                    "status": "SUCCESS",
+                                    "endTime": 1765400001.0,
+                                },
                             },
                             {
                                 "assetKey": {"path": ["broken"]},
@@ -421,13 +425,21 @@ class TestStatusEdgeCases:
                                     "runId": "r0",
                                     "timestamp": "1765300000000",
                                 },
-                                "latestRun": {"id": "r2", "status": "FAILURE", "endTime": 1765400002.0},
+                                "latestRun": {
+                                    "id": "r2",
+                                    "status": "FAILURE",
+                                    "endTime": 1765400002.0,
+                                },
                             },
                             {
                                 "assetKey": {"path": ["busy"]},
                                 "inProgressRunIds": ["r3"],
                                 "latestMaterialization": None,
-                                "latestRun": {"id": "r3", "status": "STARTED", "startTime": 1765400003.0},
+                                "latestRun": {
+                                    "id": "r3",
+                                    "status": "STARTED",
+                                    "startTime": 1765400003.0,
+                                },
                             },
                             {
                                 "assetKey": {"path": ["new"]},
