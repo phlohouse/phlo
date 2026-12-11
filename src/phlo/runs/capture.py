@@ -10,6 +10,13 @@ under the step (and the stage) they were written in:
 
 Nothing is taken away: lines still reach the console and the orchestrator's
 own log capture exactly as before.
+
+A step also holds its debug detail: every log record of the project's and of
+phlo's below the level that is normally kept stays in memory while the step
+runs. If the step succeeds it is thrown away. If the step fails it is
+written to the run journal, each line with the time and the stage it was
+written in, so the failed run can be read in full without running it again
+with debug switched on.
 """
 
 from __future__ import annotations
@@ -19,7 +26,10 @@ import logging
 import sys
 import threading
 import traceback
+import uuid
+from collections import deque
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +38,14 @@ from phlo.exceptions import redact_sensitive_text
 
 _CAPTURING: ContextVar[bool] = ContextVar("phlo_user_capture", default=False)
 _EMITTING: ContextVar[bool] = ContextVar("phlo_user_capture_emitting", default=False)
+# The level log records are normally kept from, while debug detail is held.
+_ROUTED_FROM: ContextVar[int | None] = ContextVar("phlo_user_capture_routed", default=None)
 _SEVERITY = {"warning": "warn", "fatal": "critical"}
 _NOT_USER_PARTS = {"site-packages", "dist-packages", ".venv", "node_modules"}
 _MAX_MESSAGE = 4000
+# Debug detail held per step; the newest lines win.
+HELD_LINES = 2000
+_HELD_MESSAGE = 2000
 
 
 def _project_root() -> Path | None:
@@ -99,7 +114,10 @@ def log(message: object, *, level: str = "info", **fields: Any) -> None:
         text = f"{text}  {rendered}"
     logger = logging.getLogger("phlo.user")
     numeric = logging.getLevelNamesMapping().get(normalized.upper(), logging.INFO)
-    if _CAPTURING.get() and numeric < logger.getEffectiveLevel():
+    routed_from = _ROUTED_FROM.get()
+    if _CAPTURING.get() and numeric < (
+        routed_from if routed_from is not None else logger.getEffectiveLevel()
+    ):
         # Below the console level the stdlib logger would drop the line; the
         # run still gets it.
         _emit(text, level=normalized, logger="phlo.log")
@@ -135,6 +153,131 @@ class _UserLogHandler(logging.Handler):
                 file=_relative(record.pathname, self._root),
                 line=record.lineno,
             )
+
+
+class _HeldDetail(logging.Handler):
+    """Hold the records nothing else keeps, until the step is known to have failed."""
+
+    def __init__(self, root: Path | None, routed_from: int) -> None:
+        super().__init__(level=logging.DEBUG)
+        self._root = root
+        self._routed_from = routed_from
+        self.held: deque[dict[str, Any]] = deque(maxlen=HELD_LINES)
+        self.seen = 0
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Keep a record that is below every level that is already recorded."""
+        if _EMITTING.get() or record.levelno >= self._routed_from:
+            return
+        user = is_user_path(record.pathname, self._root)
+        if user and record.levelno >= logging.INFO:
+            # The project's own lines from INFO up are already part of the run.
+            return
+        try:
+            from phlo import telemetry
+
+            correlation = telemetry.current_correlation()
+            if not correlation:
+                return
+            try:
+                message = record.getMessage()
+            except Exception:  # noqa: BLE001  # reason: a bad format string is the line as written
+                message = str(record.msg)
+            attributes: dict[str, Any] = {
+                "message": redact_sensitive_text(message)[:_HELD_MESSAGE],
+                "level": record.levelname.upper(),
+                "logger": record.name,
+                "kept": "on_failure",
+            }
+            if user:
+                attributes["origin"] = "user"
+                attributes["file"] = _relative(record.pathname, self._root)
+                attributes["line"] = record.lineno
+            at = datetime.fromtimestamp(record.created, UTC)
+            self.seen += 1
+            self.held.append(
+                {
+                    "schema_version": "2.0",
+                    "event_id": uuid.uuid4().hex,
+                    "event": "application.log",
+                    "category": "application",
+                    "outcome": "success",
+                    "severity": _SEVERITY.get(record.levelname.lower(), record.levelname.lower()),
+                    "observed_at": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                    "correlation": correlation,
+                    "attributes": attributes,
+                }
+            )
+        except Exception:  # noqa: BLE001  # reason: holding detail must never fail the step
+            return
+
+    def keep(self) -> int:
+        """Write what is held to the run journal; return how many lines."""
+        from phlo import telemetry
+
+        records = list(self.held)
+        self.held.clear()
+        if records and self.seen > len(records):
+            # Say so when the step wrote more than is held.
+            records[0]["attributes"]["earlier_lines_dropped"] = self.seen - len(records)
+        telemetry.write_to_journal(records)
+        return len(records)
+
+
+def _detail_loggers(users: list[logging.Logger]) -> list[logging.Logger]:
+    """Loggers whose debug lines are worth holding: phlo's own and the project's.
+
+    Third-party libraries are left at their level. Their debug output is
+    heavy enough to slow a step, and a step pays for it whether or not it
+    fails.
+    """
+    found = {
+        name.split(".")[0]
+        for name in logging.root.manager.loggerDict
+        if name.split(".")[0] == "phlo" or name.startswith("phlo_")
+    }
+    loggers = [logging.getLogger(name) for name in sorted(found | {"phlo"})]
+    return [*loggers, *users]
+
+
+def _hold_detail(
+    root: Path | None, root_logger: logging.Logger, users: list[logging.Logger]
+) -> tuple[Any, Any] | None:
+    """Start holding debug detail; return the handler and how to stop."""
+    from phlo import telemetry
+
+    routed_from = root_logger.getEffectiveLevel()
+    if not telemetry.keeps_debug_on_failure():
+        return None
+    lowered = [
+        (logger, logger.level)
+        for logger in _detail_loggers(users)
+        if logger.getEffectiveLevel() > logging.DEBUG
+    ]
+    if not lowered:
+        return None
+    handler = _HeldDetail(root, routed_from)
+    # The lowered loggers pass their records on to the root logger's handlers.
+    # Any of those with no level of its own is pinned to the configured one,
+    # so nothing more reaches the console or a file.
+    pinned = [h for h in root_logger.handlers if h.level < routed_from]
+    levels = [h.level for h in pinned]
+    for existing in pinned:
+        existing.setLevel(routed_from)
+    root_logger.addHandler(handler)
+    for logger, _level in lowered:
+        logger.setLevel(logging.DEBUG)
+    token = _ROUTED_FROM.set(routed_from)
+
+    def undo() -> None:
+        _ROUTED_FROM.reset(token)
+        for logger, level in lowered:
+            logger.setLevel(level)
+        root_logger.removeHandler(handler)
+        for existing, level in zip(pinned, levels, strict=True):
+            existing.setLevel(level)
+
+    return handler, undo
 
 
 class _Tee:
@@ -194,6 +337,7 @@ class _Capture:
 
     def __init__(self) -> None:
         self._undo: list[Any] = []
+        self._held: _HeldDetail | None = None
 
     def __enter__(self) -> None:
         from phlo import telemetry
@@ -203,9 +347,8 @@ class _Capture:
         root = _project_root()
         root_logger = logging.getLogger()
         handler = _UserLogHandler(root, routed_from=root_logger.getEffectiveLevel())
-        lowered = [
-            logger for logger in _user_loggers(root) if logger.getEffectiveLevel() > logging.INFO
-        ]
+        users = _user_loggers(root)
+        lowered = [logger for logger in users if logger.getEffectiveLevel() > logging.INFO]
         stdout, tee = sys.stdout, _Tee(sys.stdout, "stdout")
         token = _CAPTURING.set(True)
         root_logger.addHandler(handler)
@@ -223,10 +366,19 @@ class _Capture:
             _CAPTURING.reset(token)
 
         self._undo.append(undo)
+        with contextlib.suppress(Exception):
+            holding = _hold_detail(root, root_logger, users)
+            if holding is not None:
+                self._held, stop = holding
+                self._undo.append(stop)
 
-    def __exit__(self, *_: object) -> None:
+    def __exit__(self, error_type: object, *_: object) -> None:
         while self._undo:
             self._undo.pop()()
+        held, self._held = self._held, None
+        if held is not None and error_type is not None:
+            with contextlib.suppress(Exception):
+                held.keep()
 
 
 def capture_user_output() -> _Capture:
