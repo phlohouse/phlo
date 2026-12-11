@@ -360,9 +360,11 @@ def test_resolve_image_digest_asks_again_for_a_manifest_pushed_a_moment_ago(
         (0, f"Name: ghcr.io/x/y:tag\nDigest: {digest}\n", ""),
     )
     monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
-    monkeypatch.setattr(release_candidate_bom.time, "sleep", lambda _s: None)
 
-    assert release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag") == digest
+    assert (
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
+        == digest
+    )
     assert len(calls) == 2
 
 
@@ -371,10 +373,9 @@ def test_resolve_image_digest_does_not_retry_other_registry_errors(
 ) -> None:
     calls, run = _inspect_results((1, "", "ERROR: unauthorized"))
     monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
-    monkeypatch.setattr(release_candidate_bom.time, "sleep", lambda _s: None)
 
     with pytest.raises(release_candidate_bom.BomError, match="unauthorized"):
-        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag")
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
     assert len(calls) == 1
 
 
@@ -383,8 +384,7 @@ def test_resolve_image_digest_gives_up_on_a_missing_manifest(
 ) -> None:
     calls, run = _inspect_results(*[(1, "", "manifest unknown")] * 5)
     monkeypatch.setattr(release_candidate_bom.subprocess, "run", run)
-    monkeypatch.setattr(release_candidate_bom.time, "sleep", lambda _s: None)
 
     with pytest.raises(release_candidate_bom.BomError, match="manifest unknown"):
-        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag")
+        release_candidate_bom.resolve_image_digest("ghcr.io/x/y:tag", sleep=lambda _s: None)
     assert len(calls) == 5

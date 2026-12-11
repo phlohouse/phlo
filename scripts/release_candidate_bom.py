@@ -28,6 +28,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -161,7 +162,7 @@ class ReleaseTree:
 _NOT_FOUND_RETRY_DELAYS = (1.0, 2.0, 4.0, 8.0)
 
 
-def resolve_image_digest(reference: str) -> str:
+def resolve_image_digest(reference: str, *, sleep: Callable[[float], object] = time.sleep) -> str:
     """Resolve a registry image reference to its immutable manifest digest."""
     for delay in (*_NOT_FOUND_RETRY_DELAYS, None):
         result = subprocess.run(
@@ -173,7 +174,7 @@ def resolve_image_digest(reference: str) -> str:
         missing = re.search(r"not found|manifest unknown", result.stderr, re.IGNORECASE)
         if not (result.returncode and missing and delay is not None):
             break
-        time.sleep(delay)
+        sleep(delay)
     if result.returncode:
         raise BomError(
             f"could not resolve digest for {reference!r}: "
