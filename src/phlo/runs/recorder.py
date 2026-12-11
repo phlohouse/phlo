@@ -1,7 +1,7 @@
 """Background recorder of what the project's containers do.
 
 A container runtime keeps only its most recent events, and a busy stack pushes
-a memory kill out of that list within a minute or two. So while a project's
+a memory kill out of that list within a few minutes. So while a project's
 services are up, one small process on the host follows the runtime's event
 stream and appends each exit, kill, memory kill, restart and health change to
 the run journal as a ``service.event`` line.
