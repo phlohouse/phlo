@@ -83,6 +83,6 @@ def test_strict_validation_failures_are_not_retried() -> None:
         check_results=(),
     )
 
-    assert non_retryable_cause(RuntimeError("wrapped")) is None
+    assert non_retryable_cause(ConnectionError("reset")) is None
     for error in (contract, domain):
         assert non_retryable_cause(error) is error

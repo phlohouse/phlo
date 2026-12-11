@@ -663,6 +663,7 @@ def _attempts_until_failure(error: Exception) -> tuple[int, dg.ExecuteInProcessR
     [
         ValueError("row 3: amount is not a number"),
         NonRetryableError("export is empty"),
+        RuntimeError("extract worker process crashed"),
     ],
 )
 def test_an_error_a_retry_cannot_fix_fails_once_with_its_message(error):

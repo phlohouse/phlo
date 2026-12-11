@@ -555,3 +555,48 @@ def test_log_router_does_not_deadlock_with_plugin_discovery_on_another_thread(
         assert main_logged.wait(5), "logging blocked behind the worker's bus dispatch"
     worker.join(5)
     assert not worker.is_alive()
+
+
+def test_export_level_sends_info_to_destinations_while_the_console_shows_warnings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Log destinations take info records; the console and run events keep warnings."""
+    bus = RecordingBus()
+    observed: list[str] = []
+    monkeypatch.setattr("phlo.hooks.bus.get_hook_bus", lambda: bus)
+    monkeypatch.setattr(
+        "phlo.telemetry.emit",
+        lambda name, **fields: observed.append(fields["attributes"]["message"]),
+    )
+    settings = LoggingSettings(
+        level="WARNING", export_level="INFO", log_format="console", router_enabled=True
+    )
+    try:
+        setup_logging(settings, force=True)
+        router = logging.root.handlers[0]
+        console = next(
+            handler
+            for handler in logging.root.handlers
+            if getattr(handler, "_phlo_handler", False) and type(handler) is logging.StreamHandler
+        )
+
+        assert logging.root.level == logging.INFO
+        assert router.level == logging.INFO
+        assert console.level == logging.WARNING
+        router.handle(_make_record(msg="for clickstack", level=logging.INFO))
+        router.handle(_make_record(msg="for everyone", level=logging.WARNING))
+
+        assert [event.message for event in bus.events] == ["for clickstack", "for everyone"]
+        assert observed == ["for everyone"]
+    finally:
+        setup_logging(LoggingSettings(), force=True)
+
+
+def test_no_export_level_keeps_one_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without an export level nothing below the console level is routed."""
+    try:
+        setup_logging(LoggingSettings(level="WARNING", router_enabled=True), force=True)
+        assert logging.root.level == logging.WARNING
+        assert logging.root.handlers[0].level == logging.WARNING
+    finally:
+        setup_logging(LoggingSettings(), force=True)

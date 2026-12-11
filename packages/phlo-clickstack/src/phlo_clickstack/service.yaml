@@ -13,6 +13,8 @@ client_settings:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://clickstack:4317
       OTEL_LOGS_EXPORTER: otlp
+      # Send info logs here even though the console shows warnings only.
+      PHLO_LOG_EXPORT_LEVEL: INFO
     secret_env:
       OTEL_EXPORTER_OTLP_HEADERS: authorization=${CLICKSTACK_INGESTION_API_KEY:?Run phlo services init to generate CLICKSTACK_INGESTION_API_KEY}
   # Readers of that telemetry (the API serving run traces) get the read-only

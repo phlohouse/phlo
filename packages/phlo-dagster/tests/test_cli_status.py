@@ -380,8 +380,10 @@ class TestStatusEdgeCases:
         )
         monkeypatch.setattr(
             status_module,
-            "_get_asset_last_run",
-            lambda _asset_name: status_module.AssetRunEvidence(available=True, last_run=None),
+            "_latest_runs",
+            lambda _url, _paths: {
+                "dlt_events": status_module.AssetRunEvidence(available=True, last_run=None)
+            },
         )
 
         assets = _get_asset_status()
@@ -391,12 +393,137 @@ class TestStatusEdgeCases:
         assert assets[0]["status"] == "never_run"
         assert assets[0]["evidence_available"] is True
 
-    def test_unwired_evidence_source_is_declared(self, monkeypatch: pytest.MonkeyPatch):
-        """An unwired evidence source declares unavailability, not run data."""
-        evidence = status_module._get_asset_last_run("dlt_events")
+    def test_latest_runs_come_from_dagster(self, monkeypatch: pytest.MonkeyPatch):
+        """Each asset's last run, failure and in-progress run are read from Dagster."""
+        sent: list[dict] = []
 
-        assert evidence.available is False
-        assert evidence.last_run is None
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "data": {
+                        "assetsLatestInfo": [
+                            {
+                                "assetKey": {"path": ["ok"]},
+                                "inProgressRunIds": [],
+                                "latestMaterialization": {
+                                    "runId": "r1",
+                                    "timestamp": "1765400000000",
+                                },
+                                "latestRun": {
+                                    "id": "r1",
+                                    "status": "SUCCESS",
+                                    "endTime": 1765400001.0,
+                                },
+                            },
+                            {
+                                "assetKey": {"path": ["broken"]},
+                                "inProgressRunIds": [],
+                                "latestMaterialization": {
+                                    "runId": "r0",
+                                    "timestamp": "1765300000000",
+                                },
+                                "latestRun": {
+                                    "id": "r2",
+                                    "status": "FAILURE",
+                                    "endTime": 1765400002.0,
+                                },
+                            },
+                            {
+                                "assetKey": {"path": ["busy"]},
+                                "inProgressRunIds": ["r3"],
+                                "latestMaterialization": None,
+                                "latestRun": {
+                                    "id": "r3",
+                                    "status": "STARTED",
+                                    "startTime": 1765400003.0,
+                                },
+                            },
+                            {
+                                "assetKey": {"path": ["new"]},
+                                "inProgressRunIds": [],
+                                "latestMaterialization": None,
+                                "latestRun": None,
+                            },
+                        ]
+                    }
+                }
+
+        def post(_url, json, **_kwargs):
+            sent.append(json)
+            return FakeResponse()
+
+        monkeypatch.setattr(status_module.http_requests, "post", post)
+
+        latest = status_module._latest_runs(
+            "http://dagster", [["ok"], ["broken"], ["busy"], ["new"]]
+        )
+
+        assert sent[0]["variables"] == {
+            "keys": [{"path": ["ok"]}, {"path": ["broken"]}, {"path": ["busy"]}, {"path": ["new"]}]
+        }
+        assert latest["ok"].last_run["status"] == "success"
+        assert latest["ok"].last_run["run_id"] == "r1"
+        assert latest["ok"].last_run["timestamp"] == datetime.fromtimestamp(
+            1765400000, tz=timezone.utc
+        )
+        assert latest["broken"].last_run["status"] == "failure"
+        assert latest["broken"].last_run["run_id"] == "r2"
+        assert status_module._get_freshness_indicator(latest["broken"].last_run) == "failed"
+        assert latest["busy"].last_run["status"] == "running"
+        assert status_module._get_freshness_indicator(latest["busy"].last_run) == "never_run"
+        assert latest["new"].available is True
+        assert latest["new"].last_run is None
+
+    def test_cancelled_run_keeps_the_earlier_write(self):
+        """A cancelled run shows as cancelled while freshness follows the last write."""
+        recent = datetime.now(timezone.utc).timestamp() - 60
+        last_run = status_module._last_run(
+            {
+                "inProgressRunIds": [],
+                "latestMaterialization": {"runId": "r0", "timestamp": str(int(recent * 1000))},
+                "latestRun": {"id": "r1", "status": "CANCELED", "endTime": recent + 30},
+            }
+        )
+
+        assert last_run is not None
+        assert last_run["status"] == "cancelled"
+        assert status_module._get_freshness_indicator(last_run) == "fresh"
+
+    def test_unanswered_latest_runs_leave_assets_unknown(self, monkeypatch: pytest.MonkeyPatch):
+        """A failed latest-run query reports no evidence instead of never_run."""
+
+        def post(*_args, **_kwargs):
+            raise status_module.requests_exceptions.ConnectionError("down")
+
+        monkeypatch.setattr(status_module.http_requests, "post", post)
+
+        assert status_module._latest_runs("http://dagster", [["dlt_events"]]) == {}
+
+    @pytest.mark.parametrize("body", [["not", "an", "object"], "text", None])
+    def test_a_body_that_is_not_an_object_leaves_assets_unknown(
+        self, monkeypatch: pytest.MonkeyPatch, body
+    ):
+        """Any JSON body other than an object reports no evidence."""
+
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return body
+
+        monkeypatch.setattr(status_module.http_requests, "post", lambda *_a, **_k: FakeResponse())
+
+        assert status_module._latest_runs("http://dagster", [["dlt_events"]]) == {}
+
+    @pytest.mark.parametrize("value", ["1e300", "nan", "inf", 10**20])
+    def test_an_impossible_timestamp_reads_as_none(self, value):
+        """A timestamp outside the datetime range reads as missing, not as an error."""
+        assert status_module._from_epoch(value) is None
+        assert status_module._from_epoch(value, milliseconds=True) is None
 
     def test_unwired_assets_are_excluded_from_stale_filter(self, monkeypatch: pytest.MonkeyPatch):
         """Unknown evidence never satisfies the --stale filter."""
@@ -521,8 +648,10 @@ def test_status_filters_by_group_and_staleness(monkeypatch) -> None:
     monkeypatch.setattr(status_module.http_requests, "post", lambda *a, **kw: Response())
     monkeypatch.setattr(
         status_module,
-        "_get_asset_last_run",
-        lambda name: stale if name == "raw_orders" else fresh,
+        "_latest_runs",
+        lambda _url, paths: {
+            "/".join(path): stale if path == ["raw_orders"] else fresh for path in paths
+        },
     )
     runner = CliRunner()
 

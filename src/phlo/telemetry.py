@@ -240,6 +240,13 @@ def _ensure_configured() -> bool:
     return configure()
 
 
+def _service_name() -> str:
+    """The name this process reports itself by (its service, in a stack container)."""
+    from phlo.config.settings import get_settings
+
+    return get_settings().phlo_log_service_name or "phlo"
+
+
 def configure(**overrides: Any) -> bool:
     """Configure the observe runtime once per process. Returns success.
 
@@ -286,7 +293,7 @@ def configure(**overrides: Any) -> bool:
             # The run journal alone: nothing is printed and nothing leaves
             # the project.
             overrides.setdefault("drains", [])
-        overrides.setdefault("service_name", "phlo")
+        overrides.setdefault("service_name", _service_name())
         _configuring = True
         try:
             with (

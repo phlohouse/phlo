@@ -24,7 +24,10 @@ Main Components:
 Configuration:
     Logging is configured through the :class:`~phlo.config.settings.Settings`
     class with the following options:
-    - ``phlo_log_level``: Log level (DEBUG, INFO, WARNING, ERROR)
+    - ``phlo_log_level``: Console and log-file level (DEBUG, INFO, WARNING, ERROR)
+    - ``phlo_log_export_level``: Lowest level sent to log destinations
+      (OpenTelemetry) when lower than ``phlo_log_level``; set by a telemetry
+      service for its clients
     - ``phlo_log_format``: Output format (auto, json, console)
     - ``phlo_log_router_enabled``: Enable routing to hook bus
     - ``phlo_log_service_name``: Default service name in logs
@@ -127,6 +130,7 @@ class LoggingSettings:
     """Configuration values for logging initialization."""
 
     level: str = "INFO"
+    export_level: str | None = None
     log_format: str = "auto"
     router_enabled: bool = True
     service_name: str = "phlo"
@@ -139,6 +143,7 @@ class LoggingSettings:
         settings = get_settings()
         return cls(
             level=settings.phlo_log_level,
+            export_level=settings.phlo_log_export_level,
             log_format=settings.phlo_log_format,
             router_enabled=settings.phlo_log_router_enabled,
             service_name=settings.phlo_log_service_name,
@@ -157,6 +162,13 @@ def setup_logging(settings: LoggingSettings | None = None, *, force: bool = Fals
 
     resolved = settings or LoggingSettings.from_settings()
     level = _coerce_log_level(resolved.level)
+    # Log destinations (OpenTelemetry) receive records from the export level
+    # even when the console shows only warnings.
+    export_level = (
+        min(level, _coerce_log_level(resolved.export_level))
+        if resolved.export_level and resolved.router_enabled
+        else level
+    )
     log_format = resolved.log_format.lower()
     service_name = resolved.service_name
     environment_name = resolved.environment
@@ -218,7 +230,7 @@ def setup_logging(settings: LoggingSettings | None = None, *, force: bool = Fals
     )
 
     root = logging.getLogger()
-    root.setLevel(level)
+    root.setLevel(export_level)
     _remove_phlo_handlers(root)
 
     if log_format in {"console", "json"}:
@@ -247,7 +259,9 @@ def setup_logging(settings: LoggingSettings | None = None, *, force: bool = Fals
             root.addHandler(file_handler)
 
     if resolved.router_enabled:
-        router_handler = LogRouterHandler(service_name=service_name, level=level)
+        router_handler = LogRouterHandler(
+            service_name=service_name, level=export_level, observe_level=level
+        )
         _mark_phlo_handler(router_handler)
         # Route the original record before framework handlers can format and
         # mutate its structured ``msg`` payload (Dagster does this in workers).
@@ -325,12 +339,21 @@ def _merge_active_otel_context(values: dict[str, Any]) -> None:
 class LogRouterHandler(logging.Handler):
     """Route log records to the hook bus as LogEvent payloads."""
 
-    def __init__(self, *, service_name: str, level: int = logging.NOTSET) -> None:
+    def __init__(
+        self,
+        *,
+        service_name: str,
+        level: int = logging.NOTSET,
+        observe_level: int | None = None,
+    ) -> None:
         """Initialize a router handler for hook-bus log forwarding with the
-        given default service name and minimum accepted level.
+        given default service name and minimum accepted level. Records below
+        ``observe_level`` (default: ``level``) reach the hook bus's log
+        destinations but are not emitted as Phlo telemetry events.
         """
         super().__init__(level=level)
         self._service_name = service_name
+        self._observe_level = level if observe_level is None else observe_level
 
     def handle(self, record: logging.LogRecord) -> bool:
         """Filter and emit ``record`` without holding the handler's lock.
@@ -360,7 +383,8 @@ class LogRouterHandler(logging.Handler):
             event = _record_to_event(record, self._service_name)
             if event is None:
                 return
-            _emit_observed_log(event)
+            if record.levelno >= self._observe_level:
+                _emit_observed_log(event)
             from phlo.hooks.bus import get_hook_bus
 
             get_hook_bus().emit(event)

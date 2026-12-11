@@ -53,6 +53,8 @@ _PRODUCTION_CREDENTIAL_DEFAULTS = {
     "MINIO_ROOT_USER": "minio",
     "MINIO_ROOT_PASSWORD": "minio123",
 }
+# The variable a service container reads its own service name from.
+SERVICE_NAME_VARIABLE = "PHLO_SERVICE_NAME"
 # Project lock metadata staged into the generated build context for uv-managed
 # projects; kept out of version control because the project root owns the
 # source of truth (see `phlo services init`).
@@ -183,6 +185,23 @@ def _make_healthcheck_portable(config: dict[str, Any]) -> None:
         healthcheck["test"] = ["CMD-SHELL", shlex.join(str(arg) for arg in test[1:])]
 
 
+def _name_service(config: dict[str, Any], name: str) -> None:
+    """Have a service that runs Phlo report itself by its own name.
+
+    Logs, telemetry and OpenTelemetry resources otherwise all say "phlo",
+    so the services of a stack cannot be told apart. A name the service's
+    manifest or the user's override already sets is kept.
+    """
+    environment = config.setdefault("environment", {})
+    if isinstance(environment, dict):
+        environment.setdefault(SERVICE_NAME_VARIABLE, name)
+    elif isinstance(environment, list) and not any(
+        isinstance(entry, str) and entry.split("=", 1)[0] == SERVICE_NAME_VARIABLE
+        for entry in environment
+    ):
+        environment.append(f"{SERVICE_NAME_VARIABLE}={name}")
+
+
 class ComposeGenerator:
     """Generates docker-compose.yml from service definitions."""
 
@@ -280,6 +299,8 @@ class ComposeGenerator:
                 user_override=service_override,
                 env_values=env_values,
             )
+            if service.phlo_dev:
+                _name_service(compose["services"][service.name], service.name)
             _apply_credential_files(compose, service, output_dir, env_values or {})
             if not publish_all_interfaces and "ports" in compose["services"][service.name]:
                 config = compose["services"][service.name]
