@@ -443,3 +443,25 @@ def test_a_waiver_on_an_unrated_advisory_is_checked_against_its_ghsa_rating(tmp_
     ledger.write_text(json.dumps([{**record, "severity": "moderate"}]))
     with pytest.raises(ValueError, match="Unconfirmed severity"):
         delta.assess_existing(shipped, ledger, now, details.__getitem__)
+
+
+def test_an_unpublished_ghsa_alias_leaves_the_advisory_unrated() -> None:
+    finding = {
+        "lockfile": "uv.lock",
+        "ecosystem": "PyPI",
+        "name": "example",
+        "version": "1.0",
+        "advisories": ["PYSEC-1"],
+    }
+    details = {"PYSEC-1": {**osv(None, True), "aliases": ["GHSA-unpublished"]}}
+
+    def detail(advisory: str) -> dict:
+        if advisory not in details:
+            raise delta.AdvisoryNotPublished(advisory)
+        return details[advisory]
+
+    # Unrated and fixable still blocks a release.
+    assert delta.release_blocking([finding], detail)[0]["severity"] == "unknown"
+    # With no fix there is nothing to block on, and the alias is never read.
+    details["PYSEC-1"] = {**osv(None, False), "aliases": ["GHSA-unpublished"]}
+    assert delta.release_blocking([finding], detail) == []

@@ -157,10 +157,16 @@ def delta_resource(
     from phlo_delta.settings import get_settings
     from phlo_trino.settings import get_settings as get_trino_settings
 
+    from phlo.application.discovery import discover_capabilities
+    from phlo.capabilities.registry import clear_all_capabilities
+
     trino.wait_ready(timeout=120)
     monkeypatch_module.setenv("TRINO_HOST", str(trino.host))
     monkeypatch_module.setenv("TRINO_PORT", str(trino.port))
     get_trino_settings.cache_clear()
+    # A run discovers the installed providers before any asset writes; do the
+    # same so the write finds the project's query engine.
+    discover_capabilities(authentication=False)
 
     minio_host = _client_host(stack.get_service_host("minio", 9000))
     minio_port = stack.get_service_port("minio", 9000)
@@ -176,14 +182,21 @@ def delta_resource(
     try:
         yield DeltaResource()
     finally:
+        clear_all_capabilities()
         get_settings.cache_clear()
         get_trino_settings.cache_clear()
 
 
 @pytest.fixture(scope="module")
-def trino(stack: ComposeStack) -> TrinoResource:
-    """Return a TrinoResource pointed at the compose Trino."""
+def trino(stack: ComposeStack, monkeypatch_module) -> TrinoResource:
+    """Return a TrinoResource pointed at the compose Trino.
+
+    Every Trino statement checks main-write protection in the Observatory
+    settings store. This stack has no Postgres, so use the in-memory store.
+    """
     from phlo_trino.resource import TrinoResource
+
+    monkeypatch_module.setenv("PHLO_OBSERVATORY_SETTINGS_BACKEND", "memory")
 
     trino_host = _client_host(stack.get_service_host("trino", 8080))
     trino_port = stack.get_service_port("trino", 8080)

@@ -167,12 +167,21 @@ def compare(base: dict, head: dict, results: dict) -> dict:
     return report
 
 
+class AdvisoryNotPublished(LookupError):
+    """OSV has no record for this identifier (yet)."""
+
+
 def advisory_detail(advisory: str) -> dict:
     """Read one OSV advisory, failing closed on any error."""
-    with urllib.request.urlopen(
-        "https://api.osv.dev/v1/vulns/" + urllib.parse.quote(advisory, safe=""), timeout=60
-    ) as response:
-        detail = json.load(response)
+    try:
+        with urllib.request.urlopen(
+            "https://api.osv.dev/v1/vulns/" + urllib.parse.quote(advisory, safe=""), timeout=60
+        ) as response:
+            detail = json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise AdvisoryNotPublished(advisory) from error
+        raise
     if not isinstance(detail, dict):
         raise ValueError(f"Malformed OSV advisory {advisory}")
     return detail
@@ -189,14 +198,19 @@ def advisory_severity(detail: dict) -> str:
 def rated_severity(data: dict, detail: Callable[[str], dict]) -> str:
     """Rate an advisory, reading a GHSA alias when the record has no severity.
 
-    PYSEC records usually carry no severity; their GHSA alias does.
+    PYSEC records usually carry no severity; their GHSA alias does. An alias
+    OSV has not published yet rates nothing, so the advisory stays unknown,
+    which still blocks wherever an unrated finding blocks.
     """
     severity = advisory_severity(data)
     for alias in data.get("aliases", []) or []:
         if severity != "unknown":
             break
         if str(alias).startswith("GHSA-"):
-            severity = advisory_severity(detail(alias))
+            try:
+                severity = advisory_severity(detail(alias))
+            except AdvisoryNotPublished:
+                continue
     return severity
 
 
@@ -305,10 +319,10 @@ def release_blocking(
             continue
         for advisory in finding["advisories"]:
             data = detail(advisory)
+            if not advisory_fixable(data, finding["ecosystem"], finding["name"]):
+                continue
             severity = rated_severity(data, detail)
-            if severity in RELEASE_BLOCKING and advisory_fixable(
-                data, finding["ecosystem"], finding["name"]
-            ):
+            if severity in RELEASE_BLOCKING:
                 blocking.append({**finding, "advisories": [advisory], "severity": severity})
     return blocking
 
@@ -344,7 +358,7 @@ def main() -> int:
             status = int(bool(report["introduced"] or report["unaccepted"]))
     except (
         ValueError,
-        KeyError,
+        LookupError,
         TypeError,
         AttributeError,
         OSError,
