@@ -465,3 +465,17 @@ def test_an_unpublished_ghsa_alias_leaves_the_advisory_unrated() -> None:
     # With no fix there is nothing to block on, and the alias is never read.
     details["PYSEC-1"] = {**osv(None, False), "aliases": ["GHSA-unpublished"]}
     assert delta.release_blocking([finding], detail) == []
+
+
+def test_queue_reports_unfixed_existing_advisories_as_notices() -> None:
+    finding = {
+        "lockfile": "uv.lock",
+        "ecosystem": "PyPI",
+        "name": "example",
+        "version": "1.0",
+        "advisories": ["GHSA-fixed", "GHSA-unfixed"],
+    }
+    details = {"GHSA-fixed": osv("HIGH", True), "GHSA-unfixed": osv("HIGH", False)}
+    fixable, unfixed = delta.split_unfixed([finding], details.__getitem__)
+    assert [item["advisories"] for item in fixable] == [["GHSA-fixed"]]
+    assert [item["advisories"] for item in unfixed] == [["GHSA-unfixed"]]
