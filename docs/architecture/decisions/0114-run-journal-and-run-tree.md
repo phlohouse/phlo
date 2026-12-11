@@ -31,6 +31,8 @@ Phlo already describes a run as events with coordinates: an operation has a span
 
 ## Consequences
 
+- Service activity is as good as the container runtime's account. Docker reports a memory kill of any process in a container; Podman reports one only when the container itself goes down, and then as a kill with exit code 137. A run cut off inside a container that survives is therefore explained on Docker and left unexplained on Podman.
+- Events that happened while no recorder was watching (for example after a reboot, before the next phlo command) are known only as far as the runtime still remembers them, and the run view says the run was not watched throughout.
 - A fresh `phlo init` project gets the run tree with no extra service or setting.
 - The journal is per project and per machine. Shared history, comparison across many runs and alerting remain the observer's job; it receives the same events, so the same tree can be built there.
 - Notices about how a project is set up (for example that sign-in is off) are marked as standing and left out of run views unless `--verbose` is given; they are still logged.

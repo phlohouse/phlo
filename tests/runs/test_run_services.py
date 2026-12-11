@@ -189,7 +189,7 @@ class FakeRuntime:
     def container_output(self, container: str, *, since: datetime, until: datetime, limit: int):
         return list(self.output.get(container, []))
 
-    def watch_events_command(self, project_name: str) -> list[str]:
+    def watch_events_command(self) -> list[str]:
         return ["true"]
 
 
@@ -440,7 +440,11 @@ def test_the_recorder_writes_events_as_they_happen(tmp_path: Path) -> None:
             "Action": "oom",
             "Actor": {
                 "ID": "bbbbbbbbbbbb" + "0" * 52,
-                "Attributes": {"name": "fresh-nessie-1", "com.docker.compose.service": "nessie"},
+                "Attributes": {
+                    "name": "fresh-nessie-1",
+                    "com.docker.compose.service": "nessie",
+                    "com.docker.compose.project": "fresh",
+                },
             },
             "timeNano": 1796911210500000000,
         }
@@ -448,6 +452,7 @@ def test_the_recorder_writes_events_as_they_happen(tmp_path: Path) -> None:
 
     watcher._record(docker_line)
     watcher._record("not json")
+    watcher._record(docker_line.replace('"fresh"', '"another-project"'))
     watcher._drain.close()
 
     moment = datetime.fromtimestamp(1796911210.5, tz=UTC)

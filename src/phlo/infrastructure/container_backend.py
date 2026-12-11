@@ -590,9 +590,9 @@ class DockerBackend:
         """The last ``limit`` lines a container wrote between two moments."""
         return read_output("docker", container, since=since, until=until, limit=limit)
 
-    def watch_events_command(self, project_name: str) -> list[str]:
-        """Command that streams the project's container events, one JSON object per line."""
-        return watch_command("docker", project_name)
+    def watch_events_command(self) -> list[str]:
+        """Command that streams container events, one JSON object per line."""
+        return watch_command("docker")
 
 
 def _uses_docker_compose_provider(version: subprocess.CompletedProcess[str]) -> bool:
@@ -811,9 +811,9 @@ class PodmanBackend:
         """The last ``limit`` lines a container wrote between two moments."""
         return read_output("podman", container, since=since, until=until, limit=limit)
 
-    def watch_events_command(self, project_name: str) -> list[str]:
-        """Command that streams the project's container events, one JSON object per line."""
-        return watch_command("podman", project_name)
+    def watch_events_command(self) -> list[str]:
+        """Command that streams container events, one JSON object per line."""
+        return watch_command("podman")
 
 
 def select_container_backend(

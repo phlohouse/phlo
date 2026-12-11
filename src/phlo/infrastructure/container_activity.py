@@ -32,7 +32,11 @@ _ACTIONS = {
     "start": "started",
     "restart": "restarted",
 }
-_EVENT_FILTERS = ("die", "died", "oom", "kill", "start", "restart", "health_status")
+# Each runtime rejects, or silently matches nothing for, a name it does not know.
+_EVENT_FILTERS = {
+    "docker": ("die", "oom", "kill", "start", "restart", "health_status"),
+    "podman": ("died", "kill", "start", "restart", "health_status"),
+}
 
 
 @dataclass(frozen=True)
@@ -46,6 +50,7 @@ class ContainerEvent:
     at: str
     exit_code: int | None = None
     signal: str | None = None
+    project: str = ""
 
 
 @dataclass(frozen=True)
@@ -90,8 +95,11 @@ class ContainerActivity(Protocol):
     ) -> list[ContainerLine]:
         """The last ``limit`` lines a container wrote between two moments."""
 
-    def watch_events_command(self, project_name: str) -> list[str]:
-        """Command whose output is the project's container events as they happen, one JSON object per line."""
+    def watch_events_command(self) -> list[str]:
+        """Command that prints container events as they happen, one JSON object per line.
+
+        Events of every project may be printed; each carries its project.
+        """
 
 
 def _run(command: Sequence[str]) -> str | None:
@@ -205,42 +213,47 @@ def parse_event(raw: Mapping[str, Any]) -> ContainerEvent | None:
         at=moment,
         exit_code=exit_code if action == "died" else None,
         signal=str(signal) if signal else None,
+        project=_first(labels, PROJECT_LABELS),
     )
 
 
-def _event_command(binary: str, label: str, project_name: str) -> list[str]:
-    command = [binary, "events", "--filter", f"label={label}={project_name}"]
-    for name in _EVENT_FILTERS:
+def _event_command(binary: str) -> list[str]:
+    command = [binary, "events"]
+    for name in _EVENT_FILTERS.get(binary, _EVENT_FILTERS["docker"]):
         command.extend(["--filter", f"event={name}"])
     command.extend(["--format", "{{json .}}" if binary == "docker" else "json"])
     return command
 
 
-def watch_command(binary: str, project_name: str, label: str = PROJECT_LABELS[0]) -> list[str]:
-    """The command that streams a project's container events."""
-    return _event_command(binary, label, project_name)
+def watch_command(binary: str) -> list[str]:
+    """The command that streams container events, one JSON object per line.
+
+    It is not narrowed to a project: a project's containers carry one of two
+    labels, and a runtime treats two label filters as "both". The reader
+    keeps the events whose ``project`` is its own.
+    """
+    return _event_command(binary)
 
 
 def read_events(
     binary: str, project_name: str, *, since: datetime, until: datetime
 ) -> list[ContainerEvent]:
     """Events of a project's containers from ``binary`` (docker or podman)."""
-    # The runtime waits for a moment that has not come yet, so never ask past now.
-    until = min(until, datetime.now(UTC))
+    now = datetime.now(UTC)
+    if binary == "podman":
+        # Podman returns nothing for a moment already past, so it is asked
+        # for a second from now and waits that second out.
+        asked = f"{int(now.timestamp()) + 1}"
+    else:
+        # Docker waits for a moment that has not come yet, so never ask past now.
+        asked = f"{min(until, now).timestamp():.3f}"
+    command = [*_event_command(binary), "--since", str(int(since.timestamp())), "--until", asked]
+    first, last = _iso(since), _iso(until)
     found: dict[tuple[str, str, str], ContainerEvent] = {}
-    for label in PROJECT_LABELS:
-        command = [
-            *_event_command(binary, label, project_name),
-            "--since",
-            str(int(since.timestamp())),
-            "--until",
-            f"{until.timestamp():.3f}",
-        ]
-        output = _run(command)
-        for raw in _json_lines(output or ""):
-            event = parse_event(raw)
-            if event is not None:
-                found[(event.container_id, event.action, event.at)] = event
+    for raw in _json_lines(_run(command) or ""):
+        event = parse_event(raw)
+        if event is not None and event.project == project_name and first <= event.at <= last:
+            found[(event.container_id, event.action, event.at)] = event
     return sorted(found.values(), key=lambda event: event.at)
 
 

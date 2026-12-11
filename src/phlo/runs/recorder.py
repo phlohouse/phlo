@@ -216,7 +216,7 @@ class Recorder:
         except ValueError:
             return
         event = parse_event(raw) if isinstance(raw, dict) else None
-        if event is None:
+        if event is None or event.project != self.project_name:
             return
         detail = self._details.get(event.container_id)
         if detail is None:
@@ -234,7 +234,7 @@ class Recorder:
             began = time.monotonic()
             try:
                 self._process = subprocess.Popen(
-                    self.backend.watch_events_command(self.project_name),
+                    self.backend.watch_events_command(),
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
                     text=True,
