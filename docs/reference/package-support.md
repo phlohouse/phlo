@@ -62,7 +62,7 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | --- | --- | --- | --- | --- |
 | `phlo-airbyte` | Airbyte control-plane integration plugin for Phlo | no | outside v1 | 0.16.2 |
 | `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.16.2 |
-| `phlo-catalog-plugin` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.1.0 |
+| `phlo-catalog` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.1.0 |
 | `phlo-fivetran` | Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | no | outside v1 | 0.1.0 |
 | `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.18.0 |

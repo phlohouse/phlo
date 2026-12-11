@@ -16,7 +16,7 @@
       {"name": "phlo-alerting", "version": "0.18.0"},
       {"name": "phlo-alloy", "version": "0.16.2"},
       {"name": "phlo-api", "version": "0.19.0"},
-      {"name": "phlo-catalog-plugin", "version": "0.1.0"},
+      {"name": "phlo-catalog", "version": "0.1.0"},
       {"name": "phlo-clickhouse", "version": "0.16.2"},
       {"name": "phlo-clickstack", "version": "0.16.2"},
       {"name": "phlo-core-plugins", "version": "0.16.2"},
@@ -179,7 +179,7 @@
         "package:phlo-grafana",
         "package:phlo-kafka",
         "package:phlo-loki",
-        "package:phlo-catalog-plugin",
+        "package:phlo-catalog",
         "package:phlo-openmetadata",
         "package:phlo-polaris",
         "package:phlo-prometheus",
@@ -662,14 +662,14 @@
       ]
     },
     {
-      "name": "phlo-catalog-plugin",
+      "name": "phlo-catalog",
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
       "reason": "Optional Phlo data catalogue plugin and Observatory UI extension.",
       "evidence": [
-        "packages/phlo-catalog-plugin/pyproject.toml",
-        "packages/phlo-catalog-plugin/tests"
+        "packages/phlo-catalog/pyproject.toml",
+        "packages/phlo-catalog/tests"
       ]
     },
     {
@@ -1408,14 +1408,14 @@
     },
     {
       "name": "catalog",
-      "package": "phlo-catalog-plugin",
-      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml",
+      "package": "phlo-catalog",
+      "source": "packages/phlo-catalog/src/phlo_catalog/service.yaml",
       "scope": "optional",
       "target_status": "preview",
       "current_maturity": "preview",
       "reason": "Optional Phlo data catalogue service.",
       "evidence": [
-        "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
+        "packages/phlo-catalog/src/phlo_catalog/service.yaml"
       ]
     },
     {

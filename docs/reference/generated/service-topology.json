@@ -131,7 +131,7 @@
         "postgres"
       ],
       "name": "catalog",
-      "package": "phlo-catalog-plugin",
+      "package": "phlo-catalog",
       "ports": [
         {
           "container_port": 8085,
@@ -146,7 +146,7 @@
         "data_catalog"
       ],
       "requires": [],
-      "source": "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
+      "source": "packages/phlo-catalog/src/phlo_catalog/service.yaml"
     },
     {
       "default": false,

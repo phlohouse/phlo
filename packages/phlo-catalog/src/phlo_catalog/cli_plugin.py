@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from phlo.plugins.base import cli_command_plugin_class
 
-from phlo_catalog_plugin.cli import catalog_group
+from phlo_catalog.cli import catalog_group
 
 CatalogCliPlugin = cli_command_plugin_class(
     "CatalogCliPlugin",
