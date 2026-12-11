@@ -391,6 +391,18 @@ def read_activity(
     if isinstance(backend, ContainerActivity):
         details = backend.project_container_details(project_name)
         if details:
+            # The runtime's present state outranks an inference from history.
+            up_since = {
+                d.service: d.started_at for d in details if d.status == "running" and d.started_at
+            }
+            events = [
+                event
+                for event in events
+                if not (
+                    event.action == "not_running"
+                    and up_since.get(event.service, "9") <= _stamp(since)
+                )
+            ]
             known = {(event.service, event.action) for event in events}
             events.extend(_runtime_events(backend, project_name, details, since, until, known))
     if not details and not events and not throughout:

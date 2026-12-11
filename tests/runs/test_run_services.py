@@ -554,3 +554,47 @@ def test_a_finished_command_reads_its_runs_again_with_the_services(
 
     assert after[0].failed
     assert "Cause  OutOfMemory" in "\n".join(live.run_failure_lines(after[0]))
+
+
+def _record_death(root: Path, service: str, hostname: str, at: str) -> None:
+    drain = journal.RunJournalDrain(root, session=recorder.SESSION)
+    event = ContainerEvent(service, f"fresh-{service}-1", hostname + "0" * 52, "died", at, 143)
+    drain.emit_raw([recorder.event_record(event, _detail(service, hostname))])
+    drain.close()
+
+
+def test_a_service_running_now_outranks_a_death_in_the_history(tmp_path: Path) -> None:
+    """Regression: a stop and start the recorder half missed left 'was not running'."""
+    root = _project(tmp_path, _failed_run())
+    _record_death(root, "nessie", "bbbbbbbbbbbb", "2026-12-10T13:40:00.000Z")
+    running = _detail("nessie", "dddddddddddd", started_at="2026-12-10T13:45:00.000000000Z")
+
+    tree = _with_services(root, FakeRuntime([_detail("dagster", HOST), running]))
+
+    assert tree.services.went_down == []
+
+
+def test_with_no_runtime_to_ask_the_history_stands(tmp_path: Path) -> None:
+    root = _project(tmp_path, _failed_run())
+    _record_death(root, "nessie", "bbbbbbbbbbbb", "2026-12-10T13:40:00.000Z")
+
+    tree = build_run_tree(RUN, services.recorded_run_events(root, RUN))
+
+    assert [(e.service, e.action) for e in tree.services.went_down] == [("nessie", "not_running")]
+
+
+def test_the_recorder_notes_containers_already_up(tmp_path: Path) -> None:
+    root = _project(tmp_path, _failed_run())
+    up = _detail("nessie", "bbbbbbbbbbbb", started_at="2026-12-10T13:45:00.123456789Z")
+    down = _detail("trino", "aaaaaaaaaaaa", status="exited")
+    watcher = recorder.Recorder(root, FakeRuntime([up, down]), "fresh")
+    watcher._refresh()
+
+    watcher._note_running()
+    watcher._drain.close()
+
+    moment = datetime(2026, 12, 10, 13, 45, tzinfo=UTC)
+    kept = services.recorded_events(root, moment, moment + timedelta(minutes=1))
+    assert [(e.service, e.action, e.at) for e in kept] == [
+        ("nessie", "started", "2026-12-10T13:45:00.123Z")
+    ]

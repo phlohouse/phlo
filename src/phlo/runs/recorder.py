@@ -187,6 +187,23 @@ class Recorder:
         self._details = {detail.container_id: detail for detail in details}
         return len(details)
 
+    def _note_running(self) -> None:
+        """Record the containers already up, whose starts happened before the watch began."""
+        records = []
+        for detail in self._details.values():
+            started = _parse(detail.started_at[:23].rstrip("Z") + "+00:00")
+            if detail.status != "running" or started is None:
+                continue
+            event = ContainerEvent(
+                service=detail.service,
+                container=detail.name,
+                container_id=detail.container_id,
+                action="started",
+                at=_stamp(started),
+            )
+            records.append(event_record(event, detail))
+        self._drain.emit_raw(records)
+
     def _keep_alive(self) -> None:
         """Heartbeat, and stop once the project has had no containers for a while."""
         empty = 0
@@ -228,6 +245,7 @@ class Recorder:
         """Record until stopped, restarting the stream if the runtime drops it."""
         if not self._beat() or not self._refresh():
             return
+        self._note_running()
         threading.Thread(target=self._keep_alive, daemon=True).start()
         failures = 0
         while not self._stop.is_set() and failures < 5:
