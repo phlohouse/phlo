@@ -538,6 +538,7 @@ def _learned(
 
 
 _ASKED_MARGIN = timedelta(seconds=5)
+_ASKED_LOOK_BACK = timedelta(days=2)
 
 
 def _expected(event: services.ServiceEvent, on_request: list[tuple[str, str, list[str]]]) -> bool:
@@ -577,9 +578,12 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
             details = backend.project_container_details(project_name)
     running = {detail.service: detail for detail in details if detail.status == "running"}
     if not details:
+        # A stack that is switched off has nothing unusual to say.
         view.note = "the services are not running"
+        return set()
     troubled: set[str] = set()
-    on_request = recorder.asked(root, start - timedelta(minutes=1), now)
+    # A service stopped on request days ago is still down on request.
+    on_request = recorder.asked(root, start - _ASKED_LOOK_BACK, now)
     down = {
         event.service: event
         for event in report.went_down
