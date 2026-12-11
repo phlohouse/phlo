@@ -322,12 +322,16 @@ def split_unfixed(
     findings) and still tracked by the triage issue.
     """
     detail = detail or advisory_detail
+    details: dict[str, dict] = {}
     fixable: list[dict] = []
     unfixed: list[dict] = []
     for finding in findings:
         for advisory in finding["advisories"]:
+            if advisory not in details:
+                # One advisory often affects many lockfiles; read it once.
+                details[advisory] = detail(advisory)
             entry = {**finding, "advisories": [advisory]}
-            if advisory_fixable(detail(advisory), finding["ecosystem"], finding["name"]):
+            if advisory_fixable(details[advisory], finding["ecosystem"], finding["name"]):
                 fixable.append(entry)
             else:
                 unfixed.append(entry)
