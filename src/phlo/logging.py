@@ -188,6 +188,10 @@ def setup_logging(settings: LoggingSettings | None = None, *, force: bool = Fals
         return event_dict
 
     processors = [
+        # Drop events the stdlib logger would drop anyway before any work:
+        # most debug and info events are below the level, and redacting and
+        # timestamping them first cost more than the events that are kept.
+        structlog.stdlib.filter_by_level,
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_logger_name,
         structlog.processors.add_log_level,
