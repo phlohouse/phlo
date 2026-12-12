@@ -600,3 +600,46 @@ def test_no_export_level_keeps_one_level(monkeypatch: pytest.MonkeyPatch) -> Non
         assert logging.root.handlers[0].level == logging.WARNING
     finally:
         setup_logging(LoggingSettings(), force=True)
+
+
+def test_events_below_the_level_are_dropped_before_any_processing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Debug events under an INFO level never reach redaction or the file."""
+    import phlo.logging_context as logging_context
+
+    redacted: list[str] = []
+    original = logging_context.redact_sensitive_fields
+
+    def spy(data: Any) -> None:
+        redacted.append(str(data.get("event")))
+        original(data)
+
+    monkeypatch.setattr(logging_context, "redact_sensitive_fields", spy)
+    template = str(tmp_path / "level-{YMD}.log")
+    settings = LoggingSettings(
+        level="INFO",
+        log_format="json",
+        router_enabled=False,
+        service_name="phlo-tests",
+        log_file_template=template,
+        environment="test",
+    )
+    try:
+        setup_logging(settings, force=True)
+        logger = get_logger("phlo.tests.level_filter")
+        logger.debug("too quiet", api_token="abc123")
+        logger.info("kept", api_token="abc123")
+        for handler in logging.root.handlers:
+            handler.flush()
+
+        assert "too quiet" not in redacted
+        assert "kept" in redacted
+        path = _render_log_file_path(template)
+        assert path is not None
+        contents = path.read_text()
+        assert "kept" in contents
+        assert "too quiet" not in contents
+        assert "abc123" not in contents
+    finally:
+        setup_logging(LoggingSettings(), force=True)
