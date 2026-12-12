@@ -215,8 +215,9 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
 
     For settings that read only the process environment: the value is built
     again as soon as any environment variable changes, so it is as fresh as
-    building it on every call. Pydantic models are returned as copies, so a
-    caller that changes its result cannot change what another caller sees.
+    building it on every call. Pydantic models are returned as deep copies, so a
+    caller that changes its result, lists included, cannot change what another
+    caller sees.
     """
     slot: list[tuple[int, T]] = []
 
@@ -231,7 +232,7 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
             slot[:] = [current]
         value = current[1]
         copy = getattr(value, "model_copy", None)
-        return copy() if callable(copy) else value
+        return copy(deep=True) if callable(copy) else value
 
     return build
 

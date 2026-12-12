@@ -121,5 +121,18 @@ def test_process_settings_follow_the_environment(monkeypatch, tmp_path):
 def test_clear_forgets_everything(monkeypatch):
     monkeypatch.setenv("SOURCE_CACHE_PROBE", "before")
     assert _EnvOnly().source_cache_probe == "before"
+    assert source_cache._env_cache
     source_cache.clear()
+    assert not source_cache._env_cache
+    assert not source_cache._dotenv_cache
+    assert source_cache._environ_snapshot is None
     assert _EnvOnly().source_cache_probe == "before"
+
+
+def test_per_environment_results_do_not_share_lists(monkeypatch):
+    monkeypatch.setenv("SOURCE_CACHE_LIST", '["a"]')
+    build = source_cache.per_environment(_EnvOnly)
+    first = build()
+    assert first.source_cache_list is not None
+    first.source_cache_list.append("changed")
+    assert build().source_cache_list == ["a"]
