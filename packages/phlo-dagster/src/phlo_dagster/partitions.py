@@ -30,8 +30,10 @@ from __future__ import annotations
 
 from dagster import DailyPartitionsDefinition
 
+from phlo_dagster.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
+
 # Default daily partitioning for ingestion/materialization assets.
 daily_partition = DailyPartitionsDefinition(
-    start_date="2025-01-01",
-    timezone="Europe/London",
+    start_date=DAILY_START_DATE,
+    timezone=DAILY_TIMEZONE,
 )
