@@ -227,3 +227,39 @@ def test_csv_actions_need_an_installed_upload_source_not_a_named_package(configu
 
     assert action["allowed"] is False
     assert "No installed ingestion package can load CSV uploads" in action["reason"]
+
+
+def test_one_page_looks_up_the_upload_source_once(configured, monkeypatch):
+    # Each lookup rediscovers every capability provider; one page asks it for
+    # every CSV operation.
+    path = "/api/v1/action-availability?env=prod"
+    client = authenticated_client("operator")
+    calls: list[int] = []
+
+    def counted():
+        calls.append(1)
+        return {"id": "csv", "flow": "file-upload", "provider": "dlt"}
+
+    monkeypatch.setattr(availability, "file_upload_source_kind", counted)
+    actions = client.get(path).json()["actions"]
+
+    assert calls == [1]
+    assert actions["v1_csv_upload"]["allowed"] is True
+
+
+def test_a_failed_upload_source_lookup_is_replayed_to_every_csv_action(configured, monkeypatch):
+    path = "/api/v1/action-availability?env=prod"
+    client = authenticated_client("operator")
+    calls: list[int] = []
+
+    def broken():
+        calls.append(1)
+        raise ImportError("upload package missing")
+
+    monkeypatch.setattr(availability, "file_upload_source_kind", broken)
+    actions = client.get(path).json()["actions"]
+
+    assert calls == [1]
+    csv_actions = sorted(availability._CSV)
+    assert len(csv_actions) > 1
+    assert all(actions[name]["allowed"] is False for name in csv_actions)
