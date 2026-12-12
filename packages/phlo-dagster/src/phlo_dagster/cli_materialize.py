@@ -307,9 +307,9 @@ def materialize(
     partition = partitions[0] if len(partitions) == 1 else None
     partition_is_default = not partitions and not no_default_partition
     if partition_is_default:
-        from phlo_dagster.partitions import daily_partition
+        from phlo_dagster.partition_keys import last_daily_partition_key
 
-        partition = daily_partition.get_last_partition_key()
+        partition = last_daily_partition_key()
 
     wap_config = load_wap_config()
     if wap_config.enabled:
