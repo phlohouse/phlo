@@ -77,6 +77,10 @@ _BUILTIN_COMMANDS = {
         "Connect BI tools, SQL clients and engines to this lakehouse.",
     ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
+    "exports": (
+        "phlo.cli.commands.exports:exports_group",
+        "Deliver export sets to named destinations: client buckets, SFTP servers, warehouses.",
+    ),
     "governance": (
         "phlo.cli.commands.governance:governance_group",
         "Check and export governance readiness from Phlo declarations.",

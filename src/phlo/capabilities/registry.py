@@ -38,6 +38,7 @@ from phlo.capabilities.specs import (
     DatasetStateStoreSpec,
     EventSourceSpec,
     EvidenceProfileContributionSpec,
+    ExportDestinationSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
@@ -219,6 +220,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=AlertDestinationSpec,
         key=lambda spec: spec.name,
         provider_method="get_alert_destinations",
+    ),
+    "export_destination": CapabilityFamilyDefinition(
+        name="export_destination",
+        spec_type=ExportDestinationSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_export_destinations",
     ),
     "alert_source": CapabilityFamilyDefinition(
         name="alert_source",

@@ -86,10 +86,15 @@ def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
         *with_secret_env(child),
     ]
     try:
-        return subprocess.run(command, check=False).returncode
+        # Echo the child's output through this process, so a --json result is
+        # this command's result rather than bytes written past it.
+        completed = subprocess.run(command, check=False, stdout=subprocess.PIPE, text=True)
     except FileNotFoundError:
         click.echo("Error: docker command not found", err=True)
         return 1
+    if completed.stdout:
+        click.echo(completed.stdout, nl=False)
+    return completed.returncode
 
 
 def run_local(dry_run: bool, output_json: bool) -> int:

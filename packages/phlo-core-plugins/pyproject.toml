@@ -8,6 +8,8 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
+    "minio>=7.2.20",
+    "paramiko>=3.5.0",
     "requests>=2.28.0",
 ]
 description = "Core plugin package for Phlo"
@@ -24,6 +26,9 @@ freshness_check = "phlo_core.quality.freshness_check:FreshnessCheckPlugin"
 null_check = "phlo_core.quality.null_check:NullCheckPlugin"
 schema_check = "phlo_core.quality.schema_check:SchemaCheckPlugin"
 uniqueness_check = "phlo_core.quality.uniqueness_check:UniquenessCheckPlugin"
+
+[project.entry-points."phlo.plugins.resources"]
+export_destinations = "phlo_core.exports.provider:ExportDestinationsProvider"
 
 [project.entry-points."phlo.plugins.sources"]
 rest_api = "phlo_core.sources.rest_api:RestAPIPlugin"

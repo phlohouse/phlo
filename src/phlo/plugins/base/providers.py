@@ -23,6 +23,7 @@ from phlo.capabilities.specs import (
     ConnectEndpointSpec,
     DataMigrationSourceSpec,
     EventSourceSpec,
+    ExportDestinationSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
@@ -155,6 +156,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_alert_destinations(self) -> Iterable[AlertDestinationSpec]:
         """Return alert destination capability specs exposed by this plugin."""
+        return []
+
+    def get_export_destinations(self) -> Iterable[ExportDestinationSpec]:
+        """Return export destination capability specs exposed by this plugin."""
         return []
 
     def get_alert_sources(self) -> Iterable[AlertSourceSpec]:

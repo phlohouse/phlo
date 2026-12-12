@@ -789,6 +789,51 @@ class AlertsConfig(BaseModel):
         return [value] if isinstance(value, str) else value
 
 
+_DESTINATION_NAME = r"^[a-z0-9][a-z0-9_-]{0,62}$"
+
+
+class ExportDestinationConfig(BaseModel):
+    """One named place to deliver exports to, such as a client's bucket or SFTP server.
+
+    ``to`` is the destination URL (``s3://bucket/prefix``, ``sftp://host/dir``,
+    ``postgresql://host/db``, ...); an installed export destination recognises
+    it. ``layout`` chooses immutable run folders (``runs``) or one folder
+    replaced on every run (``latest``). Every other key is passed to the
+    destination, which documents and checks it. Values may hold ``${NAME}``
+    references to project secrets.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    to: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    layout: Literal["runs", "latest"] = "runs"
+
+    @model_validator(mode="before")
+    @classmethod
+    def shorthand(cls, value: Any) -> Any:
+        """Accept ``<name>: <url>`` for ``<name>: {to: <url>}``."""
+        return {"to": value} if isinstance(value, str) else value
+
+    def options(self) -> dict[str, Any]:
+        """The destination's own keys: everything except ``to`` and ``layout``."""
+        return dict(self.model_extra or {})
+
+
+class ExportsConfig(BaseModel):
+    """Opt-in delivery of ``@phlo.export`` sets to named destinations.
+
+    Each export names the destinations it delivers to with
+    ``@phlo.export(deliver_to=[...])``; the connection details live here, so
+    the same code delivers to each client's own place in each environment.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    destinations: dict[
+        Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)], ExportDestinationConfig
+    ] = Field(default_factory=dict, description="Destination name -> where and how to deliver.")
+
+
 class SecretsConfig(BaseModel):
     """Opt-in external secret manager for the project's generated credentials.
 
@@ -902,6 +947,8 @@ class ProjectConfig(BaseModel):
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.
     secrets: SecretsConfig | None = None
+    # Opt-in export delivery destinations; absent means exports stay local.
+    exports: ExportsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
     query_auth: QueryAuthConfig = Field(default_factory=QueryAuthConfig)
     connect: ConnectConfig = Field(default_factory=ConnectConfig)

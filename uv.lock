@@ -4700,6 +4700,8 @@ name = "phlo-core-plugins"
 version = "0.17.0"
 source = { editable = "packages/phlo-core-plugins" }
 dependencies = [
+    { name = "minio" },
+    { name = "paramiko" },
     { name = "phlo" },
     { name = "requests" },
 ]
@@ -4716,6 +4718,8 @@ quality = [
 
 [package.metadata]
 requires-dist = [
+    { name = "minio", specifier = ">=7.2.20" },
+    { name = "paramiko", specifier = ">=3.5.0" },
     { name = "phlo", editable = "." },
     { name = "phlo-pandera", marker = "extra == 'quality'", editable = "packages/phlo-pandera" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
@@ -5635,6 +5639,7 @@ source = { editable = "packages/phlo-postgres" }
 dependencies = [
     { name = "phlo" },
     { name = "psycopg2-binary" },
+    { name = "pyarrow" },
 ]
 
 [package.optional-dependencies]
@@ -5647,6 +5652,7 @@ dev = [
 requires-dist = [
     { name = "phlo", editable = "." },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
+    { name = "pyarrow", specifier = ">=14.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]

@@ -1,8 +1,10 @@
-"""Execute file export assets and publish complete sets on a local filesystem.
+"""Execute file export assets, publish complete sets locally, and deliver them.
 
 Each attempt stages independently. Complete run directories are committed
 before atomic current-pointer replacement, and published runs are never
 overwritten by Phlo. Consumers resolve one manifest for the whole set.
+``deliver_to`` then sends the published set to named destinations from
+``phlo.yaml`` (see :mod:`phlo.export_delivery`).
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 from phlo.capabilities.registry import register_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
@@ -47,8 +50,19 @@ def _export_root(destination: str | Path, name: str) -> Path:
     if not name or name in {".", ".."} or "/" in name or "\\" in name:
         raise ValueError("Export name must be a non-empty single path component")
     if "://" in str(destination):
-        raise ValueError("Exports support local filesystem destinations only")
-    return Path(destination).resolve() / name
+        raise ValueError(
+            "Exports publish to a local folder; deliver elsewhere with deliver_to "
+            "(exports.destinations in phlo.yaml)"
+        )
+    path = Path(destination).expanduser()
+    if not path.is_absolute():
+        # Relative to the project, not to whichever folder a process started
+        # in: the orchestrator's code server and `phlo exports deliver` run in
+        # different working directories but share the project root.
+        from phlo.config.project import _default_project_root
+
+        path = _default_project_root() / path
+    return path.resolve() / name
 
 
 def _read_manifest(path: Path) -> ArtifactManifest:
@@ -67,9 +81,17 @@ def resolve_export_manifest(destination: str | Path, name: str) -> ArtifactManif
     per artifact could mix runs if a concurrent publication changes current.
     Raises FileNotFoundError when no complete set has been published.
     """
-    root = _export_root(destination, name)
+    return resolve_current_export(_export_root(destination, name))[0]
+
+
+def resolve_current_export(root: Path) -> tuple[ArtifactManifest, Path]:
+    """Resolve one export folder's current set: its manifest and the manifest's path.
+
+    Raises FileNotFoundError when no complete set has been published.
+    """
     pointer = json.loads((root / "current.json").read_text(encoding="utf-8"))
-    return _read_manifest(root / pointer["manifest"])
+    manifest_path = root / pointer["manifest"]
+    return _read_manifest(manifest_path), manifest_path
 
 
 def _publish(
@@ -135,6 +157,15 @@ def _publish(
     return manifest, manifest_path
 
 
+def _resolve_delivery_targets(names: tuple[str, ...]) -> list[Any]:
+    """Resolve ``deliver_to`` names before any work; empty when there are none."""
+    if not names:
+        return []
+    from phlo.export_delivery import resolve_targets
+
+    return resolve_targets(names)
+
+
 def export(
     *,
     name: str,
@@ -145,6 +176,7 @@ def export(
     resources: Iterable[str] = (),
     max_retries: int = 0,
     retry_delay_seconds: int = 30,
+    deliver_to: Sequence[str] = (),
 ) -> Callable[[Callable[[ExportContext], None]], Callable[[ExportContext], None]]:
     """Register one executable asset for a complete named file export set.
 
@@ -152,6 +184,12 @@ def export(
     Retries use canonical runtime run identity, fresh staging, and reject
     changes to an already published run. Concurrent publications of distinct
     runs are last-publication-wins. Old runs are never automatically deleted.
+
+    ``deliver_to`` names destinations under ``exports.destinations`` in
+    ``phlo.yaml`` (a client's bucket, SFTP server or warehouse). They are
+    resolved before the writer runs, so a missing destination or secret fails
+    without doing work; once the set is published locally it is delivered to
+    each one, and the run fails if any destination did not accept it.
     """
     root = _export_root(destination, name)
     dependencies = tuple(depends_on)
@@ -165,12 +203,20 @@ def export(
             raise ValueError("manifest.json is reserved for the export manifest")
     if len(set(paths.values())) != len(paths):
         raise ValueError("Export outputs must have distinct paths")
+    if isinstance(deliver_to, str):
+        raise ValueError("deliver_to takes a list of destination names, not one string")
+    destinations = tuple(deliver_to)
+    if any(not isinstance(item, str) or not item for item in destinations):
+        raise ValueError("deliver_to names must be non-empty strings")
+    if len(set(destinations)) != len(destinations):
+        raise ValueError("deliver_to names must be distinct")
 
     def decorate(writer: Callable[[ExportContext], None]) -> Callable[[ExportContext], None]:
         def run(runtime: RuntimeContext) -> Iterable[MaterializeResult]:
             routing = routing_from_context(runtime)
             if not routing.run_id:
                 raise ValueError("Exports require a stable runtime run_id")
+            targets = _resolve_delivery_targets(destinations)
             root.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(prefix=".attempt-", dir=root) as attempt:
                 staging = Path(attempt) / "staging"
@@ -181,14 +227,19 @@ def export(
                 if unknown:
                     raise ValueError(f"Undeclared export upstream versions: {sorted(unknown)}")
                 manifest, manifest_path = _publish(root, context, paths, Path(attempt) / "set")
-            yield MaterializeResult(
-                metadata={
-                    "phlo/export_manifest": asdict(manifest),
-                    "phlo/export_manifest_path": str(manifest_path),
-                    "phlo/export_current_path": str(root / "current.json"),
-                    "phlo/export_run_id": routing.run_id,
-                }
-            )
+            metadata: dict[str, object] = {
+                "phlo/export_manifest": asdict(manifest),
+                "phlo/export_manifest_path": str(manifest_path),
+                "phlo/export_current_path": str(root / "current.json"),
+                "phlo/export_run_id": routing.run_id,
+            }
+            if targets:
+                from phlo.export_delivery import build_delivery, deliver
+
+                metadata["phlo/export_deliveries"] = deliver(
+                    build_delivery(manifest, manifest_path), targets
+                )
+            yield MaterializeResult(metadata=metadata)
 
         register_capability(
             "asset",
@@ -202,6 +253,7 @@ def export(
                 metadata={
                     "phlo/export_outputs": {key: str(path) for key, path in paths.items()},
                     "phlo/export_destination": str(root),
+                    "phlo/export_deliver_to": list(destinations),
                 },
                 run=RunSpec(
                     fn=run, max_retries=max_retries, retry_delay_seconds=retry_delay_seconds

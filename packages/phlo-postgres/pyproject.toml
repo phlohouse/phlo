@@ -9,6 +9,7 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "psycopg2-binary>=2.9.11",
+    "pyarrow>=14.0.0",
 ]
 description = "Postgres service plugin for Phlo"
 name = "phlo-postgres"

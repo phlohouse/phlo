@@ -90,3 +90,5 @@ Call `resolve_export_manifest` once per consumer operation, as the script does. 
 If a writer raises or omits an output, inspect the orchestration failure and fix the writer. The previous complete set remains current. If no run has succeeded, resolving current raises `FileNotFoundError`.
 
 For storage guarantees, retry identity, and all decorator parameters, see the [file export API reference](../reference/python-api.md#phloexport).
+
+To send each published set to a client's bucket, SFTP server or warehouse, see [Deliver exports](deliver-exports.md).
