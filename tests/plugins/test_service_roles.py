@@ -165,12 +165,17 @@ def test_shipped_object_store_secrets_are_required_expressions() -> None:
     closed rather than carry a default credential."""
     from phlo.plugins.discovery.services import ServiceDiscovery
 
-    secrets = {"secret_key", "gcs_key"}
+    secrets = {"secret_key", "gcs_key", "azure_key"}
     for service in ServiceDiscovery().discover().values():
         values = dict(service.provides.get("object_store") or {})
         if service.provides_generator is not None:
             # A provider whose credentials depend on phlo.yaml declares them there.
-            location = f"{values.get('protocol', 's3')}://bucket"
+            protocol = values.get("protocol", "s3")
+            location = (
+                "abfss://lake@acmedata.dfs.core.windows.net"
+                if protocol == "abfss"
+                else f"{protocol}://bucket"
+            )
             config = {"object_store": {"provider": service.name, "location": location}}
             if values.get("protocol", "s3") == "s3":
                 config["object_store"]["region"] = "eu-west-2"
