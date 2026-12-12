@@ -75,26 +75,46 @@ def pooled_engine(postgres_url: str, token_provider: Any = None) -> Any:
     return engine
 
 
-def remembering_found_tables(has_table: Callable[[str], bool]) -> Callable[[str], bool]:
+class FoundTables:
     """``has_table`` that asks the database once per table it finds.
 
     Dagster checks that the asset event tags table exists before storing every
     materialization's tags. The check runs while ``store_event`` holds the
     pooled connection, so each one opened and closed a second connection: 50
-    dbt models spent about 0.6 s on it. Tables are only ever added, so a table
-    found once is remembered; a missing table is asked about again.
+    dbt models spent about 0.6 s on it. A running storage only ever adds
+    tables, so a table found once is remembered and a missing table is asked
+    about again. A schema upgrade (the only path that can drop or recreate
+    tables) forgets them all; see :meth:`forget`.
     """
-    found: set[str] = set()
 
-    def remembered(table_name: str) -> bool:
-        if table_name in found:
+    def __init__(self, has_table: Callable[[str], bool]) -> None:
+        self._has_table = has_table
+        self._found: set[str] = set()
+
+    def __call__(self, table_name: str) -> bool:
+        if table_name in self._found:
             return True
-        exists = has_table(table_name)
+        exists = self._has_table(table_name)
         if exists:
-            found.add(table_name)
+            self._found.add(table_name)
         return exists
 
-    return remembered
+    def forget(self) -> None:
+        """Ask the database again about every table."""
+        self._found.clear()
+
+
+def forgetting_on_upgrade(upgrade: Callable[[], None], found: FoundTables) -> Callable[[], None]:
+    """``upgrade`` that forgets the found tables, before and after it migrates."""
+
+    def upgraded() -> None:
+        found.forget()
+        try:
+            upgrade()
+        finally:
+            found.forget()
+
+    return upgraded
 
 
 class PooledPostgresStorage(DagsterPostgresStorage):
@@ -122,8 +142,11 @@ class PooledPostgresStorage(DagsterPostgresStorage):
         events = self._event_log_storage
         events._engine.dispose()
         events._engine = pooled_engine(postgres_url, token_provider)
-        # reason: dagster-postgres builds the event log itself; wrap its bound method in place.
-        setattr(events, "has_table", remembering_found_tables(events.has_table))  # noqa: B010
+        found = FoundTables(events.has_table)
+        # reason: dagster-postgres builds the event log itself; wrap its bound methods in place.
+        setattr(events, "has_table", found)  # noqa: B010
+        # reason: as above; an upgrade may drop or recreate tables.
+        setattr(events, "upgrade", forgetting_on_upgrade(events.upgrade, found))  # noqa: B010
 
     @classmethod
     def config_type(cls) -> Any:

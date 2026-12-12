@@ -89,7 +89,7 @@ def test_a_found_table_is_asked_about_once() -> None:
         asked.append(name)
         return name == "asset_event_tags"
 
-    remembered = pooled_storage.remembering_found_tables(has_table)
+    remembered = pooled_storage.FoundTables(has_table)
 
     assert remembered("asset_event_tags")
     assert remembered("asset_event_tags")
@@ -104,9 +104,29 @@ def test_a_missing_table_is_asked_about_again() -> None:
         asked.append(name)
         return name in created
 
-    remembered = pooled_storage.remembering_found_tables(has_table)
+    remembered = pooled_storage.FoundTables(has_table)
 
     assert not remembered("asset_event_tags")
     created.add("asset_event_tags")
     assert remembered("asset_event_tags")
+    assert asked == ["asset_event_tags", "asset_event_tags"]
+
+
+def test_an_upgrade_forgets_the_found_tables() -> None:
+    tables = {"asset_event_tags"}
+    asked: list[str] = []
+
+    def has_table(name: str) -> bool:
+        asked.append(name)
+        return name in tables
+
+    found = pooled_storage.FoundTables(has_table)
+    assert found("asset_event_tags")
+
+    def upgrade() -> None:
+        tables.clear()
+
+    pooled_storage.forgetting_on_upgrade(upgrade, found)()
+
+    assert not found("asset_event_tags")
     assert asked == ["asset_event_tags", "asset_event_tags"]
