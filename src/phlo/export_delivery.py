@@ -212,7 +212,7 @@ def deliver(delivery: ExportDelivery, targets: Sequence[ResolvedTarget]) -> list
         except ExportDeliveryError as exc:
             result.update(status="failed", error=str(exc))
             failed.append(f"{resolved.target.name}: {exc}")
-        except Exception as exc:  # noqa: BLE001 - a plugin bug must not stop the other deliveries
+        except Exception as exc:  # noqa: BLE001  # reason: a plugin bug must not stop the other deliveries
             result.update(status="failed", error=type(exc).__name__)
             failed.append(f"{resolved.target.name}: {type(exc).__name__}")
             logger.warning(

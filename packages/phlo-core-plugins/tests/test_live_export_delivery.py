@@ -123,15 +123,30 @@ def project() -> Iterator[LiveProject]:
         network = _network(project)
         try:
             _docker(
-                "run", "-d", "--name", sftp, "--network", network,
-                "atmoz/sftp:alpine", "acme:acme-pass:::upload",
-            )  # fmt: skip
+                "run",
+                "-d",
+                "--name",
+                sftp,
+                "--network",
+                network,
+                "atmoz/sftp:alpine",
+                "acme:acme-pass:::upload",
+            )
             _docker(
-                "run", "-d", "--name", clickhouse, "--network", network,
-                "-e", "CLICKHOUSE_USER=loader", "-e", "CLICKHOUSE_PASSWORD=ch-pass",
-                "-e", "CLICKHOUSE_DB=acme",
+                "run",
+                "-d",
+                "--name",
+                clickhouse,
+                "--network",
+                network,
+                "-e",
+                "CLICKHOUSE_USER=loader",
+                "-e",
+                "CLICKHOUSE_PASSWORD=ch-pass",
+                "-e",
+                "CLICKHOUSE_DB=acme",
                 "clickhouse/clickhouse-server:26.5.6.64-alpine",
-            )  # fmt: skip
+            )
             host_key = _wait_for_host_key(sftp)
             _wait_for_clickhouse(clickhouse)
             _bucket(project).make_bucket("acme-drop")
@@ -170,13 +185,23 @@ def _wait_for_clickhouse(clickhouse: str) -> None:
     def ready() -> bool:
         return (
             subprocess.run(
-                ["docker", "exec", clickhouse, "clickhouse-client", "--user", "loader",
-                 "--password", "ch-pass", "-q", "SELECT 1"],
+                [
+                    "docker",
+                    "exec",
+                    clickhouse,
+                    "clickhouse-client",
+                    "--user",
+                    "loader",
+                    "--password",
+                    "ch-pass",
+                    "-q",
+                    "SELECT 1",
+                ],
                 capture_output=True,
                 check=False,
             ).returncode
             == 0
-        )  # fmt: skip
+        )
 
     wait_until(ready, timeout=180, interval=3, describe="ClickHouse")
 

@@ -139,7 +139,7 @@ def _connect(target: ExportTarget) -> tuple[Any, Any, _Server]:
         for key_type, key_data in _host_keys(str(host_key)):
             try:
                 key = paramiko.PKey.from_type_string(key_type, base64.b64decode(key_data))
-            except Exception:  # noqa: BLE001 - any parse failure means the configured key is unusable
+            except Exception:  # noqa: BLE001  # reason: any parse failure means the configured key is unusable
                 raise ExportDeliveryError("host_key could not be read") from None
             client.get_host_keys().add(name, key_type, key)
         client.set_missing_host_key_policy(paramiko.RejectPolicy())

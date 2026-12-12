@@ -126,7 +126,7 @@ def _client(target: ExportTarget) -> Any:
             connect_timeout=_TIMEOUT_SECONDS,
             send_receive_timeout=300,
         )
-    except Exception as exc:  # noqa: BLE001 - the driver raises many types; none may echo the password
+    except Exception as exc:  # noqa: BLE001  # reason: the driver raises many types; none may echo the password
         raise ExportDeliveryError(f"cannot connect ({_first_line(exc)})") from None
 
 
@@ -182,7 +182,7 @@ class ClickHouseTableDestination:
         try:
             version = client.command("SELECT version()")
             user = client.command("SELECT currentUser()")
-        except Exception as exc:  # noqa: BLE001 - see _client
+        except Exception as exc:  # noqa: BLE001  # reason: see _client
             raise ExportDeliveryError(f"query failed ({_first_line(exc)})") from None
         finally:
             client.close()
@@ -226,7 +226,7 @@ class ClickHouseTableDestination:
             )
         except ExportDeliveryError:
             raise
-        except Exception as exc:  # noqa: BLE001 - see _client
+        except Exception as exc:  # noqa: BLE001  # reason: see _client
             raise ExportDeliveryError(f"load failed ({_first_line(exc)})") from None
         finally:
             client.close()
