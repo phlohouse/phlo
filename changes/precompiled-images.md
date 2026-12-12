@@ -1,0 +1,2 @@
+### Changed
+- phlo-api, phlo-dagster: the images ship compiled bytecode for their Python packages. Both run as a non-root user (the host user on Linux) that cannot write `__pycache__` into site-packages, so every API worker and every Dagster run, step and sensor process used to compile every module it imported: importing the API went from about 8.9 s to 4.7 s and Dagster's core libraries from about 5.6 s to 2.3 s per process. The images are about 260 MB larger

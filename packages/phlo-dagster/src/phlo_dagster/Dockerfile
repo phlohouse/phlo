@@ -178,6 +178,16 @@ RUN set -e; \
 # dependencies. They are unnecessary after installation and must not ship in the image.
 RUN rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
 
+# Ship compiled bytecode. Dagster's processes drop to the host user on Linux,
+# which cannot write __pycache__ into site-packages, so without this every
+# run, step and sensor process compiles every module it imports.
+RUN for packages in /usr/local/lib/python3.12/site-packages /opt/phlo-project-venv/lib/python3.12/site-packages; do \
+        if [ -d "$packages" ]; then \
+            python -m compileall -q -j0 "$packages" >/dev/null \
+                || echo "Some modules in $packages could not be precompiled; they compile when imported."; \
+        fi; \
+    done
+
 # The native transform engine, when the project builds one in (see above).
 COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/
 RUN if [ -f /usr/local/bin/phlo-transform ]; then phlo-transform --version; fi
