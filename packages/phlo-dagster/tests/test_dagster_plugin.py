@@ -125,6 +125,19 @@ def test_generated_code_service_is_private_and_uses_the_orchestration_identity(
     )
 
 
+def test_only_the_daemon_waits_for_the_catalog_and_query_engine():
+    """Dagster's code server and UI start while Nessie and Trino do; the daemon waits."""
+    waits = {
+        name: set(_load_packaged_yaml(f"{name}.yaml")["depends_on"])
+        for name in ("dagster-code", "dagster-daemon")
+    }
+    waits["dagster"] = set(_load_packaged_yaml("service.yaml")["depends_on"])
+
+    assert not waits["dagster-code"] & {"nessie", "trino"}
+    assert not waits["dagster"] & {"nessie", "trino"}
+    assert {"dagster", "nessie", "trino"} <= waits["dagster-daemon"]
+
+
 def test_code_healthcheck_requires_the_dagster_service_to_be_serving():
     command = _load_packaged_yaml("dagster-code.yaml")["compose"]["healthcheck"]["test"][1:]
     command[0] = sys.executable

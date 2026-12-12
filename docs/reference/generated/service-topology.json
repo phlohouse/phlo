@@ -245,9 +245,7 @@
       "default": true,
       "depends_on": [
         "dagster-code",
-        "nessie",
-        "postgres",
-        "trino"
+        "postgres"
       ],
       "name": "dagster",
       "package": "phlo-dagster",
@@ -268,9 +266,7 @@
     {
       "default": true,
       "depends_on": [
-        "nessie",
-        "postgres",
-        "trino"
+        "postgres"
       ],
       "name": "dagster-code",
       "package": "phlo-dagster",
@@ -283,7 +279,9 @@
     {
       "default": true,
       "depends_on": [
-        "dagster"
+        "dagster",
+        "nessie",
+        "trino"
       ],
       "name": "dagster-daemon",
       "package": "phlo-dagster",
