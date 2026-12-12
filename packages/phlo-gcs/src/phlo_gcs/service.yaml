@@ -1,0 +1,28 @@
+# Google Cloud Storage as the project's object store.
+#
+# It runs outside the stack: phlo renders no container for it and creates no
+# bucket. phlo.yaml selects it and says where the data goes:
+#
+#   object_store:
+#     provider: gcs
+#     location: gs://acme-lake/phlo   # bucket, and optionally a prefix
+#     project: acme-analytics         # optional
+#     endpoint: https://...           # only for an emulator or a private endpoint
+#     credentials: key                # key (default) or none
+#
+# The rest of the object_store role (root, endpoint, project, key) is
+# computed from that block by phlo_gcs.settings.
+name: gcs
+description: Google Cloud Storage, outside the stack
+category: core
+external: true
+
+provides:
+  object_store:
+    protocol: gs
+
+env_vars:
+  GCS_SERVICE_ACCOUNT_KEY:
+    description: JSON key of the service account phlo reads and writes the bucket as (credentials key)
+    secret: true
+    generate: false

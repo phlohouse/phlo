@@ -34,7 +34,7 @@ def test_pyiceberg_rest_catalog_config_is_compatible_with_iceberg_1_11() -> None
         "nessie-iceberg-rest-uri",
         "pyiceberg-ref-in-uri",
         "warehouse-configured",
-        "s3-path-style-access",
+        "s3-addressing-stated",
     ]
 
 
@@ -65,5 +65,29 @@ def test_iceberg_table_store_advertises_compatibility_as_capability_metadata() -
         "rest-catalog-type",
         "pyiceberg-ref-in-uri",
         "warehouse-configured",
-        "s3-path-style-access",
+        "s3-addressing-stated",
     ]
+
+
+def test_pyiceberg_rest_catalog_config_accepts_virtual_hosted_amazon_s3() -> None:
+    config = {
+        "type": "rest",
+        "uri": "http://nessie:19120/iceberg/main",
+        "warehouse": "warehouse",
+        "s3.endpoint": "https://s3.eu-west-2.amazonaws.com",
+        "s3.path-style-access": "false",
+    }
+
+    assert validate_pyiceberg_rest_catalog_config(config)["compatible"] is True
+
+
+def test_pyiceberg_rest_catalog_config_requires_stated_s3_addressing() -> None:
+    config = {
+        "type": "rest",
+        "uri": "http://nessie:19120/iceberg/main",
+        "warehouse": "warehouse",
+        "s3.endpoint": "http://minio:9000",
+    }
+
+    with pytest.raises(ValueError, match="path-style"):
+        validate_pyiceberg_rest_catalog_config(config)

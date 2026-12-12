@@ -52,11 +52,28 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         "iceberg.catalog.type": "rest",
         "iceberg.rest-catalog.uri": _nessie_iceberg_rest_uri(),
         "iceberg.rest-catalog.warehouse": "warehouse",
-        "fs.native-s3.enabled": "true",
-        "s3.endpoint": s3_endpoint,
-        "s3.path-style-access": "true" if store.path_style else "false",
-        "s3.region": store.region,
     }
+    if store.protocol == "gs":
+        # Google Cloud Storage, signed with application default credentials
+        # (the key Trino's container mounts), as phlo_trino's catalogs do.
+        props.update(
+            {
+                "fs.gcs.enabled": "true",
+                "gcs.endpoint": store.endpoint,
+                "gcs.auth-type": "APPLICATION_DEFAULT",
+            }
+        )
+    elif store.protocol != "s3":
+        raise ValueError(f"No Trino file system settings for a {store.protocol}:// store")
+    else:
+        props.update(
+            {
+                "fs.native-s3.enabled": "true",
+                "s3.endpoint": s3_endpoint,
+                "s3.path-style-access": "true" if store.path_style else "false",
+                "s3.region": store.region,
+            }
+        )
     if prefix is not None:
         props["iceberg.rest-catalog.prefix"] = prefix
     return props

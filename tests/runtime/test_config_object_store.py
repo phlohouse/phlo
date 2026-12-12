@@ -11,6 +11,7 @@ from click.testing import CliRunner
 from phlo.config.object_store import (
     BUNDLED_ROOT,
     ObjectStoreAddressing,
+    configured_protocol,
     parse_location,
 )
 from phlo.config_schema import ProjectConfig
@@ -121,7 +122,8 @@ def test_init_object_store_writes_the_block_and_the_provider_extra(tmp_path) -> 
     ("args", "message"),
     [
         (["--object-store", "s3://acme-lake"], "--region is required"),
-        (["--object-store", "gs://acme-lake"], "s3://"),
+        (["--object-store", "az://acme-lake"], "s3://, gs://"),
+        (["--object-store", "gs://acme-lake", "--region", "eu"], "--region does not apply"),
         (["--region", "eu-west-2"], "--region needs --object-store"),
         (["--object-store", "s3://a", "--region", "r", "--stack", "ducklake"], "lakehouse stack"),
     ],
@@ -134,3 +136,44 @@ def test_init_object_store_refuses_incomplete_choices(tmp_path, args, message) -
     assert result.exit_code != 0
     assert message in result.output
     assert not project.exists()
+
+
+def test_init_object_store_on_google_cloud_storage(tmp_path) -> None:
+    from phlo.cli.main import cli
+
+    project = tmp_path / "shop"
+    result = CliRunner().invoke(
+        cli, ["init", str(project), "--object-store", "gs://acme-lake/phlo"]
+    )
+    assert result.exit_code == 0, result.output
+    assert '"phlo[defaults,gcs]"' in (project / "pyproject.toml").read_text()
+    config = yaml.safe_load((project / "phlo.yaml").read_text())
+    assert config["object_store"] == {"provider": "gcs", "location": "gs://acme-lake/phlo"}
+    # The key is a JSON file: it goes in on standard input, on one line.
+    assert "jq -c . key.json | uv run phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin" in (
+        result.output
+    )
+
+
+def test_the_configured_protocol_comes_from_the_location() -> None:
+    assert configured_protocol({}) == "s3"
+    assert configured_protocol({"object_store": {"provider": "gcs"}}) == "s3"
+    assert configured_protocol({"object_store": {"location": "gs://lake/p"}}) == "gs"
+    with pytest.raises(ValueError):
+        configured_protocol({"object_store": {"location": "ftp://lake"}})
+
+
+def test_clients_configure_themselves_for_s3_and_refuse_another_protocol_without_a_provider(
+    monkeypatch,
+) -> None:
+    from phlo.exceptions import PhloConfigError
+    from phlo.plugins import object_store as module
+
+    s3 = ObjectStoreAddressing(root="s3://lake", endpoint="", region="", path_style=True)
+    assert module.object_store_clients(s3) is None
+    gs = ObjectStoreAddressing(
+        root="gs://lake", endpoint="", region="", path_style=False, protocol="gs"
+    )
+    monkeypatch.setattr(module, "selected_object_store", lambda: None)
+    with pytest.raises(PhloConfigError, match="reached over gs://"):
+        module.object_store_clients(gs)

@@ -1,7 +1,8 @@
 """Nessie-owned PyIceberg catalog helpers.
 
-Builds PyIceberg catalog configuration for the Nessie REST catalog with
-S3/MinIO storage and loads cached catalog instances per reference.
+Builds PyIceberg catalog configuration for the Nessie REST catalog with the
+project's object store (S3, or another protocol whose provider configures
+PyIceberg itself) and loads cached catalog instances per reference.
 
 Example:
     >>> from phlo_nessie.catalog_backend import load_pyiceberg_catalog
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import os
 
-from phlo.plugins.object_store import object_store_addressing
+from phlo.plugins.object_store import object_store_addressing, object_store_clients
 from functools import lru_cache
 from typing import Any
 
@@ -39,6 +40,15 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     settings = get_settings()
     env = load_project_env()
     store = object_store_addressing()
+    clients = object_store_clients(store)
+    if clients is not None:
+        # A store that is not S3 configures PyIceberg's file access itself.
+        return {
+            "type": "rest",
+            "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
+            "warehouse": "warehouse",
+            **clients.pyiceberg_properties(),
+        }
     return {
         "type": "rest",
         "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",

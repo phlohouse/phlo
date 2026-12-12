@@ -43,7 +43,7 @@ from phlo.capabilities.specs import (
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.security.access_policy import AccessPolicySurface
-from phlo_trino import access_control, guardrails
+from phlo_trino import access_control, guardrails, object_store_catalogs
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
     generate_sink_files,
@@ -76,6 +76,7 @@ def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
             {
                 **guardrails.generate_service_files(project_config),
                 **access_control.generate_service_files(project_config),
+                **object_store_catalogs.generate_catalog_files(project_config),
             },
         ),
     )

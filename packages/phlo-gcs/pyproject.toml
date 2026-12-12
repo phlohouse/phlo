@@ -1,0 +1,46 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = ["phlo>=0.20.0,<0.21", "aiohttp>=3.9", "gcsfs>=2026.6.0", "google-auth>=2.40"]
+description = "Google Cloud Storage as a Phlo project's object store"
+name = "phlo-gcs"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.resources"]
+gcs = "phlo_gcs.plugin:GCSResourceProvider"
+
+[project.entry-points."phlo.plugins.services"]
+gcs = "phlo_gcs.plugin:GCSServicePlugin"
+
+[project.license]
+text = "MIT"
+
+[project.readme]
+content-type = "text/plain"
+text = "Keep a Phlo project's tables and staged files in a Google Cloud Storage bucket instead of the bundled MinIO."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_gcs = ["service.yaml"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

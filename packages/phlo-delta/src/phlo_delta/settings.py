@@ -82,6 +82,7 @@ class DeltaSettings(BaseConfig):
     # Whether the object store takes path-style requests (MinIO) or virtual-hosted
     # ones (AWS); follows the project's object store.
     _path_style: bool = PrivateAttr(default=True)
+    _clients: Any = PrivateAttr(default=None)
 
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization hook to resolve S3 endpoint URL.
@@ -110,6 +111,13 @@ class DeltaSettings(BaseConfig):
             for name in unset:
                 object.__setattr__(self, name, values[name])
             self._path_style = store.path_style
+            if not str(self.delta_warehouse_path).startswith(("s3://", "s3a://", "/")) and (
+                "://" in str(self.delta_warehouse_path)
+            ):
+                # A store that is not S3 configures delta-rs itself.
+                from phlo.plugins.object_store import object_store_clients
+
+                self._clients = object_store_clients(store)
         if self.delta_s3_endpoint:
             resolved = resolve_url(self.delta_s3_endpoint, port_env_var="MINIO_API_PORT")
             object.__setattr__(self, "delta_s3_endpoint", resolved)
@@ -127,6 +135,8 @@ class DeltaSettings(BaseConfig):
             # Returns: {"AWS_ACCESS_KEY_ID": "...", ...}
 
         """
+        if self._clients is not None:
+            return self._clients.delta_storage_options()
         opts: dict[str, str] = {
             "AWS_ACCESS_KEY_ID": self.delta_s3_access_key,
             "AWS_SECRET_ACCESS_KEY": require_secret(
@@ -161,6 +171,10 @@ class DeltaSettings(BaseConfig):
                 "secret": require_secret(self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"),
                 "region": self.delta_s3_region,
             }
+        if "://" in root:
+            # Sling has no connection for this store; its runs stage their
+            # rows and phlo commits them instead.
+            return {}
         return {"type": "file", "root_path": root}
 
 

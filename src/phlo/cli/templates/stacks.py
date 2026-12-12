@@ -141,6 +141,12 @@ class ProjectObjectStore:
     extra: str
     secrets: tuple[str, ...]
     needs_region: bool = False
+    # How each secret is set, when a plain prompt does not suit it (a key file).
+    secret_commands: tuple[str, ...] = ()
+
+    def secret_steps(self) -> tuple[str, ...]:
+        """The commands that put the bucket's credentials in."""
+        return self.secret_commands or tuple(f"phlo secrets set {name}" for name in self.secrets)
 
 
 OBJECT_STORES: dict[str, ProjectObjectStore] = {
@@ -149,6 +155,13 @@ OBJECT_STORES: dict[str, ProjectObjectStore] = {
         extra="s3",
         secrets=("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"),
         needs_region=True,
+    ),
+    "gs": ProjectObjectStore(
+        provider="gcs",
+        extra="gcs",
+        secrets=("GCS_SERVICE_ACCOUNT_KEY",),
+        # The service account's JSON key, on one line.
+        secret_commands=("jq -c . key.json | phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin",),
     ),
 }
 
@@ -190,7 +203,7 @@ def apply_object_store(project_dir: Path, location: str, region: str | None = No
         "",
         "# Tables and staged files live in this bucket, outside the stack, instead of",
         "# the bundled MinIO. Its credentials are project secrets:",
-        *(f"#   phlo secrets set {name}" for name in store.secrets),
+        *(f"#   {command}" for command in store.secret_steps()),
         "object_store:",
         f"  provider: {store.provider}",
         f"  location: {location.strip()}",

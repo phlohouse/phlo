@@ -143,6 +143,20 @@ class EngineSecret:
 
 
 @dataclass(frozen=True, slots=True)
+class EngineFilesystem:
+    """A filesystem an embedded engine reads remote files through, from its host language.
+
+    For a store the engine cannot reach natively (DuckDB and Google Cloud
+    Storage, say), ``protocol`` names an fsspec implementation and ``options``
+    its arguments; the engine registers ``fsspec.filesystem(protocol,
+    **options)`` on each connection. ``options`` may carry credentials.
+    """
+
+    protocol: str
+    options: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class EngineAttachment:
     """How an embedded query engine opens a table store's tables in its own process.
 
@@ -155,6 +169,8 @@ class EngineAttachment:
     has no default schema of its own. ``locations`` are the remote URL prefixes
     the engine reads while querying (the catalog's endpoint, the table files),
     so a connection locked away from every other file or URL can still reach them.
+    ``filesystems`` are the fsspec filesystems the engine registers to read the
+    table files when no secret of its own reaches them.
     """
 
     alias: str
@@ -164,6 +180,7 @@ class EngineAttachment:
     secrets: tuple[EngineSecret, ...] = ()
     schema: str | None = None
     locations: tuple[str, ...] = ()
+    filesystems: tuple[EngineFilesystem, ...] = ()
 
 
 @runtime_checkable

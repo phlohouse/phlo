@@ -49,6 +49,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-prometheus` | Metrics storage |
 | `phlo-rustfs` | S3-compatible object storage |
 | `phlo-s3` | S3 bucket outside the stack |
+| `phlo-gcs` | Google Cloud Storage bucket outside the stack |
 | `phlo-superset` | BI interface |
 | `phlo-observatory-example` | Observatory example |
 | `phlo-pgweb` | Postgres development UI |
@@ -276,6 +277,12 @@ Keeps tables and staged files in an Amazon S3 bucket or an S3-compatible service
 
 **Enable:** Run `phlo init --object-store s3://bucket/prefix --region <region>`, or add an `object_store:` block with `provider: s3` to `phlo.yaml`. **Settings:** `location`, `region`, `endpoint` and `path_style` in that block; the credentials are the project secrets `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. **Runs through Dagster as:** Object storage used by provider assets. See [Keep tables in your own bucket](../guides/keep-tables-in-your-bucket.md).
 
+## phlo-gcs
+
+Keeps tables and staged files in a Google Cloud Storage bucket outside the stack, in place of MinIO. Install with `uv add "phlo[gcs]"`. Support tier: supported optional. Service: `gcs` (external, no container). Object store capability: `gcs`.
+
+**Enable:** Run `phlo init --object-store gs://bucket/prefix`, or add an `object_store:` block with `provider: gcs` to `phlo.yaml`. **Settings:** `location`, `project`, `endpoint` and `credentials` (`key` or `none`) in that block; the service account's JSON key is the project secret `GCS_SERVICE_ACCOUNT_KEY`. **Runs through Dagster as:** Object storage used by provider assets. See [Keep tables in your own bucket](../guides/keep-tables-in-your-bucket.md).
+
 ## phlo-superset
 
 Provides Superset BI service metadata and integration. Install with `uv add phlo-superset`. Support tier: preview. Settings class: `SupersetSettings`.
@@ -343,6 +350,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-prometheus` | Prometheus service | [README](../../packages/phlo-prometheus/README.md) |
 | `phlo-rustfs` | Object storage and service | [README](../../packages/phlo-rustfs/README.md) |
 | `phlo-s3` | Object storage outside the stack | [README](../../packages/phlo-s3/README.md) |
+| `phlo-gcs` | Object storage outside the stack | [README](../../packages/phlo-gcs/README.md) |
 | `phlo-superset` | BI service and UI | [README](../../packages/phlo-superset/README.md) |
 | `phlo-observatory-example` | Observatory example extension | [README](../../packages/phlo-observatory-example/README.md) |
 | `phlo-pgweb` | Postgres development UI | [README](../../packages/phlo-pgweb/README.md) |

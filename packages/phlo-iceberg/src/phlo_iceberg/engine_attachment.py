@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlsplit
 
-from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
+from phlo.capabilities.interfaces import EngineAttachment, EngineFilesystem, EngineSecret
 from phlo_iceberg.settings import IcebergSettings
 
 # The catalog name DuckDB tables live under, as Trino's catalog is named, so
@@ -46,6 +46,16 @@ def duckdb_attachment(settings: IcebergSettings, *, ref: str) -> EngineAttachmen
     catalog serves by default, which is the store's ``main``.
     """
     config = settings.get_pyiceberg_catalog_config(ref=ref)
+    clients = settings.object_store_clients()
+    secrets: tuple[EngineSecret, ...] = ()
+    filesystems: tuple[EngineFilesystem, ...] = ()
+    if clients is None:
+        secrets = (_s3_secret(config),)
+    else:
+        # DuckDB speaks S3 itself; another store's files are read through the
+        # fsspec filesystem its provider names.
+        protocol, options = clients.filesystem_options()
+        filesystems = (EngineFilesystem(protocol=protocol, options=options),)
     # PyIceberg addresses Nessie as ``<base>/<ref>``; DuckDB takes the base and
     # follows the catalog's own prefix (``<base>/v1/<prefix>/...``), so it reads
     # the catalog's default branch.
@@ -63,7 +73,8 @@ def duckdb_attachment(settings: IcebergSettings, *, ref: str) -> EngineAttachmen
             "read_only": True,
         },
         extensions=DUCKDB_EXTENSIONS,
-        secrets=(_s3_secret(config),),
+        secrets=secrets,
+        filesystems=filesystems,
         # The catalog has no ``main`` schema; unqualified names resolve here.
         schema=settings.iceberg_default_namespace,
         locations=(

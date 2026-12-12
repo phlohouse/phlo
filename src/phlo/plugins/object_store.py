@@ -23,6 +23,7 @@ from phlo.capabilities.resolver import configured_capability_name, resolve_capab
 from phlo.config.object_store import (
     AddressableObjectStore,
     ObjectStoreAddressing,
+    ObjectStoreClients,
     addressing_from_environment,
     bundled_addressing,
 )
@@ -95,4 +96,28 @@ def object_store_addressing(
     return found or bundled_addressing()
 
 
-__all__ = ["object_store_addressing", "selected_object_store"]
+def object_store_clients(
+    addressing: ObjectStoreAddressing | None = None,
+) -> ObjectStoreClients | None:
+    """The selected provider when it configures phlo's storage clients itself, else None.
+
+    None means the store speaks S3 and clients configure themselves from the
+    addressing. A store that speaks anything else without a provider here to
+    configure the clients is an error, never an S3 client pointed at it.
+    """
+    store = addressing or object_store_addressing()
+    if store.protocol == "s3":
+        return None
+    provider = selected_object_store()
+    if isinstance(provider, ObjectStoreClients):
+        return provider
+    raise PhloConfigError(
+        message=(
+            f"The object store at {store.root} is reached over {store.protocol}://, "
+            "but no installed provider configures phlo's storage clients for it"
+        ),
+        suggestions=["Install the provider phlo.yaml's object_store block names"],
+    )
+
+
+__all__ = ["object_store_addressing", "object_store_clients", "selected_object_store"]
