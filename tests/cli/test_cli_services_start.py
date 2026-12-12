@@ -2288,9 +2288,10 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     monkeypatch.setattr(start, "_preflight_requested_host_ports", lambda **_kw: None)
     monkeypatch.setattr(start, "_wait_and_report_start", lambda *_a, **_kw: None)
     monkeypatch.setattr(start, "_emit_service_lifecycle_events", lambda *_a, **_kw: None)
-    monkeypatch.setattr(preflight, "sleep", lambda _seconds: None)
-    clock = iter((0, 1, 1000))
-    monkeypatch.setattr(preflight, "monotonic", lambda: next(clock))
+    # One readiness attempt, then the wait between attempts passes the deadline.
+    now = [0.0]
+    monkeypatch.setattr(preflight, "sleep", lambda _seconds: now.__setitem__(0, 1000.0))
+    monkeypatch.setattr(preflight, "monotonic", lambda: now[0])
 
     def respond(request):
         seen_authorization.add(request.headers.get("authorization"))

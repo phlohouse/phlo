@@ -76,34 +76,49 @@ def test_check_that_cannot_run_says_so_and_uses_the_api_process_path(
     assert "/proc/1/environ" in seen[0][exec_at + 2]
 
 
-def test_a_slow_dashboard_gets_the_time_left_before_the_deadline(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_each_dashboard_request_gets_the_time_left_before_the_deadline(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A page that takes longer than one fixed attempt timeout still counts as ready."""
-    monkeypatch.setattr(preflight, "compose_base_cmd", lambda **_kw: ["docker", "compose"])
-    monkeypatch.setattr(preflight, "get_project_name", lambda: "demo")
-    monkeypatch.setattr(
-        preflight,
-        "run_command",
-        lambda cmd, **_kw: CompletedProcess(cmd, 0, stdout=json.dumps({"state": "current"})),
+    """A slow page may use the time left, and no request runs past the deadline."""
+    clock = iter([100.0, 160.0, 200.0, 279.5, 400.0])
+    monkeypatch.setattr(preflight, "monotonic", lambda: next(clock))
+    timeouts: list[float] = []
+
+    class _Response:
+        status_code = 200
+        headers = {"content-type": "text/html"}
+        text = "Overview"
+
+        def __init__(self, body: dict) -> None:
+            self._body = body
+
+        def json(self) -> dict:
+            return self._body
+
+    bodies = iter(
+        [
+            {"subject": "dev_user"},
+            {"default_environment": "dev"},
+            {
+                "env": "dev",
+                "capabilities": {
+                    "orchestration": [{"state": "ready"}],
+                    "incidents": [{"state": "ready"}],
+                },
+            },
+            {"env": "dev"},
+            {},
+        ]
     )
-    monkeypatch.setattr(preflight, "load_project_model", lambda _root: _NoAuth())
-    monkeypatch.setattr(preflight, "is_local_sign_in", lambda _document: False)
-    monkeypatch.setattr(preflight, "_project_document", lambda _root: {})
-    monkeypatch.setattr(preflight, "project_env_values", lambda _root: {})
-    monkeypatch.setattr(preflight, "_has_generated_preview", lambda _phlo_dir: False)
-    monkeypatch.setattr(preflight, "write_sensitive_file", lambda *_args: None)
-    monkeypatch.setattr(preflight, "monotonic", lambda: 100.0)
 
-    timeouts: list[float | None] = []
+    class _Client:
+        def get(self, _url, *, params, timeout):
+            timeouts.append(timeout)
+            return _Response(next(bodies))
 
-    def observe(client, *_args, **_kwargs):
-        timeouts.append(client.timeout.read)
-        return {"orchestration": [{"state": "ready"}]}
-
-    monkeypatch.setattr(preflight, "_observe_local_dashboard", observe)
-    preflight.wait_observatory_development(
-        tmp_path / ".phlo", "dev", "http://api", "http://ui", timeout=180
+    checks = preflight._observe_local_dashboard(
+        _Client(), "dev", "http://api", "http://ui", development=True, deadline=280.0
     )
 
-    assert timeouts == [180.0]
+    assert checks is not None
+    assert timeouts == [180.0, 120.0, 80.0, 1.0, 1.0]
