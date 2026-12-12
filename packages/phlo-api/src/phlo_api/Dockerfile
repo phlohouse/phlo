@@ -115,6 +115,12 @@ RUN set -eux; \
 RUN apt-get purge -y --auto-remove gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/* /root/.cache/uv
 
+# Ship compiled bytecode. The API runs as a non-root user (999, or the host
+# user on Linux) that cannot write __pycache__ into site-packages, so without
+# this every worker compiles every module it imports, on every start.
+RUN python -m compileall -q -j0 /usr/local/lib/python3.12/site-packages >/dev/null \
+    || echo "Some modules could not be precompiled; they compile when imported."
+
 COPY --from=phlo-build-context /opt/phlo-build-context/phlo-api-entrypoint.sh /usr/local/bin/phlo-api-entrypoint.sh
 COPY --from=phlo-build-context /opt/phlo-native/ /usr/local/bin/
 COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/
