@@ -103,6 +103,31 @@ class SemanticSinkSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class ConnectEndpointSpec:
+    """A way into the stack for tools outside it (``phlo connect``).
+
+    The provider implements ``phlo.connect.ConnectEndpointProvider``.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectClientSpec:
+    """A tool ``phlo connect`` can explain how to connect.
+
+    The provider is a ``phlo.connect.ConnectClient``; one named like a built-in
+    recipe replaces it.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class MonitoringSourceSpec:
     """A monitoring tool that is part of the project.
 

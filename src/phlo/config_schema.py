@@ -909,6 +909,39 @@ class QueryAuthConfig(BaseModel):
     )
 
 
+class ConnectConfig(BaseModel):
+    """How tools outside the stack connect to it (``phlo connect``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reader: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Give the query engines a read-only identity (phlo-reader) with a generated "
+            "password, for BI tools and other clients outside the stack. Needs `query_auth`; "
+            "`phlo connect --reader on` records it."
+        ),
+    )
+    catalog: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Run a read-only Iceberg REST catalogue (nessie-reader) for engines outside "
+            "the stack, which also gives them an object store address they can reach. "
+            "`phlo connect --catalog on` records it."
+        ),
+    )
+    host: str | None = Field(
+        default=None,
+        pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$",
+        description=(
+            "Host name tools use to reach the stack. Empty means localhost, where "
+            "the stack publishes its ports unless `--publish-all-interfaces` is used."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -944,6 +977,7 @@ class ProjectConfig(BaseModel):
     exports: ExportsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
     query_auth: QueryAuthConfig = Field(default_factory=QueryAuthConfig)
+    connect: ConnectConfig = Field(default_factory=ConnectConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)

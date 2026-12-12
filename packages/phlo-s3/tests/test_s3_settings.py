@@ -18,6 +18,8 @@ def test_a_bucket_on_aws_uses_the_regional_endpoint_and_virtual_hosted_requests(
             "root": "s3://acme-lake/phlo",
             "endpoint": "https://s3.eu-west-2.amazonaws.com",
             "tls_endpoint": "https://s3.eu-west-2.amazonaws.com",
+            "host_endpoint": "https://s3.eu-west-2.amazonaws.com",
+            "tls_host_endpoint": "https://s3.eu-west-2.amazonaws.com",
             "region": "eu-west-2",
             "path_style": "false",
         }

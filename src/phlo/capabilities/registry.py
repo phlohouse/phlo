@@ -30,6 +30,8 @@ from phlo.capabilities.specs import (
     BackendReadinessSpec,
     CatalogScannerSpec,
     CatalogSpec,
+    ConnectClientSpec,
+    ConnectEndpointSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
@@ -320,6 +322,18 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=SemanticSinkSpec,
         key=lambda spec: spec.name,
         provider_method="get_semantic_sinks",
+    ),
+    "connect_endpoint": CapabilityFamilyDefinition(
+        name="connect_endpoint",
+        spec_type=ConnectEndpointSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_connect_endpoints",
+    ),
+    "connect_client": CapabilityFamilyDefinition(
+        name="connect_client",
+        spec_type=ConnectClientSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_connect_clients",
     ),
     "regulated_surface": CapabilityFamilyDefinition(
         name="regulated_surface",

@@ -122,7 +122,11 @@ def test_sign_in_with_no_engine_that_checks_passwords_is_refused() -> None:
         ({"user": "x", "access": "admin", "password": "DAGSTER_TRINO_PASSWORD"}, "read or write"),
         ({"user": "Bad User", "access": "read", "password": "DAGSTER_TRINO_PASSWORD"}, "user"),
         ({"user": "x", "access": "read", "password": "DAGSTER_PORT"}, "secret"),
-        ({"user": "x", "access": "read"}, "takes user, access and password"),
+        ({"user": "x", "access": "read"}, "takes user, access, password"),
+        (
+            {"user": "x", "access": "read", "password": "DAGSTER_TRINO_PASSWORD", "when": "on"},
+            "phlo.yaml setting",
+        ),
     ),
 )
 def test_a_malformed_identity_is_refused(declared, message) -> None:
@@ -162,3 +166,27 @@ def test_init_without_the_flag_records_nothing(tmp_path) -> None:
     _record_query_auth(config_file, requested=False)
 
     assert config_file.read_text(encoding="utf-8") == "name: demo\n"
+
+
+def test_the_reader_identity_exists_only_when_phlo_yaml_asks_for_it() -> None:
+    _, services = _services(*STACK)
+    users = {identity.user: identity.access for identity in query_identities(services)}
+    assert "phlo-reader" not in users
+    config = {"connect": {"reader": True}}
+    users = {identity.user: identity.access for identity in query_identities(services, config)}
+    assert users["phlo-reader"] == "read"
+    assert users["admin"] == "write"
+
+
+def test_the_engine_gets_the_reader_only_with_connect_reader(tmp_path) -> None:
+    discovery, services = _services(*STACK)
+    tls = apply_tls(services, True)
+
+    def identities(config):
+        overlaid = apply_query_auth(tls, True, config)
+        compose = _render(overlaid, tmp_path, discovery)
+        return compose["configs"][IDENTITIES_CONFIG]["content"]
+
+    assert "phlo-reader" not in identities({})
+    content = identities({"connect": {"reader": True}})
+    assert "phlo-reader\tread\t${TRINO_READER_PASSWORD:?" in content

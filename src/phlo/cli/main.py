@@ -72,6 +72,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.compliance:compliance_group",
         "Manage compliance features and evidence.",
     ),
+    "connect": (
+        "phlo.cli.commands.connect:connect_cmd",
+        "Connect BI tools, SQL clients and engines to this lakehouse.",
+    ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
     "exports": (
         "phlo.cli.commands.exports:exports_group",

@@ -3,7 +3,8 @@
 ``S3ServicePlugin`` fills the stack's ``object_store`` role from phlo.yaml, so
 Nessie, Trino and Dagster read and write the bucket; it renders no container.
 ``S3ResourceProvider`` registers the same bucket as the ``object_store``
-capability for phlo's own code (Iceberg and Delta file access, Sling).
+capability for phlo's own code (Iceberg and Delta file access, Sling), and as
+the ``s3`` endpoint ``phlo connect`` hands to tools reading Iceberg tables.
 Both are found through phlo's plugin entry points.
 """
 
@@ -11,9 +12,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.capabilities import ObjectStoreSpec, ResourceSpec
+from urllib.parse import urlsplit
+
+from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import ObjectStoreAddressing, ObjectStoreUnreachable
 from phlo.config.secrets import require_secret
+from phlo.connect.context import ConnectContext
+from phlo.connect.model import ConnectCredential, ConnectEndpoint, secret_ref
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo_s3.settings import (
     ACCESS_KEY_SECRET,
@@ -22,6 +27,7 @@ from phlo_s3.settings import (
     S3Bucket,
     bucket_from_config,
     generate_provides,
+    selected,
 )
 
 S3ServicePlugin = service_plugin_class(
@@ -130,6 +136,55 @@ def check_bucket(bucket: S3Bucket, access_key: str, secret_key: str) -> str:
     return f"{bucket.root} reachable at {bucket.endpoint}"
 
 
+def _on_aws(host: str | None) -> bool:
+    return bool(host) and (host or "").endswith(".amazonaws.com")
+
+
+class S3ConnectEndpoint:
+    """The project's bucket as a ``phlo connect`` endpoint, for Iceberg recipes.
+
+    The bucket is outside the stack, so tools reach it at the address phlo.yaml
+    names. They sign in with the project's own key pair unless the person hands
+    out a narrower one.
+    """
+
+    def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
+        """The bucket's endpoint, or None when phlo.yaml picks another object store."""
+        if not selected(context.config):
+            return None
+        bucket = bucket_from_config(context.config)
+        address = urlsplit(bucket.endpoint)
+        tls = address.scheme == "https"
+        return ConnectEndpoint(
+            name=PROVIDER,
+            protocol="s3",
+            title=f"S3 bucket {bucket.root}",
+            url=bucket.endpoint,
+            credential=ConnectCredential(
+                sign_in="access_key",
+                access="write",
+                user=secret_ref(ACCESS_KEY_SECRET),
+                secret=SECRET_KEY_SECRET,
+            ),
+            host=address.hostname,
+            port=address.port or (443 if tls else 80),
+            tls=tls,
+            properties={
+                "region": bucket.region,
+                "path_style": "true" if bucket.path_style else "false",
+                **({"cloud": "aws"} if _on_aws(address.hostname) else {}),
+            },
+            warnings=(
+                "These are the project's own bucket keys: a tool holding them can change "
+                "and delete every table file.",
+            ),
+            hints=(
+                "For read-only access, create an identity that may only list and read "
+                f"under {bucket.root} and give the tool its keys instead.",
+            ),
+        )
+
+
 class S3ResourceProvider(ResourceProviderPlugin):
     """Registers the project's S3 bucket as the ``s3`` object store capability."""
 
@@ -147,6 +202,10 @@ class S3ResourceProvider(ResourceProviderPlugin):
     def get_resources(self) -> list[ResourceSpec]:
         """No generic resources: the bucket is exposed as an object store."""
         return []
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer the bucket to tools reading Iceberg tables from outside the stack."""
+        return [ConnectEndpointSpec(name=PROVIDER, provider=S3ConnectEndpoint())]
 
     def get_object_stores(self) -> list[ObjectStoreSpec]:
         """Return the ``s3`` object store; reading phlo.yaml waits until it is used."""

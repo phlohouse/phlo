@@ -362,6 +362,18 @@ when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
+dependency = "phlo-minio"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-rustfs"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
 dependency = "phlo-dlt"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"

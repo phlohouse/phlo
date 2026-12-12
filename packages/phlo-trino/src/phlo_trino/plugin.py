@@ -36,6 +36,7 @@ from phlo.capabilities import (
     SecurityAdvisorSpec,
 )
 from phlo.capabilities.specs import (
+    ConnectEndpointSpec,
     GovernanceBackendSpec,
     MaintenanceExecutorSpec,
     QueryEngineSpec,
@@ -130,6 +131,12 @@ TrinoAuditServicePlugin = service_plugin_class(
 
 
 class TrinoResourceProvider(ResourceProviderPlugin):
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer Trino's SQL endpoint to tools outside the stack (phlo connect)."""
+        from phlo_trino.connect import TrinoConnectEndpoint
+
+        return [ConnectEndpointSpec(name="trino", provider=TrinoConnectEndpoint())]
+
     def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
         """Expose the trino security advisor checks (read-only)."""
         from phlo_trino.security_advisor import TrinoSecurityAdvisor

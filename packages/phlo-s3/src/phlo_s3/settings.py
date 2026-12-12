@@ -53,6 +53,10 @@ class S3Bucket:
             # The bucket is reached the same way whether or not the stack's own
             # traffic uses TLS; an https endpoint already is.
             "tls_endpoint": self.endpoint,
+            # Tools outside the stack reach the bucket at the same address, so
+            # the read-only Iceberg catalogue hands them this one (phlo connect).
+            "host_endpoint": self.endpoint,
+            "tls_host_endpoint": self.endpoint,
             "region": self.region,
             "path_style": "true" if self.path_style else "false",
         }

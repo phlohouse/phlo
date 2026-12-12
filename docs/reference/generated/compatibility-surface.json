@@ -2134,6 +2134,105 @@
       ]
     },
     {
+      "command": "phlo connect",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "tool",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_secrets",
+          "nargs": 1,
+          "options": [
+            "--show-secrets"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reader",
+          "nargs": 1,
+          "options": [
+            "--reader"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "catalog",
+          "nargs": 1,
+          "options": [
+            "--catalog"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_restart",
+          "nargs": 1,
+          "options": [
+            "--no-restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo contracts",
       "package": "phlo",
       "parameters": []
@@ -9911,11 +10010,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 189,
+    "cli_commands": 190,
     "entry_point_groups": 14,
-    "entry_points": 61,
+    "entry_points": 62,
     "hook_event_types": 11,
-    "http_routes": 258,
+    "http_routes": 259,
     "python_api_names": 60
   },
   "entry_points": {
@@ -9985,6 +10084,7 @@
       "phlo-minio: minio = phlo_minio.plugin:MinioServicePlugin",
       "phlo-minio: minio-setup = phlo_minio.plugin:MinioSetupServicePlugin",
       "phlo-nessie: nessie = phlo_nessie.plugin:NessieServicePlugin",
+      "phlo-nessie: nessie-reader = phlo_nessie.plugin:NessieReaderServicePlugin",
       "phlo-oauth2-proxy: dex = phlo_oauth2_proxy.plugin:DexServicePlugin",
       "phlo-oauth2-proxy: gateway = phlo_oauth2_proxy.plugin:GatewayServicePlugin",
       "phlo-oauth2-proxy: oauth2-proxy = phlo_oauth2_proxy.plugin:Oauth2ProxyServicePlugin",
@@ -10100,6 +10200,7 @@
     "PATCH /api/v1/catalog/{subpath}",
     "POST /api/v1/catalog/{subpath}",
     "GET /api/v1/config",
+    "GET /api/v1/connect",
     "POST /api/v1/continuity/apply",
     "GET /api/v1/continuity/operations",
     "POST /api/v1/continuity/plan",

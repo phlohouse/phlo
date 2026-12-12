@@ -37,6 +37,7 @@ nessie = "phlo_nessie.resource_provider:NessieResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 nessie = "phlo_nessie.plugin:NessieServicePlugin"
+nessie-reader = "phlo_nessie.plugin:NessieReaderServicePlugin"
 
 [project.license]
 text = "MIT"
@@ -64,6 +65,7 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_nessie = [
     "service.yaml",
+    "reader-service.yaml",
     "observatory_assets/*",
 ]
 
