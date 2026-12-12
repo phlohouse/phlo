@@ -142,3 +142,74 @@ def test_dagster_runtime_entrypoint_gives_an_unmapped_uid_an_isolated_writable_h
         assert runtime.returncode == 0, runtime.stderr
     finally:
         subprocess.run(["docker", "image", "rm", "--force", image_tag], capture_output=True)
+
+
+def _dev_extra_install_block(dev_root: Path) -> str:
+    """The entrypoint's dev-mode extra-package install, pointed at ``dev_root``."""
+    entrypoint = _runtime_resource("entrypoint.sh")
+    start = entrypoint.index(
+        'if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "$PHLO_DEV_EXTRA_PACKAGES" ]'
+    )
+    end = entrypoint.index("\nfi\n", start) + len("\nfi\n")
+    return entrypoint[start:end].replace("/opt/phlo-dev", str(dev_root))
+
+
+def _run_dev_extra_install(tmp_path: Path, *, batch_fails: bool) -> list[list[str]]:
+    """Run the block with a fake ``uv`` that records each install it is asked for."""
+    dev_root = tmp_path / "dev"
+    for package in ("phlo-dagster", "phlo-dlt"):
+        (dev_root / "packages" / package).mkdir(parents=True)
+    calls = tmp_path / "calls"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_uv = bin_dir / "uv"
+    fake_uv.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf "%s\\n" "$*" >> "{calls}"\n'
+        # The batched install names every package; fail it on request.
+        f'if [ "{int(batch_fails)}" = 1 ] && [ "$(grep -o -- "-e " <<< "$*" | wc -l)" -gt 1 ]; then\n'
+        "  exit 1\n"
+        "fi\n"
+    )
+    fake_uv.chmod(0o755)
+    script = "set -euo pipefail\nuv_target=(--system)\n" + _dev_extra_install_block(dev_root)
+    subprocess.run(
+        ["bash", "-c", script],
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "PHLO_DEV_MODE": "true",
+            "PHLO_DEV_EXTRA_PACKAGES": "phlo-dagster,phlo-dlt,phlo-not-local",
+        },
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return [line.split() for line in calls.read_text().splitlines()]
+
+
+def test_dev_mode_installs_every_extra_package_in_one_call(tmp_path: Path) -> None:
+    dev = tmp_path / "dev" / "packages"
+    assert _run_dev_extra_install(tmp_path, batch_fails=False) == [
+        [
+            "pip",
+            "install",
+            "--system",
+            "-e",
+            str(dev / "phlo-dagster"),
+            "-e",
+            str(dev / "phlo-dlt"),
+            "phlo-not-local",
+        ]
+    ]
+
+
+def test_a_failed_batch_install_falls_back_to_one_package_at_a_time(tmp_path: Path) -> None:
+    dev = tmp_path / "dev" / "packages"
+    calls = _run_dev_extra_install(tmp_path, batch_fails=True)
+
+    assert calls[1:] == [
+        ["pip", "install", "--system", "-e", str(dev / "phlo-dagster")],
+        ["pip", "install", "--system", "-e", str(dev / "phlo-dlt")],
+        ["pip", "install", "--system", "phlo-not-local"],
+    ]

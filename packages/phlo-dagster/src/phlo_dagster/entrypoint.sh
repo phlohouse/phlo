@@ -69,17 +69,35 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "${PHLO_CATALOG_URL:-}" ] && [ -d /opt/
 fi
 if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "$PHLO_DEV_EXTRA_PACKAGES" ]; then
     echo "Dev mode: installing extra packages: $PHLO_DEV_EXTRA_PACKAGES"
+    # One install for every package resolves once and builds the editable
+    # packages in parallel (one install per package took about a second each).
+    # If that fails, install them one at a time so one bad package only warns.
+    extra_requirements=()
     for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do
         if [ -z "$pkg" ]; then
             continue
         fi
         local_path="/opt/phlo-dev/packages/$pkg"
         if [ -d "$local_path" ]; then
-            uv pip install "${uv_target[@]}" -e "$local_path" || echo "Warning: Could not install $pkg"
+            extra_requirements+=(-e "$local_path")
         else
-            uv pip install "${uv_target[@]}" "$pkg" || echo "Warning: Could not install $pkg"
+            extra_requirements+=("$pkg")
         fi
     done
+    if [ "${#extra_requirements[@]}" -gt 0 ] \
+        && ! uv pip install "${uv_target[@]}" "${extra_requirements[@]}"; then
+        for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do
+            if [ -z "$pkg" ]; then
+                continue
+            fi
+            local_path="/opt/phlo-dev/packages/$pkg"
+            if [ -d "$local_path" ]; then
+                uv pip install "${uv_target[@]}" -e "$local_path" || echo "Warning: Could not install $pkg"
+            else
+                uv pip install "${uv_target[@]}" "$pkg" || echo "Warning: Could not install $pkg"
+            fi
+        done
+    fi
 fi
 
 # Install the mounted user project so workflow imports and project dependencies
