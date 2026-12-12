@@ -115,6 +115,16 @@
       "verified": true,
       "core": true
     },
+    "gcs": {
+      "type": "service",
+      "package": "phlo-gcs",
+      "description": "Google Cloud Storage as the project's object store, outside the stack",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-gcs",
+      "tags": ["storage", "gcs", "cloud"],
+      "verified": true,
+      "core": false
+    },
     "s3": {
       "type": "service",
       "package": "phlo-s3",

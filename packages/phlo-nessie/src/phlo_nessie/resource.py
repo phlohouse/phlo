@@ -106,9 +106,13 @@ class NessieResource:
             if canonical_endpoint(str(config["uri"])) != f"{endpoint}/iceberg/main":
                 raise ValueError("WAP Iceberg writer and catalog have different backend endpoints")
             identity["table_store"] = {
-                key: config[key] for key in ("type", "warehouse", "s3.region")
+                key: config[key]
+                for key in ("type", "warehouse", "s3.region", "gcs.project-id")
+                if key in config
             }
-            identity["table_store"]["s3.endpoint"] = canonical_endpoint(str(config["s3.endpoint"]))
+            for key in ("s3.endpoint", "gcs.service.host"):
+                if key in config:
+                    identity["table_store"][key] = canonical_endpoint(str(config[key]))
         engine = resolve("query_engine")
         if engine is not None:
             route = getattr(engine.provider, "wap_catalog_route", None)

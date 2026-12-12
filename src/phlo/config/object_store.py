@@ -14,13 +14,19 @@ answers it once, for any provider:
 3. Without either, the bundled MinIO layout applies, as it always has.
 
 Credentials are not part of the answer; each client keeps reading its own.
+
+Every S3 client in phlo (PyIceberg, delta-rs, DuckDB, s3fs) is configured from
+the addressing directly. A store that speaks another protocol, such as Google
+Cloud Storage, configures those clients itself: its provider implements
+:class:`ObjectStoreClients`, and the clients ask it instead.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from datetime import datetime
+from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
 ROOT_ENV = "PHLO_OBJECT_STORE_ROOT"
@@ -33,7 +39,9 @@ BUNDLED_ROOT = "s3://lake"
 BUNDLED_ENDPOINT = "http://minio:9000"
 BUNDLED_REGION = "us-east-1"
 
-_SCHEMES = {"s3": "s3"}
+# URL scheme -> protocol. ``protocol`` is also the object_store role key that
+# tells the stack's services which kind of store they talk to.
+_SCHEMES = {"s3": "s3", "gs": "gs"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +103,60 @@ class CheckableObjectStore(Protocol):
     def check_access(self) -> str: ...
 
 
+@runtime_checkable
+class ObjectStoreClients(Protocol):
+    """An ``object_store`` provider that configures phlo's storage clients itself.
+
+    Providers of S3 storage leave this out: phlo's clients speak S3 from the
+    addressing alone. A provider of another protocol implements it, so the
+    clients reach its store without knowing the protocol:
+
+    - ``pyiceberg_properties`` returns PyIceberg FileIO properties (the
+      Iceberg REST catalog configuration's storage keys).
+    - ``delta_storage_options`` returns delta-rs ``storage_options``.
+    - ``filesystem_options`` returns an fsspec protocol and its arguments for
+      the store's URLs; DuckDB registers that filesystem to read the files.
+    """
+
+    def pyiceberg_properties(self) -> dict[str, Any]: ...
+
+    def delta_storage_options(self) -> dict[str, str]: ...
+
+    def filesystem_options(self) -> tuple[str, dict[str, Any]]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ListedObject:
+    """One object a listing returned: its key under the bucket, size, time and version."""
+
+    key: str
+    size: int
+    modified_at: datetime | None = None
+    version: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectListPage:
+    """One page of a listing, and the token for the next page (None after the last)."""
+
+    objects: tuple[ListedObject, ...]
+    next_token: str | None = None
+
+
+@runtime_checkable
+class ListableObjectStore(Protocol):
+    """An ``object_store`` provider that lists a prefix page by page, with its own API.
+
+    Cleanups that delete unreferenced files must prove they saw every object;
+    each page's continuation token is that evidence. S3 stores are listed
+    through ``ListObjectsV2`` directly, so only other protocols provide this.
+    """
+
+    def list_page(
+        self, bucket: str, prefix: str, *, page_size: int, token: str | None
+    ) -> ObjectListPage: ...
+
+
 class ObjectStoreUnreachable(Exception):
     """The selected object store could not be reached or used."""
 
@@ -122,6 +184,19 @@ def parse_location(location: str) -> tuple[str, str, str]:
             f"object store location must be {parsed.scheme}://<bucket>[/<prefix>], got {location!r}"
         )
     return protocol, parsed.netloc, parsed.path.strip("/")
+
+
+def configured_protocol(project_config: Mapping[str, Any] | None) -> str:
+    """The protocol of the store phlo.yaml's ``object_store`` block names; ``s3`` without one.
+
+    Services whose own configuration differs per protocol (a query engine's
+    file system settings) render from this, without knowing the provider.
+    """
+    block = (project_config or {}).get("object_store")
+    location = block.get("location") if isinstance(block, Mapping) else None
+    if not isinstance(location, str) or not location.strip():
+        return "s3"
+    return parse_location(location)[0]
 
 
 def _true(value: str) -> bool:
@@ -155,13 +230,18 @@ def bundled_addressing() -> ObjectStoreAddressing:
 
 __all__ = [
     "AddressableObjectStore",
+    "ListableObjectStore",
+    "ListedObject",
+    "ObjectListPage",
     "CheckableObjectStore",
     "ObjectStoreUnreachable",
     "BUNDLED_ENDPOINT",
     "BUNDLED_REGION",
     "BUNDLED_ROOT",
     "ObjectStoreAddressing",
+    "ObjectStoreClients",
     "addressing_from_environment",
+    "configured_protocol",
     "bundled_addressing",
     "parse_location",
 ]

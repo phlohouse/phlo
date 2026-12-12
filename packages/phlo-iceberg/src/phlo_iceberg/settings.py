@@ -259,6 +259,19 @@ class IcebergSettings(BaseConfig):
         catalog_uri = _stack_url_scheme(
             _resolve_service_url(self.iceberg_catalog_uri, port_env_var="NESSIE_PORT")
         )
+        clients = self.object_store_clients()
+        if clients is not None:
+            # A store that is not S3 (Google Cloud Storage, say) configures
+            # PyIceberg's file access itself.
+            store_config: dict[str, Any] = {
+                "type": "rest",
+                "uri": f"{catalog_uri}/{ref}",
+                "warehouse": "warehouse",
+                **clients.pyiceberg_properties(),
+            }
+            if tls_enabled() and (bundle := ca_file()):
+                store_config["ssl"] = {"cabundle": bundle}
+            return store_config
         s3_endpoint = _stack_url_scheme(
             _resolve_service_url(self.s3_endpoint, port_env_var="MINIO_API_PORT")
         )
@@ -282,8 +295,27 @@ class IcebergSettings(BaseConfig):
         validate_pyiceberg_rest_catalog_config(config)
         return config
 
+    def object_store_clients(self) -> Any:
+        """The object store's own client configuration, or None for an S3 store.
+
+        The warehouse's URL decides: an ``s3://`` warehouse is reached with the
+        S3 settings here, anything else through its provider.
+        """
+        from phlo.plugins.object_store import object_store_clients
+
+        if urlsplit(self.warehouse_path).scheme in {"s3", "s3a", "s3n", ""}:
+            return None
+        return object_store_clients(self.object_store())
+
     def to_sling_connection(self) -> dict[str, Any]:
-        """Return a Sling-compatible Iceberg REST catalog connection dict."""
+        """Return a Sling-compatible Iceberg REST catalog connection dict.
+
+        Sling's Iceberg connection reaches table files over S3 only, so a store
+        on another protocol has none; Sling runs then stage their rows and phlo
+        commits them (see phlo_sling.staged).
+        """
+        if self.object_store_clients() is not None:
+            return {}
         config = self.get_pyiceberg_catalog_config(self.iceberg_default_ref)
         return {
             "type": "iceberg",

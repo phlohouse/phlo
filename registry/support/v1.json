@@ -51,6 +51,7 @@
       {"name": "phlo-postgrest", "version": "0.17.0"},
       {"name": "phlo-prometheus", "version": "0.17.0"},
       {"name": "phlo-rustfs", "version": "0.17.0"},
+      {"name": "phlo-gcs", "version": "0.1.0"},
       {"name": "phlo-s3", "version": "0.1.0"},
       {"name": "phlo-sling", "version": "0.17.0"},
       {"name": "phlo-superset", "version": "0.17.0"},
@@ -153,6 +154,7 @@
         "package:phlo-mcp",
         "package:phlo-rustfs",
         "package:phlo-s3",
+        "package:phlo-gcs",
         "package:phlo-superset",
         "package:phlo-clickstack",
         "package:phlo-delta",
@@ -168,6 +170,7 @@
         "service:rustfs-setup",
         "service:rustfs-volume-setup",
         "service:s3",
+        "service:gcs",
         "service:superset",
         "service:clickstack"
       ],
@@ -723,6 +726,18 @@
       ]
     },
     {
+      "name": "phlo-gcs",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store gs:// and runs the default pipeline with its tables in a Google Cloud Storage bucket outside the stack (an emulator), with no MinIO. It has not run against a Google Cloud account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-gcs/pyproject.toml",
+        "packages/phlo-gcs/tests/test_live_gcs.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
       "name": "phlo-superset",
       "scope": "optional",
       "target_status": "supported",
@@ -1171,6 +1186,19 @@
       "evidence": [
         "packages/phlo-s3/src/phlo_s3/service.yaml",
         "packages/phlo-s3/tests/test_live_s3.py"
+      ]
+    },
+    {
+      "name": "gcs",
+      "package": "phlo-gcs",
+      "source": "packages/phlo-gcs/src/phlo_gcs/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at a Google Cloud Storage bucket outside it. A nightly live run uses it in a fresh project against an emulator.",
+      "evidence": [
+        "packages/phlo-gcs/src/phlo_gcs/service.yaml",
+        "packages/phlo-gcs/tests/test_live_gcs.py"
       ]
     },
     {

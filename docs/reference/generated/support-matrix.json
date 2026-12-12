@@ -1,5 +1,5 @@
 {
-  "component_count": 116,
+  "component_count": 118,
   "components": [
     {
       "applicable_gates": [
@@ -335,6 +335,15 @@
       "readiness": "not gated",
       "target_profile": "outside_v1",
       "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -827,6 +836,15 @@
       "current_maturity": "alpha",
       "readiness": "passed",
       "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
       "target_status": "supported"
     },
     {

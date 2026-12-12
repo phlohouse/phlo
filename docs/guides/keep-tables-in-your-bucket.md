@@ -2,7 +2,7 @@
 
 This guide keeps a project's table files and staged files in a bucket you already run, instead of the MinIO container that a plain `phlo init` starts. The bucket stays outside the stack: phlo renders no container for it, never creates it, and never deletes it.
 
-Supported today: Amazon S3 and S3-compatible services (`phlo-s3`).
+Supported today: Amazon S3 and S3-compatible services (`phlo-s3`), and Google Cloud Storage (`phlo-gcs`). The steps below use S3; [Google Cloud Storage](#google-cloud-storage) has what differs.
 
 ## Before you start
 
@@ -71,6 +71,41 @@ object_store:
 | `path_style` | no | `true` with `endpoint`, `false` on AWS (virtual-hosted requests) |
 
 The endpoint must be reachable from the stack's containers. An endpoint that only resolves on the stack's network makes `phlo doctor` warn rather than fail, because the check runs on this machine.
+
+## Google Cloud Storage
+
+```bash
+phlo init my-lake --object-store gs://acme-lake/phlo
+cd my-lake
+uv sync
+jq -c . service-account-key.json | uv run phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin
+```
+
+The key is the JSON key of a service account that may list, read, write and delete objects under the location (the Storage Object Admin role on the bucket, or a narrower custom role). `jq -c` puts it on one line, because a project secret holds one line. The block in `phlo.yaml`:
+
+```yaml
+object_store:
+  provider: gcs
+  location: gs://acme-lake/phlo
+  project: acme-analytics   # optional
+```
+
+| Setting | Required | Default |
+| --- | --- | --- |
+| `location` | yes | none: `gs://bucket` or `gs://bucket/prefix` |
+| `project` | no | the key's own project |
+| `endpoint` | no | `https://storage.googleapis.com` |
+| `credentials` | no | `key`: sign requests with `GCS_SERVICE_ACCOUNT_KEY`. `none` sends no credentials, for an emulator or a bucket anyone may write. |
+
+Nessie, Trino, Dagster and the API mount the key as a file readable only by the service's own user. Phlo does not use the machine's application default credentials: the key is the one identity everything uses, so a project behaves the same on a laptop and on a server.
+
+For a local emulator such as [fake-gcs-server](https://github.com/fsouza/fake-gcs-server), set `endpoint` to its address on the stack's network and `credentials: none`. Iceberg tables, Trino, Nessie and DuckDB work against fake-gcs-server. Delta tables do not: delta-rs uploads through Cloud Storage's XML API, which fake-gcs-server does not serve, so Delta on an emulator needs one that does.
+
+What differs from S3:
+
+- Sling reaches the bucket directly only on Google's own endpoint with a key. Otherwise Sling loads stage their rows and phlo commits them, which is the default for a replication that names no destination anyway.
+- Polaris and Airbyte speak S3 only, so a project with a Google Cloud Storage bucket uses Nessie and the other ingestion engines.
+- DuckDB reads table files through Python's `gcsfs`. Work that hands DuckDB's setup to a separate process (phlo-transform's DuckDB sessions) is refused with a message rather than run without the bucket.
 
 ## Backups
 

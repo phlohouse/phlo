@@ -10,7 +10,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 34 |
+| [Supported](#supported) | 35 |
 | [Preview](#preview) | 10 |
 | [Development only](#development-only) | 3 |
 
@@ -43,6 +43,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.2.0 |
 | `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.2.0 |
 | `phlo-files` | Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change | no | optional | 0.2.0 |
+| `phlo-gcs` | Google Cloud Storage as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.17.0 |
 | `phlo-mcp` | MCP server for Phlo observability and lakehouse operations | no | optional | 0.18.0 |

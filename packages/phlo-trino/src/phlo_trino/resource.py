@@ -351,11 +351,18 @@ class TrinoResource:
 
         store = object_store_addressing()
         s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
-        return {
+        catalog = {
             "iceberg.catalog.type": "nessie",
             "iceberg.nessie-catalog.uri": f"{scheme}://nessie:19120/api/v2",
             "iceberg.nessie-catalog.ref": ref,
             "iceberg.nessie-catalog.default-warehouse-dir": store.warehouse,
+        }
+        if store.protocol != "s3":
+            from phlo_trino.object_store_catalogs import filesystem_properties
+
+            return {**catalog, **filesystem_properties(store.protocol, endpoint=store.endpoint)}
+        return {
+            **catalog,
             "fs.native-s3.enabled": "true",
             "s3.endpoint": s3_endpoint,
             "s3.path-style-access": "true" if store.path_style else "false",

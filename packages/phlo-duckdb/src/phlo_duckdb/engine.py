@@ -127,6 +127,16 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
     process can run: extensions, secrets, ``ATTACH`` and ``USE``. Secret
     statements carry credentials.
     """
+    if attachment.filesystems:
+        # A filesystem registered from Python cannot be handed over as SQL.
+        raise PhloConfigError(
+            message=(
+                "The table store's files are read through a Python filesystem "
+                f"({', '.join(fs.protocol for fs in attachment.filesystems)}), which a "
+                "separate DuckDB process cannot use"
+            ),
+            suggestions=["Run this DuckDB work in-process, or keep the tables in an S3 bucket"],
+        )
     statements = [f"SET extension_directory = {quote_literal(extension_directory)}"]
     for name in attachment.extensions:
         statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
@@ -140,6 +150,16 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
         target = f"{target}.{quote_identifier(attachment.schema)}"
     statements.append(f"USE {target}")
     return tuple(statements)
+
+
+def register_filesystems(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    """Register the fsspec filesystems the attachment's files are read through."""
+    if not attachment.filesystems:
+        return
+    import fsspec
+
+    for filesystem in attachment.filesystems:
+        conn.register_filesystem(fsspec.filesystem(filesystem.protocol, **dict(filesystem.options)))
 
 
 def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> None:
@@ -194,6 +214,7 @@ def open_connection(
     conn = duckdb.connect(config=config)
     try:
         load_extensions(conn, attachment.extensions)
+        register_filesystems(conn, attachment)
         for index, secret in enumerate(attachment.secrets):
             conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
         conn.execute(attach_sql(attachment))
@@ -332,6 +353,16 @@ class DuckDBEngine:
                     ]
                 }
                 if attachment.secrets
+                else {}
+            ),
+            **(
+                {
+                    "filesystems": [
+                        {"fs": filesystem.protocol, **dict(filesystem.options)}
+                        for filesystem in attachment.filesystems
+                    ]
+                }
+                if attachment.filesystems
                 else {}
             ),
             "settings": {

@@ -30,3 +30,31 @@ def test_delta_settings_use_standard_aws_aliases(monkeypatch, tmp_path) -> None:
     assert settings.delta_s3_access_key == "example-key"
     assert settings.delta_s3_secret_key == "example-secret"
     assert settings.delta_s3_region == "eu-west-2"
+
+
+def test_a_store_outside_s3_configures_delta_rs_itself(monkeypatch, tmp_path) -> None:
+    """A gs:// bucket gets its provider's delta-rs options and no Sling connection."""
+    from phlo.config.object_store import ObjectStoreAddressing
+
+    store = ObjectStoreAddressing(
+        root="gs://lake/phlo",
+        endpoint="http://fakegcs:4443",
+        region="",
+        path_style=False,
+        protocol="gs",
+    )
+
+    class _Clients:
+        def delta_storage_options(self) -> dict[str, str]:
+            return {"google_service_account_key": "{}", "google_skip_signature": "false"}
+
+    monkeypatch.setattr("phlo.plugins.object_store.object_store_addressing", lambda: store)
+    monkeypatch.setattr("phlo.plugins.object_store.object_store_clients", lambda _s: _Clients())
+
+    settings = DeltaSettings(_project_root=tmp_path)
+    assert settings.delta_warehouse_path == "gs://lake/phlo/warehouse/delta"
+    assert settings.get_storage_options() == {
+        "google_service_account_key": "{}",
+        "google_skip_signature": "false",
+    }
+    assert settings.to_sling_connection() == {}

@@ -222,6 +222,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-gcs`
+
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-grafana`
 
 - Target profile: `optional`; target status: `preview`.
@@ -544,6 +551,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Target profile: `blessed_core`; target status: `supported`.
 - Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`.
+- Blockers: none.
+
+### `gcs`
+
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
+- Applicable gates: none.
 - Blockers: none.
 
 ### `grafana`

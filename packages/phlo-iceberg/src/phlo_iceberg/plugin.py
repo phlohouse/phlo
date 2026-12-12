@@ -60,7 +60,7 @@ ICEBERG_COMPATIBILITY_METADATA = {
         "rest-catalog-type",
         "pyiceberg-ref-in-uri",
         "warehouse-configured",
-        "s3-path-style-access",
+        "s3-addressing-stated",
     ],
 }
 

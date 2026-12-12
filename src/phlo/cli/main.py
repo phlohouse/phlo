@@ -398,7 +398,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     default=None,
     help=(
         "Keep tables in your own bucket instead of the bundled MinIO, for example "
-        "s3://acme-lake/phlo. The bucket must exist."
+        "s3://acme-lake/phlo or gs://acme-lake/phlo. The bucket must exist."
     ),
 )
 @click.option(
@@ -434,6 +434,7 @@ def init(
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
+        phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
     """
     if list_templates:
         items = [
@@ -583,7 +584,8 @@ def _with_object_store_steps(next_steps: list[str], object_store: str | None) ->
     from phlo.cli.templates.stacks import object_store_for
 
     secret_steps = [
-        f"uv run phlo secrets set {name}" for name in object_store_for(object_store).secrets
+        command.replace("phlo secrets", "uv run phlo secrets", 1)
+        for command in object_store_for(object_store).secret_steps()
     ]
     return [next_steps[0], *secret_steps, *next_steps[1:]]
 

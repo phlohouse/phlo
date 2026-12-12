@@ -1,5 +1,5 @@
 {
-  "package_count": 47,
+  "package_count": 48,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -243,6 +243,15 @@
       "scope": "outside_v1",
       "status": "preview",
       "version": "0.2.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Google Cloud Storage as a Phlo project's object store",
+      "name": "phlo-gcs",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "preview",

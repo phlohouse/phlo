@@ -37,10 +37,17 @@ compose:
     nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
     nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
     nessie.catalog.service.s3.default-options.external-endpoint: ${NESSIE_READER_S3_ENDPOINT:-{{object_store.host_endpoint}}/}
-    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style}}"
-    nessie.catalog.service.s3.default-options.region: "{{object_store.region}}"
+    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style?}}"
+    nessie.catalog.service.s3.default-options.region: "{{object_store.region?}}"
     nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
-    nessie.catalog.secrets.access-key.name: "{{object_store.access_key}}"
+    nessie.catalog.secrets.access-key.name: "{{object_store.access_key?}}"
+    # A Google Cloud Storage bucket, as the main catalogue reaches it. Outside
+    # tools reach the same endpoint, so the catalogue's table config needs no
+    # separate address.
+    nessie.catalog.service.gcs.default-options.host: "{{object_store.gcs_endpoint?}}"
+    nessie.catalog.service.gcs.default-options.project-id: "{{object_store.gcs_project_id?}}"
+    nessie.catalog.service.gcs.default-options.auth-type: "{{object_store.gcs_auth_type?}}"
+    GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
     # The same sign-in as the main catalogue: when it is on, tools need a token here too.
     QUARKUS_OIDC_ENABLED: ${NESSIE_OIDC_ENABLED:-false}
     QUARKUS_OIDC_AUTH_SERVER_URL: ${NESSIE_OIDC_SERVER_URL:-}
@@ -51,6 +58,13 @@ compose:
     nessie.server.authorization.rules.phlo_read_only: >-
       op in ['VIEW_REFERENCE', 'READ_ENTRIES', 'READ_CONTENT_KEY', 'READ_ENTITY_VALUE',
       'LIST_COMMIT_LOG', 'READ_REPOSITORY_CONFIG']
+  configs:
+    - source: nessie-reader-gcs-key
+      target: "{{object_store.gcs_key_file?}}"
+      # Nessie's own user reads it.
+      uid: "10000"
+      gid: "10001"
+      mode: 0400
   # The image's own command, explicit so the secret_env wrapper can run it.
   entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
   ports:
@@ -66,8 +80,12 @@ secret_env:
   user: "10000:10001"
   variables:
     QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key}}"
+    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key?}}"
     QUARKUS_OIDC_CREDENTIALS_SECRET: ${NESSIE_OIDC_CLIENT_SECRET:-}
+
+configs:
+  nessie-reader-gcs-key:
+    content: "{{object_store.gcs_key?}}"
 
 env_vars:
   NESSIE_READER_PORT:

@@ -35,11 +35,19 @@ compose:
     QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:-phlo}
     nessie.catalog.default-warehouse: warehouse
     nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
+    # An S3 store (?: settings a store of another protocol leaves out).
     nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
-    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style}}"
-    nessie.catalog.service.s3.default-options.region: "{{object_store.region}}"
+    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style?}}"
+    nessie.catalog.service.s3.default-options.region: "{{object_store.region?}}"
     nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
-    nessie.catalog.secrets.access-key.name: "{{object_store.access_key}}"
+    nessie.catalog.secrets.access-key.name: "{{object_store.access_key?}}"
+    # A Google Cloud Storage bucket. APPLICATION_DEFAULT signs with the service
+    # account key the stack mounts (GOOGLE_APPLICATION_CREDENTIALS); NONE sends
+    # no credentials, for an emulator.
+    nessie.catalog.service.gcs.default-options.host: "{{object_store.gcs_endpoint?}}"
+    nessie.catalog.service.gcs.default-options.project-id: "{{object_store.gcs_project_id?}}"
+    nessie.catalog.service.gcs.default-options.auth-type: "{{object_store.gcs_auth_type?}}"
+    GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
     # OIDC Authentication (Quarkus)
     QUARKUS_OIDC_ENABLED: ${NESSIE_OIDC_ENABLED:-false}
     QUARKUS_OIDC_AUTH_SERVER_URL: ${NESSIE_OIDC_SERVER_URL:-}
@@ -52,6 +60,13 @@ compose:
     # so the location is the mounted directory itself; an empty directory is
     # valid and simply contributes no extra config. Restart picks up rules.
     QUARKUS_CONFIG_LOCATIONS: file:/deployments/phlo-authz/
+  configs:
+    - source: nessie-gcs-key
+      target: "{{object_store.gcs_key_file?}}"
+      # Nessie's own user reads it.
+      uid: "10000"
+      gid: "10001"
+      mode: 0400
   # The image's own command, explicit so the secret_env wrapper can run it.
   entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
   volumes:
@@ -74,8 +89,12 @@ secret_env:
   user: "10000:10001"
   variables:
     QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
-    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key}}"
+    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key?}}"
     QUARKUS_OIDC_CREDENTIALS_SECRET: ${NESSIE_OIDC_CLIENT_SECRET:-}
+
+configs:
+  nessie-gcs-key:
+    content: "{{object_store.gcs_key?}}"
 
 env_vars:
   NESSIE_PORT:
