@@ -61,8 +61,15 @@ def test_no_endpoint_without_nessie() -> None:
     assert _describe(services={}) is None
 
 
-def _reader(env: dict | None = None, services: dict = WITH_READER, host: str | None = None):
-    config = {"connect": {"host": host}} if host else {}
+def _reader(
+    env: dict | None = None,
+    services: dict = WITH_READER,
+    host: str | None = None,
+    object_store: dict | None = None,
+):
+    config: dict = {"connect": {"host": host}} if host else {}
+    if object_store:
+        config["object_store"] = object_store
     context = ConnectContext(
         project_root=Path("/p"), config=config, env=env or {}, services=services
     )
@@ -99,7 +106,16 @@ def test_no_read_only_catalogue_until_it_is_turned_on() -> None:
 def test_a_bucket_outside_the_stack_needs_no_published_address() -> None:
     # Cloud Storage and Azure are reached at their own endpoints from anywhere.
     endpoint = _reader(
-        {"NESSIE_READER_S3_ENDPOINT": "https://storage.googleapis.com/"}, host="lake.example.com"
+        {"NESSIE_READER_S3_ENDPOINT": "https://storage.googleapis.com/"},
+        host="lake.example.com",
+        object_store={"provider": "gcs", "location": "gs://acme-lake/phlo"},
     )
     assert endpoint is not None
     assert len(endpoint.warnings) == 1
+
+
+def test_a_store_inside_the_stack_at_an_in_stack_address_still_warns() -> None:
+    # minio:9000 resolves only inside the stack, so tools on another host can't reach it.
+    endpoint = _reader({"NESSIE_READER_S3_ENDPOINT": "http://minio:9000/"}, host="lake.example.com")
+    assert endpoint is not None
+    assert any("NESSIE_READER_S3_ENDPOINT" in warning for warning in endpoint.warnings)
