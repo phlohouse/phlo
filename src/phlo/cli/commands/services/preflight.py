@@ -563,6 +563,10 @@ def _with_api_process_path(command: list[str]) -> list[str]:
     return ["sh", "-c", _API_PROCESS_PATH, "sh", *command]
 
 
+#: Shortest time one readiness attempt may take, in seconds.
+_ATTEMPT_TIMEOUT = 10.0
+
+
 def wait_observatory_development(
     phlo_dir: Path,
     env: str,
@@ -626,8 +630,13 @@ def wait_observatory_development(
         else {}
     )
     method = "development" if development else "local-sign-in" if local else "bearer"
-    with httpx.Client(timeout=10, trust_env=False, headers=headers) as client:
+    with httpx.Client(timeout=_ATTEMPT_TIMEOUT, trust_env=False, headers=headers) as client:
         while monotonic() < deadline:
+            # A slow answer is still an answer: in a lakehouse with a few hundred
+            # assets the Observatory home page can take longer than one fixed
+            # attempt timeout to render, and every attempt would then time out
+            # until the deadline. Each attempt may use the time that is left.
+            client.timeout = httpx.Timeout(max(_ATTEMPT_TIMEOUT, deadline - monotonic()))
             try:
                 if local:
                     # Sign in afresh each attempt: the identity provider may

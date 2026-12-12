@@ -74,3 +74,36 @@ def test_check_that_cannot_run_says_so_and_uses_the_api_process_path(
     exec_at = seen[0].index("phlo-api") + 1
     assert seen[0][exec_at : exec_at + 2] == ["sh", "-c"]
     assert "/proc/1/environ" in seen[0][exec_at + 2]
+
+
+def test_a_slow_dashboard_gets_the_time_left_before_the_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page that takes longer than one fixed attempt timeout still counts as ready."""
+    monkeypatch.setattr(preflight, "compose_base_cmd", lambda **_kw: ["docker", "compose"])
+    monkeypatch.setattr(preflight, "get_project_name", lambda: "demo")
+    monkeypatch.setattr(
+        preflight,
+        "run_command",
+        lambda cmd, **_kw: CompletedProcess(cmd, 0, stdout=json.dumps({"state": "current"})),
+    )
+    monkeypatch.setattr(preflight, "load_project_model", lambda _root: _NoAuth())
+    monkeypatch.setattr(preflight, "is_local_sign_in", lambda _document: False)
+    monkeypatch.setattr(preflight, "_project_document", lambda _root: {})
+    monkeypatch.setattr(preflight, "project_env_values", lambda _root: {})
+    monkeypatch.setattr(preflight, "_has_generated_preview", lambda _phlo_dir: False)
+    monkeypatch.setattr(preflight, "write_sensitive_file", lambda *_args: None)
+    monkeypatch.setattr(preflight, "monotonic", lambda: 100.0)
+
+    timeouts: list[float | None] = []
+
+    def observe(client, *_args, **_kwargs):
+        timeouts.append(client.timeout.read)
+        return {"orchestration": [{"state": "ready"}]}
+
+    monkeypatch.setattr(preflight, "_observe_local_dashboard", observe)
+    preflight.wait_observatory_development(
+        tmp_path / ".phlo", "dev", "http://api", "http://ui", timeout=180
+    )
+
+    assert timeouts == [180.0]
