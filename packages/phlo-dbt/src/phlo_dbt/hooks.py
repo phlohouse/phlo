@@ -32,7 +32,6 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
-from phlo_dbt.runtime_config import ensure_dbt_profile
 from phlo_dbt.settings import get_settings
 
 logger = get_logger(__name__)
@@ -131,8 +130,12 @@ def compile_dbt() -> int:
     compiled_projects: list[Path] = []
     try:
         for local_project in existing_projects:
+            # The profile is the container's: Dagster's code server wrote it
+            # while loading definitions, with the engine's service address.
+            # Writing it here would give it the host's published port, which
+            # the container cannot reach, and the changed profile would make
+            # the next dbt run parse the whole project again.
             profiles_dir = settings.dbt_profiles_path_for(local_project)
-            ensure_dbt_profile(profiles_dir, project_dir=local_project)
             container_project = _container_path(local_project)
             container_profiles = _container_path(profiles_dir)
 

@@ -1,8 +1,8 @@
 """Tests phlo-dbt CLI hooks.
 
 Pins the Dagster container lookup contract (legacy names, daemon exclusion)
-and that compile_dbt runs against the discovered nested project path with an
-ensured profile.
+and that compile_dbt runs against the discovered nested project path, leaving
+the container's dbt profile alone.
 """
 
 from __future__ import annotations
@@ -53,11 +53,7 @@ def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list
             dbt_profiles_path_for=lambda _p: profiles_dir,
         ),
     )
-    ensured_profiles: list[Path] = []
     commands: list[list[str]] = []
-    monkeypatch.setattr(
-        hooks, "ensure_dbt_profile", lambda path, **_kwargs: ensured_profiles.append(path)
-    )
     monkeypatch.setattr(
         hooks,
         "run_command",
@@ -67,7 +63,9 @@ def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list
     )
 
     assert hooks.compile_dbt() == 0
-    assert ensured_profiles == [profiles_dir]
+    # The container's profile is left alone: the host would write its own
+    # published port into it.
+    assert not (profiles_dir / "profiles.yml").exists()
     return commands
 
 
