@@ -33,6 +33,8 @@ from typing import Any
 
 import yaml
 
+from phlo_dagster import startup_gc
+
 _USAGE = (
     "usage: tagged_materialize [--location NAME] [--default-partition KEY]"
     " [--partitions K1,K2] [--keep-going] KEY=VALUE [...] -- <materialize args>"
@@ -242,6 +244,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_ids: list[str] = []
 
     def tagged_execute_job(*args: Any, tags: dict[str, str] | None = None, **kwargs: Any) -> Any:
+        # The definitions are loaded: the run collects garbage as usual.
+        startup_gc.resume()
         # Tags the CLI computed itself, such as the partition, win.
         result = execute_job(*args, tags={**extra, **(tags or {})}, **kwargs)
         if getattr(result, "run_id", None):
@@ -316,6 +320,7 @@ def _exit_code(code: object) -> int:
 
 
 if __name__ == "__main__":
+    startup_gc.pause()
     try:
         returned = main()
     except SystemExit as exit_:
