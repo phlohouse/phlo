@@ -19,6 +19,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import AlertDestination, AlertSource
+from phlo.capabilities.export_destinations import ExportDestination
 from phlo.capabilities.interfaces import (
     AlertSink,
     ApiBackend,
@@ -475,6 +476,16 @@ class AlertSinkSpec:
 
     name: str
     provider: AlertSink
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ExportDestinationSpec:
+    """Export destination capability: delivers export sets to the URLs it recognises."""
+
+    name: str
+    provider: ExportDestination
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

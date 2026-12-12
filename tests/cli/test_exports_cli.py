@@ -1,0 +1,122 @@
+"""CLI tests for `phlo exports` (destinations are faked; no stack is used)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+from click.testing import CliRunner
+
+import phlo
+from phlo.capabilities import ExportDestinationSpec
+from phlo.capabilities.export_destinations import DeliveryReceipt, ExportDeliveryError
+from phlo.capabilities.registry import clear_capabilities, get_capability_registry
+from phlo.capabilities.runtime import RuntimeRouting
+from phlo.cli.commands.exports import exports_group
+
+
+class Destination:
+    def __init__(self) -> None:
+        self.delivered: list[str] = []
+
+    def match(self, url: str) -> int:
+        return 10 if url.startswith("mem://") else 0
+
+    def check(self, target) -> None:
+        return None
+
+    def probe(self, target) -> str:
+        if "down" in target.url:
+            raise ExportDeliveryError("connection refused")
+        return "all good"
+
+    def deliver(self, target, delivery) -> DeliveryReceipt:
+        self.delivered.append(f"{target.name}:{delivery.run_id}")
+        return DeliveryReceipt(location=target.url, items=("x",))
+
+
+@pytest.fixture()
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    families = ("asset", "export_destination")
+    previous = {family: get_capability_registry().list(family) for family in families}
+    for family in families:
+        clear_capabilities(family)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(load_user_workflows=lambda: None),
+    )
+    (tmp_path / "phlo.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "name": "t",
+                "exports": {
+                    "destinations": {
+                        "acme": "mem://acme",
+                        "down": "mem://down",
+                        "secretless": {"to": "mem://x", "key": "${NOT_SET_ANYWHERE}"},
+                    }
+                },
+            }
+        )
+    )
+    destination = Destination()
+    get_capability_registry().register(
+        "export_destination", ExportDestinationSpec(name="mem", provider=destination)
+    )
+    yield SimpleNamespace(root=tmp_path, destination=destination)
+    for family in families:
+        clear_capabilities(family)
+        for spec in previous[family]:
+            get_capability_registry().register(family, spec)
+
+
+def test_destinations_lists_each_and_fails_on_a_bad_one(project) -> None:
+    result = CliRunner().invoke(exports_group, ["destinations", "--json"])
+    assert result.exit_code == 1
+    rows = {row["name"]: row for row in json.loads(result.output)["data"]["destinations"]}
+    assert rows["acme"]["kind"] == "mem"
+    assert rows["acme"]["status"] == "ok"
+    assert "NOT_SET_ANYWHERE is not set" in rows["secretless"]["error"]
+
+
+def test_test_probes_one_destination(project) -> None:
+    ok = CliRunner().invoke(exports_group, ["test", "acme", "--local"])
+    assert ok.exit_code == 0, ok.output
+    assert "reachable" in ok.output and "all good" in ok.output
+    down = CliRunner().invoke(exports_group, ["test", "down", "--local"])
+    assert down.exit_code == 1
+    assert "connection refused" in down.output
+
+
+def test_deliver_sends_the_current_set_again(project, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_DEV_MODE", "true")
+
+    @phlo.export(
+        name="survey",
+        destination=project.root / "exports",
+        outputs={"a": "a.csv"},
+        deliver_to=["acme"],
+    )
+    def write(context) -> None:
+        (context.staging_dir / "a.csv").write_text("x\n1\n")
+
+    spec = get_capability_registry().list("asset")[0]
+    runtime = SimpleNamespace(routing=RuntimeRouting(run_id="run-7"), run_id="run-7")
+    list(spec.run.fn(runtime))
+    assert project.destination.delivered == ["acme:run-7"]
+
+    result = CliRunner().invoke(exports_group, ["deliver", "survey", "--local", "--json"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)["data"]
+    assert data["run_id"] == "run-7"
+    assert project.destination.delivered == ["acme:run-7", "acme:run-7"]
+
+    missing = CliRunner().invoke(exports_group, ["deliver", "nothing", "--local"])
+    assert missing.exit_code == 1
+    assert "no @phlo.export named 'nothing'" in missing.output

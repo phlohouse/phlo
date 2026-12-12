@@ -9,13 +9,14 @@ The public APIs below are defined in `phlo`, `phlo-dlt`, `phlo-sling`, and `phlo
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | `str` | required | Asset key and destination subdirectory. Must be a single non-empty path component. |
-| `destination` | `str \| Path` | required | Local parent directory, resolved at declaration time. Remote URLs are unsupported. |
+| `destination` | `str \| Path` | required | Local parent directory, resolved at declaration time. Remote URLs are unsupported here; use `deliver_to` to send the set elsewhere. |
 | `outputs` | `Mapping[str, str]` | required | Artifact names mapped to distinct relative file paths. At least one output is required. Absolute paths, parent traversal, and the reserved `manifest.json` path are rejected. |
 | `depends_on` | `Sequence[str]` | `()` | Upstream asset keys registered as orchestration dependencies. |
 | `group` | `str` | `"exports"` | Orchestration asset group. |
 | `resources` | `Iterable[str]` | `()` | Required runtime resource keys. |
 | `max_retries` | `int` | `0` | Retry count passed to `RunSpec`. |
 | `retry_delay_seconds` | `int` | `30` | Retry delay passed to `RunSpec`. |
+| `deliver_to` | `Sequence[str]` | `()` | Names under `exports.destinations` in `phlo.yaml` to deliver each published set to (a client's bucket, SFTP server or warehouse). See [Deliver exports](../guides/deliver-exports.md). |
 
 Retries are for temporary failures, and only those Phlo recognises are retried: a connection error, a timeout or another network `OSError`, an HTTP 5xx, 408, 425 or 429, a database driver's `OperationalError` or `InterfaceError`, an S3 client connection or timeout error, and `phlo.exceptions.RetryableError`, which an asset can raise (or chain from) for anything else it knows is temporary. Such a failure anywhere in the error's cause chain allows a retry. Every other error fails the asset at once, without its retries, with the original message: an error the same input repeats (`ValueError`, `TypeError`, `KeyError`, `AttributeError`, `NotImplementedError`, a missing or unreadable file, Phlo validation and configuration errors, pandera schema errors, an HTTP 4xx) and any error Phlo does not recognise, such as a crashed worker process. `phlo.exceptions.NonRetryableError` stops a retry even when it wraps a temporary failure. This applies to every asset with `max_retries`, including dlt ingestion.
 
@@ -23,7 +24,13 @@ Retries are for temporary failures, and only those Phlo recognises are retried: 
 
 `resolve_export_manifest(destination, name)` reads `current.json` once, then returns the referenced `ArtifactManifest`. Each entry has an absolute local path in `uri`, SHA-256 checksum, byte size, and its artifact name in `metadata["name"]`. Manifest metadata contains `run_id`, `partition_key`, `ref`, and `upstream_versions`.
 
-The materialisation metadata keys are `phlo/export_manifest`, `phlo/export_manifest_path`, `phlo/export_current_path`, and `phlo/export_run_id`. Static asset metadata includes `phlo/export_outputs` and `phlo/export_destination`.
+The materialisation metadata keys are `phlo/export_manifest`, `phlo/export_manifest_path`, `phlo/export_current_path`, and `phlo/export_run_id`, plus `phlo/export_deliveries` (one result per destination) when `deliver_to` is set. Static asset metadata includes `phlo/export_outputs`, `phlo/export_destination` and `phlo/export_deliver_to`.
+
+`resolve_current_export(root)` returns the current manifest and its path for one export folder (`destination/name`).
+
+### Delivery
+
+With `deliver_to`, every named destination is resolved before the writer runs: an unknown name, a missing `${NAME}` secret, a URL no installed export destination recognises, or settings the destination rejects fail the run without doing work. After the local set is published, it is delivered to each destination in order. Every destination is tried; if any refuses, the run fails after the others are done and the local set stays published, so a retry (or `phlo exports deliver`) sends it again. Destinations make a repeated delivery of the same run safe.
 
 ### Local publication and retries
 
