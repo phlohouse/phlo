@@ -1,4 +1,4 @@
-"""``phlo exports``: list, test and deliver to the destinations in ``exports.destinations``.
+"""Command `phlo exports`: list, test and deliver to the destinations in ``exports.destinations``.
 
 ``destinations`` checks every configured destination on this machine
 (names, secrets, URLs and settings) without connecting. ``test`` connects to

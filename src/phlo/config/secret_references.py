@@ -1,4 +1,4 @@
-"""``${NAME}`` references to project secrets inside ``phlo.yaml`` settings.
+"""References to project secrets inside phlo.yaml settings, written as ``${NAME}``.
 
 Settings that carry credentials (``alerts:``, ``exports.destinations``) keep
 them out of ``phlo.yaml`` by naming a project secret instead. Inside a phlo
