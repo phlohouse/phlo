@@ -167,6 +167,25 @@ def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None
     assert preflight._onboarding_services() == ("observatory", "dagster", "dagster-daemon")
 
 
+def test_onboarding_starts_the_projects_inline_services(tmp_path, monkeypatch) -> None:
+    """An inline service the user declared (an S3 emulator, say) starts with the stack."""
+    from phlo.cli.commands.services import preflight
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  observatory: {}\n  localstack: {}\n"
+    )
+    project = {
+        "services": {
+            "localstack": {"type": "inline", "image": "localstack/localstack:4.12"},
+            "missing": {"type": "inline", "image": "x"},
+            "observatory": {"enabled": True},
+        }
+    }
+    assert preflight._inline_services(project) == ("localstack",)
+
+
 def test_preflight_passes_a_production_stack_with_hardening_off(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -66,6 +66,7 @@ packages = [
     "phlo-postgrest",
     "phlo-prometheus",
     "phlo-rustfs",
+    "phlo-s3",
     "phlo-sling",
     "phlo-superset",
     "phlo-testing",
@@ -374,6 +375,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-fivetran"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-s3"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

@@ -209,6 +209,7 @@ def test_delta_connection_reflects_warehouse_path(monkeypatch, warehouse_path, e
     # Credentials come from the environment aliases, not constructor kwargs.
     monkeypatch.setenv("DELTA_S3_ACCESS_KEY", "ak")
     monkeypatch.setenv("DELTA_S3_SECRET_KEY", "sk")
+    monkeypatch.setenv("DELTA_S3_ENDPOINT", "http://localhost:9000")
     provider = DeltaSettings(
         delta_warehouse_path=warehouse_path,
         delta_s3_endpoint="http://minio:9000",

@@ -5304,6 +5304,38 @@
           "type": "choice"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo. The bucket must exist.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "object_store",
+          "nargs": 1,
+          "options": [
+            "--object-store"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Region of the --object-store bucket (S3), for example eu-west-2.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "region",
+          "nargs": 1,
+          "options": [
+            "--region"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Initialize in non-empty directory",

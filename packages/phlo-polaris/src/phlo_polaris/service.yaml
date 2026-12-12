@@ -27,7 +27,7 @@ compose:
     POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
     POLARIS_REALM_CONTEXT_REALMS: POLARIS
     JAVA_OPTS_APPEND: "-Djava.security.egd=file:/dev/urandom"
-    AWS_REGION: ${ICEBERG_S3_REGION:-us-east-1}
+    AWS_REGION: ${ICEBERG_S3_REGION:-{{object_store.region}}}
     AWS_ACCESS_KEY_ID: ${ICEBERG_S3_ACCESS_KEY:-{{object_store.access_key}}}
   ports:
     - "${POLARIS_PORT:-10018}:8181"

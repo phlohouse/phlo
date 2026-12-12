@@ -1229,6 +1229,8 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `template` | option | `--template` | `text` | false | `minimal` | none |
 | `stack` | option | `--stack` | `choice` | false | `lakehouse` | choices: lakehouse, ducklake |
 | `transform` | option | `--transform` | `choice` | false | `dbt` | choices: dbt, phlo-transform |
+| `object_store` | option | `--object-store` | `text` | false | `none` | none |
+| `region` | option | `--region` | `text` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `list_templates` | option | `--list-templates` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |

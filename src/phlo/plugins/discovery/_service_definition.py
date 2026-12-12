@@ -70,7 +70,8 @@ class ServicePort:
             # Colons inside ${VAR:-default} and bracketed IPv6 are not separators.
             parts = re.split(r":(?![^${}]*})(?![^\[\]]*\])", mapping)
             target = parts[-1]
-            published = parts[-2] if len(parts) > 1 else None
+            # ``127.0.0.1::4566`` leaves the host port to the engine (ephemeral).
+            published = (parts[-2] or None) if len(parts) > 1 else None
             host_ip = ":".join(parts[:-2]) or None
         if protocol != "tcp" and protocol != "udp":
             raise ValueError("Service port protocol must be tcp or udp")
@@ -346,6 +347,26 @@ class ServiceDefinition:
     # Overlays applied only when the project turns on a backup feature in
     # phlo.yaml (phlo.plugins.compose.backup), keyed by feature (``pitr``).
     backup: dict[str, Any] = field(default_factory=dict)
+    # A service that runs outside the stack, such as a cloud bucket: it fills
+    # roles (``provides``) and declares settings, but renders no container and
+    # never becomes a dependency of the services that bind to it.
+    external: bool = False
+    # Computes ``provides`` from phlo.yaml for a provider whose role values are
+    # project settings (an external bucket's location); see
+    # phlo.plugins.discovery.service_roles.
+    provides_generator: Callable[[Mapping[str, Any]], Mapping[str, Mapping[str, str]]] | None = (
+        field(default=None, repr=False, compare=False)
+    )
+
+    def _check_external(self) -> None:
+        """An external service runs outside the stack: nothing to render or wait for."""
+        if not isinstance(self.external, bool):
+            raise ValueError(f"{self.name}: external must be true or false")
+        if self.external and (self.image or self.build or self.compose or self.depends_on):
+            raise ValueError(
+                f"{self.name}: an external service runs outside the stack, so it declares "
+                "no image, build, compose block or depends_on"
+            )
 
     def __post_init__(self) -> None:
         """Reject conflicting topology declarations at the shared parsing boundary."""
@@ -375,6 +396,7 @@ class ServiceDefinition:
             raise ValueError(
                 f"{self.name}: project_code_networks must name networks this service declares"
             )
+        self._check_external()
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
         if not isinstance(self.sign_in, list) or any(
@@ -517,6 +539,7 @@ class ServiceDefinition:
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
+            external=data.get("external", False),
         )
 
     @classmethod
@@ -562,6 +585,7 @@ class ServiceDefinition:
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
+            external=data.get("external", False),
         )
 
     @classmethod

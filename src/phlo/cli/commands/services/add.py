@@ -135,6 +135,23 @@ def _start_services(
     return True
 
 
+def _explain_external_services(names: list[str], all_services: dict) -> None:
+    """Say how a service that runs outside the stack is actually put to use.
+
+    It renders no container; phlo.yaml selects it by role (``object_store:``
+    with its provider), so adding it alone changes nothing the stack uses.
+    """
+    for name in names:
+        service = all_services.get(name)
+        if service is None or not service.external:
+            continue
+        for role in sorted(service.provides):
+            click.echo(
+                f"{name} runs outside the stack and renders no container. To use it, set "
+                f"'{role}:' with 'provider: {name}' in {PHLO_CONFIG_FILE}."
+            )
+
+
 @click.command("add")
 @click.argument("service_name", required=False)
 @click.option(
@@ -233,6 +250,7 @@ def add_cmd(
         click.echo(f"Added profiles: {', '.join(normalized_profiles)}")
     if explicit_services:
         click.echo(f"Added services: {', '.join(explicit_services)}")
+    _explain_external_services(explicit_services, all_services)
 
     if no_start:
         return

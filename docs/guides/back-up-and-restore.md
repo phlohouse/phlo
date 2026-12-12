@@ -6,6 +6,7 @@ Use this runbook to back up a whole Phlo lakehouse and restore it in place. It w
 
 - Run the commands from the project root.
 - Docker (or Podman) must be running. The stack itself can be running or stopped.
+- If `phlo.yaml` keeps tables in a bucket outside the stack (an `object_store:` block), their files are not in a backup; the command says so. Keep them with the bucket's own versioning or replication. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
 - By default the stack pauses while the backup runs: every service except PostgreSQL is stopped and then started again. To keep it serving, see [Keep the stack running](#keep-the-stack-running).
 
 ## 1. Create a backup

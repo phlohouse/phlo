@@ -3533,6 +3533,36 @@
           "type": "choice"
         },
         {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "object_store",
+          "nargs": 1,
+          "options": [
+            "--object-store"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "region",
+          "nargs": 1,
+          "options": [
+            "--region"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

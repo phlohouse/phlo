@@ -225,11 +225,11 @@ def _s3_inventory_client() -> object:
         key=settings.iceberg_s3_access_key,
         secret=require_secret(settings.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"),
         client_kwargs={
-            "endpoint_url": settings.iceberg_s3_endpoint,
-            "region_name": settings.iceberg_s3_region,
+            "endpoint_url": settings.s3_endpoint,
+            "region_name": settings.s3_region,
             **({"verify": bundle} if (bundle := ca_file()) else {}),
         },
-        config_kwargs={"s3": {"addressing_style": "path"}},
+        config_kwargs={"s3": {"addressing_style": "path" if settings.s3_path_style else "virtual"}},
     )
 
 

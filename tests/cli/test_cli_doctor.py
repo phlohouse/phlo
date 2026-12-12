@@ -380,3 +380,26 @@ def test_doctor_strict_requires_security(monkeypatch) -> None:
 
     assert result.exit_code == 2
     assert "--strict requires --security" in result.output
+
+
+def test_doctor_reports_an_object_store_that_cannot_be_used(monkeypatch) -> None:
+    from phlo.cli.commands.doctor import _object_store_diagnostic
+    from phlo.config.object_store import ObjectStoreUnreachable
+
+    class Store:
+        def check_access(self) -> str:
+            raise ObjectStoreUnreachable("Bucket b does not exist", fix="Create the bucket first.")
+
+    monkeypatch.setattr("phlo.plugins.object_store.selected_object_store", lambda: Store())
+    result = _object_store_diagnostic(verbose=False)
+    assert result is not None
+    assert result.status == DiagnosticStatus.FAIL
+    assert result.message == "Bucket b does not exist"
+    assert result.fix == "Create the bucket first."
+
+
+def test_doctor_skips_object_stores_without_an_access_check(monkeypatch) -> None:
+    from phlo.cli.commands.doctor import _object_store_diagnostic
+
+    monkeypatch.setattr("phlo.plugins.object_store.selected_object_store", lambda: object())
+    assert _object_store_diagnostic(verbose=False) is None

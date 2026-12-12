@@ -32,16 +32,21 @@ def wait_for_polaris(client, *, timeout_seconds: int = BOOTSTRAP_TIMEOUT_SECONDS
 
 
 def ensure_catalog(client, *, name: str, warehouse: str, endpoint: str | None = None) -> bool:
-    """Create the Phlo catalog when absent."""
+    """Create the Phlo catalog when absent, on the project's object store."""
     if client.get_catalog(name) is not None:
         logger.info("polaris_bootstrap_catalog_exists", catalog=name)
         return False
     import os
 
+    from phlo.plugins.object_store import object_store_addressing
+
+    store = object_store_addressing()
     client.create_catalog(
         name=name,
         warehouse=warehouse,
-        endpoint=endpoint or os.getenv("ICEBERG_S3_ENDPOINT", "http://minio:9000"),
+        endpoint=endpoint or os.getenv("ICEBERG_S3_ENDPOINT") or store.endpoint,
+        region=store.region,
+        path_style=store.path_style,
     )
     logger.info("polaris_bootstrap_catalog_created", catalog=name)
     return True
@@ -84,7 +89,9 @@ def bootstrap(client=None) -> int:
     from phlo_polaris.settings import get_settings
 
     settings = get_settings()
-    warehouse = f"s3://lake/warehouse/{settings.polaris_catalog}"
+    from phlo.plugins.object_store import object_store_addressing
+
+    warehouse = object_store_addressing().location("warehouse", settings.polaris_catalog)
     ensure_catalog(client, name=settings.polaris_catalog, warehouse=warehouse)
     path = resolve_project_root() / ".phlo" / "polaris-principals.json"
     credentials: dict[str, str] = json.loads(path.read_text()) if path.exists() else {}

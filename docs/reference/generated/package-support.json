@@ -1,5 +1,5 @@
 {
-  "package_count": 46,
+  "package_count": 47,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -369,6 +369,15 @@
       "scope": "optional",
       "status": "supported",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Amazon S3 (or an S3-compatible service) as a Phlo project's object store",
+      "name": "phlo-s3",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",

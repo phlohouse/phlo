@@ -853,6 +853,30 @@ class SecretsConfig(BaseModel):
     )
 
 
+class ObjectStoreConfig(BaseModel):
+    """Opt-in object store outside the stack, such as a cloud bucket.
+
+    Absent means the stack runs its own object store (MinIO by default).
+    ``provider`` names an installed object store provider and ``location`` the
+    bucket (and optional prefix) phlo keeps tables and staged files under; the
+    other keys are that provider's own settings. Credentials never go here: set
+    them with ``phlo secrets set``.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    provider: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^[a-z0-9][a-z0-9_-]*$"),
+    ] = Field(
+        description="Installed object store provider, such as `s3`; "
+        "`phlo init --object-store <url>` records it.",
+    )
+    location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        description="Bucket URL phlo keeps its data under, such as `s3://acme-lake/phlo`.",
+    )
+
+
 class TlsConfig(BaseModel):
     """Opt-in TLS for traffic inside the generated stack (off by default)."""
 
@@ -914,6 +938,8 @@ class ProjectConfig(BaseModel):
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.
     secrets: SecretsConfig | None = None
+    # Opt-in object store outside the stack; absent runs the bundled one.
+    object_store: ObjectStoreConfig | None = None
     # Opt-in export delivery destinations; absent means exports stay local.
     exports: ExportsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
@@ -935,6 +961,17 @@ class ProjectConfig(BaseModel):
                 "(`phlo migrate config --write` renames it)"
             )
         return value
+
+    @model_validator(mode="after")
+    def one_object_store_choice(self) -> ProjectConfig:
+        """Refuse an object store provider that disagrees with the capability default."""
+        chosen = self.capabilities.defaults.get("object_store")
+        if self.object_store is not None and chosen and chosen != self.object_store.provider:
+            raise ValueError(
+                "capabilities.defaults.object_store and object_store.provider name different "
+                "providers; keep only object_store.provider"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_environments(self) -> ProjectConfig:

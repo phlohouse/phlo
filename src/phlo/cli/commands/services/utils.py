@@ -946,7 +946,9 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 # The providers the API needs for the default stack; matches phlo-api's service.yaml.
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
-API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
+API_PROVIDER_EXTRAS = frozenset(
+    {"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "s3", "trino"}
+)
 # Installed ingestion providers get the phlo-api extra of the same name when
 # phlo-api publishes one, so the source kinds they declare reach the Sources page.
 _API_AUTHORING_GROUPS = (
@@ -1070,6 +1072,19 @@ def _with_extras(extras: str, more: Sequence[str]) -> str:
 
 
 def _selected_api_extras(config: Mapping[str, object] | None) -> str:
+    extras = _selected_data_extras(config)
+    # The API reads table files from the project's object store, so a bucket
+    # outside the stack needs its provider in the image too.
+    store: object = (config or {}).get("object_store")
+    provider = (
+        cast(Mapping[str, object], store).get("provider") if isinstance(store, Mapping) else None
+    )
+    if isinstance(provider, str) and provider in API_PROVIDER_EXTRAS:
+        extras = _with_extras(extras, [provider])
+    return extras
+
+
+def _selected_data_extras(config: Mapping[str, object] | None) -> str:
     capabilities: object = (config or {}).get("capabilities")
     defaults: object = (
         cast(Mapping[str, object], capabilities).get("defaults")

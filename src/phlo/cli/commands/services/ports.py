@@ -16,7 +16,11 @@ from typing import Any
 import click
 import yaml
 
-from phlo.cli.commands.services.utils import _get_env_overrides, get_enabled_disabled_service_names
+from phlo.cli.commands.services.utils import (
+    _get_env_overrides,
+    get_enabled_disabled_service_names,
+    inline_service_definitions,
+)
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
@@ -537,12 +541,17 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
 
     try:
         discovery = ServiceDiscovery()
-        available_services = discovery.discover()
+        available_services = dict(discovery.discover())
     except Exception as exc:
         logger.error("services_discovery_failed", exc_info=True)
         raise click.ClickException(
             "Failed to discover services. Verify service plugins are installed."
         ) from exc
+
+    # Services the project declares inline in phlo.yaml publish ports too.
+    available_services.update(
+        {service.name: service for service in inline_service_definitions(existing_config)}
+    )
 
     project_name = get_project_name()
     running_containers = _get_running_container_ports(project_name, backend_name)

@@ -10,7 +10,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 33 |
+| [Supported](#supported) | 34 |
 | [Preview](#preview) | 10 |
 | [Development only](#development-only) | 3 |
 
@@ -49,6 +49,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.17.0 |
 | `phlo-postgrest` | postgrest service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-rustfs` | RustFS service plugin for Phlo | no | optional | 0.17.0 |
+| `phlo-s3` | Amazon S3 (or an S3-compatible service) as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.17.0 |
 | `phlo-superset` | superset service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.17.0 |

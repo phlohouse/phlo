@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import os
 
+from phlo.plugins.object_store import object_store_addressing
+
 from phlo.plugins.base import CatalogPlugin, PluginMetadata
 from phlo_polaris.settings import get_settings
 
@@ -28,8 +30,8 @@ def base_iceberg_catalog_properties() -> dict[str, str]:
     Uses the writer principal over OAuth2 with vended credentials so Trino
     never sees static S3 keys directly.
     """
-    minio_endpoint = os.environ.get("S3_ENDPOINT", "http://minio:9000")
-    s3_region = os.environ.get("AWS_REGION", "us-east-1")
+    store = object_store_addressing()
+    s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
     credential = get_settings().writer_credential()
     warehouse = os.environ.get("POLARIS_CATALOG", "phlo")
     uri = _polaris_iceberg_rest_uri()
@@ -45,9 +47,9 @@ def base_iceberg_catalog_properties() -> dict[str, str]:
         "iceberg.rest-catalog.oauth2.server-uri": f"{uri}/v1/oauth/tokens",
         "iceberg.rest-catalog.vended-credentials-enabled": "true",
         "fs.s3.enabled": "true",
-        "s3.endpoint": minio_endpoint,
-        "s3.path-style-access": "true",
-        "s3.region": s3_region,
+        "s3.endpoint": s3_endpoint,
+        "s3.path-style-access": "true" if store.path_style else "false",
+        "s3.region": store.region,
     }
 
 

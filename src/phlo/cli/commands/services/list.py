@@ -216,6 +216,8 @@ def _emit_services_json(
             "core": svc.core,
             "disabled": svc.name in disabled_services,
             "inline": svc in inline_services,
+            # Runs outside the stack (a bucket the project points at): no container.
+            "external": svc.external,
             "running": (running_containers.get(svc.name, {}).get("status") == "running")
             if runtime_available
             else None,
