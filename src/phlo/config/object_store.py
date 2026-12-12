@@ -38,7 +38,11 @@ _SCHEMES = {"s3": "s3"}
 
 @dataclass(frozen=True, slots=True)
 class ObjectStoreAddressing:
-    """How to reach the project's object store, without credentials."""
+    """How to reach the project's object store, without credentials.
+
+    ``endpoint`` is the address the stack's services use; a client on the
+    host resolves it to the published port (``phlo.config.network.resolve_url``).
+    """
 
     root: str
     endpoint: str

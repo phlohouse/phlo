@@ -93,13 +93,17 @@ class RustfsObjectStoreProvider:
         }
 
     def addressing(self) -> ObjectStoreAddressing:
-        """Where RustFS keeps the lake: one path-style ``lake`` bucket."""
+        """Where RustFS keeps the lake: one path-style ``lake`` bucket.
+
+        The endpoint is the one the stack's services use (the role's value);
+        host-side clients map it to the published port themselves.
+        """
         from phlo_rustfs.settings import get_settings
 
         settings = get_settings()
         return ObjectStoreAddressing(
             root=f"s3://{LAKE_BUCKET}",
-            endpoint=f"http://{settings.rustfs_endpoint()}",
+            endpoint="http://rustfs:9000",
             region=settings.s3_region,
             path_style=True,
         )

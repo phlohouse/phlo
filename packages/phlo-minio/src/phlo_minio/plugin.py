@@ -197,13 +197,18 @@ class MinioObjectStoreProvider:
         return config
 
     def addressing(self) -> ObjectStoreAddressing:
-        """Where the bundled MinIO keeps the lake: one path-style ``lake`` bucket."""
+        """Where the bundled MinIO keeps the lake: one path-style ``lake`` bucket.
+
+        The endpoint is the one the stack's services use (the role's value);
+        host-side clients map it to the published port themselves.
+        """
+        from phlo.config.tls import http_scheme
         from phlo_minio.settings import get_settings
 
         settings = get_settings()
         return ObjectStoreAddressing(
             root=f"s3://{LAKE_BUCKET}",
-            endpoint=settings.minio_url(),
+            endpoint=f"{http_scheme()}://minio:9000",
             region=settings.s3_region,
             path_style=True,
         )

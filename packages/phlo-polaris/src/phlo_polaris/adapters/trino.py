@@ -31,7 +31,7 @@ def base_iceberg_catalog_properties() -> dict[str, str]:
     never sees static S3 keys directly.
     """
     store = object_store_addressing()
-    minio_endpoint = os.environ.get("S3_ENDPOINT", "http://minio:9000")
+    s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
     credential = get_settings().writer_credential()
     warehouse = os.environ.get("POLARIS_CATALOG", "phlo")
     uri = _polaris_iceberg_rest_uri()
@@ -47,7 +47,7 @@ def base_iceberg_catalog_properties() -> dict[str, str]:
         "iceberg.rest-catalog.oauth2.server-uri": f"{uri}/v1/oauth/tokens",
         "iceberg.rest-catalog.vended-credentials-enabled": "true",
         "fs.s3.enabled": "true",
-        "s3.endpoint": minio_endpoint,
+        "s3.endpoint": s3_endpoint,
         "s3.path-style-access": "true" if store.path_style else "false",
         "s3.region": store.region,
     }
