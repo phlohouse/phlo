@@ -17,6 +17,7 @@
     "define-metrics",
     "use-notebooks",
     "export-files",
+    "deliver-exports",
     "secure-the-stack",
     "manage-secrets",
     "monitor-and-debug",

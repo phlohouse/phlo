@@ -113,6 +113,19 @@ print(json.dumps({'env':env, **get_environment_targets(root)[env].model_dump(mod
     )
 
 
+def binds_environments(config: golden.RunConfig) -> bool:
+    """Whether the previous release's own init already wrote environment bindings."""
+    return installed(
+        config,
+        """
+import json,yaml
+from pathlib import Path
+document=yaml.safe_load((Path.cwd()/'phlo.yaml').read_text()) or {}
+print(json.dumps({'bound':bool(document.get('environments'))}))
+""",
+    )["bound"]
+
+
 def legacy_target(config: golden.RunConfig) -> dict:
     """Bind the owned legacy project to its running providers, not new APIs."""
     location, _ = golden.discover_dagster_selector(config, "")
@@ -1307,7 +1320,12 @@ def migrate_minio_image(
 
 
 def transition(
-    previous: golden.RunConfig, candidate: golden.RunConfig, binding: dict, pristine: Path
+    previous: golden.RunConfig,
+    candidate: golden.RunConfig,
+    binding: dict,
+    pristine: Path,
+    *,
+    bound: bool = False,
 ) -> dict:
     """Apply a concrete candidate file plan to the *same* retained project."""
     retained = {
@@ -1355,16 +1373,19 @@ def transition(
     restore = verify_database_restore(previous, backup)
     golden.verify_candidate_bom(candidate)
     golden.install_operator_from_bom(candidate)
-    # The acceptance operator explicitly configures the discovered real target.
-    # Keep the old bytes, validate the new document before appending, and let
-    # reviewed services upgrade own authentication, roles and generated files.
+    # A release from before environment bindings: the acceptance operator
+    # explicitly configures the discovered real target. Keep the old bytes,
+    # validate the new document before appending, and let reviewed services
+    # upgrade own authentication, roles and generated files. A release whose
+    # own init already bound its environments (0.20.0 on) keeps them.
     private_file(
         candidate.project_dir.parent / "legacy-project.before.yaml",
         (candidate.project_dir / "phlo.yaml").read_text(),
     )
-    installed(
-        candidate,
-        """
+    if not bound:
+        installed(
+            candidate,
+            """
 import json,sys,yaml
 from pathlib import Path
 from phlo.config_schema import ProjectConfig
@@ -1377,8 +1398,8 @@ ProjectConfig.model_validate({**document,**addition})
 path.write_text(text+chr(10)+yaml.safe_dump(addition))
 print('{}')
 """,
-        json.dumps(binding),
-    )
+            json.dumps(binding),
+        )
     plan_file = candidate.project_dir.parent / "reviewed-upgrade.json"
     ownership_options = ("--repair-empty-api-binds",) if sys.platform == "linux" else ()
     plan = review_upgrade_plan(candidate, pristine, plan_file, ownership_options)
@@ -1612,10 +1633,11 @@ def run_one(
     try:
         verify_ports(config)
         start(config, legacy=candidate is not None)
-        binding = legacy_target(config) if candidate is not None else target(config)
+        bound = candidate is None or binds_environments(config)
+        binding = target(config) if bound else legacy_target(config)
         result["seed"] = seed(config, binding)
         if candidate is not None:
-            result["transition"] = transition(config, candidate, binding, pristine)
+            result["transition"] = transition(config, candidate, binding, pristine, bound=bound)
             config = candidate
             if target(config) != binding:
                 raise golden.CandidateError("Upgrade changed selected environment target binding")

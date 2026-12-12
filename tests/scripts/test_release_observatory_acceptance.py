@@ -749,6 +749,7 @@ def test_upgrade_scope_stops_after_the_upgrade_only_checks(
     monkeypatch.setattr(observatory, "installed", record("installed", {"phlo": "0.19.0"}))
     monkeypatch.setattr(observatory, "verify_ports", record("ports"))
     monkeypatch.setattr(observatory, "start", record("start"))
+    monkeypatch.setattr(observatory, "binds_environments", lambda _config: False)
     monkeypatch.setattr(observatory, "legacy_target", record("legacy_target", {"env": "dev"}))
     monkeypatch.setattr(observatory, "target", record("target", {"env": "dev"}))
     monkeypatch.setattr(observatory, "seed", record("seed"))
@@ -797,6 +798,43 @@ def test_upgrade_scope_stops_after_the_upgrade_only_checks(
         with pytest.raises(Stop):
             go()
         assert calls.index("provision") < calls.index("browser_journey")
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_upgrade_keeps_the_environment_a_bound_release_already_wrote(
+    tmp_path, config, observatory, monkeypatch, bound
+):
+    """0.20.0 on writes its own environment binding; only older releases get one appended."""
+    golden = observatory.golden
+    seen: dict = {}
+    monkeypatch.setattr(golden, "verify_candidate_bom", lambda *_a, **_k: None)
+    monkeypatch.setattr(golden, "install_operator_from_bom", lambda *_a, **_k: (None, ["w"]))
+    monkeypatch.setattr(observatory, "initialize", lambda *_a, **_k: None)
+    monkeypatch.setattr(observatory, "installed", lambda *_a, **_k: {"phlo": "0.20.0"})
+    monkeypatch.setattr(observatory, "verify_ports", lambda *_a, **_k: None)
+    monkeypatch.setattr(observatory, "start", lambda *_a, **_k: None)
+    monkeypatch.setattr(observatory, "binds_environments", lambda _config: bound)
+    monkeypatch.setattr(observatory, "legacy_target", lambda _config: {"env": "retained"})
+    monkeypatch.setattr(observatory, "target", lambda _config: {"env": "sandbox"})
+    monkeypatch.setattr(
+        observatory, "seed", lambda _config, binding: seen.setdefault("seed", binding)
+    )
+
+    class Stop(Exception):
+        pass
+
+    def transition(_old, _new, binding, _pristine, *, bound):
+        seen["transition"] = (binding["env"], bound)
+        raise Stop
+
+    monkeypatch.setattr(observatory, "transition", transition)
+    old = replace(config, project_dir=tmp_path / "upgrade", bom={"artifacts": []})
+    (old.project_dir / ".phlo").mkdir(parents=True)
+    candidate = replace(old, operator_env=tmp_path / "candidate-operator")
+    with pytest.raises(Stop):
+        observatory.run_one(old, candidate=candidate, artifacts=tmp_path / "artifacts")
+    env = "sandbox" if bound else "retained"
+    assert seen == {"seed": {"env": env}, "transition": (env, bound)}
 
 
 def test_requests_sign_in_only_through_the_gateway(config, observatory, monkeypatch):
