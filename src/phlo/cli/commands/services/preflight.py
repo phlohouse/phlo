@@ -333,7 +333,7 @@ def _onboarding_services() -> tuple[str, ...]:
                 *(
                     name
                     for name, config in rendered.items()
-                    if not (isinstance(config, dict) and config.get("profiles"))
+                    if isinstance(config, dict) and not config.get("profiles")
                 ),
             )
         )

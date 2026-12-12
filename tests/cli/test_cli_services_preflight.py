@@ -173,7 +173,11 @@ def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None
 
 
 def test_onboarding_starts_every_service_a_plain_start_would(tmp_path, monkeypatch) -> None:
-    """A default service no onboarding target depends on still starts; profile ones do not."""
+    """Onboarding targets start whatever their profile; so does every service without one.
+
+    A default service no onboarding target depends on still starts; other
+    profile services, and malformed entries, do not.
+    """
     from phlo.cli.commands.services import preflight
 
     monkeypatch.chdir(tmp_path)
@@ -184,6 +188,7 @@ def test_onboarding_starts_every_service_a_plain_start_would(tmp_path, monkeypat
         "  dagster: {}\n"
         "  superset: {}\n"
         "  grafana: {profiles: [observability]}\n"
+        "  broken: null\n"
     )
     assert preflight._onboarding_services() == ("observatory", "dagster", "superset")
 
