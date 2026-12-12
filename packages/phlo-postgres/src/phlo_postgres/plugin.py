@@ -22,6 +22,7 @@ import shlex
 from typing import Any
 
 from phlo.capabilities import (
+    ExportDestinationSpec,
     PublishTargetSpec,
     ResourceSpec,
     SettingsStoreSpec,
@@ -211,6 +212,12 @@ class PostgresResourceProvider(ResourceProviderPlugin):
                 resource=PostgresIngestionCheckpointStore(),
             ),
         ]
+
+    def get_export_destinations(self) -> list[ExportDestinationSpec]:
+        """Load ``@phlo.export`` CSV and Parquet outputs into tables of a Postgres database."""
+        from phlo_postgres.export_destination import PostgresTableDestination
+
+        return [ExportDestinationSpec(name="postgres_table", provider=PostgresTableDestination())]
 
     def get_publish_targets(self) -> list[PublishTargetSpec]:
         """Return publish target capability specs exposed by this provider.

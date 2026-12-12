@@ -33,6 +33,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 | `query_auth` | `QueryAuthConfig` | `QueryAuthConfig()` | Opt-in sign-in for the stack's query engines. |
 | `alerts` | `AlertsConfig \| None` | `None` | Opt-in alerting. Absent means phlo sends no alerts. See [Send alerts](../guides/send-alerts.md). |
+| `exports` | `ExportsConfig \| None` | `None` | Opt-in delivery destinations for `@phlo.export(deliver_to=...)`. Absent means exports stay in their local folder. See [Deliver exports](../guides/deliver-exports.md). |
 
 ### NotebooksConfig
 
@@ -99,6 +100,20 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 | --- | --- | --- | --- |
 | `to` | `str \| list[str]` | required | Destination URLs. A `${NAME}` in a URL is read from the project's secrets (`phlo secrets set NAME`), so credentials stay out of `phlo.yaml`. The installed alert destination that recognises the URL most specifically delivers to it. |
 | `events` | `list[str]` | all | Events that raise an alert: `run_failed`, `check_failed`, `approval_waiting`, `backup_failed`, `service_unhealthy` (which also sends the recovery). |
+
+### ExportsConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `destinations` | `dict[str, ExportDestinationConfig]` | `{}` | Destination name (lower case, digits, `_`, `-`) mapped to where and how to deliver. `<name>: <url>` is shorthand for `<name>: {to: <url>}`. |
+
+### ExportDestinationConfig
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `to` | `str` | required | Destination URL, such as `s3://bucket/prefix`, `sftp://user@host/path`, `postgresql://user@host/db`, `clickhouse://user@host:8123/db` or `file:///path`. The installed export destination that recognises it most specifically delivers to it. |
+| `layout` | `runs \| latest` | `runs` | File destinations only: immutable run folders plus `current.json`, or one folder replaced on every run. |
+| any other key | any | | Passed to the destination, which documents and checks it (credentials, `schema`, `tables`, `mode`, ...). A `${NAME}` in any value is read from the project's secrets. |
 
 ### InfrastructureConfig
 
