@@ -1,0 +1,2 @@
+### Changed
+- phlo-dagster: on Linux, a run's step worker processes now fork from a server that has already imported Dagster, dlt, pyiceberg, pandas and pyarrow, instead of starting a new Python each time, and a run with a single step (one asset, or one dbt group of many models) runs it in the run's own process. In a medium lakehouse (25 small ingestion assets, 50 dbt models) materializing the 25 assets fell from 72 s to 44 s and the dbt group from 27 s to 19 s. A `start_method` in a run's executor config and `PHLO_FORCE_MULTIPROCESS_EXECUTOR` keep Dagster's own behaviour
