@@ -135,3 +135,42 @@ def test_trino_describes_its_session_for_external_tools() -> None:
     assert session.user == "dagster"
     assert session.password is None
     assert session.setup_sql == ()
+
+
+def test_trino_is_healthy_only_once_it_has_finished_starting():
+    """Trino reports ACTIVE while still loading catalogs; queries then fail as initializing."""
+    from importlib import resources
+
+    import yaml
+
+    package = resources.files("phlo_trino")
+    service = yaml.safe_load(package.joinpath("service.yaml").read_text(encoding="utf-8"))
+    preview = yaml.safe_load(package.joinpath("preview-service.yaml").read_text(encoding="utf-8"))
+    tests = [
+        service["compose"]["healthcheck"]["test"][1],
+        *(
+            check["test"][1]
+            for check in _healthchecks(service)
+            if check is not service["compose"]["healthcheck"]
+        ),
+        preview["compose"]["healthcheck"]["test"][1],
+    ]
+
+    assert len(tests) >= 3
+    # A disabled preview is healthy without being asked; `a || b && c` would ask it anyway.
+    assert tests[-1].startswith("[ -f /etc/trino/disabled ] || {")
+    for test in tests:
+        assert "/v1/info |" in test
+        assert '"starting":false' in test
+
+
+def _healthchecks(document):
+    """Every healthcheck mapping in a service document, wherever it is nested."""
+    if isinstance(document, dict):
+        if "test" in document and isinstance(document["test"], list):
+            yield document
+        for value in document.values():
+            yield from _healthchecks(value)
+    elif isinstance(document, list):
+        for value in document:
+            yield from _healthchecks(value)

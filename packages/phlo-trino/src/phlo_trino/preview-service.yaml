@@ -86,7 +86,7 @@ compose:
       bind:
         create_host_path: false
   healthcheck:
-    test: ["CMD-SHELL", "[ -f /etc/trino/disabled ] || [ \"$(curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ]"]
+    test: ["CMD-SHELL", "[ -f /etc/trino/disabled ] || { [ \"$(curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info | grep -q '\"starting\":false'; }"]
     interval: 10s
     timeout: 5s
     retries: 10

@@ -157,7 +157,9 @@ def test_tls_on_serves_core_services_over_tls_with_private_mounts(tmp_path) -> N
             "condition": "service_completed_successfully"
         }
     assert "ssl=on" in compose["postgres"]["command"]
-    assert compose["trino"]["healthcheck"]["test"][1].count("https://localhost:8080") == 1
+    trino_health = compose["trino"]["healthcheck"]["test"][1]
+    assert "https://localhost:8080/v1/info" in trino_health
+    assert "http://" not in trino_health
     assert "--certs-dir" in compose["minio"]["command"]
     nessie_env = compose["nessie"]["environment"]
     assert nessie_env["QUARKUS_HTTP_INSECURE_REQUESTS"] == "disabled"

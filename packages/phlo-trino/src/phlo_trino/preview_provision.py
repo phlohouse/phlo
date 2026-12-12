@@ -234,7 +234,7 @@ def _write_bundle(
                 "healthcheck": {
                     "test": [
                         "CMD-SHELL",
-                        '[ "$(curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info/state)" = \'"ACTIVE"\' ] && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/query > /dev/null',
+                        '[ "$(curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info/state)" = \'"ACTIVE"\' ] && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info | grep -q \'"starting":false\' && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/query > /dev/null',
                     ],
                     "interval": "10s",
                     "timeout": "5s",

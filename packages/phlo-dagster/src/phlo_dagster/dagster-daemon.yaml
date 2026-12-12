@@ -27,8 +27,13 @@ uses:
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]
 
+# Schedules, sensors and queued runs reach the catalog and the query engine,
+# so the daemon waits for them. The code server and webserver do not: loading
+# definitions and serving the UI touch neither, so they start alongside them.
 depends_on:
   - dagster
+  - nessie
+  - trino
 
 compose:
   mem_limit: 1g
