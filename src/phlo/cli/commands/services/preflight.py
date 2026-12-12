@@ -315,12 +315,39 @@ ONBOARDING_SERVICES = ("observatory", "dagster", "dagster-daemon", "nessie")
 
 
 def _onboarding_services() -> tuple[str, ...]:
-    """Onboarding targets that the generated Compose actually contains."""
+    """Onboarding targets that the generated Compose actually contains.
+
+    Naming services makes Compose start only them and what they depend on, so
+    every rendered service without a Compose profile is named too: a plain
+    start brings those up, and one that no onboarding target depends on (a BI
+    tool, say) would otherwise never start once the Observatory is enabled.
+    """
     compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
     if not compose_file.exists():
         return ONBOARDING_SERVICES
-    rendered = set(load_compose_service_names(compose_file))
-    return tuple(name for name in ONBOARDING_SERVICES if name in rendered)
+    rendered = _rendered_services(compose_file)
+    return tuple(
+        dict.fromkeys(
+            (
+                *(name for name in ONBOARDING_SERVICES if name in rendered),
+                *(
+                    name
+                    for name, config in rendered.items()
+                    if not (isinstance(config, dict) and config.get("profiles"))
+                ),
+            )
+        )
+    )
+
+
+def _rendered_services(compose_file: Path) -> dict:
+    """The generated Compose services by name (empty when the file is unreadable)."""
+    try:
+        document = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    services = document.get("services") if isinstance(document, dict) else None
+    return services if isinstance(services, dict) else {}
 
 
 def _opt_in_services() -> tuple[str, ...]:
