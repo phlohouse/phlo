@@ -39,6 +39,8 @@ from typing import Any
 
 import dagster as dg
 
+from phlo_dagster import startup_gc
+
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
@@ -324,3 +326,5 @@ def build_definitions(
 
 # Global definitions instance for Dagster to load.
 defs = build_definitions()
+# A process that paused the collector for its startup can collect again.
+startup_gc.resume()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -113,6 +114,7 @@ def test_entry_point_records_tags_and_the_code_location(
     def fake_main():
         seen["argv"] = list(tagged_materialize.sys.argv)
         asset_cli.execute_job(None, tags={"dagster/partition": "2026-02-03", "phlo/ref": "cli"})
+        seen["collecting"] = gc.isenabled()
         return 0
 
     monkeypatch.setattr(asset_cli, "execute_job", fake_execute_job)
@@ -122,7 +124,11 @@ def test_entry_point_records_tags_and_the_code_location(
     )
     monkeypatch.setattr(tagged_materialize.sys, "argv", list(tagged_materialize.sys.argv))
     argv = ["--location", "defs", "phlo/ref=main", "extra=1", "--", "--select", "orders"]
+    tagged_materialize.startup_gc.pause()
     assert tagged_materialize.main(argv) == 0
+    # Executing the run resumes garbage collection paused for the startup.
+    assert seen["collecting"]
+    gc.unfreeze()
     assert seen["argv"] == ["dagster", "asset", "materialize", "--select", "orders"]
     assert seen["tags"].pop("phlo/run_worker").startswith("cli:")
     assert seen["tags"] == {"phlo/ref": "cli", "extra": "1", "dagster/partition": "2026-02-03"}
