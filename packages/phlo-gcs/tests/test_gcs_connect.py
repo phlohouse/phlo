@@ -75,6 +75,12 @@ def test_engines_read_tables_with_the_service_account_key() -> None:
     assert duckdb.snippet_language == "python"
     assert 'gcsfs.GCSFileSystem(token="key.json", project="acme")' in duckdb.snippet
     assert duckdb.secrets() == ["GCS_SERVICE_ACCOUNT_KEY"]
+    # The key is a whole JSON document: the step names the command that saves
+    # it, rather than pasting it into the step with --show-secrets.
+    assert any(
+        "phlo secrets get GCS_SERVICE_ACCOUNT_KEY > key.json" in step for step in duckdb.steps
+    )
+    assert "{{secret:" not in "\n".join(duckdb.steps)
     pyiceberg = plan.client("pyiceberg").recipe
     assert '"gcs.project-id": "acme"' in pyiceberg.snippet
     assert 'pip install "pyiceberg[gcsfs,pyarrow]"' in pyiceberg.steps

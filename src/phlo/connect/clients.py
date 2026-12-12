@@ -335,9 +335,17 @@ def _key_file_step(storage: ConnectEndpoint) -> tuple[str, ...]:
     if storage.credential.secret is None:
         return ()
     return (
-        f"Save the service account's JSON key ({secret_ref(storage.credential.secret)}) as "
-        "key.json and set GOOGLE_APPLICATION_CREDENTIALS=key.json.",
+        "Save the service account's JSON key as key.json "
+        f"(`phlo secrets get {storage.credential.secret} > key.json` in the project) "
+        "and set GOOGLE_APPLICATION_CREDENTIALS=key.json.",
     )
+
+
+def _key_files(storage: ConnectEndpoint) -> tuple[str, ...]:
+    """The secret :func:`_key_file_step` asks the user to save, for ``ClientRecipe.key_files``."""
+    if storage.protocol != "gcs" or storage.credential.secret is None:
+        return ()
+    return (storage.credential.secret,)
 
 
 def _fsspec_filesystem(storage: ConnectEndpoint) -> tuple[str, str, list[str]]:
@@ -406,6 +414,7 @@ def _duckdb_fsspec(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> Clien
         ),
         snippet="\n".join(lines) + "\n",
         snippet_language="python",
+        key_files=_key_files(storage),
     )
 
 
@@ -491,6 +500,7 @@ def _pyiceberg(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         fields=tuple(RecipeField(key, value) for key, value in properties.items()),
         snippet="\n".join(lines) + "\n",
         snippet_language="python",
+        key_files=_key_files(storage),
     )
 
 
@@ -568,6 +578,7 @@ def _spark(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         snippet=snippet,
         snippet_language="bash",
         notes=_tls_java_note(endpoint),
+        key_files=_key_files(storage),
     )
 
 
@@ -616,6 +627,7 @@ def _databricks(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe
         snippet="\n".join(f"{key} {value}" for key, value in conf) + "\n",
         snippet_language="properties",
         notes=(_remote_note("Databricks"),),
+        key_files=_key_files(storage),
     )
 
 

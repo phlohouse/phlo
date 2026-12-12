@@ -127,11 +127,14 @@ class ClientRecipe:
     snippet: str | None = None
     snippet_language: str | None = None
     notes: tuple[str, ...] = ()
+    key_files: tuple[str, ...] = ()
+    """Project secrets the steps tell the user to save as a file (a JSON key), by name."""
 
     def secrets(self) -> list[str]:
         """Every project secret the recipe refers to."""
         text = "\n".join([*(item.value for item in self.fields), *self.steps, self.snippet or ""])
-        return secret_names(text)
+        names = secret_names(text)
+        return names + [name for name in self.key_files if name not in names]
 
 
 class RecipeUnavailable(Exception):
