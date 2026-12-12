@@ -9,8 +9,10 @@ set -eo pipefail
 # project must land in that venv rather than the system interpreter.
 if [ -d /opt/phlo-project-venv ]; then
     uv_target=(--python /opt/phlo-project-venv/bin/python)
+    dev_python=/opt/phlo-project-venv/bin/python
 else
     uv_target=(--system)
+    dev_python=python
 fi
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -72,27 +74,64 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -n "$PHLO_DEV_EXTRA_PACKAGES" ]; then
     # One install for every package resolves once and builds the editable
     # packages in parallel (one install per package took about a second each).
     # If that fails, install them one at a time so one bad package only warns.
+    # uv rebuilds a requested editable package on every install (about a
+    # second each, on every container start). Code changes reach an editable
+    # install without one, so a package already installed editable from the
+    # same folder is skipped until its pyproject.toml (dependencies, entry
+    # points) changes.
+    dev_site_packages="$("$dev_python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+    current_editables="$("$dev_python" - /opt/phlo-dev/packages "$dev_site_packages" <<'PY'
+import json
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+packages, site_packages = Path(sys.argv[1]), Path(sys.argv[2])
+for record in site_packages.glob("*.dist-info/direct_url.json"):
+    try:
+        direct = json.loads(record.read_text())
+        source = Path(unquote(urlparse(direct["url"]).path))
+        current = (source / "pyproject.toml").stat().st_mtime <= record.stat().st_mtime
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        continue
+    if direct.get("dir_info", {}).get("editable") and source.parent == packages and current:
+        print(source.name)
+PY
+)"
     extra_requirements=()
     for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do
         if [ -z "$pkg" ]; then
             continue
         fi
         local_path="/opt/phlo-dev/packages/$pkg"
-        if [ -d "$local_path" ]; then
+        if [ -d "$local_path" ] && grep -qxF -- "$pkg" <<< "$current_editables"; then
+            continue
+        elif [ -d "$local_path" ]; then
             extra_requirements+=(-e "$local_path")
         else
             extra_requirements+=("$pkg")
         fi
     done
-    if [ "${#extra_requirements[@]}" -gt 0 ] \
-        && ! uv pip install "${uv_target[@]}" "${extra_requirements[@]}"; then
+    if [ "${#extra_requirements[@]}" -eq 0 ]; then
+        echo "Dev mode: extra packages already installed"
+    elif uv pip install "${uv_target[@]}" "${extra_requirements[@]}"; then
+        for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do
+            current_editables+=$'\n'"$pkg"
+        done
+    else
         for pkg in ${PHLO_DEV_EXTRA_PACKAGES//,/ }; do
             if [ -z "$pkg" ]; then
                 continue
             fi
             local_path="/opt/phlo-dev/packages/$pkg"
-            if [ -d "$local_path" ]; then
-                uv pip install "${uv_target[@]}" -e "$local_path" || echo "Warning: Could not install $pkg"
+            if [ -d "$local_path" ] && grep -qxF -- "$pkg" <<< "$current_editables"; then
+                continue
+            elif [ -d "$local_path" ]; then
+                if uv pip install "${uv_target[@]}" -e "$local_path"; then
+                    current_editables+=$'\n'"$pkg"
+                else
+                    echo "Warning: Could not install $pkg"
+                fi
             else
                 uv pip install "${uv_target[@]}" "$pkg" || echo "Warning: Could not install $pkg"
             fi
@@ -139,7 +178,10 @@ PY
             continue
         fi
         local_path="/opt/phlo-dev/packages/$package"
-        if [ -d "$local_path" ]; then
+        # Dev mode installed it editable above (or on an earlier start).
+        if [ -d "$local_path" ] && grep -qxF -- "$package" <<< "${current_editables:-}"; then
+            continue
+        elif [ -d "$local_path" ]; then
             echo "Installing declared local package: $package"
             uv pip install "${uv_target[@]}" -e "$local_path"
         fi
