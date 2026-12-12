@@ -115,6 +115,16 @@
       "verified": true,
       "core": true
     },
+    "s3": {
+      "type": "service",
+      "package": "phlo-s3",
+      "description": "Amazon S3 or an S3-compatible service as the project's object store, outside the stack",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-s3",
+      "tags": ["storage", "s3", "cloud"],
+      "verified": true,
+      "core": false
+    },
     "nessie": {
       "type": "service",
       "package": "phlo-nessie",

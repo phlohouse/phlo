@@ -83,15 +83,14 @@ compose:
     PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
     MINIO_ROOT_USER: "{{object_store.access_key}}"
     AWS_ACCESS_KEY_ID: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key}}}
-    AWS_REGION: us-east-1
+    AWS_REGION: "{{object_store.region}}"
     AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
     # Read by the Trino and Nessie adapters when they create catalogs.
     S3_ENDPOINT: "{{object_store.endpoint}}"
-    AWS_S3_USE_SSL: "false"
-    AWS_S3_URL_STYLE: "path"
+    S3_PATH_STYLE_ACCESS: "{{object_store.path_style}}"
     ICEBERG_S3_ACCESS_KEY: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key}}}
     ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
-    ICEBERG_S3_REGION: us-east-1
+    ICEBERG_S3_REGION: "{{object_store.region}}"
     NESSIE_HOST: nessie
     NESSIE_PORT: 19120
     TRINO_HOST: trino
@@ -99,8 +98,9 @@ compose:
     TRINO_ROLE: ${DAGSTER_TRINO_ROLE:-}
     TRINO_PORT: 8080
     TRINO_CATALOG: iceberg
-    ICEBERG_WAREHOUSE_PATH: s3://lake/warehouse
-    ICEBERG_STAGING_PATH: s3://lake/stage
+    PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
+    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+    ICEBERG_STAGING_PATH: "{{object_store.root}}/stage"
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432
     POSTGRES_USER: ${DAGSTER_POSTGRES_USER:-${POSTGRES_USER:-phlo}}
@@ -278,5 +278,4 @@ tls:
   compose:
     environment:
       AWS_S3_ENDPOINT: "{{object_store.tls_endpoint}}"
-      AWS_S3_USE_SSL: "true"
       ICEBERG_S3_ENDPOINT: "{{object_store.tls_endpoint}}"

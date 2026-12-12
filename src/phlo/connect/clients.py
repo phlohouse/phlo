@@ -6,7 +6,8 @@ Protocols used here, each registered by the package that brings the service:
   tools open by default.
 * ``iceberg_rest``: an Iceberg REST catalogue; ``properties["warehouse"]``.
 * ``s3``: the S3-compatible object store holding the table files;
-  ``properties["region"]`` and ``properties["path_style"]``.
+  ``properties["region"]``, ``properties["path_style"]``, and
+  ``properties["cloud"] == "aws"`` for a bucket on AWS itself.
 * ``ducklake``: a DuckLake catalogue on this machine; ``url`` is the DuckDB
   ``ducklake:`` connection string, ``properties["data_path"]`` the Parquet files.
 
@@ -247,6 +248,11 @@ def _s3_host(storage: ConnectEndpoint) -> str:
     return storage.url.split("://", 1)[-1].rstrip("/")
 
 
+def _path_style(storage: ConnectEndpoint) -> bool:
+    # In-stack stores want path-style requests; an AWS bucket wants virtual-hosted ones.
+    return storage.properties.get("path_style", "true") == "true"
+
+
 def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     if endpoint.protocol == "ducklake":
         catalog = endpoint.properties.get("catalog_name", "lake")
@@ -285,7 +291,7 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         f"    SECRET '{secret_ref(secret) if secret else ''}',\n"
         f"    ENDPOINT '{_s3_host(storage)}',\n"
         f"    REGION '{storage.properties.get('region', 'us-east-1')}',\n"
-        "    URL_STYLE 'path',\n"
+        f"    URL_STYLE '{'path' if _path_style(storage) else 'vhost'}',\n"
         f"    USE_SSL {use_ssl}\n"
         ");\n"
         f"ATTACH '{endpoint.properties.get('warehouse', 'warehouse')}' AS phlo (\n"
@@ -316,7 +322,7 @@ def _iceberg_properties(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> 
         "warehouse": endpoint.properties.get("warehouse", "warehouse"),
         "s3.endpoint": storage.url,
         "s3.region": storage.properties.get("region", "us-east-1"),
-        "s3.path-style-access": "true",
+        "s3.path-style-access": "true" if _path_style(storage) else "false",
         "s3.access-key-id": storage.credential.user or "",
         "s3.secret-access-key": secret_ref(secret) if secret else "",
     }
@@ -373,7 +379,7 @@ def _spark_conf(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> list[tup
         (f"{prefix}.warehouse", properties["warehouse"]),
         (f"{prefix}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO"),
         (f"{prefix}.s3.endpoint", properties["s3.endpoint"]),
-        (f"{prefix}.s3.path-style-access", "true"),
+        (f"{prefix}.s3.path-style-access", properties["s3.path-style-access"]),
         (f"{prefix}.s3.access-key-id", properties["s3.access-key-id"]),
         (f"{prefix}.s3.secret-access-key", properties["s3.secret-access-key"]),
         (f"{prefix}.client.region", properties["s3.region"]),
@@ -446,19 +452,32 @@ def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     storage = _storage(endpoints)
     secret = storage.credential.secret
     warehouse = endpoint.properties.get("warehouse", "warehouse")
-    location = endpoint.properties.get("location", "s3://lake/warehouse")
-    bucket = "s3compat://" + location.split("://", 1)[-1].rstrip("/") + "/"
+    # The catalogue says where its tables live; without that, the person fills it in.
+    location = endpoint.properties.get("location") or "s3://<bucket>/<path>"
+    path = location.split("://", 1)[-1].rstrip("/") + "/"
+    on_aws = storage.properties.get("cloud") == "aws"
+    if on_aws:
+        # Snowflake reaches an AWS bucket through an IAM role it assumes, not keys.
+        volume = (
+            "    STORAGE_PROVIDER = 'S3'\n"
+            f"    STORAGE_BASE_URL = 's3://{path}'\n"
+            "    STORAGE_AWS_ROLE_ARN = '<arn:aws:iam::ACCOUNT:role/ROLE>'\n"
+        )
+    else:
+        volume = (
+            "    STORAGE_PROVIDER = 'S3COMPAT'\n"
+            f"    STORAGE_BASE_URL = 's3compat://{path}'\n"
+            f"    STORAGE_ENDPOINT = '{_s3_host(storage)}'\n"
+            "    CREDENTIALS = (\n"
+            f"      AWS_KEY_ID = '{storage.credential.user or ''}'\n"
+            f"      AWS_SECRET_KEY = '{secret_ref(secret) if secret else ''}'\n"
+            "    )\n"
+        )
     snippet = (
         "CREATE EXTERNAL VOLUME phlo_lake\n"
         "  STORAGE_LOCATIONS = ((\n"
         "    NAME = 'phlo'\n"
-        "    STORAGE_PROVIDER = 'S3COMPAT'\n"
-        f"    STORAGE_BASE_URL = '{bucket}'\n"
-        f"    STORAGE_ENDPOINT = '{_s3_host(storage)}'\n"
-        "    CREDENTIALS = (\n"
-        f"      AWS_KEY_ID = '{storage.credential.user or ''}'\n"
-        f"      AWS_SECRET_KEY = '{secret_ref(secret) if secret else ''}'\n"
-        "    )\n"
+        f"{volume}"
         "  ))\n"
         "  ALLOW_WRITES = FALSE;\n\n"
         "CREATE CATALOG INTEGRATION phlo_catalog\n"
@@ -480,8 +499,24 @@ def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     return ClientRecipe(
         endpoint=endpoint.name,
         steps=(
+            *(
+                (
+                    f"In AWS, create an IAM role that may list and read {location}; put its ARN "
+                    "in STORAGE_AWS_ROLE_ARN below.",
+                )
+                if on_aws
+                else ()
+            ),
             "As ACCOUNTADMIN, create an external volume for the object store and a catalogue "
             "integration for the Iceberg REST catalogue, as below.",
+            *(
+                (
+                    "Run DESC EXTERNAL VOLUME phlo_lake and add its STORAGE_AWS_IAM_USER_ARN "
+                    "and STORAGE_AWS_EXTERNAL_ID to the role's trust policy.",
+                )
+                if on_aws
+                else ()
+            ),
             "Create one Iceberg table per phlo table you want to read; Snowflake refreshes "
             "them from the catalogue.",
         ),

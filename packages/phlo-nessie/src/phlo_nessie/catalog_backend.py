@@ -12,6 +12,8 @@ Example:
 from __future__ import annotations
 
 import os
+
+from phlo.plugins.object_store import object_store_addressing
 from functools import lru_cache
 from typing import Any
 
@@ -36,6 +38,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     """
     settings = get_settings()
     env = load_project_env()
+    store = object_store_addressing()
     return {
         "type": "rest",
         "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
@@ -44,18 +47,23 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
         "warehouse": "warehouse",
         "s3.endpoint": resolve_url(
             os.environ.get("ICEBERG_S3_ENDPOINT")
-            or os.environ.get("S3_ENDPOINT", "http://minio:10001"),
+            or os.environ.get("S3_ENDPOINT")
+            or store.endpoint,
             port_env_var="MINIO_API_PORT",
         ),
-        "s3.access-key-id": env.get("ICEBERG_S3_ACCESS_KEY") or env.get("MINIO_ROOT_USER", "minio"),
+        "s3.access-key-id": env.get("ICEBERG_S3_ACCESS_KEY")
+        or env.get("S3_ACCESS_KEY_ID")
+        or env.get("MINIO_ROOT_USER", "minio"),
         # Fall back to the bundled object store's generated credential, never a
         # well-known one, so host-side catalog access works in a fresh project.
         "s3.secret-access-key": require_secret(
-            env.get("ICEBERG_S3_SECRET_KEY") or env.get("MINIO_ROOT_PASSWORD"),
+            env.get("ICEBERG_S3_SECRET_KEY")
+            or env.get("S3_SECRET_ACCESS_KEY")
+            or env.get("MINIO_ROOT_PASSWORD"),
             "ICEBERG_S3_SECRET_KEY",
         ),
-        "s3.path-style-access": "true",
-        "s3.region": os.environ.get("ICEBERG_S3_REGION", "us-east-1"),
+        "s3.path-style-access": "true" if store.path_style else "false",
+        "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
     }
 
 

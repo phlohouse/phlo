@@ -28,7 +28,7 @@ Providers register against neutral capability types rather than making asset cod
 | `orchestrator` | `dagster` | `phlo-dagster` |
 | `table_store` | `iceberg` | `phlo-iceberg` |
 | `catalog` | `nessie` | `phlo-nessie` |
-| `object_store` | `minio` | `phlo-minio` |
+| `object_store` | `minio` | `phlo-minio` (or a bucket outside the stack: see [Keep tables in your own bucket](keep-tables-in-your-bucket.md)) |
 | `query_engine` | `trino` | `phlo-trino` |
 | `ingestion_provider` | `dlt` | `phlo-dlt` |
 | `quality_provider` | `pandera` | `phlo-pandera` |

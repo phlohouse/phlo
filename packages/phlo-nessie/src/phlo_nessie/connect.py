@@ -16,11 +16,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
+from phlo.connect.context import expand
 
 SERVICE = "nessie"
 READER_SERVICE = "nessie-reader"
 CONTAINER_PORT = 19120
 WAREHOUSE = "warehouse"
+_LOCATION = "nessie.catalog.warehouses.warehouse.location"
 
 _OPEN = (
     "This catalogue has no sign-in: any tool that reaches it can create, change and drop "
@@ -42,6 +44,13 @@ _READER_FILES = (
 
 def _flag(env: Mapping[str, str], name: str) -> bool:
     return env.get(name, "false").strip().lower() == "true"
+
+
+def _location(context: ConnectContext, service: str) -> str | None:
+    """Where the warehouse keeps table files, as the generated stack sets it."""
+    environment = context.services.get(service, {}).get("environment")
+    value = environment.get(_LOCATION) if isinstance(environment, Mapping) else None
+    return expand(value, context.env) if isinstance(value, str) and value else None
 
 
 def _token_hint(context: ConnectContext) -> str:
@@ -76,7 +85,7 @@ def _endpoint(
         tls=context.tls,
         properties={
             "warehouse": WAREHOUSE,
-            "location": context.env.get("ICEBERG_WAREHOUSE_PATH") or "s3://lake/warehouse",
+            **({"location": location} if (location := _location(context, service)) else {}),
             "storage_address": storage_address,
         },
         ca_file=context.ca_file,

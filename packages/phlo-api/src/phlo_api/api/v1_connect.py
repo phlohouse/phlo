@@ -14,7 +14,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 
-from phlo.connect import ClientEntry, ConnectEndpoint, connect_plan
+from phlo.connect import ClientEntry, ConnectEndpoint, connect_plan, fill_secrets
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _target
 from phlo_api.v1_contract import Environment, WireModel
@@ -89,7 +89,8 @@ def _endpoint(endpoint: ConnectEndpoint) -> ConnectEndpointView:
         credential=ConnectCredentialView(
             sign_in=credential.sign_in,
             access=credential.access,
-            user=credential.user,
+            # A key ID kept as a project secret shows as <NAME>, never its value.
+            user=fill_secrets(credential.user) if credential.user else None,
             secret=credential.secret,
         ),
         host=endpoint.host,

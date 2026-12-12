@@ -351,3 +351,82 @@ def test_shipped_clickhouse_hands_the_api_its_credentials() -> None:
     )
     api_alone = next(service for service in alone if service.name == "phlo-api")
     assert "CLICKHOUSE_PASSWORD" not in api_alone.secret_env["variables"]
+
+
+MINIO_SETUP = ServiceDefinition(name="minio-setup", description="", depends_on=["minio"])
+BUCKET = ServiceDefinition(
+    name="bucket",
+    description="a bucket outside the stack",
+    external=True,
+    provides={"object_store": {"access_key": "${BUCKET_KEY:?set it}"}},
+    provides_generator=lambda config: (
+        {"object_store": {"endpoint": config["object_store"]["endpoint"]}}
+        if (config.get("object_store") or {}).get("provider") == "bucket"
+        else {}
+    ),
+)
+OUTSIDE = {"object_store": {"provider": "bucket", "endpoint": "https://s3.example"}}
+
+
+def _expand_with_config(requested, config, available=(MINIO, MINIO_SETUP, BUCKET, ENGINE, CATALOG)):
+    return {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            requested, available_services=list(available), project_config=config
+        )
+    }
+
+
+def test_phlo_yaml_object_store_replaces_the_bundled_provider_and_its_companions() -> None:
+    services = _expand_with_config([MINIO, MINIO_SETUP, ENGINE], OUTSIDE)
+    assert "minio" not in services and "minio-setup" not in services
+    assert services["bucket"].external
+    engine = services["engine"]
+    # Values computed from phlo.yaml and the manifest's own both reach consumers.
+    assert engine.compose["environment"]["S3"] == "https://s3.example"
+    assert engine.configs["creds"]["content"] == "key = ${BUCKET_KEY:?set it}\n"
+    # Nothing in Compose can wait for a bucket outside the stack.
+    assert engine.depends_on == ["catalog"]
+
+
+def test_without_an_object_store_block_the_bundled_provider_stays() -> None:
+    services = _expand_with_config([MINIO, MINIO_SETUP, ENGINE], {"name": "p"})
+    assert {"minio", "minio-setup"} <= set(services) and "bucket" not in services
+    assert services["engine"].depends_on == ["catalog", "minio"]
+
+
+def test_an_object_store_provider_that_is_not_installed_fails_closed() -> None:
+    config = {"object_store": {"provider": "nope", "location": "s3://x"}}
+    with pytest.raises(ServiceRoleError, match="object_store.provider is 'nope'.*minio"):
+        _expand_with_config([MINIO, ENGINE], config)
+
+
+def test_an_external_service_declares_no_container() -> None:
+    with pytest.raises(ValueError, match="external service"):
+        ServiceDefinition(name="x", description="", external=True, image="alpine")
+
+
+def test_compose_renders_no_container_for_an_external_provider(tmp_path) -> None:
+    from phlo.plugins.compose.generator import ComposeGenerator
+
+    services = list(_expand_with_config([MINIO, ENGINE], OUTSIDE).values())
+
+    class _Discovery:
+        def discover(self):
+            return {service.name: service for service in services}
+
+        def resolve_dependencies(self, items):
+            return items
+
+        def get_service(self, name):
+            return self.discover().get(name)
+
+    import yaml
+
+    rendered = yaml.safe_load(
+        ComposeGenerator(_Discovery(), host_identity=(1000, 1000)).generate_compose(
+            services, tmp_path
+        )
+    )
+    assert "bucket" not in rendered["services"]
+    assert "engine" in rendered["services"]

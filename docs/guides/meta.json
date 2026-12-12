@@ -12,6 +12,7 @@
     "evolve-a-schema",
     "choose-your-stack",
     "run-locally-with-ducklake",
+    "keep-tables-in-your-bucket",
     "expose-data",
     "connect-tools",
     "define-metrics",

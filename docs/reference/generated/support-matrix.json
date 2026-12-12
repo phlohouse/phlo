@@ -1,5 +1,5 @@
 {
-  "component_count": 114,
+  "component_count": 116,
   "components": [
     {
       "applicable_gates": [
@@ -593,6 +593,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "package:phlo-s3",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "package:phlo-sling",
       "current_maturity": "alpha",
       "readiness": "not gated",
@@ -1178,6 +1187,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:rustfs-volume-setup",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:s3",
       "current_maturity": "alpha",
       "readiness": "not gated",
       "target_profile": "optional",

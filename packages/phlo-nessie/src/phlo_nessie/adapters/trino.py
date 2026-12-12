@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import os
 
+from phlo.plugins.object_store import object_store_addressing
+
 from phlo.config.tls import http_scheme
 from phlo.plugins.base import CatalogPlugin, PluginMetadata
 
@@ -42,8 +44,8 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         'rest'
 
     """
-    minio_endpoint = os.environ.get("S3_ENDPOINT", f"{http_scheme()}://minio:9000")
-    s3_region = os.environ.get("AWS_REGION", "us-east-1")
+    store = object_store_addressing()
+    s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
 
     props: dict[str, str] = {
         "connector.name": "iceberg",
@@ -51,9 +53,9 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         "iceberg.rest-catalog.uri": _nessie_iceberg_rest_uri(),
         "iceberg.rest-catalog.warehouse": "warehouse",
         "fs.native-s3.enabled": "true",
-        "s3.endpoint": minio_endpoint,
-        "s3.path-style-access": "true",
-        "s3.region": s3_region,
+        "s3.endpoint": s3_endpoint,
+        "s3.path-style-access": "true" if store.path_style else "false",
+        "s3.region": store.region,
     }
     if prefix is not None:
         props["iceberg.rest-catalog.prefix"] = prefix

@@ -20,7 +20,23 @@ def _describe(env: dict | None = None, services: dict = SERVICES):
 
 
 def test_the_catalogue_url_and_warehouse() -> None:
-    endpoint = _describe({"ICEBERG_WAREHOUSE_PATH": "s3://data/wh"})
+    services = {
+        "nessie": {
+            **SERVICES["nessie"],
+            "environment": {
+                "nessie.catalog.warehouses.warehouse.location": (
+                    "${ICEBERG_WAREHOUSE_PATH:-s3://acme-lake/phlo/warehouse}"
+                )
+            },
+        }
+    }
+    # The location comes from the generated stack, so it follows the object store.
+    default = _describe(services=services)
+    assert default is not None
+    assert default.properties["location"] == "s3://acme-lake/phlo/warehouse"
+    # Without one in the stack, the catalogue names no location rather than guess.
+    assert "location" not in (_describe() or default).properties
+    endpoint = _describe({"ICEBERG_WAREHOUSE_PATH": "s3://data/wh"}, services)
     assert endpoint is not None
     assert endpoint.protocol == "iceberg_rest"
     assert endpoint.url == "http://localhost:10003/iceberg/"

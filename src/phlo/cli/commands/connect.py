@@ -89,7 +89,7 @@ def _fail(message: str, output_json: bool, reason: str, fix: str | None = None) 
 
 def _access(endpoint: ConnectEndpoint) -> str:
     credential = endpoint.credential
-    who = f" as {credential.user}" if credential.user else ""
+    who = f" as {fill_secrets(credential.user)}" if credential.user else ""
     return f"{_SIGN_IN[credential.sign_in]}{who}, {credential.access} access"
 
 

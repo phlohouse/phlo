@@ -76,6 +76,7 @@ notebooks = [
 ]
 prometheus = ["phlo-prometheus>=0.17.0,<0.18"]
 rustfs = ["phlo-rustfs>=0.17.0,<0.18"]
+s3 = ["phlo-s3>=0.1.0,<0.2"]
 sling = ["phlo-sling>=0.17.0,<0.18"]
 transform = ["phlo-transform>=0.3.0,<0.4"]
 trino = ["phlo-trino>=0.19.0,<0.20"]

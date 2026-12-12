@@ -49,6 +49,8 @@ This records `connect: {catalog: true}` and starts `nessie-reader`: a second Nes
 
 Tools still read table files with the object store's own keys, which can change files directly. Treat those keys like an administrator password.
 
+When the tables are in your own bucket (`object_store: {provider: s3}`, see [Keep tables in your bucket](keep-tables-in-your-bucket.md)), tools read it at the bucket's own address with the project's `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Better: create an identity that may only list and read under the location and give tools its keys. Snowflake reaches a bucket on AWS through an IAM role it assumes; the Snowflake recipe shows the steps.
+
 ## 5. Reach the stack from another machine
 
 Ports are published on `127.0.0.1`. For tools on other machines or in the cloud (Databricks, Snowflake, the Power BI service):

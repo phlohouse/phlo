@@ -274,6 +274,7 @@ def live_project(
     stack: str | None = None,
     dev: bool = False,
     init_args: Sequence[str] = (),
+    init_options: Sequence[str] = (),
     configure: Callable[[dict[str, Any]], None] | None = None,
     packages: Sequence[str] = (),
 ) -> Iterator[LiveProject]:
@@ -284,7 +285,8 @@ def live_project(
     is not released yet. Service-only tests leave it off and run the published
     images exactly as a fresh project would. ``configure`` edits the new
     project's ``phlo.yaml`` (as a mapping) before its services are generated,
-    the way a user would to choose a different provider. ``packages`` are
+    the way a user would to choose a different provider. ``init_options`` are
+    extra ``phlo init`` options (``init_args`` go to ``phlo services init``). ``packages`` are
     added to the project's dependencies, as ``uv add`` would, so the pipeline
     containers install them.
     """
@@ -296,6 +298,7 @@ def live_project(
     init = ["init", directory.name, "--template", template]
     if stack:
         init += ["--stack", stack]
+    init += list(init_options)
     _run([sys.executable, "-m", "phlo", *init], cwd=directory.parent, timeout=COMMAND_TIMEOUT)
     if packages:
         _add_dependencies(directory / "pyproject.toml", packages)

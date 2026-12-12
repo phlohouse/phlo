@@ -125,6 +125,9 @@ class IcebergSettings(BaseConfig):
             "iceberg_s3_access_key",
             "PHLO_ICEBERG_S3_ACCESS_KEY",
             "ICEBERG_S3_ACCESS_KEY",
+            # The s3 object store provider's project secret, so host-side
+            # commands reach the project's bucket with its own credentials.
+            "S3_ACCESS_KEY_ID",
             "AWS_ACCESS_KEY_ID",
             "MINIO_ROOT_USER",
         ),
@@ -136,6 +139,7 @@ class IcebergSettings(BaseConfig):
             "iceberg_s3_secret_key",
             "PHLO_ICEBERG_S3_SECRET_KEY",
             "ICEBERG_S3_SECRET_KEY",
+            "S3_SECRET_ACCESS_KEY",
             "AWS_SECRET_ACCESS_KEY",
             # The bundled object store's generated credential, so host-side
             # commands work in a project without extra configuration.
@@ -149,10 +153,17 @@ class IcebergSettings(BaseConfig):
             "iceberg_s3_region",
             "PHLO_ICEBERG_S3_REGION",
             "ICEBERG_S3_REGION",
-            "AWS_REGION",
-            "AWS_DEFAULT_REGION",
         ),
-        description="S3 region for Iceberg I/O",
+        # A shell's AWS_REGION belongs to whatever else it talks to; the
+        # project's bucket region comes from its object store.
+        description="S3 region for Iceberg I/O (default: the object store's region)",
+    )
+    iceberg_s3_path_style: bool = Field(
+        default=True,
+        validation_alias=AliasChoices(
+            "iceberg_s3_path_style", "PHLO_ICEBERG_S3_PATH_STYLE", "S3_PATH_STYLE_ACCESS"
+        ),
+        description="Address the object store with path-style requests (bucket in the path)",
     )
     iceberg_catalog_uri: str = Field(
         default="http://nessie:19120/iceberg",
@@ -161,6 +172,48 @@ class IcebergSettings(BaseConfig):
         ),
         description="Iceberg REST catalog endpoint base URI",
     )
+
+    def _storage_value(self, field: str, value_from_store: Any) -> Any:
+        """Return ``field`` when it was set, else what the project's object store says.
+
+        Settings set from the environment (a generated container) or by the
+        caller win; otherwise the selected object store's addressing applies, so
+        a project whose bucket lives elsewhere needs no Iceberg settings of its own.
+        """
+        if field in self.model_fields_set:
+            return getattr(self, field)
+        return value_from_store
+
+    def object_store(self) -> Any:
+        """Return the effective addressing of the object store Iceberg files live in."""
+        from phlo.plugins.object_store import object_store_addressing
+
+        return object_store_addressing()
+
+    @property
+    def warehouse_path(self) -> str:
+        """Where Iceberg table data lives."""
+        return self._storage_value("iceberg_warehouse_path", self.object_store().warehouse)
+
+    @property
+    def staging_path(self) -> str:
+        """Where parquet files are staged before a commit."""
+        return self._storage_value("iceberg_staging_path", self.object_store().stage)
+
+    @property
+    def s3_endpoint(self) -> str:
+        """Object store endpoint URL, reachable from this process."""
+        return self._storage_value("iceberg_s3_endpoint", self.object_store().endpoint)
+
+    @property
+    def s3_region(self) -> str:
+        """Object store region."""
+        return self._storage_value("iceberg_s3_region", self.object_store().region)
+
+    @property
+    def s3_path_style(self) -> bool:
+        """Whether requests put the bucket in the path (MinIO) or the host name (AWS)."""
+        return self._storage_value("iceberg_s3_path_style", self.object_store().path_style)
 
     def get_iceberg_warehouse_for_branch(self, branch: str = "main") -> str:
         """Return the warehouse path for a Nessie branch.
@@ -176,7 +229,7 @@ class IcebergSettings(BaseConfig):
                 print(f"Warehouse: {path}")  # s3://lake/warehouse
 
         """
-        return self.iceberg_warehouse_path
+        return self.warehouse_path
 
     def get_pyiceberg_catalog_config(self, ref: str = "main") -> dict:
         """Build PyIceberg REST catalog configuration suitable for passing to
@@ -207,7 +260,7 @@ class IcebergSettings(BaseConfig):
             _resolve_service_url(self.iceberg_catalog_uri, port_env_var="NESSIE_PORT")
         )
         s3_endpoint = _stack_url_scheme(
-            _resolve_service_url(self.iceberg_s3_endpoint, port_env_var="MINIO_API_PORT")
+            _resolve_service_url(self.s3_endpoint, port_env_var="MINIO_API_PORT")
         )
         config: dict[str, Any] = {
             "type": "rest",
@@ -220,8 +273,8 @@ class IcebergSettings(BaseConfig):
             "s3.secret-access-key": require_secret(
                 self.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"
             ),
-            "s3.path-style-access": "true",
-            "s3.region": self.iceberg_s3_region,
+            "s3.path-style-access": "true" if self.s3_path_style else "false",
+            "s3.region": self.s3_region,
         }
         if tls_enabled() and (bundle := ca_file()):
             # PyIceberg verifies the REST catalog against this bundle.

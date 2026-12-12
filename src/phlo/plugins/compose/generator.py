@@ -285,6 +285,9 @@ class ComposeGenerator:
 
         compose: dict[str, Any] = {"services": {}}
 
+        # External providers (a cloud bucket) run outside the stack: they fill
+        # roles for the services below but have no container of their own.
+        sorted_services = [service for service in sorted_services if not service.external]
         for service in sorted_services:
             _collect_top_level(compose, service)
             # Get user override for this service (if any)

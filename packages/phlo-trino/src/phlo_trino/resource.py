@@ -347,17 +347,19 @@ class TrinoResource:
     def _dynamic_catalog_properties(self, ref: str) -> dict[str, str]:
         """Return the direct Nessie catalog properties for one exact reference."""
         scheme = http_scheme()
-        s3_endpoint = os.environ.get("S3_ENDPOINT", f"{scheme}://minio:9000")
-        s3_region = os.environ.get("AWS_REGION", "us-east-1")
+        from phlo.plugins.object_store import object_store_addressing
+
+        store = object_store_addressing()
+        s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
         return {
             "iceberg.catalog.type": "nessie",
             "iceberg.nessie-catalog.uri": f"{scheme}://nessie:19120/api/v2",
             "iceberg.nessie-catalog.ref": ref,
-            "iceberg.nessie-catalog.default-warehouse-dir": "s3://lake/warehouse",
+            "iceberg.nessie-catalog.default-warehouse-dir": store.warehouse,
             "fs.native-s3.enabled": "true",
             "s3.endpoint": s3_endpoint,
-            "s3.path-style-access": "true",
-            "s3.region": s3_region,
+            "s3.path-style-access": "true" if store.path_style else "false",
+            "s3.region": store.region,
         }
 
     def _provision_catalog(self, catalog: str, ref: str) -> None:

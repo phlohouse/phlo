@@ -51,6 +51,7 @@
       {"name": "phlo-postgrest", "version": "0.17.0"},
       {"name": "phlo-prometheus", "version": "0.17.0"},
       {"name": "phlo-rustfs", "version": "0.17.0"},
+      {"name": "phlo-s3", "version": "0.1.0"},
       {"name": "phlo-sling", "version": "0.17.0"},
       {"name": "phlo-superset", "version": "0.17.0"},
       {"name": "phlo-testing", "version": "0.18.0"},
@@ -151,6 +152,7 @@
         "package:phlo-clickhouse",
         "package:phlo-mcp",
         "package:phlo-rustfs",
+        "package:phlo-s3",
         "package:phlo-superset",
         "package:phlo-clickstack",
         "package:phlo-delta",
@@ -165,6 +167,7 @@
         "service:rustfs",
         "service:rustfs-setup",
         "service:rustfs-volume-setup",
+        "service:s3",
         "service:superset",
         "service:clickstack"
       ],
@@ -708,6 +711,18 @@
       ]
     },
     {
+      "name": "phlo-s3",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store and runs the default pipeline with its tables in an S3 bucket outside the stack (an S3 emulator), with no MinIO. It has not run against an AWS account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-s3/pyproject.toml",
+        "packages/phlo-s3/tests/test_live_s3.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
       "name": "phlo-superset",
       "scope": "optional",
       "target_status": "supported",
@@ -1143,6 +1158,19 @@
       "evidence": [
         "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml",
         "packages/phlo-rustfs/tests/test_live_rustfs.py"
+      ]
+    },
+    {
+      "name": "s3",
+      "package": "phlo-s3",
+      "source": "packages/phlo-s3/src/phlo_s3/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at a bucket outside it. A nightly live run uses it in a fresh project against an S3 emulator.",
+      "evidence": [
+        "packages/phlo-s3/src/phlo_s3/service.yaml",
+        "packages/phlo-s3/tests/test_live_s3.py"
       ]
     },
     {

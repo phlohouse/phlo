@@ -344,6 +344,28 @@ def _opt_in_services() -> tuple[str, ...]:
     )
 
 
+def _inline_services(project: dict) -> tuple[str, ...]:
+    """Rendered services the project declares inline in phlo.yaml.
+
+    The user added them to run with the stack (an S3 emulator its
+    ``object_store`` points at, say), and nothing the onboarding targets
+    start depends on them, so they are named here.
+    """
+    from phlo.cli.commands.services.utils import inline_service_definitions
+
+    compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
+    if not compose_file.exists():
+        return ()
+    rendered = set(load_compose_service_names(compose_file))
+    return tuple(
+        sorted(
+            service.name
+            for service in inline_service_definitions(project)
+            if service.name in rendered
+        )
+    )
+
+
 def prepare_observatory_start(
     *,
     project: dict,
@@ -365,6 +387,7 @@ def prepare_observatory_start(
                 (
                     *_onboarding_services(),
                     *_opt_in_services(),
+                    *_inline_services(project),
                     *(LOCAL_SIGN_IN_SERVICES if is_local_sign_in(project) else ()),
                     *project.get("services", {}).get("enabled", []),
                 )

@@ -34,11 +34,11 @@ compose:
     QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=${NESSIE_JDBC_SCHEMA:-public}
     QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:-phlo}
     nessie.catalog.default-warehouse: warehouse
-    nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-s3://lake/warehouse}
+    nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
     nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
     nessie.catalog.service.s3.default-options.external-endpoint: ${NESSIE_READER_S3_ENDPOINT:-{{object_store.host_endpoint}}/}
-    nessie.catalog.service.s3.default-options.path-style-access: "true"
-    nessie.catalog.service.s3.default-options.region: us-east-1
+    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style}}"
+    nessie.catalog.service.s3.default-options.region: "{{object_store.region}}"
     nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
     nessie.catalog.secrets.access-key.name: "{{object_store.access_key}}"
     # The same sign-in as the main catalogue: when it is on, tools need a token here too.
