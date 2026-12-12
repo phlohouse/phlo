@@ -563,6 +563,19 @@ def _with_api_process_path(command: list[str]) -> list[str]:
     return ["sh", "-c", _API_PROCESS_PATH, "sh", *command]
 
 
+#: Timeout of one readiness request when no deadline bounds it, in seconds.
+_ATTEMPT_TIMEOUT = 10.0
+#: Shortest timeout a readiness request gets as the deadline nears, in seconds.
+_LAST_REQUEST_TIMEOUT = 1.0
+
+
+def _time_left(deadline: float | None) -> float:
+    """The timeout of the next readiness request: the time left before ``deadline``."""
+    if deadline is None:
+        return _ATTEMPT_TIMEOUT
+    return max(_LAST_REQUEST_TIMEOUT, deadline - monotonic())
+
+
 def wait_observatory_development(
     phlo_dir: Path,
     env: str,
@@ -626,7 +639,7 @@ def wait_observatory_development(
         else {}
     )
     method = "development" if development else "local-sign-in" if local else "bearer"
-    with httpx.Client(timeout=10, trust_env=False, headers=headers) as client:
+    with httpx.Client(timeout=_ATTEMPT_TIMEOUT, trust_env=False, headers=headers) as client:
         while monotonic() < deadline:
             try:
                 if local:
@@ -640,6 +653,7 @@ def wait_observatory_development(
                     ui_url,
                     development=development,
                     subject=local_subject() if local else None,
+                    deadline=deadline,
                 )
                 if checks is not None:
                     report = {
@@ -698,10 +712,17 @@ def _observe_local_dashboard(
     *,
     development: bool,
     subject: str | None = None,
+    deadline: float | None = None,
 ) -> dict | None:
-    """Read the real auth, discovery, dependency and overview contracts independently."""
+    """Read the real auth, discovery, dependency and overview contracts independently.
+
+    A slow answer is still an answer: in a lakehouse with a few hundred assets
+    the Observatory home page can take longer than a fixed request timeout to
+    render, and every attempt would then time out. So each request may use the
+    time left before ``deadline``, and none runs past it.
+    """
     responses = [
-        client.get(f"{api_url}{path}", params=params)
+        client.get(f"{api_url}{path}", params=params, timeout=_time_left(deadline))
         for path, params in (
             ("/api/v1/me", {}),
             ("/api/v1/environments", {}),
@@ -736,7 +757,9 @@ def _observe_local_dashboard(
         or overview.get("env") != env
     ):
         return None
-    page = client.get(f"{ui_url}/", params={"env": env, "range": "24h"})
+    page = client.get(
+        f"{ui_url}/", params={"env": env, "range": "24h"}, timeout=_time_left(deadline)
+    )
     if (
         page.status_code != 200
         or "text/html" not in page.headers.get("content-type", "")
