@@ -26,6 +26,8 @@ registration = HookRegistration(
 
 `HookFilter` can match event types, asset keys, and tags. A plugin exposes registrations through the `HookProvider.get_hooks` protocol or by subclassing `HookPlugin`.
 
+On the first event, the bus loads only the plugins registered under the `phlo.plugins.hooks` entry point group, so register hook plugins there. A plugin from another family that also implements `HookProvider` starts receiving events once its family is loaded.
+
 ## Dispatch order
 
 `HookBus` sorts registrations by ascending priority. It breaks equal-priority ties by plugin name and hook name, which makes dispatch deterministic.

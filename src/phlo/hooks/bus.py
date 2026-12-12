@@ -27,6 +27,9 @@ from phlo.plugins.hooks import (
 
 logger = get_logger(__name__)
 
+# The plugin family whose entry points (phlo.plugins.hooks) exist to provide hooks.
+HOOK_FAMILY = "hook"
+
 
 @dataclass(frozen=True)
 class RegisteredHook:
@@ -58,6 +61,10 @@ class HookBus:
         """Initialize hook bus storage and lazy-discovery state."""
         self._hooks: list[RegisteredHook] = []
         self._discovered = False
+        # Registry plugins already considered, so later looks only add newcomers.
+        self._seen_keys: set[tuple[str, str]] = set()
+        self._seen_registry: object | None = None
+        self._seen_version = -1
         # Guards only the final registration, never discovery itself: discovery
         # takes the plugin registry's lock and logs, and logging routes through
         # this bus, so holding a lock across it can deadlock another thread.
@@ -124,34 +131,70 @@ class HookBus:
         """Remove all registered hooks."""
         self._hooks.clear()
         self._discovered = False
+        self._seen_keys.clear()
+        self._seen_registry = None
+        self._seen_version = -1
 
     def _ensure_discovered(self) -> None:
-        """Discover plugins and register hook providers on first use.
+        """Register core hooks and hook plugins on first use, then follow the registry.
+
+        Only the hook plugin family is loaded here: loading every family costs
+        seconds per process (it imports every installed service, CLI and
+        resource plugin), and the first warning a process logs would pay it.
+        A plugin from another family that also provides hooks joins as soon as
+        its family is loaded, because the registry's version changes then.
 
         Two threads may both discover on first use; only the first registers, so
         no hook is registered twice.
         """
         if self._discovered:
+            self._follow_registry()
             return
         from phlo.hooks.telemetry import CoreTelemetryHookProvider
-        from phlo.plugins.discovery.registry import get_global_registry
         from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 
-        providers: list[tuple[HookProvider, str | None]] = [
+        core: list[tuple[HookProvider, str | None]] = [
             (CoreTelemetryHookProvider(), "core"),
             (CoreRunEvidenceHookProvider(), "core"),
         ]
-        discover_plugins(auto_register=True)
-        registry = get_global_registry()
-        providers += [
-            (plugin, None) for plugin in registry.iter_plugins() if isinstance(plugin, HookProvider)
-        ]
+        discover_plugins(HOOK_FAMILY, auto_register=True)
+        registry, version, joined = _registry_hook_providers()
         with self._registration_lock:
             if self._discovered:
                 return
-            for provider, plugin_name in providers:
+            for provider, plugin_name in core:
                 self.register_provider(provider, plugin_name=plugin_name)
+            self._register_joined(registry, version, joined)
             self._discovered = True
+
+    def _follow_registry(self) -> None:
+        """Register hook providers that joined the plugin registry since the last look."""
+        from phlo.plugins.discovery.registry import get_global_registry
+
+        registry = get_global_registry()
+        if registry is self._seen_registry and registry.version == self._seen_version:
+            return
+        # Read the registry before taking the registration lock: the registry's
+        # own lock is held while plugins initialize and log through this bus.
+        registry, version, joined = _registry_hook_providers()
+        with self._registration_lock:
+            self._register_joined(registry, version, joined)
+
+    def _register_joined(
+        self,
+        registry: object,
+        version: int,
+        joined: list[tuple[tuple[str, str], HookProvider]],
+    ) -> None:
+        """Register providers not seen before; the caller holds the registration lock."""
+        for key, provider in joined:
+            # A replaced or re-registered plugin keeps its first hooks, as before.
+            if key in self._seen_keys:
+                continue
+            self._seen_keys.add(key)
+            self.register_provider(provider, plugin_name=_resolve_plugin_name(provider) or key[1])
+        self._seen_registry = registry
+        self._seen_version = version
 
     @staticmethod
     def _invoke_handler(
@@ -244,6 +287,21 @@ def _event_asset_keys(event: HookEvent) -> set[str]:
             if isinstance(item, str):
                 keys.add(item)
     return keys
+
+
+def _registry_hook_providers() -> tuple[object, int, list[tuple[tuple[str, str], HookProvider]]]:
+    """Return the global registry, its version and its hook providers keyed by family and name."""
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    registry = get_global_registry()
+    version = registry.version
+    providers: list[tuple[tuple[str, str], HookProvider]] = []
+    for family, names in registry.list_all_plugins().items():
+        for name in names:
+            plugin = registry.get(family, name)
+            if isinstance(plugin, HookProvider):
+                providers.append(((family, name), plugin))
+    return registry, version, providers
 
 
 def _resolve_plugin_name(provider: Any) -> str | None:
