@@ -80,3 +80,33 @@ def test_the_storage_is_built_like_the_stock_one(monkeypatch) -> None:
     )
     assert built["url"].startswith("postgresql://phlo:secret@postgres:5432/phlo")
     assert built["autocreate"] is True
+
+
+def test_a_found_table_is_asked_about_once() -> None:
+    asked: list[str] = []
+
+    def has_table(name: str) -> bool:
+        asked.append(name)
+        return name == "asset_event_tags"
+
+    remembered = pooled_storage.remembering_found_tables(has_table)
+
+    assert remembered("asset_event_tags")
+    assert remembered("asset_event_tags")
+    assert asked == ["asset_event_tags"]
+
+
+def test_a_missing_table_is_asked_about_again() -> None:
+    created: set[str] = set()
+    asked: list[str] = []
+
+    def has_table(name: str) -> bool:
+        asked.append(name)
+        return name in created
+
+    remembered = pooled_storage.remembering_found_tables(has_table)
+
+    assert not remembered("asset_event_tags")
+    created.add("asset_event_tags")
+    assert remembered("asset_event_tags")
+    assert asked == ["asset_event_tags", "asset_event_tags"]

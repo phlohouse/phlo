@@ -19,6 +19,7 @@ process forgets its pooled connections in a child, which opens its own.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 from dagster._core.storage.config import PostgresStorageConfig, pg_config
@@ -74,6 +75,28 @@ def pooled_engine(postgres_url: str, token_provider: Any = None) -> Any:
     return engine
 
 
+def remembering_found_tables(has_table: Callable[[str], bool]) -> Callable[[str], bool]:
+    """``has_table`` that asks the database once per table it finds.
+
+    Dagster checks that the asset event tags table exists before storing every
+    materialization's tags. The check runs while ``store_event`` holds the
+    pooled connection, so each one opened and closed a second connection: 50
+    dbt models spent about 0.6 s on it. Tables are only ever added, so a table
+    found once is remembered; a missing table is asked about again.
+    """
+    found: set[str] = set()
+
+    def remembered(table_name: str) -> bool:
+        if table_name in found:
+            return True
+        exists = has_table(table_name)
+        if exists:
+            found.add(table_name)
+        return exists
+
+    return remembered
+
+
 class PooledPostgresStorage(DagsterPostgresStorage):
     """``DagsterPostgresStorage`` whose event log reuses one connection per process."""
 
@@ -99,6 +122,8 @@ class PooledPostgresStorage(DagsterPostgresStorage):
         events = self._event_log_storage
         events._engine.dispose()
         events._engine = pooled_engine(postgres_url, token_provider)
+        # reason: dagster-postgres builds the event log itself; wrap its bound method in place.
+        setattr(events, "has_table", remembering_found_tables(events.has_table))  # noqa: B010
 
     @classmethod
     def config_type(cls) -> Any:
