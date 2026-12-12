@@ -7,13 +7,13 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "phlo-observe>=0.2.3,<0.3",
 ]
 description = "phlo-observe SDK integration and phlo-observer service for Phlo"
 name = "phlo-observe-plugin"
 requires-python = ">=3.12"
-version = "0.3.0"
+version = "0.3.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

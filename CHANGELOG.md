@@ -1,5 +1,114 @@
 ## [Unreleased]
 
+## [phlo 0.21.0 + 48 packages] - 2026-12-12
+
+### Added
+- phlo: deliver export sets to named destinations (#1505)
+- phlo: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo: phlo connect recipes for Cloud Storage and Azure buckets (#1511)
+- phlo-airbyte: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-api: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-api: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-api: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-api: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-azure: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-azure: phlo connect recipes for Cloud Storage and Azure buckets (#1511)
+- phlo-clickhouse: deliver export sets to named destinations (#1505)
+- phlo-core-plugins: deliver export sets to named destinations (#1505)
+- phlo-dagster: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-dagster: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-delta: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-delta: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-duckdb: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-duckdb: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-ducklake: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-gcs: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-gcs: phlo connect recipes for Cloud Storage and Azure buckets (#1511)
+- phlo-iceberg: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-iceberg: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-iceberg: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-minio: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-minio: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-nessie: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-nessie: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-nessie: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-nessie: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-nessie: phlo connect recipes for Cloud Storage and Azure buckets (#1511)
+- phlo-observatory: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-polaris: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-polaris: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-postgres: deliver export sets to named destinations (#1505)
+- phlo-rustfs: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-rustfs: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-s3: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-s3: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-sling: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-testing: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-testing: keep tables in an Azure storage container (phlo-azure) (#1510)
+- phlo-trino: keep tables in a bucket outside the stack (phlo-s3) (#1507)
+- phlo-trino: add phlo connect for BI tools, SQL clients and engines (#1508)
+- phlo-trino: keep tables in a Google Cloud Storage bucket (#1509)
+- phlo-trino: keep tables in an Azure storage container (phlo-azure) (#1510)
+
+### Fixed
+- phlo: remove the --iceberg-schema option due in 0.21.0 (#1499)
+- phlo: wait for just-published state instead of failing the release (#1504)
+- phlo: upgrade acceptance from a release that already binds its environments (#1506)
+- phlo-dbt: remove the --iceberg-schema option due in 0.21.0 (#1499)
+
+### Contributors
+Thanks to our contributors for this release:
+- @iamgp (55 commits)
+
+### Release notes
+
+#### Added
+- phlo-azure: Azure Storage (Data Lake Storage Gen2 or Blob Storage) as the project's object store (new package, `phlo[azure]`); `phlo init --object-store abfss://container@account.dfs.core.windows.net/prefix`
+- phlo: `abfss://` object store locations; Trino and Nessie read an Azure container with the account's shared key
+- phlo: `object_store:` block in `phlo.yaml` keeps tables in a bucket outside the stack and replaces MinIO everywhere; `phlo init --object-store URL --region R`; `phlo doctor` checks the bucket
+- phlo-s3: Amazon S3 and S3-compatible services as the project's object store (new package, `phlo[s3]`)
+- phlo connect: engine recipes (DuckDB, PyIceberg, Spark, Databricks, Snowflake) for tables in a Google Cloud Storage bucket or an Azure storage container; phlo-gcs and phlo-azure register their stores as connect endpoints
+- phlo: `@phlo.export(deliver_to=[...])` delivers each published set to named destinations in `phlo.yaml` (`exports.destinations`), with credentials from project secrets, chosen by URL through a new `export_destination` capability family (ADR 0119)
+- phlo: `phlo exports destinations`, `phlo exports test` and `phlo exports deliver` check, probe and resend deliveries
+- phlo-core-plugins: `file://`, S3-compatible `s3://` and `sftp://` export destinations (host key checked, files renamed into place, manifest last)
+- phlo-postgres: `postgresql://` export destination that loads CSV and Parquet outputs into tables in one transaction
+- phlo-clickhouse: `clickhouse://` export destination that loads CSV and Parquet outputs and swaps tables atomically
+- phlo-gcs: Google Cloud Storage as the project's object store (new package, `phlo[gcs]`); `phlo init --object-store gs://bucket/prefix`
+- phlo: optional `{{role.key?}}` placeholders in service manifests, `ObjectStoreClients` and `ListableObjectStore` provider protocols, and fsspec filesystems on DuckDB engine attachments, so stores that do not speak S3 plug in without changes to Nessie, Trino, Iceberg, Delta or DuckDB
+- phlo: add `phlo connect` and the Observatory Connect page: values, steps and snippets for Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, Python, DuckDB, PyIceberg, Spark, Databricks and Snowflake, from `connect_endpoint` and `connect_client` capabilities
+- phlo-trino: add an opt-in read-only `phlo-reader` query identity (`phlo connect --reader on`)
+- phlo-nessie: add an opt-in read-only Iceberg REST catalogue for engines outside the stack (`phlo connect --catalog on`)
+- phlo-s3: offer the project's bucket to engines outside the stack; Snowflake reaches an AWS bucket through an IAM role
+
+#### Changed
+- phlo-nessie, phlo-trino, phlo-dagster, phlo-polaris, phlo-airbyte, phlo-iceberg, phlo-delta: object store location, region and addressing come from the `object_store` role instead of MinIO's fixed `s3://lake`, `us-east-1` and path-style values
+
+#### Removed
+- phlo-dbt: `phlo dbt publishing scaffold --iceberg-schema`, deprecated in 0.20.0; use `--physical-schema`
+
+#### Fixed
+- phlo-duckdb: with TLS on, DuckDB could not reach Nessie's Iceberg catalogue over HTTPS (it ignores SSL_CERT_FILE); it now trusts the stack's CA bundle
+- phlo: services declared inline in `phlo.yaml` now start with a plain `phlo services start` when the local Observatory is set up, and `phlo services ports` lists them
+- phlo: a published port without a host port (`127.0.0.1::4566`) no longer stops `phlo services start`
+- phlo-nessie: the read-only catalogue warned about `NESSIE_READER_S3_ENDPOINT` when `connect.host` is set even though a bucket outside the stack (the `object_store` block) is reached at its own address; a store inside the stack still gets the warning
+- phlo: `phlo connect --reader/--catalog`, `phlo services add/remove` and backup restore regenerated the stack without the project's inline services (`type: inline` in phlo.yaml), so the next start failed with "service has neither an image nor a build context"
+- phlo: a relative `@phlo.export` destination is relative to the project folder, not to the process's working directory, so the orchestrator and the CLI find the same published sets
+- phlo: `phlo retention run --json` printed a second, failed result when it ran inside the orchestrator container; the container's result is now the command's result
+- tests: the DuckDB-reads-Iceberg integration test also works when `MINIO_ROOT_PASSWORD` is set but empty; it sets the credential on the catalog's settings instead of through the environment
+- tests: the DuckDB-reads-Iceberg integration test gives the catalog the local MinIO credentials instead of failing on a missing secret before it can skip on an unreachable Nessie
+- phlo-iceberg: PyIceberg configuration for AWS virtual-hosted requests was refused because path-style access was required
+- phlo-trino: catalogues rendered with TLS pointed at `https://minio:9000` whatever the object store
+- phlo-delta: a warehouse outside S3 or local disk was handed to Sling as a local file connection
+- phlo-trino: serve the stack certificate to clients that send no TLS server name, so JDBC and ODBC drivers can verify Trino
+- phlo: recreate services when a rotated secret reaches them only through a Compose config, so `phlo secrets rotate` of query passwords takes effect
+- phlo-api: install the stack's object store package (MinIO, RustFS or S3) so the API can describe it
+- phlo-observatory: show the detail pane on narrow screens on the Metrics semantic layer page
+- Release publishing waits for PyPI provenance and a newly created GitHub release to become readable, instead of failing a release that did publish
+- Release checks: the Observatory upgrade acceptance now upgrades from a release whose own init already binds its environments (0.20.0 on), instead of stopping at a reconciliation guard meant for older releases
+
 ## [phlo 0.20.0 + 45 packages] - 2026-12-11
 
 ### Added

@@ -111,7 +111,7 @@ license = "AGPL-3.0-or-later"
 name = "phlo"
 readme = "README.md"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.21.0"
 
 [project.entry-points."phlo.metadata_schema"]
 phlo = "phlo.metadata_schema.core:COMPONENTS"
@@ -123,6 +123,7 @@ phlo = "phlo.metadata_schema.core:COMPONENTS"
 [project.entry-points."phlo.plugins.transforms"]
 
 [project.optional-dependencies]
+azure = ["phlo-azure>=0.1.0"]
 codemods = ["libcst>=1.5.0"]
 core-services = [
     "phlo-dagster>=0.3.2",
@@ -167,12 +168,10 @@ ducklake = [
 ]
 files = ["phlo-files>=0.1.0"]
 fivetran = ["phlo-fivetran>=0.1.0"]
+gcs = ["phlo-gcs>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
-s3 = ["phlo-s3>=0.1.0"]
-gcs = ["phlo-gcs>=0.1.0"]
-azure = ["phlo-azure>=0.1.0"]
 runtime = [
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",
@@ -183,6 +182,7 @@ runtime = [
     "pandera>=0.26.1",
     "psycopg2-binary>=2.9.11",
 ]
+s3 = ["phlo-s3>=0.1.0"]
 transform = ["phlo-transform>=0.2.0"]
 
 [project.scripts]
@@ -598,6 +598,9 @@ workspace = true
 [tool.uv.sources.phlo-api]
 workspace = true
 
+[tool.uv.sources.phlo-azure]
+workspace = true
+
 [tool.uv.sources.phlo-catalog-plugin]
 workspace = true
 
@@ -632,6 +635,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-fivetran]
+workspace = true
+
+[tool.uv.sources.phlo-gcs]
 workspace = true
 
 [tool.uv.sources.phlo-grafana]
@@ -701,12 +707,6 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-rustfs]
-workspace = true
-
-[tool.uv.sources.phlo-gcs]
-workspace = true
-
-[tool.uv.sources.phlo-azure]
 workspace = true
 
 [tool.uv.sources.phlo-s3]

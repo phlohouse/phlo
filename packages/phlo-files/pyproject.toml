@@ -13,7 +13,7 @@ dev = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "charset-normalizer>=3.4",
     "dlt>=1.18.2",
     "paramiko>=5.0",
@@ -26,7 +26,7 @@ dependencies = [
 description = "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change"
 name = "phlo-files"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.2.1"
 
 [[project.authors]]
 email = "team@phlo.dev"
