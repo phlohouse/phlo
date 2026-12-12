@@ -135,7 +135,7 @@ def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch
         return subprocess.CompletedProcess(command, 0, stdout=child_result)
 
     monkeypatch.setattr("phlo.cli.commands.exports.subprocess.run", run)
-    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path("."))
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
     monkeypatch.setattr(
         "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
     )
