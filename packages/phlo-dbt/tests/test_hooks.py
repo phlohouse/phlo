@@ -1,8 +1,8 @@
 """Tests phlo-dbt CLI hooks.
 
 Pins the Dagster container lookup contract (legacy names, daemon exclusion)
-and that compile_dbt runs against the discovered nested project path with an
-ensured profile.
+and that compile_dbt runs against the discovered nested project path, leaving
+the container's dbt profile alone.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from phlo_dbt import hooks
 
@@ -30,13 +32,15 @@ def test_find_dagster_container_uses_core_service_lookup(monkeypatch) -> None:
     assert captured["exclude_substrings"] == ("daemon",)
 
 
-def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeypatch) -> None:
+def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list[list[str]]:
+    """Run compile_dbt against a nested project and return the commands it ran."""
     dbt_project = tmp_path / "workflows" / "client_exports" / "transforms" / "dbt"
     profiles_dir = tmp_path / ".phlo" / "dbt-profiles"
     dbt_project.mkdir(parents=True)
     (dbt_project / "dbt_project.yml").write_text("name: client_exports\n")
+    if packages is not None:
+        (dbt_project / "packages.yml").write_text(packages)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(hooks, "_sleep", lambda _seconds: None)
     monkeypatch.setattr(hooks, "get_project_name", lambda: "demo")
     monkeypatch.setattr(hooks, "_find_dagster_container", lambda _project_name: "demo-dagster-1")
     monkeypatch.setattr(
@@ -49,11 +53,7 @@ def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeyp
             dbt_profiles_path_for=lambda _p: profiles_dir,
         ),
     )
-    ensured_profiles: list[Path] = []
     commands: list[list[str]] = []
-    monkeypatch.setattr(
-        hooks, "ensure_dbt_profile", lambda path, **_kwargs: ensured_profiles.append(path)
-    )
     monkeypatch.setattr(
         hooks,
         "run_command",
@@ -63,13 +63,22 @@ def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeyp
     )
 
     assert hooks.compile_dbt() == 0
+    # The container's profile is left alone: the host would write its own
+    # published port into it.
+    assert not (profiles_dir / "profiles.yml").exists()
+    return commands
 
-    assert ensured_profiles == [profiles_dir]
 
-    def _parsed_remote_command(command_token: str) -> tuple[str, list[str]]:
-        """Split the composed 'cd <dir> && dbt <argv>' payload."""
-        change_dir, _, dbt_invocation = command_token.partition("&&")
-        return change_dir.removeprefix("cd ").strip(), shlex.split(dbt_invocation)
+def _parsed_remote_command(command_token: str) -> tuple[str, list[str]]:
+    """Split the composed 'cd <dir> && dbt <argv>' payload."""
+    change_dir, _, dbt_invocation = command_token.partition("&&")
+    return change_dir.removeprefix("cd ").strip(), shlex.split(dbt_invocation)
+
+
+def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeypatch) -> None:
+    commands = _compile_commands(
+        tmp_path, monkeypatch, "packages:\n  - package: dbt-labs/dbt_utils\n"
+    )
 
     workdir, deps_argv = _parsed_remote_command(commands[0][-1])
     assert workdir == "/app/workflows/client_exports/transforms/dbt"
@@ -80,3 +89,33 @@ def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeyp
     assert compile_workdir == workdir
     assert compile_argv[:2] == ["dbt", "compile"]
     assert compile_argv[compile_argv.index("--profiles-dir") + 1] == ("/app/.phlo/dbt-profiles")
+
+
+@pytest.mark.parametrize("packages", [None, "", "packages: []\n"])
+def test_a_project_without_packages_only_compiles(
+    tmp_path: Path, monkeypatch, packages: str | None
+) -> None:
+    commands = _compile_commands(tmp_path, monkeypatch, packages)
+
+    assert [_parsed_remote_command(command[-1])[1][:2] for command in commands] == [
+        ["dbt", "compile"]
+    ]
+
+
+def test_compiling_restarts_no_container(tmp_path: Path, monkeypatch) -> None:
+    """Dagster's code server holds the definitions; a restart only delays start."""
+    commands = _compile_commands(tmp_path, monkeypatch, "packages:\n  - git: https://x\n")
+
+    assert all(command[:2] == ["docker", "exec"] for command in commands)
+
+
+def test_an_unreadable_packages_file_still_runs_deps(tmp_path: Path) -> None:
+    (tmp_path / "packages.yml").write_text("packages: [\n")
+
+    assert hooks.declares_packages(tmp_path)
+
+
+def test_dependencies_yml_projects_count_as_packages(tmp_path: Path) -> None:
+    (tmp_path / "dependencies.yml").write_text("projects:\n  - name: upstream\n")
+
+    assert hooks.declares_packages(tmp_path)

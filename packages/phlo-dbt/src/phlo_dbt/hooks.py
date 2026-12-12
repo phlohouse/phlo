@@ -1,8 +1,9 @@
 """Service hooks for dbt-related setup.
 
 This module provides lifecycle hooks for dbt compilation and setup during
-Phlo service operations. It handles compiling dbt models and restarting services
-to pick up manifest changes, typically used during development workflows.
+Phlo service operations. After ``phlo services start`` it installs declared dbt
+packages and compiles the models in the Dagster container, so the manifest
+carries compiled SQL.
 
 Example:
     >>> # Run via command line
@@ -23,14 +24,14 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from time import sleep as _sleep
+
+import yaml
 
 from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
-from phlo_dbt.runtime_config import ensure_dbt_profile
 from phlo_dbt.settings import get_settings
 
 logger = get_logger(__name__)
@@ -55,12 +56,39 @@ def _container_path(local_path: Path, project_root: Path | None = None) -> Path:
         return local_path
 
 
+def declares_packages(project_dir: Path) -> bool:
+    """Whether the dbt project declares packages for ``dbt deps`` to install.
+
+    A project without ``packages.yml`` or ``dependencies.yml``, or with empty
+    ones, has nothing to install, and ``dbt deps`` would only spend its
+    start-up time. A file that cannot be read counts as declaring packages,
+    so ``dbt deps`` reports the problem.
+    """
+    for name in ("packages.yml", "dependencies.yml"):
+        path = project_dir / name
+        if not path.exists():
+            continue
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            return True
+        if document is None:
+            continue
+        if not isinstance(document, dict):
+            return True
+        if document.get("packages") or document.get("projects"):
+            return True
+    return False
+
+
 def compile_dbt() -> int:
     """Compile dbt models in the Dagster container when a dbt project exists.
 
-    Installs dependencies, compiles models, and restarts Dagster services to
-    pick up the new manifest. Intended as a service hook during startup or
-    development workflows. Returns a process-style status code: 0 on success
+    Installs declared packages and compiles models. Intended as a service hook
+    that runs once ``phlo services start`` has seen the services healthy.
+    Nothing is restarted: Dagster's code server loads the definitions, not
+    the webserver or daemon, and ``phlo materialize`` reads the manifest when
+    it runs. Returns a process-style status code: 0 on success
     and also when no dbt project exists; failures surface via the return code
     and structured log events rather than exceptions.
 
@@ -68,7 +96,7 @@ def compile_dbt() -> int:
         >>> from phlo_dbt.hooks import compile_dbt
         >>> exit_code = compile_dbt()
         >>> if exit_code == 0:
-        ...     print("dbt models compiled and Dagster restarted")
+        ...     print("dbt models compiled")
         ... else:
         ...     print("Warning: Compilation had issues")
 
@@ -91,8 +119,6 @@ def compile_dbt() -> int:
         )
         return 0
 
-    _sleep(5)
-
     project_name = get_project_name()
     container_name = _find_dagster_container(project_name)
     logger.info(
@@ -104,8 +130,12 @@ def compile_dbt() -> int:
     compiled_projects: list[Path] = []
     try:
         for local_project in existing_projects:
+            # The profile is the container's: Dagster's code server wrote it
+            # while loading definitions, with the engine's service address.
+            # Writing it here would give it the host's published port, which
+            # the container cannot reach, and the changed profile would make
+            # the next dbt run parse the whole project again.
             profiles_dir = settings.dbt_profiles_path_for(local_project)
-            ensure_dbt_profile(profiles_dir, project_dir=local_project)
             container_project = _container_path(local_project)
             container_profiles = _container_path(profiles_dir)
 
@@ -113,31 +143,32 @@ def compile_dbt() -> int:
                 "dbt_hook_compile_started",
                 dbt_project_path=str(local_project),
             )
-            deps_result = run_command(
-                [
-                    "docker",
-                    "exec",
-                    container_name,
-                    *with_secret_env(
-                        [
-                            "bash",
-                            "-c",
-                            f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
-                        ]
-                    ),
-                ],
-                timeout_seconds=60,
-                check=False,
-            )
-            if deps_result.returncode != 0:
-                logger.warning(
-                    "dbt_hook_deps_failed",
-                    project_name=project_name,
-                    container_name=container_name,
-                    dbt_project_path=str(local_project),
-                    returncode=deps_result.returncode,
-                    stderr=deps_result.stderr,
+            if declares_packages(local_project):
+                deps_result = run_command(
+                    [
+                        "docker",
+                        "exec",
+                        container_name,
+                        *with_secret_env(
+                            [
+                                "bash",
+                                "-c",
+                                f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
+                            ]
+                        ),
+                    ],
+                    timeout_seconds=60,
+                    check=False,
                 )
+                if deps_result.returncode != 0:
+                    logger.warning(
+                        "dbt_hook_deps_failed",
+                        project_name=project_name,
+                        container_name=container_name,
+                        dbt_project_path=str(local_project),
+                        returncode=deps_result.returncode,
+                        stderr=deps_result.stderr,
+                    )
 
             compile_result = run_command(
                 [
@@ -173,17 +204,6 @@ def compile_dbt() -> int:
                     stderr=compile_result.stderr,
                 )
 
-        if compiled_projects:
-            run_command(
-                [
-                    "docker",
-                    "restart",
-                    container_name,
-                    f"{project_name}-dagster-daemon-1",
-                ],
-                timeout_seconds=30,
-                check=False,
-            )
     except CommandError as exc:
         logger.exception(
             "dbt_hook_compile_command_error",
