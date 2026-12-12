@@ -54,6 +54,10 @@ TOKEN_VARIABLES = (
 # PyPI's JSON API can lag an upload by a few minutes.
 PYPI_VISIBILITY_ATTEMPTS = 10
 PYPI_VISIBILITY_DELAY_SECONDS = 30
+# Reads right after a write (PyPI provenance, a new GitHub release) can briefly
+# miss it; wait for it rather than fail a release that did publish.
+READ_AFTER_WRITE_ATTEMPTS = 10
+READ_AFTER_WRITE_DELAY_SECONDS = 15
 
 Runner = Callable[[list[str]], str]
 PypiFiles = Callable[[str, str], dict[str, tuple[str, str]]]
@@ -61,6 +65,26 @@ PypiFiles = Callable[[str, str], dict[str, tuple[str, str]]]
 
 class PublishError(RuntimeError):
     """Public state differs from the tested bytes, or a publish step failed."""
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def eventually[T](action: Callable[[], T], what: str) -> T:
+    """Return ``action()``, retrying while a just-written public state is not readable yet."""
+    for attempt in range(1, READ_AFTER_WRITE_ATTEMPTS + 1):
+        try:
+            return action()
+        except PublishError as exc:
+            if attempt == READ_AFTER_WRITE_ATTEMPTS:
+                raise
+            print(
+                f"{what} not visible yet ({exc}); retrying in {READ_AFTER_WRITE_DELAY_SECONDS}s",
+                flush=True,
+            )
+            _sleep(READ_AFTER_WRITE_DELAY_SECONDS)
+    raise AssertionError("unreachable")
 
 
 def run(command: list[str]) -> str:
@@ -286,16 +310,15 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
         return
     verify_pypi(release, files)
     for path in missing:
-        runner(
-            [
-                *PYPI_ATTESTATIONS,
-                "verify",
-                "pypi",
-                "--repository",
-                REPOSITORY_URL,
-                f"pypi:{path.name}",
-            ]
-        )
+        command = [
+            *PYPI_ATTESTATIONS,
+            "verify",
+            "pypi",
+            "--repository",
+            REPOSITORY_URL,
+            f"pypi:{path.name}",
+        ]
+        eventually(lambda command=command: runner(command), f"PyPI provenance for {path.name}")
 
 
 def _remote_digest(reference: str) -> str | None:
@@ -394,6 +417,24 @@ def _github_release(release: Release, runner: Runner) -> dict[str, object] | Non
     return next((item for page in pages for item in page if item["tag_name"] == release.tag), None)
 
 
+def _visible_release(release: Release, runner: Runner) -> dict[str, object]:
+    current = _github_release(release, runner)
+    if current is None:
+        raise PublishError(f"created release {release.tag} is not visible")
+    return current
+
+
+def _release_with_assets(
+    release: Release, runner: Runner, assets: dict[str, tuple[Path, str]]
+) -> dict[str, object]:
+    current = _visible_release(release, runner)
+    uploaded = {asset["name"]: asset.get("digest") for asset in current.get("assets", [])}
+    for name, (_, digest) in assets.items():
+        if uploaded.get(name) != f"sha256:{digest}":
+            raise PublishError(f"release asset {name} is missing or has the wrong digest")
+    return current
+
+
 def publish_github_release(release: Release, runner: Runner, notes: Path) -> None:
     """Create the GitHub release with the BOM and distributions, then publish it."""
     assets = {release.bom_path.name: (release.bom_path, bom_module.file_sha256(release.bom_path))}
@@ -419,9 +460,7 @@ def publish_github_release(release: Release, runner: Runner, notes: Path) -> Non
         )
         if _dry(runner):
             return
-        current = _github_release(release, runner)
-        if current is None:
-            raise PublishError(f"created release {release.tag} is not visible")
+        current = eventually(lambda: _visible_release(release, runner), f"release {release.tag}")
     existing = {asset["name"]: asset.get("digest") for asset in current["assets"]}
     for name, (path, digest) in sorted(assets.items()):
         if name not in existing:
@@ -430,11 +469,9 @@ def publish_github_release(release: Release, runner: Runner, notes: Path) -> Non
             raise PublishError(f"release asset {name} differs from the tested bytes")
     if _dry(runner):
         return
-    current = _github_release(release, runner)
-    uploaded = {asset["name"]: asset.get("digest") for asset in (current or {}).get("assets", [])}
-    for name, (_, digest) in assets.items():
-        if uploaded.get(name) != f"sha256:{digest}":
-            raise PublishError(f"release asset {name} is missing or has the wrong digest")
+    current = eventually(
+        lambda: _release_with_assets(release, runner, assets), f"release {release.tag} assets"
+    )
     if current and current.get("draft"):
         runner(["gh", "release", "edit", release.tag, "--repo", github.REPOSITORY, "--draft=false"])
 
