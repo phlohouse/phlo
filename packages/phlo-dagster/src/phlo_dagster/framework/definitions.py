@@ -51,6 +51,7 @@ from phlo_dagster.framework.asset_check_inventory import add_asset_check_invento
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
 from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
 from phlo_dagster.run_end import noting_run_end
+from phlo_dagster.step_workers import step_worker_executor
 from phlo_dagster.settings import get_settings
 from phlo.logging import get_logger, setup_logging
 
@@ -165,9 +166,10 @@ def _default_executor() -> dg.ExecutorDefinition | None:
         logger.info("Using in-process executor (host platform: Darwin/macOS)")
         return noting_run_end(dg.in_process_executor)
 
-    # Default: multiprocess executor for Linux
+    # Default for Linux: worker processes forked from a warm server, and a
+    # one-step run in the run's own process (see phlo_dagster.step_workers).
     logger.info("using_multiprocess_executor", host_platform=host_platform)
-    return noting_run_end(dg.multiprocess_executor).configured({"max_concurrent": 4})
+    return noting_run_end(step_worker_executor).configured({"max_concurrent": 4})
 
 
 def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:
