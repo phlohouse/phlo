@@ -8,7 +8,8 @@ from types import SimpleNamespace
 
 import dagster as dg
 import pytest
-from dagster._core.definitions.reconstruct import ReconstructableJob
+from dagster._core.code_pointer import ModuleCodePointer
+from dagster._core.definitions.reconstruct import ReconstructableJob, ReconstructableRepository
 from dagster._core.events import DagsterEventType
 from dagster._core.execution.retries import RetryMode
 from dagster._core.executor.in_process import InProcessExecutor
@@ -147,6 +148,30 @@ def test_workers_for_phlos_definitions_start_with_collection_paused() -> None:
 )
 def test_only_phlos_definitions_resume_collection(job, expected) -> None:
     assert step_workers._loads_resuming_definitions(job) is expected
+
+
+def test_the_executor_sees_the_reconstructable_job_it_checks(monkeypatch) -> None:
+    seen = []
+    check = step_workers._loads_resuming_definitions
+
+    def spy(job):
+        seen.append(job)
+        return check(job)
+
+    monkeypatch.setattr(step_workers, "_loads_resuming_definitions", spy)
+    with dg.instance_for_test() as instance:
+        result = dg.execute_job(_reconstructable("_two_steps"), instance=instance)
+
+    assert result.success
+    assert seen and all(isinstance(job, ReconstructableJob) for job in seen)
+
+
+def test_phlos_definitions_loaded_by_module_resume_collection() -> None:
+    # How tagged_materialize points Dagster at phlo's definitions (-m ...).
+    pointer = ModuleCodePointer(step_workers.RESUMING_DEFINITIONS, "defs", working_directory=None)
+    job = ReconstructableJob(ReconstructableRepository(pointer), "__ASSET_JOB")
+
+    assert step_workers._loads_resuming_definitions(job) is True
 
 
 def test_a_worker_collects_again_once_phlos_definitions_resume(tmp_path: Path) -> None:
