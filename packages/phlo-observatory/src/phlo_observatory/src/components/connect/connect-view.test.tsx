@@ -95,6 +95,18 @@ describe('ConnectView', () => {
         },
       }),
     ).toEqual({ label: 'No sign-in · can change data', variant: 'warn' })
+    // A read-only catalogue needs no sign-in to be read-only.
+    expect(
+      accessBadge({
+        ...trino,
+        credential: {
+          sign_in: 'none',
+          access: 'read',
+          user: null,
+          secret: null,
+        },
+      }),
+    ).toEqual({ label: 'Read-only', variant: 'ok' })
   })
 
   it('shows values, steps and how to get the password', () => {

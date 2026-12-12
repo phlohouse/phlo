@@ -49,10 +49,9 @@ export function accessBadge(endpoint: ConnectEndpoint): {
 } {
   const { sign_in, access, user } = endpoint.credential
   const who = user ? ` as ${user}` : ''
-  if (access === 'read' && sign_in !== 'none' && sign_in !== 'file')
-    return { label: `Read-only${who}`, variant: 'ok' }
   if (sign_in === 'file')
     return { label: 'Reads the lake files', variant: 'neutral' }
+  if (access === 'read') return { label: `Read-only${who}`, variant: 'ok' }
   return {
     label: `${SIGN_IN[sign_in]}${who} · can change data`,
     variant: 'warn',
