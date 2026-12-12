@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from phlo.config.object_store import ObjectStoreAddressing
 from phlo.capabilities import ObjectStoreSpec, ResourceSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.config.secrets import require_secret
@@ -90,6 +91,18 @@ class RustfsObjectStoreProvider:
             "secret_access_key": require_secret(settings.rustfs_secret_key, "RUSTFS_SECRET_KEY"),
             "region": settings.s3_region,
         }
+
+    def addressing(self) -> ObjectStoreAddressing:
+        """Where RustFS keeps the lake: one path-style ``lake`` bucket."""
+        from phlo_rustfs.settings import get_settings
+
+        settings = get_settings()
+        return ObjectStoreAddressing(
+            root=f"s3://{LAKE_BUCKET}",
+            endpoint=f"http://{settings.rustfs_endpoint()}",
+            region=settings.s3_region,
+            path_style=True,
+        )
 
 
 class RustfsResourceProvider(ResourceProviderPlugin):

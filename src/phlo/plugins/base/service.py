@@ -67,6 +67,17 @@ class ServicePlugin(Plugin, ABC):
         """
         return {}
 
+    def generate_provides(
+        self, project_config: Mapping[str, Any]
+    ) -> Mapping[str, Mapping[str, str]]:
+        """Return role values computed from phlo.yaml, keyed by role.
+
+        They are merged over the manifest's ``provides``. Return an empty mapping
+        when the project does not use this provider; raise ValueError naming the
+        phlo.yaml key when it selected this provider with invalid settings.
+        """
+        return {}
+
     def get_dependencies(self) -> list[str]:
         """Return list of service names this depends on."""
         return self.service_definition.get("depends_on", [])
@@ -120,6 +131,8 @@ def service_plugin_class(
     service_definition_package: str | None = None,
     file_validator: Callable[[str, str], None] | None = None,
     file_generator: Callable[[Mapping[str, Any]], Mapping[str, str | None]] | None = None,
+    provides_generator: Callable[[Mapping[str, Any]], Mapping[str, Mapping[str, str]]]
+    | None = None,
 ) -> type[PackageYamlServicePlugin]:
     """Create a YAML-backed service plugin class from static metadata."""
     frame = inspect.currentframe()
@@ -155,6 +168,14 @@ def service_plugin_class(
             if file_generator is None:
                 return {}
             return file_generator(project_config)
+
+        def generate_provides(
+            self, project_config: Mapping[str, Any]
+        ) -> Mapping[str, Mapping[str, str]]:
+            """Compute role values from phlo.yaml when a generator is declared."""
+            if provides_generator is None:
+                return {}
+            return provides_generator(project_config)
 
     DeclarativeYamlServicePlugin.__name__ = class_name
     DeclarativeYamlServicePlugin.__qualname__ = class_name

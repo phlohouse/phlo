@@ -34,6 +34,11 @@ setting whose value reads one of its placeholders is dropped. Dagster uses an
 object store this way, so a stack whose tables live on local disk (DuckLake)
 runs without MinIO.
 
+A provider can run outside the stack (``external: true``), such as a cloud
+bucket: it renders no container and never joins a consumer's ``depends_on``.
+Its role values are usually project settings, so its plugin computes them from
+phlo.yaml (``provides_generator``) when the selection is expanded.
+
 Client settings are the many-provider counterpart: a service lists settings
 under ``client_settings.<kind>`` and every service with ``<kind>`` in
 ``client_of`` receives them from each enabled provider. The API is a
@@ -154,7 +159,13 @@ class RoleBinder:
             ) or self.provider(role, service.name)
             values[role] = provider.provides[role]
             providers[role] = provider.name
-            if provider.name != service.name and provider.name not in depends_on:
+            # An external provider (a cloud bucket) runs outside the stack:
+            # nothing in Compose can wait for it.
+            if (
+                provider.name != service.name
+                and not provider.external
+                and provider.name not in depends_on
+            ):
                 depends_on.append(provider.name)
         _reject_placeholders(service, set(values))
 

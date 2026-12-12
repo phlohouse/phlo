@@ -383,6 +383,21 @@ def _has_existing_content(project_dir: Path) -> bool:
         "run by the Phlo Transform engine)."
     ),
 )
+@click.option(
+    "--object-store",
+    "object_store",
+    metavar="URL",
+    default=None,
+    help=(
+        "Keep tables in your own bucket instead of the bundled MinIO, for example "
+        "s3://acme-lake/phlo. The bucket must exist."
+    ),
+)
+@click.option(
+    "--region",
+    default=None,
+    help="Region of the --object-store bucket (S3), for example eu-west-2.",
+)
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
 @click.option("--list-templates", is_flag=True, help="List available project templates and exit.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
@@ -392,6 +407,8 @@ def init(
     template: str,
     stack: str,
     transform: str,
+    object_store: str | None,
+    region: str | None,
     force: bool,
     list_templates: bool,
     output_json: bool,
@@ -408,6 +425,7 @@ def init(
         phlo init weather-pipeline --template csv-batch
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
         phlo init shop --transform phlo-transform  # SQL models without dbt
+        phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
     """
     if list_templates:
         items = [
@@ -446,6 +464,8 @@ def init(
         if not output_json:
             click.echo(f"Creating new project: {project_dir}")
 
+    _check_object_store_options(stack, object_store, region)
+
     # Check if directory exists and is not empty
     if project_dir.exists() and _has_existing_content(project_dir) and not force:
         raise user_error(
@@ -460,9 +480,9 @@ def init(
     # Create project structure
     try:
         selected_template = _create_project_structure(
-            project_dir, project_metadata_name, template, stack, transform
+            project_dir, project_metadata_name, template, stack, transform, object_store, region
         )
-        next_steps = _render_next_steps(selected_template)
+        next_steps = _with_object_store_steps(_render_next_steps(selected_template), object_store)
 
         if output_json:
             click.echo(
@@ -472,6 +492,7 @@ def init(
                         "project_name": project_metadata_name,
                         "template": selected_template.metadata.name,
                         "stack": stack,
+                        "object_store": object_store,
                         "transform": transform,
                         "generated_paths": list(selected_template.metadata.generated_paths),
                         "next_steps": (
@@ -537,15 +558,51 @@ def _rollback_failed_init(project_dir: Path, project_existed: bool, before: set[
         pass
 
 
+def _check_object_store_options(stack: str, object_store: str | None, region: str | None) -> None:
+    """Refuse ``--region`` alone, and ``--object-store`` on a stack without one."""
+    if region and not object_store:
+        raise click.UsageError("--region needs --object-store")
+    if object_store and stack != "lakehouse":
+        raise click.UsageError(
+            f"--object-store needs the lakehouse stack; the {stack} stack keeps tables on local disk"
+        )
+
+
+def _with_object_store_steps(next_steps: list[str], object_store: str | None) -> list[str]:
+    """Put the bucket's credentials in right after ``uv sync``, before anything talks to it."""
+    if not object_store:
+        return next_steps
+    from phlo.cli.templates.stacks import object_store_for
+
+    secret_steps = [
+        f"uv run phlo secrets set {name}" for name in object_store_for(object_store).secrets
+    ]
+    return [next_steps[0], *secret_steps, *next_steps[1:]]
+
+
 def _create_project_structure(
     project_dir: Path,
     project_name: str,
     template: str,
     stack: str = "lakehouse",
     transform: str = "dbt",
+    object_store: str | None = None,
+    region: str | None = None,
 ):
     """Resolve the named project template, validate its packages, apply stack and transform."""
-    from phlo.cli.templates.stacks import STACKS, apply_stack, apply_transform
+    from phlo.cli.templates.stacks import (
+        STACKS,
+        apply_object_store,
+        apply_stack,
+        apply_transform,
+        object_store_for,
+    )
+
+    if object_store:
+        try:
+            object_store_for(object_store)
+        except ValueError as exc:
+            raise click.BadParameter(str(exc), param_hint="--object-store") from exc
 
     try:
         selected_template = get_template(template)
@@ -576,6 +633,11 @@ def _create_project_structure(
         raise click.ClickException(
             f"Template '{template}' cannot use transform '{transform}': {exc}"
         ) from exc
+    if object_store:
+        try:
+            apply_object_store(project_dir, object_store, region)
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
     return selected_template
 
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, PrivateAttr
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
@@ -55,14 +55,17 @@ class DeltaSettings(BaseConfig):
     delta_s3_access_key: str = Field(
         default="minio",
         validation_alias=AliasChoices(
-            "DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"
+            "DELTA_S3_ACCESS_KEY", "S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"
         ),
         description="S3 access key for Delta I/O",
     )
     delta_s3_secret_key: str = Field(
         default="",
         validation_alias=AliasChoices(
-            "DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"
+            "DELTA_S3_SECRET_KEY",
+            "S3_SECRET_ACCESS_KEY",
+            "AWS_SECRET_ACCESS_KEY",
+            "MINIO_ROOT_PASSWORD",
         ),
         description="S3 secret key for Delta I/O",
     )
@@ -76,12 +79,37 @@ class DeltaSettings(BaseConfig):
         description="Allow unsafe rename for S3 (non-HDFS) backends",
     )
 
+    # Whether the object store takes path-style requests (MinIO) or virtual-hosted
+    # ones (AWS); follows the project's object store.
+    _path_style: bool = PrivateAttr(default=True)
+
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization hook to resolve S3 endpoint URL.
 
         Resolves delta_s3_endpoint with the network URL resolver, handling
         port environment variable substitution.
         """
+        unset = {
+            "delta_warehouse_path",
+            "delta_staging_path",
+            "delta_s3_endpoint",
+            "delta_s3_region",
+        } - self.model_fields_set
+        if unset:
+            # Whatever was not set follows the project's object store, so a
+            # project whose bucket lives elsewhere needs no Delta settings.
+            from phlo.plugins.object_store import object_store_addressing
+
+            store = object_store_addressing()
+            values = {
+                "delta_warehouse_path": store.location("warehouse", "delta"),
+                "delta_staging_path": store.stage,
+                "delta_s3_endpoint": store.endpoint,
+                "delta_s3_region": store.region,
+            }
+            for name in unset:
+                object.__setattr__(self, name, values[name])
+            self._path_style = store.path_style
         if self.delta_s3_endpoint:
             resolved = resolve_url(self.delta_s3_endpoint, port_env_var="MINIO_API_PORT")
             object.__setattr__(self, "delta_s3_endpoint", resolved)
@@ -107,6 +135,8 @@ class DeltaSettings(BaseConfig):
             "AWS_REGION": self.delta_s3_region,
             "AWS_ALLOW_HTTP": "true",
         }
+        if not self._path_style:
+            opts["AWS_VIRTUAL_HOSTED_STYLE_REQUEST"] = "true"
         if self.delta_s3_endpoint:
             opts["AWS_ENDPOINT_URL"] = self.delta_s3_endpoint
         if self.delta_s3_allow_unsafe_rename:

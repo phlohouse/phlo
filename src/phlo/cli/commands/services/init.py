@@ -11,8 +11,9 @@ production mode rejects default or reused passwords unless
 import json
 import os
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import click
 import yaml
@@ -209,6 +210,22 @@ def _production_env_overrides(
         # Recorded so the production readiness check honours the same choice.
         result["PHLO_ALLOW_DEFAULT_CREDENTIALS"] = "true"
     return result
+
+
+def _echo_rendered_services(
+    default_services: Iterable[Any], services_to_install: Sequence[Any]
+) -> None:
+    """List the default services the project runs, and any it uses outside the stack.
+
+    A provider phlo.yaml puts in place of a default one (``object_store``: an
+    outside bucket instead of MinIO) replaces it, so only rendered ones count.
+    """
+    rendered = {service.name for service in services_to_install}
+    default_names = sorted(s.name for s in default_services if s.name in rendered)
+    click.echo(f"Default services: {', '.join(default_names)}")
+    outside = sorted(service.name for service in services_to_install if service.external)
+    if outside:
+        click.echo(f"Outside the stack: {', '.join(outside)}")
 
 
 @click.command("init")
@@ -590,11 +607,10 @@ def init_cmd(
     click.echo("Phlo infrastructure initialized.")
     click.echo("")
 
-    default_services = discovery.get_default_services(
-        disabled_services=set(selection_plan.disabled_names)
+    _echo_rendered_services(
+        discovery.get_default_services(disabled_services=set(selection_plan.disabled_names)),
+        services_to_install,
     )
-    default_names = sorted([s.name for s in default_services])
-    click.echo(f"Default services: {', '.join(default_names)}")
 
     available_profiles = discovery.get_available_profiles()
     if available_profiles:

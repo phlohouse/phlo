@@ -32,7 +32,8 @@ from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
-_DEFAULT_WAREHOUSE = "s3://lake/warehouse"
+# The warehouse name Nessie is configured with; its location is the object store's.
+_DEFAULT_WAREHOUSE = "warehouse"
 
 
 def _get_json(url: str) -> dict[str, Any]:

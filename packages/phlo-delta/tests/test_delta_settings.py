@@ -8,10 +8,11 @@ from phlo_delta.settings import DeltaSettings
 
 
 def test_delta_settings_default_to_localhost_for_host_side_usage(tmp_path) -> None:
-    """Delta settings should default to a host-reachable MinIO endpoint."""
+    """Delta settings default to the object store's endpoint as the host reaches it."""
     settings = DeltaSettings(_project_root=tmp_path)
 
-    assert settings.delta_s3_endpoint == "http://localhost:9000"
+    # The bundled MinIO, at whichever API port the host publishes it on.
+    assert str(settings.delta_s3_endpoint).startswith("http://localhost:")
 
 
 def test_delta_settings_use_standard_aws_aliases(monkeypatch, tmp_path) -> None:

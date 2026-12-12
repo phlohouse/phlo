@@ -1,5 +1,5 @@
 {
-  "field_count": 387,
+  "field_count": 388,
   "model_count": 58,
   "models": [
     {
@@ -2920,12 +2920,13 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['DELTA_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
+          "alias": "AliasChoices(choices=['DELTA_S3_ACCESS_KEY', 'S3_ACCESS_KEY_ID', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
           "annotation": "<class 'str'>",
           "default": "minio",
           "description": "S3 access key for Delta I/O",
           "environment_names": [
             "DELTA_S3_ACCESS_KEY",
+            "S3_ACCESS_KEY_ID",
             "AWS_ACCESS_KEY_ID",
             "MINIO_ROOT_USER"
           ],
@@ -2968,12 +2969,13 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['DELTA_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
+          "alias": "AliasChoices(choices=['DELTA_S3_SECRET_KEY', 'S3_SECRET_ACCESS_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
           "annotation": "<class 'str'>",
           "default": "",
           "description": "S3 secret key for Delta I/O",
           "environment_names": [
             "DELTA_S3_SECRET_KEY",
+            "S3_SECRET_ACCESS_KEY",
             "AWS_SECRET_ACCESS_KEY",
             "MINIO_ROOT_PASSWORD"
           ],
@@ -3328,7 +3330,7 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['iceberg_s3_access_key', 'PHLO_ICEBERG_S3_ACCESS_KEY', 'ICEBERG_S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
+          "alias": "AliasChoices(choices=['iceberg_s3_access_key', 'PHLO_ICEBERG_S3_ACCESS_KEY', 'ICEBERG_S3_ACCESS_KEY', 'S3_ACCESS_KEY_ID', 'AWS_ACCESS_KEY_ID', 'MINIO_ROOT_USER'])",
           "annotation": "<class 'str'>",
           "default": "minio",
           "description": "S3 access key for Iceberg I/O",
@@ -3336,6 +3338,7 @@
             "ICEBERG_S3_ACCESS_KEY",
             "PHLO_ICEBERG_S3_ACCESS_KEY",
             "ICEBERG_S3_ACCESS_KEY",
+            "S3_ACCESS_KEY_ID",
             "AWS_ACCESS_KEY_ID",
             "MINIO_ROOT_USER"
           ],
@@ -3356,22 +3359,33 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['iceberg_s3_region', 'PHLO_ICEBERG_S3_REGION', 'ICEBERG_S3_REGION', 'AWS_REGION', 'AWS_DEFAULT_REGION'])",
+          "alias": "AliasChoices(choices=['iceberg_s3_path_style', 'PHLO_ICEBERG_S3_PATH_STYLE', 'S3_PATH_STYLE_ACCESS'])",
+          "annotation": "<class 'bool'>",
+          "default": true,
+          "description": "Address the object store with path-style requests (bucket in the path)",
+          "environment_names": [
+            "ICEBERG_S3_PATH_STYLE",
+            "PHLO_ICEBERG_S3_PATH_STYLE",
+            "S3_PATH_STYLE_ACCESS"
+          ],
+          "name": "iceberg_s3_path_style",
+          "required": false
+        },
+        {
+          "alias": "AliasChoices(choices=['iceberg_s3_region', 'PHLO_ICEBERG_S3_REGION', 'ICEBERG_S3_REGION'])",
           "annotation": "<class 'str'>",
           "default": "us-east-1",
-          "description": "S3 region for Iceberg I/O",
+          "description": "S3 region for Iceberg I/O (default: the object store's region)",
           "environment_names": [
             "ICEBERG_S3_REGION",
             "PHLO_ICEBERG_S3_REGION",
-            "ICEBERG_S3_REGION",
-            "AWS_REGION",
-            "AWS_DEFAULT_REGION"
+            "ICEBERG_S3_REGION"
           ],
           "name": "iceberg_s3_region",
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['iceberg_s3_secret_key', 'PHLO_ICEBERG_S3_SECRET_KEY', 'ICEBERG_S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
+          "alias": "AliasChoices(choices=['iceberg_s3_secret_key', 'PHLO_ICEBERG_S3_SECRET_KEY', 'ICEBERG_S3_SECRET_KEY', 'S3_SECRET_ACCESS_KEY', 'AWS_SECRET_ACCESS_KEY', 'MINIO_ROOT_PASSWORD'])",
           "annotation": "<class 'str'>",
           "default": "",
           "description": "S3 secret key for Iceberg I/O",
@@ -3379,6 +3393,7 @@
             "ICEBERG_S3_SECRET_KEY",
             "PHLO_ICEBERG_S3_SECRET_KEY",
             "ICEBERG_S3_SECRET_KEY",
+            "S3_SECRET_ACCESS_KEY",
             "AWS_SECRET_ACCESS_KEY",
             "MINIO_ROOT_PASSWORD"
           ],

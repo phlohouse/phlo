@@ -10,7 +10,7 @@ Imported by phlo.plugins.discovery.services and the phlo CLI services commands
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +21,7 @@ from phlo.plugins.discovery._service_definition import ServiceDefinition, servic
 from phlo.plugins.discovery._service_dependency_resolution import resolve_service_dependencies
 from phlo.plugins.discovery._service_loading import resolve_plugin_source_path
 from phlo.plugins.discovery.registry import get_global_registry
-from phlo.plugins.discovery.service_roles import RoleBinder
+from phlo.plugins.discovery.service_roles import RoleBinder, ServiceRoleError
 
 
 def _is_service_yaml(filename: str) -> bool:
@@ -125,6 +125,9 @@ class ServiceManifestResolver:
                 ) from exc
             definition.file_validator = plugin.validate_service_file
             definition.file_generator = plugin.generate_service_files
+            generate_provides = getattr(plugin, "generate_provides", None)
+            if callable(generate_provides):
+                definition.provides_generator = generate_provides
             if definition.name in names:
                 continue
             names.add(definition.name)
@@ -179,8 +182,15 @@ class ServiceManifestResolver:
         config).
         """
         service_by_name = {
-            service.name: service for service in [*(available_services or []), *services]
+            service.name: _with_generated_roles(service, project_config)
+            for service in [*(available_services or []), *services]
         }
+        services, excluded = _apply_configured_roles(
+            [service_by_name[service.name] for service in services],
+            service_by_name,
+            excluded,
+            project_config,
+        )
 
         selected: dict[str, ServiceDefinition] = {}
         roles = RoleBinder(
@@ -238,6 +248,72 @@ class ServiceManifestResolver:
                 selected[companion.name] = roles.bind(companion) if bind_roles else companion
 
         return resolve_service_dependencies(list(selected.values()))
+
+
+def _apply_configured_roles(
+    services: list[ServiceDefinition],
+    service_by_name: Mapping[str, ServiceDefinition],
+    excluded: Collection[str],
+    project_config: Mapping[str, Any] | None,
+) -> tuple[list[ServiceDefinition], Collection[str]]:
+    """Put the provider phlo.yaml picks for a role in place of every other one.
+
+    ``object_store: {provider: s3}`` swaps the bundled MinIO (and anything else
+    providing ``object_store``) for the s3 provider, without the project having
+    to switch services on and off.
+    """
+    from phlo.config.project import configured_role_providers
+
+    choices = configured_role_providers(project_config)
+    if not choices:
+        return services, excluded
+    dropped = set(excluded)
+    for role, name in choices.items():
+        chosen = service_by_name.get(name)
+        if chosen is None or role not in chosen.provides:
+            installed = sorted(
+                service.name for service in service_by_name.values() if role in service.provides
+            )
+            raise ServiceRoleError(
+                f"phlo.yaml {role}.provider is {name!r}, but no installed service provides "
+                f"{role!r} under that name (installed: {', '.join(installed) or 'none'}); "
+                f"install its package, for example `uv add phlo-{name}`."
+            )
+        dropped.update(
+            service.name
+            for service in service_by_name.values()
+            if role in service.provides and service.name != name
+        )
+        dropped.discard(name)
+        # Their setup companions go with them: a bucket-creating job for MinIO
+        # has nothing to do once the project's bucket lives elsewhere.
+        changed = True
+        while changed:
+            companions = {
+                service.name
+                for service in service_by_name.values()
+                if service.name not in dropped
+                and service.name != name
+                and {*service.depends_on, *service.companion_of} & dropped
+            }
+            changed = bool(companions)
+            dropped.update(companions)
+        if all(service.name != name for service in services):
+            services = [*services, chosen]
+    return [service for service in services if service.name not in dropped], frozenset(dropped)
+
+
+def _with_generated_roles(
+    service: ServiceDefinition, project_config: Mapping[str, Any] | None
+) -> ServiceDefinition:
+    """Return ``service`` with the role values its plugin computes from phlo.yaml."""
+    if service.provides_generator is None or project_config is None:
+        return service
+    generated = service.provides_generator(project_config)
+    provides = {role: dict(values) for role, values in service.provides.items()}
+    for role, values in generated.items():
+        provides[role] = {**provides.get(role, {}), **dict(values)}
+    return replace(service, provides=provides)
 
 
 def _enabled_names(project_config: Mapping[str, Any] | None) -> frozenset[str] | None:

@@ -1,0 +1,33 @@
+# Amazon S3, or any S3-compatible service, as the project's object store.
+#
+# It runs outside the stack: phlo renders no container for it and creates no
+# bucket. phlo.yaml selects it and says where the data goes:
+#
+#   object_store:
+#     provider: s3
+#     location: s3://acme-lake/phlo   # bucket, and optionally a prefix
+#     region: eu-west-2
+#     endpoint: https://...           # only for an S3-compatible service
+#
+# The rest of the object_store role (root, endpoint, region, path_style) is
+# computed from that block by phlo_s3.settings.
+name: s3
+description: Amazon S3 or an S3-compatible service, outside the stack
+category: core
+external: true
+
+provides:
+  object_store:
+    protocol: s3
+    access_key: ${S3_ACCESS_KEY_ID:?Set the bucket's access key with phlo secrets set S3_ACCESS_KEY_ID}
+    secret_key: ${S3_SECRET_ACCESS_KEY:?Set the bucket's secret key with phlo secrets set S3_SECRET_ACCESS_KEY}
+
+env_vars:
+  S3_ACCESS_KEY_ID:
+    description: Access key ID of the identity phlo reads and writes the bucket as
+    secret: true
+    generate: false
+  S3_SECRET_ACCESS_KEY:
+    description: Secret access key of that identity
+    secret: true
+    generate: false

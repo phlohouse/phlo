@@ -44,6 +44,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from phlo.config.object_store import ObjectStoreAddressing
 from phlo.capabilities import (
     BackendReadinessSpec,
     SecurityAdvisorSpec,
@@ -194,6 +195,18 @@ class MinioObjectStoreProvider:
         if ca_bundle := settings.minio_ca_bundle():
             config["ca_bundle"] = ca_bundle
         return config
+
+    def addressing(self) -> ObjectStoreAddressing:
+        """Where the bundled MinIO keeps the lake: one path-style ``lake`` bucket."""
+        from phlo_minio.settings import get_settings
+
+        settings = get_settings()
+        return ObjectStoreAddressing(
+            root=f"s3://{LAKE_BUCKET}",
+            endpoint=settings.minio_url(),
+            region=settings.s3_region,
+            path_style=True,
+        )
 
 
 class MinioResourceProvider(ResourceProviderPlugin):

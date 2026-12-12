@@ -128,3 +128,75 @@ def apply_transform(project_dir: Path, transform: str) -> None:
     models = project_dir / "transforms"
     models.mkdir(exist_ok=True)
     (models / ".gitkeep").write_text("", encoding="utf-8")
+
+
+# Object stores outside the stack a new project can start on, by URL scheme:
+# the provider phlo.yaml names, the phlo extra that installs it, and the project
+# secrets it reads its credentials from.
+@dataclass(frozen=True)
+class ProjectObjectStore:
+    """How ``phlo init --object-store <url>`` sets a project up for one kind of bucket."""
+
+    provider: str
+    extra: str
+    secrets: tuple[str, ...]
+    needs_region: bool = False
+
+
+OBJECT_STORES: dict[str, ProjectObjectStore] = {
+    "s3": ProjectObjectStore(
+        provider="s3",
+        extra="s3",
+        secrets=("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"),
+        needs_region=True,
+    ),
+}
+
+
+def object_store_for(location: str) -> ProjectObjectStore:
+    """Return the object store a bucket URL names; ValueError for an unknown scheme."""
+    from phlo.config.object_store import parse_location
+
+    parse_location(location)
+    scheme = location.split("://", 1)[0]
+    if scheme not in OBJECT_STORES:
+        known = ", ".join(f"{name}://" for name in OBJECT_STORES)
+        raise ValueError(f"--object-store takes a {known} URL, got {location!r}")
+    return OBJECT_STORES[scheme]
+
+
+def apply_object_store(project_dir: Path, location: str, region: str | None = None) -> None:
+    """Keep a freshly rendered project's data in the bucket at ``location``.
+
+    Adds the provider's extra to the project's phlo dependency and writes the
+    ``object_store`` block, which replaces the bundled MinIO everywhere.
+    """
+    store = object_store_for(location)
+    if region and not store.needs_region:
+        raise ValueError(f"--region does not apply to {location.split('://', 1)[0]}:// buckets")
+    if store.needs_region and not region:
+        raise ValueError(f"--region is required with {location}, for example --region eu-west-2")
+    pyproject = project_dir / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    match = re.search(r'"phlo\[([^\]]*)\]"', text)
+    if match is None:
+        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
+    extras = [*match.group(1).split(","), store.extra]
+    pyproject.write_text(
+        text.replace(match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]"', 1),
+        encoding="utf-8",
+    )
+    lines = [
+        "",
+        "# Tables and staged files live in this bucket, outside the stack, instead of",
+        "# the bundled MinIO. Its credentials are project secrets:",
+        *(f"#   phlo secrets set {name}" for name in store.secrets),
+        "object_store:",
+        f"  provider: {store.provider}",
+        f"  location: {location.strip()}",
+    ]
+    if region:
+        lines.append(f"  region: {region.strip()}")
+    config = project_dir / "phlo.yaml"
+    text = config.read_text(encoding="utf-8").rstrip("\n")
+    config.write_text(text + "\n" + "\n".join(lines) + "\n", encoding="utf-8")

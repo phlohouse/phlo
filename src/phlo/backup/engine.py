@@ -32,6 +32,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from phlo.backup import capabilities, pitr, postgres, project_files, volumes
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError
 
@@ -298,14 +300,37 @@ def create_backup(
             "running_services": running,
             "parts": parts,
         }
+        outside = _object_store_outside_stack(project_dir)
+        if outside:
+            # The catalogue in this backup refers to table files the backup
+            # does not hold; say where they are, so a restore can be checked.
+            manifest["object_store_outside_stack"] = outside
         _restrict(staging)
         manifest["files"] = _file_records(staging)
         manifest_path = staging / MANIFEST_NAME
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         manifest_path.chmod(0o600)
         staging.rename(set_dir)
+    if outside:
+        progress(
+            f"Table files in {outside} live outside the stack and are not in this backup; "
+            "keep them with the bucket's own versioning or replication. Restoring this "
+            "backup needs the bucket to still hold the files its catalogue refers to."
+        )
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest)
+
+
+def _object_store_outside_stack(project_dir: Path) -> str | None:
+    """The location of a project object store that runs outside the stack, if any."""
+    try:
+        loaded = yaml.safe_load((project_dir / "phlo.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    block = loaded.get("object_store") if isinstance(loaded, dict) else None
+    if isinstance(block, dict) and isinstance(block.get("location"), str):
+        return block["location"].strip() or None
+    return None
 
 
 def _volume_writers(stack: ComposeStack, key: str) -> set[str]:

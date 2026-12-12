@@ -63,7 +63,7 @@ def test_iceberg_settings_accept_short_s3_env_alias(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_S3_ENDPOINT", "http://localhost:10001")
     monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "local-key")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "local-secret")
-    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-2")
+    monkeypatch.setenv("ICEBERG_S3_REGION", "eu-west-2")
 
     settings = IcebergSettings()
 
