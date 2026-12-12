@@ -9,7 +9,7 @@ The public APIs below are defined in `phlo`, `phlo-dlt`, `phlo-sling`, and `phlo
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | `str` | required | Asset key and destination subdirectory. Must be a single non-empty path component. |
-| `destination` | `str \| Path` | required | Local parent directory, resolved at declaration time. Remote URLs are unsupported here; use `deliver_to` to send the set elsewhere. |
+| `destination` | `str \| Path` | required | Local parent directory, resolved at declaration time; a relative path is relative to the project folder (`PHLO_PROJECT_PATH`, else the working directory). Remote URLs are unsupported here; use `deliver_to` to send the set elsewhere. |
 | `outputs` | `Mapping[str, str]` | required | Artifact names mapped to distinct relative file paths. At least one output is required. Absolute paths, parent traversal, and the reserved `manifest.json` path are rejected. |
 | `depends_on` | `Sequence[str]` | `()` | Upstream asset keys registered as orchestration dependencies. |
 | `group` | `str` | `"exports"` | Orchestration asset group. |

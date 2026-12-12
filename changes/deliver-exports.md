@@ -4,3 +4,6 @@
 - phlo-core-plugins: `file://`, S3-compatible `s3://` and `sftp://` export destinations (host key checked, files renamed into place, manifest last)
 - phlo-postgres: `postgresql://` export destination that loads CSV and Parquet outputs into tables in one transaction
 - phlo-clickhouse: `clickhouse://` export destination that loads CSV and Parquet outputs and swaps tables atomically
+
+### Fixed
+- phlo: a relative `@phlo.export` destination is relative to the project folder, not to the process's working directory, so the orchestrator and the CLI find the same published sets

@@ -428,3 +428,20 @@ def test_references_resolve_from_the_projects_settings_and_secrets(project, monk
     install(("mem", RecordingDestination("mem")))
     (resolved,) = resolve_targets(["acme"])
     assert resolved.target.options == {"user": "lake", "key": "s3cr3t"}
+
+
+def test_a_relative_destination_is_relative_to_the_project(tmp_path, monkeypatch):
+    project_root, elsewhere = tmp_path / "project", tmp_path / "elsewhere"
+    project_root.mkdir()
+    elsewhere.mkdir()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(project_root))
+    monkeypatch.chdir(elsewhere)
+
+    @phlo.export(name="survey", destination=".phlo/exports", outputs={"a": "a.csv"})
+    def write(context: ExportContext) -> None:
+        (context.staging_dir / "a.csv").write_text("x\n")
+
+    spec = get_capability_registry().list("asset")[0]
+    assert spec.metadata["phlo/export_destination"] == str(
+        (project_root / ".phlo/exports/survey").resolve()
+    )

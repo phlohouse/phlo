@@ -50,8 +50,19 @@ def _export_root(destination: str | Path, name: str) -> Path:
     if not name or name in {".", ".."} or "/" in name or "\\" in name:
         raise ValueError("Export name must be a non-empty single path component")
     if "://" in str(destination):
-        raise ValueError("Exports support local filesystem destinations only")
-    return Path(destination).resolve() / name
+        raise ValueError(
+            "Exports publish to a local folder; deliver elsewhere with deliver_to "
+            "(exports.destinations in phlo.yaml)"
+        )
+    path = Path(destination).expanduser()
+    if not path.is_absolute():
+        # Relative to the project, not to whichever folder a process started
+        # in: the orchestrator's code server and `phlo exports deliver` run in
+        # different working directories but share the project root.
+        from phlo.config.project import _default_project_root
+
+        path = _default_project_root() / path
+    return path.resolve() / name
 
 
 def _read_manifest(path: Path) -> ArtifactManifest:
