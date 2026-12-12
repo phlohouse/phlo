@@ -1182,3 +1182,26 @@ def test_apply_declined_confirmation_does_not_mutate(monkeypatch):
     assert result.exit_code == 1
     assert "cancelled" in result.output
     assert not calls
+
+
+def test_native_schemas_are_discovered_once_per_refresh() -> None:
+    """Every table of one refresh reuses the first discovery; outside one, each call discovers."""
+    calls: list[int] = []
+
+    class Provider:
+        def discover_schemas(self) -> dict[str, object]:
+            calls.append(1)
+            return {"Orders": object}
+
+    provider = Provider()
+    token = schema_migrate_commands._REFRESH_SCHEMAS.set({})
+    try:
+        first = schema_migrate_commands._native_schemas(provider)
+        assert schema_migrate_commands._native_schemas(provider) is first
+    finally:
+        schema_migrate_commands._REFRESH_SCHEMAS.reset(token)
+    assert len(calls) == 1
+
+    schema_migrate_commands._native_schemas(provider)
+    schema_migrate_commands._native_schemas(provider)
+    assert len(calls) == 3

@@ -55,6 +55,24 @@ _CAPABILITIES_DISCOVERED: ContextVar[bool] = ContextVar(
 )
 
 
+# Set while one contract refresh runs: the native schemas found on its first
+# table, reused for the others. Discovery imports every schema module under the
+# project's workflows, which costs the same for each table.
+_REFRESH_SCHEMAS: ContextVar[dict[str, Any] | None] = ContextVar(
+    "schema_migrate_refresh_schemas", default=None
+)
+
+
+def _native_schemas(provider: Any) -> dict[str, Any]:
+    """The provider's native schemas, discovered once per contract refresh."""
+    cache = _REFRESH_SCHEMAS.get()
+    if cache is None:
+        return provider.discover_schemas()
+    if "schemas" not in cache:
+        cache["schemas"] = provider.discover_schemas()
+    return cache["schemas"]
+
+
 def _discover(discover: Callable[[], None]) -> None:
     """Discover capabilities unless the enclosing refresh already did."""
     if not _CAPABILITIES_DISCOVERED.get():
@@ -123,7 +141,7 @@ def _discover_schema_for_table(table_name: str) -> Any:
     provider = _resolve_extractor()
     if provider is None:
         return None
-    schemas = provider.discover_schemas()
+    schemas = _native_schemas(provider)
 
     short_name = table_name.split(".")[-1] if "." in table_name else table_name
 
@@ -366,9 +384,11 @@ def refresh_contracts_for_selection(
     """Refresh contracts for a materialization selection. Returns write count."""
     discover_capabilities()
     discovered = _CAPABILITIES_DISCOVERED.set(True)
+    schemas = _REFRESH_SCHEMAS.set({})
     try:
         return _refresh_contracts(selection=selection, force=force)
     finally:
+        _REFRESH_SCHEMAS.reset(schemas)
         _CAPABILITIES_DISCOVERED.reset(discovered)
 
 
@@ -831,7 +851,7 @@ def _find_native_schema(table_name: str, schema_class: str | None) -> Any:
     provider = _resolve_extractor()
     if provider is None:
         return None
-    candidates = provider.discover_schemas()
+    candidates = _native_schemas(provider)
     if schema_class:
         if schema_class in candidates:
             return candidates[schema_class]
