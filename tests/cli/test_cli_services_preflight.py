@@ -164,7 +164,33 @@ def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None
     (tmp_path / ".phlo" / "docker-compose.yml").write_text(
         "services:\n  observatory: {}\n  dagster: {}\n  dagster-daemon: {}\n  postgres: {}\n"
     )
-    assert preflight._onboarding_services() == ("observatory", "dagster", "dagster-daemon")
+    assert preflight._onboarding_services() == (
+        "observatory",
+        "dagster",
+        "dagster-daemon",
+        "postgres",
+    )
+
+
+def test_onboarding_starts_every_service_a_plain_start_would(tmp_path, monkeypatch) -> None:
+    """Onboarding targets start whatever their profile; so does every service without one.
+
+    A default service no onboarding target depends on still starts; other
+    profile services, and malformed entries, do not.
+    """
+    from phlo.cli.commands.services import preflight
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n"
+        "  observatory: {profiles: [api]}\n"
+        "  dagster: {}\n"
+        "  superset: {}\n"
+        "  grafana: {profiles: [observability]}\n"
+        "  broken: null\n"
+    )
+    assert preflight._onboarding_services() == ("observatory", "dagster", "superset")
 
 
 def test_onboarding_starts_the_projects_inline_services(tmp_path, monkeypatch) -> None:
