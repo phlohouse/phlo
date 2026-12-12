@@ -275,6 +275,8 @@ def render_services(
             "compose_service": (compose.get("services") or {}).get(service["name"]),
         }
         for service in services
+        # An external service runs outside the stack by design: it renders no container.
+        if not service.get("external")
     ]
     rendering = {"scope": "batch_service_add", "generated_files": files_changed(consumer, before)}
     return rendered, compose, rendering
@@ -511,7 +513,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         )
         rendered, compose, rendering = render_services(phlo, environment, consumer, services, env)
         container_env = prepare_container_wheelhouse(temporary / "wheelhouse", consumer)
-        expected_services = {entry["name"] for entry in services}
+        expected_services = {entry["name"] for entry in services if not entry.get("external")}
         rendered_services = {entry["service"] for entry in rendered}
         checks["missing_services"] = sorted(expected_services - rendered_services)
         checks["duplicate_services"] = sorted(

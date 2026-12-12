@@ -403,3 +403,19 @@ def test_adding_the_catalog_points_containers_at_it(
     for name in ("dagster", "dagster-daemon", "phlo-api"):
         environment = compose["services"][name]["environment"]
         assert environment["PHLO_CATALOG_URL"] == "http://catalog:8085", name
+
+
+def test_adding_an_external_service_says_how_phlo_yaml_selects_it(capsys) -> None:
+    """An outside-the-stack service renders nothing; the hint names its phlo.yaml block."""
+    from phlo.cli.commands.services.add import _explain_external_services
+    from phlo.plugins.discovery import ServiceDefinition
+
+    bucket = ServiceDefinition(
+        name="s3", description="bucket", external=True, provides={"object_store": {}}
+    )
+    container = ServiceDefinition(name="trino", description="engine", image="trino")
+    _explain_external_services(["s3", "trino"], {"s3": bucket, "trino": container})
+    out = capsys.readouterr().out
+    assert "s3 runs outside the stack" in out
+    assert "'object_store:' with 'provider: s3'" in out
+    assert "trino" not in out
