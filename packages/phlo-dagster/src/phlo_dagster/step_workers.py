@@ -58,6 +58,20 @@ PRELOADED_MODULES = (
 )
 
 
+#: Imported first by the forkserver: pauses garbage collection for the workers
+#: it forks until their definitions are loaded (see ``phlo_dagster.worker_gc``).
+WORKER_GC_MODULE = "phlo_dagster.worker_gc"
+#: The definitions module that resumes collection once it has loaded.
+RESUMING_DEFINITIONS = "phlo_dagster.framework.definitions"
+
+
+def _loads_resuming_definitions(job: Any) -> bool:
+    """Whether a worker for ``job`` loads the definitions that resume collection."""
+    # Only a reconstructable job knows its module; an in-memory one has no workers.
+    get_module = getattr(job, "get_module", None)
+    return get_module is not None and get_module() == RESUMING_DEFINITIONS
+
+
 def preloaded_modules() -> list[str]:
     """The preloadable libraries installed in this environment (a missing one is skipped)."""
     installed = []
@@ -92,16 +106,21 @@ class OneStepInProcessExecutor(Executor):
         yield from chosen.execute(plan_context, execution_plan)
 
 
-def _with_warm_workers(config: dict[str, Any]) -> dict[str, Any]:
+def _with_warm_workers(config: dict[str, Any], resumes_collection: bool = False) -> dict[str, Any]:
     """Default to forkserver workers that preload phlo's libraries.
 
+    With ``resumes_collection`` (the job's definitions resume garbage
+    collection once loaded) workers also start with collection paused.
     Platforms without ``forkserver`` (Windows) keep Dagster's own default.
     """
     if config.get("start_method"):
         return config
     if "forkserver" not in multiprocessing.get_all_start_methods():
         return config
-    return {**config, "start_method": {"forkserver": {"preload_modules": preloaded_modules()}}}
+    preload = preloaded_modules()
+    if resumes_collection:
+        preload = [WORKER_GC_MODULE, *preload]
+    return {**config, "start_method": {"forkserver": {"preload_modules": preload}}}
 
 
 @dg.executor(
@@ -112,7 +131,8 @@ def _with_warm_workers(config: dict[str, Any]) -> dict[str, Any]:
 def step_worker_executor(init_context: dg.InitExecutorContext) -> Executor:
     """The multiprocess executor with warm workers and in-process single steps."""
     config = dict(init_context.executor_config)
-    workers = _core_multiprocess_executor_creation(_with_warm_workers(config))
+    resumes = _loads_resuming_definitions(init_context.job)
+    workers = _core_multiprocess_executor_creation(_with_warm_workers(config, resumes))
     in_process = _core_in_process_executor_creation(
         {
             "retries": config["retries"],
