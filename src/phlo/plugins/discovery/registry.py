@@ -32,6 +32,7 @@ class PluginRegistry:
         self._lock = RLock()
         self._plugins: dict[str, dict[str, Plugin]] = {family: {} for family in PLUGIN_FAMILIES}
         self._all_plugins: dict[str, Plugin] = {}
+        self._version = 0
 
     def register(self, family: str, plugin: Plugin, replace: bool = False) -> None:
         """Publish an initialized plugin in a canonical family.
@@ -56,6 +57,7 @@ class PluginRegistry:
             # Both indexes move together under the registry's lifecycle lock.
             plugin_dict[name] = plugin
             self._all_plugins[f"{definition.key_prefix}:{name}"] = plugin
+            self._version += 1
             logger.debug("plugin_registered", plugin_type=family, plugin_name=name, replace=replace)
 
     def get(self, family: str, name: str) -> Plugin | None:
@@ -76,6 +78,7 @@ class PluginRegistry:
             definition = plugin_family(family)
             self._plugins[family].pop(name, None)
             self._all_plugins.pop(f"{definition.key_prefix}:{name}", None)
+            self._version += 1
 
     def list_all_plugins(self) -> dict[str, builtins.list[str]]:
         """List all registered plugins by canonical family."""
@@ -89,6 +92,7 @@ class PluginRegistry:
             for plugin_dict in self._plugins.values():
                 plugin_dict.clear()
             self._all_plugins.clear()
+            self._version += 1
             cleaned = 0
             cleanup_failures = 0
             cleaned_plugin_ids: set[int] = set()
@@ -109,6 +113,11 @@ class PluginRegistry:
                 cleaned_plugins=cleaned,
                 cleanup_failures=cleanup_failures,
             )
+
+    @property
+    def version(self) -> int:
+        """Return a counter that changes whenever a plugin is added, replaced or removed."""
+        return self._version
 
     def iter_plugins(self) -> builtins.list[Plugin]:
         """Return a snapshot of all registered plugin instances."""
