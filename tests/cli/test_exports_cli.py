@@ -120,3 +120,34 @@ def test_deliver_sends_the_current_set_again(project, monkeypatch) -> None:
     missing = CliRunner().invoke(exports_group, ["deliver", "nothing", "--local"])
     assert missing.exit_code == 1
     assert "no @phlo.export named 'nothing'" in missing.output
+
+
+def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch) -> None:
+    import subprocess
+
+    from phlo.cli.main import cli
+
+    child_result = '{"data": {"name": "acme"}, "errors": [], "warnings": [], "status": "success"}\n'
+    calls: list[list[str]] = []
+
+    def run(command, check, stdout, text):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, stdout=child_result)
+
+    monkeypatch.setattr("phlo.cli.commands.exports.subprocess.run", run)
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path("."))
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
+    )
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    result = CliRunner().invoke(cli, ["exports", "test", "acme", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"] == {"name": "acme"}
+    assert calls[0][-5:] == ["exports", "test", "acme", "--local", "--json"]

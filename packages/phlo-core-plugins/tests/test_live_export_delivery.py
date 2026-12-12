@@ -247,7 +247,7 @@ def delivered(project: LiveProject) -> LiveProject:
 
 def test_destinations_and_test_see_every_destination(project: LiveProject) -> None:
     listing = project.phlo_json("exports", "destinations")
-    kinds = {row["name"]: row["kind"] for row in listing["data"]["destinations"]}
+    kinds = {row["name"]: row["kind"] for row in listing["destinations"]}
     assert kinds == {
         "acme_bucket": "bucket",
         "acme_sftp": "sftp",
@@ -298,7 +298,7 @@ def test_clickhouse_tables_hold_the_rows(delivered: LiveProject) -> None:
 
 def test_deliver_again_sends_the_same_run(delivered: LiveProject) -> None:
     result = delivered.phlo_json("exports", "deliver", "monthly_sky_survey")
-    by_name = {row["destination"]: row for row in result["data"]["deliveries"]}
+    by_name = {row["destination"]: row for row in result["deliveries"]}
     assert by_name["acme_bucket"]["already_delivered"] is True
     assert by_name["acme_warehouse"]["already_delivered"] is True
     assert by_name["acme_clickhouse"]["already_delivered"] is True
