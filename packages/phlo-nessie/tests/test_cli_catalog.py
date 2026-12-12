@@ -55,6 +55,29 @@ def test_pyiceberg_catalog_config_uses_nessie_warehouse_identifier(monkeypatch) 
     assert config["warehouse"] == "warehouse"
 
 
+def test_pyiceberg_catalog_config_takes_a_non_s3_providers_properties(
+    tmp_path, monkeypatch
+) -> None:
+    from phlo.config.object_store import ObjectStoreAddressing
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ICEBERG_S3_SECRET_KEY", raising=False)
+    store = ObjectStoreAddressing(
+        root="gs://lake/phlo", endpoint="", region="", path_style=False, protocol="gs"
+    )
+    clients = SimpleNamespace(pyiceberg_properties=lambda: {"gcs.project-id": "p"})
+    monkeypatch.setattr(catalog_backend, "object_store_addressing", lambda: store)
+    monkeypatch.setattr(catalog_backend, "object_store_clients", lambda _store: clients)
+
+    config = catalog_backend._pyiceberg_catalog_config("dev")
+
+    # No S3 credential is needed or asked for.
+    assert config["uri"].endswith("/dev")
+    assert config["warehouse"] == "warehouse"
+    assert config["gcs.project-id"] == "p"
+    assert not any(key.startswith("s3.") for key in config)
+
+
 def test_get_iceberg_catalog_loads_catalog_backend(monkeypatch) -> None:
     mock_catalog = MagicMock()
     mock_loader = MagicMock(return_value=mock_catalog)

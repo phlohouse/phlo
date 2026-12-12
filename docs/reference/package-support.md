@@ -10,7 +10,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 33 |
+| [Supported](#supported) | 36 |
 | [Preview](#preview) | 10 |
 | [Development only](#development-only) | 3 |
 
@@ -37,18 +37,21 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-pandera` | Quality checks and schema utilities for Phlo | yes | core | 0.18.0 |
 | `phlo-postgres` | Postgres service plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.19.0 |
+| `phlo-azure` | Azure Storage as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | optional | 0.19.0 |
 | `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.2.0 |
 | `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.2.0 |
 | `phlo-files` | Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change | no | optional | 0.2.0 |
+| `phlo-gcs` | Google Cloud Storage as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.18.0 |
 | `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.17.0 |
 | `phlo-mcp` | MCP server for Phlo observability and lakehouse operations | no | optional | 0.18.0 |
 | `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.17.0 |
 | `phlo-postgrest` | postgrest service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-rustfs` | RustFS service plugin for Phlo | no | optional | 0.17.0 |
+| `phlo-s3` | Amazon S3 (or an S3-compatible service) as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.17.0 |
 | `phlo-superset` | superset service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.17.0 |

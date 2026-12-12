@@ -19,6 +19,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import AlertDestination, AlertSource
+from phlo.capabilities.export_destinations import ExportDestination
 from phlo.capabilities.interfaces import (
     AlertSink,
     ApiBackend,
@@ -94,6 +95,31 @@ class SemanticSinkSpec:
     """A BI tool that takes the project's semantic models as its own datasets.
 
     The provider implements ``phlo.semantic.sinks.SemanticSink``.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectEndpointSpec:
+    """A way into the stack for tools outside it (``phlo connect``).
+
+    The provider implements ``phlo.connect.ConnectEndpointProvider``.
+    """
+
+    name: str
+    provider: object
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectClientSpec:
+    """A tool ``phlo connect`` can explain how to connect.
+
+    The provider is a ``phlo.connect.ConnectClient``; one named like a built-in
+    recipe replaces it.
     """
 
     name: str
@@ -475,6 +501,16 @@ class AlertSinkSpec:
 
     name: str
     provider: AlertSink
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ExportDestinationSpec:
+    """Export destination capability: delivers export sets to the URLs it recognises."""
+
+    name: str
+    provider: ExportDestination
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

@@ -27,6 +27,7 @@ Capability Types:
     - ``observability``: Metrics and monitoring backends
     - ``alert_sink``: Alert notification destinations
     - ``alert_destination`` / ``alert_source``: Where opt-in alerts go and what raises them
+    - ``export_destination``: Where ``@phlo.export`` sets are delivered (buckets, SFTP, tables)
     - ``quality_backend``: Data quality validation
     - ``schema_migrator``: Schema evolution management
     - ``maintenance_read_model``: Maintenance status tracking
@@ -105,6 +106,7 @@ from phlo.capabilities.interfaces import (
     DecisionContext,
     EngineAttachableTableStore,
     EngineAttachment,
+    EngineFilesystem,
     EngineSecret,
     EngineSession,
     ExecutableQualityCheck,
@@ -220,12 +222,15 @@ from phlo.capabilities.specs import (
     CatalogSpec,
     CheckResult,
     CheckSeverity,
+    ConnectClientSpec,
+    ConnectEndpointSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
     DatasetStateStoreSpec,
     EventSourceSpec,
     EvidenceProfileContributionSpec,
+    ExportDestinationSpec,
     FieldSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
@@ -320,6 +325,7 @@ def __getattr__(name: str) -> Any:
 __all__ = [
     "AlertSink",
     "AlertDestinationSpec",
+    "ExportDestinationSpec",
     "AlertSinkSpec",
     "AlertSourceSpec",
     "ApiBackendSpec",
@@ -332,6 +338,8 @@ __all__ = [
     "AuthenticationProviderSpec",
     "BackendReadinessSpec",
     "SecurityAdvisorSpec",
+    "ConnectClientSpec",
+    "ConnectEndpointSpec",
     "SemanticSinkSpec",
     "AccessPolicyEnforcerSpec",
     "EvidenceProfileContributionSpec",
@@ -487,6 +495,7 @@ __all__ = [
     "TableTransferStore",
     "EngineAttachment",
     "EngineSession",
+    "EngineFilesystem",
     "EngineSecret",
     "TableStateObserver",
     "coerce_capability_support",

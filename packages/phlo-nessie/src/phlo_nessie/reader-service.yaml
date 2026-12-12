@@ -1,0 +1,125 @@
+# Read-only Iceberg REST catalogue for tools outside the stack (Spark,
+# Databricks, PyIceberg, DuckDB). Opt-in: phlo adds it beside nessie only when
+# phlo.yaml sets connect.catalog (`phlo connect --catalog on`).
+#
+# It is a second Nessie server on the same version store, so it holds no state
+# of its own. Two things differ from the main catalogue:
+# - Iceberg clients take the object store address from the catalogue's table
+#   config, and the main catalogue gives the stack's internal one (minio:9000),
+#   which no machine outside the stack can reach. This one advertises the
+#   address the object store publishes on the host.
+# - Authorization rules allow only reads, so outside tools cannot create,
+#   change or drop tables through it, with or without sign-in.
+name: nessie-reader
+description: Read-only Iceberg REST catalogue for tools outside the stack
+category: core
+default: false
+companion_of:
+  - nessie
+enabled_by: connect.catalog
+
+image: ghcr.io/projectnessie/nessie:0.108.3@sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a
+
+requires:
+  - object_store
+
+depends_on:
+  - nessie
+
+compose:
+  mem_limit: 1g
+  restart: unless-stopped
+  environment:
+    NESSIE_VERSION_STORE_TYPE: JDBC
+    QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=${NESSIE_JDBC_SCHEMA:-public}
+    QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:-phlo}
+    nessie.catalog.default-warehouse: warehouse
+    nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
+    nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
+    nessie.catalog.service.s3.default-options.external-endpoint: ${NESSIE_READER_S3_ENDPOINT:-{{object_store.host_endpoint}}/}
+    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style?}}"
+    nessie.catalog.service.s3.default-options.region: "{{object_store.region?}}"
+    nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
+    nessie.catalog.secrets.access-key.name: "{{object_store.access_key?}}"
+    # A Google Cloud Storage bucket, as the main catalogue reaches it. Outside
+    # tools reach the same endpoint, so the catalogue's table config needs no
+    # separate address.
+    nessie.catalog.service.gcs.default-options.host: "{{object_store.gcs_endpoint?}}"
+    nessie.catalog.service.gcs.default-options.project-id: "{{object_store.gcs_project_id?}}"
+    nessie.catalog.service.gcs.default-options.auth-type: "{{object_store.gcs_auth_type?}}"
+    GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
+    # An Azure storage account, signed with its shared key. Nessie needs the
+    # account's blob endpoint; the key reaches it through secret_env below.
+    nessie.catalog.service.adls.default-options.endpoint: "{{object_store.azure_blob_endpoint?}}"
+    nessie.catalog.service.adls.default-options.auth-type: "{{object_store.azure_auth_type?}}"
+    nessie.catalog.service.adls.default-options.account: urn:nessie-secret:quarkus:nessie.catalog.secrets.azure-key
+    nessie.catalog.secrets.azure-key.name: "{{object_store.azure_account?}}"
+    # The same sign-in as the main catalogue: when it is on, tools need a token here too.
+    QUARKUS_OIDC_ENABLED: ${NESSIE_OIDC_ENABLED:-false}
+    QUARKUS_OIDC_AUTH_SERVER_URL: ${NESSIE_OIDC_SERVER_URL:-}
+    QUARKUS_OIDC_CLIENT_ID: ${NESSIE_OIDC_CLIENT_ID:-}
+    QUARKUS_OIDC_TOKEN_ISSUER: ${NESSIE_OIDC_ISSUER:-}
+    # Always on: the only rule allows reading references, keys, tables and history.
+    NESSIE_SERVER_AUTHORIZATION_ENABLED: "true"
+    nessie.server.authorization.rules.phlo_read_only: >-
+      op in ['VIEW_REFERENCE', 'READ_ENTRIES', 'READ_CONTENT_KEY', 'READ_ENTITY_VALUE',
+      'LIST_COMMIT_LOG', 'READ_REPOSITORY_CONFIG']
+  configs:
+    - source: nessie-reader-gcs-key
+      target: "{{object_store.gcs_key_file?}}"
+      # Nessie's own user reads it.
+      uid: "10000"
+      gid: "10001"
+      mode: 0400
+  # The image's own command, explicit so the secret_env wrapper can run it.
+  entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
+  ports:
+    - "${NESSIE_READER_PORT:-10013}:19120"
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:19120/api/v1/config"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 120s
+
+secret_env:
+  user: "10000:10001"
+  variables:
+    QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key?}}"
+    nessie.catalog.secrets.azure-key.secret: "{{object_store.azure_key?}}"
+    QUARKUS_OIDC_CREDENTIALS_SECRET: ${NESSIE_OIDC_CLIENT_SECRET:-}
+
+configs:
+  nessie-reader-gcs-key:
+    content: "{{object_store.gcs_key?}}"
+
+env_vars:
+  NESSIE_READER_PORT:
+    default: 10013
+    description: Read-only Iceberg REST catalogue host port (phlo connect --catalog on)
+  NESSIE_READER_S3_ENDPOINT:
+    default: "{{object_store.host_endpoint}}/"
+    description: >-
+      Object store address the read-only catalogue gives outside tools; set it to the
+      address they reach when connect.host is not this machine
+
+tls:
+  certificate: true
+  owner: "10000:10001"
+  compose:
+    environment:
+      QUARKUS_HTTP_PORT: "8080"
+      QUARKUS_HTTP_SSL_PORT: "19120"
+      QUARKUS_HTTP_INSECURE_REQUESTS: disabled
+      QUARKUS_HTTP_SSL_CERTIFICATE_FILES: /etc/phlo/tls/server.crt
+      QUARKUS_HTTP_SSL_CERTIFICATE_KEY_FILES: /etc/phlo/tls/server.key
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=${NESSIE_JDBC_SCHEMA:-public}&sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca.crt
+      nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.tls_endpoint}}/}
+      nessie.catalog.service.s3.default-options.external-endpoint: ${NESSIE_READER_S3_ENDPOINT:-{{object_store.tls_host_endpoint}}/}
+      JAVA_OPTS_APPEND: -Djavax.net.ssl.trustStore=/etc/phlo/tls/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit
+    healthcheck:
+      test: ["CMD", "curl", "-f", "--cacert", "/etc/phlo/tls/ca.crt", "https://localhost:19120/api/v1/config"]
+  env_vars:
+    NESSIE_READER_S3_ENDPOINT:
+      default: "{{object_store.tls_host_endpoint}}/"

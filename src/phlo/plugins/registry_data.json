@@ -115,6 +115,36 @@
       "verified": true,
       "core": true
     },
+    "gcs": {
+      "type": "service",
+      "package": "phlo-gcs",
+      "description": "Google Cloud Storage as the project's object store, outside the stack",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-gcs",
+      "tags": ["storage", "gcs", "cloud"],
+      "verified": true,
+      "core": false
+    },
+    "azure": {
+      "type": "service",
+      "package": "phlo-azure",
+      "description": "Azure Storage (Data Lake or Blob) as the project's object store, outside the stack",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-azure",
+      "tags": ["storage", "azure", "cloud"],
+      "verified": true,
+      "core": false
+    },
+    "s3": {
+      "type": "service",
+      "package": "phlo-s3",
+      "description": "Amazon S3 or an S3-compatible service as the project's object store, outside the stack",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-s3",
+      "tags": ["storage", "s3", "cloud"],
+      "verified": true,
+      "core": false
+    },
     "nessie": {
       "type": "service",
       "package": "phlo-nessie",

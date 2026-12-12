@@ -6,7 +6,12 @@ from typing import Any
 
 import pytest
 
-from phlo.capabilities.interfaces import EngineAttachment, EngineSecret, SessionQueryEngine
+from phlo.capabilities.interfaces import (
+    EngineAttachment,
+    EngineFilesystem,
+    EngineSecret,
+    SessionQueryEngine,
+)
 from phlo.exceptions import PhloConfigError
 from phlo_duckdb import engine
 from phlo_duckdb.engine import DuckDBEngine, attach_sql, setup_statements
@@ -188,3 +193,76 @@ def test_connection_registers_secrets_before_attaching(tmp_path: Any) -> None:
         assert conn.execute("SELECT current_database()").fetchall() == [("store",)]
     finally:
         conn.close()
+
+
+def test_files_outside_s3_are_read_through_a_registered_filesystem(tmp_path: Any) -> None:
+    """A store reached over another protocol is read with its provider's fsspec filesystem."""
+    import duckdb
+    import fsspec
+
+    memory = fsspec.filesystem("memory")
+    with memory.open("/lake/events.csv", "w") as handle:
+        handle.write("id\n1\n2\n")
+    path = tmp_path / "store.duckdb"
+    duckdb.connect(str(path)).close()
+    attachment = EngineAttachment(
+        alias="store",
+        path=str(path),
+        filesystems=(EngineFilesystem(protocol="memory", options={}),),
+    )
+    conn = engine.open_connection(attachment, extension_directory=str(tmp_path / "ext"))
+    try:
+        assert conn.execute("SELECT count(*) FROM 'memory://lake/events.csv'").fetchall() == [(2,)]
+    finally:
+        conn.close()
+        memory.rm("/lake", recursive=True)
+
+
+def test_a_python_filesystem_cannot_be_handed_to_another_process() -> None:
+    attachment = EngineAttachment(
+        alias="iceberg",
+        path="warehouse",
+        filesystems=(EngineFilesystem(protocol="gcs", options={"token": "anon"}),),
+    )
+    with pytest.raises(PhloConfigError, match=r"Python filesystem \(gcs\)"):
+        setup_statements(attachment, extension_directory="/ext")
+
+
+def test_dbt_profile_lists_the_filesystems(
+    attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_filesystem = EngineAttachment(
+        alias=attachment.alias,
+        path=attachment.path,
+        filesystems=(EngineFilesystem(protocol="gcs", options={"token": "anon"}),),
+    )
+    monkeypatch.setattr(engine, "table_store_attachment", lambda **_: with_filesystem)
+    output = DuckDBEngine().dbt_profile_output(schema="analytics")
+    assert output["filesystems"] == [{"fs": "gcs", "token": "anon"}]
+
+
+def test_with_tls_duckdb_trusts_the_stacks_ca_bundle(tmp_path, monkeypatch) -> None:
+    ca = tmp_path / "ca.crt"
+    ca.write_text("ca")
+    (tmp_path / "ca-bundle.crt").write_text("ca and public roots")
+    monkeypatch.setattr("phlo.config.tls.ca_file", lambda: str(ca))
+    statements = setup_statements(
+        EngineAttachment(alias="lake", path="warehouse", extensions=("iceberg",)),
+        extension_directory="/ext",
+    )
+    assert statements[3:6] == (
+        'INSTALL "httpfs"',
+        'LOAD "httpfs"',
+        f"SET ca_cert_file = '{tmp_path / 'ca-bundle.crt'}'",
+    )
+    # Before the catalogue is attached over HTTPS.
+    assert statements.index(statements[5]) < statements.index("ATTACH 'warehouse' AS \"lake\"")
+
+
+def test_without_tls_duckdb_keeps_its_own_ca_list(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.config.tls.ca_file", lambda: None)
+    statements = setup_statements(
+        EngineAttachment(alias="lake", path="warehouse", extensions=("iceberg",)),
+        extension_directory="/ext",
+    )
+    assert not any("ca_cert_file" in statement for statement in statements)

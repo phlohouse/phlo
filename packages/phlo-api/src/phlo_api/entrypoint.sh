@@ -43,7 +43,7 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
     api_extras=""
     for extra in $(printf '%s' "${PHLO_API_EXTRAS:-}" | tr ',' ' '); do
         case "$extra" in
-            clickhouse|dagster|dlt|duckdb|ducklake|files|fivetran|grafana|iceberg|lineage|loki|nessie|prometheus|sling|transform|trino) packages="$packages phlo-$extra" ;;
+            azure|clickhouse|dagster|dlt|duckdb|ducklake|files|fivetran|gcs|grafana|iceberg|lineage|loki|minio|nessie|prometheus|rustfs|s3|sling|transform|trino) packages="$packages phlo-$extra" ;;
             # ClickStack's provider depends on the exporter package, which must
             # come from the workspace too, so it is installed first.
             clickstack) packages="$packages phlo-otel phlo-clickstack" ;;

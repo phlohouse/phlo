@@ -194,9 +194,14 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
             }
             for dependency in (
                 "phlo-nessie",
+                "phlo-minio",
+                "phlo-rustfs",
                 "phlo-dlt",
                 "phlo-files",
                 "phlo-fivetran",
+                "phlo-gcs",
+                "phlo-azure",
+                "phlo-s3",
                 "phlo-sling",
                 "phlo-duckdb",
                 "phlo-ducklake",

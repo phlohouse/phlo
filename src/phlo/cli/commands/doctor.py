@@ -480,7 +480,54 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
     backup = _backup_schedule_diagnostic(Path.cwd())
     if backup is not None:
         results.append(backup)
+    store = _object_store_diagnostic(verbose)
+    if store is not None:
+        results.append(store)
     return results
+
+
+def _object_store_diagnostic(verbose: bool) -> DiagnosticResult | None:
+    """Check a bucket phlo.yaml selects is there and usable, when its provider can.
+
+    phlo never creates a bucket outside the stack, so a missing bucket or
+    refused credentials would otherwise surface as the first failed write.
+    """
+    from phlo.config.object_store import CheckableObjectStore, ObjectStoreUnreachable
+    from phlo.exceptions import PhloConfigError
+    from phlo.plugins.object_store import selected_object_store
+
+    try:
+        provider = selected_object_store()
+    except PhloConfigError as exc:
+        return DiagnosticResult(
+            "project.object_store",
+            "Project",
+            DiagnosticStatus.FAIL,
+            str(exc).splitlines()[0].split("): ", 1)[-1],
+            "Install the package that provides the selected object store.",
+        )
+    if not isinstance(provider, CheckableObjectStore):
+        return None
+    try:
+        summary = provider.check_access()
+    except ObjectStoreUnreachable as exc:
+        return DiagnosticResult(
+            "project.object_store",
+            "Project",
+            DiagnosticStatus.FAIL if exc.local else DiagnosticStatus.WARN,
+            str(exc),
+            exc.fix,
+        )
+    except Exception as exc:  # a provider bug must not hide the other checks
+        return DiagnosticResult(
+            "project.object_store",
+            "Project",
+            DiagnosticStatus.FAIL,
+            f"Object store check failed: {type(exc).__name__}",
+            "Rerun with --verbose for the error.",
+            {"error": str(exc)} if verbose else {},
+        )
+    return DiagnosticResult("project.object_store", "Project", DiagnosticStatus.OK, summary)
 
 
 def _backup_schedule_diagnostic(project_dir: Path) -> DiagnosticResult | None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -120,6 +121,29 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
     return attachment
 
 
+def tls_ca_statements() -> tuple[str, ...]:
+    """Make DuckDB's HTTPS client trust the stack's CA when the project runs with TLS.
+
+    DuckDB verifies HTTPS against its own CA list, not ``SSL_CERT_FILE``, so
+    without this it cannot reach Nessie's Iceberg catalogue (or MinIO) over
+    TLS. The bundle holds the stack's CA and the public roots, so stores
+    outside the stack stay reachable.
+    """
+    from phlo.config import tls
+
+    ca = tls.ca_file()
+    if ca is None:
+        return ()
+    bundle = Path(ca).with_name(tls.CA_BUNDLE_FILE)
+    if bundle.is_file():
+        ca = str(bundle)
+    return (
+        f"INSTALL {quote_identifier('httpfs')}",
+        f"LOAD {quote_identifier('httpfs')}",
+        f"SET ca_cert_file = {quote_literal(ca)}",
+    )
+
+
 def setup_statements(attachment: EngineAttachment, *, extension_directory: str) -> tuple[str, ...]:
     """Return the SQL that gives a fresh DuckDB session the project's tables.
 
@@ -127,9 +151,20 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
     process can run: extensions, secrets, ``ATTACH`` and ``USE``. Secret
     statements carry credentials.
     """
+    if attachment.filesystems:
+        # A filesystem registered from Python cannot be handed over as SQL.
+        raise PhloConfigError(
+            message=(
+                "The table store's files are read through a Python filesystem "
+                f"({', '.join(fs.protocol for fs in attachment.filesystems)}), which a "
+                "separate DuckDB process cannot use"
+            ),
+            suggestions=["Run this DuckDB work in-process, or keep the tables in an S3 bucket"],
+        )
     statements = [f"SET extension_directory = {quote_literal(extension_directory)}"]
     for name in attachment.extensions:
         statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
+    statements.extend(tls_ca_statements())
     statements.extend(
         secret_sql(f"phlo_{attachment.alias}_{index}", secret)
         for index, secret in enumerate(attachment.secrets)
@@ -140,6 +175,16 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
         target = f"{target}.{quote_identifier(attachment.schema)}"
     statements.append(f"USE {target}")
     return tuple(statements)
+
+
+def register_filesystems(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    """Register the fsspec filesystems the attachment's files are read through."""
+    if not attachment.filesystems:
+        return
+    import fsspec
+
+    for filesystem in attachment.filesystems:
+        conn.register_filesystem(fsspec.filesystem(filesystem.protocol, **dict(filesystem.options)))
 
 
 def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> None:
@@ -194,6 +239,11 @@ def open_connection(
     conn = duckdb.connect(config=config)
     try:
         load_extensions(conn, attachment.extensions)
+        ca_statements = tls_ca_statements()
+        if ca_statements:
+            load_extensions(conn, ("httpfs",))
+            conn.execute(ca_statements[-1])
+        register_filesystems(conn, attachment)
         for index, secret in enumerate(attachment.secrets):
             conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
         conn.execute(attach_sql(attachment))
@@ -332,6 +382,16 @@ class DuckDBEngine:
                     ]
                 }
                 if attachment.secrets
+                else {}
+            ),
+            **(
+                {
+                    "filesystems": [
+                        {"fs": filesystem.protocol, **dict(filesystem.options)}
+                        for filesystem in attachment.filesystems
+                    ]
+                }
+                if attachment.filesystems
                 else {}
             ),
             "settings": {

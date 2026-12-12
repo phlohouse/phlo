@@ -1,5 +1,5 @@
 {
-  "package_count": 46,
+  "package_count": 49,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -173,6 +173,15 @@
       "version": "0.17.0"
     },
     {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Azure Storage as a Phlo project's object store",
+      "name": "phlo-azure",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
+    },
+    {
       "current_maturity": "preview",
       "default_install": false,
       "description": "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo",
@@ -243,6 +252,15 @@
       "scope": "outside_v1",
       "status": "preview",
       "version": "0.2.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Google Cloud Storage as a Phlo project's object store",
+      "name": "phlo-gcs",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "preview",
@@ -369,6 +387,15 @@
       "scope": "optional",
       "status": "supported",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Amazon S3 (or an S3-compatible service) as a Phlo project's object store",
+      "name": "phlo-s3",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",

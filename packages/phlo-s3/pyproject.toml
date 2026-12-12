@@ -1,0 +1,46 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = ["phlo>=0.20.0,<0.21", "s3fs>=2026.6.0"]
+description = "Amazon S3 (or an S3-compatible service) as a Phlo project's object store"
+name = "phlo-s3"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.resources"]
+s3 = "phlo_s3.plugin:S3ResourceProvider"
+
+[project.entry-points."phlo.plugins.services"]
+s3 = "phlo_s3.plugin:S3ServicePlugin"
+
+[project.license]
+text = "MIT"
+
+[project.readme]
+content-type = "text/plain"
+text = "Keep a Phlo project's tables and staged files in an Amazon S3 bucket, or in any S3-compatible service, instead of the bundled MinIO."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_s3 = ["service.yaml"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

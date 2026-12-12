@@ -33,6 +33,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `minio-setup` | [phlo-minio](../../packages/phlo-minio/src/phlo_minio/minio-setup.yaml) | `minio` | none | none | none | none | true |
 | `minio-volume-setup` | [phlo-minio](../../packages/phlo-minio/src/phlo_minio/minio-volume-setup.yaml) | none | none | none | none | none | false |
 | `nessie` | [phlo-nessie](../../packages/phlo-nessie/src/phlo_nessie/service.yaml) | `postgres` | `object_store` | none | 10003 → 19120/tcp (NESSIE_PORT) | none | true |
+| `nessie-reader` | [phlo-nessie](../../packages/phlo-nessie/src/phlo_nessie/reader-service.yaml) | `nessie` | `object_store` | none | 10013 → 19120/tcp (NESSIE_READER_PORT) | none | false |
 | `oauth2-proxy` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/service.yaml) | none | none | none | none | none | false |
 | `observatory` | [phlo-observatory](../../packages/phlo-observatory/src/phlo_observatory/service.yaml) | `phlo-api` | none | none | 3001 → 3000/tcp (OBSERVATORY_PORT) | api | false |
 | `openmetadata` | [phlo-openmetadata](../../packages/phlo-openmetadata/src/phlo_openmetadata/service.yaml) | `openmetadata-elasticsearch`, `openmetadata-mysql`, `openmetadata-setup` | none | none | 8585 → 8585/tcp (OPENMETADATA_PORT) | openmetadata | false |

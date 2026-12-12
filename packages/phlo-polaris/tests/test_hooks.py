@@ -23,7 +23,7 @@ class FakeClient:
     def get_catalog(self, name: str):
         return next((c for c in self.catalogs if c.get("name") == name), None)
 
-    def create_catalog(self, *, name: str, warehouse: str, endpoint: str | None = None):
+    def create_catalog(self, *, name: str, warehouse: str, endpoint: str, **storage):
         self.created_catalogs.append(name)
         self.catalogs.append({"name": name})
 

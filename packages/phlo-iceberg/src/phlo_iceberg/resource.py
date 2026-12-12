@@ -87,6 +87,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file
+from phlo.config.object_store import ListableObjectStore
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
@@ -225,11 +226,11 @@ def _s3_inventory_client() -> object:
         key=settings.iceberg_s3_access_key,
         secret=require_secret(settings.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"),
         client_kwargs={
-            "endpoint_url": settings.iceberg_s3_endpoint,
-            "region_name": settings.iceberg_s3_region,
+            "endpoint_url": settings.s3_endpoint,
+            "region_name": settings.s3_region,
             **({"verify": bundle} if (bundle := ca_file()) else {}),
         },
-        config_kwargs={"s3": {"addressing_style": "path"}},
+        config_kwargs={"s3": {"addressing_style": "path" if settings.s3_path_style else "virtual"}},
     )
 
 
@@ -445,28 +446,122 @@ def inventory_owned_s3_prefix(
         if token is not None:
             seen_tokens.add(token)
             continue
-        ordered = tuple(observed[key] for key in sorted(observed))
-        digest_basis = [
-            {
-                "identity": item.identity,
-                "size_bytes": item.size_bytes,
-                "modified_at": item.modified_at.isoformat() if item.modified_at else None,
-                "checksum_or_version": item.checksum_or_version,
-            }
-            for item in ordered
-        ]
-        digest = hashlib.sha256(
-            json.dumps(digest_basis, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        return ObjectInventory(
+        return _complete_inventory(canonical_prefix, retention_cutoff, observed, page_count)
+
+
+def _owned_prefix(location: str) -> tuple[str, str, str, str]:
+    """Return the scheme, bucket, owned key prefix and canonical URI of a table location."""
+    parsed = urlsplit(location)
+    if not parsed.scheme or not parsed.netloc or not parsed.path.strip("/"):
+        raise ValueError("A complete object inventory requires a non-root table prefix.")
+    prefix = parsed.path.strip("/") + "/"
+    return parsed.scheme, parsed.netloc, prefix, f"{parsed.scheme}://{parsed.netloc}/{prefix}"
+
+
+def inventory_owned_listed_prefix(
+    *,
+    location: str,
+    retention_cutoff: datetime,
+    store: ListableObjectStore,
+    page_size: int = 1_000,
+) -> ObjectInventory:
+    """Enumerate every object below an owned prefix through the store's own paged listing.
+
+    For a store that is not S3 (Google Cloud Storage, say): each page's
+    continuation token is the evidence that the listing is complete, and any
+    ambiguity discards every partial observation, as for S3.
+    """
+    try:
+        scheme, bucket, prefix, canonical_prefix = _owned_prefix(location)
+    except ValueError as exc:
+        return _empty_inventory(
+            prefix=location, retention_cutoff=retention_cutoff, page_count=0, failure=str(exc)
+        )
+    if not 1 <= page_size <= 1_000:
+        return _empty_inventory(
             prefix=canonical_prefix,
             retention_cutoff=retention_cutoff,
-            objects=ordered,
-            page_count=page_count,
-            continuation_exhausted=True,
-            complete=True,
-            digest=digest,
+            page_count=0,
+            failure="Inventory page_size must be between 1 and 1000.",
         )
+    token: str | None = None
+    seen_tokens: set[str] = set()
+    observed: dict[str, InventoryObject] = {}
+    page_count = 0
+    while True:
+        try:
+            page = store.list_page(bucket, prefix, page_size=page_size, token=token)
+        except Exception as exc:  # noqa: BLE001  # reason: a partial listing must never become a plan
+            return _empty_inventory(
+                prefix=canonical_prefix,
+                retention_cutoff=retention_cutoff,
+                page_count=page_count,
+                failure=f"Object listing failed: {type(exc).__name__}: {exc}",
+            )
+        page_count += 1
+        for item in page.objects:
+            if not item.key.startswith(prefix) or item.key in observed:
+                return _empty_inventory(
+                    prefix=canonical_prefix,
+                    retention_cutoff=retention_cutoff,
+                    page_count=page_count,
+                    failure=(
+                        "The listing returned an object outside the owned prefix or "
+                        "repeated one; traversal may have changed."
+                    ),
+                )
+            modified = item.modified_at
+            if modified is not None and modified.tzinfo is None:
+                modified = modified.replace(tzinfo=UTC)
+            observed[item.key] = InventoryObject(
+                identity=f"{scheme}://{bucket}/{item.key}",
+                size_bytes=item.size,
+                modified_at=modified,
+                checksum_or_version=item.version,
+            )
+        token = page.next_token
+        if token is not None:
+            if token in seen_tokens:
+                return _empty_inventory(
+                    prefix=canonical_prefix,
+                    retention_cutoff=retention_cutoff,
+                    page_count=page_count,
+                    failure="The listing repeated a continuation token before completion.",
+                )
+            seen_tokens.add(token)
+            continue
+        return _complete_inventory(canonical_prefix, retention_cutoff, observed, page_count)
+
+
+def _complete_inventory(
+    prefix: str,
+    retention_cutoff: datetime,
+    observed: dict[str, InventoryObject],
+    page_count: int,
+) -> ObjectInventory:
+    """Return the evidence for a listing that saw every object, with its digest."""
+    ordered = tuple(observed[key] for key in sorted(observed))
+    digest_basis = [
+        {
+            "identity": item.identity,
+            "size_bytes": item.size_bytes,
+            "modified_at": item.modified_at.isoformat() if item.modified_at else None,
+            "checksum_or_version": item.checksum_or_version,
+        }
+        for item in ordered
+    ]
+    digest = hashlib.sha256(
+        json.dumps(digest_basis, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return ObjectInventory(
+        prefix=prefix,
+        retention_cutoff=retention_cutoff,
+        objects=ordered,
+        page_count=page_count,
+        continuation_exhausted=True,
+        complete=True,
+        digest=digest,
+    )
 
 
 def _compaction_failure(
@@ -664,7 +759,28 @@ class IcebergResource:
         retention_cutoff: datetime,
         page_size: int = 1_000,
     ) -> ObjectInventory:
-        """Return paginated completeness evidence for one owned S3 prefix."""
+        """Return paginated completeness evidence for one owned prefix.
+
+        An S3 store is listed with ListObjectsV2; another store with its
+        provider's own paged listing, when it has one.
+        """
+        if urlsplit(location).scheme not in {"s3", "s3a", "s3n"}:
+            from phlo.plugins.object_store import selected_object_store
+
+            store = selected_object_store()
+            if not isinstance(store, ListableObjectStore):
+                return _empty_inventory(
+                    prefix=location,
+                    retention_cutoff=retention_cutoff,
+                    page_count=0,
+                    failure="The object store cannot list a prefix with completeness evidence.",
+                )
+            return inventory_owned_listed_prefix(
+                location=location,
+                retention_cutoff=retention_cutoff,
+                store=store,
+                page_size=page_size,
+            )
         return inventory_owned_s3_prefix(
             location=location,
             retention_cutoff=retention_cutoff,
@@ -676,9 +792,17 @@ class IcebergResource:
     def wap_backend_identity(self) -> dict[str, Any]:
         """Expose routing configuration without storage credentials."""
         config = get_settings().get_pyiceberg_catalog_config(ref="main")
-        return {
-            key: config[key] for key in ("type", "uri", "warehouse", "s3.endpoint", "s3.region")
-        }
+        routing = (
+            "type",
+            "uri",
+            "warehouse",
+            "s3.endpoint",
+            "s3.region",
+            # A Google Cloud Storage bucket is routed by its host and project.
+            "gcs.service.host",
+            "gcs.project-id",
+        )
+        return {key: config[key] for key in routing if key in config}
 
     @property
     def support(self) -> TableStoreSupport:

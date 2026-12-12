@@ -44,9 +44,17 @@ compose:
   command: ["/usr/lib/trino/bin/run-trino"]
   environment:
     AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
-    AWS_REGION: us-east-1
+    AWS_REGION: "{{object_store.region?}}"
     # Catalog files read the object-store endpoint as ${ENV:S3_ENDPOINT}.
     S3_ENDPOINT: "{{object_store.endpoint}}"
+    S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+    # A Google Cloud Storage bucket (see trino/service.yaml).
+    GCS_ENDPOINT: "{{object_store.gcs_endpoint?}}"
+    GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
+    # An Azure storage account: the endpoint suffix of its host names (the
+    # entrypoint exports the shared key from the file mounted below).
+    AZURE_ENDPOINT_SUFFIX: "{{object_store.azure_endpoint_suffix?}}"
+    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
     # "catalog ref" pairs that phlo services init expects phlo-api to publish.
     PHLO_V1_PREVIEW_TARGETS: ${PHLO_V1_PREVIEW_TARGETS:-}
   configs:
@@ -54,6 +62,16 @@ compose:
     # part of the container configuration. The entrypoint hands it to Trino.
     - source: trino-s3-credentials
       target: /run/secrets/trino-s3-credentials
+      mode: 0400
+    - source: trino-gcs-key
+      target: "{{object_store.gcs_key_file?}}"
+      uid: "1000"
+      gid: "1000"
+      mode: 0400
+    - source: trino-azure-key
+      target: "{{object_store.azure_key_file?}}"
+      uid: "1000"
+      gid: "1000"
       mode: 0400
   mem_limit: 2g
   tmpfs:
@@ -79,8 +97,12 @@ configs:
   trino-s3-credentials:
     content: |
       [default]
-      aws_access_key_id = {{object_store.access_key}}
-      aws_secret_access_key = {{object_store.secret_key}}
+      aws_access_key_id = {{object_store.access_key?}}
+      aws_secret_access_key = {{object_store.secret_key?}}
+  trino-gcs-key:
+    content: "{{object_store.gcs_key?}}"
+  trino-azure-key:
+    content: "{{object_store.azure_key?}}"
 
 files:
   - source: preview/entrypoint.sh
@@ -99,3 +121,11 @@ files:
     dest: trino-preview/resource-groups.properties
   - source: preview/resource-groups.json
     dest: trino-preview/resource-groups.json
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml. The catalog file the
+# preview copies is Trino's TLS variant, which reaches the object store at its
+# TLS endpoint.
+tls:
+  compose:
+    environment:
+      S3_ENDPOINT: "{{object_store.tls_endpoint}}"

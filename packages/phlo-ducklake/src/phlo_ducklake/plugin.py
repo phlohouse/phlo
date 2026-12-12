@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 from phlo.capabilities import (
+    ConnectEndpointSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
@@ -44,6 +45,12 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
             description="DuckLake table store and catalogue: Parquet on local disk",
             support=DUCKLAKE_SUPPORT,
         )
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer the lake's catalogue to DuckDB outside the stack (phlo connect)."""
+        from phlo_ducklake.connect import DuckLakeConnectEndpoint
+
+        return [ConnectEndpointSpec(name="ducklake", provider=DuckLakeConnectEndpoint())]
 
     def get_resources(self) -> list[ResourceSpec]:
         return [ResourceSpec(name="ducklake", resource=DuckLakeResource())]

@@ -168,7 +168,7 @@ export function SemanticLayerView({
       </aside>
       <section
         aria-label="Explore metrics"
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto p-5"
+        className="flex min-w-0 shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
       >
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-2 text-xs text-muted-foreground">

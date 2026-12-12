@@ -42,9 +42,12 @@ def validate_pyiceberg_rest_catalog_config(config: Mapping[str, Any]) -> dict[st
         "PyIceberg REST catalog refs must be encoded in the URI path, not prefix properties",
     )
     _require(bool(config.get("warehouse")), "Iceberg REST catalog config must include warehouse")
+    # Path-style requests suit MinIO and most S3-compatible services; Amazon S3
+    # itself wants virtual-hosted ones. Either is valid, but it must be stated.
     _require(
-        str(config.get("s3.path-style-access", "")).lower() == "true",
-        "S3-compatible Iceberg storage requires path-style access",
+        "s3.endpoint" not in config
+        or str(config.get("s3.path-style-access", "")).lower() in {"true", "false"},
+        "S3 Iceberg storage must say whether requests are path-style (true or false)",
     )
 
     return {
@@ -55,6 +58,6 @@ def validate_pyiceberg_rest_catalog_config(config: Mapping[str, Any]) -> dict[st
             "nessie-iceberg-rest-uri",
             "pyiceberg-ref-in-uri",
             "warehouse-configured",
-            "s3-path-style-access",
+            "s3-addressing-stated",
         ],
     }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -262,9 +262,28 @@ def get_project_name_from_config(project_root: Path | None = None) -> str | None
 def get_capability_defaults_from_config(project_root: Path | None = None) -> dict[str, str]:
     """Return capability defaults declared in phlo.yaml.
 
-    Invalid entries fail during project-model validation.
+    Invalid entries fail during project-model validation. An ``object_store``
+    block selects its provider as the ``object_store`` default too, so one
+    setting picks the bucket for the stack's services and for phlo's own code.
     """
-    return dict(load_project_model(project_root).capabilities.defaults)
+    model = load_project_model(project_root)
+    defaults = dict(model.capabilities.defaults)
+    if model.object_store is not None:
+        defaults["object_store"] = model.object_store.provider
+    return defaults
+
+
+def configured_role_providers(config: Mapping[str, Any] | None) -> dict[str, str]:
+    """Return the service providers phlo.yaml picks for roles, keyed by role.
+
+    Only ``object_store`` is chosen this way: its block names the provider
+    (``object_store: {provider: s3, ...}``), which then replaces every other
+    provider of the role, the bundled MinIO included.
+    """
+    block = (config or {}).get("object_store")
+    if isinstance(block, Mapping) and isinstance(block.get("provider"), str):
+        return {"object_store": str(block["provider"]).strip()}
+    return {}
 
 
 def get_authentication_config(project_root: Path | None = None) -> dict[str, Any]:

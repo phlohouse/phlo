@@ -46,6 +46,9 @@ def _load_source_catalog() -> Any:
 
     from pyiceberg.catalog import load_catalog
 
+    from phlo.plugins.object_store import object_store_addressing
+
+    store = object_store_addressing()
     host = os.environ.get("NESSIE_HOST", "nessie")
     port = os.environ.get("NESSIE_PORT", "19120")
     ref = os.environ.get("NESSIE_DEFAULT_REF", "main")
@@ -55,12 +58,15 @@ def _load_source_catalog() -> Any:
             "type": "rest",
             "uri": f"http://{host}:{port}/iceberg/{ref}",
             "warehouse": "warehouse",
-            "s3.endpoint": os.environ.get("ICEBERG_S3_ENDPOINT", "http://minio:9000/"),
-            "s3.access-key-id": os.environ.get("ICEBERG_S3_ACCESS_KEY", "minio"),
+            "s3.endpoint": os.environ.get("ICEBERG_S3_ENDPOINT") or store.endpoint,
+            "s3.access-key-id": os.environ.get("ICEBERG_S3_ACCESS_KEY")
+            or os.environ.get("S3_ACCESS_KEY_ID")
+            or os.environ.get("MINIO_ROOT_USER", "minio"),
             "s3.secret-access-key": os.environ.get("ICEBERG_S3_SECRET_KEY")
+            or os.environ.get("S3_SECRET_ACCESS_KEY")
             or os.environ.get("MINIO_ROOT_PASSWORD", ""),
-            "s3.path-style-access": "true",
-            "s3.region": os.environ.get("ICEBERG_S3_REGION", "us-east-1"),
+            "s3.path-style-access": "true" if store.path_style else "false",
+            "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
         },
     )
 

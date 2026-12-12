@@ -1,5 +1,5 @@
 {
-  "command_count": 254,
+  "command_count": 259,
   "commands": [
     {
       "capabilities": {
@@ -3038,6 +3038,117 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": true
+      },
+      "command": "phlo connect",
+      "description": "Connect BI tools, SQL clients and engines to this lakehouse.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "tool",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Fill in passwords and keys from the project's secrets instead of naming them.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_secrets",
+          "nargs": 1,
+          "options": [
+            "--show-secrets"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Turn the read-only phlo-reader identity on or off (needs query sign-in).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reader",
+          "nargs": 1,
+          "options": [
+            "--reader"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Run or remove the read-only Iceberg catalogue for engines outside the stack.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "catalog",
+          "nargs": 1,
+          "options": [
+            "--catalog"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With --reader or --catalog, regenerate the stack but leave running services as they are.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_restart",
+          "nargs": 1,
+          "options": [
+            "--no-restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": false
       },
       "command": "phlo contracts",
@@ -4445,6 +4556,206 @@
         "dry_run": false,
         "json": false
       },
+      "command": "phlo exports",
+      "description": "Deliver export sets to named destinations: client buckets, SFTP servers, warehouses.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result (for commands advertising JSON support).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo exports deliver",
+      "description": "Send an export's current published set to its destinations again.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "export_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Destination name (repeatable). Default: the export's deliver_to.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "to",
+          "nargs": 1,
+          "options": [
+            "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the orchestrator container.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo exports destinations",
+      "description": "List configured destinations and check their settings (no connection is made).",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo exports test",
+      "description": "Connect to one destination and confirm it can be used; writes nothing.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the orchestrator container.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
       "command": "phlo fivetran",
       "description": "Fivetran connections: list them, show their tables and status, sync one.",
       "kind": "group",
@@ -5102,6 +5413,38 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "object_store",
+          "nargs": 1,
+          "options": [
+            "--object-store"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Region of the --object-store bucket (S3), for example eu-west-2.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "region",
+          "nargs": 1,
+          "options": [
+            "--region"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
         },
         {
           "default": false,

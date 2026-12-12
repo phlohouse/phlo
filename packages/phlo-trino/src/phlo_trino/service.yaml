@@ -48,14 +48,36 @@ compose:
     traefik.http.services.trino.loadbalancer.server.port: "8080"
   environment:
     AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
-    AWS_REGION: us-east-1
+    # Settings only an S3 store has (?: left out for a store without them).
+    AWS_REGION: "{{object_store.region?}}"
     S3_ENDPOINT: "{{object_store.endpoint}}"
-    S3_PATH_STYLE_ACCESS: "true"
+    S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+    # A Google Cloud Storage bucket: its endpoint, and the service account key
+    # Trino signs with (application default credentials read the file).
+    GCS_ENDPOINT: "{{object_store.gcs_endpoint?}}"
+    GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
+    # An Azure storage account: the endpoint suffix of its host names (the
+    # entrypoint exports the shared key from the file mounted below).
+    AZURE_ENDPOINT_SUFFIX: "{{object_store.azure_endpoint_suffix?}}"
+    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+    # Where the Delta catalog keeps its table registry.
+    DELTA_WAREHOUSE_PATH: "{{object_store.root}}/warehouse/delta"
   configs:
     # Object-store credentials as an AWS credentials file, so they are not
     # part of the container configuration. The entrypoint hands it to Trino.
     - source: trino-s3-credentials
       target: /run/secrets/trino-s3-credentials
+      mode: 0400
+    - source: trino-gcs-key
+      target: "{{object_store.gcs_key_file?}}"
+      # Trino's own user reads it.
+      uid: "1000"
+      gid: "1000"
+      mode: 0400
+    - source: trino-azure-key
+      target: "{{object_store.azure_key_file?}}"
+      uid: "1000"
+      gid: "1000"
       mode: 0400
   ports:
     - "${TRINO_PORT:-10005}:8080"
@@ -73,8 +95,12 @@ configs:
   trino-s3-credentials:
     content: |
       [default]
-      aws_access_key_id = {{object_store.access_key}}
-      aws_secret_access_key = {{object_store.secret_key}}
+      aws_access_key_id = {{object_store.access_key?}}
+      aws_secret_access_key = {{object_store.secret_key?}}
+  trino-gcs-key:
+    content: "{{object_store.gcs_key?}}"
+  trino-azure-key:
+    content: "{{object_store.azure_key?}}"
 
 env_vars:
   TRINO_VERSION:
@@ -93,6 +119,11 @@ env_vars:
   TRINO_ADMIN_PASSWORD:
     description: "Password of Trino's admin identity, for people and the phlo CLI (used once query_auth is on in phlo.yaml)"
     secret: true
+    rotate: restart
+  TRINO_READER_PASSWORD:
+    description: "Password of the read-only phlo-reader identity for tools outside the stack (used once query_auth and connect.reader are on in phlo.yaml)"
+    secret: true
+    # Tools keep the password: give them the new one after the restart.
     rotate: restart
   # Query result caching (requires Trino Enterprise or equivalent setup)
   TRINO_QUERY_CACHE_ENABLED:
@@ -151,10 +182,17 @@ files:
 # Trino accepts only the identities the stack's services declare. The admin
 # identity is for people and the phlo CLI on the host. The entrypoint turns the
 # identities file into Trino's password and group files when the container starts.
+# phlo-reader is the opt-in read-only identity for tools outside the stack
+# (BI tools, SQL clients): it exists only with `connect: {reader: true}` too
+# (phlo connect --reader on).
 query_identity:
-  user: admin
-  access: write
-  password: TRINO_ADMIN_PASSWORD
+  - user: admin
+    access: write
+    password: TRINO_ADMIN_PASSWORD
+  - user: phlo-reader
+    access: read
+    password: TRINO_READER_PASSWORD
+    when: connect.reader
 query_auth:
   identities: /run/secrets/phlo-query-identities
 

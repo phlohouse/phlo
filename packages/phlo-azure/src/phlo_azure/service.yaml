@@ -1,0 +1,26 @@
+# Azure Storage (Azure Data Lake Storage or Blob Storage) as the project's
+# object store.
+#
+# It runs outside the stack: phlo renders no container for it and creates no
+# storage container. phlo.yaml selects it and says where the data goes:
+#
+#   object_store:
+#     provider: azure
+#     location: abfss://lake@acmedata.dfs.core.windows.net/phlo
+#
+# The rest of the object_store role (root, endpoints, account, key) is
+# computed from that block by phlo_azure.settings.
+name: azure
+description: Azure Storage, outside the stack
+category: core
+external: true
+
+provides:
+  object_store:
+    protocol: abfss
+
+env_vars:
+  AZURE_STORAGE_ACCOUNT_KEY:
+    description: Access key of the storage account phlo reads and writes the container with
+    secret: true
+    generate: false

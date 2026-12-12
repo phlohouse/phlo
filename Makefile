@@ -84,6 +84,7 @@ test-coverage:
 		tests/integration/test_issue1035_dataset_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
+		packages/phlo-postgres/tests/test_export_destination_postgres.py \
 		"$${args[@]}" --cov-append --cov-branch \
 		--cov-report=json:$(COVERAGE_DIR)/coverage.json --cov-report= \
 		--junitxml=$(COVERAGE_DIR)/postgres.xml --tb=short -ra
@@ -114,6 +115,7 @@ test-coverage-postgres:
 		tests/integration/test_issue1035_dataset_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
+		packages/phlo-postgres/tests/test_export_destination_postgres.py \
 		$(COVERAGE_SOURCE_ARGS) --cov-branch --cov-report= -o junit_suite_name=postgres \
 		--junitxml="$(COVERAGE_INPUTS_DIR)/postgres/results.xml" --tb=short -ra
 

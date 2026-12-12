@@ -13,7 +13,15 @@ depends_on:
 # object-store consumer (Trino, Nessie, Dagster, ...) onto RustFS.
 provides:
   object_store:
+    # Where phlo keeps tables (root/warehouse) and staged files (root/stage),
+    # and how S3 clients address it.
+    protocol: s3
+    root: s3://lake
+    region: us-east-1
+    path_style: "true"
     endpoint: http://rustfs:9000
+    # The address the API is published on, for tools outside the stack.
+    host_endpoint: http://localhost:${RUSTFS_API_PORT:-9000}
     access_key: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
     secret_key: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}
 

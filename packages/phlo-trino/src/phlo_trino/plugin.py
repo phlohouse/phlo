@@ -36,13 +36,14 @@ from phlo.capabilities import (
     SecurityAdvisorSpec,
 )
 from phlo.capabilities.specs import (
+    ConnectEndpointSpec,
     GovernanceBackendSpec,
     MaintenanceExecutorSpec,
     QueryEngineSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.security.access_policy import AccessPolicySurface
-from phlo_trino import access_control, guardrails
+from phlo_trino import access_control, guardrails, object_store_catalogs
 from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
     generate_sink_files,
@@ -75,6 +76,7 @@ def _trino_files(project_config: Mapping[str, Any]) -> Mapping[str, str | None]:
             {
                 **guardrails.generate_service_files(project_config),
                 **access_control.generate_service_files(project_config),
+                **object_store_catalogs.generate_catalog_files(project_config),
             },
         ),
     )
@@ -130,6 +132,12 @@ TrinoAuditServicePlugin = service_plugin_class(
 
 
 class TrinoResourceProvider(ResourceProviderPlugin):
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer Trino's SQL endpoint to tools outside the stack (phlo connect)."""
+        from phlo_trino.connect import TrinoConnectEndpoint
+
+        return [ConnectEndpointSpec(name="trino", provider=TrinoConnectEndpoint())]
+
     def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
         """Expose the trino security advisor checks (read-only)."""
         from phlo_trino.security_advisor import TrinoSecurityAdvisor

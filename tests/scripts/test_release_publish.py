@@ -84,6 +84,12 @@ def known_pypi_projects(monkeypatch) -> None:
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: True)
 
 
+@pytest.fixture(autouse=True)
+def no_retry_waits(monkeypatch) -> None:
+    """Read-after-write retries never really sleep in tests."""
+    monkeypatch.setattr(publish, "_sleep", lambda seconds: None)
+
+
 class Recorder:
     """Fake command runner: records commands and answers the reads publishing makes."""
 
@@ -444,6 +450,73 @@ def test_github_release_asset_with_other_bytes_stops_the_release(tmp_path: Path)
     with pytest.raises(publish.PublishError, match="differs"):
         publish.publish_github_release(release, runner, notes)
     assert not runner.ran("gh", "release", "edit")
+
+
+def test_a_new_release_that_lists_late_is_waited_for(tmp_path: Path, monkeypatch) -> None:
+    release = publish.Release(candidate(tmp_path))
+    notes = tmp_path / "notes.md"
+    notes.write_text("notes\n")
+    sleeps: list[float] = []
+    monkeypatch.setattr(publish, "_sleep", sleeps.append)
+    runner = Recorder()
+    hidden_reads = iter([True, True])  # the lookup before create, then one stale read after it
+
+    def lagging(command: list[str]) -> str:
+        if command[:2] == ["gh", "api"] and next(hidden_reads, False):
+            runner.commands.append(command)
+            return json.dumps([[]])
+        return runner(command)
+
+    publish.publish_github_release(release, lagging, notes)
+    assert len(runner.ran("gh", "release", "create")) == 1
+    assert sleeps == [publish.READ_AFTER_WRITE_DELAY_SECONDS]
+    assert runner.ran("gh", "release", "edit")
+
+
+def test_a_release_that_never_appears_fails_after_waiting(tmp_path: Path, monkeypatch) -> None:
+    release = publish.Release(candidate(tmp_path))
+    notes = tmp_path / "notes.md"
+    notes.write_text("notes\n")
+    sleeps: list[float] = []
+    monkeypatch.setattr(publish, "_sleep", sleeps.append)
+    runner = Recorder()
+
+    def never_listed(command: list[str]) -> str:
+        if command[:2] == ["gh", "api"]:
+            runner.commands.append(command)
+            return json.dumps([[]])
+        return runner(command)
+
+    with pytest.raises(publish.PublishError, match="not visible"):
+        publish.publish_github_release(release, never_listed, notes)
+    assert len(sleeps) == publish.READ_AFTER_WRITE_ATTEMPTS - 1
+    assert not runner.ran("gh", "release", "upload")
+
+
+def test_pypi_provenance_that_lags_the_upload_is_waited_for(tmp_path: Path, monkeypatch) -> None:
+    release = publish.Release(candidate(tmp_path))
+    public: dict[str, tuple[str, str]] = {}
+    sleeps: list[float] = []
+    monkeypatch.setattr(publish, "_sleep", sleeps.append)
+    monkeypatch.delenv("UV_PUBLISH_TOKEN", raising=False)
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example")
+    runner = Recorder()
+    first_check = [True]
+
+    def upload(command: list[str]) -> str:
+        runner(command)
+        if command[:2] == ["uv", "publish"]:
+            dists = [Path(path) for path in command[6:] if not path.endswith(".attestation")]
+            public.update({path.name: (digest(path.read_bytes()), "url") for path in dists})
+        if "pypi" in command and "verify" in command and first_check[0]:
+            first_check[0] = False
+            raise publish.PublishError("Could not find the artifact on PyPI")
+        return ""
+
+    publish.publish_pypi(release, upload, lambda *_: dict(public))
+    tool = publish.PYPI_ATTESTATIONS
+    assert len(runner.ran(*tool, "verify", "pypi")) == len(FILES) + 1
+    assert sleeps == [publish.READ_AFTER_WRITE_DELAY_SECONDS]
 
 
 def test_release_notes_come_from_the_version_changelog_section(tmp_path: Path) -> None:

@@ -34,6 +34,11 @@ setting whose value reads one of its placeholders is dropped. Dagster uses an
 object store this way, so a stack whose tables live on local disk (DuckLake)
 runs without MinIO.
 
+A provider can run outside the stack (``external: true``), such as a cloud
+bucket: it renders no container and never joins a consumer's ``depends_on``.
+Its role values are usually project settings, so its plugin computes them from
+phlo.yaml (``provides_generator``) when the selection is expanded.
+
 Client settings are the many-provider counterpart: a service lists settings
 under ``client_settings.<kind>`` and every service with ``<kind>`` in
 ``client_of`` receives them from each enabled provider. The API is a
@@ -51,6 +56,15 @@ credentials its read-only path needs without the API naming the engine:
     # phlo-api/service.yaml
     client_of: [query_engine]
 
+A key a consumer reads as ``{{role.key?}}`` is optional: when the bound
+provider does not declare it, the setting that reads it is left out (a
+mapping entry, a list item, or a whole config or secret definition). Keys
+that only some kinds of provider have use it, so one consumer serves them
+all; for example Nessie reads ``{{object_store.region?}}`` for an S3 bucket
+and ``{{object_store.gcs_project_id?}}`` for a Google Cloud Storage one. A
+plain ``{{role.key}}`` the provider does not declare still fails, so a
+consumer that only works with one kind of provider refuses the others.
+
 Selecting two providers of one role is ambiguous and fails; so does a required
 role with no provider, or a placeholder for a role the service neither requires
 nor uses.
@@ -65,7 +79,7 @@ from typing import Any
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 
-_PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_]+)\s*\}\}")
+_PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_]+)(\?)?\s*\}\}")
 
 
 class ServiceRoleError(ValueError):
@@ -154,12 +168,19 @@ class RoleBinder:
             ) or self.provider(role, service.name)
             values[role] = provider.provides[role]
             providers[role] = provider.name
-            if provider.name != service.name and provider.name not in depends_on:
+            # An external provider (a cloud bucket) runs outside the stack:
+            # nothing in Compose can wait for it.
+            if (
+                provider.name != service.name
+                and not provider.external
+                and provider.name not in depends_on
+            ):
                 depends_on.append(provider.name)
         _reject_placeholders(service, set(values))
+        service = _drop_undeclared_optional(service, values)
 
         def fill(match: re.Match[str]) -> str:
-            role, key = match.groups()
+            role, key, _ = match.groups()
             if key not in values[role]:
                 raise ServiceRoleError(
                     f"{service.name} reads {{{{{role}.{key}}}}} but the {role!r} provider "
@@ -171,7 +192,7 @@ class RoleBinder:
             return _transform_strings(value, lambda text: _PLACEHOLDER.sub(fill, text))
 
         def fill_if_declared(match: re.Match[str]) -> str:
-            role, key = match.groups()
+            role, key, _ = match.groups()
             return values[role].get(key, match.group(0))
 
         return replace(
@@ -289,6 +310,68 @@ def _drop_role_settings(service: ServiceDefinition, roles: set[str]) -> ServiceD
         secret_env=prune(service.secret_env),
         # An env var whose default reads the role goes entirely, not just its default.
         env_vars={key: item for key, item in service.env_vars.items() if not reads_role(item)},
+        tls=prune(service.tls),
+        backup=prune(service.backup),
+    )
+
+
+def _drop_undeclared_optional(
+    service: ServiceDefinition, values: dict[str, dict[str, str]]
+) -> ServiceDefinition:
+    """Return ``service`` without the settings that read an optional key nobody declares.
+
+    A mapping entry with a text value goes; a list item or a config or secret
+    definition goes whole, so no mount is left without its content.
+    """
+
+    def missing(value: Any) -> bool:
+        if isinstance(value, str):
+            return any(
+                optional and key not in values.get(role, {})
+                for role, key, optional in _PLACEHOLDER.findall(value)
+            )
+        if isinstance(value, dict):
+            return any(missing(item) for item in value.values())
+        if isinstance(value, list):
+            return any(missing(item) for item in value)
+        return False
+
+    def prune(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: prune(item)
+                for key, item in value.items()
+                if isinstance(item, (dict, list)) or not missing(item)
+            }
+        if isinstance(value, list):
+            return [prune(item) for item in value if not missing(item)]
+        return value
+
+    def prune_definitions(definitions: dict[str, Any]) -> dict[str, Any]:
+        return {name: item for name, item in definitions.items() if not missing(item)}
+
+    configs = prune_definitions(service.configs)
+    secrets = prune_definitions(service.secrets)
+    compose = prune(service.compose)
+    # A mount of a config or secret that went with its content goes too.
+    for block, kept in (("configs", configs), ("secrets", secrets)):
+        dropped = (set(service.configs) if block == "configs" else set(service.secrets)) - set(kept)
+        mounts = compose.get(block)
+        if dropped and isinstance(mounts, list):
+            compose[block] = [
+                mount
+                for mount in mounts
+                if (mount.get("source") if isinstance(mount, dict) else mount) not in dropped
+            ]
+            if not compose[block]:
+                del compose[block]
+    return replace(
+        service,
+        compose=compose,
+        configs=configs,
+        secrets=secrets,
+        secret_env=prune(service.secret_env),
+        env_vars={key: item for key, item in service.env_vars.items() if not missing(item)},
         tls=prune(service.tls),
         backup=prune(service.backup),
     )

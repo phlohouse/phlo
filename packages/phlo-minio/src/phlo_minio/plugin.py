@@ -44,14 +44,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from phlo.config.object_store import ObjectStoreAddressing
 from phlo.capabilities import (
     BackendReadinessSpec,
     SecurityAdvisorSpec,
     CapabilitySupport,
+    ConnectEndpointSpec,
     GovernanceBackendSpec,
     ObjectStoreSpec,
     ResourceSpec,
 )
+from phlo.connect import ConnectContext, ConnectEndpoint
+from phlo.connect.storage import object_store_endpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.config.secrets import require_secret
 
@@ -195,32 +199,39 @@ class MinioObjectStoreProvider:
             config["ca_bundle"] = ca_bundle
         return config
 
+    def addressing(self) -> ObjectStoreAddressing:
+        """Where the bundled MinIO keeps the lake: one path-style ``lake`` bucket.
+
+        The endpoint is the one the stack's services use (the role's value);
+        host-side clients map it to the published port themselves.
+        """
+        from phlo.config.tls import http_scheme
+        from phlo_minio.settings import get_settings
+
+        settings = get_settings()
+        return ObjectStoreAddressing(
+            root=f"s3://{LAKE_BUCKET}",
+            endpoint=f"{http_scheme()}://minio:9000",
+            region=settings.s3_region,
+            path_style=True,
+        )
+
+
+class _MinioConnectEndpoint:
+    """MinIO's S3 API as a ``phlo connect`` endpoint."""
+
+    def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
+        return object_store_endpoint(
+            context,
+            service="minio",
+            container_port=9000,
+            access_key=context.env.get("MINIO_ROOT_USER") or "minio",
+            secret="MINIO_ROOT_PASSWORD",
+            title="MinIO object store",
+        )
+
 
 class MinioResourceProvider(ResourceProviderPlugin):
-    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
-        """Expose the minio security advisor checks (read-only)."""
-        from phlo_minio.security_advisor import MinioSecurityAdvisor
-
-        return [SecurityAdvisorSpec(name="minio", provider=MinioSecurityAdvisor())]
-
-    def get_backend_readiness(self) -> list[BackendReadinessSpec]:
-        """Expose the minio security readiness inspector (read-only)."""
-        from phlo_minio.security_readiness import MinioReadinessProvider
-
-        return [BackendReadinessSpec(name="minio", provider=MinioReadinessProvider())]
-
-    def get_governance_backends(self) -> list[GovernanceBackendSpec]:
-        """Expose the minio governance backend for managed policy documents."""
-        from phlo_minio.governance import MinioGovernanceBackend
-
-        return [
-            GovernanceBackendSpec(
-                name="minio",
-                provider=MinioGovernanceBackend(),
-                support=CapabilitySupport(),
-            )
-        ]
-
     """Resource provider plugin exposing MinIO object storage capabilities.
 
     This plugin implements the ResourceProviderPlugin interface to
@@ -266,6 +277,34 @@ class MinioResourceProvider(ResourceProviderPlugin):
         MinioObjectStoreProvider: The underlying capability implementation.
 
     """
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer MinIO's S3 API to tools reading Iceberg tables from outside the stack."""
+        return [ConnectEndpointSpec(name="minio", provider=_MinioConnectEndpoint())]
+
+    def get_security_advisor_checks(self) -> list[SecurityAdvisorSpec]:
+        """Expose the minio security advisor checks (read-only)."""
+        from phlo_minio.security_advisor import MinioSecurityAdvisor
+
+        return [SecurityAdvisorSpec(name="minio", provider=MinioSecurityAdvisor())]
+
+    def get_backend_readiness(self) -> list[BackendReadinessSpec]:
+        """Expose the minio security readiness inspector (read-only)."""
+        from phlo_minio.security_readiness import MinioReadinessProvider
+
+        return [BackendReadinessSpec(name="minio", provider=MinioReadinessProvider())]
+
+    def get_governance_backends(self) -> list[GovernanceBackendSpec]:
+        """Expose the minio governance backend for managed policy documents."""
+        from phlo_minio.governance import MinioGovernanceBackend
+
+        return [
+            GovernanceBackendSpec(
+                name="minio",
+                provider=MinioGovernanceBackend(),
+                support=CapabilitySupport(),
+            )
+        ]
 
     @property
     def metadata(self) -> PluginMetadata:

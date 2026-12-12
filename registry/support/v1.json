@@ -51,6 +51,9 @@
       {"name": "phlo-postgrest", "version": "0.17.0"},
       {"name": "phlo-prometheus", "version": "0.17.0"},
       {"name": "phlo-rustfs", "version": "0.17.0"},
+      {"name": "phlo-gcs", "version": "0.1.0"},
+      {"name": "phlo-azure", "version": "0.1.0"},
+      {"name": "phlo-s3", "version": "0.1.0"},
       {"name": "phlo-sling", "version": "0.17.0"},
       {"name": "phlo-superset", "version": "0.17.0"},
       {"name": "phlo-testing", "version": "0.18.0"},
@@ -151,6 +154,9 @@
         "package:phlo-clickhouse",
         "package:phlo-mcp",
         "package:phlo-rustfs",
+        "package:phlo-s3",
+        "package:phlo-gcs",
+        "package:phlo-azure",
         "package:phlo-superset",
         "package:phlo-clickstack",
         "package:phlo-delta",
@@ -165,6 +171,9 @@
         "service:rustfs",
         "service:rustfs-setup",
         "service:rustfs-volume-setup",
+        "service:s3",
+        "service:gcs",
+        "service:azure",
         "service:superset",
         "service:clickstack"
       ],
@@ -192,6 +201,7 @@
         "service:phlo-notebook-kernels-token-setup",
         "service:trino-preview",
         "service:trino-audit",
+        "service:nessie-reader",
         "service:alloy",
         "service:alloy-docker",
         "service:airbyte-temporal",
@@ -707,6 +717,42 @@
       ]
     },
     {
+      "name": "phlo-s3",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store and runs the default pipeline with its tables in an S3 bucket outside the stack (an S3 emulator), with no MinIO. It has not run against an AWS account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-s3/pyproject.toml",
+        "packages/phlo-s3/tests/test_live_s3.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
+      "name": "phlo-gcs",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store gs:// and runs the default pipeline with its tables in a Google Cloud Storage bucket outside the stack (an emulator), with no MinIO. It has not run against a Google Cloud account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-gcs/pyproject.toml",
+        "packages/phlo-gcs/tests/test_live_gcs.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
+      "name": "phlo-azure",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store abfss:// and runs the default pipeline with its tables in an Azure storage container outside the stack (the Azurite emulator, under Azure's own host names), with no MinIO. It has not run against an Azure account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-azure/pyproject.toml",
+        "packages/phlo-azure/tests/test_live_azure.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
       "name": "phlo-superset",
       "scope": "optional",
       "target_status": "supported",
@@ -940,6 +986,20 @@
       ]
     },
     {
+      "name": "nessie-reader",
+      "package": "phlo-nessie",
+      "source": "packages/phlo-nessie/src/phlo_nessie/reader-service.yaml",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Opt-in read-only Iceberg REST catalogue for engines outside the stack; added beside nessie only when phlo.yaml sets connect.catalog.",
+      "evidence": [
+        "packages/phlo-nessie/src/phlo_nessie/reader-service.yaml",
+        "packages/phlo-nessie/tests/test_connect_endpoint.py",
+        "tests/connect/test_connect.py"
+      ]
+    },
+    {
       "name": "trino-preview",
       "package": "phlo-trino",
       "source": "packages/phlo-trino/src/phlo_trino/preview-service.yaml",
@@ -1128,6 +1188,45 @@
       "evidence": [
         "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml",
         "packages/phlo-rustfs/tests/test_live_rustfs.py"
+      ]
+    },
+    {
+      "name": "s3",
+      "package": "phlo-s3",
+      "source": "packages/phlo-s3/src/phlo_s3/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at a bucket outside it. A nightly live run uses it in a fresh project against an S3 emulator.",
+      "evidence": [
+        "packages/phlo-s3/src/phlo_s3/service.yaml",
+        "packages/phlo-s3/tests/test_live_s3.py"
+      ]
+    },
+    {
+      "name": "gcs",
+      "package": "phlo-gcs",
+      "source": "packages/phlo-gcs/src/phlo_gcs/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at a Google Cloud Storage bucket outside it. A nightly live run uses it in a fresh project against an emulator.",
+      "evidence": [
+        "packages/phlo-gcs/src/phlo_gcs/service.yaml",
+        "packages/phlo-gcs/tests/test_live_gcs.py"
+      ]
+    },
+    {
+      "name": "azure",
+      "package": "phlo-azure",
+      "source": "packages/phlo-azure/src/phlo_azure/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at an Azure storage container outside it. A nightly live run uses it in a fresh project against an emulator.",
+      "evidence": [
+        "packages/phlo-azure/src/phlo_azure/service.yaml",
+        "packages/phlo-azure/tests/test_live_azure.py"
       ]
     },
     {

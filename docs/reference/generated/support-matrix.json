@@ -1,5 +1,5 @@
 {
-  "component_count": 113,
+  "component_count": 120,
   "components": [
     {
       "applicable_gates": [
@@ -211,6 +211,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "package:phlo-azure",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "package:phlo-catalog-plugin",
       "current_maturity": "preview",
       "readiness": "not gated",
@@ -335,6 +344,15 @@
       "readiness": "not gated",
       "target_profile": "outside_v1",
       "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -593,6 +611,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "package:phlo-s3",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "package:phlo-sling",
       "current_maturity": "alpha",
       "readiness": "not gated",
@@ -716,6 +743,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "service:azure",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "service:catalog",
       "current_maturity": "preview",
       "readiness": "not gated",
@@ -823,6 +859,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "service:gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "service:grafana",
       "current_maturity": "preview",
       "readiness": "not gated",
@@ -921,6 +966,15 @@
       "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:nessie-reader",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [
@@ -1169,6 +1223,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:rustfs-volume-setup",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:s3",
       "current_maturity": "alpha",
       "readiness": "not gated",
       "target_profile": "optional",

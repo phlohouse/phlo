@@ -134,16 +134,19 @@ class PolarisResource:
         *,
         name: str,
         warehouse: str,
-        endpoint: str = "http://minio:9000",
-        endpoint_internal: str = "http://minio:9000",
+        endpoint: str,
+        endpoint_internal: str | None = None,
+        region: str = "us-east-1",
+        path_style: bool = True,
     ) -> dict[str, Any]:
         """Create an internal Polaris catalog backed by the S3 warehouse.
 
         Payload follows the 1.7 management schema: the catalog nests under
         ``catalog`` with ``default-base-location`` properties, and the S3
-        storage config carries the MinIO endpoint with STS vending enabled.
-        ``endpoint`` is advertised to REST clients (host-reachable in local
-        docker setups); ``endpoint_internal`` serves Polaris server-side IO.
+        storage config carries the object store's endpoint, region and
+        addressing with STS vending enabled. ``endpoint`` is advertised to
+        REST clients (host-reachable in local docker setups);
+        ``endpoint_internal`` (default ``endpoint``) serves Polaris server-side IO.
         """
         payload = {
             "catalog": {
@@ -154,9 +157,9 @@ class PolarisResource:
                     "storageType": "S3",
                     "allowedLocations": [warehouse if warehouse.endswith("/") else warehouse + "/"],
                     "endpoint": endpoint,
-                    "endpointInternal": endpoint_internal,
-                    "region": "us-east-1",
-                    "pathStyleAccess": True,
+                    "endpointInternal": endpoint_internal or endpoint,
+                    "region": region,
+                    "pathStyleAccess": path_style,
                     "stsUnavailable": False,
                 },
             },

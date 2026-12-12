@@ -895,7 +895,7 @@ def apply_project_tls(
             )
         return services
     try:
-        overlaid = apply_query_auth(apply_tls(services, True), query_auth)
+        overlaid = apply_query_auth(apply_tls(services, True), query_auth, config)
     except ValueError as exc:
         raise user_error("query sign-in cannot be set up", details={"Error": str(exc)}) from exc
     if issue:
@@ -946,7 +946,9 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
 # The providers the API needs for the default stack; matches phlo-api's service.yaml.
 DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
 # phlo-api extras named like the capability providers they install.
-API_PROVIDER_EXTRAS = frozenset({"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "trino"})
+API_PROVIDER_EXTRAS = frozenset(
+    {"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "s3", "trino"}
+)
 # Installed ingestion providers get the phlo-api extra of the same name when
 # phlo-api publishes one, so the source kinds they declare reach the Sources page.
 _API_AUTHORING_GROUPS = (
@@ -1070,6 +1072,19 @@ def _with_extras(extras: str, more: Sequence[str]) -> str:
 
 
 def _selected_api_extras(config: Mapping[str, object] | None) -> str:
+    extras = _selected_data_extras(config)
+    # The API reads table files from the project's object store, so a bucket
+    # outside the stack needs its provider in the image too.
+    store: object = (config or {}).get("object_store")
+    provider = (
+        cast(Mapping[str, object], store).get("provider") if isinstance(store, Mapping) else None
+    )
+    if isinstance(provider, str) and provider in API_PROVIDER_EXTRAS:
+        extras = _with_extras(extras, [provider])
+    return extras
+
+
+def _selected_data_extras(config: Mapping[str, object] | None) -> str:
     capabilities: object = (config or {}).get("capabilities")
     defaults: object = (
         cast(Mapping[str, object], capabilities).get("defaults")
@@ -1496,8 +1511,20 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         enabled_names=enabled_names,
         disabled_names=disabled_names,
     )
+    # Containers the project defines itself in phlo.yaml stay in the stack, as
+    # services init keeps them.
+    inline_services = inline_service_definitions(config)
+    inline_names = {service.name for service in inline_services}
+    services_to_install = [
+        *(service for service in services_to_install if service.name not in inline_names),
+        *inline_services,
+    ]
     services_to_install = expand_service_dependencies(
-        discovery, services_to_install, excluded=disabled_names, project_config=config
+        discovery,
+        services_to_install,
+        additional_services=inline_services or None,
+        excluded=disabled_names,
+        project_config=config,
     )
     services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
     services_to_install = apply_backup_overlays(services_to_install, config)

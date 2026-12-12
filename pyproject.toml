@@ -50,6 +50,9 @@ dev = [
     "phlo-postgrest>=0.1.0",
     "phlo-prometheus>=0.1.0",
     "phlo-rustfs>=0.1.0",
+    "phlo-gcs>=0.1.0",
+    "phlo-azure>=0.1.0",
+    "phlo-s3>=0.1.0",
     "phlo-superset>=0.1.0",
     "phlo-testing>=0.1.0",
     "phlo-traefik>=0.1.0",
@@ -167,6 +170,9 @@ fivetran = ["phlo-fivetran>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
+s3 = ["phlo-s3>=0.1.0"]
+gcs = ["phlo-gcs>=0.1.0"]
+azure = ["phlo-azure>=0.1.0"]
 runtime = [
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",
@@ -241,6 +247,9 @@ root_packages = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_gcs",
+    "phlo_azure",
+    "phlo_s3",
     "phlo_sling",
     "phlo_superset",
     "phlo_testing",
@@ -356,6 +365,9 @@ modules = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_gcs",
+    "phlo_azure",
+    "phlo_s3",
     "phlo_sling",
     "phlo_superset",
     "phlo_traefik",
@@ -405,6 +417,9 @@ forbidden_modules = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_gcs",
+    "phlo_azure",
+    "phlo_s3",
     "phlo_sling",
     "phlo_superset",
     "phlo_testing",
@@ -538,6 +553,9 @@ extra-paths = [
     "packages/phlo-prometheus/src",
     "packages/phlo-pandera/src",
     "packages/phlo-rustfs/src",
+    "packages/phlo-gcs/src",
+    "packages/phlo-azure/src",
+    "packages/phlo-s3/src",
     "packages/phlo-superset/src",
     "packages/phlo-testing/src",
     "packages/phlo-traefik/src",
@@ -683,6 +701,15 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-rustfs]
+workspace = true
+
+[tool.uv.sources.phlo-gcs]
+workspace = true
+
+[tool.uv.sources.phlo-azure]
+workspace = true
+
+[tool.uv.sources.phlo-s3]
 workspace = true
 
 [tool.uv.sources.phlo-sling]

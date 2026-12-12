@@ -27,6 +27,7 @@ from phlo.capabilities import (
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
+    ConnectEndpointSpec,
     EventSourceSpec,
     GovernanceBackendSpec,
     ResourceSpec,
@@ -44,6 +45,15 @@ NESSIE_COMPATIBILITY_METADATA = {
 
 
 class NessieResourceProvider(ResourceProviderPlugin):
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer Nessie's Iceberg REST catalogues to tools outside the stack (phlo connect)."""
+        from phlo_nessie.connect import NessieConnectEndpoint, NessieReaderConnectEndpoint
+
+        return [
+            ConnectEndpointSpec(name="nessie", provider=NessieConnectEndpoint()),
+            ConnectEndpointSpec(name="nessie-reader", provider=NessieReaderConnectEndpoint()),
+        ]
+
     def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
         """Declare this provider's blessed run-evidence contribution."""
         from phlo.run_evidence.profiles import EvidenceProfileContribution

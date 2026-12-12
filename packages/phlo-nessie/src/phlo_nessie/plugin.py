@@ -20,3 +20,15 @@ NessieServicePlugin = service_plugin_class(
     author="Phlo Team",
     tags=["core", "catalog", "iceberg"],
 )
+
+
+NessieReaderServicePlugin = service_plugin_class(
+    "NessieReaderServicePlugin",
+    name="nessie-reader",
+    version="0.1.0",
+    plugin_api=">=1.0,<2",
+    description="Read-only Iceberg REST catalogue for tools outside the stack",
+    author="Phlo Team",
+    tags=["core", "catalog", "iceberg"],
+    service_definition_file="reader-service.yaml",
+)

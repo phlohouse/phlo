@@ -74,6 +74,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "dataset.migrate_overlay_discard",
         "operations.maintenance.apply",
         "retention.run",
+        "exports.deliver",
         "backup.create",
         "backup.push",
         "backup.run",
@@ -96,6 +97,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "migrate.tables",
         "wap.approve",
         "wap.reject",
+        "connect.configure",
     }
 )
 
@@ -162,6 +164,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "dataset.migrate_overlay_discard": "dataset_workflow",
     "operations.maintenance.apply": "cli_command",
     "retention.run": "lakehouse",
+    "exports.deliver": "lakehouse",
     "backup.create": "lakehouse",
     "backup.push": "lakehouse",
     "backup.run": "lakehouse",
@@ -184,6 +187,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse",
     "wap.approve": "lakehouse",
     "wap.reject": "lakehouse",
+    "connect.configure": "infrastructure",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -214,6 +218,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "dataset.migrate_overlay_discard": "dataset_workflow.migrate_overlay.discard",
     "operations.maintenance.apply": "operations.maintenance.apply",
     "retention.run": "lakehouse.retention",
+    "exports.deliver": "lakehouse.export",
     "backup.create": "lakehouse.backup",
     "backup.push": "lakehouse.backup",
     "backup.run": "lakehouse.backup",
@@ -236,6 +241,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse.migrate",
     "wap.approve": "lakehouse.approve",
     "wap.reject": "lakehouse.approve",
+    "connect.configure": "infrastructure.configure",
 }
 
 

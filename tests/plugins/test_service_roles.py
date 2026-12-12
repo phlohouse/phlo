@@ -165,10 +165,25 @@ def test_shipped_object_store_secrets_are_required_expressions() -> None:
     closed rather than carry a default credential."""
     from phlo.plugins.discovery.services import ServiceDiscovery
 
+    secrets = {"secret_key", "gcs_key", "azure_key"}
     for service in ServiceDiscovery().discover().values():
-        values = service.provides.get("object_store")
-        if values is not None:
-            assert values["secret_key"].startswith("${") and ":?" in values["secret_key"]
+        values = dict(service.provides.get("object_store") or {})
+        if service.provides_generator is not None:
+            # A provider whose credentials depend on phlo.yaml declares them there.
+            protocol = values.get("protocol", "s3")
+            location = (
+                "abfss://lake@acmedata.dfs.core.windows.net"
+                if protocol == "abfss"
+                else f"{protocol}://bucket"
+            )
+            config = {"object_store": {"provider": service.name, "location": location}}
+            if values.get("protocol", "s3") == "s3":
+                config["object_store"]["region"] = "eu-west-2"
+            values.update(service.provides_generator(config).get("object_store", {}))
+        if values:
+            assert secrets & set(values), service.name
+        for key in secrets & set(values):
+            assert values[key].startswith("${") and ":?" in values[key], (service.name, key)
 
 
 USER = ServiceDefinition(
@@ -351,3 +366,149 @@ def test_shipped_clickhouse_hands_the_api_its_credentials() -> None:
     )
     api_alone = next(service for service in alone if service.name == "phlo-api")
     assert "CLICKHOUSE_PASSWORD" not in api_alone.secret_env["variables"]
+
+
+MINIO_SETUP = ServiceDefinition(name="minio-setup", description="", depends_on=["minio"])
+BUCKET = ServiceDefinition(
+    name="bucket",
+    description="a bucket outside the stack",
+    external=True,
+    provides={"object_store": {"access_key": "${BUCKET_KEY:?set it}"}},
+    provides_generator=lambda config: (
+        {"object_store": {"endpoint": config["object_store"]["endpoint"]}}
+        if (config.get("object_store") or {}).get("provider") == "bucket"
+        else {}
+    ),
+)
+OUTSIDE = {"object_store": {"provider": "bucket", "endpoint": "https://s3.example"}}
+
+
+def _expand_with_config(requested, config, available=(MINIO, MINIO_SETUP, BUCKET, ENGINE, CATALOG)):
+    return {
+        service.name: service
+        for service in ServiceManifestResolver.expand_dependencies(
+            requested, available_services=list(available), project_config=config
+        )
+    }
+
+
+def test_phlo_yaml_object_store_replaces_the_bundled_provider_and_its_companions() -> None:
+    services = _expand_with_config([MINIO, MINIO_SETUP, ENGINE], OUTSIDE)
+    assert "minio" not in services and "minio-setup" not in services
+    assert services["bucket"].external
+    engine = services["engine"]
+    # Values computed from phlo.yaml and the manifest's own both reach consumers.
+    assert engine.compose["environment"]["S3"] == "https://s3.example"
+    assert engine.configs["creds"]["content"] == "key = ${BUCKET_KEY:?set it}\n"
+    # Nothing in Compose can wait for a bucket outside the stack.
+    assert engine.depends_on == ["catalog"]
+
+
+def test_without_an_object_store_block_the_bundled_provider_stays() -> None:
+    services = _expand_with_config([MINIO, MINIO_SETUP, ENGINE], {"name": "p"})
+    assert {"minio", "minio-setup"} <= set(services) and "bucket" not in services
+    assert services["engine"].depends_on == ["catalog", "minio"]
+
+
+def test_an_object_store_provider_that_is_not_installed_fails_closed() -> None:
+    config = {"object_store": {"provider": "nope", "location": "s3://x"}}
+    with pytest.raises(ServiceRoleError, match="object_store.provider is 'nope'.*minio"):
+        _expand_with_config([MINIO, ENGINE], config)
+
+
+def test_an_external_service_declares_no_container() -> None:
+    with pytest.raises(ValueError, match="external service"):
+        ServiceDefinition(name="x", description="", external=True, image="alpine")
+
+
+def test_compose_renders_no_container_for_an_external_provider(tmp_path) -> None:
+    from phlo.plugins.compose.generator import ComposeGenerator
+
+    services = list(_expand_with_config([MINIO, ENGINE], OUTSIDE).values())
+
+    class _Discovery:
+        def discover(self):
+            return {service.name: service for service in services}
+
+        def resolve_dependencies(self, items):
+            return items
+
+        def get_service(self, name):
+            return self.discover().get(name)
+
+    import yaml
+
+    rendered = yaml.safe_load(
+        ComposeGenerator(_Discovery(), host_identity=(1000, 1000)).generate_compose(
+            services, tmp_path
+        )
+    )
+    assert "bucket" not in rendered["services"]
+    assert "engine" in rendered["services"]
+
+
+PORTABLE = ServiceDefinition(
+    name="portable",
+    description="reads keys only some kinds of store have",
+    requires=["object_store"],
+    compose={
+        "environment": {
+            "ENDPOINT": "{{object_store.endpoint}}",
+            "REGION": "{{object_store.region?}}",
+            "PROJECT": "{{object_store.project?}}",
+        },
+        "configs": [
+            {"source": "portable-key", "target": "{{object_store.key_file?}}"},
+            {"source": "portable-s3", "target": "/run/s3"},
+        ],
+    },
+    configs={
+        "portable-key": {"content": "{{object_store.key?}}"},
+        "portable-s3": {"content": "id = {{object_store.access_key?}}\n"},
+    },
+    env_vars={"PORTABLE_REGION": {"default": "{{object_store.region?}}"}},
+)
+KEYED = ServiceDefinition(
+    name="keyed",
+    description="a store with a key file instead of S3 keys",
+    default=True,
+    provides={
+        "object_store": {
+            "endpoint": "https://store.example",
+            "project": "p",
+            "key_file": "/run/secrets/key",
+            "key": "${KEY:?set it}",
+        }
+    },
+)
+
+
+def test_optional_keys_the_provider_lacks_leave_their_settings_out() -> None:
+    [bound] = [
+        service
+        for service in ServiceManifestResolver.expand_dependencies(
+            [PORTABLE], available_services=[KEYED, PORTABLE]
+        )
+        if service.name == "portable"
+    ]
+    assert bound.compose["environment"] == {"ENDPOINT": "https://store.example", "PROJECT": "p"}
+    # A definition whose content needs a missing key goes whole, with its mount.
+    assert set(bound.configs) == {"portable-key"}
+    assert bound.compose["configs"] == [{"source": "portable-key", "target": "/run/secrets/key"}]
+    assert bound.configs["portable-key"]["content"] == "${KEY:?set it}"
+    assert "PORTABLE_REGION" not in bound.env_vars
+
+
+def test_optional_keys_the_provider_declares_are_filled_in() -> None:
+    bound = _expand([PORTABLE, MINIO])["portable"]
+    assert bound.compose["environment"] == {"ENDPOINT": "http://minio:9000"}
+    assert bound.configs["portable-s3"]["content"] == "id = ${MINIO_USER:-minio}\n"
+    assert bound.compose["configs"] == [{"source": "portable-s3", "target": "/run/s3"}]
+
+
+def test_a_required_key_the_provider_lacks_still_fails() -> None:
+    strict = replace(
+        PORTABLE, name="strict", compose={"environment": {"R": "{{object_store.region}}"}}
+    )
+    with pytest.raises(ServiceRoleError, match="does not declare 'region'"):
+        ServiceManifestResolver.expand_dependencies([strict], available_services=[KEYED, strict])

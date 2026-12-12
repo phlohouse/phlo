@@ -4,13 +4,10 @@ See :mod:`phlo.alerts` for the setting itself."""
 
 from __future__ import annotations
 
-import os
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from phlo.capabilities.alerts import (
     ALERT_KINDS,
@@ -19,6 +16,7 @@ from phlo.capabilities.alerts import (
     AlertEvent,
     AlertSource,
 )
+from phlo.config.secret_references import redact
 from phlo.logging_context import get_logger
 
 logger = get_logger(__name__)
@@ -37,7 +35,6 @@ __all__ = [
     "resolve_destinations",
 ]
 
-_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 # Recovery follows the kind it recovers from; a test always goes out.
 _FOLLOWS = {"service_recovered": "service_unhealthy"}
 
@@ -60,22 +57,6 @@ class ResolvedDestination:
         return redact(self.url)
 
 
-def redact(url: str) -> str:
-    """Show only the scheme and host of a URL, which may carry a credential."""
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return "<invalid url>"
-    host = parts.hostname or ""
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    if port:
-        host = f"{host}:{port}"
-    return f"{parts.scheme}://{host}" if parts.scheme else "<invalid url>"
-
-
 def _project_root(project_root: Path | None) -> Path:
     from phlo.config.project import _default_project_root
 
@@ -94,51 +75,24 @@ def alerts_enabled(project_root: Path | None = None) -> bool:
 
 
 def _secret_lookup(project_root: Path):
-    """Read ``${NAME}`` from the process environment, then the project's secrets.
+    """Read ``${NAME}`` from the process environment, then the project's secrets."""
+    from phlo.config.secret_references import project_secret_lookup
 
-    Inside a phlo container the project's secrets are already in the
-    environment; on the host the CLI reads them from the project.
-    """
-    cache: dict[str, str] | None = None
-
-    def lookup(name: str) -> str | None:
-        nonlocal cache
-        value = os.environ.get(name)
-        if value:
-            return value
-        if cache is None:
-            from phlo.config.project_secrets import ProjectSecretsError, read_project_secrets
-
-            phlo_dir = project_root / ".phlo"
-            try:
-                cache = read_project_secrets(phlo_dir) if phlo_dir.is_dir() else {}
-            except ProjectSecretsError as exc:
-                raise AlertsConfigError(
-                    f"alerts: cannot read the project's secrets: {exc}"
-                ) from exc
-        return cache.get(name) or None
-
-    return lookup
+    return project_secret_lookup(project_root)
 
 
 def _expand(raw: str, lookup) -> str:
-    missing: list[str] = []
+    from phlo.config.secret_references import SecretReferenceError, expand_references
 
-    def replace(match: re.Match[str]) -> str:
-        value = lookup(match.group(1))
-        if value is None:
-            missing.append(match.group(1))
-            return ""
-        return value
-
-    url = _REFERENCE.sub(replace, raw)
-    if missing:
-        names = ", ".join(sorted(set(missing)))
+    try:
+        return expand_references(raw, lookup)
+    except SecretReferenceError as exc:
+        if not exc.missing:
+            raise AlertsConfigError(f"alerts: {exc}") from exc
         raise AlertsConfigError(
-            f"alerts: {names} is not set. Set it with `phlo secrets set {missing[0]}` "
-            "and restart the services that send alerts."
-        )
-    return url
+            f"alerts: {', '.join(exc.missing)} is not set. Set it with "
+            f"`phlo secrets set {exc.missing[0]}` and restart the services that send alerts."
+        ) from exc
 
 
 def _destinations() -> list[tuple[str, AlertDestination]]:

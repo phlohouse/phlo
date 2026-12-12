@@ -66,6 +66,9 @@ packages = [
     "phlo-postgrest",
     "phlo-prometheus",
     "phlo-rustfs",
+    "phlo-gcs",
+    "phlo-azure",
+    "phlo-s3",
     "phlo-sling",
     "phlo-superset",
     "phlo-testing",
@@ -361,6 +364,18 @@ when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
+dependency = "phlo-minio"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-rustfs"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
 dependency = "phlo-dlt"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
@@ -374,6 +389,24 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-fivetran"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-gcs"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-azure"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-s3"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

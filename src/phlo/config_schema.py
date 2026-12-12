@@ -789,6 +789,51 @@ class AlertsConfig(BaseModel):
         return [value] if isinstance(value, str) else value
 
 
+_DESTINATION_NAME = r"^[a-z0-9][a-z0-9_-]{0,62}$"
+
+
+class ExportDestinationConfig(BaseModel):
+    """One named place to deliver exports to, such as a client's bucket or SFTP server.
+
+    ``to`` is the destination URL (``s3://bucket/prefix``, ``sftp://host/dir``,
+    ``postgresql://host/db``, ...); an installed export destination recognises
+    it. ``layout`` chooses immutable run folders (``runs``) or one folder
+    replaced on every run (``latest``). Every other key is passed to the
+    destination, which documents and checks it. Values may hold ``${NAME}``
+    references to project secrets.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    to: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    layout: Literal["runs", "latest"] = "runs"
+
+    @model_validator(mode="before")
+    @classmethod
+    def shorthand(cls, value: Any) -> Any:
+        """Accept ``<name>: <url>`` for ``<name>: {to: <url>}``."""
+        return {"to": value} if isinstance(value, str) else value
+
+    def options(self) -> dict[str, Any]:
+        """The destination's own keys: everything except ``to`` and ``layout``."""
+        return dict(self.model_extra or {})
+
+
+class ExportsConfig(BaseModel):
+    """Opt-in delivery of ``@phlo.export`` sets to named destinations.
+
+    Each export names the destinations it delivers to with
+    ``@phlo.export(deliver_to=[...])``; the connection details live here, so
+    the same code delivers to each client's own place in each environment.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    destinations: dict[
+        Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)], ExportDestinationConfig
+    ] = Field(default_factory=dict, description="Destination name -> where and how to deliver.")
+
+
 class SecretsConfig(BaseModel):
     """Opt-in external secret manager for the project's generated credentials.
 
@@ -805,6 +850,30 @@ class SecretsConfig(BaseModel):
     ] = Field(
         description="Installed secret backend that holds the secrets, such as `openbao`; "
         "`phlo secrets use <provider>` moves them there.",
+    )
+
+
+class ObjectStoreConfig(BaseModel):
+    """Opt-in object store outside the stack, such as a cloud bucket.
+
+    Absent means the stack runs its own object store (MinIO by default).
+    ``provider`` names an installed object store provider and ``location`` the
+    bucket (and optional prefix) phlo keeps tables and staged files under; the
+    other keys are that provider's own settings. Credentials never go here: set
+    them with ``phlo secrets set``.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    provider: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^[a-z0-9][a-z0-9_-]*$"),
+    ] = Field(
+        description="Installed object store provider, such as `s3`; "
+        "`phlo init --object-store <url>` records it.",
+    )
+    location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        description="Bucket URL phlo keeps its data under, such as `s3://acme-lake/phlo`.",
     )
 
 
@@ -840,6 +909,39 @@ class QueryAuthConfig(BaseModel):
     )
 
 
+class ConnectConfig(BaseModel):
+    """How tools outside the stack connect to it (``phlo connect``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reader: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Give the query engines a read-only identity (phlo-reader) with a generated "
+            "password, for BI tools and other clients outside the stack. Needs `query_auth`; "
+            "`phlo connect --reader on` records it."
+        ),
+    )
+    catalog: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Run a read-only Iceberg REST catalogue (nessie-reader) for engines outside "
+            "the stack, which also gives them an object store address they can reach. "
+            "`phlo connect --catalog on` records it."
+        ),
+    )
+    host: str | None = Field(
+        default=None,
+        pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$",
+        description=(
+            "Host name tools use to reach the stack. Empty means localhost, where "
+            "the stack publishes its ports unless `--publish-all-interfaces` is used."
+        ),
+    )
+
+
 class PromotionEnvironments(BaseModel):
     """Cross-environment promotion roles, independent of environment names."""
 
@@ -869,8 +971,13 @@ class ProjectConfig(BaseModel):
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.
     secrets: SecretsConfig | None = None
+    # Opt-in object store outside the stack; absent runs the bundled one.
+    object_store: ObjectStoreConfig | None = None
+    # Opt-in export delivery destinations; absent means exports stay local.
+    exports: ExportsConfig | None = None
     tls: TlsConfig = Field(default_factory=TlsConfig)
     query_auth: QueryAuthConfig = Field(default_factory=QueryAuthConfig)
+    connect: ConnectConfig = Field(default_factory=ConnectConfig)
     regulated: bool | None = Field(default=None, strict=True)
     # The phlo.yaml format (phlo.config.migrations); absent means format 1.
     format_version: int | None = Field(default=None, strict=True, ge=1)
@@ -888,6 +995,17 @@ class ProjectConfig(BaseModel):
                 "(`phlo migrate config --write` renames it)"
             )
         return value
+
+    @model_validator(mode="after")
+    def one_object_store_choice(self) -> ProjectConfig:
+        """Refuse an object store provider that disagrees with the capability default."""
+        chosen = self.capabilities.defaults.get("object_store")
+        if self.object_store is not None and chosen and chosen != self.object_store.provider:
+            raise ValueError(
+                "capabilities.defaults.object_store and object_store.provider name different "
+                "providers; keep only object_store.provider"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_environments(self) -> ProjectConfig:

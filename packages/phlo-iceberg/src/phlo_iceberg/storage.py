@@ -11,7 +11,7 @@ from phlo.capabilities.maintenance import MaintenancePreconditionError
 def storage_path_key(path: str) -> str:
     """Normalize URI and PyArrow filesystem paths for reference comparison."""
     parsed = urlsplit(path)
-    if parsed.scheme in {"s3", "s3a", "s3n"}:
+    if parsed.scheme in {"s3", "s3a", "s3n", "gs", "abfs", "abfss"}:
         return f"{parsed.netloc}{parsed.path}".rstrip("/")
     return path.rstrip("/")
 

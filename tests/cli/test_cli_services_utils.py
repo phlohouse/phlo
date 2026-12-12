@@ -396,3 +396,55 @@ def test_stale_generated_build_inputs_reports_only_drifted_copies(tmp_path: Path
         )
         == []
     )
+
+
+def test_regenerate_compose_keeps_the_projects_inline_services(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """phlo connect, services add and backup regenerate the stack; a container the
+    project defines in phlo.yaml must survive that, as it does services init."""
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    service = _service("postgres", default=True)
+    config = {"services": {"emulator": {"type": "inline", "image": "example/emulator:1"}}}
+    generated: list[list[str]] = []
+
+    class DiscoveryFake(FakeDiscovery):
+        def __init__(self) -> None:
+            super().__init__({service.name: service}, default_names=(service.name,))
+
+    class ComposeGeneratorFake:
+        def __init__(self, discovery, host_identity=None) -> None:
+            self.discovery = discovery
+
+        def generate_compose(self, services_to_install, _phlo_dir, **kwargs) -> str:
+            generated.append([item.name for item in services_to_install])
+            return "services: {}\n"
+
+        def generate_env(self, services_to_install, **kwargs) -> str:
+            return ""
+
+        def generate_env_local(self, services_to_install, **kwargs) -> str:
+            return ""
+
+        def copy_service_files(self, services_to_install, _phlo_dir) -> list[str]:
+            return []
+
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.selection.select_services_to_install",
+        lambda **_kwargs: [service],
+    )
+    expanded_with: list[list[str]] = []
+
+    def expand(_discovery, services, *, additional_services=None, **_):
+        expanded_with.append([item.name for item in additional_services or []])
+        return services
+
+    monkeypatch.setattr(service_utils, "expand_service_dependencies", expand)
+    monkeypatch.setattr("phlo.plugins.compose.generator.ComposeGenerator", ComposeGeneratorFake)
+
+    service_utils._regenerate_compose(DiscoveryFake(), config, phlo_dir)
+
+    assert generated == [["postgres", "emulator"]]
+    assert expanded_with == [["emulator"]]

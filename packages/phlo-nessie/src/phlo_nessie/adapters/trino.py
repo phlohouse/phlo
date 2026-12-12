@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import os
 
+from phlo.plugins.object_store import object_store_addressing
+
 from phlo.config.tls import http_scheme
 from phlo.plugins.base import CatalogPlugin, PluginMetadata
 
@@ -42,19 +44,47 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         'rest'
 
     """
-    minio_endpoint = os.environ.get("S3_ENDPOINT", f"{http_scheme()}://minio:9000")
-    s3_region = os.environ.get("AWS_REGION", "us-east-1")
+    store = object_store_addressing()
+    s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
 
     props: dict[str, str] = {
         "connector.name": "iceberg",
         "iceberg.catalog.type": "rest",
         "iceberg.rest-catalog.uri": _nessie_iceberg_rest_uri(),
         "iceberg.rest-catalog.warehouse": "warehouse",
-        "fs.native-s3.enabled": "true",
-        "s3.endpoint": minio_endpoint,
-        "s3.path-style-access": "true",
-        "s3.region": s3_region,
     }
+    if store.protocol == "gs":
+        # Google Cloud Storage, signed with application default credentials
+        # (the key Trino's container mounts), as phlo_trino's catalogs do.
+        props.update(
+            {
+                "fs.gcs.enabled": "true",
+                "gcs.endpoint": store.endpoint,
+                "gcs.auth-type": "APPLICATION_DEFAULT",
+            }
+        )
+    elif store.protocol == "abfss":
+        # Azure Data Lake Storage with the storage account's shared key, which
+        # the Trino entrypoint exports from the file the stack mounts.
+        props.update(
+            {
+                "fs.azure.enabled": "true",
+                "azure.auth-type": "ACCESS_KEY",
+                "azure.access-key": "${ENV:AZURE_STORAGE_ACCOUNT_KEY}",
+                "azure.endpoint": store.endpoint.split(".blob.", 1)[-1].rstrip("/"),
+            }
+        )
+    elif store.protocol != "s3":
+        raise ValueError(f"No Trino file system settings for a {store.protocol}:// store")
+    else:
+        props.update(
+            {
+                "fs.native-s3.enabled": "true",
+                "s3.endpoint": s3_endpoint,
+                "s3.path-style-access": "true" if store.path_style else "false",
+                "s3.region": store.region,
+            }
+        )
     if prefix is not None:
         props["iceberg.rest-catalog.prefix"] = prefix
     return props

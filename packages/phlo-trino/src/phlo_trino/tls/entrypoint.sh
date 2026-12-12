@@ -31,6 +31,13 @@ prepare_config_access() {
     done
 }
 
+# An Azure storage account's shared key, mounted as a file so it is not part of
+# the container configuration. Catalogs read it as ${ENV:AZURE_STORAGE_ACCOUNT_KEY}.
+if [ -r /run/secrets/phlo-azure-key ] && [ -s /run/secrets/phlo-azure-key ]; then
+    AZURE_STORAGE_ACCOUNT_KEY="$(cat /run/secrets/phlo-azure-key)"
+    export AZURE_STORAGE_ACCOUNT_KEY
+fi
+
 if [ "$(id -u)" = 0 ]; then
     prepare_config_access \
         /etc/trino/config.properties \
