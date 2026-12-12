@@ -5417,7 +5417,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo or gs://acme-lake/phlo. The bucket must exist.",
+          "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

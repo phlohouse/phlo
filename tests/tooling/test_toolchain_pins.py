@@ -200,6 +200,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-files",
                 "phlo-fivetran",
                 "phlo-gcs",
+                "phlo-azure",
                 "phlo-s3",
                 "phlo-sling",
                 "phlo-duckdb",

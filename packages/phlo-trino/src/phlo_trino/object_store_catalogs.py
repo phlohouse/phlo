@@ -41,9 +41,28 @@ def filesystem_properties(protocol: str, endpoint: Any = _ENVIRONMENT) -> dict[s
             # an emulator or a public bucket.
             "gcs.auth-type": "APPLICATION_DEFAULT",
         }
+    if protocol == "abfss":
+        # Azure Data Lake Storage, signed with the storage account's shared key.
+        # Trino reaches https://<account>.dfs.<suffix> for the location's
+        # account; the suffix (core.windows.net, or a sovereign cloud's) comes
+        # from the blob endpoint https://<account>.blob.<suffix>.
+        suffix = (
+            "${ENV:AZURE_ENDPOINT_SUFFIX}"
+            if endpoint is _ENVIRONMENT
+            else str(endpoint).split(".blob.", 1)[-1].rstrip("/")
+        )
+        return {
+            "fs.azure.enabled": "true",
+            "azure.auth-type": "ACCESS_KEY",
+            # The Trino entrypoint reads the key from the file the stack mounts.
+            "azure.access-key": "${ENV:AZURE_STORAGE_ACCOUNT_KEY}",
+            "azure.endpoint": suffix,
+        }
     if protocol == "s3":
         return {}
-    raise ValueError(f"Trino cannot read a {protocol}:// object store (it reads s3://, gs://)")
+    raise ValueError(
+        f"Trino cannot read a {protocol}:// object store (it reads s3://, gs://, abfss://)"
+    )
 
 
 def filesystem_lines(protocol: str) -> tuple[str, ...]:

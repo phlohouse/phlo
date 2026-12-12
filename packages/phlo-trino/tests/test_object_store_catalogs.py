@@ -57,3 +57,43 @@ def test_a_catalog_created_at_run_time_names_the_endpoint() -> None:
 def test_a_protocol_trino_cannot_read_is_refused() -> None:
     with pytest.raises(ValueError, match="cannot read a az:// object store"):
         with_filesystem("connector.name=iceberg\n", "az")
+
+
+AZURE = {
+    "object_store": {
+        "provider": "azure",
+        "location": "abfss://lake@acmedata.dfs.core.windows.net/phlo",
+    }
+}
+
+
+def test_an_azure_store_signs_with_the_exported_account_key() -> None:
+    files = generate_catalog_files(AZURE)
+    iceberg = files["trino/catalog/iceberg.properties"]
+    assert "s3." not in iceberg and "fs.native-s3" not in iceberg
+    assert "fs.azure.enabled=true" in iceberg
+    assert "azure.auth-type=ACCESS_KEY" in iceberg
+    assert "azure.access-key=${ENV:AZURE_STORAGE_ACCOUNT_KEY}" in iceberg
+    assert "azure.endpoint=${ENV:AZURE_ENDPOINT_SUFFIX}" in iceberg
+    assert "fs.azure.enabled=true" in files["trino/catalog/delta.properties"]
+
+
+def test_an_azure_catalog_created_at_run_time_names_the_endpoint_suffix() -> None:
+    properties = filesystem_properties("abfss", endpoint="https://acmedata.blob.core.windows.net")
+    assert properties["azure.endpoint"] == "core.windows.net"
+
+
+def test_the_trino_service_mounts_the_azure_key_only_for_azure() -> None:
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
+
+    definition = ServiceDefinition.from_dict(TrinoServicePlugin().service_definition, None)
+    compose = definition.compose
+    assert compose["environment"]["AZURE_ENDPOINT_SUFFIX"] == (
+        "{{object_store.azure_endpoint_suffix?}}"
+    )
+    assert {
+        "source": "trino-azure-key",
+        "target": "{{object_store.azure_key_file?}}",
+    }.items() <= next(
+        item for item in compose["configs"] if item["source"] == "trino-azure-key"
+    ).items()

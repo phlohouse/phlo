@@ -41,7 +41,7 @@ BUNDLED_REGION = "us-east-1"
 
 # URL scheme -> protocol. ``protocol`` is also the object_store role key that
 # tells the stack's services which kind of store they talk to.
-_SCHEMES = {"s3": "s3", "gs": "gs"}
+_SCHEMES = {"s3": "s3", "gs": "gs", "abfss": "abfss"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,13 +172,24 @@ def parse_location(location: str) -> tuple[str, str, str]:
     """Split an object store URL into ``(protocol, bucket, prefix)``.
 
     Raises ValueError for anything but ``<scheme>://<bucket>[/<prefix>]`` with
-    a scheme phlo knows.
+    a scheme phlo knows. An Azure location names its storage account too:
+    ``abfss://<container>@<account>.dfs.<endpoint suffix>[/<prefix>]``, and its
+    ``bucket`` is that whole ``<container>@<host>`` part.
     """
     parsed = urlsplit(location.strip())
     protocol = _SCHEMES.get(parsed.scheme)
     if protocol is None:
         known = ", ".join(f"{scheme}://" for scheme in _SCHEMES)
         raise ValueError(f"object store location must start with {known}, got {location!r}")
+    if protocol == "abfss":
+        container, _, host = parsed.netloc.partition("@")
+        account, _, suffix = host.partition(".dfs.")
+        if not container or not account or not suffix or parsed.query or parsed.fragment:
+            raise ValueError(
+                "object store location must be "
+                f"abfss://<container>@<account>.dfs.core.windows.net[/<prefix>], got {location!r}"
+            )
+        return protocol, parsed.netloc, parsed.path.strip("/")
     if not parsed.netloc or parsed.query or parsed.fragment or "@" in parsed.netloc:
         raise ValueError(
             f"object store location must be {parsed.scheme}://<bucket>[/<prefix>], got {location!r}"

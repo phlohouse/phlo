@@ -89,6 +89,12 @@ chown -R trino:trino "$config"
 if [ -f /run/secrets/trino-s3-credentials ]; then
     chown trino:trino /run/secrets/trino-s3-credentials
 fi
+# An Azure storage account's shared key, mounted as a file so it is not part of
+# the container configuration. Catalogs read it as ${ENV:AZURE_STORAGE_ACCOUNT_KEY}.
+if [ -r /run/secrets/phlo-azure-key ] && [ -s /run/secrets/phlo-azure-key ]; then
+    AZURE_STORAGE_ACCOUNT_KEY="$(cat /run/secrets/phlo-azure-key)"
+    export AZURE_STORAGE_ACCOUNT_KEY
+fi
 TRINO_INTERNAL_SHARED_SECRET="$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
 export TRINO_INTERNAL_SHARED_SECRET
 exec chroot --skip-chdir --userspec=trino:trino --groups=trino / "$@"

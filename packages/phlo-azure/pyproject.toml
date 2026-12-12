@@ -1,0 +1,46 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41", "azure-storage-blob>=12.31"]
+description = "Azure Storage as a Phlo project's object store"
+name = "phlo-azure"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.resources"]
+azure = "phlo_azure.plugin:AzureResourceProvider"
+
+[project.entry-points."phlo.plugins.services"]
+azure = "phlo_azure.plugin:AzureServicePlugin"
+
+[project.license]
+text = "MIT"
+
+[project.readme]
+content-type = "text/plain"
+text = "Keep a Phlo project's tables and staged files in an Azure storage container instead of the bundled MinIO."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_azure = ["service.yaml"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

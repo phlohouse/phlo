@@ -63,6 +63,17 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
                 "gcs.auth-type": "APPLICATION_DEFAULT",
             }
         )
+    elif store.protocol == "abfss":
+        # Azure Data Lake Storage with the storage account's shared key, which
+        # the Trino entrypoint exports from the file the stack mounts.
+        props.update(
+            {
+                "fs.azure.enabled": "true",
+                "azure.auth-type": "ACCESS_KEY",
+                "azure.access-key": "${ENV:AZURE_STORAGE_ACCOUNT_KEY}",
+                "azure.endpoint": store.endpoint.split(".blob.", 1)[-1].rstrip("/"),
+            }
+        )
     elif store.protocol != "s3":
         raise ValueError(f"No Trino file system settings for a {store.protocol}:// store")
     else:
