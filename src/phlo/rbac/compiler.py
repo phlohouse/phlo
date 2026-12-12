@@ -298,6 +298,8 @@ class TrinoCompiler(GovernanceCompiler):
             ("object.write", "project"),
             ("catalog.read", "catalog"),
             ("catalog.manage", "catalog"),
+            ("data_catalog.read", "data_catalog"),
+            ("data_catalog.edit", "data_catalog"),
             ("platform_metadata.read", "platform_metadata"),
             ("observability.read", "observability"),
             ("maintenance.read", "maintenance"),

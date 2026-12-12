@@ -339,6 +339,8 @@ export function CatalogExtensionPage() {
   const [draftDesc, setDraftDesc] = useState('')
   const [editingCol, setEditingCol] = useState(null)
   const [draftColDesc, setDraftColDesc] = useState('')
+  const [draftColClass, setDraftColClass] = useState('')
+  const [draftColTags, setDraftColTags] = useState('')
   const [savingCol, setSavingCol] = useState(false)
   const [newTag, setNewTag] = useState('')
   const [newOwner, setNewOwner] = useState('')
@@ -431,12 +433,24 @@ export function CatalogExtensionPage() {
       const updated = await apiFetch(`/api/v1/catalog/assets/${encodeURIComponent(selected.id)}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          columns: [{ name: colName, description: draftColDesc }],
+          columns: [
+            {
+              name: colName,
+              description: draftColDesc,
+              classification: draftColClass.trim() || null,
+              tags: draftColTags
+                .split(',')
+                .map((t) => t.trim())
+                .filter(Boolean),
+            },
+          ],
         }),
       })
       setSelected(updated)
       setEditingCol(null)
       setDraftColDesc('')
+      setDraftColClass('')
+      setDraftColTags('')
       apiFetch(`/api/v1/catalog/changes?asset_id=${encodeURIComponent(selected.id)}&limit=50`)
         .then(setChanges)
         .catch(() => {})
@@ -734,6 +748,8 @@ export function CatalogExtensionPage() {
         el('div', null, el('div', { className: 'phlo-cat-section-title' }, 'Store'), el('div', null, selected.store || '—')),
         el('div', null, el('div', { className: 'phlo-cat-section-title' }, 'Namespace'), el('div', { className: 'phlo-cat-mono' }, selected.namespace || '—')),
         el('div', null, el('div', { className: 'phlo-cat-section-title' }, 'Schema'), el('div', { className: 'phlo-cat-mono' }, selected.schema_version || '—')),
+        el('div', null, el('div', { className: 'phlo-cat-section-title' }, 'Owner in code'), el('div', null, (selected.metadata && selected.metadata.owner) || '—')),
+        el('div', null, el('div', { className: 'phlo-cat-section-title' }, 'Layer'), el('div', null, (selected.metadata && selected.metadata.layer) || '—')),
       ),
       // Description editor
       el(
@@ -1190,7 +1206,10 @@ export function CatalogExtensionPage() {
                                   c.masked_by
                                     ? el('span', { className: 'phlo-cat-badge phlo-cat-badge-mask phlo-cat-mono' }, `mask:${c.masked_by}`)
                                     : null,
-                                  !c.classification && !c.masked_by ? el('span', { className: 'phlo-cat-muted' }, '—') : null,
+                                  ...(c.tags || []).map((t) => el('span', { key: `tag:${t}`, className: 'phlo-cat-badge' }, t)),
+                                  !c.classification && !c.masked_by && !(c.tags || []).length
+                                    ? el('span', { className: 'phlo-cat-muted' }, '—')
+                                    : null,
                                 ),
                               ),
                               el(
@@ -1199,13 +1218,29 @@ export function CatalogExtensionPage() {
                                 editingCol === c.name
                                   ? el(
                                       'div',
-                                      { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+                                      { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', minWidth: '260px' } },
                                       el('input', {
                                         className: 'phlo-cat-input',
-                                        style: { padding: '4px 8px', fontSize: '12px' },
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '1 1 100%' },
                                         value: draftColDesc,
                                         placeholder: 'Column description…',
                                         onChange: (e) => setDraftColDesc(e.target.value),
+                                      }),
+                                      el('input', {
+                                        className: 'phlo-cat-input',
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '1 1 90px' },
+                                        value: draftColClass,
+                                        placeholder: 'Classification',
+                                        'aria-label': 'Classification',
+                                        onChange: (e) => setDraftColClass(e.target.value),
+                                      }),
+                                      el('input', {
+                                        className: 'phlo-cat-input',
+                                        style: { padding: '4px 8px', fontSize: '12px', flex: '2 1 140px' },
+                                        value: draftColTags,
+                                        placeholder: 'Tags, comma separated',
+                                        'aria-label': 'Tags',
+                                        onChange: (e) => setDraftColTags(e.target.value),
                                       }),
                                       el(
                                         'button',
@@ -1227,6 +1262,8 @@ export function CatalogExtensionPage() {
                                           onClick: () => {
                                             setEditingCol(null)
                                             setDraftColDesc('')
+                                            setDraftColClass('')
+                                            setDraftColTags('')
                                           },
                                         },
                                         'Cancel',
@@ -1249,6 +1286,8 @@ export function CatalogExtensionPage() {
                                           onClick: () => {
                                             setEditingCol(c.name)
                                             setDraftColDesc(c.human_description || c.description || '')
+                                            setDraftColClass(c.human_classification || '')
+                                            setDraftColTags((c.human_tags || []).join(', '))
                                           },
                                         },
                                         'Edit',

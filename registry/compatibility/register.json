@@ -58,7 +58,7 @@
     {
       "surface": "cli",
       "subject": "phlo dbt publishing scaffold --iceberg-schema",
-      "change": "deprecated",
+      "change": "removed",
       "deprecated_in": "0.20.0",
       "removed_in": "0.21.0",
       "replacement": "--physical-schema",

@@ -1335,6 +1335,9 @@ DEV_PLATFORM_READS = (
     ("run.read", "run", ("project_id=*",)),
     # Writing reviewed source workflow files into the local project (Sources page).
     ("object.write", "project", ("project",)),
+    # The data catalogue (descriptions, owners, tags, terms) has no environments.
+    ("data_catalog.read", "data_catalog", ("*",)),
+    ("data_catalog.edit", "data_catalog", ("*",)),
 )
 
 

@@ -1108,20 +1108,6 @@ def _configure_observatory_dev(
                 "resource": {"type": "admin", "id_pattern": "*"},
             },
             {
-                "policy_id": "observatory-dev-catalog-read",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "catalog.read",
-                "resource": {"type": "catalog", "id_pattern": "*"},
-            },
-            {
-                "policy_id": "observatory-dev-catalog-manage",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "catalog.manage",
-                "resource": {"type": "catalog", "id_pattern": "*"},
-            },
-            {
                 "policy_id": "observatory-dev-settings-read",
                 "effect": "allow",
                 "principal": {"roles": ["admin"]},

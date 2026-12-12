@@ -5,7 +5,7 @@ default: false
 profile: api
 phlo_dev: true
 
-image: ghcr.io/phlohouse/phlo-api:0.19.0
+image: ghcr.io/phlohouse/phlo-api:0.20.0
 build:
     context: .
     dockerfile: phlo-api/Dockerfile
@@ -489,6 +489,9 @@ secret_env:
         PHLO_NOTEBOOK_SCHEDULE_KEY: ${PHLO_NOTEBOOK_SCHEDULE_KEY:-}
         PHLO_V1_PREVIEW_PASSWORD_KEY: ${PHLO_V1_PREVIEW_PASSWORD_KEY:-}
     conditional_variables:
+        # Signs proxied data catalogue requests; generated once the catalogue is added.
+        PHLO_CATALOG_PROXY_KEY:
+            PHLO_CATALOG_PROXY_KEY: ${PHLO_CATALOG_PROXY_KEY:-}
         # Query sign-in (query_auth in phlo.yaml): the API's own Trino identity.
         PHLO_QUERY_AUTH:
             TRINO_USER: ${PHLO_API_TRINO_USER:-phlo-api}

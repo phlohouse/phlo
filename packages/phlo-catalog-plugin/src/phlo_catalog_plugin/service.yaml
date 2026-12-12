@@ -3,7 +3,7 @@ description: Lightweight Rust data catalogue for Phlo lakehouses (phlo-catalog)
 category: metadata
 default: false
 
-image: ghcr.io/phlohouse/phlo-catalog:main@sha256:1ea6b68e70b8c4b5f1e5c9e101d1bd7af8a4bb3e02d2136fb183d414db1b7949
+image: ghcr.io/phlohouse/phlo-catalog:sha-787627c@sha256:69d6408292e5d9b6b32ef8e08bd2417ff054c09a7e20307356e92442a5bf74a9
 
 depends_on:
   - postgres
@@ -25,10 +25,14 @@ compose:
   environment:
     PHLO_CATALOG_HOST: "0.0.0.0"
     PHLO_CATALOG_PORT: "8085"
-    PHLO_CATALOG_AUTH_MODE: ${PHLO_CATALOG_AUTH_MODE:-dev}
-    PHLO_JWKS_URL: ${PHLO_JWKS_URL:-}
-    PHLO_JWT_ISSUER: ${PHLO_JWT_ISSUER:-}
-    PHLO_JWT_AUDIENCE: ${PHLO_JWT_AUDIENCE:-}
+    # Unset follows the lakehouse's sign-in: hardened once `phlo services
+    # init --auth` (or any sign-in provider) is on, open otherwise.
+    PHLO_CATALOG_AUTH_MODE: ${PHLO_CATALOG_AUTH_MODE:-}
+    PHLO_AUTHENTICATION_PROVIDER: ${PHLO_AUTHENTICATION_PROVIDER:-}
+    PHLO_JWKS_URL: ${PHLO_JWKS_URL:-${PHLO_AUTH_JWT_JWKS_URL:-}}
+    PHLO_JWT_ISSUER: ${PHLO_JWT_ISSUER:-${PHLO_AUTH_JWT_ISSUER:-}}
+    PHLO_JWT_AUDIENCE: ${PHLO_JWT_AUDIENCE:-${PHLO_AUTH_JWT_AUDIENCE:-}}
+    PHLO_CATALOG_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
     PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS: ${PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:-90}
   ports:
     - "${PHLO_CATALOG_PORT:-8085}:8085"
@@ -47,14 +51,18 @@ env_vars:
     default: "http://localhost:8085"
     description: Base URL of phlo-catalog for host-side `phlo catalogue` commands (containers get the in-network address)
   PHLO_CATALOG_AUTH_MODE:
-    default: "dev"
-    description: Auth mode (dev or hardened)
-  PHLO_CATALOG_INGEST_TOKENS:
     default: ""
-    description: Comma-separated service tokens accepted for catalog.ingest in hardened mode
+    description: Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in)
   PHLO_CATALOG_INGEST_TOKEN:
     default: ""
-    description: Bearer token sent by Phlo hooks and CLI when pushing to phlo-catalog
+    description: Service token Phlo hooks and the `phlo catalogue` CLI push metadata with (catalog.ingest)
+    secret: true
+    rotate: restart
+  PHLO_CATALOG_PROXY_KEY:
+    default: ""
+    description: Key phlo-api signs proxied catalogue requests with, naming the caller and the action phlo RBAC allowed
+    secret: true
+    rotate: restart
   PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS:
     default: 90
     description: Days before soft-deleted catalogue assets are permanently purged
@@ -63,4 +71,5 @@ secret_env:
   user: "10001:10001"
   variables:
     DATABASE_URL: postgres://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
-    PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKENS:-}
+    PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKEN:?Run phlo services init to generate PHLO_CATALOG_INGEST_TOKEN}
+    PHLO_CATALOG_PROXY_KEY: ${PHLO_CATALOG_PROXY_KEY:?Run phlo services init to generate PHLO_CATALOG_PROXY_KEY}

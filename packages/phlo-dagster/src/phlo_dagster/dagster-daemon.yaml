@@ -5,7 +5,7 @@ category: orchestration
 default: true
 phlo_dev: true
 
-image: ghcr.io/phlohouse/phlo-dagster:0.19.0
+image: ghcr.io/phlohouse/phlo-dagster:0.20.0
 build:
   context: .
   dockerfile: dagster/Dockerfile
@@ -98,6 +98,9 @@ secret_env:
     SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-}
   # Observer credentials only reach the container when the observer is wired in.
   conditional_variables:
+    # The data catalogue's push token, generated once the catalogue is added.
+    PHLO_CATALOG_INGEST_TOKEN:
+      PHLO_CATALOG_INGEST_TOKEN: ${PHLO_CATALOG_INGEST_TOKEN:-}
     OBSERVE_HTTP_ENDPOINT:
       OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
       OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"

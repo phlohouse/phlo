@@ -1,2 +1,0 @@
-### Added
-- phlo: a step that fails keeps its debug detail. While a step runs, debug-level log lines from phlo and from the project are held in memory; a successful step throws them away and a failed one writes them to the run, each under the stage and at the time it was written. `phlo logs --run <id> --verbose` (or `--level debug`) shows them, and the default view says how many lines were kept. Nothing extra reaches the console or log files, third-party libraries keep their own level, and `PHLO_RUN_KEEP_DEBUG=false` turns it off
