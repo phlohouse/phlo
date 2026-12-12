@@ -18,8 +18,8 @@ Publishes ClickHouse capability specs through phlo.capabilities and phlo.plugins
 from __future__ import annotations
 
 from phlo.capabilities import (
-    ExportDestinationSpec,
     CapabilitySupport,
+    ExportDestinationSpec,
     PublishTargetSpec,
     ResourceSpec,
     SlingConnectionSpec,
@@ -139,7 +139,9 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
         """Load ``@phlo.export`` CSV and Parquet outputs into tables of a ClickHouse database."""
         from phlo_clickhouse.export_destination import ClickHouseTableDestination
 
-        return [ExportDestinationSpec(name="clickhouse_table", provider=ClickHouseTableDestination())]
+        return [
+            ExportDestinationSpec(name="clickhouse_table", provider=ClickHouseTableDestination())
+        ]
 
     def get_publish_targets(self) -> list[PublishTargetSpec]:
         """Return list of ClickHouse publish target specifications."""
