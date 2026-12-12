@@ -70,7 +70,7 @@ def declares_packages(project_dir: Path) -> bool:
             continue
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
             return True
         if document is None:
             continue

@@ -115,6 +115,12 @@ def test_an_unreadable_packages_file_still_runs_deps(tmp_path: Path) -> None:
     assert hooks.declares_packages(tmp_path)
 
 
+def test_a_packages_file_that_is_not_utf8_still_runs_deps(tmp_path: Path) -> None:
+    (tmp_path / "packages.yml").write_bytes(b"packages:\n  - package: \xff\xfe\n")
+
+    assert hooks.declares_packages(tmp_path)
+
+
 def test_dependencies_yml_projects_count_as_packages(tmp_path: Path) -> None:
     (tmp_path / "dependencies.yml").write_text("projects:\n  - name: upstream\n")
 
