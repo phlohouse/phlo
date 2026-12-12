@@ -144,3 +144,14 @@ def test_rustfs_resource_provider_exposes_object_store(monkeypatch) -> None:
         object_stores[0].metadata["endpoint"]
         == object_stores[0].provider.to_sling_connection()["endpoint"]
     )
+
+
+def test_object_store_addressing_is_the_lake_bucket_inside_the_stack() -> None:
+    """RustFS keeps one path-style ``lake`` bucket, reached as the stack's services do."""
+    from phlo_rustfs.plugin import RustfsObjectStoreProvider
+
+    store = RustfsObjectStoreProvider().addressing()
+    assert store.root == "s3://lake"
+    assert store.endpoint == "http://rustfs:9000"
+    assert store.path_style is True
+    assert store.region
