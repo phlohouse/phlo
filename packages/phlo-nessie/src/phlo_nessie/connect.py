@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from phlo.config.project import configured_role_providers
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
 from phlo.connect.context import expand
 
@@ -129,7 +130,15 @@ class NessieReaderConnectEndpoint:
         credential = ConnectCredential(sign_in="token" if signed_in else "none", access="read")
         warnings = [_READER_FILES]
         storage = context.env.get("NESSIE_READER_S3_ENDPOINT", "")
-        if context.host not in {"localhost", "127.0.0.1"} and context.host not in storage:
+        # A store inside the stack (MinIO, RustFS) is published on this machine, so
+        # tools elsewhere need an address on connect.host. A bucket outside the
+        # stack (phlo.yaml object_store block) is reached at its own address.
+        outside_store = "object_store" in configured_role_providers(context.config)
+        if (
+            not outside_store
+            and context.host not in {"localhost", "127.0.0.1"}
+            and context.host not in storage
+        ):
             warnings.append(
                 f"connect.host is {context.host}, but this catalogue gives tools the object "
                 "store at localhost: set NESSIE_READER_S3_ENDPOINT in phlo.yaml env to the "

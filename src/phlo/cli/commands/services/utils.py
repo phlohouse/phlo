@@ -1511,8 +1511,20 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         enabled_names=enabled_names,
         disabled_names=disabled_names,
     )
+    # Containers the project defines itself in phlo.yaml stay in the stack, as
+    # services init keeps them.
+    inline_services = inline_service_definitions(config)
+    inline_names = {service.name for service in inline_services}
+    services_to_install = [
+        *(service for service in services_to_install if service.name not in inline_names),
+        *inline_services,
+    ]
     services_to_install = expand_service_dependencies(
-        discovery, services_to_install, excluded=disabled_names, project_config=config
+        discovery,
+        services_to_install,
+        additional_services=inline_services or None,
+        excluded=disabled_names,
+        project_config=config,
     )
     services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
     services_to_install = apply_backup_overlays(services_to_install, config)

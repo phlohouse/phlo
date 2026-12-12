@@ -49,7 +49,15 @@ This records `connect: {catalog: true}` and starts `nessie-reader`: a second Nes
 
 Tools still read table files with the object store's own keys, which can change files directly. Treat those keys like an administrator password.
 
-When the tables are in your own bucket (`object_store: {provider: s3}`, see [Keep tables in your bucket](keep-tables-in-your-bucket.md)), tools read it at the bucket's own address with the project's `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Better: create an identity that may only list and read under the location and give tools its keys. Snowflake reaches a bucket on AWS through an IAM role it assumes; the Snowflake recipe shows the steps.
+When the tables are in your own bucket (see [Keep tables in your bucket](keep-tables-in-your-bucket.md)), tools read it at the bucket's own address with the project's own credential, and the stack's own catalogue works for them too, because the bucket has no separate internal address:
+
+| Store | Tools sign in with | DuckDB reads files through | Spark and Databricks use |
+| --- | --- | --- | --- |
+| S3 (`provider: s3`) | `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` | DuckDB's own S3 support | `iceberg-aws-bundle`, `S3FileIO` |
+| Cloud Storage (`provider: gcs`) | the service account key `GCS_SERVICE_ACCOUNT_KEY`, saved as a file (`GOOGLE_APPLICATION_CREDENTIALS`) | Python's `gcsfs` | `iceberg-gcp-bundle`, `GCSFileIO` |
+| Azure (`provider: azure`) | the account key `AZURE_STORAGE_ACCOUNT_KEY` | Python's `adlfs` | `iceberg-azure-bundle`, `ADLSFileIO` |
+
+DuckDB's own Cloud Storage support takes only HMAC keys and its Azure support reads `abfss://` only through the Data Lake API, so for those stores the DuckDB recipe is a few lines of Python that register the same filesystem phlo itself uses. Better than the project's credential: create an identity that may only list and read under the location and give tools that instead. Snowflake reaches an AWS bucket through an IAM role it assumes, a Cloud Storage bucket through a service account it creates, and an Azure container through an app you consent to; the Snowflake recipe shows the steps.
 
 ## 5. Reach the stack from another machine
 
@@ -72,7 +80,7 @@ With TLS on, each recipe says how its tool trusts the stack's certificate author
 
 ## What was checked
 
-These recipes were run against a live stack: the Python `trino` client, the Trino JDBC driver, Metabase, DuckDB, PyIceberg and Spark 3.5 with Iceberg 1.10, with and without TLS and sign-in. Power BI, Tableau, Looker, Databricks and Snowflake follow their vendors' documentation for Trino and Iceberg REST catalogues and need accounts or Windows to try.
+These recipes were run against a live stack: the Python `trino` client, the Trino JDBC driver, Metabase, DuckDB, PyIceberg and Spark 3.5 with Iceberg 1.10, with and without TLS and sign-in. The DuckDB, PyIceberg and Spark recipes were also run against tables in an Azure container (the Azurite emulator under Azure's own host names) and a Cloud Storage bucket (fake-gcs-server). Power BI, Tableau, Looker, Databricks and Snowflake follow their vendors' documentation for Trino and Iceberg REST catalogues and need accounts or Windows to try.
 
 ## Write your own
 

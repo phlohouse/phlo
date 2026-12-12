@@ -15,15 +15,18 @@ import os
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities import ObjectStoreSpec, ResourceSpec
+from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import (
     ListedObject,
     ObjectListPage,
     ObjectStoreAddressing,
     ObjectStoreUnreachable,
 )
+from phlo.connect.context import ConnectContext
+from phlo.connect.model import ConnectCredential, ConnectEndpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo_azure.settings import (
+    ENDPOINT_SUFFIX,
     KEY_FILE,
     KEY_SECRET,
     PROVIDER,
@@ -31,6 +34,7 @@ from phlo_azure.settings import (
     container_from_config,
     generate_provides,
     parse_key,
+    selected,
 )
 
 AzureServicePlugin = service_plugin_class(
@@ -222,6 +226,49 @@ def check_container(container: AzureContainer, key: str) -> str:
     return f"{container.root} reachable at {container.blob_endpoint}"
 
 
+class AzureConnectEndpoint:
+    """The project's container as a ``phlo connect`` endpoint, for Iceberg recipes.
+
+    The container is outside the stack, so tools reach it at the storage
+    account's own endpoints, signing in with the account's key unless the
+    person hands out a narrower credential.
+    """
+
+    def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
+        """The container's endpoint, or None when phlo.yaml picks another object store."""
+        if not selected(context.config):
+            return None
+        container = container_from_config(context.config)
+        return ConnectEndpoint(
+            name=PROVIDER,
+            protocol="azure",
+            title=f"Azure storage container {container.root}",
+            url=container.blob_endpoint,
+            credential=ConnectCredential(
+                sign_in="access_key",
+                access="write",
+                user=container.account,
+                secret=KEY_SECRET,
+            ),
+            host=f"{container.account}.blob.{ENDPOINT_SUFFIX}",
+            port=443,
+            tls=True,
+            properties={
+                "location": container.root,
+                "account": container.account,
+                "endpoint_suffix": ENDPOINT_SUFFIX,
+            },
+            warnings=(
+                "This is the storage account's own key: a tool holding it can change and "
+                "delete every file in the account.",
+            ),
+            hints=(
+                "For read-only access, give the tool a SAS token or a Microsoft Entra identity "
+                f"with Storage Blob Data Reader on the {container.container} container instead.",
+            ),
+        )
+
+
 class AzureResourceProvider(ResourceProviderPlugin):
     """Registers the project's container as the ``azure`` object store capability."""
 
@@ -239,6 +286,10 @@ class AzureResourceProvider(ResourceProviderPlugin):
     def get_resources(self) -> list[ResourceSpec]:
         """No generic resources: the container is exposed as an object store."""
         return []
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer the container to tools reading Iceberg tables from outside the stack."""
+        return [ConnectEndpointSpec(name=PROVIDER, provider=AzureConnectEndpoint())]
 
     def get_object_stores(self) -> list[ObjectStoreSpec]:
         """Return the ``azure`` object store; reading phlo.yaml waits until it is used."""
