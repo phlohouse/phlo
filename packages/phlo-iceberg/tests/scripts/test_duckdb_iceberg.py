@@ -55,8 +55,8 @@ def _configure_s3_session(conn) -> str:
     conn.execute(f"SET s3_endpoint = '{minio_endpoint}'")
     conn.execute("SET s3_use_ssl = false")
     conn.execute("SET s3_url_style = 'path'")
-    conn.execute(f"SET s3_access_key_id = '{os.getenv('MINIO_ROOT_USER', 'minio')}'")
-    conn.execute(f"SET s3_secret_access_key = '{os.getenv('MINIO_ROOT_PASSWORD', 'minio123')}'")
+    conn.execute(f"SET s3_access_key_id = '{os.getenv('MINIO_ROOT_USER') or 'minio'}'")
+    conn.execute(f"SET s3_secret_access_key = '{os.getenv('MINIO_ROOT_PASSWORD') or 'minio123'}'")
     return minio_endpoint
 
 
@@ -72,7 +72,7 @@ def test_duckdb_iceberg_extension_and_s3_session():
     assert not conn.execute("SELECT current_setting('s3_use_ssl')").fetchone()[0]
 
 
-def test_duckdb_reads_phlo_iceberg_tables(monkeypatch, request):
+def test_duckdb_reads_phlo_iceberg_tables(monkeypatch):
     """iceberg_scan reads raw.entries through Nessie/MinIO with working projection."""
     conn = _connect_duckdb()
     _configure_s3_session(conn)
@@ -82,11 +82,16 @@ def test_duckdb_reads_phlo_iceberg_tables(monkeypatch, request):
 
     # The catalog reads MinIO with the same credentials as the DuckDB session.
     # A shell without a generated project has none, and the catalog fails
-    # closed on a missing secret before it ever contacts Nessie.
-    if not get_settings().iceberg_s3_secret_key:
-        monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", os.getenv("MINIO_ROOT_PASSWORD", "minio123"))
-        get_settings.cache_clear()
-        request.addfinalizer(get_settings.cache_clear)
+    # closed on a missing secret before it ever contacts Nessie. Set it on the
+    # settings the catalog will read: an environment variable can lose to an
+    # empty alias that an earlier test or the shell left behind.
+    settings = get_settings()
+    if not settings.iceberg_s3_secret_key:
+        monkeypatch.setattr(
+            settings,
+            "iceberg_s3_secret_key",
+            os.getenv("MINIO_ROOT_PASSWORD") or "minio123",
+        )
 
     try:
         catalog = get_catalog(ref="main")
