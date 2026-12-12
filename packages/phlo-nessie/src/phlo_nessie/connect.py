@@ -129,7 +129,10 @@ class NessieReaderConnectEndpoint:
         credential = ConnectCredential(sign_in="token" if signed_in else "none", access="read")
         warnings = [_READER_FILES]
         storage = context.env.get("NESSIE_READER_S3_ENDPOINT", "")
-        if context.host not in {"localhost", "127.0.0.1"} and context.host not in storage:
+        # Only a store published on this machine (MinIO, RustFS) is given at localhost;
+        # a bucket outside the stack is reached at its own address from anywhere.
+        local_storage = not storage or "localhost" in storage or "127.0.0.1" in storage
+        if context.host not in {"localhost", "127.0.0.1"} and local_storage:
             warnings.append(
                 f"connect.host is {context.host}, but this catalogue gives tools the object "
                 "store at localhost: set NESSIE_READER_S3_ENDPOINT in phlo.yaml env to the "

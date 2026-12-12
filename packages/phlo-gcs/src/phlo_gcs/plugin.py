@@ -19,13 +19,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from phlo.capabilities import ObjectStoreSpec, ResourceSpec
+from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import (
     ListedObject,
     ObjectListPage,
     ObjectStoreAddressing,
     ObjectStoreUnreachable,
 )
+from phlo.connect.context import ConnectContext
+from phlo.connect.model import ConnectCredential, ConnectEndpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo_gcs.settings import (
     KEY_FILE,
@@ -35,6 +37,7 @@ from phlo_gcs.settings import (
     bucket_from_config,
     generate_provides,
     parse_key,
+    selected,
 )
 
 GCSServicePlugin = service_plugin_class(
@@ -303,6 +306,59 @@ def check_bucket(bucket: GCSBucket, key: dict[str, Any] | None) -> str:
     return f"{bucket.root} reachable at {bucket.endpoint}"
 
 
+class GCSConnectEndpoint:
+    """The project's bucket as a ``phlo connect`` endpoint, for Iceberg recipes.
+
+    The bucket is outside the stack, so tools reach it at the endpoint phlo.yaml
+    names, signing in with the project's service account key unless the person
+    hands out a narrower one.
+    """
+
+    def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
+        """The bucket's endpoint, or None when phlo.yaml picks another object store."""
+        if not selected(context.config):
+            return None
+        bucket = bucket_from_config(context.config)
+        address = urlsplit(bucket.endpoint)
+        tls = address.scheme == "https"
+        keyed = bucket.auth == "key"
+        return ConnectEndpoint(
+            name=PROVIDER,
+            protocol="gcs",
+            title=f"Cloud Storage bucket {bucket.root}",
+            url=bucket.endpoint,
+            credential=ConnectCredential(
+                sign_in="access_key" if keyed else "none",
+                access="write",
+                secret=KEY_SECRET if keyed else None,
+            ),
+            host=address.hostname,
+            port=address.port or (443 if tls else 80),
+            tls=tls,
+            properties={
+                "location": bucket.root,
+                **({"project": bucket.project} if bucket.project else {}),
+                "emulated": "true" if bucket.emulated else "false",
+            },
+            warnings=(
+                (
+                    "This is the project's own service account key: a tool holding it can "
+                    "change and delete every table file.",
+                )
+                if keyed
+                else ()
+            ),
+            hints=(
+                (
+                    "For read-only access, create a service account with Storage Object "
+                    f"Viewer on {bucket.root} and give the tool its key instead.",
+                )
+                if keyed
+                else ()
+            ),
+        )
+
+
 class GCSResourceProvider(ResourceProviderPlugin):
     """Registers the project's bucket as the ``gcs`` object store capability."""
 
@@ -320,6 +376,10 @@ class GCSResourceProvider(ResourceProviderPlugin):
     def get_resources(self) -> list[ResourceSpec]:
         """No generic resources: the bucket is exposed as an object store."""
         return []
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer the bucket to tools reading Iceberg tables from outside the stack."""
+        return [ConnectEndpointSpec(name=PROVIDER, provider=GCSConnectEndpoint())]
 
     def get_object_stores(self) -> list[ObjectStoreSpec]:
         """Return the ``gcs`` object store; reading phlo.yaml waits until it is used."""

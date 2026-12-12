@@ -94,3 +94,12 @@ def test_the_read_only_catalogue_warns_when_tools_reach_another_host() -> None:
 
 def test_no_read_only_catalogue_until_it_is_turned_on() -> None:
     assert _reader(services=SERVICES) is None
+
+
+def test_a_bucket_outside_the_stack_needs_no_published_address() -> None:
+    # Cloud Storage and Azure are reached at their own endpoints from anywhere.
+    endpoint = _reader(
+        {"NESSIE_READER_S3_ENDPOINT": "https://storage.googleapis.com/"}, host="lake.example.com"
+    )
+    assert endpoint is not None
+    assert len(endpoint.warnings) == 1

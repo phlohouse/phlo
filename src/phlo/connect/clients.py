@@ -8,6 +8,11 @@ Protocols used here, each registered by the package that brings the service:
 * ``s3``: the S3-compatible object store holding the table files;
   ``properties["region"]``, ``properties["path_style"]``, and
   ``properties["cloud"] == "aws"`` for a bucket on AWS itself.
+* ``gcs``: a Google Cloud Storage bucket holding the table files;
+  ``properties["project"]``, ``properties["emulated"]``; the credential's
+  secret is the service account's JSON key.
+* ``azure``: an Azure storage container holding the table files;
+  ``properties["account"]``; the credential's secret is the account key.
 * ``ducklake``: a DuckLake catalogue on this machine; ``url`` is the DuckDB
   ``ducklake:`` connection string, ``properties["data_path"]`` the Parquet files.
 
@@ -219,13 +224,18 @@ def _python(endpoint: ConnectEndpoint, _: Endpoints) -> ClientRecipe:
     )
 
 
+# Object store protocols a catalogue recipe can combine with, in this order.
+STORAGE_PROTOCOLS = ("s3", "gcs", "azure")
+
+
 def _storage(endpoints: Endpoints) -> ConnectEndpoint:
-    storage = endpoints.get("s3")
-    if storage is None:
-        raise RecipeUnavailable(
-            "the catalogue's table files are in an object store this stack does not publish"
-        )
-    return storage
+    for protocol in STORAGE_PROTOCOLS:
+        storage = endpoints.get(protocol)
+        if storage is not None:
+            return storage
+    raise RecipeUnavailable(
+        "the catalogue's table files are in an object store this stack does not publish"
+    )
 
 
 def _reachable_storage(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ConnectEndpoint:
@@ -235,16 +245,19 @@ def _reachable_storage(endpoint: ConnectEndpoint, endpoints: Endpoints) -> Conne
     config win over their own setting, so the catalogue must give one they can
     reach. The stack's own catalogue gives its internal address.
     """
-    if endpoint.properties.get("storage_address") == "internal":
+    storage = _storage(endpoints)
+    # Only an S3 store has a separate internal address; Cloud Storage and Azure
+    # are reached at the same endpoint from everywhere.
+    if storage.protocol == "s3" and endpoint.properties.get("storage_address") == "internal":
         raise RecipeUnavailable(
             "this engine reads table files at the address the catalogue gives, and the "
             "stack's catalogue gives its internal one: run phlo connect --catalog on for a "
             "read-only catalogue that gives one outside tools can reach"
         )
-    return _storage(endpoints)
+    return storage
 
 
-def _s3_host(storage: ConnectEndpoint) -> str:
+def _storage_host(storage: ConnectEndpoint) -> str:
     return storage.url.split("://", 1)[-1].rstrip("/")
 
 
@@ -275,6 +288,8 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
             snippet_language="sql",
         )
     storage = _storage(endpoints)
+    if storage.protocol != "s3":
+        return _duckdb_fsspec(endpoint, storage)
     use_ssl = "true" if storage.tls else "false"
     secret = storage.credential.secret
     ca_file = endpoint.ca_file or storage.ca_file
@@ -289,7 +304,7 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         "    TYPE s3,\n"
         f"    KEY_ID '{storage.credential.user or ''}',\n"
         f"    SECRET '{secret_ref(secret) if secret else ''}',\n"
-        f"    ENDPOINT '{_s3_host(storage)}',\n"
+        f"    ENDPOINT '{_storage_host(storage)}',\n"
         f"    REGION '{storage.properties.get('region', 'us-east-1')}',\n"
         f"    URL_STYLE '{'path' if _path_style(storage) else 'vhost'}',\n"
         f"    USE_SSL {use_ssl}\n"
@@ -315,11 +330,113 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     )
 
 
+def _key_file_step(storage: ConnectEndpoint) -> tuple[str, ...]:
+    """Where a Cloud Storage recipe's service account key comes from."""
+    if storage.credential.secret is None:
+        return ()
+    return (
+        f"Save the service account's JSON key ({secret_ref(storage.credential.secret)}) as "
+        "key.json and set GOOGLE_APPLICATION_CREDENTIALS=key.json.",
+    )
+
+
+def _fsspec_filesystem(storage: ConnectEndpoint) -> tuple[str, str, list[str]]:
+    """The pip package, constructor and arguments of the fsspec filesystem for ``storage``."""
+    if storage.protocol == "gcs":
+        arguments = ['token="key.json"' if storage.credential.secret else 'token="anon"']
+        if storage.properties.get("project"):
+            arguments.append(f'project="{storage.properties["project"]}"')
+        if storage.properties.get("emulated") == "true":
+            arguments.append(f'endpoint_url="{storage.url}"')
+        return "gcsfs", "gcsfs.GCSFileSystem", arguments
+    if storage.protocol == "azure":
+        secret = storage.credential.secret
+        return (
+            "adlfs",
+            "adlfs.AzureBlobFileSystem",
+            [
+                f'account_name="{storage.properties.get("account", storage.credential.user or "")}"',
+                f'account_key="{secret_ref(secret) if secret else ""}"',
+            ],
+        )
+    raise RecipeUnavailable(f"no recipe reads table files from a {storage.protocol} store")
+
+
+def _duckdb_fsspec(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> ClientRecipe:
+    """DuckDB from Python, reading table files through an fsspec filesystem.
+
+    DuckDB's own Cloud Storage support takes only HMAC keys, and its Azure
+    support reads ``abfss://`` through the Data Lake API alone, so the table
+    files go through the same Python filesystems phlo itself uses.
+    """
+    package, constructor, arguments = _fsspec_filesystem(storage)
+    lines = [
+        "import duckdb",
+        f"import {package}",
+        "",
+        "con = duckdb.connect()",
+        f"con.register_filesystem({constructor}({', '.join(arguments)}))",
+        'con.execute("INSTALL iceberg; LOAD iceberg")',
+    ]
+    ca_file = endpoint.ca_file
+    if endpoint.tls and ca_file:
+        # DuckDB's HTTP client keeps its own trust list: point it at the stack's CA.
+        lines.append(
+            f"con.execute(\"INSTALL httpfs; LOAD httpfs; SET ca_cert_file = '{ca_file}'\")"
+        )
+    warehouse = endpoint.properties.get("warehouse", "warehouse")
+    lines += [
+        "con.execute(",
+        f"    \"ATTACH '{warehouse}' AS phlo (TYPE iceberg, ENDPOINT '{endpoint.url.rstrip('/')}', \"",
+        "    \"AUTHORIZATION_TYPE 'none', ACCESS_DELEGATION_MODE 'none')\"",
+        ")",
+        'print(con.sql("SHOW ALL TABLES"))',
+    ]
+    return ClientRecipe(
+        endpoint=endpoint.name,
+        steps=(
+            f"pip install duckdb {package}",
+            *(_key_file_step(storage) if storage.protocol == "gcs" else ()),
+            "Run the Python below (DuckDB 1.4 or later).",
+        ),
+        fields=(
+            RecipeField("Catalogue endpoint", endpoint.url),
+            RecipeField("Warehouse", warehouse),
+            RecipeField("Storage endpoint", storage.url),
+        ),
+        snippet="\n".join(lines) + "\n",
+        snippet_language="python",
+    )
+
+
 def _iceberg_properties(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> dict[str, str]:
     secret = storage.credential.secret
-    return {
+    catalogue = {
         "uri": endpoint.url,
         "warehouse": endpoint.properties.get("warehouse", "warehouse"),
+    }
+    if storage.protocol == "gcs":
+        return {
+            **catalogue,
+            **(
+                {"gcs.project-id": storage.properties["project"]}
+                if storage.properties.get("project")
+                else {}
+            ),
+            **(
+                {"gcs.service.host": storage.url}
+                if storage.properties.get("emulated") == "true"
+                else {}
+            ),
+        }
+    if storage.protocol == "azure":
+        return {
+            **catalogue,
+            "adls.account-name": storage.properties.get("account", storage.credential.user or ""),
+            "adls.account-key": secret_ref(secret) if secret else "",
+        }
+    return {
+        **catalogue,
         "s3.endpoint": storage.url,
         "s3.region": storage.properties.get("region", "us-east-1"),
         "s3.path-style-access": "true" if _path_style(storage) else "false",
@@ -331,6 +448,15 @@ def _iceberg_properties(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> 
 def _pyiceberg(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     storage = _reachable_storage(endpoint, endpoints)
     properties = _iceberg_properties(endpoint, storage)
+    io = {}
+    if storage.protocol == "gcs":
+        # fsspec's gcsfs reads the key from GOOGLE_APPLICATION_CREDENTIALS, or
+        # sends nothing with the "anon" token.
+        io = {"py-io-impl": "pyiceberg.io.fsspec.FsspecFileIO"}
+        if storage.credential.secret is None:
+            io["gcs.oauth2.token"] = "anon"
+    elif storage.protocol == "azure":
+        io = {"py-io-impl": "pyiceberg.io.fsspec.FsspecFileIO"}
     lines = [
         "from pyiceberg.catalog import load_catalog",
         "",
@@ -338,7 +464,7 @@ def _pyiceberg(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         '    "phlo",',
         "    **{",
         '        "type": "rest",',
-        *(f'        "{key}": "{value}",' for key, value in properties.items()),
+        *(f'        "{key}": "{value}",' for key, value in {**properties, **io}.items()),
     ]
     if endpoint.tls:
         lines.append(f'        "ssl": {{"cabundle": "{endpoint.ca_file or ""}"}},')
@@ -348,8 +474,11 @@ def _pyiceberg(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         "print(catalog.list_namespaces())",
         '# catalog.load_table("<namespace>.<table>").scan().to_pandas()',
     ]
-    steps = ['pip install "pyiceberg[s3fs,pyarrow]"']
-    if storage.tls:
+    extra = {"gcs": "gcsfs", "azure": "adlfs"}.get(storage.protocol, "s3fs")
+    steps = [f'pip install "pyiceberg[{extra},pyarrow]"']
+    if storage.protocol == "gcs":
+        steps.extend(_key_file_step(storage))
+    if storage.protocol == "s3" and storage.tls:
         # ssl.cabundle covers the catalogue only; table files go through botocore.
         steps.append(
             f"Set AWS_CA_BUNDLE={storage.ca_file or endpoint.ca_file} so reading table files "
@@ -368,6 +497,32 @@ def _pyiceberg(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
 def _spark_conf(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> list[tuple[str, str]]:
     properties = _iceberg_properties(endpoint, storage)
     prefix = "spark.sql.catalog.phlo"
+    if storage.protocol == "gcs":
+        # GCSFileIO signs with Google's application default credentials
+        # (GOOGLE_APPLICATION_CREDENTIALS), or with nothing for gcs.no-auth.
+        files = [(f"{prefix}.io-impl", "org.apache.iceberg.gcp.gcs.GCSFileIO")]
+        files += [
+            (f"{prefix}.{key}", value)
+            for key, value in properties.items()
+            if key.startswith("gcs.")
+        ]
+        if storage.credential.secret is None:
+            files.append((f"{prefix}.gcs.no-auth", "true"))
+    elif storage.protocol == "azure":
+        files = [
+            (f"{prefix}.io-impl", "org.apache.iceberg.azure.adlsv2.ADLSFileIO"),
+            (f"{prefix}.adls.auth.shared-key.account.name", properties["adls.account-name"]),
+            (f"{prefix}.adls.auth.shared-key.account.key", properties["adls.account-key"]),
+        ]
+    else:
+        files = [
+            (f"{prefix}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO"),
+            (f"{prefix}.s3.endpoint", properties["s3.endpoint"]),
+            (f"{prefix}.s3.path-style-access", properties["s3.path-style-access"]),
+            (f"{prefix}.s3.access-key-id", properties["s3.access-key-id"]),
+            (f"{prefix}.s3.secret-access-key", properties["s3.secret-access-key"]),
+            (f"{prefix}.client.region", properties["s3.region"]),
+        ]
     return [
         (
             "spark.sql.extensions",
@@ -377,31 +532,38 @@ def _spark_conf(endpoint: ConnectEndpoint, storage: ConnectEndpoint) -> list[tup
         (f"{prefix}.type", "rest"),
         (f"{prefix}.uri", properties["uri"]),
         (f"{prefix}.warehouse", properties["warehouse"]),
-        (f"{prefix}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO"),
-        (f"{prefix}.s3.endpoint", properties["s3.endpoint"]),
-        (f"{prefix}.s3.path-style-access", properties["s3.path-style-access"]),
-        (f"{prefix}.s3.access-key-id", properties["s3.access-key-id"]),
-        (f"{prefix}.s3.secret-access-key", properties["s3.secret-access-key"]),
-        (f"{prefix}.client.region", properties["s3.region"]),
+        *files,
         # Iceberg's vectorised Parquet reader rejects the DELTA_LENGTH_BYTE_ARRAY
         # strings Trino writes.
         ("spark.sql.iceberg.vectorization.enabled", "false"),
     ]
 
 
+# The Iceberg bundle that brings each store's FileIO and its client libraries.
+_ICEBERG_BUNDLES = {
+    "s3": "iceberg-aws-bundle",
+    "gcs": "iceberg-gcp-bundle",
+    "azure": "iceberg-azure-bundle",
+}
+
+
 def _spark(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     storage = _reachable_storage(endpoint, endpoints)
     conf = _spark_conf(endpoint, storage)
+    bundle = _ICEBERG_BUNDLES[storage.protocol]
     snippet = (
         "spark-sql \\\n"
         "  --packages org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.0,"
-        "org.apache.iceberg:iceberg-aws-bundle:1.10.0 \\\n"
+        f"org.apache.iceberg:{bundle}:1.10.0 \\\n"
         + " \\\n".join(f"  --conf {key}={value}" for key, value in conf)
         + " \\\n  -e 'SHOW NAMESPACES IN phlo'\n"
     )
     return ClientRecipe(
         endpoint=endpoint.name,
-        steps=("Start Spark with the Iceberg runtime and the catalogue settings below.",),
+        steps=(
+            *(_key_file_step(storage) if storage.protocol == "gcs" else ()),
+            "Start Spark with the Iceberg runtime and the catalogue settings below.",
+        ),
         fields=tuple(RecipeField(key, value) for key, value in conf),
         snippet=snippet,
         snippet_language="bash",
@@ -436,7 +598,16 @@ def _databricks(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe
         endpoint=endpoint.name,
         steps=(
             "Create a cluster with the Maven libraries org.apache.iceberg:"
-            "iceberg-spark-runtime-3.5_2.12 and org.apache.iceberg:iceberg-aws-bundle.",
+            f"iceberg-spark-runtime-3.5_2.12 and org.apache.iceberg:"
+            f"{_ICEBERG_BUNDLES[storage.protocol]}.",
+            *(
+                (
+                    "Put the service account's JSON key on the cluster and set the "
+                    "environment variable GOOGLE_APPLICATION_CREDENTIALS to its path.",
+                )
+                if storage.protocol == "gcs" and storage.credential.secret
+                else ()
+            ),
             "Paste the settings below into the cluster's Spark config (Advanced options); "
             "keep the secret in a Databricks secret scope.",
             "Query tables as phlo.<namespace>.<table>.",
@@ -448,31 +619,82 @@ def _databricks(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe
     )
 
 
-def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
-    storage = _storage(endpoints)
+def _snowflake_volume(
+    storage: ConnectEndpoint, location: str
+) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """The external volume's storage settings, and the steps before and after creating it."""
+    scheme, _, rest = location.partition("://")
+    path = rest.rstrip("/") + "/"
     secret = storage.credential.secret
-    warehouse = endpoint.properties.get("warehouse", "warehouse")
-    # The catalogue says where its tables live; without that, the person fills it in.
-    location = endpoint.properties.get("location") or "s3://<bucket>/<path>"
-    path = location.split("://", 1)[-1].rstrip("/") + "/"
-    on_aws = storage.properties.get("cloud") == "aws"
-    if on_aws:
+    if storage.protocol == "gcs":
+        if storage.properties.get("emulated") == "true":
+            raise RecipeUnavailable("Snowflake reaches Cloud Storage only at Google's endpoint")
+        return (
+            f"    STORAGE_PROVIDER = 'GCS'\n    STORAGE_BASE_URL = 'gcs://{path}'\n",
+            (),
+            (
+                "Run DESC EXTERNAL VOLUME phlo_lake and give its STORAGE_GCP_SERVICE_ACCOUNT "
+                f"the Storage Object Viewer role on {location}.",
+            ),
+        )
+    if storage.protocol == "azure":
+        # abfss://<container>@<account>.dfs.<suffix>/<path> -> azure://<account>.blob.<suffix>/<container>/<path>
+        container, _, host = rest.partition("@")
+        host, _, prefix = host.partition("/")
+        account, _, suffix = host.partition(".dfs.")
+        base = f"{account}.blob.{suffix}/{container}/{prefix}".rstrip("/") + "/"
+        return (
+            "    STORAGE_PROVIDER = 'AZURE'\n"
+            f"    STORAGE_BASE_URL = 'azure://{base}'\n"
+            "    AZURE_TENANT_ID = '<your Microsoft Entra tenant ID>'\n",
+            (),
+            (
+                "Run DESC EXTERNAL VOLUME phlo_lake, open its AZURE_CONSENT_URL to grant access, "
+                "and give its AZURE_MULTI_TENANT_APP_NAME the Storage Blob Data Reader role on "
+                f"the {container} container.",
+            ),
+        )
+    if storage.properties.get("cloud") == "aws":
         # Snowflake reaches an AWS bucket through an IAM role it assumes, not keys.
-        volume = (
+        return (
             "    STORAGE_PROVIDER = 'S3'\n"
             f"    STORAGE_BASE_URL = 's3://{path}'\n"
-            "    STORAGE_AWS_ROLE_ARN = '<arn:aws:iam::ACCOUNT:role/ROLE>'\n"
+            "    STORAGE_AWS_ROLE_ARN = '<arn:aws:iam::ACCOUNT:role/ROLE>'\n",
+            (
+                f"In AWS, create an IAM role that may list and read {location}; put its ARN "
+                "in STORAGE_AWS_ROLE_ARN below.",
+            ),
+            (
+                "Run DESC EXTERNAL VOLUME phlo_lake and add its STORAGE_AWS_IAM_USER_ARN "
+                "and STORAGE_AWS_EXTERNAL_ID to the role's trust policy.",
+            ),
         )
-    else:
-        volume = (
-            "    STORAGE_PROVIDER = 'S3COMPAT'\n"
-            f"    STORAGE_BASE_URL = 's3compat://{path}'\n"
-            f"    STORAGE_ENDPOINT = '{_s3_host(storage)}'\n"
-            "    CREDENTIALS = (\n"
-            f"      AWS_KEY_ID = '{storage.credential.user or ''}'\n"
-            f"      AWS_SECRET_KEY = '{secret_ref(secret) if secret else ''}'\n"
-            "    )\n"
-        )
+    return (
+        "    STORAGE_PROVIDER = 'S3COMPAT'\n"
+        f"    STORAGE_BASE_URL = 's3compat://{path}'\n"
+        f"    STORAGE_ENDPOINT = '{_storage_host(storage)}'\n"
+        "    CREDENTIALS = (\n"
+        f"      AWS_KEY_ID = '{storage.credential.user or ''}'\n"
+        f"      AWS_SECRET_KEY = '{secret_ref(secret) if secret else ''}'\n"
+        "    )\n",
+        (),
+        (),
+    )
+
+
+_PLACEHOLDER_LOCATIONS = {
+    "s3": "s3://<bucket>/<path>",
+    "gcs": "gs://<bucket>/<path>",
+    "azure": "abfss://<container>@<account>.dfs.core.windows.net/<path>",
+}
+
+
+def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
+    storage = _storage(endpoints)
+    warehouse = endpoint.properties.get("warehouse", "warehouse")
+    # The catalogue says where its tables live; without that, the person fills it in.
+    location = endpoint.properties.get("location") or _PLACEHOLDER_LOCATIONS[storage.protocol]
+    volume, before, after = _snowflake_volume(storage, location)
     snippet = (
         "CREATE EXTERNAL VOLUME phlo_lake\n"
         "  STORAGE_LOCATIONS = ((\n"
@@ -499,31 +721,17 @@ def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     return ClientRecipe(
         endpoint=endpoint.name,
         steps=(
-            *(
-                (
-                    f"In AWS, create an IAM role that may list and read {location}; put its ARN "
-                    "in STORAGE_AWS_ROLE_ARN below.",
-                )
-                if on_aws
-                else ()
-            ),
+            *before,
             "As ACCOUNTADMIN, create an external volume for the object store and a catalogue "
             "integration for the Iceberg REST catalogue, as below.",
-            *(
-                (
-                    "Run DESC EXTERNAL VOLUME phlo_lake and add its STORAGE_AWS_IAM_USER_ARN "
-                    "and STORAGE_AWS_EXTERNAL_ID to the role's trust policy.",
-                )
-                if on_aws
-                else ()
-            ),
+            *after,
             "Create one Iceberg table per phlo table you want to read; Snowflake refreshes "
             "them from the catalogue.",
         ),
         fields=(
             RecipeField("Catalogue URI", endpoint.url),
             RecipeField("Catalogue name", warehouse),
-            RecipeField("Storage endpoint", _s3_host(storage)),
+            RecipeField("Storage endpoint", _storage_host(storage)),
         ),
         snippet=snippet,
         snippet_language="sql",
