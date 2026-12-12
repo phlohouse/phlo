@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 from pathlib import Path
 
+import paramiko
 import pytest
 from phlo_core.exports.local import FolderDestination
 from phlo_core.exports.provider import ExportDestinationsProvider
@@ -241,3 +243,256 @@ def test_sftp_writer_renames_into_place_and_makes_folders() -> None:
     assert "/upload/survey/runs" in sftp.dirs
     assert writer.get_bytes("survey/runs/abc/manifest.json") == b"{1}"
     assert writer.get_bytes("survey/nothing") is None
+
+
+class FakeBucket(FakeObjects):
+    def __init__(self, exists: object = True) -> None:
+        super().__init__()
+        self.exists = exists
+
+    def bucket_exists(self, bucket: str) -> bool:
+        if isinstance(self.exists, Exception):
+            raise self.exists
+        return bool(self.exists)
+
+
+def _s3_error(code: str):
+    from minio.error import S3Error
+
+    return S3Error(None, code, "refused", "bucket", "req", "host")
+
+
+def test_bucket_client_and_encryption_come_from_the_settings() -> None:
+    from minio.sse import SseKMS, SseS3
+    from phlo_core.exports.s3 import _client, _sse
+
+    keyed = _client(ExportTarget("x", "s3://b", options={**KEYS, "endpoint": "http://h:9000"}))
+    assert keyed._base_url.host == "h:9000"
+    _client(ExportTarget("x", "s3://b", options={"credentials": "environment", "region": "eu"}))
+    assert _sse(ExportTarget("x", "s3://b", options={"encryption": "sse-s3"})).__class__ is SseS3
+    kms = _sse(ExportTarget("x", "s3://b", options={"encryption": "sse-kms", "kms_key_id": "k"}))
+    assert isinstance(kms, SseKMS)
+    assert _sse(ExportTarget("x", "s3://b")) is None
+
+
+@pytest.mark.parametrize(
+    ("exists", "outcome"),
+    [
+        (True, "bucket exists"),
+        (_s3_error("AccessDenied"), "listing the bucket is not permitted"),
+        (False, ExportDeliveryError("the bucket does not exist")),
+        (_s3_error("InvalidAccessKeyId"), ExportDeliveryError("InvalidAccessKeyId")),
+        (ValueError("bad"), ExportDeliveryError("ValueError")),
+    ],
+)
+def test_bucket_probe(monkeypatch, exists: object, outcome: object) -> None:
+    from phlo_core.exports import s3
+
+    monkeypatch.setattr(s3, "_client", lambda target: FakeBucket(exists))
+    target = ExportTarget("x", "s3://bucket", options=KEYS)
+    if isinstance(outcome, Exception):
+        with pytest.raises(ExportDeliveryError, match=str(outcome)):
+            BucketDestination().probe(target)
+    else:
+        assert str(outcome) in BucketDestination().probe(target)
+
+
+def test_bucket_deliver_writes_the_set_and_reports_failures(monkeypatch, tmp_path: Path) -> None:
+    from phlo_core.exports import s3
+
+    bucket = FakeBucket()
+    monkeypatch.setattr(s3, "_client", lambda target: bucket)
+    target = ExportTarget("x", "s3://bucket/drop", options=KEYS)
+    receipt = BucketDestination().deliver(target, delivery(tmp_path))
+    assert receipt.location == "s3://bucket/drop/survey"
+    assert ("bucket", "drop/survey/current.json") in bucket.objects
+
+    class Refusing(FakeBucket):
+        def get_object(self, bucket: str, key: str):
+            raise _s3_error("AccessDenied")
+
+    monkeypatch.setattr(s3, "_client", lambda target: Refusing())
+    with pytest.raises(ExportDeliveryError, match=r"upload failed \(AccessDenied\)"):
+        BucketDestination().deliver(target, delivery(tmp_path / "again"))
+
+
+def test_bucket_failure_reasons() -> None:
+    from phlo_core.exports.s3 import _reason
+
+    assert _reason(_s3_error("NoSuchBucket")) == "NoSuchBucket"
+    error = OSError("x")
+    error.reason = "timed out"  # type: ignore[attr-defined]  # reason: urllib3 errors carry .reason
+    assert _reason(error) == "timed out"
+    assert _reason(ValueError("x")) == "ValueError"
+
+
+def _private_key_text(passphrase: bytes | None = None) -> str:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    encryption = (
+        serialization.BestAvailableEncryption(passphrase)
+        if passphrase
+        else serialization.NoEncryption()
+    )
+    return (
+        Ed25519PrivateKey.generate()
+        .private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, encryption)
+        .decode()
+    )
+
+
+def test_private_keys_are_read_or_refused() -> None:
+    from phlo_core.exports.sftp import _private_key
+
+    assert _private_key(_private_key_text(), None).get_name() == "ssh-ed25519"
+    assert _private_key(_private_key_text(b"pw"), "pw").get_name() == "ssh-ed25519"
+    with pytest.raises(ExportDeliveryError, match="set private_key_passphrase"):
+        _private_key(_private_key_text(b"pw"), None)
+    with pytest.raises(ExportDeliveryError, match="not an Ed25519"):
+        _private_key("not a key", None)
+
+
+class FakeSshClient:
+    """Stands in for paramiko.SSHClient; ``fail`` is raised by connect."""
+
+    fail: Exception | None = None
+    sftp: FakeSftp
+    last: FakeSshClient
+
+    def __init__(self) -> None:
+        import paramiko
+
+        self.keys = paramiko.HostKeys()
+        self.policy = None
+        self.closed = False
+        self.connected: dict = {}
+        FakeSshClient.last = self
+
+    def get_host_keys(self):
+        return self.keys
+
+    def set_missing_host_key_policy(self, policy) -> None:
+        self.policy = policy
+
+    def connect(self, host: str, **kwargs) -> None:
+        self.connected = {"host": host, **kwargs}
+        if FakeSshClient.fail is not None:
+            raise FakeSshClient.fail
+
+    def open_sftp(self):
+        return FakeSshClient.sftp
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.fixture
+def ssh(monkeypatch):
+    import paramiko
+
+    monkeypatch.setattr(paramiko, "SSHClient", FakeSshClient)
+    FakeSshClient.fail = None
+    sftp = FakeSftp()
+    sftp.normalize = lambda path: "/upload"  # type: ignore[attr-defined]  # reason: login folder stand-in
+    sftp.close = lambda: None  # type: ignore[attr-defined]  # reason: paramiko SFTPClient stand-in
+    FakeSshClient.sftp = sftp
+    return FakeSshClient
+
+
+SFTP_OPTIONS = {"password": "p", "host_key": HOST_KEY}
+
+
+def test_sftp_connect_pins_the_host_key_or_skips_it_by_choice(ssh) -> None:
+    import paramiko
+
+    destination = SftpDestination()
+    assert destination.probe(ExportTarget("x", "sftp://u@h:2222/upload", options=SFTP_OPTIONS))
+    client = ssh.last
+    assert isinstance(client.policy, paramiko.RejectPolicy)
+    assert client.keys.lookup("[h]:2222") is not None
+    assert (client.connected["port"], client.connected["username"]) == (2222, "u")
+    assert client.closed
+
+    destination.probe(
+        ExportTarget(
+            "x",
+            "sftp://u@h/~",
+            options={"private_key": _private_key_text(), "verify_host_key": False},
+        )
+    )
+    assert isinstance(ssh.last.policy, paramiko.AutoAddPolicy)
+    assert ssh.last.connected["pkey"] is not None
+
+
+def test_sftp_probe_refuses_a_missing_folder(ssh) -> None:
+    with pytest.raises(ExportDeliveryError, match="folder does not exist"):
+        SftpDestination().probe(ExportTarget("x", "sftp://u@h/elsewhere", options=SFTP_OPTIONS))
+    assert ssh.last.closed
+
+
+def test_sftp_unreadable_host_key_is_refused(ssh) -> None:
+    options = {"password": "p", "host_key": "ssh-ed25519 bm90LWEta2V5"}
+    with pytest.raises(ExportDeliveryError, match="host_key could not be read"):
+        SftpDestination().probe(ExportTarget("x", "sftp://u@h/upload", options=options))
+
+
+def _bad_host_key():
+    import paramiko
+
+    key = paramiko.PKey.from_type_string("ssh-ed25519", base64.b64decode(HOST_KEY.split()[1]))
+    return paramiko.BadHostKeyException("h", key, key)
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (_bad_host_key(), "does not match host_key"),
+        (
+            paramiko.SSHException("Server 'h' not found in known_hosts"),
+            "does not match host_key",
+        ),
+        (paramiko.AuthenticationException("no"), "AuthenticationException"),
+        (ConnectionRefusedError(111, "Connection refused"), "Connection refused"),
+    ],
+)
+def test_sftp_connection_failures_name_the_cause_only(ssh, failure, message) -> None:
+    ssh.fail = failure
+    with pytest.raises(ExportDeliveryError, match=message) as caught:
+        SftpDestination().deliver(
+            ExportTarget("x", "sftp://u@h/upload", options=SFTP_OPTIONS),
+            None,  # type: ignore[arg-type]  # reason: fails before the delivery is read
+        )
+    assert "'p'" not in str(caught.value)
+    assert ssh.last.closed
+
+
+def test_sftp_deliver_writes_the_set_and_reports_upload_failures(ssh, tmp_path: Path) -> None:
+    target = ExportTarget("x", "sftp://u@h/upload", options=SFTP_OPTIONS)
+    receipt = SftpDestination().deliver(target, delivery(tmp_path))
+    assert receipt.location == "sftp://h/upload/survey"
+    assert "/upload/survey/current.json" in ssh.sftp.files
+    home = SftpDestination().deliver(
+        ExportTarget("x", "sftp://u@h/~", options=SFTP_OPTIONS), delivery(tmp_path / "home")
+    )
+    assert home.location == "sftp://h/~/survey"
+
+    def refuse(local: str, path: str, confirm: bool = True) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    ssh.sftp = FakeSftp()
+    ssh.sftp.close = lambda: None  # type: ignore[attr-defined]  # reason: paramiko SFTPClient stand-in
+    ssh.sftp.put = refuse  # type: ignore[method-assign]  # reason: a server that refuses the upload
+    with pytest.raises(ExportDeliveryError, match=r"upload failed \(Permission denied\)"):
+        SftpDestination().deliver(target, delivery(tmp_path / "denied"))
+
+
+def test_folder_destination_reports_an_unwritable_folder(tmp_path: Path, monkeypatch) -> None:
+    from phlo_core.exports import local
+
+    target = ExportTarget("x", f"file://{tmp_path}")
+    monkeypatch.setattr(local.os, "access", lambda path, mode: False)
+    with pytest.raises(ExportDeliveryError, match="not writable"):
+        FolderDestination().probe(target)
+    with pytest.raises(ValueError, match="local path"):
+        FolderDestination().check(ExportTarget("x", "file://host/x"))
