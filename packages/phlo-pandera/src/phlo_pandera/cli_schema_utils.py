@@ -125,9 +125,10 @@ def _schema_files(path: Path) -> list[Path]:
     The walk skips hidden directories, ``__pycache__`` and ``node_modules``,
     and a dbt project's output directories, which can hold thousands of files
     (a medium project's ``target`` made each discovery take about 65 ms).
+    It does not follow directory symlinks, so a link cycle cannot loop it.
     """
     found = []
-    for directory, subdirectories, files in os.walk(path, followlinks=True):
+    for directory, subdirectories, files in os.walk(path):
         in_dbt_project = "dbt_project.yml" in files
         subdirectories[:] = [
             name

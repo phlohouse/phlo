@@ -51,3 +51,11 @@ def test_the_search_root_itself_is_not_a_schemas_directory(tmp_path: Path) -> No
 
     assert _schema_files(root) == [nested]
     assert set(root.glob("**/schemas/*.py")) == {nested}
+
+
+def test_a_symlink_cycle_does_not_loop_the_walk(tmp_path: Path) -> None:
+    root = tmp_path / "workflows"
+    schema = _touch(root / "ingestion" / "schemas" / "orders.py")
+    (root / "ingestion" / "loop").symlink_to(root, target_is_directory=True)
+
+    assert _schema_files(root) == [schema]
