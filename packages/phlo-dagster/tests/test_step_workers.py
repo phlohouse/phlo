@@ -130,6 +130,11 @@ def test_a_configured_start_method_wins() -> None:
     assert step_workers._with_warm_workers({"start_method": chosen})["start_method"] is chosen
 
 
+def test_a_platform_without_forkserver_keeps_dagsters_default(monkeypatch) -> None:
+    monkeypatch.setattr(step_workers.multiprocessing, "get_all_start_methods", lambda: ["spawn"])
+    assert step_workers._with_warm_workers({"max_concurrent": 2}) == {"max_concurrent": 2}
+
+
 def test_only_installed_libraries_are_preloaded(monkeypatch) -> None:
     monkeypatch.setattr(step_workers, "PRELOADED_MODULES", ("dagster", "no_such_library_x"))
     assert step_workers.preloaded_modules() == ["dagster"]

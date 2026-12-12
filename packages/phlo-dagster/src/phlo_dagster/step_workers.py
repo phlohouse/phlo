@@ -21,6 +21,7 @@ first multi-step execution: phlo sets what steps read (for example
 ``PHLO_AUTO_REFRESH_CONTRACTS=0`` once contracts are refreshed) while loading
 definitions, before that.
 
+Platforms without ``forkserver`` (Windows) keep Dagster's ``spawn`` workers.
 A ``start_method`` in the run's executor config still wins over the
 forkserver default, and the forced executors in
 :class:`~phlo_dagster.settings.DagsterSettings` still replace this one.
@@ -29,6 +30,7 @@ forkserver default, and the forced executors in
 from __future__ import annotations
 
 import importlib.util
+import multiprocessing
 from collections.abc import Iterator
 from typing import Any
 
@@ -91,8 +93,13 @@ class OneStepInProcessExecutor(Executor):
 
 
 def _with_warm_workers(config: dict[str, Any]) -> dict[str, Any]:
-    """Default to forkserver workers that preload phlo's libraries."""
+    """Default to forkserver workers that preload phlo's libraries.
+
+    Platforms without ``forkserver`` (Windows) keep Dagster's own default.
+    """
     if config.get("start_method"):
+        return config
+    if "forkserver" not in multiprocessing.get_all_start_methods():
         return config
     return {**config, "start_method": {"forkserver": {"preload_modules": preloaded_modules()}}}
 
