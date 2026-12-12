@@ -210,8 +210,9 @@ def table_loads(
     destination's ``tables`` option renames one with ``<output>`` or
     ``<export>.<output>`` keys (the value may be ``schema.table``). Other
     outputs are returned as skipped. Raises ValueError when a key names a
-    non-tabular output, an ``<export>.<output>`` key names an output this
-    export lacks, or nothing loads.
+    non-tabular output, a bare ``<output>`` key or an ``<export>.<output>``
+    key names an output this export lacks, or nothing loads. A destination
+    shared by several exports names other exports' outputs in full.
     """
     renames = dict(target.options.get("tables") or {})
     loads: list[tuple[DeliveryFile, str]] = []
@@ -228,10 +229,18 @@ def table_loads(
         if key is not None:
             used.add(key)
         loads.append((item, str(renames[key]) if key else f"{delivery.export}_{item.name}"))
+    outputs = {item.name for item in delivery.files}
     for key in renames:
         export, _, output = key.rpartition(".")
-        if key not in used and export == delivery.export:
+        if key in used:
+            continue
+        if export == delivery.export:
             raise ValueError(f"tables.{key}: export {delivery.export!r} has no output {output!r}")
+        if not export and output not in outputs:
+            raise ValueError(
+                f"tables.{key}: export {delivery.export!r} has no output {output!r}; "
+                "name another export's output as <export>.<output>"
+            )
     if not loads:
         raise ValueError(f"export {delivery.export!r} has no CSV or Parquet output to load")
     return loads, skipped

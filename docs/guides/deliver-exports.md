@@ -99,6 +99,8 @@ phlo exports deliver monthly_sky_survey --to acme_bucket
       mode: replace
 ```
 
+A bare `<output>` key must name an output of every export delivered there; when one destination serves several exports, name the others' outputs as `<export>.<output>`. A key that matches nothing fails the delivery rather than loading into the default table.
+
 | URL | Settings |
 | --- | --- |
 | `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |

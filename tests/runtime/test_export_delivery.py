@@ -360,6 +360,13 @@ def test_table_loads_default_names_renames_and_skips(tmp_path):
         table_loads(ExportTarget("w", "pg://x", options={"tables": {"b": "t"}}), delivery)
     with pytest.raises(ValueError, match="has no output 'zzz'"):
         table_loads(ExportTarget("w", "pg://x", options={"tables": {"survey.zzz": "t"}}), delivery)
+    with pytest.raises(ValueError, match="has no output 'catlog'"):
+        table_loads(ExportTarget("w", "pg://x", options={"tables": {"catlog": "t"}}), delivery)
+    # A bare key also covered by a qualified one is fine.
+    both = {"survey.a": "client.stars", "a": "other_stars"}
+    assert table_loads(ExportTarget("w", "pg://x", options={"tables": both}), delivery)[0][0][
+        1
+    ] == ("client.stars")
     # Keys for another export are left to that export.
     table_loads(ExportTarget("w", "pg://x", options={"tables": {"other.zzz": "t"}}), delivery)
 
