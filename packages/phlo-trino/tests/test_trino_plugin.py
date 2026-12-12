@@ -157,6 +157,8 @@ def test_trino_is_healthy_only_once_it_has_finished_starting():
     ]
 
     assert len(tests) >= 3
+    # A disabled preview is healthy without being asked; `a || b && c` would ask it anyway.
+    assert tests[-1].startswith("[ -f /etc/trino/disabled ] || {")
     for test in tests:
         assert "/v1/info |" in test
         assert '"starting":false' in test
