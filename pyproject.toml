@@ -71,7 +71,6 @@ dev = [
     "testcontainers>=4.13.3",
     "pyiceberg>=0.10.0,<0.12",
     "s3fs>=2026.6.0",
-    # No linux/aarch64 wheel exists; docs builds install pymdx as a tool.
     "pymdx>=0.1.1; sys_platform != 'linux' or platform_machine != 'aarch64'",
     "minio>=7.2.20",
     "pytest-xdist>=3.8",
@@ -109,16 +108,16 @@ license = "AGPL-3.0-or-later"
 name = "phlo"
 readme = "README.md"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
+
+[project.entry-points."phlo.metadata_schema"]
+phlo = "phlo.metadata_schema.core:COMPONENTS"
 
 [project.entry-points."phlo.plugins.quality"]
 
 [project.entry-points."phlo.plugins.sources"]
 
 [project.entry-points."phlo.plugins.transforms"]
-
-[project.entry-points."phlo.metadata_schema"]
-phlo = "phlo.metadata_schema.core:COMPONENTS"
 
 [project.optional-dependencies]
 codemods = ["libcst>=1.5.0"]
@@ -147,8 +146,6 @@ defaults = [
     "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
-# The local stack: tables as Parquet on disk (DuckLake), queries in-process
-# (DuckDB), so only Dagster and its PostgreSQL run as services.
 ducklake = [
     "phlo-alerting>=0.1.0",
     "phlo-core-plugins>=0.1.0",
@@ -170,8 +167,6 @@ fivetran = ["phlo-fivetran>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
-# SQL models on the Phlo Transform engine instead of dbt (`phlo init --transform phlo-transform`).
-transform = ["phlo-transform>=0.2.0"]
 runtime = [
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",
@@ -182,6 +177,7 @@ runtime = [
     "pandera>=0.26.1",
     "psycopg2-binary>=2.9.11",
 ]
+transform = ["phlo-transform>=0.2.0"]
 
 [project.scripts]
 phlo = "phlo.cli.main:main"
@@ -321,8 +317,6 @@ name = "Application capability and domain layering"
 type = "layers"
 
 [[tool.importlinter.contracts]]
-name = "Plugins never import each other"
-type = "independence"
 modules = [
     "phlo_airbyte",
     "phlo_alerting",
@@ -368,6 +362,8 @@ modules = [
     "phlo_transform",
     "phlo_trino",
 ]
+name = "Plugins never import each other"
+type = "independence"
 
 [[tool.importlinter.contracts]]
 forbidden_modules = [
@@ -605,22 +601,19 @@ workspace = true
 [tool.uv.sources.phlo-delta]
 workspace = true
 
+[tool.uv.sources.phlo-dlt]
+workspace = true
+
 [tool.uv.sources.phlo-duckdb]
 workspace = true
 
 [tool.uv.sources.phlo-ducklake]
 workspace = true
 
-[tool.uv.sources.phlo-openbao]
-workspace = true
-
 [tool.uv.sources.phlo-files]
 workspace = true
 
 [tool.uv.sources.phlo-fivetran]
-workspace = true
-
-[tool.uv.sources.phlo-dlt]
 workspace = true
 
 [tool.uv.sources.phlo-grafana]
@@ -660,6 +653,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-observe-plugin]
+workspace = true
+
+[tool.uv.sources.phlo-openbao]
 workspace = true
 
 [tool.uv.sources.phlo-openmetadata]

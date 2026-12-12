@@ -1,24 +1,37 @@
 """Reverse proxy forwarding ``/api/v1/catalog/*`` to the phlo-catalog service.
 
-Forwards the caller's ``Authorization`` bearer token verbatim without injecting
-trusted identity headers, so ``phlo-catalog`` verifies JWTs directly against the
-same JWKS and RBAC authority.
+phlo RBAC decides first (``data_catalog.read`` for reads, ``data_catalog.edit``
+for changes; see the security manifest). The caller's own credentials are never
+forwarded: the API signs a short-lived token with the generated
+``PHLO_CATALOG_PROXY_KEY`` (issuer ``phlo-api``, audience ``phlo-catalog``) that
+names the caller and the catalogue action phlo allowed, so the catalogue records
+who changed what and, in its hardened mode, accepts only requests the API
+signed. Without a key no token is sent: a catalogue in development mode then
+records its development identity, and a hardened one refuses the request.
 """
 
 from __future__ import annotations
 
+import time
 from typing import Any, Literal
 
 import httpx
+import jwt
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from phlo.config.settings import Settings
+from phlo_api.api.authentication import get_request_principal
+from phlo_api.settings import get_deployment_settings
 
 router = APIRouter(tags=["v1 catalog"])
 
-_FORWARDED_REQUEST_HEADERS = ("authorization", "content-type", "accept")
+_FORWARDED_REQUEST_HEADERS = ("content-type", "accept")
+_PROXY_ISSUER = "phlo-api"
+_PROXY_AUDIENCE = "phlo-catalog"
+_PROXY_TOKEN_SECONDS = 60
+_READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _FORWARDED_RESPONSE_HEADERS = ("content-type", "cache-control", "etag")
 
 
@@ -92,7 +105,11 @@ class CatalogColumn(BaseModel):
     technical_description: str | None
     description_source: Literal["human", "technical", "none"]
     tags: list[str]
+    human_tags: list[str] = Field(default_factory=list)
     classification: str | None
+    human_classification: str | None = None
+    technical_classification: str | None = None
+    classification_source: Literal["human", "technical", "none"] = "none"
     masked_by: str | None
 
 
@@ -139,6 +156,7 @@ class CatalogAssetDetail(BaseModel):
     docs: str | None
     links: list[CatalogAnnotationLink]
     schema_version: str | None
+    metadata: dict[str, Any] = Field(default_factory=dict)
     columns: list[CatalogColumn]
     owners: list[CatalogOwner]
     tags: list[CatalogTag]
@@ -219,6 +237,27 @@ async def v1_catalog_status() -> CatalogStatusResponse:
         return CatalogStatusResponse(enabled=True, status="unavailable")
 
 
+def _proxy_token(request: Request) -> str | None:
+    """Sign the caller and the catalogue action phlo RBAC allowed, or ``None`` without a key."""
+    key = get_deployment_settings().catalog_proxy_key()
+    if key is None:
+        return None
+    principal = get_request_principal(request)
+    if principal is None:
+        return None
+    now = int(time.time())
+    action = "catalog.read" if request.method.upper() in _READ_METHODS else "catalog.edit"
+    claims = {
+        "iss": _PROXY_ISSUER,
+        "aud": _PROXY_AUDIENCE,
+        "sub": principal.email or principal.subject,
+        "actions": [action],
+        "iat": now,
+        "exp": now + _PROXY_TOKEN_SECONDS,
+    }
+    return jwt.encode(claims, key, algorithm="HS256")
+
+
 async def _proxy(request: Request, subpath: str) -> Response:
     base = _catalog_base_url()
     if not base:
@@ -253,6 +292,9 @@ async def _proxy(request: Request, subpath: str) -> Response:
         for key in _FORWARDED_REQUEST_HEADERS
         if (value := request.headers.get(key)) is not None
     }
+    token = _proxy_token(request)
+    if token is not None:
+        headers["authorization"] = f"Bearer {token}"
     body = await request.body()
 
     try:

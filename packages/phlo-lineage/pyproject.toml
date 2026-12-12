@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "psycopg2-binary>=2.9.11",
     "python-ulid>=2.0.0",
     "click>=8.3.0",
@@ -16,11 +16,14 @@ dependencies = [
 description = "Lineage tracking and visualization for Phlo"
 name = "phlo-lineage"
 requires-python = ">=3.12"
-version = "0.16.2"
+version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
+
+[project.entry-points."phlo.metadata_schema"]
+phlo-lineage = "phlo_lineage.metadata_schema:COMPONENTS"
 
 [project.entry-points."phlo.plugins.cli"]
 lineage = "phlo_lineage.cli_plugin:LineageCliPlugin"
@@ -30,9 +33,6 @@ lineage = "phlo_lineage.hooks_plugin:LineageHookPlugin"
 
 [project.entry-points."phlo.plugins.observatory"]
 lineage = "phlo_lineage.observatory_plugin:LineageObservatoryExtension"
-
-[project.entry-points."phlo.metadata_schema"]
-phlo-lineage = "phlo_lineage.metadata_schema:COMPONENTS"
 
 [project.entry-points."phlo.plugins.resources"]
 lineage = "phlo_lineage.resource_provider:LineageResourceProvider"

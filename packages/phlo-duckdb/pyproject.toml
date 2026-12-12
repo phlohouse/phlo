@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "duckdb>=1.4.0,<3",
     "pandas>=2.0.0",
     "pyarrow>=14.0.0",
@@ -16,7 +16,7 @@ dependencies = [
 description = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store"
 name = "phlo-duckdb"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -32,9 +32,7 @@ duckdb = "phlo_duckdb.plugin:DuckDBResourceProvider"
 text = "MIT"
 
 [project.optional-dependencies]
-dbt = [
-    "dbt-duckdb>=1.9,<1.12",
-]
+dbt = ["dbt-duckdb>=1.9,<1.12"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",

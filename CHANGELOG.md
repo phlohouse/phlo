@@ -1,5 +1,865 @@
 ## [Unreleased]
 
+## [phlo 0.20.0 + 45 packages] - 2026-12-11
+
+### Added
+- phlo: Snowsight-style notebooks in Observatory on Jupyter kernels (#1292)
+- phlo: publish every workspace package with each release (#1308)
+- phlo: whole-lakehouse backup and in-place restore (#1327)
+- phlo: plan, apply and roll back lakehouse upgrades in place (#1328)
+- phlo: deliver service credentials as files, not container environment (#1329)
+- phlo: versioned, forward-only migrations for the metadata database (#1334)
+- phlo: versioned phlo.yaml formats with checked rewrites (#1336)
+- phlo: upgrade PostgreSQL across major versions and Nessie in place (#1337)
+- phlo: add a read-only security advisor to phlo doctor (#1338)
+- phlo: choose the kernel network with notebooks.kernel_network (#1339)
+- phlo: optional Trino query guardrails (run time, memory, resource groups) (#1342)
+- phlo: add on_schema_change policy enforced with DLT schema contracts (#1341)
+- phlo: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo: optional S3 destination with server-side encryption and object lock (#1345)
+- phlo: add --allow-unready-production to start production despite failed readiness checks (#1348)
+- phlo: let trino.guardrails override the preview Trino query limits (#1349)
+- phlo: read declared asset roles instead of checking for dlt and dbt (#1352)
+- phlo: add opt-in internal TLS for the generated stack (#1347)
+- phlo: read table revisions through the table store capability (#1355)
+- phlo: opt-in query audit log (#1346)
+- phlo: bind services to declared roles instead of naming MinIO (#1353)
+- phlo: run quality checks on any query engine (#1354)
+- phlo: declare upgrade rules in service manifests (#1356)
+- phlo: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo: opt-in column masks and row filters through a query-engine capability (#1360)
+- phlo: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo: feed environment events from declared event sources (#1366)
+- phlo: run notebook SQL on the selected query engine (#1364)
+- phlo: local stack on DuckLake and DuckDB (#1406)
+- phlo: copy tables between table stores with phlo migrate tables (#1407)
+- phlo: run the Observatory Query page on the selected query engine (#1410)
+- phlo: read Iceberg tables alongside Trino (#1414)
+- phlo: enforce retention on every table store that can support it (#1412)
+- phlo: let each SQL cell pick its query engine (#1413)
+- phlo: hold WAP publication for human approval (#1411)
+- phlo: enforce access_policies on DuckDB and require the selected engine to enforce them (#1409)
+- phlo: schedule, prune and online backups, and point-in-time recovery (#1419)
+- phlo: check only the hardening a project turned on in production readiness (#1420)
+- phlo: rotate container logs and cap memory for every service (#1422)
+- phlo: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo: add phlo secrets rotate for generated credentials (#1426)
+- phlo: qualify nightly rehearsals at production scope (#1427)
+- phlo: rotate Polaris principals and query preview passwords (#1430)
+- phlo: send alerts from one phlo.yaml setting (#1423)
+- phlo: show who sees masked data on a table's Access tab (#1437)
+- phlo: expire maintenance plans, make API audit opt-in, and prove the API matrix and /reports (#1439)
+- phlo: keep project secrets in OpenBao or Vault (#1438)
+- phlo: prove alert delivery and OpenBao secrets in the golden path (#1446)
+- phlo: telemetry works out of the box with ClickStack (#1448)
+- phlo: Delta tables are queryable through the query engine (#1450)
+- phlo: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo: build the Sources page from installed ingestion packages (#1449)
+- phlo: make files a first-class source (#1452)
+- phlo: validate every ingestion workflow with its own provider (#1455)
+- phlo: add a native semantic layer (#1456)
+- phlo: support phlo-transform as a tested dbt alternative (#1457)
+- phlo: show a run as a tree in phlo logs (#1460)
+- phlo: sync Fivetran connections as ingestion assets (#1470)
+- phlo: do not retry errors a retry cannot fix (#1471)
+- phlo: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo: materialize several partitions in one call (#1476)
+- phlo: leave seeds unpartitioned and reload them only when they change (#1475)
+- phlo: opt-in sign-in for the stack's query identities (#1478)
+- phlo: group sidebar, add extension slots, and polish workbench UX (#1454)
+- phlo: add phlo why and phlo logs --run --diff (#1474)
+- phlo: show what the services did during a run (#1481)
+- phlo: make phlo logs show what is running and what is unusual (#1482)
+- phlo: keep a step's debug detail only when it fails (#1483)
+- phlo-airbyte: deliver service credentials as files, not container environment (#1329)
+- phlo-airbyte: add on_schema_change policy enforced with DLT schema contracts (#1341)
+- phlo-airbyte: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-airbyte: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo-airbyte: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-airbyte: hold WAP publication for human approval (#1411)
+- phlo-airbyte: rotate container logs and cap memory for every service (#1422)
+- phlo-airbyte: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-alerting: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-alerting: send alerts from one phlo.yaml setting (#1423)
+- phlo-alloy: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-alloy: rotate container logs and cap memory for every service (#1422)
+- phlo-alloy: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-api: Snowsight-style notebooks in Observatory on Jupyter kernels (#1292)
+- phlo-api: publish every workspace package with each release (#1308)
+- phlo-api: whole-lakehouse backup and in-place restore (#1327)
+- phlo-api: plan, apply and roll back lakehouse upgrades in place (#1328)
+- phlo-api: deliver service credentials as files, not container environment (#1329)
+- phlo-api: versioned, forward-only migrations for the metadata database (#1334)
+- phlo-api: upgrade PostgreSQL across major versions and Nessie in place (#1337)
+- phlo-api: choose the kernel network with notebooks.kernel_network (#1339)
+- phlo-api: read declared asset roles instead of checking for dlt and dbt (#1352)
+- phlo-api: add opt-in internal TLS for the generated stack (#1347)
+- phlo-api: read table revisions through the table store capability (#1355)
+- phlo-api: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-api: feed environment events from declared event sources (#1366)
+- phlo-api: run notebook SQL on the selected query engine (#1364)
+- phlo-api: local stack on DuckLake and DuckDB (#1406)
+- phlo-api: run the Observatory Query page on the selected query engine (#1410)
+- phlo-api: let each SQL cell pick its query engine (#1413)
+- phlo-api: hold WAP publication for human approval (#1411)
+- phlo-api: enforce access_policies on DuckDB and require the selected engine to enforce them (#1409)
+- phlo-api: rotate container logs and cap memory for every service (#1422)
+- phlo-api: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-api: add phlo secrets rotate for generated credentials (#1426)
+- phlo-api: rotate Polaris principals and query preview passwords (#1430)
+- phlo-api: show who sees masked data on a table's Access tab (#1437)
+- phlo-api: expire maintenance plans, make API audit opt-in, and prove the API matrix and /reports (#1439)
+- phlo-api: keep project secrets in OpenBao or Vault (#1438)
+- phlo-api: telemetry works out of the box with ClickStack (#1448)
+- phlo-api: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-api: build the Sources page from installed ingestion packages (#1449)
+- phlo-api: make files a first-class source (#1452)
+- phlo-api: validate every ingestion workflow with its own provider (#1455)
+- phlo-api: add a native semantic layer (#1456)
+- phlo-api: support phlo-transform as a tested dbt alternative (#1457)
+- phlo-api: sync Fivetran connections as ingestion assets (#1470)
+- phlo-api: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-api: opt-in sign-in for the stack's query identities (#1478)
+- phlo-api: group sidebar, add extension slots, and polish workbench UX (#1454)
+- phlo-catalog-plugin: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-catalog-plugin: group sidebar, add extension slots, and polish workbench UX (#1454)
+- phlo-clickhouse: deliver service credentials as files, not container environment (#1329)
+- phlo-clickhouse: run quality checks on any query engine (#1354)
+- phlo-clickhouse: run notebook SQL on the selected query engine (#1364)
+- phlo-clickhouse: run the Observatory Query page on the selected query engine (#1410)
+- phlo-clickhouse: enforce retention on every table store that can support it (#1412)
+- phlo-clickhouse: let each SQL cell pick its query engine (#1413)
+- phlo-clickhouse: rotate container logs and cap memory for every service (#1422)
+- phlo-clickhouse: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-clickhouse: add phlo secrets rotate for generated credentials (#1426)
+- phlo-clickhouse: add a native semantic layer (#1456)
+- phlo-clickstack: rotate container logs and cap memory for every service (#1422)
+- phlo-clickstack: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-clickstack: telemetry works out of the box with ClickStack (#1448)
+- phlo-clickstack: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-core-plugins: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-dagster: whole-lakehouse backup and in-place restore (#1327)
+- phlo-dagster: plan, apply and roll back lakehouse upgrades in place (#1328)
+- phlo-dagster: deliver service credentials as files, not container environment (#1329)
+- phlo-dagster: versioned, forward-only migrations for the metadata database (#1334)
+- phlo-dagster: add opt-in internal TLS for the generated stack (#1347)
+- phlo-dagster: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-dagster: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo-dagster: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-dagster: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-dagster: feed environment events from declared event sources (#1366)
+- phlo-dagster: local stack on DuckLake and DuckDB (#1406)
+- phlo-dagster: hold WAP publication for human approval (#1411)
+- phlo-dagster: schedule, prune and online backups, and point-in-time recovery (#1419)
+- phlo-dagster: rotate container logs and cap memory for every service (#1422)
+- phlo-dagster: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-dagster: add phlo secrets rotate for generated credentials (#1426)
+- phlo-dagster: send alerts from one phlo.yaml setting (#1423)
+- phlo-dagster: telemetry works out of the box with ClickStack (#1448)
+- phlo-dagster: make files a first-class source (#1452)
+- phlo-dagster: support phlo-transform as a tested dbt alternative (#1457)
+- phlo-dagster: show a run as a tree in phlo logs (#1460)
+- phlo-dagster: do not retry errors a retry cannot fix (#1471)
+- phlo-dagster: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-dagster: materialize several partitions in one call (#1476)
+- phlo-dagster: leave seeds unpartitioned and reload them only when they change (#1475)
+- phlo-dagster: opt-in sign-in for the stack's query identities (#1478)
+- phlo-dagster: add phlo why and phlo logs --run --diff (#1474)
+- phlo-dagster: show what the services did during a run (#1481)
+- phlo-dagster: keep a step's debug detail only when it fails (#1483)
+- phlo-dbt: deliver service credentials as files, not container environment (#1329)
+- phlo-dbt: read declared asset roles instead of checking for dlt and dbt (#1352)
+- phlo-dbt: add opt-in internal TLS for the generated stack (#1347)
+- phlo-dbt: run quality checks on any query engine (#1354)
+- phlo-dbt: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-dbt: local stack on DuckLake and DuckDB (#1406)
+- phlo-dbt: hold WAP publication for human approval (#1411)
+- phlo-dbt: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-dbt: show a run as a tree in phlo logs (#1460)
+- phlo-dbt: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-dbt: leave seeds unpartitioned and reload them only when they change (#1475)
+- phlo-dbt: opt-in sign-in for the stack's query identities (#1478)
+- phlo-delta: enforce retention on every table store that can support it (#1412)
+- phlo-delta: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-delta: Delta tables are queryable through the query engine (#1450)
+- phlo-dlt: add on_schema_change policy enforced with DLT schema contracts (#1341)
+- phlo-dlt: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo-dlt: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-dlt: hold WAP publication for human approval (#1411)
+- phlo-dlt: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-dlt: build the Sources page from installed ingestion packages (#1449)
+- phlo-dlt: make files a first-class source (#1452)
+- phlo-dlt: validate every ingestion workflow with its own provider (#1455)
+- phlo-dlt: show a run as a tree in phlo logs (#1460)
+- phlo-dlt: do not retry errors a retry cannot fix (#1471)
+- phlo-dlt: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-dlt: add phlo why and phlo logs --run --diff (#1474)
+- phlo-duckdb: local stack on DuckLake and DuckDB (#1406)
+- phlo-duckdb: copy tables between table stores with phlo migrate tables (#1407)
+- phlo-duckdb: run the Observatory Query page on the selected query engine (#1410)
+- phlo-duckdb: read Iceberg tables alongside Trino (#1414)
+- phlo-duckdb: enforce access_policies on DuckDB and require the selected engine to enforce them (#1409)
+- phlo-duckdb: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-duckdb: show who sees masked data on a table's Access tab (#1437)
+- phlo-duckdb: support phlo-transform as a tested dbt alternative (#1457)
+- phlo-ducklake: local stack on DuckLake and DuckDB (#1406)
+- phlo-ducklake: copy tables between table stores with phlo migrate tables (#1407)
+- phlo-ducklake: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-files: make files a first-class source (#1452)
+- phlo-files: validate every ingestion workflow with its own provider (#1455)
+- phlo-fivetran: sync Fivetran connections as ingestion assets (#1470)
+- phlo-grafana: deliver service credentials as files, not container environment (#1329)
+- phlo-grafana: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-grafana: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-grafana: rotate container logs and cap memory for every service (#1422)
+- phlo-grafana: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-grafana: add phlo secrets rotate for generated credentials (#1426)
+- phlo-grafana: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-hasura: deliver service credentials as files, not container environment (#1329)
+- phlo-hasura: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-hasura: rotate container logs and cap memory for every service (#1422)
+- phlo-hasura: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-hasura: add phlo secrets rotate for generated credentials (#1426)
+- phlo-iceberg: whole-lakehouse backup and in-place restore (#1327)
+- phlo-iceberg: add on_schema_change policy enforced with DLT schema contracts (#1341)
+- phlo-iceberg: add opt-in internal TLS for the generated stack (#1347)
+- phlo-iceberg: read table revisions through the table store capability (#1355)
+- phlo-iceberg: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo-iceberg: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-iceberg: copy tables between table stores with phlo migrate tables (#1407)
+- phlo-iceberg: read Iceberg tables alongside Trino (#1414)
+- phlo-iceberg: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-iceberg: show a run as a tree in phlo logs (#1460)
+- phlo-kafka: read declared asset roles instead of checking for dlt and dbt (#1352)
+- phlo-kafka: rotate container logs and cap memory for every service (#1422)
+- phlo-kafka: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-lineage: versioned, forward-only migrations for the metadata database (#1334)
+- phlo-lineage: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-loki: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-loki: rotate container logs and cap memory for every service (#1422)
+- phlo-loki: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-loki: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-mcp: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-mcp: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-minio: Snowsight-style notebooks in Observatory on Jupyter kernels (#1292)
+- phlo-minio: whole-lakehouse backup and in-place restore (#1327)
+- phlo-minio: deliver service credentials as files, not container environment (#1329)
+- phlo-minio: add a read-only security advisor to phlo doctor (#1338)
+- phlo-minio: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-minio: add opt-in internal TLS for the generated stack (#1347)
+- phlo-minio: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-minio: declare upgrade rules in service manifests (#1356)
+- phlo-minio: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-minio: schedule, prune and online backups, and point-in-time recovery (#1419)
+- phlo-minio: check only the hardening a project turned on in production readiness (#1420)
+- phlo-minio: rotate container logs and cap memory for every service (#1422)
+- phlo-minio: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-minio: add phlo secrets rotate for generated credentials (#1426)
+- phlo-nessie: whole-lakehouse backup and in-place restore (#1327)
+- phlo-nessie: deliver service credentials as files, not container environment (#1329)
+- phlo-nessie: add a read-only security advisor to phlo doctor (#1338)
+- phlo-nessie: add opt-in internal TLS for the generated stack (#1347)
+- phlo-nessie: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-nessie: declare upgrade rules in service manifests (#1356)
+- phlo-nessie: feed environment events from declared event sources (#1366)
+- phlo-nessie: check only the hardening a project turned on in production readiness (#1420)
+- phlo-nessie: rotate container logs and cap memory for every service (#1422)
+- phlo-nessie: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-oauth2-proxy: deliver service credentials as files, not container environment (#1329)
+- phlo-oauth2-proxy: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-oauth2-proxy: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-oauth2-proxy: rotate container logs and cap memory for every service (#1422)
+- phlo-oauth2-proxy: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-oauth2-proxy: add phlo secrets rotate for generated credentials (#1426)
+- phlo-observatory: Snowsight-style notebooks in Observatory on Jupyter kernels (#1292)
+- phlo-observatory: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-observatory: run notebook SQL on the selected query engine (#1364)
+- phlo-observatory: run the Observatory Query page on the selected query engine (#1410)
+- phlo-observatory: let each SQL cell pick its query engine (#1413)
+- phlo-observatory: hold WAP publication for human approval (#1411)
+- phlo-observatory: rotate container logs and cap memory for every service (#1422)
+- phlo-observatory: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-observatory: show who sees masked data on a table's Access tab (#1437)
+- phlo-observatory: build the Sources page from installed ingestion packages (#1449)
+- phlo-observatory: validate every ingestion workflow with its own provider (#1455)
+- phlo-observatory: add a native semantic layer (#1456)
+- phlo-observatory: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-observatory: group sidebar, add extension slots, and polish workbench UX (#1454)
+- phlo-observatory-example: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-observe-plugin: deliver service credentials as files, not container environment (#1329)
+- phlo-observe-plugin: rotate container logs and cap memory for every service (#1422)
+- phlo-observe-plugin: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-openbao: keep project secrets in OpenBao or Vault (#1438)
+- phlo-openmetadata: deliver service credentials as files, not container environment (#1329)
+- phlo-openmetadata: rotate container logs and cap memory for every service (#1422)
+- phlo-openmetadata: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-openmetadata: add phlo secrets rotate for generated credentials (#1426)
+- phlo-otel: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-otel: telemetry works out of the box with ClickStack (#1448)
+- phlo-otel: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-pandera: run quality checks on any query engine (#1354)
+- phlo-pandera: local stack on DuckLake and DuckDB (#1406)
+- phlo-pandera: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-pandera: validate every ingestion workflow with its own provider (#1455)
+- phlo-pgweb: deliver service credentials as files, not container environment (#1329)
+- phlo-pgweb: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-pgweb: rotate container logs and cap memory for every service (#1422)
+- phlo-pgweb: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-polaris: whole-lakehouse backup and in-place restore (#1327)
+- phlo-polaris: deliver service credentials as files, not container environment (#1329)
+- phlo-polaris: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-polaris: check only the hardening a project turned on in production readiness (#1420)
+- phlo-polaris: rotate container logs and cap memory for every service (#1422)
+- phlo-polaris: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-polaris: add phlo secrets rotate for generated credentials (#1426)
+- phlo-polaris: rotate Polaris principals and query preview passwords (#1430)
+- phlo-postgres: whole-lakehouse backup and in-place restore (#1327)
+- phlo-postgres: deliver service credentials as files, not container environment (#1329)
+- phlo-postgres: versioned, forward-only migrations for the metadata database (#1334)
+- phlo-postgres: add a read-only security advisor to phlo doctor (#1338)
+- phlo-postgres: add opt-in internal TLS for the generated stack (#1347)
+- phlo-postgres: declare upgrade rules in service manifests (#1356)
+- phlo-postgres: schedule, prune and online backups, and point-in-time recovery (#1419)
+- phlo-postgres: check only the hardening a project turned on in production readiness (#1420)
+- phlo-postgres: rotate container logs and cap memory for every service (#1422)
+- phlo-postgres: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-postgres: add phlo secrets rotate for generated credentials (#1426)
+- phlo-postgrest: deliver service credentials as files, not container environment (#1329)
+- phlo-postgrest: rotate container logs and cap memory for every service (#1422)
+- phlo-postgrest: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-prometheus: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-prometheus: rotate container logs and cap memory for every service (#1422)
+- phlo-prometheus: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-prometheus: monitoring links and logs come from pluggable monitoring sources (#1451)
+- phlo-rustfs: deliver service credentials as files, not container environment (#1329)
+- phlo-rustfs: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-rustfs: declare upgrade rules in service manifests (#1356)
+- phlo-rustfs: rotate container logs and cap memory for every service (#1422)
+- phlo-rustfs: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-rustfs: add phlo secrets rotate for generated credentials (#1426)
+- phlo-sling: add on_schema_change policy enforced with DLT schema contracts (#1341)
+- phlo-sling: add opt-in PII pseudonymisation at ingest (#1351)
+- phlo-sling: add opt-in data retention enforced through a declared table-store capability (#1358)
+- phlo-sling: hold WAP publication for human approval (#1411)
+- phlo-sling: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-sling: build the Sources page from installed ingestion packages (#1449)
+- phlo-sling: validate every ingestion workflow with its own provider (#1455)
+- phlo-sling: integrate phlo-catalog plugin, API proxy, and Observatory extension host (#1453)
+- phlo-superset: deliver service credentials as files, not container environment (#1329)
+- phlo-superset: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-superset: rotate container logs and cap memory for every service (#1422)
+- phlo-superset: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-superset: add phlo secrets rotate for generated credentials (#1426)
+- phlo-superset: add a native semantic layer (#1456)
+- phlo-superset: opt-in sign-in for the stack's query identities (#1478)
+- phlo-testing: encrypt project secrets at rest with SOPS and age (#1335)
+- phlo-testing: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-testing: keep project secrets in OpenBao or Vault (#1438)
+- phlo-traefik: optional sign-in for every web UI (--auth), with a local identity provider (#1333)
+- phlo-traefik: rotate container logs and cap memory for every service (#1422)
+- phlo-traefik: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-transform: read declared asset roles instead of checking for dlt and dbt (#1352)
+- phlo-transform: hold WAP publication for human approval (#1411)
+- phlo-transform: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-transform: support phlo-transform as a tested dbt alternative (#1457)
+- phlo-trino: Snowsight-style notebooks in Observatory on Jupyter kernels (#1292)
+- phlo-trino: deliver service credentials as files, not container environment (#1329)
+- phlo-trino: add a read-only security advisor to phlo doctor (#1338)
+- phlo-trino: optional Trino query guardrails (run time, memory, resource groups) (#1342)
+- phlo-trino: let trino.guardrails override the preview Trino query limits (#1349)
+- phlo-trino: add opt-in internal TLS for the generated stack (#1347)
+- phlo-trino: opt-in query audit log (#1346)
+- phlo-trino: bind services to declared roles instead of naming MinIO (#1353)
+- phlo-trino: run quality checks on any query engine (#1354)
+- phlo-trino: opt-in column masks and row filters through a query-engine capability (#1360)
+- phlo-trino: check only the hardening a project turned on in production readiness (#1420)
+- phlo-trino: v1 stability and deprecation policy, versioned plugin API and /api/v1 routes (#1425)
+- phlo-trino: add phlo secrets rotate for generated credentials (#1426)
+- phlo-trino: show who sees masked data on a table's Access tab (#1437)
+- phlo-trino: Delta tables are queryable through the query engine (#1450)
+- phlo-trino: support phlo-transform as a tested dbt alternative (#1457)
+- phlo-trino: show a run as a tree in phlo logs (#1460)
+- phlo-trino: opt-in sign-in for the stack's query identities (#1478)
+
+### Changed
+- phlo: move PostgreSQL major and Trino row-count upgrade rules into their plugins (#1361)
+- phlo: remove core links to dlt, dbt and other plugins (#1362)
+- phlo: key WAP backend identity by provider-declared facts (#1363)
+- phlo: rename phlo-catalog-plugin to phlo-catalog (#1486)
+- phlo: keep the phlo-catalog-plugin package name (#1487)
+- phlo-api: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-api: rename phlo-catalog-plugin to phlo-catalog (#1486)
+- phlo-api: keep the phlo-catalog-plugin package name (#1487)
+- phlo-catalog-plugin: rename phlo-catalog-plugin to phlo-catalog (#1486)
+- phlo-catalog-plugin: keep the phlo-catalog-plugin package name (#1487)
+- phlo-core-plugins: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-dagster: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-dagster: key WAP backend identity by provider-declared facts (#1363)
+- phlo-dagster: rename phlo-catalog-plugin to phlo-catalog (#1486)
+- phlo-dagster: keep the phlo-catalog-plugin package name (#1487)
+- phlo-dbt: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-dlt: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-iceberg: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-nessie: key WAP backend identity by provider-declared facts (#1363)
+- phlo-observe-plugin: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-openmetadata: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-pandera: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-polaris: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-postgres: move PostgreSQL major and Trino row-count upgrade rules into their plugins (#1361)
+- phlo-postgres: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-trino: move PostgreSQL major and Trino row-count upgrade rules into their plugins (#1361)
+- phlo-trino: remove core links to dlt, dbt and other plugins (#1362)
+- phlo-trino: key WAP backend identity by provider-declared facts (#1363)
+
+### Fixed
+- phlo: block releases only on fixable severe findings that ship (#1301)
+- phlo: keep migrated Compose recognised as generated output in upgrade plans (#1305)
+- phlo: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo: serve published marts through a read-only anon role (#1309)
+- phlo: hold back added services until their required settings exist (#1310)
+- phlo: make the first start of a new lakehouse work (init, notebook kernels, Docker down) (#1312)
+- phlo: rebuild the notebook kernel image's OS layer on every publish (#1316)
+- phlo: fail closed when generated credentials are missing (#1320)
+- phlo: remove OpenMetadata's default login and keep the kernel token out of Compose (#1330)
+- phlo: keep OpenMetadata's catalog on named volumes across upgrades and backups (#1331)
+- phlo: adopt data from stopped containers and drop half-copied volumes on any failure (#1332)
+- phlo: honour explicit opt-outs instead of refusing them (#1340)
+- phlo: honour explicit opt-outs for the remaining production refusals (#1343)
+- phlo: keep sops comments when rewriting encrypted secrets (#1344)
+- phlo: allow production Compose layers by explicit opt-out and start postgrest on a fresh database (#1350)
+- phlo: pick transform engines through the query engine capability (#1357)
+- phlo: warn instead of refusing a snapshots window under 7 days (#1365)
+- phlo: warn instead of refusing an explicit window under 7 days (#1369)
+- phlo: bump filelock, semver, cross-spawn, minimatch and ws past open advisories (#1401)
+- phlo: file one dependency issue per package and close it once the scan clears it (#1402)
+- phlo: load phlo services on Windows and repair nightly integration tests (#1403)
+- phlo: give native processes their phlo.yaml service environment (#1416)
+- phlo: run the start-up schema check against the API's own code (#1421)
+- phlo: read asset-check results and event types from real Dagster events (#1424)
+- phlo: lock the N-2 upgrade baseline without pinning phlo (#1431)
+- phlo: reclaim storage on Nessie tables (#1429)
+- phlo: remove /api/observatory routes due in 0.20.0 and check removals before release (#1433)
+- phlo: pin the multi-arch phlo-observer image (#1435)
+- phlo: remove the unversioned route families in 0.20.0 (#1434)
+- phlo: let projects from before 0.19.0 upgrade without false conflicts (#1432)
+- phlo: repair the nightly macOS and full integration failures (#1436)
+- phlo: repair the API access matrix and /reports golden path steps (#1441)
+- phlo: unblock the WAP launch, let local developers read run reports, keep rollback past uv tool state (#1442)
+- phlo: pin the engine with redacted setup SQL errors (#1459)
+- phlo: add the host user to services a newer release brings in (#1468)
+- phlo: generate the key MinIO auto-encryption needs (#1472)
+- phlo: run dbt unit tests with their model (#1469)
+- phlo: refuse Trino security settings phlo never applied (#1473)
+- phlo: stop the nightly hang and the Delta-Trino test failure (#1477)
+- phlo: keep generated host overrides in one order across processes (#1479)
+- phlo: keep the release PR green after a version bump (#1480)
+- phlo: close the remaining logging gaps (#1488)
+- phlo: unblock the nightly run and the release dependency scan (#1491)
+- phlo: report existing advisories with no fix as notices in the daily scan (#1492)
+- phlo: generated catalogue credentials, signed proxy, and catalogue facts from asset declarations (#1485)
+- phlo-airbyte: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-alerting: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-alloy: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-api: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-api: rebuild the notebook kernel image's OS layer on every publish (#1316)
+- phlo-api: remove OpenMetadata's default login and keep the kernel token out of Compose (#1330)
+- phlo-api: honour explicit opt-outs instead of refusing them (#1340)
+- phlo-api: honour explicit opt-outs for the remaining production refusals (#1343)
+- phlo-api: warn instead of refusing an explicit window under 7 days (#1369)
+- phlo-api: reclaim storage on Nessie tables (#1429)
+- phlo-api: remove /api/observatory routes due in 0.20.0 and check removals before release (#1433)
+- phlo-api: remove the unversioned route families in 0.20.0 (#1434)
+- phlo-api: repair the nightly macOS and full integration failures (#1436)
+- phlo-api: generated catalogue credentials, signed proxy, and catalogue facts from asset declarations (#1485)
+- phlo-catalog-plugin: generated catalogue credentials, signed proxy, and catalogue facts from asset declarations (#1485)
+- phlo-clickhouse: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-clickstack: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-clickstack: close the remaining logging gaps (#1488)
+- phlo-core-plugins: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-dagster: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-dagster: fail closed when generated credentials are missing (#1320)
+- phlo-dagster: load phlo services on Windows and repair nightly integration tests (#1403)
+- phlo-dagster: read asset-check results and event types from real Dagster events (#1424)
+- phlo-dagster: reclaim storage on Nessie tables (#1429)
+- phlo-dagster: close the remaining logging gaps (#1488)
+- phlo-dagster: generated catalogue credentials, signed proxy, and catalogue facts from asset declarations (#1485)
+- phlo-dbt: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-dbt: pick transform engines through the query engine capability (#1357)
+- phlo-dbt: run dbt unit tests with their model (#1469)
+- phlo-delta: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-delta: fail closed when generated credentials are missing (#1320)
+- phlo-delta: stop the nightly hang and the Delta-Trino test failure (#1477)
+- phlo-delta: unblock the nightly run and the release dependency scan (#1491)
+- phlo-dlt: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-dlt: close the remaining logging gaps (#1488)
+- phlo-files: keep the release PR green after a version bump (#1480)
+- phlo-grafana: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-grafana: remove OpenMetadata's default login and keep the kernel token out of Compose (#1330)
+- phlo-hasura: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-hasura: fail closed when generated credentials are missing (#1320)
+- phlo-iceberg: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-iceberg: fail closed when generated credentials are missing (#1320)
+- phlo-iceberg: warn instead of refusing a snapshots window under 7 days (#1365)
+- phlo-iceberg: warn instead of refusing an explicit window under 7 days (#1369)
+- phlo-iceberg: reclaim storage on Nessie tables (#1429)
+- phlo-kafka: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-lineage: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-lineage: fail closed when generated credentials are missing (#1320)
+- phlo-loki: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-mcp: remove /api/observatory routes due in 0.20.0 and check removals before release (#1433)
+- phlo-minio: keep migrated Compose recognised as generated output in upgrade plans (#1305)
+- phlo-minio: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-minio: fail closed when generated credentials are missing (#1320)
+- phlo-minio: generate the key MinIO auto-encryption needs (#1472)
+- phlo-nessie: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-nessie: fail closed when generated credentials are missing (#1320)
+- phlo-nessie: reclaim storage on Nessie tables (#1429)
+- phlo-nessie: unblock the nightly run and the release dependency scan (#1491)
+- phlo-oauth2-proxy: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-oauth2-proxy: hold back added services until their required settings exist (#1310)
+- phlo-observatory: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-observatory: bump filelock, semver, cross-spawn, minimatch and ws past open advisories (#1401)
+- phlo-observatory-example: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-observe-plugin: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-observe-plugin: pin the multi-arch phlo-observer image (#1435)
+- phlo-openmetadata: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-openmetadata: remove OpenMetadata's default login and keep the kernel token out of Compose (#1330)
+- phlo-openmetadata: keep OpenMetadata's catalog on named volumes across upgrades and backups (#1331)
+- phlo-otel: generated catalogue credentials, signed proxy, and catalogue facts from asset declarations (#1485)
+- phlo-pandera: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-pgweb: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-polaris: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-postgres: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-postgres: fail closed when generated credentials are missing (#1320)
+- phlo-postgrest: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-postgrest: serve published marts through a read-only anon role (#1309)
+- phlo-postgrest: fail closed when generated credentials are missing (#1320)
+- phlo-postgrest: allow production Compose layers by explicit opt-out and start postgrest on a fresh database (#1350)
+- phlo-prometheus: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-rustfs: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-rustfs: fail closed when generated credentials are missing (#1320)
+- phlo-sling: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-sling: fail closed when generated credentials are missing (#1320)
+- phlo-superset: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-testing: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-testing: fail closed when generated credentials are missing (#1320)
+- phlo-transform: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-transform: pick transform engines through the query engine capability (#1357)
+- phlo-transform: pin the engine with redacted setup SQL errors (#1459)
+- phlo-trino: make a fresh phlo init lakehouse work out of the box (#1307)
+- phlo-trino: warn instead of refusing a snapshots window under 7 days (#1365)
+- phlo-trino: refuse Trino security settings phlo never applied (#1473)
+
+### Contributors
+Thanks to our contributors for this release:
+- @iamgp (598 commits)
+
+### Release notes
+
+#### Added
+- phlo-duckdb: enforce `access_policies` column masks and row filters on notebook SQL, asset previews and table previews, including through lake views
+- phlo: turn on alerts with one opt-in `alerts:` key in phlo.yaml (`alerts: ${ALERTS_URL}`); the stack alerts on failed runs, failed quality checks, runs held for approval, failed `phlo backup create` and unhealthy or recovered services (ADR 0104)
+- phlo: `alert_destination` and `alert_source` capability families, so plugins choose destinations by URL and add alert sources without changes to core
+- phlo: services can declare `project_code_networks`, and a service with `enabled_by` and no `companion_of` joins the stack whenever its phlo.yaml key is set
+- phlo-alerting: Slack, PagerDuty, SMTP email and generic JSON webhook destinations chosen by URL, a `service_health` alert source, and the opt-in read-only `alerts-docker` proxy
+- phlo-dagster: `phlo_alerts` sensor, registered and running whenever phlo.yaml sets `alerts`
+- phlo: opt-in approval before publish. `approve=True` on ingest, publish and transform decorators (the `phlo:approve` tag or `meta.phlo.approve` on dbt and phlo-transform models), or `wap.require_approval` for every run, holds an audited WAP candidate until a person approves it with `phlo wap approve`, the API or Observatory's WAP tab; decisions are bound to the exact candidate and kept in the run's evidence
+- phlo: rotate every service's container logs (10 MB x 3 by default) and give every bundled service a memory limit, so one service cannot fill the disk or exhaust the host's memory. Change or remove them in phlo.yaml with `infrastructure.logging`, `infrastructure.memory_limits` and `services.<name>.memory` / `services.<name>.logging`
+- phlo-catalog-plugin: `phlo catalogue sync` and the pipeline hook describe each table from the project's asset declarations (the `asset` capability): description, owner, consumers, SLA, layer, retention, dbt column docs, `pii` columns (classification `pii`, tag `pii:<action>`), column masks from `access_policies` and declared upstream assets
+- phlo-catalog-plugin: the Observatory catalogue edits a column's classification and tags, and shows the owner and layer declared in code
+- phlo-catalog-plugin: a live test runs the catalogue in a fresh lakehouse in the nightly live-packages lane
+- ci: nightly and on-demand crash recovery test on a live stack: kills the catalog, object store, query engine and orchestrator mid-ingest, mid-WAP write, mid-publish and while a run waits for approval, then checks for partial publishes, lost or duplicated rows and a clean resume (`scripts/benchmarks/crash_recovery.py`, docs/reference/crash-recovery.md)
+- phlo: a step that fails keeps its debug detail. While a step runs, debug-level log lines from phlo and from the project are held in memory; a successful step throws them away and a failed one writes them to the run, each under the stage and at the time it was written. `phlo logs --run <id> --verbose` (or `--level debug`) shows them, and the default view says how many lines were kept. Nothing extra reaches the console or log files, third-party libraries keep their own level, and `PHLO_RUN_KEEP_DEBUG=false` turns it off
+- phlo-delta: tables written to Delta Lake are queryable through the project's query engine straight away. The table store announces each table it creates and the engine registers it; with Trino the table appears as `delta.<schema>.<table>` with no `register_table` call by hand.
+- Query engines can implement the optional `FileTableRegistrar` capability to make tables of catalog-less formats queryable. Trino implements it for Delta Lake.
+- phlo-delta is a supported optional package: a nightly live run ingests into Delta Lake in a fresh project and queries the result.
+- phlo-iceberg: let DuckDB read Iceberg tables read only through the REST catalog and object store PyIceberg uses, as catalog `iceberg`, so a stack can query the same tables from Trino and DuckDB
+- phlo: `EngineAttachment` carries session secrets, a default schema and the remote locations an engine reads (`EngineSecret`)
+- ci: add a nightly DuckLake stack lane (`run_golden_path.py --stack ducklake`) that runs a fresh `phlo init --stack ducklake` project through dlt ingestion, quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page
+- phlo-files: new package that makes files a first-class source. `phlo.ingest.files` catalogues files from folders, SFTP, S3, Azure, GCS and IMAP mailboxes, extracts text and rows into tables with lineage to the exact file version, and reruns on change through a sensor. Parsers plug in through the `phlo.file_parsers` entry point. The Observatory Sources page offers a Files source when the package is installed (phlo-api extra `files`).
+- phlo: `RunSpec.watch` (`WatchSpec`) lets an asset declare a change check that the Dagster adapter turns into a sensor.
+- phlo: ingestion providers can declare that they load Python rows (`build_row_asset`), so other packages can write tables without depending on a specific provider. phlo-dlt implements it.
+- phlo-fivetran: new preview package that makes Fivetran connections phlo ingestion assets. `@phlo.ingest.fivetran("<connection id>")` starts a sync (or, with `schedule="fivetran"`, records each sync Fivetran schedules through a sensor), waits for it, fails closed on failed, paused or unknown states, and records the landed tables as lineage. `phlo fivetran` lists connections, their tables (with a dbt sources block) and status, and syncs one by hand. The Observatory Sources page offers a Fivetran source when the package is installed (phlo-api extra `fivetran`). Credentials are project secrets; phlo never changes a connection.
+- release: the golden path now moves the running stack's secrets into a real OpenBao server and recreates the stack from them, then delivers a `phlo alerts test` alert and a failed WAP check alert from the Dagster daemon to a webhook configured by one `alerts:` setting; the support manifest's evidence for phlo-openbao and phlo-alerting points at these demonstrations
+- phlo-ducklake: DuckLake table store and catalogue (Parquet on local disk, SQLite catalogue by default), with snapshots, schema policies, retention, compaction and Observatory table history
+- phlo-duckdb: DuckDB query engine on the selected table store, read-only notebook SQL, dbt-duckdb profiles and `phlo duckdb query|tables|portability`
+- phlo: `phlo init --stack ducklake` and the `phlo[ducklake]` extra for a project with no storage services; service manifests can declare optional roles with `uses:`
+- phlo: `phlo logs` with no arguments shows what is running now (each run's stage, how long it has taken and how long it usually takes) and what is unusual in the last hour: failed runs, numbers outside the range of earlier good runs, services that went down, kinds of line a service never wrote before, a service writing far more than usual, and regular lines or scheduled assets that have gone missing. Services with nothing to report are one line. `--since` widens the window and `--json` emits it as data
+- phlo: `phlo logs --follow` keeps going after that view, printing every run's stages and your own log lines as they happen and each new unusual thing once
+- phlo: steps and stages note in the run journal when they begin, so a run view can name the stage under way and a run that was cut off is described by the stage it was in
+- phlo: the background recorder learns what each service normally writes (the shape of each line, how often, and how many lines per ten minutes; not the lines themselves) under `.phlo/runs/normal/`
+- phlo-api: opt-in durable API audit with `api.audit: true` in phlo.yaml, in any mode. Every access denial and every permitted change is sealed into the metadata audit log, and a permitted change whose record cannot be written is refused with `503`. `phlo services init` generates `PHLO_AUDIT_HMAC_KEY`.
+- release: the golden path demonstrates the API's `401`, `403` (with its audit record) and `503` responses, and the Observatory acceptance visits `/reports`.
+- phlo-dagster: `phlo materialize` builds several partitions in one call, in the order given (`--partition a,b`
+  or `--partition-range START..END`), loading the definitions once; it stops at the first failure unless
+  `--keep-going` is passed, and reports each partition's outcome (also in `--json`)
+- phlo: `phlo migrate tables --from <store>` copies tables between table stores (for example DuckLake to Iceberg), with schemas, NOT NULL columns and partitioning, checking row counts on both sides; stores take part by implementing `TableTransferStore`
+- phlo-ducklake, phlo-iceberg: export and import tables for `phlo migrate tables`
+- phlo-duckdb: `phlo duckdb portability` flags incremental models with a `unique_key` and no `incremental_strategy`, which dbt-trino appends instead of replacing
+- phlo: a service can declare the shape of a generated secret with `generate: {format: "name:{base64:32}"}` on the variable; a conditional block's trigger set to `off`, `false`, `0` or `no` now counts as unset
+- Monitoring tools plug in through a new `monitoring_source` capability. A package registers what its tool offers: links into its UI (`MonitoringLinks`) and reading the logs it collected (`LogReader`). ClickStack, Loki, Grafana and Prometheus each ship one
+- phlo-clickstack: `/api/v1/logs` reads run and asset logs from ClickStack, with nothing to configure once `phlo services add clickstack` has run
+- phlo-api: the log endpoints take a `store` parameter to choose the log store when a project runs more than one, and `/api/v1/logs/connection` names the store that answered
+- phlo-api: `grafana`, `loki` and `prometheus` extras, added to the API image when the project runs that service
+- phlo-api, phlo-observatory: each notebook SQL cell can pick which installed query engine it runs on, so a notebook can read Trino and ClickHouse (or any engine with a read-only path) side by side; cells that pick none keep running on the selected engine
+- phlo: service manifests can hand settings to every enabled client of a kind (`client_settings` and `client_of`); phlo-clickhouse hands the API its credentials, so notebook cells read ClickHouse with no manual setup
+- phlo-api: run Observatory notebook SQL on the selected query engine through a declared `read_only_query` capability instead of assuming Trino
+- phlo-clickhouse: add a read-only notebook query path with server-side row and time limits and cancellation
+- phlo: add opt-in data retention. A `retention={"column": "event_ts", "keep": "400d", "snapshots": "30d"}` argument on the dlt, Sling and Airbyte ingestion decorators, a `phlo/retention` key in a dbt model's `meta`, and a `retention:` block in `phlo.yaml` for other tables delete rows older than the window and optionally expire old table history. The table store declares `supports_row_delete` and `supports_snapshot_expiry` (Iceberg does); with none installed the run fails with an error built from what is installed. A `phlo_retention` Dagster job and daily schedule appear only when a policy is configured, `phlo retention run [--dry-run]` runs it, and `phlo doctor --security` lists `data.retention` while none is set. Off by default; nothing is deleted without the argument
+- phlo, phlo-trino: add opt-in column masks and row filters: an engine-agnostic top-level `access_policies` list in `phlo.yaml` declares, per table, `column_masks` (SQL expressions) and a `row_filter` for chosen users. A new `access_policy_enforcer` capability lets a query engine declare that it enforces them; `phlo-trino` does, with Trino's file-based access control on the main Trino and merged into the read-only preview Trino so Observatory's Query page cannot bypass them. Off by default; a project without the key renders unchanged, the key fails clearly when no installed engine enforces it, and `phlo doctor --security` reports `data.access_policies` at `info` while it is missing (ADR 0084)
+- phlo: add opt-in PII pseudonymisation at ingest, engine-agnostic: a `pii` argument maps columns to `hash` (keyed HMAC-SHA256), `drop` or `redact` before rows reach a queryable table, with the policy recorded in asset metadata. `pii` and `on_schema_change` are implemented once in `phlo.ingest_policies`; each ingestion provider declares `ingestion_support` (`in_flight`, `staged` or `none`) and the shared resolver accepts or refuses a policy from that declaration. phlo-dlt applies them in flight and phlo-sling now supports both on a private staged parquet load; phlo-airbyte, whose destination Phlo never sees, is refused from its declaration. The key is a generated per-project secret (`PHLO_PII_HASH_KEY`); a missing key fails the run, never an unkeyed hash. Off by default
+- phlo-pandera: quality checks run on any installed query engine. `backend=` names a `query_engine` capability (Trino and ClickHouse ship one) or in-process `duckdb`, and when omitted uses the project's configured default; engines implement the new `TabularQueryEngine` contract (`query` and `is_nan`) instead of pandera special-casing Trino and DuckDB. Default behaviour is unchanged: with Trino installed, checks still run on Trino
+- phlo-api: table history, schema, snapshot and rollback reads go through the project's `table_store` capability instead of importing `phlo_iceberg`. Stores implement the new `TableRevisionStore` contract (`get_catalog` and `rollback_table`); Iceberg does, a store without it fails closed with a clear 503, and Iceberg is the declared `table_store` family default so behaviour is unchanged
+- phlo: add opt-in internal TLS (`phlo services init --tls` or `tls: {enabled: true}` in `phlo.yaml`): a local CA and per-service certificates in `.phlo/certs`, PostgreSQL, MinIO, Nessie and Trino served over TLS, and the stack's clients verifying them; `phlo doctor --security` reports TLS off and certificates expiring within 30 days
+- phlo-trino: add an opt-in query audit log: `trino.audit_log` in `phlo.yaml` records who ran which SQL on Trino and on the preview Trino (time, duration, rows, bytes, success or error) through Trino's HTTP event listener into `.phlo/audit/trino`, with optional `retention_days`; read it with `phlo audit queries --user --since --status --limit`. Off by default; a project without the key renders unchanged, and `phlo doctor --security` reports `trino.query_audit_log`
+- phlo-trino: `trino.guardrails.preview` overrides the read-only preview Trino's 20s query run time (and sets its memory limit) for Observatory's Query page and notebook SQL; unset keeps the bundled limits
+- phlo-trino: add optional query guardrails: a `trino.guardrails` block in `phlo.yaml` sets Trino's maximum query run time and memory and, with `resource_groups`, separates pipeline and interactive sessions with Trino's file-based resource groups. Off by default; a project without the block renders unchanged, and `phlo doctor --security` points at the key
+- phlo: add `phlo doctor --security`, a read-only security advisor that lists the hardening options a project has left off and the flag or `phlo.yaml` key that turns each on; `--json` uses the shared envelope and `--strict` exits non-zero on warnings. Provider packages contribute checks through the new `security_advisor` capability family; MinIO, Trino, Postgres and Nessie ship checks
+- phlo-observatory: group the sidebar into Observe, Data and Build, and let UI extensions add actions to asset pages and panels to Settings
+- phlo-catalog-plugin: add a Catalogue action on asset pages and a catalogue status panel in Settings
+- phlo: keep a project's secrets in an external secret manager, opt-in with `secrets: {provider: ...}` in phlo.yaml; `phlo secrets use <provider>` moves them there and `phlo secrets use file` moves them back. Backups record the manager's version and restore puts it back.
+- phlo-openbao: new secret backend for OpenBao and HashiCorp Vault (KV v2) with token or AppRole sign-in; included in `phlo[defaults]` and `phlo[ducklake]`.
+- ci: nightly and on-demand live run of every supported optional package in a fresh `phlo init` lakehouse (`.github/workflows/live-packages.yml`): Hasura, PostgREST, Traefik (open and behind sign-in), Superset, RustFS in place of MinIO, ClickHouse, Sling, lineage and the MCP server are started with `phlo services start` and asked to do their job. A package joins the run by shipping a test module marked `pytest.mark.live`
+- phlo-testing: `phlo_testing.live` harness for tests that need a real project and running containers
+- docs: generated package support page (`docs/reference/package-support.md`) listing every package as supported, preview or development only, with whether `phlo[defaults]` installs it and its release-set version; regenerated from `registry/support/v1.json` with the other references and at release
+- phlo-openbao: full README covering sign-in (token and AppRole), settings, policy, behaviour, backups and troubleshooting
+- phlo-catalog-plugin: add the opt-in `catalog` service (phlo-catalog), pipeline hooks that record tables, models, columns, lineage and run, quality and contract signals, `phlo catalogue status | sync | export-yaml`, and the Observatory Catalogue extension
+- phlo-api: proxy `/api/v1/catalog/*` to an enabled data catalogue service
+- phlo-observatory: host installed UI extensions in the sidebar, command palette and `/extensions/<name>`, and group Settings into feature and extension tabs
+- phlo-dbt: report the `schema.table` behind each dbt asset on transform and lineage events
+- phlo: `phlo init --transform phlo-transform` starts a project on the Phlo Transform engine instead of dbt (adds the new `phlo[transform]` extra, selects the provider, writes a `phlo.toml` workspace); dbt stays the default
+- phlo: optional `SessionQueryEngine` query-engine capability (`EngineSession`) that tells another SQL tool how to open its own session; Trino and DuckDB implement it
+- phlo-dagster, phlo-api: images compile the phlo-transform engine from the revision the installed package pins (`PHLO_TRANSFORM_REF`, set by `phlo services init`), and a set `build.local_args` value builds the image locally instead of pulling it
+- phlo-transform: nightly and pull-request lane runs a fresh phlo-transform project end to end on Trino/Iceberg/Nessie and on DuckLake
+- ci: nightly platform lanes run the golden path on arm64 Linux and on rootless Podman, start a fresh project's services on macOS through Colima, run the workspace tests natively on Apple Silicon macOS, and check that every service image ships linux/amd64 and linux/arm64
+- support: the support manifest lists macOS, arm64 Linux and rootless Podman as tested
+- phlo: `phlo services start --ready-timeout SECONDS` waits longer for services to turn ready on slow hosts, such as a small container VM
+- phlo: `phlo services preflight --production --live` runs the runtime attestation against the running stack: it fetches the identity provider's signing keys and compares phlo-managed grants on each selected backend with the RBAC policy
+- phlo: `phlo support status` names the release gates that have not passed yet and points to `phlo services preflight --production` for the deployment
+- release: the nightly and manual release rehearsals qualify the candidate at production scope (`scripts/release_golden_path.py --qualification production`), so they also run the live production readiness preflight on the candidate's stack, the evidence the support manifest's release gates rest on. PR rehearsals keep the scope the manifest requires
+- phlo: opt-in sign-in for the stack's query engines (`query_auth: {enabled: true}`, recorded by `phlo services init --query-auth` together with `tls`). Services declare a `query_identity` (user, read or write access, generated password secret) and an engine declares `query_auth`; core hands the engine one identities file
+- phlo-trino: with `query_auth` on, Trino accepts only passwords over HTTPS, from the identities `admin`, `phlo-dagster`, `phlo-api` (write) and `superset` (read), with access rules by group and no impersonation. `phlo trino`, the Trino resource, candidates, dbt profiles, the API's Query page and Superset sign in with their own identity, and `phlo secrets rotate` changes each password
+- phlo: `CatalogLiveMetadata` capability, through which a catalog that keeps references lists the table metadata that is still live; Nessie implements it
+- phlo-iceberg: orphan-file cleanup executes an exact, token-bound deletion set, through `phlo operations maintenance plan --operation orphan_cleanup`, the continuity API and scheduled maintenance, and refuses when the catalog cannot prove which states are live
+- ci: PR validation rejects commits authored or committed under a coding tool's identity, or carrying its co-author trailers or attribution lines, so squash merges never pick them up
+- phlo-delta: enforce retention on Delta tables (age-based delete, and vacuum for `snapshots`)
+- phlo-clickhouse: enforce retention on ClickHouse tables with a synchronous delete; no history is kept, so `snapshots` needs no extra step
+- phlo: a retention policy can name the table store that holds its table with `store`, so projects that write to several stores retain each table where it lives
+- phlo: add `phlo secrets rotate`, which replaces generated credentials in the project's secrets and in the services that keep them (PostgreSQL role, Superset, Grafana, OpenMetadata, Polaris), restarts and checks the stack, and undoes everything if a step fails; works with encrypted secrets
+- services: each generated secret declares how it rotates (`rotate:` in the service manifest: restart, apply/verify functions, or refuse with a reason)
+- phlo-polaris: `phlo secrets rotate` resets the writer and reader principals through Polaris's management API and saves them to `.phlo/polaris-principals.json`
+- phlo-api: the generated Query page preview Trino's passwords are derived from a new generated `PHLO_V1_PREVIEW_PASSWORD_KEY`, which `phlo secrets rotate` rotates (password files and server hashes re-derived before the restart, then checked)
+- phlo: `phlo why <asset or run>` says why an asset or a run failed: the recorded error and where it was raised, then, labelled as guesses, the numbers furthest from normal and warnings seen for the first time, then whether anything was written and what to run next. It reads the project's run journal and needs no service
+- phlo: `phlo logs --run <id> --diff` compares a run with the last good run of the same steps: what is the same, what changed (judged against up to ten earlier good runs), what is new and what is missing
+- phlo-dlt: the extract stage records how many rows and files it produced
+- phlo: `phlo logs --run` shows what the project's services did while the run was going: a container that exited, was killed, ran out of memory, restarted or turned unhealthy, with the stage that was under way, the service's last lines before it went down, and the warnings and errors other services wrote in the run's time window
+- phlo: a run whose container ran out of memory, or went down before any step reported, is listed as failed with that as its cause. `phlo materialize` prints it in place of the orchestrator's stack trace
+- phlo: `phlo why` lists services that went down during the failed run under its guesses, and rules out those that were just as down in the last good run
+- phlo: while services are up, a small background process on the host records container exits, kills, memory kills and restarts to the run journal, because container runtimes forget them within minutes. It stops by itself when the project has no containers; `infrastructure.record_service_events: false` in `phlo.yaml` turns it off
+- phlo: container runtimes can provide the `ContainerActivity` capability (events, container state and limits, output by time window); the Docker and Podman backends do
+- phlo: `phlo logs --run <id>` shows a run as a tree: each step, every attempt, the stages inside it, and the log lines, queries and commits under each stage, ending with the cause of a failure (the error, the stage, the line of your code that raised it, and what never ran). It takes a run id, the start of one, `last` or `last-failed`; `phlo logs --runs` lists recent runs
+- phlo: every project keeps a run journal in `.phlo/runs` that these commands read. It needs no extra service and nothing leaves the project; set `PHLO_RUN_JOURNAL=false` to turn it off, and `PHLO_RUN_JOURNAL_DAYS` (default 14) for how long it is kept
+- phlo: `phlo.log("message", key=value)` writes a line into the run you are in. Your own `logging` calls (INFO and up) and `print` output inside an asset are captured the same way
+- phlo: `phlo logs --all` names the raw output of every service explicitly
+- phlo-trino: queries phlo starts carry the run, step and asset as client tags, and their events record what Trino read
+- phlo-iceberg: snapshots record the run, step and asset that wrote them as snapshot properties
+- phlo-dlt: an ingestion reports its extract, validate and write stages
+- ci: add a scale benchmark that runs Phlo at its documented scale envelope on a live stack every night, and on demand, and fails when a step exceeds its budget (`scripts/benchmarks/scale_envelope.py`)
+- phlo: opt-in scheduled backups: `phlo backup schedule enable|disable|status` installs `phlo backup run` in cron or Task Scheduler, records `backup.schedule`, and `phlo doctor` reports a failed or missed run
+- phlo: opt-in backup pruning with `backup.retention` (`keep_last`, `keep_days`, `remote`) and `phlo backup prune [--apply]`; the newest set and sets an upgrade can roll back to are always kept, and archived WAL no kept base backup needs is removed
+- phlo: opt-in online backups (`backup.online`, `phlo backup create --online`): services declaring `phlo.backup.online` keep running, so only the API and Observatory pause briefly
+- phlo: opt-in point-in-time recovery for PostgreSQL (`phlo backup pitr enable`, `phlo restore --to TIME`): WAL archiving through the PostgreSQL service's `backup.pitr` overlay and a base backup in every set
+- phlo: an opt-in semantic layer. Semantic models and metrics (simple, ratio, derived) are defined once in `semantic/*.yml`, in dbt's shape, and compiled to the selected query engine's SQL dialect. They are served by `/api/v1/semantic` (catalogue, compile, query), by `SELECT … FROM semantic.metrics` in the Query page and notebook SQL cells, and by `phlo semantic validate|list|compile|query|publish`. Queries run through the engine's read-only path, so access policies and masking apply.
+- phlo: `semantic_sink` capability for BI tools that take semantic models as datasets.
+- phlo-superset: publishes each semantic model as a dataset with its metrics (`phlo semantic publish`, and on `phlo services start`).
+- phlo-observatory: the Metrics page shows the semantic layer and runs its metrics by dimension and time grain.
+- phlo-observatory: an Access tab on the asset page shows which columns are masked, the row filter, who is restricted, and what a named user sees on each engine
+- phlo-api: `GET /api/v1/tables/{table_name}/access` describes a table's `access_policies` and where each engine applies them
+- phlo: `access_policy_enforcer` specs declare `surfaces` (where the policies apply and to whom), declared by `phlo-trino` and `phlo-duckdb`
+- phlo-api: `GET /api/v1/authoring/source-kinds` lists the source kinds the installed packages can add
+- phlo-dlt: declare the reviewed CSV upload as a source kind, so the upload option appears only when a package provides it
+- phlo: the plugin API has a version (`phlo.plugins.base.PLUGIN_API_VERSION`, 1.0); plugins declare the range they support in `PluginMetadata.plugin_api`, and discovery refuses a plugin that declares none or excludes the running version
+- phlo: `phlo.deprecation` helpers name the removal release and replacement, and count each use
+- phlo: `phlo upgrade plan --allow-untested-path` accepts an upgrade of more than two release lines
+- phlo-api: every unversioned route family is served under `/api/v1` (`/api/v1/config`, `/api/v1/plugins`, `/api/v1/logs`, `/api/v1/service-definitions` and the rest)
+- docs: stability and upgrade policy (ADR 0100)
+- phlo-clickstack: telemetry works from the first start. `phlo services add clickstack` is the whole setup: the stack gives Dagster and the Phlo API the collector's address and a generated ingestion key, and the API a generated read-only account to serve run traces from. Nothing is set in `phlo.yaml`
+- phlo-clickstack: the OpenTelemetry collector ports are published (`CLICKSTACK_OTLP_GRPC_PORT`, default 14317; `CLICKSTACK_OTLP_HTTP_PORT`, default 14318)
+- ci: nightly live runs of phlo-clickstack and phlo-otel in a fresh lakehouse
+- phlo: a service manifest can list `unsupported_env` settings with what to use instead; setting one is an error rather than silently ignored
+
+#### Changed
+- phlo: `access_policies` require the selected query engine to declare `access_policy_enforcer`; only that engine checks the masks' dialect
+- phlo-api: the Observatory table-preview endpoint refuses a protected table unless the engine's preview applies the policies
+- phlo: `phlo[defaults]` and `phlo[ducklake]` include phlo-alerting, now in the supported core
+- phlo-alerting: `phlo alerts test`, `list` and `status` use the phlo.yaml destinations, and `test` exits non-zero when delivery fails
+- phlo-catalog-plugin: the pipeline hook sends each run's events as one batch, logs the events the catalogue could not apply, and sends lineage as the full upstream set of each table, so an input a model stops reading leaves the catalogue
+- phlo-catalog-plugin: requires phlo-catalog with partial pushes (a field left out keeps its stored value) and metadata schema step 2 (column tags and classification set by people)
+- phlo-dlt: rows sharing a unique key in different staged files of one load are now handled like duplicates within one file (with Iceberg, the load fails unless `deduplication_order_by` says which row wins), instead of the arbitrary file order deciding
+- phlo-dbt: dbt seeds are no longer daily partitioned. A seed is one table that a partitioned run loads at most
+  once, and phlo reloads it only when its file, config or relation changed since its last load (or on a full
+  refresh of the seed); its tests still run when the load is skipped.
+- phlo-duckdb: a locked-down read-only query can reach the attached store's own remote locations and nothing else; a store DuckDB can read but not write says so
+- registry: phlo-ducklake and phlo-duckdb move from preview to supported optional packages, backed by the DuckLake stack lane
+- ci: the daily dependency scan files one issue per vulnerable package instead of one per advisory and version, keeps it current, and closes scan issues once a complete scan no longer finds them
+- phlo: capability discovery registers resource providers before asset providers
+- phlo-dbt: a generated profile follows the selected query engine and a changed profile re-parses the manifest; a user's own profile is still kept
+- phlo-api: asset previews use the selected engine's read-only path when it is not Trino
+- phlo: an asset with retries retries only failures Phlo recognises as temporary (a dropped connection, a timeout or other network error, an HTTP 5xx, 408, 425 or 429, a database driver's connection error, an S3 client connection error) and the new `phlo.exceptions.RetryableError`; any other error, including one Phlo does not recognise such as a crashed worker process, fails at once with its own message and why it was not retried
+- phlo: `phlo logs` with no arguments no longer prints container output. `phlo logs --all`, naming a service, any raw-output option (`--tail`, `--until`, `--timestamps`, `--backend`) and `phlo services logs` still do
+- phlo: `phlo services stop` and `phlo services restart` note in the run journal that the services were stopped on request, so that is not reported as unusual
+- phlo: maintenance plans expire one hour after they are made, and their confirmation token is a digest of the whole plan. Apply refuses an expired, edited or expiry-less plan.
+- phlo: the production preflight audit-key check follows `api.audit` or regulated mode, not whether a key happens to be set.
+- Core and the API no longer name Grafana, Loki, Prometheus or ClickStack. Dashboard, log and metric links come from the monitoring sources the project runs, so a project shows every dashboard it has (ClickStack and Grafana together) instead of the first one found, and no link to a tool it does not run
+- phlo-api: `/api/v1/logs` answers 503 `backend_unavailable` when the project has no log store, and 400 naming the choices when it has several and none was chosen. It used to assume Loki at `http://loki:3100`
+- phlo-loki: the LogQL query code moved from phlo-api into phlo-loki. Filter values are now escaped before they reach LogQL
+- phlo-prometheus: the metric in a query link is URL-encoded
+- phlo: an asset with retries no longer retries an error the same input repeats on every attempt (`ValueError`, `TypeError`, `KeyError`, validation and configuration errors, pandera schema errors, strict contract and domain quality failures, HTTP 4xx other than 408, 425 and 429, or the new `phlo.exceptions.NonRetryableError`); it fails at once with the original message. Connection errors, timeouts, HTTP 5xx and unknown errors are still retried (#1464)
+- phlo-api: label notebook SQL cells with the selected query engine; stored `trino` cells keep working and keep their schedule signatures
+- phlo: `phlo services upgrade` reads each service's `upgrade` declaration (`retain_storage`, `image_change`, `label`, `instructions`) instead of hard-coding MinIO, PostgreSQL and Nessie rules. Those services declare the same rules as before; RustFS now keeps its objects across upgrades like MinIO, and any third-party service can declare its own
+- phlo: service manifests declare roles (`provides` / `requires`, ADR 0082). MinIO and RustFS provide `object_store`; Trino, Nessie, Polaris, Dagster and Airbyte require it and read its endpoint and credentials instead of naming MinIO. `phlo services remove minio` and `phlo services add --service rustfs` now move the lake to RustFS. The default stack is unchanged apart from `depends_on` order, and Trino catalogs read `s3.endpoint=${ENV:S3_ENDPOINT}`
+- phlo-api: classify every ingestion asset without a declared layer as bronze
+- support: phlo-clickhouse, phlo-rustfs, phlo-superset and phlo-mcp move from preview to supported optional, on the strength of their live runs. A supported optional package must now name a live proof the nightly runs
+- ci: the nightly no longer turns red when no hosted macOS Apple Silicon runner picks up the platform job; it warns instead. A platform job that started and failed or was cancelled still fails the nightly
+- phlo-transform: supported optional (was development only); targets come from the query engine's session, so models build into DuckLake on the DuckLake stack, and nothing names an engine
+- phlo-transform: `phlo transform install` builds the pinned engine revision with cargo; `--release VERSION` downloads a published release
+- phlo-transform: the engine targets DuckDB 2.0.1, matching the DuckLake format phlo projects write
+- phlo: plugins no longer import each other or core telemetry helpers; they reach one another through declared capabilities (`quality_backend`, `coordination_lock`, `operation_control_store`, `orchestrator_launcher`), enforced by import-linter
+- phlo: production readiness (`phlo services preflight --production`, and the production `phlo services start`) checks only the hardening a project turned on: sign-in, TLS, signed audit, managed backend grants and separate workload identities. Anything left off is reported as `not_enabled`, with a warning where it matters, and passes; anything turned on is checked and fails closed. A fresh `phlo services init --production` stack now passes
+- phlo: the backend readiness check covers the selected services whose providers register a readiness adapter, instead of a fixed list of backends
+- phlo: production readiness accepts service tokens (`PHLO_AUTHENTICATION_PROVIDER=service_token` with `PHLO_AUTH_SERVICE_TOKENS`) as a verified sign-in provider, as regulated startup already does
+- phlo: a protected backend whose published ports are all bound to loopback passes the readiness port check with a warning instead of failing; ports on any other address still fail
+- phlo-api: the Observatory Query page, its catalog browser, saved queries and readiness run on the selected query engine's read-only path instead of assuming Trino; engines declare catalog listing, explain and setup checks as optional capabilities
+- phlo-duckdb: list, describe and explain DuckLake tables read-only for the Query page
+- phlo: generated stacks assert the single API process the Query page needs whenever phlo-api runs one worker, and local development sign-in gets Query page rights with phlo-api
+- release: the support manifest's `security`, `run_evidence`, `maintenance` and `golden_path` release gates are passed, on a production-scope release rehearsal of `main` on amd64 and arm64 that ran every golden-path demonstration, including the live production readiness preflight (recorded in `docs/reference/release-qualification.md`). Production readiness stays `false` until a release is cut from qualified artifacts, so `production.status` is `required_before_release`
+- release: the `secure_production_deployment` entry no longer says the live readiness stage is unimplemented; it lists what the live stage does not probe yet
+- ci: Renovate opens one weekly PR for all minor, patch, digest and lock file updates; major upgrades wait for approval on the Dependency Dashboard; security fixes still open immediately
+- phlo-dlt: a failed Pandera contract says how many rows failed ("1,430 of 5,000 rows failed") in its error; the failing values are not included
+- phlo-dagster: `phlo materialize` shows each stage, warning and line of your own output as it happens. A failed run prints its tree and cause instead of "Last output", and points at `phlo logs --run`
+- phlo-dagster: `phlo materialize` with a name that matches no asset says so and suggests the asset you meant
+- phlo-observatory: build the Add a source options from the source kinds that installed ingestion packages declare, and remove the hard-coded tiles (lab systems, databases, folders, email) that could not be used
+- phlo-sling: name the replication source fields `table_name` and `unique_key` like every other source kind (`target_table` and `primary_key` are still accepted)
+- phlo: the API image gets an extra for every installed ingestion provider it has one for (`sling`), so installing phlo-sling adds its source kind to the Sources page
+- phlo: `phlo upgrade plan` blocks an upgrade more than two release lines ahead and names the release to step through
+- phlo-mcp: calls only `/api/v1` routes
+- phlo: the local Observatory development identity may read services, observability, maintenance metrics and logs through `/api/v1` (`phlo services upgrade` adds the grants to existing development stacks)
+- support: phlo-clickstack moves from preview to supported optional; every supported optional package now has a nightly live run
+- phlo-clickstack: depends on phlo-otel, the exporter that feeds it
+- phlo-api: no longer names ClickStack in its service manifest. It is a client of whichever telemetry service the stack runs (`client_of: [telemetry, observability]`), and its image gets a provider extra for each such service the project runs
+- phlo-otel: requires OpenTelemetry 1.36 or newer
+- services: a service hands settings to its clients only when it starts with the project. Every installed profile service is rendered into the Compose file, so an installed monitoring package the project never added no longer points Dagster or the API at an address nobody answers. Add it with `phlo services add` (or `phlo services init --profile`) to switch it on
+- security: the merge-queue and daily dependency scans report an existing advisory that has no fixed version yet as a notice (`unfixed`) instead of failing; it blocks again as soon as a fix is published, as unfixed container findings already do (ADR 0063)
+- phlo: workflow validation (`phlo workflow check`, `phlo validate-workflow` and the Sources page) now works for every installed ingestion provider. A shared check imports the workflow file, finds the assets each provider registered and checks their cron expressions; each ingestion package adds its own checks through the optional `IngestionProviderPlugin.check_workflow`. Sling and files sources created from the Sources page are now validated instead of showing "Not validated".
+- phlo: the `workflow_validation` capability now validates schema files only; `WorkflowValidator.validate_workflow_file` is removed.
+- phlo-api: CSV upload readiness and loading use whichever installed package offers an upload source, instead of importing `phlo_dlt` by name.
+- phlo-sling: workflows created from the Sources page no longer write an unused `<table>_sling.yml` file.
+
+#### Deprecated
+- phlo-dbt: `phlo dbt publishing scaffold --iceberg-schema`, removed in 0.21.0; use `--physical-schema`
+
+#### Removed
+- phlo-api: the `loki_url` query parameter on the log endpoints, which existed only to be refused. The log store address is server-side configuration and no parameter can set it
+- `DefaultObservabilityBackend` no longer takes `grafana_url`, `prometheus_url` or `loki_url`
+- phlo-api: remove the 67 deprecated `/api/observatory` routes, as ADR 0053 decision 3 scheduled for 0.20.0. The HTTP API reference's legacy route replacements table lists the `/api/v1` route that replaces each one, or `None`.
+- phlo-api: remove the unversioned `/api/authoring`, `/api/backends`, `/api/config`, `/api/continuity`, `/api/contracts`, `/api/loki`, `/api/maintenance`, `/api/observability`, `/api/plugins`, `/api/registry` and `/api/services` routes. Each is served under `/api/v1` (`/api/loki` as `/api/v1/logs`, `/api/registry` as `/api/v1/plugin-registry`, `/api/services` as `/api/v1/service-definitions`); the HTTP API reference's unversioned route replacements table lists every route.
+- phlo: the unused `phlo.plugins.SemanticLayerProvider` and `phlo.plugins.SemanticModel` sketch, replaced by `phlo.semantic` and the `semantic_sink` capability.
+- phlo-trino: the `TRINO_AUTH_TYPE`, `TRINO_LDAP_*`, `TRINO_OAUTH2_*`, `TRINO_HTTPS_ENABLED`, `TRINO_HTTPS_KEYSTORE_PATH` and `TRINO_ACCESS_CONTROL_*` settings, which phlo never applied to Trino. Setting one now stops `phlo services init` and `phlo services start` with the supported route (`phlo services init --tls` for HTTPS, `access_policies` for access control); the security advisor no longer reports them as hardening (#1465)
+
+#### Fixed
+- phlo-dagster: the incident sensor now opens an incident for a failed asset check; it read the check result from the wrong place on real Dagster events and never saw a failure
+- phlo-dagster: run evidence now reads each Dagster event's type, so real runs record their start, steps, checks and success instead of only unknown events, and check stages carry their asset and pass or fail result
+- phlo-dlt: an ingestion staged as several files (DLT file rotation or several load packages) is written in one table commit; it was committed file by file, so a crash part-way through left part of the load published
+- phlo-dagster: a WAP publication interrupted after recording its intent (code server or catalog killed) no longer stays at `merge_outcome_unknown` forever; the promotion sensor settles it from the catalog, publishing the audited candidate exactly once
+- phlo-dagster: runs whose worker process died no longer show as running forever. Run monitoring fails launched runs the code server no longer executes (new `PhloRunLauncher` in the generated `dagster.yaml`), and `phlo materialize` runs record their process so a dead one is failed when the webserver restarts or the next `phlo materialize` starts
+- phlo-dagster: an unpartitioned asset in a partitioned run no longer receives the run's partition key.
+- phlo-dbt: dbt unit tests (`unit_tests:` in YAML) now run with their model in every phlo dbt build, grouped or single; a failing unit test fails the model with the unit test's message instead of the run succeeding without it (#1463)
+- phlo-dagster: `phlo status` no longer reports Trino, MinIO and Nessie as down on stacks that do not run them, such as the DuckLake stack
+- phlo: `phlo services start` in a fresh development project no longer stops with "the metadata database schema needs a migration": the check runs against the API's mounted sources, and a check that cannot run says why instead of asking for a migration
+- phlo: `phlo services upgrade` and `phlo services start` add the host user to services a newer release brings in (such as `dagster-code`) when a project's `.phlo/overrides/compose.host.yaml` was written by an older release, keeping the file's existing values; before, `dagster-code` could not read the secrets file after an upgrade (#1467)
+- phlo-api: the run-log regex filter no longer counts the time its worker takes to start against the evaluation deadline, so the first filter on a slow or busy host no longer fails with `regex_evaluation_timeout`
+- phlo: logging could deadlock when one thread's log record made the hook bus discover plugins while another thread
+  registering plugins logged; the log router no longer holds its handler lock while it dispatches
+- phlo-dagster: `phlo status` shows each asset's last run (success, failed, cancelled or running), when it was last written and its freshness, read from Dagster's record of every run, instead of "unknown" for every asset; an asset that never ran shows "never run"
+- phlo: services in a generated stack report themselves by their own name (`dagster`, `dagster-code`, `dagster-daemon`, `phlo-api`) in logs, run events and OpenTelemetry resources instead of all saying `phlo`. Compose sets `PHLO_SERVICE_NAME` on every service that runs Phlo; `PHLO_SERVICE_NAME`, then `OTEL_SERVICE_NAME`, then `PHLO_LOG_SERVICE_NAME` name any other process
+- phlo: info logs reach ClickStack. Log destinations can take a lower level than the console with `PHLO_LOG_EXPORT_LEVEL`; ClickStack sets `INFO` for the services that export to it, and the console and log files keep `PHLO_LOG_LEVEL` (warnings by default)
+- phlo-dagster: a short `phlo materialize` no longer spends most of its time starting up (about 24 s down to 11 s for a 2 s asset in a fresh lakehouse): one asset runs in the materializing process instead of a second worker process that loaded every definition again, the process exits without tearing down the interpreter, and the CLI loads only the extension that provides the command
+- phlo-dagster: `phlo logs` no longer shows a run that has just finished under NOW for up to half a minute. The run's executor notes its result in the run journal the moment the last step reports, instead of the run waiting for the daemon's run-status sensor
+- phlo: regulated mode now writes API audit to a durable sink; before, it had none, so permitted API changes could not satisfy their durable-audit requirement.
+- phlo: the local Observatory development identity (`--observatory-dev`) can read durable run reports, so `/reports` shows them instead of `403`.
+- phlo: backup and restore leave `.local` tool state (such as uv's credentials store a root container wrote under `.phlo/dagster`) in place, like `.cache`, so `phlo upgrade rollback` no longer stops on a file the operator cannot remove.
+- phlo: telemetry no longer deadlocks when observe-core logs a warning while it starts, such as when it cannot create its spool folder. `phlo materialize` run inside the dagster container with a root-owned home hung before launching the run.
+- phlo-iceberg: snapshot expiry and orphan-file cleanup (`phlo operations maintenance plan`,
+  the API and the table helpers) honour an explicit window shorter than 7 days with a warning
+  instead of refusing it. A non-positive window, or one shorter than a `minimum_retention_hours`
+  the caller set, is still refused
+- phlo-minio: `MINIO_AUTO_ENCRYPTION: "on"` now works. Phlo generates `MINIO_KMS_SECRET_KEY` (a static key in the shape MinIO reads) into the project's secrets and passes it to MinIO only while encryption is on, so new objects are stored with SSE-KMS; the security advisor reports encryption as ok only when that key exists, and `phlo secrets rotate` refuses to rotate it (#1466)
+- phlo: `phlo services start --native` now gives each native process its `services.<name>.environment` values from phlo.yaml, as the Docker containers already get them
+- phlo-nessie: give Nessie two minutes to start before failed health checks count, so a slow machine (such as a 4-CPU Colima VM) no longer marks it unhealthy while it is still starting
+- security: the release dependency scan no longer stops with "assessment unavailable" when an advisory's GitHub alias isn't published on OSV yet; the advisory counts as unrated instead
+- phlo-transform: the execution adapter follows the project's query engine by name. Before, any engine with a host (ClickHouse included) was driven with the Trino adapter at that host; an engine phlo-transform has no adapter for now fails with a message naming it
+- phlo-dbt: without `DBT_QUERY_ENGINE_TYPE`, generated dbt profiles target the project's query engine (adapter, host and port from its capability) instead of always Trino; explicit `DBT_QUERY_*` settings still win
+- phlo: `phlo services init --force` keeps the project's `services.enabled` / `services.disabled` lists instead of bringing removed default services back
+- phlo: schema contracts, transform references and full refresh now read what each asset declares (`asset_type`, landed tables, `phlo/full_refresh`, see `phlo.capabilities.asset_roles`) instead of checking for dlt and dbt. Sling, Airbyte and Kafka sources and Phlo Transform models now get contracts and transform references; dbt declares full-refresh support, so dbt projects behave as before
+- phlo-observe-plugin: pin the phlo-observer 0.2.3 image to its multi-arch index (linux/amd64 and linux/arm64), so the observer runs natively on Apple Silicon and arm64 Linux hosts
+- phlo-traefik: `phlo services add traefik` no longer needs sign-in. The ingress depended on oauth2-proxy unconditionally, so it refused to start in a project without `--auth`
+- phlo-oauth2-proxy: the sign-in middlewares are declared by the sign-in service, not by phlo-api, so protected routes no longer answer 404 when phlo-api is not running
+- phlo-sling: the starter replication written by `phlo sling init` targets the `PHLO_POSTGRES` connection that exists (it named `POSTGRES`), and the MinIO and RustFS connections carry their bucket, which Sling requires
+- phlo-lineage: `phlo lineage` commands run from the project folder find the project database through project settings and generated secrets; they read only the process environment and failed on a fresh project
+- phlo-clickhouse: the health check asks `127.0.0.1`, not `localhost`. On Docker hosts where `localhost` resolves to IPv6 first the server was reported unhealthy forever and `phlo services start` failed
+- phlo: the "host port already in use" error points at `env:` in `phlo.yaml`, not the legacy `.phlo/.env.local`
+- docs: the package reference no longer lists a stale `defaults` extra (it missed phlo-alerting, phlo-oauth2-proxy and phlo-openbao); support status now comes from the generated page
+- phlo-transform: the pinned engine no longer repeats DuckDB's error detail when its setup SQL fails, because that detail can quote credentials from the setup statements
+- phlo-transform: a Trino password is passed to the engine in its environment, never on its command line
+- phlo-transform: a `.phlo/bin` engine built for another operating system (a macOS build seen from a Linux container) no longer shadows the engine in the image
+- phlo: services whose healthcheck runs an inline script (dagster-code, phlo-api, Dagster, the observer and others) turn healthy on Podman: such healthchecks are now rendered as `CMD-SHELL`, because Podman's Docker-compatible API splits exec-form arguments on whitespace
+- phlo: `phlo services start` on Podman with docker-compose as its compose provider now says to start the Podman API socket instead of failing with a Docker API connection error
+- phlo: when `phlo services start` timed out while inspecting the containers, it reported every service as "not created"; it now reports the last state it saw
+- dev: the development workspace installs on arm64 Linux (pymdx, which has no aarch64 wheel, is skipped there; docs builds install it as a tool)
+- tests: the backup archive digest test runs the shell digest under the C locale, as the helper container does, so it holds on macOS
+- phlo: `phlo services preflight` and the production start load provider plugins first, so the backend readiness check no longer reports every adapter missing
+- phlo-trino: backend readiness compares managed Trino grants like the other backends, and no longer needs `TRINO_ROLE`
+- phlo: the static readiness stage no longer contacts the identity provider while loading plugins, so an unreachable JWKS is reported by the live stage instead of crashing the preflight
+- phlo: backend readiness adapters (Postgres, MinIO, Nessie, Trino, Polaris) report a backend phlo has never synced grants to as `not_applicable` instead of drift, and no longer require container-only credential variables on the operator host
+- phlo-nessie: the live Nessie check honours `NESSIE_HOST` instead of always calling localhost
+- phlo-trino: guardrails and query audit settings under internal TLS rendered over the plain HTTP coordinator properties
+- phlo-iceberg: retention `snapshots` windows and table maintenance now free object storage on Nessie tables, where snapshot expiry never found anything to remove and Trino refused with "GC is disabled"; files no branch, tag or in-window commit still reaches are deleted
+- phlo, phlo-iceberg, phlo-trino: a `retention` `snapshots` window shorter than 7 days is honoured with a warning instead of refused, since it is the user's explicit choice; Trino lowers the Iceberg connector's `expire_snapshots_min_retention` for that expiry only. Other maintenance calls still refuse below the floor
+- phlo-superset: re-encrypting stored connection secrets under a new key finds Superset 6's encrypted columns
+- phlo-dagster: a step retried inside a run reports each retry as its own attempt. Every retry used to log "Hook failed: core.core_run_evidence ... replayed with different attempt or payload"
+- phlo: an error of an immutable type (such as a failed Pandera contract) raised inside an asset is reported as itself, not as "TypeError: super(type, obj)"
+- phlo-dlt: ingestion sources that yield Arrow tables or pandas DataFrames now load; DLT did not add its `_dlt_load_id` and `_dlt_id` columns to them, so every table store refused the merge
+- phlo-iceberg, phlo-ducklake: accept dictionary-encoded columns, as DLT stages them, as their plain value type
+- phlo, phlo-dagster: contract refresh before `phlo materialize` discovers capabilities once instead of once per table, refreshes only the ingestion tables a list of asset keys names, and no longer runs again in every step process; with 300 assets each step had spent about two and a half minutes on it
+- phlo-clickhouse: read-only queries use standard outer-join semantics (`join_use_nulls`), so an unmatched joined column is NULL rather than the type's default, as on other engines.
+- phlo: creating a source from Observatory works in a fresh lakehouse. The local development user may write source files into its own project, and the API mounts `workflows/ingestion`, `workflows/schemas` and `tests` writable (the rest of the project stays read-only)
+- phlo-api: development mode runs the workspace phlo-pandera, so created source files are validated
+- phlo-dlt: the REST API scaffold no longer fails when the project's `pyproject.toml` is read-only, and counts packages a `phlo[...]` extra already brings in
+- phlo-sling: generated assets pass `update_key` (incremental replication failed to load without it), and incremental mode without one is refused before any file is written
+- phlo-observatory: only the files a provider names are validated after creating a source, instead of every Python file under `workflows/`
+- phlo: generated host overrides list each service's identity settings in one fixed order, so an upgrade from a release without `dagster-code` no longer fails with "Plan is stale or changed" when it re-renders the files in a new process
+- phlo-otel: log export crashed on every record with OpenTelemetry 1.46 (`LogRecord` no longer takes `trace_id`); trace ids are now passed as a context, which every supported release accepts
+- phlo-clickstack: an unset `CLICKSTACK_QUERY_USER` no longer sends an empty user name, which ClickStack rejected
+- phlo: `phlo upgrade plan` no longer treats every generated service file of a pre-0.19.0 project as an operator edit; the installed release renders its files again, and the review compares against that
+- phlo: a file rewritten by a step the upgrade plan names (such as `phlo minio migrate-image`, run with the target release) still matches the generated file it came from
+- phlo: backup and restore leave tool caches (`.cache` directories) out, so a root-owned cache left by a 0.18 Dagster container no longer makes `phlo upgrade rollback` fail
+- phlo-sling: workflows created from the Sources page or `phlo workflow create` defined a replication function without the run-context argument Sling passes, so every run failed with a `TypeError`.
+- phlo: `phlo workflow check` no longer fails on workflows whose provider has no schema file (Sling, files).
+- phlo-sling: a replication that names no destination (no `target_conn`, `object` or target override), which is what the Sources page writes, failed with "Sling replication requires a destination object". It is now staged and committed to the project's table store, like a replication with `pii` or `on_schema_change`.
+- phlo: `phlo services` commands load on Windows again; the backup project lock uses msvcrt there instead of the POSIX-only fcntl
+
+#### Security
+- phlo-duckdb: the read-only path refuses two-part names that reach another attached database, such as the DuckLake catalogue
+- phlo-catalog-plugin: the catalogue follows the lakehouse's sign-in: with `phlo services init --auth` (or any sign-in provider) it runs hardened, trusting the same identity provider, and stays open otherwise; `PHLO_CATALOG_AUTH_MODE` still sets it explicitly
+- phlo-catalog-plugin: `phlo services init` generates `PHLO_CATALOG_INGEST_TOKEN` and `PHLO_CATALOG_PROXY_KEY` (both rotatable with `phlo secrets rotate`); the catalogue accepts pushes only with the token in hardened mode
+- phlo-api: the `/api/v1/catalog` proxy no longer forwards the caller's credentials; it signs a 60-second token naming the caller and the action phlo allowed, so the catalogue records who changed what
+- phlo: the data catalogue has its own RBAC actions, `data_catalog.read` and `data_catalog.edit`, instead of sharing Nessie's `catalog.read` and `catalog.manage`
+- deps: bump filelock to 4.3.3, semver to 3.2.1, cross-spawn to 7.1.2, minimatch to 11.0.10 and ws to 8.23.1 to clear open advisories
+- phlo-dlt: refuse REST API base URLs that carry credentials, query parameters or fragments when writing workflow files
+- phlo-sling: write people's values into generated workflows as Python string literals and YAML instead of splicing them into code
+- phlo-clickstack: the image's `api` and `worker` database accounts, whose passwords are published, are removed. Phlo reads through a read-only account with a generated password
+
 ## [phlo 0.17.0 + 38 packages] - 2026-09-22
 
 ## [phlo 0.19.0 + 39 packages] - 2026-11-15
