@@ -20,11 +20,15 @@ import yaml
 from phlo.config.layout import project_env_paths
 from phlo.config.process_base import ProjectRootProcessSettings
 from phlo.config.project_secrets import project_env_layers
+from phlo.config.source_cache import per_environment
 
 # Per-context project root, consulted by resolve_project_root when callers
 # pass no explicit root. A ContextVar keeps nested settings construction
 # correct under async without touching process-wide cwd state.
 _PROJECT_ROOT: ContextVar[Path | None] = ContextVar("phlo_project_root", default=None)
+
+
+_project_root_settings = per_environment(ProjectRootProcessSettings)
 
 
 def _normalise_project_root(project_root: Path | str) -> Path:
@@ -44,7 +48,7 @@ def resolve_project_root(project_root: Path | str | None = None) -> Path:
     if active_root is not None:
         return active_root
 
-    configured_root = ProjectRootProcessSettings().phlo_project_path
+    configured_root = _project_root_settings().phlo_project_path
     if configured_root:
         return _normalise_project_root(configured_root)
     return Path.cwd().resolve()

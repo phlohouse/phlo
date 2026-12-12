@@ -3,7 +3,10 @@
 These values do not load dotenv files. Safe scalar/list parsing belongs here;
 consumers combine overrides with YAML, explicit arguments and deployment defaults.
 JSON wire contracts retain their operation-local validators and error boundaries.
-An empty override is not the same as an absent override. Do not cache these models.
+An empty override is not the same as an absent override. Never cache these
+models across environment changes: ``get_process_settings`` builds them once per
+environment generation (see ``phlo.config.source_cache``), which is as fresh as
+building them on every call.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from phlo.config.process_base import ProcessOverrides as ProcessOverrides
 from phlo.config.process_base import ProjectRootProcessSettings, process_override
+from phlo.config.source_cache import per_environment
 
 
 class CoreProcessSettings(ProjectRootProcessSettings):
@@ -388,7 +392,10 @@ class CoreProcessSettings(ProjectRootProcessSettings):
 
 def get_process_settings() -> CoreProcessSettings:
     """Read core process overrides afresh without adding dotenv precedence."""
-    return CoreProcessSettings()
+    return _process_settings()
+
+
+_process_settings = per_environment(CoreProcessSettings)
 
 
 class LineageDatabaseSettings(BaseSettings):
