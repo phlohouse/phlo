@@ -22,7 +22,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.capabilities import ObjectStoreSpec, ResourceSpec
+from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
+from phlo.connect import ConnectContext, ConnectEndpoint
+from phlo.connect.storage import object_store_endpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.config.secrets import require_secret
 
@@ -92,6 +94,20 @@ class RustfsObjectStoreProvider:
         }
 
 
+class _RustfsConnectEndpoint:
+    """RustFS's S3 API as a ``phlo connect`` endpoint."""
+
+    def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
+        return object_store_endpoint(
+            context,
+            service="rustfs",
+            container_port=9000,
+            access_key=context.env.get("RUSTFS_ACCESS_KEY") or "rustfsadmin",
+            secret="RUSTFS_SECRET_KEY",
+            title="RustFS object store",
+        )
+
+
 class RustfsResourceProvider(ResourceProviderPlugin):
     """Resource provider plugin for RustFS capabilities.
 
@@ -121,6 +137,10 @@ class RustfsResourceProvider(ResourceProviderPlugin):
         get_object_stores instead.
         """
         return []
+
+    def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
+        """Offer RustFS's S3 API to tools reading Iceberg tables from outside the stack."""
+        return [ConnectEndpointSpec(name="rustfs", provider=_RustfsConnectEndpoint())]
 
     def get_object_stores(self) -> list[ObjectStoreSpec]:
         """Return object-store capability specs exposed by this provider.

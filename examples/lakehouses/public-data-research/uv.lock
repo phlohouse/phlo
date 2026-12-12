@@ -2671,10 +2671,12 @@ requires-dist = [
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "../../../packages/phlo-lineage" },
     { name = "phlo-loki", marker = "extra == 'loki'", editable = "../../../packages/phlo-loki" },
+    { name = "phlo-minio", marker = "extra == 'minio'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-pandera", editable = "../../../packages/phlo-pandera" },
     { name = "phlo-postgres", editable = "../../../packages/phlo-postgres" },
     { name = "phlo-prometheus", marker = "extra == 'prometheus'", editable = "../../../packages/phlo-prometheus" },
+    { name = "phlo-rustfs", marker = "extra == 'rustfs'", editable = "../../../packages/phlo-rustfs" },
     { name = "phlo-sling", marker = "extra == 'sling'", editable = "../../../packages/phlo-sling" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
@@ -2687,7 +2689,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "grafana", "iceberg", "lineage", "loki", "nessie", "notebook-host", "notebooks", "prometheus", "sling", "transform", "trino"]
+provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"

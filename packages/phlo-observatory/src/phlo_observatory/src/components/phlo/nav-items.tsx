@@ -7,6 +7,7 @@ import {
   GitBranchIcon,
   LayoutGridIcon,
   NotebookIcon,
+  PlugIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
   SquareTerminalIcon,
@@ -25,6 +26,7 @@ type NavItem = {
     | '/sources'
     | '/data-products'
     | '/metrics'
+    | '/connect'
     | '/query'
     | '/notebooks'
     | '/pipelines'
@@ -92,6 +94,14 @@ export const navItems: Array<NavItem> = [
     to: '/metrics',
     label: 'Metrics',
     Icon: BarChart3Icon,
+    exact: false,
+    section: 'data',
+    mobile: false,
+  },
+  {
+    to: '/connect',
+    label: 'Connect',
+    Icon: PlugIcon,
     exact: false,
     section: 'data',
     mobile: false,

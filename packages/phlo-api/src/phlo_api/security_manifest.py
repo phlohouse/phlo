@@ -478,6 +478,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_metric_model_export",
             "v1_semantic_catalog",
             "v1_semantic_compile",
+            "v1_connect_plan",
         ),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="project",

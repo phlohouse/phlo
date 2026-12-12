@@ -13,6 +13,7 @@
     "choose-your-stack",
     "run-locally-with-ducklake",
     "expose-data",
+    "connect-tools",
     "define-metrics",
     "use-notebooks",
     "export-files",

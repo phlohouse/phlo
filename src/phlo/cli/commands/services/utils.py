@@ -895,7 +895,7 @@ def apply_project_tls(
             )
         return services
     try:
-        overlaid = apply_query_auth(apply_tls(services, True), query_auth)
+        overlaid = apply_query_auth(apply_tls(services, True), query_auth, config)
     except ValueError as exc:
         raise user_error("query sign-in cannot be set up", details={"Error": str(exc)}) from exc
     if issue:

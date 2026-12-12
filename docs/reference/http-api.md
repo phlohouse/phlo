@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (258)
+## Endpoints (259)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `PATCH` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Patch | `v1 catalog` |
 | `POST` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Post | `v1 catalog` |
 | `GET` | `/api/v1/config` | V1 Get Config | none |
+| `GET` | `/api/v1/connect` | V1 Connect Plan | `v1 connect` |
 | `POST` | `/api/v1/continuity/apply` | V1 Post Continuity Apply | `continuity` |
 | `GET` | `/api/v1/continuity/operations` | V1 List Continuity Operations | `continuity` |
 | `POST` | `/api/v1/continuity/plan` | V1 Post Continuity Plan | `continuity` |

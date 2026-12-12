@@ -1,5 +1,5 @@
 {
-  "component_count": 113,
+  "component_count": 114,
   "components": [
     {
       "applicable_gates": [
@@ -921,6 +921,15 @@
       "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:nessie-reader",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [

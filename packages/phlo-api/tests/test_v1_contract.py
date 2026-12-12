@@ -148,6 +148,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/semantic",
         "/api/v1/semantic/compile",
         "/api/v1/semantic/query",
+        "/api/v1/connect",
         "/api/v1/notebooks",
         "/api/v1/notebooks/content",
         "/api/v1/notebooks/move",

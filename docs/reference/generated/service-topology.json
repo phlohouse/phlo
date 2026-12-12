@@ -499,6 +499,29 @@
     },
     {
       "default": false,
+      "depends_on": [
+        "nessie"
+      ],
+      "name": "nessie-reader",
+      "package": "phlo-nessie",
+      "ports": [
+        {
+          "container_port": 19120,
+          "env_var": "NESSIE_READER_PORT",
+          "host_ip": null,
+          "host_port": 10013,
+          "protocol": "tcp"
+        }
+      ],
+      "profile": null,
+      "provides": [],
+      "requires": [
+        "object_store"
+      ],
+      "source": "packages/phlo-nessie/src/phlo_nessie/reader-service.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [],
       "name": "oauth2-proxy",
       "package": "phlo-oauth2-proxy",

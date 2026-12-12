@@ -318,14 +318,60 @@ class RotationStack(ComposeStack):
         return self._run_input(command, input)
 
     def recreate(self, services: Sequence[str]) -> None:
-        """Bring ``services`` up again so the changed values reach them."""
+        """Bring ``services`` up again so the changed values reach them.
+
+        Recreated even when Compose sees no change: a value that reaches a
+        service only through a Compose config's content (query identities, an
+        object-store credentials file) does not make Compose recreate it.
+        """
         if not services:
             return
         result = self._run_input(
-            self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services), None
+            self._compose(
+                self.profiles_for(services),
+                "up",
+                "-d",
+                "--no-build",
+                "--no-deps",
+                "--force-recreate",
+                *services,
+            ),
+            None,
         )
         if result.returncode != 0:
             raise RotationError(f"could not restart {', '.join(services)}:\n{result.tail()}")
+
+    def start(self, services: Sequence[str]) -> None:
+        """Bring ``services`` up with what they depend on (certificates, setup jobs)."""
+        if not services:
+            return
+        result = self._run_input(
+            self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services),
+            None,
+        )
+        if result.returncode != 0:
+            raise RotationError(f"could not start {', '.join(services)}:\n{result.tail()}")
+
+    def remove_orphans(self, running: str) -> None:
+        """Remove the containers of services the stack no longer has.
+
+        Compose removes orphans only on ``up``, which needs a service to name:
+        ``running`` is one that is already up and stays as it is.
+        """
+        result = self._run_input(
+            self._compose(
+                self.profiles_for([running]),
+                "up",
+                "-d",
+                "--no-build",
+                "--no-deps",
+                "--remove-orphans",
+                running,
+            ),
+            None,
+        )
+        if result.returncode != 0:
+            raise RotationError(f"could not remove stopped services:\n{result.tail()}")
 
 
 def _read(phlo_dir: Path) -> dict[str, str]:

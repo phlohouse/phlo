@@ -192,6 +192,7 @@
         "service:phlo-notebook-kernels-token-setup",
         "service:trino-preview",
         "service:trino-audit",
+        "service:nessie-reader",
         "service:alloy",
         "service:alloy-docker",
         "service:airbyte-temporal",
@@ -937,6 +938,20 @@
       "evidence": [
         "packages/phlo-trino/src/phlo_trino/audit-service.yaml",
         "packages/phlo-trino/tests/test_query_audit.py"
+      ]
+    },
+    {
+      "name": "nessie-reader",
+      "package": "phlo-nessie",
+      "source": "packages/phlo-nessie/src/phlo_nessie/reader-service.yaml",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Opt-in read-only Iceberg REST catalogue for engines outside the stack; added beside nessie only when phlo.yaml sets connect.catalog.",
+      "evidence": [
+        "packages/phlo-nessie/src/phlo_nessie/reader-service.yaml",
+        "packages/phlo-nessie/tests/test_connect_endpoint.py",
+        "tests/connect/test_connect.py"
       ]
     },
     {

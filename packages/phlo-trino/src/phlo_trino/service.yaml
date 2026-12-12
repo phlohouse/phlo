@@ -94,6 +94,11 @@ env_vars:
     description: "Password of Trino's admin identity, for people and the phlo CLI (used once query_auth is on in phlo.yaml)"
     secret: true
     rotate: restart
+  TRINO_READER_PASSWORD:
+    description: "Password of the read-only phlo-reader identity for tools outside the stack (used once query_auth and connect.reader are on in phlo.yaml)"
+    secret: true
+    # Tools keep the password: give them the new one after the restart.
+    rotate: restart
   # Query result caching (requires Trino Enterprise or equivalent setup)
   TRINO_QUERY_CACHE_ENABLED:
     default: "false"
@@ -151,10 +156,17 @@ files:
 # Trino accepts only the identities the stack's services declare. The admin
 # identity is for people and the phlo CLI on the host. The entrypoint turns the
 # identities file into Trino's password and group files when the container starts.
+# phlo-reader is the opt-in read-only identity for tools outside the stack
+# (BI tools, SQL clients): it exists only with `connect: {reader: true}` too
+# (phlo connect --reader on).
 query_identity:
-  user: admin
-  access: write
-  password: TRINO_ADMIN_PASSWORD
+  - user: admin
+    access: write
+    password: TRINO_ADMIN_PASSWORD
+  - user: phlo-reader
+    access: read
+    password: TRINO_READER_PASSWORD
+    when: connect.reader
 query_auth:
   identities: /run/secrets/phlo-query-identities
 

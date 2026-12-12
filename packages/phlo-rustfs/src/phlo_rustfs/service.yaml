@@ -14,6 +14,8 @@ depends_on:
 provides:
   object_store:
     endpoint: http://rustfs:9000
+    # The address the API is published on, for tools outside the stack.
+    host_endpoint: http://localhost:${RUSTFS_API_PORT:-9000}
     access_key: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
     secret_key: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}
 

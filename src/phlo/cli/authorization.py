@@ -96,6 +96,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "migrate.tables",
         "wap.approve",
         "wap.reject",
+        "connect.configure",
     }
 )
 
@@ -184,6 +185,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse",
     "wap.approve": "lakehouse",
     "wap.reject": "lakehouse",
+    "connect.configure": "infrastructure",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -236,6 +238,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse.migrate",
     "wap.approve": "lakehouse.approve",
     "wap.reject": "lakehouse.approve",
+    "connect.configure": "infrastructure.configure",
 }
 
 

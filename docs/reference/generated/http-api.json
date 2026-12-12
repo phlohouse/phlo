@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 258,
+  "endpoint_count": 259,
   "endpoints": [
     {
       "deprecated": false,
@@ -739,6 +739,16 @@
       "path": "/api/v1/config",
       "summary": "V1 Get Config",
       "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_connect_plan_api_v1_connect_get",
+      "path": "/api/v1/connect",
+      "summary": "V1 Connect Plan",
+      "tags": [
+        "v1 connect"
+      ]
     },
     {
       "deprecated": false,

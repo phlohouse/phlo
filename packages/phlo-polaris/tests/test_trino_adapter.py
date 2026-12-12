@@ -10,6 +10,14 @@ from phlo_polaris.adapters.trino import TrinoPolarisIcebergCatalogPlugin
 from phlo_polaris.settings import get_settings
 
 
+@pytest.fixture(autouse=True)
+def _fresh_settings():
+    # Settings are cached per project root: another test's environment must not leak in.
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 def test_properties_configure_rest_catalog_with_oauth2(monkeypatch) -> None:
     monkeypatch.setenv("POLARIS_HOST", "polaris")
     monkeypatch.setenv("POLARIS_PORT", "10018")

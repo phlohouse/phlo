@@ -19,6 +19,8 @@ from phlo.capabilities.specs import (
     AuthorizationPolicyBackendSpec,
     CatalogScannerSpec,
     CatalogSpec,
+    ConnectClientSpec,
+    ConnectEndpointSpec,
     DataMigrationSourceSpec,
     EventSourceSpec,
     GovernanceBackendSpec,
@@ -185,4 +187,12 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_semantic_sinks(self) -> Iterable[SemanticSinkSpec]:
         """Return the BI tools this plugin publishes semantic models to."""
+        return []
+
+    def get_connect_endpoints(self) -> Iterable[ConnectEndpointSpec]:
+        """Return the ways into the stack this plugin offers tools outside it."""
+        return []
+
+    def get_connect_clients(self) -> Iterable[ConnectClientSpec]:
+        """Return the tools this plugin can explain how to connect (``phlo connect``)."""
         return []
