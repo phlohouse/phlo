@@ -112,9 +112,8 @@ def test_scaffold_command_writes_file(tmp_path: Path, monkeypatch: pytest.Monkey
     ("schema_flag", "expected_table"),
     [
         ("--physical-schema", "gold.mrt_a"),
-        ("--iceberg-schema", "gold.mrt_a"),
     ],
-    ids=["physical-schema", "legacy-iceberg-schema"],
+    ids=["physical-schema"],
 )
 def test_scaffold_command_maps_tables_to_schema(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, schema_flag: str, expected_table: str

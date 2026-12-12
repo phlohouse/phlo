@@ -1,2 +1,0 @@
-### Added
-- phlo: opt-in approval before publish. `approve=True` on ingest, publish and transform decorators (the `phlo:approve` tag or `meta.phlo.approve` on dbt and phlo-transform models), or `wap.require_approval` for every run, holds an audited WAP candidate until a person approves it with `phlo wap approve`, the API or Observatory's WAP tab; decisions are bound to the exact candidate and kept in the run's evidence

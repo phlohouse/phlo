@@ -79,11 +79,15 @@ def test_all_is_a_sorted_tuple_across_hash_seeds() -> None:
 _HELPERS = {"warn_deprecated", "deprecated", "deprecated_option_callback"}
 
 
-def _helper_calls() -> list[tuple[Path, int, str, str]]:
-    """Return (path, line, subject, removed_in) for each literal helper call in the sources."""
+def _source_paths() -> list[Path]:
     paths = [*ROOT.joinpath("src/phlo").rglob("*.py")]
     for package in ROOT.joinpath("packages").iterdir():
         paths.extend(package.joinpath("src").rglob("*.py"))
+    return paths
+
+
+def _helper_calls(paths: list[Path]) -> list[tuple[Path, int, str, str]]:
+    """Return (path, line, subject, removed_in) for each literal helper call in the sources."""
     calls = []
     for path in paths:
         if path.name == "deprecation.py" and path.parent.name == "phlo":
@@ -112,10 +116,24 @@ def test_every_deprecation_call_site_is_in_the_register() -> None:
         for entry in register["entries"]
         if entry["change"] == "deprecated"
     }
-    calls = _helper_calls()
-    assert calls, "the audit must find the existing deprecation call sites"
+    paths = _source_paths()
+    # 0.21.0 removed the last deprecated option; guard against scanning nothing instead.
+    assert len(paths) > 100, "The audit must scan the package sources"
+    calls = _helper_calls(paths)
     for path, line, subject, removed_in in calls:
         assert deprecated.get(subject) == removed_in, (
             f"{path}:{line}: {subject!r} (removed in {removed_in}) needs a matching "
             "deprecated entry in registry/compatibility/register.json"
         )
+
+
+def test_the_call_site_audit_recognises_each_helper(tmp_path: Path) -> None:
+    source = tmp_path / "module.py"
+    source.write_text(
+        "\n".join(
+            f'{helper}("subject {helper}", removed_in="9.9.9")' for helper in sorted(_HELPERS)
+        ),
+        encoding="utf-8",
+    )
+    found = {subject for _, _, subject, _ in _helper_calls([source])}
+    assert found == {f"subject {helper}" for helper in _HELPERS}

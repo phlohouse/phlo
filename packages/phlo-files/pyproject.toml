@@ -5,13 +5,17 @@ requires = [
     "wheel",
 ]
 
+[dependency-groups]
+dev = [
+    "phlo-dlt",
+    "phlo-iceberg",
+]
+
 [project]
 dependencies = [
-    "phlo>=0.19.0,<0.20",
+    "phlo>=0.20.0,<0.21",
     "charset-normalizer>=3.4",
     "dlt>=1.18.2",
-    # SFTP. Not dlt[sftp]: it caps paramiko below 5.0, which refuses SHA-1 RSA
-    # signatures (GHSA-r374-rxx8-8654).
     "paramiko>=5.0",
     "openpyxl>=3.1.5",
     "pillow>=11.0",
@@ -22,16 +26,7 @@ dependencies = [
 description = "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change"
 name = "phlo-files"
 requires-python = ">=3.12"
-version = "0.1.0"
-
-# Unbounded on purpose: these resolve to the workspace packages, and the
-# release tool only rewrites ranges in [project] dependencies, so a bound here
-# goes stale at every release (version drift check).
-[dependency-groups]
-dev = [
-    "phlo-dlt",
-    "phlo-iceberg",
-]
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
