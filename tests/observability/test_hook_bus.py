@@ -399,3 +399,36 @@ def test_registry_version_changes_on_every_membership_change() -> None:
     seen.append(registry.version)
 
     assert len(set(seen)) == len(seen)
+
+
+def test_provider_whose_hooks_fail_is_tried_again_without_duplicates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import phlo.hooks.bus as bus_module
+    import phlo.plugins.discovery.registry as registry_module
+    from phlo.plugins.hooks import HookProvider
+
+    registry = _FakeRegistry()
+    calls: list[str] = []
+    attempts: list[int] = []
+
+    class Flaky(HookProvider):
+        def get_hooks(self):
+            attempts.append(1)
+            yield HookRegistration(hook_name="flaky", handler=lambda event: calls.append("flaky"))
+            if len(attempts) == 1:
+                raise RuntimeError("not ready")
+
+    monkeypatch.setattr(bus_module, "discover_plugins", lambda *args, **kwargs: None)
+    monkeypatch.setattr(registry_module, "get_global_registry", lambda: registry)
+    bus = bus_module.HookBus()
+    bus.emit(_quality_event())
+
+    registry.add("service", "flaky", Flaky())
+    with pytest.raises(RuntimeError):
+        bus.emit(_quality_event())
+    calls.clear()
+    bus.emit(_quality_event())
+
+    assert calls == ["flaky"]
+    assert [hook.hook_name for hook in bus._hooks].count("flaky") == 1

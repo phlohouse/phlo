@@ -124,7 +124,8 @@ class HookBus:
     def register_provider(self, provider: HookProvider, *, plugin_name: str | None = None) -> None:
         """Register hooks from a provider."""
         resolved_name = plugin_name or _resolve_plugin_name(provider) or "unknown"
-        for hook in provider.get_hooks():
+        # Collect first, so a provider that fails halfway registers nothing.
+        for hook in list(provider.get_hooks()):
             self.register(hook, plugin_name=resolved_name)
 
     def clear(self) -> None:
@@ -191,8 +192,10 @@ class HookBus:
             # A replaced or re-registered plugin keeps its first hooks, as before.
             if key in self._seen_keys:
                 continue
-            self._seen_keys.add(key)
+            # Marked seen only once registered: a provider whose get_hooks()
+            # raised is tried again at the next event instead of being lost.
             self.register_provider(provider, plugin_name=_resolve_plugin_name(provider) or key[1])
+            self._seen_keys.add(key)
         self._seen_registry = registry
         self._seen_version = version
 
