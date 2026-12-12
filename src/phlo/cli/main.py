@@ -398,7 +398,8 @@ def _has_existing_content(project_dir: Path) -> bool:
     default=None,
     help=(
         "Keep tables in your own bucket instead of the bundled MinIO, for example "
-        "s3://acme-lake/phlo or gs://acme-lake/phlo. The bucket must exist."
+        "s3://acme-lake/phlo, gs://acme-lake/phlo or "
+        "abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist."
     ),
 )
 @click.option(
@@ -435,6 +436,7 @@ def init(
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
+        phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
     """
     if list_templates:
         items = [

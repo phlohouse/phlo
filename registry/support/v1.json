@@ -52,6 +52,7 @@
       {"name": "phlo-prometheus", "version": "0.17.0"},
       {"name": "phlo-rustfs", "version": "0.17.0"},
       {"name": "phlo-gcs", "version": "0.1.0"},
+      {"name": "phlo-azure", "version": "0.1.0"},
       {"name": "phlo-s3", "version": "0.1.0"},
       {"name": "phlo-sling", "version": "0.17.0"},
       {"name": "phlo-superset", "version": "0.17.0"},
@@ -155,6 +156,7 @@
         "package:phlo-rustfs",
         "package:phlo-s3",
         "package:phlo-gcs",
+        "package:phlo-azure",
         "package:phlo-superset",
         "package:phlo-clickstack",
         "package:phlo-delta",
@@ -171,6 +173,7 @@
         "service:rustfs-volume-setup",
         "service:s3",
         "service:gcs",
+        "service:azure",
         "service:superset",
         "service:clickstack"
       ],
@@ -738,6 +741,18 @@
       ]
     },
     {
+      "name": "phlo-azure",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run creates a project with phlo init --object-store abfss:// and runs the default pipeline with its tables in an Azure storage container outside the stack (the Azurite emulator, under Azure's own host names), with no MinIO. It has not run against an Azure account; the shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-azure/pyproject.toml",
+        "packages/phlo-azure/tests/test_live_azure.py",
+        ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
       "name": "phlo-superset",
       "scope": "optional",
       "target_status": "supported",
@@ -1199,6 +1214,19 @@
       "evidence": [
         "packages/phlo-gcs/src/phlo_gcs/service.yaml",
         "packages/phlo-gcs/tests/test_live_gcs.py"
+      ]
+    },
+    {
+      "name": "azure",
+      "package": "phlo-azure",
+      "source": "packages/phlo-azure/src/phlo_azure/service.yaml",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Runs no container: it points the stack at an Azure storage container outside it. A nightly live run uses it in a fresh project against an emulator.",
+      "evidence": [
+        "packages/phlo-azure/src/phlo_azure/service.yaml",
+        "packages/phlo-azure/tests/test_live_azure.py"
       ]
     },
     {

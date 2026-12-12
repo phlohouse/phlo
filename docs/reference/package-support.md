@@ -10,7 +10,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 35 |
+| [Supported](#supported) | 36 |
 | [Preview](#preview) | 10 |
 | [Development only](#development-only) | 3 |
 
@@ -37,6 +37,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-pandera` | Quality checks and schema utilities for Phlo | yes | core | 0.18.0 |
 | `phlo-postgres` | Postgres service plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.19.0 |
+| `phlo-azure` | Azure Storage as a Phlo project's object store | no | optional | 0.1.0 |
 | `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | optional | 0.19.0 |

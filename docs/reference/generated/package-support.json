@@ -1,5 +1,5 @@
 {
-  "package_count": 48,
+  "package_count": 49,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -171,6 +171,15 @@
       "scope": "optional",
       "status": "preview",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": false,
+      "description": "Azure Storage as a Phlo project's object store",
+      "name": "phlo-azure",
+      "scope": "optional",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "preview",

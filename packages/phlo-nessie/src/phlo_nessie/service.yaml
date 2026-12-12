@@ -48,6 +48,12 @@ compose:
     nessie.catalog.service.gcs.default-options.project-id: "{{object_store.gcs_project_id?}}"
     nessie.catalog.service.gcs.default-options.auth-type: "{{object_store.gcs_auth_type?}}"
     GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
+    # An Azure storage account, signed with its shared key. Nessie needs the
+    # account's blob endpoint; the key reaches it through secret_env below.
+    nessie.catalog.service.adls.default-options.endpoint: "{{object_store.azure_blob_endpoint?}}"
+    nessie.catalog.service.adls.default-options.auth-type: "{{object_store.azure_auth_type?}}"
+    nessie.catalog.service.adls.default-options.account: urn:nessie-secret:quarkus:nessie.catalog.secrets.azure-key
+    nessie.catalog.secrets.azure-key.name: "{{object_store.azure_account?}}"
     # OIDC Authentication (Quarkus)
     QUARKUS_OIDC_ENABLED: ${NESSIE_OIDC_ENABLED:-false}
     QUARKUS_OIDC_AUTH_SERVER_URL: ${NESSIE_OIDC_SERVER_URL:-}
@@ -90,6 +96,7 @@ secret_env:
   variables:
     QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     nessie.catalog.secrets.access-key.secret: "{{object_store.secret_key?}}"
+    nessie.catalog.secrets.azure-key.secret: "{{object_store.azure_key?}}"
     QUARKUS_OIDC_CREDENTIALS_SECRET: ${NESSIE_OIDC_CLIENT_SECRET:-}
 
 configs:

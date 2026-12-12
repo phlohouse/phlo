@@ -51,6 +51,9 @@ compose:
     # A Google Cloud Storage bucket (see trino/service.yaml).
     GCS_ENDPOINT: "{{object_store.gcs_endpoint?}}"
     GOOGLE_APPLICATION_CREDENTIALS: "{{object_store.gcs_key_file?}}"
+    # An Azure storage account: the endpoint suffix of its host names (the
+    # entrypoint exports the shared key from the file mounted below).
+    AZURE_ENDPOINT_SUFFIX: "{{object_store.azure_endpoint_suffix?}}"
     ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
     # "catalog ref" pairs that phlo services init expects phlo-api to publish.
     PHLO_V1_PREVIEW_TARGETS: ${PHLO_V1_PREVIEW_TARGETS:-}
@@ -62,6 +65,11 @@ compose:
       mode: 0400
     - source: trino-gcs-key
       target: "{{object_store.gcs_key_file?}}"
+      uid: "1000"
+      gid: "1000"
+      mode: 0400
+    - source: trino-azure-key
+      target: "{{object_store.azure_key_file?}}"
       uid: "1000"
       gid: "1000"
       mode: 0400
@@ -93,6 +101,8 @@ configs:
       aws_secret_access_key = {{object_store.secret_key?}}
   trino-gcs-key:
     content: "{{object_store.gcs_key?}}"
+  trino-azure-key:
+    content: "{{object_store.azure_key?}}"
 
 files:
   - source: preview/entrypoint.sh

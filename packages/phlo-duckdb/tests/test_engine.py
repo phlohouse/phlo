@@ -239,3 +239,30 @@ def test_dbt_profile_lists_the_filesystems(
     monkeypatch.setattr(engine, "table_store_attachment", lambda **_: with_filesystem)
     output = DuckDBEngine().dbt_profile_output(schema="analytics")
     assert output["filesystems"] == [{"fs": "gcs", "token": "anon"}]
+
+
+def test_with_tls_duckdb_trusts_the_stacks_ca_bundle(tmp_path, monkeypatch) -> None:
+    ca = tmp_path / "ca.crt"
+    ca.write_text("ca")
+    (tmp_path / "ca-bundle.crt").write_text("ca and public roots")
+    monkeypatch.setattr("phlo.config.tls.ca_file", lambda: str(ca))
+    statements = setup_statements(
+        EngineAttachment(alias="lake", path="warehouse", extensions=("iceberg",)),
+        extension_directory="/ext",
+    )
+    assert statements[3:6] == (
+        'INSTALL "httpfs"',
+        'LOAD "httpfs"',
+        f"SET ca_cert_file = '{tmp_path / 'ca-bundle.crt'}'",
+    )
+    # Before the catalogue is attached over HTTPS.
+    assert statements.index(statements[5]) < statements.index("ATTACH 'warehouse' AS \"lake\"")
+
+
+def test_without_tls_duckdb_keeps_its_own_ca_list(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.config.tls.ca_file", lambda: None)
+    statements = setup_statements(
+        EngineAttachment(alias="lake", path="warehouse", extensions=("iceberg",)),
+        extension_directory="/ext",
+    )
+    assert not any("ca_cert_file" in statement for statement in statements)

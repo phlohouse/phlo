@@ -163,6 +163,11 @@ OBJECT_STORES: dict[str, ProjectObjectStore] = {
         # The service account's JSON key, on one line.
         secret_commands=("jq -c . key.json | phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin",),
     ),
+    "abfss": ProjectObjectStore(
+        provider="azure",
+        extra="azure",
+        secrets=("AZURE_STORAGE_ACCOUNT_KEY",),
+    ),
 }
 
 

@@ -2,7 +2,7 @@
 
 This guide keeps a project's table files and staged files in a bucket you already run, instead of the MinIO container that a plain `phlo init` starts. The bucket stays outside the stack: phlo renders no container for it, never creates it, and never deletes it.
 
-Supported today: Amazon S3 and S3-compatible services (`phlo-s3`), and Google Cloud Storage (`phlo-gcs`). The steps below use S3; [Google Cloud Storage](#google-cloud-storage) has what differs.
+Supported today: Amazon S3 and S3-compatible services (`phlo-s3`), Google Cloud Storage (`phlo-gcs`), and Azure Storage (`phlo-azure`). The steps below use S3; [Google Cloud Storage](#google-cloud-storage) and [Azure Storage](#azure-storage) have what differs.
 
 ## Before you start
 
@@ -106,6 +106,36 @@ What differs from S3:
 - Sling reaches the bucket directly only on Google's own endpoint with a key. Otherwise Sling loads stage their rows and phlo commits them, which is the default for a replication that names no destination anyway.
 - Polaris and Airbyte speak S3 only, so a project with a Google Cloud Storage bucket uses Nessie and the other ingestion engines.
 - DuckDB reads table files through Python's `gcsfs`. Work that hands DuckDB's setup to a separate process (phlo-transform's DuckDB sessions) is refused with a message rather than run without the bucket.
+
+## Azure Storage
+
+```bash
+phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
+cd my-lake
+uv sync
+az storage account keys list --account-name acmedata --query '[0].value' -o tsv \
+  | uv run phlo secrets set AZURE_STORAGE_ACCOUNT_KEY --stdin
+```
+
+The location names the container (`lake`), the storage account (`acmedata`) and, optionally, a prefix. The account should have a hierarchical namespace (Azure Data Lake Storage Gen2); a plain Blob Storage account works too. The key is one of the storage account's two access keys. The block in `phlo.yaml`:
+
+```yaml
+object_store:
+  provider: azure
+  location: abfss://lake@acmedata.dfs.core.windows.net/phlo
+```
+
+`location` is the only setting. Trino, Nessie and phlo's own clients build the account's endpoints from it (`https://acmedata.blob.core.windows.net` and `.dfs.`), so there is no endpoint setting. Trino reads the key from a file mounted readable only by its own user; Nessie gets it the same way as its other credentials.
+
+What differs from S3:
+
+- Only Azure's public cloud (`core.windows.net`) is supported. A location in a sovereign cloud is refused, because delta-rs cannot address one yet.
+- Phlo signs with the account's shared key. Microsoft Entra service principals and SAS tokens are not supported yet.
+- Sling loads stage their rows and phlo commits them.
+- Polaris and Airbyte speak S3 only, so a project with an Azure container uses Nessie and the other ingestion engines.
+- DuckDB reads table files through Python's `adlfs`. Work that hands DuckDB's setup to a separate process (phlo-transform's DuckDB sessions) is refused with a message rather than run without the container.
+
+For a local emulator, run [Azurite](https://github.com/Azure/Azurite) on the stack's network under Azure's own host names (`devstoreaccount1.blob.core.windows.net` and `devstoreaccount1.dfs.core.windows.net` as network aliases), serving HTTPS with a certificate signed by the stack's CA (`phlo services init --tls`), and use Azurite's development key. Trino only talks HTTPS to `<account>.dfs.<suffix>`, so an emulator on another address does not work. `packages/phlo-azure/tests/test_live_azure.py` sets this up. Azurite answers Trino's hierarchical-namespace check as if the account had one but does not serve the Data Lake API, so Trino's Delta catalogue cannot create schemas or find Delta logs on Azurite; Iceberg tables, Nessie, DuckDB and delta-rs work.
 
 ## Backups
 

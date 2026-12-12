@@ -138,6 +138,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
 - Blockers: none.
 
+### `phlo-azure`
+
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-catalog-plugin`
 
 - Target profile: `outside_v1`; target status: `preview`.
@@ -487,6 +494,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 - Target profile: `optional`; target status: `preview`.
 - Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `azure`
+
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

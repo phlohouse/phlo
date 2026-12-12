@@ -30,6 +30,7 @@
 /packages/phlo-rustfs/ @iamgp
 /packages/phlo-s3/ @iamgp
 /packages/phlo-gcs/ @iamgp
+/packages/phlo-azure/ @iamgp
 /packages/phlo-nessie/ @iamgp
 /packages/phlo-polaris/ @iamgp
 /packages/phlo-postgres/ @iamgp

@@ -67,6 +67,7 @@ packages = [
     "phlo-prometheus",
     "phlo-rustfs",
     "phlo-gcs",
+    "phlo-azure",
     "phlo-s3",
     "phlo-sling",
     "phlo-superset",
@@ -394,6 +395,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-gcs"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-azure"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

@@ -86,6 +86,9 @@ class LiveProject:
 
     directory: Path
     phlo_source: Path | None = None
+    # Compose settings a test layers over its own services (network aliases,
+    # say), merged with PHLO_LIVE_COMPOSE_OVERRIDES at start.
+    compose_layer: dict[str, dict[str, Any]] = field(default_factory=dict)
     _started: bool = field(default=False, repr=False)
 
     @property
@@ -146,19 +149,24 @@ class LiveProject:
         self.phlo(*command, timeout=ready_timeout + COMMAND_TIMEOUT)
 
     def _apply_host_overrides(self) -> None:
-        """Layer ``PHLO_LIVE_COMPOSE_OVERRIDES`` over the services this project has."""
+        """Layer ``PHLO_LIVE_COMPOSE_OVERRIDES`` and the test's own layer over the services."""
         source = LiveSettings().compose_overrides
-        if not source:
+        if not source and not self.compose_layer:
             return
         generated = yaml.safe_load((self.phlo_dir / "docker-compose.yml").read_text("utf-8"))
-        overrides = yaml.safe_load(Path(source).read_text(encoding="utf-8")) or {}
+        overrides = (
+            (yaml.safe_load(Path(source).read_text(encoding="utf-8")) or {}) if source else {}
+        )
         present = {
-            name: config
+            name: dict(config)
             for name, config in (overrides.get("services") or {}).items()
             if name in generated.get("services", {})
         }
+        for name, config in self.compose_layer.items():
+            present[name] = {**present.get(name, {}), **config}
         target = self.phlo_dir / "overrides" / "compose.yaml"
         if present:
+            target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(yaml.safe_dump({"services": present}), encoding="utf-8")
         else:
             target.unlink(missing_ok=True)
