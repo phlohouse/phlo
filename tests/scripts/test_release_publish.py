@@ -84,6 +84,12 @@ def known_pypi_projects(monkeypatch) -> None:
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: True)
 
 
+@pytest.fixture(autouse=True)
+def no_retry_waits(monkeypatch) -> None:
+    """Read-after-write retries never really sleep in tests."""
+    monkeypatch.setattr(publish, "_sleep", lambda seconds: None)
+
+
 class Recorder:
     """Fake command runner: records commands and answers the reads publishing makes."""
 
