@@ -1,0 +1,14 @@
+{
+  "title": "Phlo Documentation",
+  "root": true,
+  "pages": [
+    "index",
+    "getting-started",
+    "learn",
+    "concepts",
+    "guides",
+    "reference",
+    "architecture",
+    "contributing"
+  ]
+}

@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+16:"ViewportBoundary"
+17:I[97367,["$4","$5"],"$16"]
+18:"MetadataBoundary"
+19:I[97367,["$4","$5"],"$18"]
+1a:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0096-bounded-service-logs-and-memory","title":"ADR 0096: Bounded service logs and memory"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0096-bounded-service-logs-and-memory","children":"ADR 0096: Bounded service logs and memory"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-08)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Docker keeps container logs without limit and lets a container use all of the host's memory unless told otherwise. A Phlo stack runs on one host, so one chatty or leaking service could fill the disk or starve every other service. Only four of the 54 bundled service definitions set a memory limit and none limited its logs."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Log rotation is a stack default."}]," The Compose generator gives every service, bundled, third-party or inline, the same log rotation: 10 MB files, three kept. The selected container backend renders it (",["$","code",null,{"children":"compose_logging"}],"): Docker uses ",["$","code",null,{"children":"json-file"}]," with ",["$","code",null,{"children":"max-size"}]," and ",["$","code",null,{"children":"max-file"}],"; Podman, which keeps no rotated files, caps its ",["$","code",null,{"children":"k8s-file"}]," log at ",["$","code",null,{"children":"max-size"}],". A service's own ",["$","code",null,{"children":"compose.logging"}]," is left alone."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Memory limits are package data."}]," Each service definition declares ",["$","code",null,{"children":"compose.mem_limit"}],", sized from measured peak use on the default stack and the scale envelope workload, with headroom. Core reads no service names: the limit travels with the package. A test keeps every bundled definition declaring one."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The project decides."}]," ",["$","code",null,{"children":"infrastructure.logging"}]," (a rotation policy, or ",["$","code",null,{"children":"false"}]," to leave the engine's logging untouched) and ",["$","code",null,{"children":"infrastructure.memory_limits: false"}]," change the whole stack. ",["$","code",null,{"children":"services.<name>.memory"}]," (a size or ",["$","code",null,{"children":"unlimited"}],") and ",["$","code",null,{"children":"services.<name>.logging"}]," change one service and win over the stack-wide switches. Invalid values fail ",["$","code",null,{"children":"phlo services init"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["A service that outgrows its limit is killed by the kernel and restarted by its restart policy; the fix is a larger ",["$","code",null,{"children":"services.<name>.memory"}],". The reference documents how to spot ",["$","code",null,{"children":"OOMKilled"}],"."]}],"\n",["$","li",null,{"children":["Workloads run in ",["$","code",null,{"children":"dagster-code"}],", so its limit is the one most projects will tune."]}],"\n",["$","li",null,{"children":["Plugin authors declare ",["$","code",null,{"children":"compose.mem_limit"}]," for each container they add (write-a-plugin guide)."]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]],"$L14"]}],"p":"$@15","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0096-bounded-service-logs-and-memory","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L17",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L19",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1a",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1b","v":null,"s":"$a"}},"u":"$@1c","b":"mCq1G4fdFpF8nA1FYJy6J"}
+1d:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","$L1d",null,{"children":["$","$1a",null,{"name":"Next.MetadataOutlet","children":"$@1e"}]}]
+1c:true
+a:300
+1e:null
+a:C
+8:"$undefined"
+1b:"$undefined"
+15:"$undefined"

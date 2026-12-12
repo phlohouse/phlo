@@ -1,0 +1,3178 @@
+{
+  "api": {
+    "description": "Backend API for Phlo Observatory",
+    "title": "Phlo API",
+    "version": "0.1.0"
+  },
+  "endpoint_count": 259,
+  "endpoints": [
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_action_availability_api_v1_action_availability_get",
+      "path": "/api/v1/action-availability",
+      "summary": "V1 Action Availability",
+      "tags": [
+        "v1 readiness"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "activity_api_v1_activity_get",
+      "path": "/api/v1/activity",
+      "summary": "Activity",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_audit_export_api_v1_admin_audit_export_get",
+      "path": "/api/v1/admin/audit/export",
+      "summary": "V1 Admin Audit Export",
+      "tags": [
+        "v1 admin audit"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_audit_records_api_v1_admin_audit_records_get",
+      "path": "/api/v1/admin/audit/records",
+      "summary": "V1 Admin Audit Records",
+      "tags": [
+        "v1 admin audit"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_audit_verify_api_v1_admin_audit_verify_get",
+      "path": "/api/v1/admin/audit/verify",
+      "summary": "V1 Admin Audit Verify",
+      "tags": [
+        "v1 admin audit"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_invitations_api_v1_admin_invitations_get",
+      "path": "/api/v1/admin/invitations",
+      "summary": "V1 Admin Invitations",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_admin_invitation_create_api_v1_admin_invitations_post",
+      "path": "/api/v1/admin/invitations",
+      "summary": "V1 Admin Invitation Create",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_members_api_v1_admin_members_get",
+      "path": "/api/v1/admin/members",
+      "summary": "V1 Admin Members",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "v1_admin_member_roles_api_v1_admin_members__subject__roles_patch",
+      "path": "/api/v1/admin/members/{subject}/roles",
+      "summary": "V1 Admin Member Roles",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_package_install_api_v1_admin_packages__package_name__install_post",
+      "path": "/api/v1/admin/packages/{package_name}/install",
+      "summary": "V1 Package Install",
+      "tags": [
+        "v1 packages"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_package_install_plan_api_v1_admin_packages__package_name__install_plan_post",
+      "path": "/api/v1/admin/packages/{package_name}/install-plan",
+      "summary": "V1 Package Install Plan",
+      "tags": [
+        "v1 packages"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_permissions_api_v1_admin_permissions_get",
+      "path": "/api/v1/admin/permissions",
+      "summary": "V1 Admin Permissions",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_roles_api_v1_admin_roles_get",
+      "path": "/api/v1/admin/roles",
+      "summary": "V1 Admin Roles",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_service_accounts_api_v1_admin_service_accounts_get",
+      "path": "/api/v1/admin/service-accounts",
+      "summary": "V1 Admin Service Accounts",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_admin_service_account_create_api_v1_admin_service_accounts_post",
+      "path": "/api/v1/admin/service-accounts",
+      "summary": "V1 Admin Service Account Create",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_admin_service_account_revoke_api_v1_admin_service_accounts__subject__delete",
+      "path": "/api/v1/admin/service-accounts/{subject}",
+      "summary": "V1 Admin Service Account Revoke",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_admin_settings_get_api_v1_admin_settings_get",
+      "path": "/api/v1/admin/settings",
+      "summary": "V1 Admin Settings Get",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_admin_settings_put_api_v1_admin_settings_put",
+      "path": "/api/v1/admin/settings",
+      "summary": "V1 Admin Settings Put",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_assets_api_v1_assets_get",
+      "path": "/api/v1/assets",
+      "summary": "V1 Assets",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_detail_api_v1_assets__asset_id__get",
+      "path": "/api/v1/assets/{asset_id}",
+      "summary": "V1 Asset Detail",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_audit_proposal_api_v1_assets__asset_id__audits_post",
+      "path": "/api/v1/assets/{asset_id}/audits",
+      "summary": "V1 Asset Audit Proposal",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_audit_proposal_detail_api_v1_assets__asset_id__audits__proposal_id__get",
+      "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}",
+      "summary": "V1 Asset Audit Proposal Detail",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_audit_proposal_pull_request_api_v1_assets__asset_id__audits__proposal_id__pull_request_post",
+      "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request",
+      "summary": "V1 Asset Audit Proposal Pull Request",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_audit_proposal_test_api_v1_assets__asset_id__audits__proposal_id__test_post",
+      "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/test",
+      "summary": "V1 Asset Audit Proposal Test",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_backfill_api_v1_assets__asset_id__backfill_post",
+      "path": "/api/v1/assets/{asset_id}/backfill",
+      "summary": "V1 Asset Backfill",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_checks_api_v1_assets__asset_id__checks_get",
+      "path": "/api/v1/assets/{asset_id}/checks",
+      "summary": "V1 Asset Checks",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "get_asset_incident_policy_api_v1_assets__asset_id__incident_policy_get",
+      "path": "/api/v1/assets/{asset_id}/incident-policy",
+      "summary": "Get Asset Incident Policy",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "put_asset_incident_policy_api_v1_assets__asset_id__incident_policy_put",
+      "path": "/api/v1/assets/{asset_id}/incident-policy",
+      "summary": "Put Asset Incident Policy",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_materialization_estimate_api_v1_assets__asset_id__materialization_estimate_get",
+      "path": "/api/v1/assets/{asset_id}/materialization-estimate",
+      "summary": "V1 Materialization Estimate",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_materializations_api_v1_assets__asset_id__materializations_get",
+      "path": "/api/v1/assets/{asset_id}/materializations",
+      "summary": "V1 Asset Materializations",
+      "tags": [
+        "v1 asset insights"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_materialize_api_v1_assets__asset_id__materialize_post",
+      "path": "/api/v1/assets/{asset_id}/materialize",
+      "summary": "V1 Asset Materialize",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_neighbors_api_v1_assets__asset_id__neighbors_get",
+      "path": "/api/v1/assets/{asset_id}/neighbors",
+      "summary": "V1 Asset Neighbors",
+      "tags": [
+        "v1 asset insights"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_partitions_api_v1_assets__asset_id__partitions_get",
+      "path": "/api/v1/assets/{asset_id}/partitions",
+      "summary": "V1 Asset Partitions",
+      "tags": [
+        "v1 asset insights"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_preview_api_v1_assets__asset_id__preview_get",
+      "path": "/api/v1/assets/{asset_id}/preview",
+      "summary": "V1 Asset Preview",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_query_usage_api_v1_assets__asset_id__query_usage_get",
+      "path": "/api/v1/assets/{asset_id}/query-usage",
+      "summary": "V1 Asset Query Usage",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_asset_exact_row_count_api_v1_assets__asset_id__row_count_post",
+      "path": "/api/v1/assets/{asset_id}/row-count",
+      "summary": "V1 Asset Exact Row Count",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_runs_api_v1_assets__asset_id__runs_get",
+      "path": "/api/v1/assets/{asset_id}/runs",
+      "summary": "V1 Asset Runs",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_schema_diff_api_v1_assets__asset_id__schema_diff_get",
+      "path": "/api/v1/assets/{asset_id}/schema-diff",
+      "summary": "V1 Asset Schema Diff",
+      "tags": [
+        "v1 asset insights"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_asset_usage_api_v1_assets__asset_id__usage_get",
+      "path": "/api/v1/assets/{asset_id}/usage",
+      "summary": "V1 Asset Usage",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_run_doctor_api_v1_authoring_doctor_get",
+      "path": "/api/v1/authoring/doctor",
+      "summary": "V1 Run Doctor",
+      "tags": [
+        "authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_lint_project_api_v1_authoring_project_lint_post",
+      "path": "/api/v1/authoring/project/lint",
+      "summary": "V1 Lint Project",
+      "tags": [
+        "authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_validate_schema_api_v1_authoring_schemas_validate_post",
+      "path": "/api/v1/authoring/schemas/validate",
+      "summary": "V1 Validate Schema",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_source_kinds_api_v1_authoring_source_kinds_get",
+      "path": "/api/v1/authoring/source-kinds",
+      "summary": "V1 Source Kinds",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_list_templates_api_v1_authoring_templates_get",
+      "path": "/api/v1/authoring/templates",
+      "summary": "V1 List Templates",
+      "tags": [
+        "authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_list_workflows_api_v1_authoring_workflows_get",
+      "path": "/api/v1/authoring/workflows",
+      "summary": "V1 List Workflows",
+      "tags": [
+        "authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_create_workflow_api_v1_authoring_workflows_post",
+      "path": "/api/v1/authoring/workflows",
+      "summary": "V1 Create Workflow",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_validate_workflow_api_v1_authoring_workflows_validate_post",
+      "path": "/api/v1/authoring/workflows/validate",
+      "summary": "V1 Validate Workflow",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_api_backends_api_v1_backends_get",
+      "path": "/api/v1/backends",
+      "summary": "V1 Get Api Backends",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_api_backend_info_api_v1_backends__name__get",
+      "path": "/api/v1/backends/{name}",
+      "summary": "V1 Get Api Backend Info",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branches_api_v1_branches_get",
+      "path": "/api/v1/branches",
+      "summary": "V1 Branches",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_branch_create_api_v1_branches_post",
+      "path": "/api/v1/branches",
+      "summary": "V1 Branch Create",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_refs_api_v1_branches_refs_get",
+      "path": "/api/v1/branches/refs",
+      "summary": "V1 Branch Refs",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_branch_delete_api_v1_branches__branch_name__delete",
+      "path": "/api/v1/branches/{branch_name}",
+      "summary": "V1 Branch Delete",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_detail_api_v1_branches__branch_name__get",
+      "path": "/api/v1/branches/{branch_name}",
+      "summary": "V1 Branch Detail",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_branch_checks_api_v1_branches__branch_name__checks_post",
+      "path": "/api/v1/branches/{branch_name}/checks",
+      "summary": "V1 Branch Checks",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_commits_api_v1_branches__branch_name__commits_get",
+      "path": "/api/v1/branches/{branch_name}/commits",
+      "summary": "V1 Branch Commits",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_compare_api_v1_branches__branch_name__compare_get",
+      "path": "/api/v1/branches/{branch_name}/compare",
+      "summary": "V1 Branch Compare",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_diff_api_v1_branches__branch_name__diff_get",
+      "path": "/api/v1/branches/{branch_name}/diff",
+      "summary": "V1 Branch Diff",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_branch_merge_api_v1_branches__branch_name__merge_post",
+      "path": "/api/v1/branches/{branch_name}/merge",
+      "summary": "V1 Branch Merge",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_branch_rebase_api_v1_branches__branch_name__rebase_post",
+      "path": "/api/v1/branches/{branch_name}/rebase",
+      "summary": "V1 Branch Rebase",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_branch_schema_diff_api_v1_branches__branch_name__schema_diff_get",
+      "path": "/api/v1/branches/{branch_name}/schema-diff",
+      "summary": "V1 Branch Schema Diff",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_branch_trial_merge_api_v1_branches__branch_name__trial_merge_post",
+      "path": "/api/v1/branches/{branch_name}/trial-merge",
+      "summary": "V1 Branch Trial Merge",
+      "tags": [
+        "v1 branches"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_search_assets_api_v1_catalog_assets_get",
+      "path": "/api/v1/catalog/assets",
+      "summary": "V1 Catalog Search Assets",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_get_asset_api_v1_catalog_assets__asset_id__get",
+      "path": "/api/v1/catalog/assets/{asset_id}",
+      "summary": "V1 Catalog Get Asset",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "v1_catalog_patch_asset_api_v1_catalog_assets__asset_id__patch",
+      "path": "/api/v1/catalog/assets/{asset_id}",
+      "summary": "V1 Catalog Patch Asset",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_get_lineage_api_v1_catalog_assets__asset_id__lineage_get",
+      "path": "/api/v1/catalog/assets/{asset_id}/lineage",
+      "summary": "V1 Catalog Get Lineage",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_list_changes_api_v1_catalog_changes_get",
+      "path": "/api/v1/catalog/changes",
+      "summary": "V1 Catalog List Changes",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_status_api_v1_catalog_status_get",
+      "path": "/api/v1/catalog/status",
+      "summary": "V1 Catalog Status",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_term_tree_api_v1_catalog_terms_tree_get",
+      "path": "/api/v1/catalog/terms/tree",
+      "summary": "V1 Catalog Term Tree",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_catalog_proxy_delete_api_v1_catalog__subpath__delete",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Delete",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_catalog_proxy_read_api_v1_catalog__subpath__get",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Read",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "v1_catalog_proxy_patch_api_v1_catalog__subpath__patch",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Patch",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_catalog_proxy_post_api_v1_catalog__subpath__post",
+      "path": "/api/v1/catalog/{subpath}",
+      "summary": "V1 Catalog Proxy Post",
+      "tags": [
+        "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_config_api_v1_config_get",
+      "path": "/api/v1/config",
+      "summary": "V1 Get Config",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_connect_plan_api_v1_connect_get",
+      "path": "/api/v1/connect",
+      "summary": "V1 Connect Plan",
+      "tags": [
+        "v1 connect"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_post_continuity_apply_api_v1_continuity_apply_post",
+      "path": "/api/v1/continuity/apply",
+      "summary": "V1 Post Continuity Apply",
+      "tags": [
+        "continuity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_list_continuity_operations_api_v1_continuity_operations_get",
+      "path": "/api/v1/continuity/operations",
+      "summary": "V1 List Continuity Operations",
+      "tags": [
+        "continuity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_post_continuity_plan_api_v1_continuity_plan_post",
+      "path": "/api/v1/continuity/plan",
+      "summary": "V1 Post Continuity Plan",
+      "tags": [
+        "continuity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_continuity_verification_api_v1_continuity_verifications__operation_id__get",
+      "path": "/api/v1/continuity/verifications/{operation_id}",
+      "summary": "V1 Get Continuity Verification",
+      "tags": [
+        "continuity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_contracts_api_v1_contracts_get",
+      "path": "/api/v1/contracts",
+      "summary": "V1 Get Contracts",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_contract_api_v1_contracts__table_name__get",
+      "path": "/api/v1/contracts/{table_name}",
+      "summary": "V1 Get Contract",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_data_products_api_v1_data_products_get",
+      "path": "/api/v1/data-products",
+      "summary": "V1 Data Products",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_data_product_create_api_v1_data_products_post",
+      "path": "/api/v1/data-products",
+      "summary": "V1 Data Product Create",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_data_product_api_v1_data_products__product_id__get",
+      "path": "/api/v1/data-products/{product_id}",
+      "summary": "V1 Data Product",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_data_product_update_api_v1_data_products__product_id__put",
+      "path": "/api/v1/data-products/{product_id}",
+      "summary": "V1 Data Product Update",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_data_product_archive_api_v1_data_products__product_id__archive_post",
+      "path": "/api/v1/data-products/{product_id}/archive",
+      "summary": "V1 Data Product Archive",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_data_product_export_api_v1_data_products__product_id__export_get",
+      "path": "/api/v1/data-products/{product_id}/export",
+      "summary": "V1 Data Product Export",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_data_product_reclaim_api_v1_data_products__product_id__reclaim_post",
+      "path": "/api/v1/data-products/{product_id}/reclaim",
+      "summary": "V1 Data Product Reclaim",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_data_product_restore_api_v1_data_products__product_id__restore_post",
+      "path": "/api/v1/data-products/{product_id}/restore",
+      "summary": "V1 Data Product Restore",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_datasets_api_v1_datasets_get",
+      "path": "/api/v1/datasets",
+      "summary": "V1 Datasets",
+      "tags": [
+        "v1 datasets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_environments_api_v1_environments_get",
+      "path": "/api/v1/environments",
+      "summary": "V1 Environments",
+      "tags": [
+        "v1"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_events_api_v1_events_get",
+      "path": "/api/v1/events",
+      "summary": "V1 Events",
+      "tags": [
+        "v1"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_extensions_api_v1_extensions_get",
+      "path": "/api/v1/extensions",
+      "summary": "V1 Extensions",
+      "tags": [
+        "v1 extensions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_extension_asset_api_v1_extensions__name__assets__asset_path__get",
+      "path": "/api/v1/extensions/{name}/assets/{asset_path}",
+      "summary": "V1 Extension Asset",
+      "tags": [
+        "v1 extensions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_extension_settings_api_v1_extensions__name__settings_get",
+      "path": "/api/v1/extensions/{name}/settings",
+      "summary": "V1 Extension Settings",
+      "tags": [
+        "v1 extensions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "list_asset_incident_policies_api_v1_incident_policies_get",
+      "path": "/api/v1/incident-policies",
+      "summary": "List Asset Incident Policies",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "list_incidents_api_v1_incidents_get",
+      "path": "/api/v1/incidents",
+      "summary": "List Incidents",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "create_incident_api_v1_incidents_post",
+      "path": "/api/v1/incidents",
+      "summary": "Create Incident",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "incident_stats_api_v1_incidents_stats_get",
+      "path": "/api/v1/incidents/stats",
+      "summary": "Incident Stats",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "incident_detail_api_v1_incidents__incident_id__get",
+      "path": "/api/v1/incidents/{incident_id}",
+      "summary": "Incident Detail",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "update_incident_api_v1_incidents__incident_id__patch",
+      "path": "/api/v1/incidents/{incident_id}",
+      "summary": "Update Incident",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "list_follow_ups_api_v1_incidents__incident_id__follow_ups_get",
+      "path": "/api/v1/incidents/{incident_id}/follow-ups",
+      "summary": "List Follow Ups",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "create_follow_up_api_v1_incidents__incident_id__follow_ups_post",
+      "path": "/api/v1/incidents/{incident_id}/follow-ups",
+      "summary": "Create Follow Up",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PATCH",
+      "operation_id": "update_follow_up_api_v1_incidents__incident_id__follow_ups__follow_up_id__patch",
+      "path": "/api/v1/incidents/{incident_id}/follow-ups/{follow_up_id}",
+      "summary": "Update Follow Up",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "list_schema_decisions_api_v1_incidents__incident_id__schema_decisions_get",
+      "path": "/api/v1/incidents/{incident_id}/schema-decisions",
+      "summary": "List Schema Decisions",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "create_schema_decision_api_v1_incidents__incident_id__schema_decisions_post",
+      "path": "/api/v1/incidents/{incident_id}/schema-decisions",
+      "summary": "Create Schema Decision",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_incident_subscription_api_v1_incidents__incident_id__subscriptions_get",
+      "path": "/api/v1/incidents/{incident_id}/subscriptions",
+      "summary": "V1 Incident Subscription",
+      "tags": [
+        "v1 notifications"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "subscribe_incident_api_v1_incidents__incident_id__subscriptions_put",
+      "path": "/api/v1/incidents/{incident_id}/subscriptions",
+      "summary": "Subscribe Incident",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "incident_timeline_api_v1_incidents__incident_id__timeline_get",
+      "path": "/api/v1/incidents/{incident_id}/timeline",
+      "summary": "Incident Timeline",
+      "tags": [
+        "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_invitation_accept_api_v1_invitations_accept_post",
+      "path": "/api/v1/invitations/accept",
+      "summary": "V1 Invitation Accept",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_jobs_api_v1_jobs_get",
+      "path": "/api/v1/jobs",
+      "summary": "V1 Jobs",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_job_api_v1_jobs__job_id__get",
+      "path": "/api/v1/jobs/{job_id}",
+      "summary": "V1 Job",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_job_launch_api_v1_jobs__job_id__launch_post",
+      "path": "/api/v1/jobs/{job_id}/launch",
+      "summary": "V1 Job Launch",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_job_patterns_api_v1_jobs__job_id__patterns_get",
+      "path": "/api/v1/jobs/{job_id}/patterns",
+      "summary": "V1 Job Patterns",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_job_schedules_api_v1_jobs__job_id__schedules_get",
+      "path": "/api/v1/jobs/{job_id}/schedules",
+      "summary": "V1 Job Schedules",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_job_summary_api_v1_jobs__job_id__summary_get",
+      "path": "/api/v1/jobs/{job_id}/summary",
+      "summary": "V1 Job Summary",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_layers_api_v1_layers_get",
+      "path": "/api/v1/layers",
+      "summary": "V1 Layers",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_loads_api_v1_loads_get",
+      "path": "/api/v1/loads",
+      "summary": "V1 Loads",
+      "tags": [
+        "v1 load observations"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_asset_logs_api_v1_logs_assets__asset_key__get",
+      "path": "/api/v1/logs/assets/{asset_key}",
+      "summary": "V1 Query Asset Logs",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_check_connection_api_v1_logs_connection_get",
+      "path": "/api/v1/logs/connection",
+      "summary": "V1 Check Connection",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_log_labels_api_v1_logs_labels_get",
+      "path": "/api/v1/logs/labels",
+      "summary": "V1 Get Log Labels",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_logs_api_v1_logs_query_get",
+      "path": "/api/v1/logs/query",
+      "summary": "V1 Query Logs",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_run_logs_api_v1_logs_runs__run_id__get",
+      "path": "/api/v1/logs/runs/{run_id}",
+      "summary": "V1 Query Run Logs",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_stream_run_logs_api_v1_logs_runs__run_id__stream_get",
+      "path": "/api/v1/logs/runs/{run_id}/stream",
+      "summary": "V1 Stream Run Logs",
+      "tags": [
+        "logs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_maintenance_windows_api_v1_maintenance_windows_get",
+      "path": "/api/v1/maintenance-windows",
+      "summary": "V1 Maintenance Windows",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_maintenance_metrics_api_v1_maintenance_metrics_get",
+      "path": "/api/v1/maintenance/metrics",
+      "summary": "V1 Get Maintenance Metrics",
+      "tags": [
+        "maintenance"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_maintenance_status_api_v1_maintenance_status_get",
+      "path": "/api/v1/maintenance/status",
+      "summary": "V1 Get Maintenance Status",
+      "tags": [
+        "maintenance"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_me_api_v1_me_get",
+      "path": "/api/v1/me",
+      "summary": "V1 Me",
+      "tags": [
+        "v1"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_metric_models_api_v1_metric_models_get",
+      "path": "/api/v1/metric-models",
+      "summary": "V1 Metric Models",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_metric_model_create_api_v1_metric_models_post",
+      "path": "/api/v1/metric-models",
+      "summary": "V1 Metric Model Create",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_metric_model_api_v1_metric_models__model_id__get",
+      "path": "/api/v1/metric-models/{model_id}",
+      "summary": "V1 Metric Model",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_metric_model_update_api_v1_metric_models__model_id__put",
+      "path": "/api/v1/metric-models/{model_id}",
+      "summary": "V1 Metric Model Update",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_metric_model_archive_api_v1_metric_models__model_id__archive_post",
+      "path": "/api/v1/metric-models/{model_id}/archive",
+      "summary": "V1 Metric Model Archive",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_metric_model_export_api_v1_metric_models__model_id__export_get",
+      "path": "/api/v1/metric-models/{model_id}/export",
+      "summary": "V1 Metric Model Export",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_metric_model_preview_api_v1_metric_models__model_id__preview_sql_post",
+      "path": "/api/v1/metric-models/{model_id}/preview-sql",
+      "summary": "V1 Metric Model Preview",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_metric_model_reclaim_api_v1_metric_models__model_id__reclaim_post",
+      "path": "/api/v1/metric-models/{model_id}/reclaim",
+      "summary": "V1 Metric Model Reclaim",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_metric_model_restore_api_v1_metric_models__model_id__restore_post",
+      "path": "/api/v1/metric-models/{model_id}/restore",
+      "summary": "V1 Metric Model Restore",
+      "tags": [
+        "v1 metrics"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebooks_api_v1_notebooks_get",
+      "path": "/api/v1/notebooks",
+      "summary": "V1 Notebooks",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_notebook_delete_api_v1_notebooks_content_delete",
+      "path": "/api/v1/notebooks/content",
+      "summary": "V1 Notebook Delete",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_api_v1_notebooks_content_get",
+      "path": "/api/v1/notebooks/content",
+      "summary": "V1 Notebook",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_notebook_save_api_v1_notebooks_content_put",
+      "path": "/api/v1/notebooks/content",
+      "summary": "V1 Notebook Save",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_git_api_v1_notebooks_git_get",
+      "path": "/api/v1/notebooks/git",
+      "summary": "V1 Notebook Git",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_git_commit_api_v1_notebooks_git_commit_post",
+      "path": "/api/v1/notebooks/git/commit",
+      "summary": "V1 Notebook Git Commit",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_kernels_api_v1_notebooks_kernels_get",
+      "path": "/api/v1/notebooks/kernels",
+      "summary": "V1 Notebook Kernels",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_kernel_start_api_v1_notebooks_kernels_post",
+      "path": "/api/v1/notebooks/kernels",
+      "summary": "V1 Notebook Kernel Start",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_notebook_kernel_stop_api_v1_notebooks_kernels__kernel_id__delete",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}",
+      "summary": "V1 Notebook Kernel Stop",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_kernel_complete_api_v1_notebooks_kernels__kernel_id__complete_post",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/complete",
+      "summary": "V1 Notebook Kernel Complete",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_kernel_interrupt_api_v1_notebooks_kernels__kernel_id__interrupt_post",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/interrupt",
+      "summary": "V1 Notebook Kernel Interrupt",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_kernel_packages_api_v1_notebooks_kernels__kernel_id__packages_get",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/packages",
+      "summary": "V1 Notebook Kernel Packages",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_kernel_restart_api_v1_notebooks_kernels__kernel_id__restart_post",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/restart",
+      "summary": "V1 Notebook Kernel Restart",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_kernel_run_api_v1_notebooks_kernels__kernel_id__runs_post",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/runs",
+      "summary": "V1 Notebook Kernel Run",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_kernel_run_status_api_v1_notebooks_kernels__kernel_id__runs__run_id__get",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/runs/{run_id}",
+      "summary": "V1 Notebook Kernel Run Status",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_kernel_variables_api_v1_notebooks_kernels__kernel_id__variables_get",
+      "path": "/api/v1/notebooks/kernels/{kernel_id}/variables",
+      "summary": "V1 Notebook Kernel Variables",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_move_api_v1_notebooks_move_post",
+      "path": "/api/v1/notebooks/move",
+      "summary": "V1 Notebook Move",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_outputs_api_v1_notebooks_outputs_get",
+      "path": "/api/v1/notebooks/outputs",
+      "summary": "V1 Notebook Outputs",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_promote_api_v1_notebooks_promote_post",
+      "path": "/api/v1/notebooks/promote",
+      "summary": "V1 Notebook Promote",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notebook_runs_api_v1_notebooks_runs_get",
+      "path": "/api/v1/notebooks/runs",
+      "summary": "V1 Notebook Runs",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_notebook_run_start_api_v1_notebooks_runs_post",
+      "path": "/api/v1/notebooks/runs",
+      "summary": "V1 Notebook Run Start",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_notebook_schedule_api_v1_notebooks_schedule_put",
+      "path": "/api/v1/notebooks/schedule",
+      "summary": "V1 Notebook Schedule",
+      "tags": [
+        "v1 notebooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_notifications_api_v1_notifications_get",
+      "path": "/api/v1/notifications",
+      "summary": "V1 Notifications",
+      "tags": [
+        "v1 notifications"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_notifications_read_api_v1_notifications_read_state_put",
+      "path": "/api/v1/notifications/read-state",
+      "summary": "V1 Notifications Read",
+      "tags": [
+        "v1 notifications"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_recent_alerts_api_v1_observability_alerts_get",
+      "path": "/api/v1/observability/alerts",
+      "summary": "V1 Get Recent Alerts",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_dashboard_links_api_v1_observability_dashboards_get",
+      "path": "/api/v1/observability/dashboards",
+      "summary": "V1 Get Dashboard Links",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_health_summary_api_v1_observability_health_get",
+      "path": "/api/v1/observability/health",
+      "summary": "V1 Get Health Summary",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_logs_query_link_api_v1_observability_links_logs_get",
+      "path": "/api/v1/observability/links/logs",
+      "summary": "V1 Get Logs Query Link",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_metrics_query_link_api_v1_observability_links_metrics_get",
+      "path": "/api/v1/observability/links/metrics",
+      "summary": "V1 Get Metrics Query Link",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_platform_metrics_api_v1_observability_metrics_get",
+      "path": "/api/v1/observability/metrics",
+      "summary": "V1 Get Platform Metrics",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_service_status_api_v1_observability_services_get",
+      "path": "/api/v1/observability/services",
+      "summary": "V1 Get Service Status",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_trace_spans_api_v1_observability_traces_get",
+      "path": "/api/v1/observability/traces",
+      "summary": "V1 Get Trace Spans",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_run_trace_spans_api_v1_observability_traces_runs__run_id__get",
+      "path": "/api/v1/observability/traces/runs/{run_id}",
+      "summary": "V1 Get Run Trace Spans",
+      "tags": [
+        "observability"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_operations_api_v1_operations_get",
+      "path": "/api/v1/operations",
+      "summary": "V1 Operations",
+      "tags": [
+        "v1 operations"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_operation_agent_context_api_v1_operations__operation_id__agent_context_get",
+      "path": "/api/v1/operations/{operation_id}/agent-context",
+      "summary": "V1 Operation Agent Context",
+      "tags": [
+        "v1 operations"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_overview_api_v1_overview_get",
+      "path": "/api/v1/overview",
+      "summary": "V1 Overview",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_registry_api_v1_plugin_registry_get",
+      "path": "/api/v1/plugin-registry",
+      "summary": "V1 Get Registry",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_plugins_api_v1_plugins_get",
+      "path": "/api/v1/plugins",
+      "summary": "V1 Get Plugins",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_plugins_by_type_api_v1_plugins__plugin_type__get",
+      "path": "/api/v1/plugins/{plugin_type}",
+      "summary": "V1 Get Plugins By Type",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_plugin_info_api_v1_plugins__plugin_type___name__get",
+      "path": "/api/v1/plugins/{plugin_type}/{name}",
+      "summary": "V1 Get Plugin Info",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_run_report_api_v1_projects__project_id__runs__run_id__attempts__attempt__report_get",
+      "path": "/api/v1/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report",
+      "summary": "V1 Run Report",
+      "tags": [
+        "observatory"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_quality_checks_api_v1_quality_checks_get",
+      "path": "/api/v1/quality-checks",
+      "summary": "V1 Quality Checks",
+      "tags": [
+        "v1 asset insights"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_query_submit_api_v1_queries_post",
+      "path": "/api/v1/queries",
+      "summary": "V1 Query Submit",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_query_explain_api_v1_queries_explain_post",
+      "path": "/api/v1/queries/explain",
+      "summary": "V1 Query Explain",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_history_api_v1_queries_history_get",
+      "path": "/api/v1/queries/history",
+      "summary": "V1 Query History",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_saved_queries_api_v1_queries_saved_get",
+      "path": "/api/v1/queries/saved",
+      "summary": "V1 Saved Queries",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_saved_query_create_api_v1_queries_saved_post",
+      "path": "/api/v1/queries/saved",
+      "summary": "V1 Saved Query Create",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_saved_query_delete_api_v1_queries_saved__query_id__delete",
+      "path": "/api/v1/queries/saved/{query_id}",
+      "summary": "V1 Saved Query Delete",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_saved_query_update_api_v1_queries_saved__query_id__put",
+      "path": "/api/v1/queries/saved/{query_id}",
+      "summary": "V1 Saved Query Update",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_result_api_v1_queries__query_id__get",
+      "path": "/api/v1/queries/{query_id}",
+      "summary": "V1 Query Result",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_query_cancel_api_v1_queries__query_id__cancel_post",
+      "path": "/api/v1/queries/{query_id}/cancel",
+      "summary": "V1 Query Cancel",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_csv_api_v1_queries__query_id__csv_get",
+      "path": "/api/v1/queries/{query_id}/csv",
+      "summary": "V1 Query Csv",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_catalog_api_v1_query_catalog_get",
+      "path": "/api/v1/query/catalog",
+      "summary": "V1 Query Catalog",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_catalog_details_api_v1_query_catalog_details_get",
+      "path": "/api/v1/query/catalog/details",
+      "summary": "V1 Query Catalog Details",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_catalog_objects_api_v1_query_catalog_objects_get",
+      "path": "/api/v1/query/catalog/objects",
+      "summary": "V1 Query Catalog Objects",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_catalog_sample_api_v1_query_catalog_sample_get",
+      "path": "/api/v1/query/catalog/sample",
+      "summary": "V1 Query Catalog Sample",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_catalog_search_api_v1_query_catalog_search_get",
+      "path": "/api/v1/query/catalog/search",
+      "summary": "V1 Query Catalog Search",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_engines_api_v1_query_engines_get",
+      "path": "/api/v1/query/engines",
+      "summary": "V1 Query Engines",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_query_refs_api_v1_query_refs_get",
+      "path": "/api/v1/query/refs",
+      "summary": "V1 Query Refs",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_readiness_api_v1_readiness_get",
+      "path": "/api/v1/readiness",
+      "summary": "V1 Readiness",
+      "tags": [
+        "v1 readiness"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_runs_api_v1_runs_get",
+      "path": "/api/v1/runs",
+      "summary": "V1 Runs",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_run_api_v1_runs__run_id__get",
+      "path": "/api/v1/runs/{run_id}",
+      "summary": "V1 Run",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_run_cancel_api_v1_runs__run_id__cancel_post",
+      "path": "/api/v1/runs/{run_id}/cancel",
+      "summary": "V1 Run Cancel",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_run_logs_api_v1_runs__run_id__logs_get",
+      "path": "/api/v1/runs/{run_id}/logs",
+      "summary": "V1 Run Logs",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_run_retry_api_v1_runs__run_id__retry_post",
+      "path": "/api/v1/runs/{run_id}/retry",
+      "summary": "V1 Run Retry",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_run_timeline_api_v1_runs__run_id__timeline_get",
+      "path": "/api/v1/runs/{run_id}/timeline",
+      "summary": "V1 Run Timeline",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_schedules_api_v1_schedules_get",
+      "path": "/api/v1/schedules",
+      "summary": "V1 Schedules",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_schedule_action_api_v1_schedules__schedule_id___action__post",
+      "path": "/api/v1/schedules/{schedule_id}/{action}",
+      "summary": "V1 Schedule Action",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_search_api_v1_search_get",
+      "path": "/api/v1/search",
+      "summary": "V1 Search",
+      "tags": [
+        "v1 search"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_semantic_catalog_api_v1_semantic_get",
+      "path": "/api/v1/semantic",
+      "summary": "V1 Semantic Catalog",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_semantic_compile_api_v1_semantic_compile_post",
+      "path": "/api/v1/semantic/compile",
+      "summary": "V1 Semantic Compile",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_semantic_query_api_v1_semantic_query_post",
+      "path": "/api/v1/semantic/query",
+      "summary": "V1 Semantic Query",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_services_api_v1_service_definitions_get",
+      "path": "/api/v1/service-definitions",
+      "summary": "V1 Get Services",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_get_service_info_api_v1_service_definitions__name__get",
+      "path": "/api/v1/service-definitions/{name}",
+      "summary": "V1 Get Service Info",
+      "tags": []
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_services_api_v1_services_get",
+      "path": "/api/v1/services",
+      "summary": "V1 Services",
+      "tags": [
+        "v1"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_signatures_api_v1_signatures_get",
+      "path": "/api/v1/signatures",
+      "summary": "V1 Signatures",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_signature_create_api_v1_signatures_post",
+      "path": "/api/v1/signatures",
+      "summary": "V1 Signature Create",
+      "tags": [
+        "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_sources_api_v1_sources_get",
+      "path": "/api/v1/sources",
+      "summary": "V1 Sources",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_staging_promotions_api_v1_staging_promotions_get",
+      "path": "/api/v1/staging/promotions",
+      "summary": "V1 Staging Promotions",
+      "tags": [
+        "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_staging_promote_api_v1_staging_promotions_post",
+      "path": "/api/v1/staging/promotions",
+      "summary": "V1 Staging Promote",
+      "tags": [
+        "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_staging_candidate_api_v1_staging_promotions_candidate_get",
+      "path": "/api/v1/staging/promotions/candidate",
+      "summary": "V1 Staging Candidate",
+      "tags": [
+        "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_staging_checks_api_v1_staging_promotions_candidate_checks_post",
+      "path": "/api/v1/staging/promotions/candidate/checks",
+      "summary": "V1 Staging Checks",
+      "tags": [
+        "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_staging_resync_api_v1_staging_resync_post",
+      "path": "/api/v1/staging/resync",
+      "summary": "V1 Staging Resync",
+      "tags": [
+        "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_access_api_v1_tables__table_name__access_get",
+      "path": "/api/v1/tables/{table_name}/access",
+      "summary": "V1 Table Access",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_table_rollback_api_v1_tables__table_name__rollback_post",
+      "path": "/api/v1/tables/{table_name}/rollback",
+      "summary": "V1 Table Rollback",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_schema_history_api_v1_tables__table_name__schema_history_get",
+      "path": "/api/v1/tables/{table_name}/schema-history",
+      "summary": "V1 Table Schema History",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_snapshots_api_v1_tables__table_name__snapshots_get",
+      "path": "/api/v1/tables/{table_name}/snapshots",
+      "summary": "V1 Table Snapshots",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_api_v1_transform_get",
+      "path": "/api/v1/transform",
+      "summary": "V1 Transform",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_drafts_api_v1_transform_models__model_id__drafts_get",
+      "path": "/api/v1/transform/models/{model_id}/drafts",
+      "summary": "V1 Transform Model Drafts",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_draft_save_api_v1_transform_models__model_id__drafts_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts",
+      "summary": "V1 Transform Model Draft Save",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_draft_api_v1_transform_models__model_id__drafts__draft_id___revision__get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}",
+      "summary": "V1 Transform Model Draft",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_draft_archive_api_v1_transform_models__model_id__drafts__draft_id___revision__archive_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/archive",
+      "summary": "V1 Transform Model Draft Archive",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_draft_compare_api_v1_transform_models__model_id__drafts__draft_id___revision__compare_get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compare",
+      "summary": "V1 Transform Model Draft Compare",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_compile_api_v1_transform_models__model_id__drafts__draft_id___revision__compile_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compile",
+      "summary": "V1 Transform Model Compile",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_executions_api_v1_transform_models__model_id__drafts__draft_id___revision__executions_get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
+      "summary": "V1 Transform Model Executions",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_execute_api_v1_transform_models__model_id__drafts__draft_id___revision__executions_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
+      "summary": "V1 Transform Model Execute",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_execution_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}",
+      "summary": "V1 Transform Model Execution",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_execution_archive_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__archive_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/archive",
+      "summary": "V1 Transform Model Execution Archive",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_execution_preview_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__preview_get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/preview",
+      "summary": "V1 Transform Model Execution Preview",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_execution_reclaim_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__reclaim_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim",
+      "summary": "V1 Transform Model Execution Reclaim",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_execution_reconcile_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__reconcile_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reconcile",
+      "summary": "V1 Transform Model Execution Reconcile",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_draft_handoff_api_v1_transform_models__model_id__drafts__draft_id___revision__handoff_get",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/handoff",
+      "summary": "V1 Transform Model Draft Handoff",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_transform_model_draft_reclaim_api_v1_transform_models__model_id__drafts__draft_id___revision__reclaim_post",
+      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim",
+      "summary": "V1 Transform Model Draft Reclaim",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_transform_model_source_api_v1_transform_models__model_id__source_get",
+      "path": "/api/v1/transform/models/{model_id}/source",
+      "summary": "V1 Transform Model Source",
+      "tags": [
+        "v1 transform editor"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_trino_query_completed_api_v1_trino_query_completed_post",
+      "path": "/api/v1/trino/query-completed",
+      "summary": "V1 Trino Query Completed",
+      "tags": [
+        "v1 usage"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_upload_list_api_v1_uploads_csv_get",
+      "path": "/api/v1/uploads/csv",
+      "summary": "V1 Csv Upload List",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_upload_api_v1_uploads_csv_post",
+      "path": "/api/v1/uploads/csv",
+      "summary": "V1 Csv Upload",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_upload_detail_api_v1_uploads_csv__upload_id__get",
+      "path": "/api/v1/uploads/csv/{upload_id}",
+      "summary": "V1 Csv Upload Detail",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_upload_archive_api_v1_uploads_csv__upload_id__archive_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/archive",
+      "summary": "V1 Csv Upload Archive",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_candidate_api_v1_uploads_csv__upload_id__candidate_get",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate",
+      "summary": "V1 Csv Candidate",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_candidate_handoff_api_v1_uploads_csv__upload_id__candidate_handoff_get",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/handoff",
+      "summary": "V1 Csv Candidate Handoff",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_candidate_load_api_v1_uploads_csv__upload_id__candidate_load_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/load",
+      "summary": "V1 Csv Candidate Load",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_candidate_plan_api_v1_uploads_csv__upload_id__candidate_plan_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/plan",
+      "summary": "V1 Csv Candidate Plan",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_candidate_preview_api_v1_uploads_csv__upload_id__candidate_preview_get",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/preview",
+      "summary": "V1 Csv Candidate Preview",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_candidate_reconcile_api_v1_uploads_csv__upload_id__candidate_reconcile_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/reconcile",
+      "summary": "V1 Csv Candidate Reconcile",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_csv_candidate_review_api_v1_uploads_csv__upload_id__candidate_review_get",
+      "path": "/api/v1/uploads/csv/{upload_id}/candidate/review",
+      "summary": "V1 Csv Candidate Review",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_csv_upload_review_api_v1_uploads_csv__upload_id__columns_put",
+      "path": "/api/v1/uploads/csv/{upload_id}/columns",
+      "summary": "V1 Csv Upload Review",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_destination_api_v1_uploads_csv__upload_id__destination_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/destination",
+      "summary": "V1 Csv Destination",
+      "tags": [
+        "v1 CSV candidate ingestion"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_csv_upload_reclaim_api_v1_uploads_csv__upload_id__reclaim_post",
+      "path": "/api/v1/uploads/csv/{upload_id}/reclaim",
+      "summary": "V1 Csv Upload Reclaim",
+      "tags": [
+        "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_wap_runs_api_v1_wap_runs_get",
+      "path": "/api/v1/wap/runs",
+      "summary": "V1 Wap Runs",
+      "tags": [
+        "v1 WAP"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_wap_approval_api_v1_wap_runs__logical_run_id__approval_post",
+      "path": "/api/v1/wap/runs/{logical_run_id}/approval",
+      "summary": "V1 Wap Approval",
+      "tags": [
+        "v1 WAP"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "health_health_get",
+      "path": "/health",
+      "summary": "Health",
+      "tags": []
+    }
+  ],
+  "legacy_replacements": [
+    {
+      "note": "",
+      "replacements": [],
+      "route": "POST /api/observatory/actions"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/apis"
+    },
+    {
+      "note": "`GET /api/v1/assets` returns each asset's dependencies.",
+      "replacements": [],
+      "route": "GET /api/observatory/asset-graph"
+    },
+    {
+      "note": "Use `direction=downstream`; `depth` is limited to 10. Requires `env`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/neighbors"
+      ],
+      "route": "GET /api/observatory/asset-graph/impact"
+    },
+    {
+      "note": "The `asset_key` query parameter becomes the path. Requires `env`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/neighbors"
+      ],
+      "route": "GET /api/observatory/asset-graph/neighbors"
+    },
+    {
+      "note": "Requires `env`.",
+      "replacements": [
+        "GET /api/v1/assets"
+      ],
+      "route": "GET /api/observatory/assets"
+    },
+    {
+      "note": "Requires `env`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}"
+      ],
+      "route": "GET /api/observatory/assets/{asset_id}"
+    },
+    {
+      "note": "Requires `env`, `job_name`, `partition_set_name` and an idempotency key. A live backfill requires `confirmed: true`.",
+      "replacements": [
+        "POST /api/v1/assets/{asset_id}/backfill"
+      ],
+      "route": "POST /api/observatory/assets/{asset_id}/backfill"
+    },
+    {
+      "note": "Requires `env`. Returns a page with `items` and `next_cursor`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/materializations"
+      ],
+      "route": "GET /api/observatory/assets/{asset_id}/materializations"
+    },
+    {
+      "note": "Requires `env`, one of the asset's `job_name`s and an idempotency key.",
+      "replacements": [
+        "POST /api/v1/assets/{asset_id}/materialize"
+      ],
+      "route": "POST /api/observatory/assets/{asset_id}/materialize"
+    },
+    {
+      "note": "Requires `env`. Returns a page with `items` and `next_cursor`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/partitions"
+      ],
+      "route": "GET /api/observatory/assets/{asset_id}/partitions"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/bi"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/branches"
+      ],
+      "route": "GET /api/observatory/branches"
+    },
+    {
+      "note": "Each branch action has its own route under `/api/v1/branches`.",
+      "replacements": [
+        "POST /api/v1/branches",
+        "POST /api/v1/branches/{branch_name}/merge"
+      ],
+      "route": "POST /api/observatory/branches/actions"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/branches/{branch_name}"
+      ],
+      "route": "GET /api/observatory/branches/{branch_name}"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/capabilities"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/capability-inventory"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "POST /api/observatory/contributing-rows/page"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "POST /api/observatory/contributing-rows/query"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/dataset-production"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/dataset-workflow/config"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "PUT /api/observatory/dataset-workflow/config"
+    },
+    {
+      "note": "Lists project Dataset declarations.",
+      "replacements": [
+        "GET /api/v1/datasets"
+      ],
+      "route": "GET /api/observatory/datasets"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/datasets/facets"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/datasets/publishing-readiness"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/datasets/{dataset_id}"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/extensions"
+      ],
+      "route": "GET /api/observatory/extension-manifests"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/extensions"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/extensions/{extension_id}"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/extensions/{name}/assets/{asset_path}"
+      ],
+      "route": "GET /api/observatory/extensions/{name}/assets/{asset_path}"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/extensions/{name}/settings"
+      ],
+      "route": "GET /api/observatory/extensions/{name}/settings"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "PUT /api/observatory/extensions/{name}/settings"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/governance"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/logs"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/logs/facets"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/observability"
+    },
+    {
+      "note": "Project-scoped; returns `next_cursor`.",
+      "replacements": [
+        "GET /api/v1/operations"
+      ],
+      "route": "GET /api/observatory/operations"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/operations/{operation_id}"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/operations/{operation_id}/agent-context"
+      ],
+      "route": "GET /api/observatory/operations/{operation_id}/agent-context"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/overview"
+      ],
+      "route": "GET /api/observatory/overview"
+    },
+    {
+      "note": "Plan first, then apply the returned `plan` with its `plan_token` as `confirmation_token` and an `idempotency_key`.",
+      "replacements": [
+        "POST /api/v1/admin/packages/{package_name}/install-plan",
+        "POST /api/v1/admin/packages/{package_name}/install"
+      ],
+      "route": "POST /api/observatory/packages/install"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/preferences"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "PUT /api/observatory/preferences"
+    },
+    {
+      "note": "Same handler and response.",
+      "replacements": [
+        "GET /api/v1/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report"
+      ],
+      "route": "GET /api/observatory/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report"
+    },
+    {
+      "note": "Requires `env`. Returns pages with `items` and `next_cursor`.",
+      "replacements": [
+        "GET /api/v1/quality-checks"
+      ],
+      "route": "GET /api/observatory/quality"
+    },
+    {
+      "note": "Checks are read per asset. Requires `env`.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/checks"
+      ],
+      "route": "GET /api/observatory/quality/{check_id}"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "POST /api/v1/queries"
+      ],
+      "route": "POST /api/observatory/query"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/row-journey/{table_id}/{row_id}"
+    },
+    {
+      "note": "Requires `env`. For the `q` filter, use `/api/v1/search` with `kind=run`.",
+      "replacements": [
+        "GET /api/v1/runs",
+        "GET /api/v1/search"
+      ],
+      "route": "GET /api/observatory/runs"
+    },
+    {
+      "note": "Requires `env`, `expected_status` and an idempotency key. A live cancel requires `dry_run: false` and `confirmed: true`.",
+      "replacements": [
+        "POST /api/v1/runs/{run_id}/cancel"
+      ],
+      "route": "POST /api/observatory/runs/{run_id}/cancel"
+    },
+    {
+      "note": "Requires `env`, `expected_status` and an idempotency key. A live retry requires `confirmed: true`; only `FROM_FAILURE` is supported.",
+      "replacements": [
+        "POST /api/v1/runs/{run_id}/retry"
+      ],
+      "route": "POST /api/observatory/runs/{run_id}/retry"
+    },
+    {
+      "note": "Requires `env`. The run detail includes its status.",
+      "replacements": [
+        "GET /api/v1/runs/{run_id}"
+      ],
+      "route": "GET /api/observatory/runs/{run_id}/status"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/queries/saved"
+      ],
+      "route": "GET /api/observatory/saved-queries"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "POST /api/v1/queries/saved"
+      ],
+      "route": "POST /api/observatory/saved-queries"
+    },
+    {
+      "note": "Requires `env` and `from_run`; `to_run` is optional.",
+      "replacements": [
+        "GET /api/v1/assets/{asset_id}/schema-diff"
+      ],
+      "route": "POST /api/observatory/schemas/diff"
+    },
+    {
+      "note": "Requires `env`. `kind` is a subset of `asset,run`.",
+      "replacements": [
+        "GET /api/v1/search"
+      ],
+      "route": "GET /api/observatory/search"
+    },
+    {
+      "note": "",
+      "replacements": [
+        "GET /api/v1/services"
+      ],
+      "route": "GET /api/observatory/services"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/services/{service_id}"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/settings"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/stage-diff"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/storage"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/surface-capabilities"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/table-preview/{table_id}"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/tables"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "GET /api/observatory/workflow-wizard"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "POST /api/observatory/workflow-wizard/actions"
+    },
+    {
+      "note": "",
+      "replacements": [],
+      "route": "POST /api/observatory/workflow-wizard/proposals"
+    }
+  ],
+  "schema_version": 1,
+  "unversioned_replacements": [
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/authoring/doctor",
+      "route": "GET /api/authoring/doctor"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/project/lint",
+      "route": "POST /api/authoring/project/lint"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/schemas/validate",
+      "route": "POST /api/authoring/schemas/validate"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/authoring/templates",
+      "route": "GET /api/authoring/templates"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/authoring/workflows",
+      "route": "GET /api/authoring/workflows"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/workflows",
+      "route": "POST /api/authoring/workflows"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/workflows/validate",
+      "route": "POST /api/authoring/workflows/validate"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/backends",
+      "route": "GET /api/backends"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/backends/{name}",
+      "route": "GET /api/backends/{name}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/config",
+      "route": "GET /api/config"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/continuity/apply",
+      "route": "POST /api/continuity/apply"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/continuity/operations",
+      "route": "GET /api/continuity/operations"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/continuity/plan",
+      "route": "POST /api/continuity/plan"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/continuity/verifications/{operation_id}",
+      "route": "GET /api/continuity/verifications/{operation_id}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/contracts",
+      "route": "GET /api/contracts"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/contracts/{table_name}",
+      "route": "GET /api/contracts/{table_name}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/assets/{asset_key}",
+      "route": "GET /api/loki/assets/{asset_key}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/connection",
+      "route": "GET /api/loki/connection"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/labels",
+      "route": "GET /api/loki/labels"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/query",
+      "route": "GET /api/loki/query"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/runs/{run_id}",
+      "route": "GET /api/loki/runs/{run_id}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/logs/runs/{run_id}/stream",
+      "route": "GET /api/loki/runs/{run_id}/stream"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/maintenance/metrics",
+      "route": "GET /api/maintenance/metrics"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/maintenance/status",
+      "route": "GET /api/maintenance/status"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/alerts",
+      "route": "GET /api/observability/alerts"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/dashboards",
+      "route": "GET /api/observability/dashboards"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/health",
+      "route": "GET /api/observability/health"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/links/logs",
+      "route": "GET /api/observability/links/logs"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/links/metrics",
+      "route": "GET /api/observability/links/metrics"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/metrics",
+      "route": "GET /api/observability/metrics"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/services",
+      "route": "GET /api/observability/services"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/traces",
+      "route": "GET /api/observability/traces"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/observability/traces/runs/{run_id}",
+      "route": "GET /api/observability/traces/runs/{run_id}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/plugins",
+      "route": "GET /api/plugins"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/plugins/{plugin_type}",
+      "route": "GET /api/plugins/{plugin_type}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/plugins/{plugin_type}/{name}",
+      "route": "GET /api/plugins/{plugin_type}/{name}"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/plugin-registry",
+      "route": "GET /api/registry"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/service-definitions",
+      "route": "GET /api/services"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/service-definitions/{name}",
+      "route": "GET /api/services/{name}"
+    }
+  ]
+}

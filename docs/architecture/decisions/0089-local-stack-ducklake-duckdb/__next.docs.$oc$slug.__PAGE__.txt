@@ -1,0 +1,46 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+22:"ViewportBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"MetadataBoundary"
+25:I[97367,["$4","$5"],"$24"]
+26:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0089-a-local-stack-on-ducklake-and-duckdb","title":"ADR 0089: A local stack on DuckLake and DuckDB"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0089-a-local-stack-on-ducklake-and-duckdb","children":"ADR 0089: A local stack on DuckLake and DuckDB"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-07)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0082 (declared capabilities, not engine names) and ADR 0088 (read-only query per engine)."}],"\n",["$","li",null,{"children":"Issue: phlohouse/phlo#1404."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"The default stack (Iceberg on MinIO, Nessie, Trino) needs half a dozen services before a project can ingest a row. For one person on one machine, or a small team trying Phlo, that is more than the data needs. DuckLake keeps tables as Parquet with snapshots and time travel and its catalogue in a database file, and DuckDB queries it in-process, so a project can run with no services beyond Dagster and its PostgreSQL."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Two provider packages."}]," ",["$","code",null,{"children":"phlo-ducklake"}]," provides ",["$","code",null,{"children":"table_store"}],", ",["$","code",null,{"children":"catalog"}]," and ",["$","code",null,{"children":"catalog_scanner"}],"; ",["$","code",null,{"children":"phlo-duckdb"}]," provides ",["$","code",null,{"children":"query_engine"}]," and ",["$","code",null,{"children":"read_only_query"}],". A project selects them with ",["$","code",null,{"children":"capabilities.defaults: {table_store: ducklake, catalog: ducklake, query_engine: duckdb}"}],", or ",["$","code",null,{"children":"phlo init --stack ducklake"}]," writes that and depends on ",["$","code",null,{"children":"phlo[ducklake]"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The catalogue is SQLite by default."}]," A DuckDB-file catalogue admits one writing process at a time, which blocks Dagster's run workers, the API and the CLI from sharing the lake. SQLite allows several. PostgreSQL and MySQL catalogues are a setting (",["$","code",null,{"children":"DUCKLAKE_CATALOG"}],") for a shared lake."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Engines attach stores through a contract."}]," ",["$","code",null,{"children":"EngineAttachableTableStore.engine_attachment(engine, read_only=...)"}]," returns how an engine attaches the store (path, alias, options, extensions). DuckDB asks the selected table store and refuses one that cannot be attached; it never names DuckLake. An attachment can also carry session secrets, a default schema and the remote locations a locked-down read must reach; Iceberg uses them to offer DuckDB a read-only attachment of its REST catalog. dbt gets its whole output from the engine (",["$","code",null,{"children":"dbt_profile_output"}],"), so a dbt project runs unchanged on either engine."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Optional service roles."}]," Service manifests may declare ",["$","code",null,{"children":"uses:"}]," (optional) next to ",["$","code",null,{"children":"requires:"}],". Dagster now ","$L14",": with no object store selected, the settings that read ","$L15"," are dropped instead of failing, so the local stack renders without MinIO. ","$L16"," start lists only services the project rendered."]}],"\n","$L17","\n","$L18","\n","$L19","\n"]}],"\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d"]}]}],["$L1e","$L1f"],"$L20"]}],"p":"$@21","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0089-local-stack-ducklake-duckdb","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L23",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L25",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$26",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@27","v":null,"s":"$a"}},"u":"$@28","b":"mCq1G4fdFpF8nA1FYJy6J"}
+29:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"uses: [object_store]"}]
+15:["$","code",null,{"children":"{{object_store.*}}"}]
+16:["$","code",null,{"children":"phlo services"}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"No branches, so no WAP."}]," DuckLake has snapshots but no refs: it advertises neither refs nor promotion, writes go to ",["$","code",null,{"children":"main"}],", and Write-Audit-Publish stays off. A ref other than ",["$","code",null,{"children":"main"}]," is refused."]}]
+18:["$","li",null,{"children":[["$","strong",null,{"children":"Observatory reads through existing contracts."}]," DuckLake implements ",["$","code",null,{"children":"TableRevisionStore"}]," with tables in the snapshot-table shape (row counts counted per snapshot, schemas per snapshot), so asset stats, history, schema history and rollback work. Asset previews use the selected engine's read-only path when it is not the Trino preview coordinator."]}]
+19:["$","li",null,{"children":[["$","strong",null,{"children":"Moving to the lakehouse stack."}]," Ingestion assets write through the table store, so they move by changing capability defaults and re-materialising. SQL is the risk: ",["$","code",null,{"children":"phlo duckdb portability"}]," reports DuckDB-only syntax in dbt models (",["$","code",null,{"children":"::"}]," casts, ",["$","code",null,{"children":"SELECT * EXCLUDE"}],", ",["$","code",null,{"children":"GROUP BY ALL"}],", functions Trino lacks)."]}]
+1a:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","code",null,{"children":"phlo init"}]," keeps the lakehouse stack by default; nothing changes for existing projects."]}],"\n",["$","li",null,{"children":"Discovery registers resource providers before asset providers, because dbt reads the selected engine while it builds specs. A profile phlo wrote carries a marker and follows the engine; a user's own profile for another engine is kept."}],"\n",["$","li",null,{"children":"The Query page and catalog browser remained Trino-only until ADR 0091."}],"\n",["$","li",null,{"children":"Support tier: preview, outside the v1 contract."}],"\n"]}]
+1c:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1d:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"DuckDB file as the catalogue."}]," Rejected: single-writer lock (decision 2)."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Skip dbt and use DuckDB views."}]," Rejected: one transform path for both stacks is what makes the migration path real."]}],"\n"]}]
+1e:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1f:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+20:["$","$L29",null,{"children":["$","$26",null,{"name":"Next.MetadataOutlet","children":"$@2a"}]}]
+28:true
+a:300
+2a:null
+a:C
+8:"$undefined"
+27:"$undefined"
+21:"$undefined"

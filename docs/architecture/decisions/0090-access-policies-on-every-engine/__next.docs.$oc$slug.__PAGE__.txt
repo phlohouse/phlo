@@ -1,0 +1,39 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0090-access-policies-on-every-engine-that-can-enforce-them","title":"ADR 0090: Access policies on every engine that can enforce them"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0090-access-policies-on-every-engine-that-can-enforce-them","children":"ADR 0090: Access policies on every engine that can enforce them"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-08)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0084 (engine-agnostic column masks and row filters), ADR 0088 (read-only query per engine) and ADR 0089 (DuckLake and DuckDB local stack)."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["ADR 0084 added ",["$","code",null,{"children":"access_policies"}]," with one enforcer, Trino. The DuckLake stack queries with DuckDB, which declared nothing, so a project on that stack could not mask a column at all. The shared check also accepted any installed enforcer: with Trino installed next to a selected DuckDB, ",["$","code",null,{"children":"phlo services init"}]," passed while notebooks read the tables raw. DuckDB runs in-process and has no users, so Trino's per-user model does not carry over. Separately, DuckDB's read-only path let a two-part name reach other attached databases, including the DuckLake catalogue, which holds inlined rows and column bounds."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The selected engine must enforce."}]," ",["$","code",null,{"children":"check_access_policies"}]," resolves the selected ",["$","code",null,{"children":"query_engine"}]," the way capability resolution does (environment override, ",["$","code",null,{"children":"capabilities.defaults"}],", the only installed engine, the family default) and requires an ",["$","code",null,{"children":"access_policy_enforcer"}]," of the same name. Only that enforcer validates the masks, since they are written in its dialect."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"DuckDB enforces on its shared read paths, for everyone."}]," ",["$","code",null,{"children":"phlo-duckdb"}]," declares the capability. Notebook SQL cells, asset previews and the engine's ",["$","code",null,{"children":"preview"}]," rewrite each query: every reference to a protected table, by any spelling or through a lake view that reads it, becomes a subquery that filters the raw rows and shows each mask instead of its column. As on Trino's preview server, every entry applies to everyone there. Pipelines, quality checks and ",["$","code",null,{"children":"phlo duckdb query"}]," read raw tables, as Trino's pipeline identities do."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Fail closed on names."}]," Name resolution follows DuckDB (a view binds in its own schema, then ",["$","code",null,{"children":"main"}],"; a two-part name may be catalog.table). A two-part name whose first part is not a lake schema (or ",["$","code",null,{"children":"information_schema"}],", ",["$","code",null,{"children":"pg_catalog"}],") is refused, policies or not: ",["$","code",null,{"children":"duckdb_databases()"}]," hides the DuckLake catalogue, so a deny list would miss it. With policies, table functions and a CTE named like a protected table are refused, and a view that renames its columns cannot be read."]}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0090-access-policies-on-every-engine","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"mCq1G4fdFpF8nA1FYJy6J"}
+22:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":"Previews that run as the API declare themselves."}]," Observatory's table-preview endpoint reads as the API's own identity. An engine whose ",["$","code",null,{"children":"preview"}]," applies the policies sets ",["$","code",null,{"children":"previews_apply_access_policies"}],"; for any other engine the endpoint refuses a protected table and points to the asset page or a notebook."]}]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"An engine with users (Trino) keeps per-user rules; an engine without them (DuckDB) protects what Phlo serves to people. The reference says which applies."}],"\n",["$","li",null,{"children":"DuckDB has no server boundary: whoever can open the lake's files reads raw data, as with object storage on the default stack."}],"\n",["$","li",null,{"children":["DuckDB reads ",["$","code",null,{"children":"phlo.yaml"}]," in-process, so a changed policy applies once the API restarts."]}],"\n",["$","li",null,{"children":["ClickHouse holds published copies under its own names, not lake tables, so it declares nothing; selecting it as the query engine with ",["$","code",null,{"children":"access_policies"}]," set fails the shared check."]}],"\n"]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+19:["$","$L22",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@23"}]}]
+21:true
+a:300
+23:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

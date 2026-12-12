@@ -1,0 +1,36 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+18:"ViewportBoundary"
+19:I[97367,["$4","$5"],"$18"]
+1a:"MetadataBoundary"
+1b:I[97367,["$4","$5"],"$1a"]
+1c:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0095-notebook-sql-cells-pick-their-query-engine","title":"ADR 0095: Notebook SQL cells pick their query engine"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0095-notebook-sql-cells-pick-their-query-engine","children":"ADR 0095: Notebook SQL cells pick their query engine"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-08)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0088 (read-only query per engine)."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A stack can have more than one query engine installed, for example Trino over the lakehouse and ClickHouse serving published marts. Notebook SQL cells always ran on ",["$","code",null,{"children":"capabilities.defaults.query_engine"}],", so a notebook could not read both. ClickHouse's read-only path was also unusable from a fresh stack: nothing handed the API container ClickHouse's credentials."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A cell names its engine."}]," A lakehouse SQL cell may store ",["$","code",null,{"children":"query_engine"}]," in its ",["$","code",null,{"children":"metadata.phlo"}],". It runs through ",["$","code",null,{"children":"resolve_read_only_query(name)"}],"; an engine that is not installed fails with the resolver's message and never falls back to another. A cell without one follows the selected engine, so older notebooks run unchanged. The Observatory lists every installed ",["$","code",null,{"children":"read_only_query"}]," engine for the cell to pick."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Schedules cover the choice."}]," A schedule's signature covers each cell's engine. The field is added to the signed digest only when set, so existing signatures stay valid."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Promotion stays on the dbt engine."}]," dbt runs on the selected engine, so only cells on that engine can be promoted to a model."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Services hand clients their settings."}]," A service manifest may declare ",["$","code",null,{"children":"client_settings.<kind>"}]," (environment and ",["$","code",null,{"children":"secret_env"}]," variables) and another may declare ",["$","code",null,{"children":"client_of: [<kind>]"}],". Every enabled provider's settings are merged into each client, without a ",["$","code",null,{"children":"depends_on"}],". Unlike a role, many services can serve one kind. phlo-api is a ",["$","code",null,{"children":"query_engine"}]," client; phlo-clickhouse hands it ",["$","code",null,{"children":"CLICKHOUSE_PASSWORD"}],", user and database. The API never names an engine."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["Adding ClickHouse to a stack (",["$","code",null,{"children":"phlo services add clickhouse"}],") is enough for notebook cells to read it; the phlo-api image gets the engine's extra from the installed engines (PR #1414)."]}],"\n",["$","li",null,{"children":["Another engine that needs credentials in the API declares its own ",["$","code",null,{"children":"client_settings.query_engine"}],"."]}],"\n",["$","li",null,{"children":"The catalog browser in notebooks still reads the selected engine."}],"\n"]}]]}]}],["$L14","$L15"],"$L16"]}],"p":"$@17","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0095-notebook-cells-pick-query-engine","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L19",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1c",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"mCq1G4fdFpF8nA1FYJy6J"}
+1f:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+15:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+16:["$","$L1f",null,{"children":["$","$1c",null,{"name":"Next.MetadataOutlet","children":"$@20"}]}]
+1e:true
+a:300
+20:null
+a:C
+8:"$undefined"
+1d:"$undefined"
+17:"$undefined"

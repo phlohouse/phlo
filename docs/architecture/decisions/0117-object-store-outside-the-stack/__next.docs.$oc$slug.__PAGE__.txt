@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+20:"ViewportBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"MetadataBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0117-object-store-outside-the-stack","title":"ADR 0117: Object store outside the stack"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0117-object-store-outside-the-stack","children":"ADR 0117: Object store outside the stack"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-12)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Builds on the service roles of ",["$","$L14",null,{"href":"0089-local-stack-ducklake-duckdb.md","children":"ADR 0089"}]," (",["$","code",null,{"children":"uses:"}],") and the capability defaults in ",["$","code",null,{"children":"phlo.yaml"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Every lakehouse project kept its tables in the bundled MinIO container. Companies that adopt phlo already run a bucket (S3 above all) and want their tables there, with the stack beside it. MinIO's ",["$","code",null,{"children":"s3://lake"}]," bucket, its endpoint, ",["$","code",null,{"children":"us-east-1"}]," and path-style requests were written into service manifests, Trino catalog files, Polaris bootstrap and package settings, so swapping the store meant editing all of them."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["One ",["$","code",null,{"children":"phlo.yaml"}]," block chooses the store."]}]," ",["$","code",null,{"children":"object_store: {provider, location, ...}"}]," names the provider and where data lives (",["$","code",null,{"children":"s3://bucket/prefix"}],"). The provider's own keys (region, endpoint, addressing) sit in the same block and are validated by the provider package. Credentials are project secrets, never block settings."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The block replaces every other object store provider."}]," Service selection drops the other providers of the ",["$","code",null,{"children":"object_store"}]," role and anything that depends on or is a companion of them (MinIO and its setup), and selects the provider as the ",["$","code",null,{"children":"object_store"}]," capability default. Setting both the block and ",["$","code",null,{"children":"capabilities.defaults.object_store"}]," is refused."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"External services."}]," A service manifest may declare ",["$","code",null,{"children":"external: true"}],": it provides roles but renders no container and is never a ",["$","code",null,{"children":"depends_on"}]," target. ",["$","code",null,{"children":"provides_generator"}]," lets the plugin compute role values from ",["$","code",null,{"children":"phlo.yaml"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Neutral addressing."}]," The ",["$","code",null,{"children":"object_store"}]," role carries ",["$","code",null,{"children":"protocol"}],", ",["$","code",null,{"children":"root"}],", ",["$","code",null,{"children":"region"}],", ",["$","code",null,{"children":"path_style"}],", ",["$","code",null,{"children":"endpoint"}],", ",["$","code",null,{"children":"tls_endpoint"}]," and credentials. Nessie, Trino, Dagster, Polaris and Airbyte read them from the role; phlo code reads ",["$","code",null,{"children":"phlo.config.object_store.object_store_addressing()"}],", which takes the container environment first, then the selected capability's ",["$","code",null,{"children":"addressing()"}],", then the bundled MinIO layout. A provider selected in ","$L15"," but not installed fails closed instead of falling back to MinIO."]}],"\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b"]}]}],["$L1c","$L1d"],"$L1e"]}],"p":"$@1f","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0117-object-store-outside-the-stack","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L21",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L23",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$24",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@25","v":null,"s":"$a"}},"u":"$@26","b":"mCq1G4fdFpF8nA1FYJy6J"}
+27:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"phlo.yaml"}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Phlo never creates or deletes an outside bucket."}]," An optional ",["$","code",null,{"children":"check_access()"}]," on the provider lets ",["$","code",null,{"children":"phlo doctor"}]," report a missing bucket, refused credentials or an unreachable endpoint. Backups record that table files live outside the stack and say so."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"One package per protocol."}]," ",["$","code",null,{"children":"phlo-s3"}]," covers Amazon S3 and S3-compatible services (",["$","code",null,{"children":"endpoint"}],", ",["$","code",null,{"children":"path_style"}],"); ",["$","code",null,{"children":"phlo init --object-store URL --region R"}]," adds its extra and writes the block."]}]
+18:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Verified against an S3 emulator (LocalStack) in a fresh project: ingestion, Trino and DuckDB reads, Delta writes, and no MinIO rendered. It has not run against an AWS account."}],"\n",["$","li",null,{"children":["The catalogue records full file paths, so changing ",["$","code",null,{"children":"location"}]," later does not move existing tables."]}],"\n",["$","li",null,{"children":"Stores with another protocol (GCS, Azure) need per-protocol settings in Nessie and Trino; they follow as their own packages on the same block."}],"\n"]}]
+1a:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Point MinIO's settings at the outside bucket."}]," Rejected: it keeps a MinIO-named surface, still renders its setup container, and cannot express region or virtual-hosted addressing."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Environment variables per service."}]," Rejected: plug and play needs one choice, not a pile of variables that must agree."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Create the bucket on start."}]," Rejected: an outside bucket's lifecycle, policy and cost belong to its owner."]}],"\n"]}]
+1c:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1d:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1e:["$","$L27",null,{"children":["$","$24",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+26:true
+a:300
+28:null
+a:C
+8:"$undefined"
+25:"$undefined"
+1f:"$undefined"

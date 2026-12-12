@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0107-reclaim-storage-on-catalogs-that-keep-references","title":"ADR 0107: Reclaim storage on catalogs that keep references"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0107-reclaim-storage-on-catalogs-that-keep-references","children":"ADR 0107: Reclaim storage on catalogs that keep references"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-08)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0049 (plan-first maintenance), ADR 0082 (declared capabilities, not engine names) and ADR 0083 (opt-in data retention)."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"On the default catalog, Nessie, snapshot expiry never freed any storage:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Nessie keeps one snapshot in each table metadata file. A table's history is the chain of Nessie commits, each pointing at an older metadata file, so the snapshot-expiry plan never had a candidate."}],"\n",["$","li",null,{"children":["Nessie marks its tables ",["$","code",null,{"children":"gc.enabled=false"}],", so Trino's ",["$","code",null,{"children":"expire_snapshots"}]," refuses anyway (\"Cannot expire snapshots: GC is disabled\"). Branches, tags and commit history share files under the same table location, so deleting what one metadata file no longer reaches could break another branch."]}],"\n",["$","li",null,{"children":"Orphan cleanup only compared files with the current metadata of one reference, which is unsafe with branches, so it was planning-only."}],"\n"]}],"\n",["$","p",null,{"children":["The result: retention's ",["$","code",null,{"children":"snapshots"}]," window deleted rows from the current table, but the files holding them stayed in object storage, and every write grew storage for good."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The catalog says what is still live."}]," A catalog capability that keeps references declares ",["$","code",null,{"children":"supports_refs"}]," and answers ",["$","code",null,{"children":"CatalogLiveMetadata.live_metadata_locations(table_location, since)"}],": every metadata file under the table that a branch or tag head, a commit inside the window, or the state in force at the start of the window points at. Nessie implements it from its v2 API (references, commit log, entries) and raises on any incomplete listing."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The table store decides garbage from that evidence."}]," Iceberg orphan cleanup unions the files every live metadata file reaches (metadata log, statistics, manifest lists, manifests, data and delete files), lists the whole table location, and plans the files older than the window that nothing live reaches. No catalog or engine is named in that code."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Fail closed."}]," If a registered catalog declares ",["$","code",null,{"children":"supports_refs"}]," but cannot answer, or the table says ",["$","code",null,{"children":"gc.enabled=false"}]," and no catalog can list its live states, or the answer fails, the plan records ","$L14"," and apply is refused."]}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0107-reclaim-storage-on-versioned-catalogs","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"mCq1G4fdFpF8nA1FYJy6J"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"catalog_ref_evidence: unavailable"}]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Exact deletion set."}]," Orphan cleanup now executes: the confirmation token binds the candidate list and the inventory digest, the store re-plans and checks the token, then deletes exactly those files, each checked to sit under the table location. Deleting unreferenced files is idempotent, so a partial failure is retry-safe. Orphan cleanup needs no engine executor."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Retention uses both steps."}]," ",["$","code",null,{"children":"expire_history"}]," expires snapshots older than the window (through the maintenance executor, as before), then removes unreferenced files older than the window with its own confirmed plan, and reports ",["$","code",null,{"children":"files_removed"}],". Scheduled maintenance and ",["$","code",null,{"children":"phlo operations maintenance"}]," (",["$","code",null,{"children":"orphan_cleanup"}],") use the same plan and apply."]}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"On Nessie, history older than the window stops being readable through old commits once its files are removed; branch and tag heads and states inside the window are kept."}],"\n",["$","li",null,{"children":"A long-lived stale branch keeps its files. Deleting the branch frees them on a later run."}],"\n",["$","li",null,{"children":"Catalogs without references (one metadata chain per table) need no catalog evidence: the table's own metadata decides."}],"\n",["$","li",null,{"children":["A third-party catalog that keeps references must implement ",["$","code",null,{"children":"CatalogLiveMetadata"}]," before storage cleanup will run against its tables."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Run Nessie GC (the Java mark-and-sweep tool)."}]," Rejected for now: it is a separate JVM service, sweeps the whole repository on its own cutoff rather than one table's confirmed plan, and does not report through phlo's plan, token and journal."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Set ",["$","code",null,{"children":"gc.enabled=true"}]," and let Trino expire."]}]," Rejected: Trino's expiry only sees one reference, so it would delete files other branches still read."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

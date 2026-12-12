@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+20:"ViewportBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"MetadataBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0113-phlo-transform-as-a-supported-transform-engine","title":"ADR 0113: phlo-transform as a supported transform engine"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0113-phlo-transform-as-a-supported-transform-engine","children":"ADR 0113: phlo-transform as a supported transform engine"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-10)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Builds on the capability model of ",["$","$L14",null,{"href":"0033-hook-based-capability-plugins.md","children":"ADR 0033"}]," and the engine attachment contract used by the DuckLake stack (",["$","$L14",null,{"href":"0089-local-stack-ducklake-duckdb.md","children":"ADR 0089"}],")."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["The phlo-transform adapter (",["$","code",null,{"children":"packages/phlo-transform"}],") drove the Rust phlo-transform engine, but it was marked development only. The engine was not in any image: ",["$","code",null,{"children":"phlo transform install"}]," downloaded a binary for the host operating system into ",["$","code",null,{"children":".phlo/bin"}],", so a macOS binary ended up mounted into Linux containers. The adapter picked its engine adapter by name (",["$","code",null,{"children":"\"trino\""}]," or ",["$","code",null,{"children":"\"duckdb\""}],"), passed the Trino password on the command line, and on the DuckLake stack wrote to a local DuckDB file instead of the lake. No CI job ran the real binary. ",["$","code",null,{"children":"phlo init"}]," had no way to choose it."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Engines describe a session; the adapter does not name engines."}]," A new core capability, ",["$","code",null,{"children":"SessionQueryEngine"}],", returns an ",["$","code",null,{"children":"EngineSession"}]," (dialect, endpoint, user, password, catalog, schema, CA file, setup SQL). phlo-trino and phlo-duckdb implement it; phlo-duckdb's setup SQL installs extensions, creates secrets and attaches the engine's table store (DuckLake) through the existing ",["$","code",null,{"children":"engine_attachment"}]," contract. The adapter maps the session dialect to an engine adapter it ships with. An engine without a session, or with a dialect the engine has no adapter for, is refused with a setup error rather than guessed."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Secrets stay off argv."}]," The Trino password goes in ",["$","code",null,{"children":"PHLO_TRINO_PASSWORD"}]," and DuckDB setup SQL in ",["$","code",null,{"children":"PHLO_TRANSFORM_DUCKDB_SETUP"}],", both in the child process environment."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The engine is compiled into the images from a pinned commit."}]," The adapter pins ",["$","code",null,{"children":"ENGINE_REVISION"}],", a phlo-transform commit. Transformation providers can return image build arguments (",["$","code",null,{"children":"get_image_build_args"}],"); phlo-transform returns ",["$","code",null,{"children":"PHLO_TRANSFORM_REF"}]," only for projects that use it. The Dagster and API Dockerfiles build the engine in a separate stage when the argument is set, and the service manifests mark it as a ","$L15"," build argument so those services build locally instead of pulling the published image. Projects on dbt get the same images as before. No engine release is needed to ship an engine fix: moving the pin is enough."]}],"\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b"]}]}],["$L1c","$L1d"],"$L1e"]}],"p":"$@1f","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0113-phlo-transform-as-a-supported-transform-engine","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L21",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L23",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$24",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@25","v":null,"s":"$a"}},"u":"$@26","b":"mCq1G4fdFpF8nA1FYJy6J"}
+27:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"local_args"}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Opt-in at init."}]," ",["$","code",null,{"children":"phlo init --transform phlo-transform"}]," adds the ",["$","code",null,{"children":"transform"}]," extra, sets the transformation provider in ",["$","code",null,{"children":"phlo.yaml"}]," and creates a workspace. dbt stays the default."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"Tested live."}]," A ",["$","code",null,{"children":"transform-stack"}]," workflow (pull requests touching the adapter, Dockerfiles or lane, and nightly) runs the golden path with ",["$","code",null,{"children":"--transform phlo-transform"}]," on the DuckLake stack and on the Trino, Iceberg and Nessie stack: ingest, build a model through Dagster, run workspace tests as checks, query the result through the API, and re-run unchanged."]}]
+18:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":"phlo-transform moves to supported_optional in the v1 support manifest, at alpha maturity."}],"\n",["$","li",null,{"children":["The first ",["$","code",null,{"children":"phlo services start"}]," of a phlo-transform project compiles the engine (about 15 to 20 minutes); BuildKit shares one compile across the services that need it."]}],"\n",["$","li",null,{"children":"The engine's DuckDB must use the same DuckLake catalogue format as phlo's Python DuckDB, so the two are upgraded together."}],"\n",["$","li",null,{"children":"Partitioned models and native full refresh are still unsupported; ClickHouse and Postgres targets need engine adapters first."}],"\n"]}]
+1a:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Download a released binary per platform."}]," Rejected: engine fixes would wait for an engine release, and the host-OS binary problem stays for mixed host and container use."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Publish engine-specific images."}]," Rejected for now: a second set of images to sign and publish for an optional engine."]}],"\n"]}]
+1c:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1d:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1e:["$","$L27",null,{"children":["$","$24",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+26:true
+a:300
+28:null
+a:C
+8:"$undefined"
+25:"$undefined"
+1f:"$undefined"

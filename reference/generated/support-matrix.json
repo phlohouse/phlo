@@ -1,0 +1,1314 @@
+{
+  "component_count": 120,
+  "components": [
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:dbt_transformations",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:dlt_ingestion",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:golden_path_ci",
+      "current_maturity": "planned",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "maintenance",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:iceberg_tables",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "maintenance",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:maintenance_operations",
+      "current_maturity": "planned",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:mandatory_authorization",
+      "current_maturity": "blocked",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "maintenance",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:nessie_branch_write_audit_publish",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:observatory_run_report",
+      "current_maturity": "planned",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:pandera_quality",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security"
+      ],
+      "blockers": [],
+      "component": "capability:secure_production_deployment",
+      "current_maturity": "blocked",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:upgrade_restore",
+      "current_maturity": "planned",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "required"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-airbyte",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-alerting",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-alloy",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-api",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-azure",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-catalog-plugin",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-clickhouse",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-clickstack",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "package:phlo-core-plugins",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-dagster",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-dbt",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-delta",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-dlt",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-duckdb",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-ducklake",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-files",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-fivetran",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-grafana",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-hasura",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-iceberg",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-kafka",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-lineage",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-loki",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-mcp",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-minio",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-nessie",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "package:phlo-oauth2-proxy",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-observatory",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-observatory-example",
+      "current_maturity": "development_only",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "development_only"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-observe-plugin",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-openbao",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-openmetadata",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-otel",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
+      "blockers": [],
+      "component": "package:phlo-pandera",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-pgweb",
+      "current_maturity": "development_only",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "development_only"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-polaris",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-postgres",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-postgrest",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-prometheus",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-rustfs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-s3",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-sling",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-superset",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-testing",
+      "current_maturity": "development_only",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "development_only"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-traefik",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-transform",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "package:phlo-trino",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airbyte",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airbyte-bootloader",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airbyte-manifest",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airbyte-temporal",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:alerts-docker",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:alloy",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:alloy-docker",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:azure",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:catalog",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:clickhouse",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:clickhouse-setup",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:clickstack",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:dagster",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:dagster-code",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:dagster-daemon",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "service:dex",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "service:gateway",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:gcs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:grafana",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:hasura",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:kafka",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:loki",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:loki-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:minio",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:minio-setup",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:minio-volume-setup",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:nessie",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:nessie-reader",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "service:oauth2-proxy",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:observatory",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:openmetadata",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:openmetadata-admin-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:openmetadata-elasticsearch",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:openmetadata-mysql",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:openmetadata-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:pgweb",
+      "current_maturity": "development_only",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "development_only"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:phlo-api",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:phlo-notebook-kernels",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:phlo-notebook-kernels-token-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:phlo-observer",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:phlo-observer-db-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:polaris",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:polaris-bootstrap",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:postgres",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:postgres-exporter",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:postgres-volume-setup",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:postgrest",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:prometheus",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:prometheus-docker",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:prometheus-setup",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:rustfs",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:rustfs-setup",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:rustfs-volume-setup",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:s3",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:superset",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:traefik",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:traefik-docker",
+      "current_maturity": "alpha",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence",
+        "maintenance"
+      ],
+      "blockers": [],
+      "component": "service:trino",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:trino-audit",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:trino-preview",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    }
+  ],
+  "gate_status": {
+    "golden_path": "passed",
+    "maintenance": "passed",
+    "run_evidence": "passed",
+    "security": "passed",
+    "upgrade_restore": "passed"
+  },
+  "release": {
+    "maturity": "alpha",
+    "production_ready": false,
+    "version": "0.20.0"
+  },
+  "schema_version": 1
+}

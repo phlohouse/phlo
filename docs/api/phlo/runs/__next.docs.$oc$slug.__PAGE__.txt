@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+15:I[97367,["$4","$5"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#submodules","title":"Submodules"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / runs"]}],"\n",["$","p",null,{"children":"The local record of what each run did, and the tree read back from it."}],"\n",["$","p",null,{"children":["Every run phlo executes inside a project appends its events (steps, stages,\nlog lines, queries, commits) to a journal under ",["$","code",null,{"children":".phlo/runs"}],". The journal\nneeds no service: it is plain files in the project, written by the process\ndoing the work, and read by ",["$","code",null,{"children":"phlo logs --run"}],"."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[":mod:",["$","$L13",null,{"href":"/docs/api/phlo/runs/journal","children":["$","code",null,{"children":"phlo.runs.journal"}]}]," writes and reads the journal."]}],"\n",["$","li",null,{"children":[":mod:",["$","$L13",null,{"href":"/docs/api/phlo/runs/tree","children":["$","code",null,{"children":"phlo.runs.tree"}]}]," turns one run's events into a tree of attempts,\nstages and the work done under each."]}],"\n",["$","li",null,{"children":[":mod:",["$","$L13",null,{"href":"/docs/api/phlo/runs/render","children":["$","code",null,{"children":"phlo.runs.render"}]}]," prints that tree for a terminal."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"submodules","children":"Submodules"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"capture","children":"capture"}]," — Capture what user code says while a step runs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"diff","children":"diff"}]," — Compare a run with the good runs before it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"journal","children":"journal"}]," — Run journal: the events of every run, kept as files in the project."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"live","children":"live"}]," — Follow a command's runs while it works, then say how they ended."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"normal","children":"normal"}]," — What each service normally writes, learned from its own output."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"now","children":"now"}]," — What is happening now, and what is unusual."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"recorder","children":"recorder"}]," — Background recorder of what the project's containers do."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"render","children":"render"}]," — Print a run tree for a terminal."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"services","children":"services"}]," — What the project's services did while a run was going."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"tree","children":"tree"}]," — Turn one run's events into a tree: steps, attempts, stages, and their work."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"why","children":"why"}]," — Say why an asset or a run is in the state it is in."]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/runs","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"mCq1G4fdFpF8nA1FYJy6J"}
+17:null
+1e:true
+a:300
+a:C
+8:"$undefined"
+1d:"$undefined"
+18:"$undefined"

@@ -1,0 +1,29 @@
+{
+  "title": "Reference",
+  "pages": [
+    "cli",
+    "configuration",
+    "settings",
+    "project-layout",
+    "python-api",
+    "plugin-api",
+    "capabilities-and-plugins",
+    "observatory-extensions",
+    "quality-checks",
+    "packages",
+    "package-support",
+    "support-matrix",
+    "release-qualification",
+    "stability-policy",
+    "scale-envelope",
+    "crash-recovery",
+    "http-api",
+    "auth-and-access",
+    "backup-and-restore",
+    "operation-journal",
+    "errors",
+    "glossary",
+    "templates",
+    "hooks-and-events"
+  ]
+}

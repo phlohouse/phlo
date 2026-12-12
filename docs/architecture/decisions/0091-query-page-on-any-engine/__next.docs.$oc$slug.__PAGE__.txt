@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2gkn85bmgko6g.js"
+5:"/phlo/_next/static/chunks/0acvq7qx9-xtf.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/12pr_0mw4-f22.js"
+e:"/phlo/_next/static/chunks/3pkiko5zru166.js"
+f:"/phlo/_next/static/chunks/0jcyvyk9b4gri.js"
+10:"/phlo/_next/static/chunks/12rrzejj5kbrz.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0091-the-query-page-runs-on-the-selected-query-engine","title":"ADR 0091: The Query page runs on the selected query engine"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0091-the-query-page-runs-on-the-selected-query-engine","children":"ADR 0091: The Query page runs on the selected query engine"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-08)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":"Builds on ADR 0082 (declared capabilities, not engine names), ADR 0088 (read-only query per engine) and ADR 0089 (DuckLake and DuckDB local stack)."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["ADR 0088 moved notebook SQL onto the selected engine's ",["$","code",null,{"children":"read_only_query"}]," path, but the Query page, its catalog browser, saved queries and the readiness check still called the Trino preview coordinator directly. A project on ",["$","code",null,{"children":"phlo init --stack ducklake"}]," has no Trino, so its Query page said \"Query setup\" and could not run anything."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"One path for every engine."}]," The Query page resolves the selected engine with ",["$","code",null,{"children":"resolve_read_only_query()"}]," and uses its ",["$","code",null,{"children":"scope"}],", ",["$","code",null,{"children":"validate"}]," and ",["$","code",null,{"children":"run"}]," for queries, saved queries, data previews and the readiness probe. There is no engine name in the shared code and no fallback to another engine."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Optional capabilities, declared by the engine."}]," Beyond running queries, an engine may implement:","\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","code",null,{"children":"ReadOnlyCatalog"}],": ",["$","code",null,{"children":"catalog_relations(scope)"}]," returns SQL for its schemas, tables and columns with fixed column names, which the shared layer filters, orders and pages as subqueries; ",["$","code",null,{"children":"describe_table"}]," adds the definition, comments, row count and snapshot it knows."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"ReadOnlyExplain"}],": shows a validated query's plan."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"ReadOnlyQueryPreflight"}],": local setup checks to report before probing (Trino's preview TLS, credentials and catalog map).\n",["$","code",null,{"children":"/query/engines"}]," reports ",["$","code",null,{"children":"can_browse"}]," and ",["$","code",null,{"children":"can_explain"}],", and the UI hides what the engine does not offer. Queries run either way."]}],"\n"]}],"\n"]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Implementations."}]," Trino keeps its preview coordinator behaviour, including the rebuilt definition when a read-only identity may not see ",["$","code",null,{"children":"SHOW CREATE"}],". DuckDB lists the attached table store from ",["$","code",null,{"children":"information_schema"}],", describes tables with ",["$","code",null,{"children":"duckdb_tables()"}],", ",["$","code",null,{"children":"duckdb_views()"}]," and ",["$","code",null,{"children":"duckdb_columns()"}],", and explains on the same locked, read-only, file-less connection. ClickHouse runs queries but does not list its catalog yet."]}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0091-query-page-on-any-engine","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"mCq1G4fdFpF8nA1FYJy6J"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":"The generated stack asserts one API process for the Query page"}]," whenever it includes phlo-api with one worker, not only when ",["$","code",null,{"children":"trino-preview"}]," is installed, and local development sign-in gets Query page rights with phlo-api."]}]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":["The Query page works out of the box on both ",["$","code",null,{"children":"phlo init"}]," stacks."]}],"\n",["$","li",null,{"children":"Query evidence records the engine that ran the query."}],"\n",["$","li",null,{"children":["Trino role tables in ",["$","code",null,{"children":"information_schema"}]," are hidden from the browser instead of probed."]}],"\n",["$","li",null,{"children":"The transform editor's native preview and asset exact row counts remain Trino/Iceberg features."}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Engine-supplied async listing methods."}]," Rejected: four methods per engine, each with its own paging and quoting. SQL relations keep paging, filtering and name quoting in one shared place."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A generic ",["$","code",null,{"children":"information_schema"}]," reader for every engine."]}]," Rejected: catalogs, system schemas and comment columns differ by engine, so each engine says what belongs to its scope."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/0jcyvyk9b4gri.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/12rrzejj5kbrz.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"
