@@ -4,7 +4,7 @@
 
 Every `phlo-*` package has one of three support statuses. Use this page to decide which packages to rely on.
 
-Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported package is the v1 target, not yet a 1.0 promise. The [support matrix](support-matrix.md) has the gates and blockers behind each status, and the [package reference](packages.md) explains what each package does and how to enable it.
+Phlo `0.21.0` is `alpha` and production readiness is `false`, so a supported package is the v1 target, not yet a 1.0 promise. The [support matrix](support-matrix.md) has the gates and blockers behind each status, and the [package reference](packages.md) explains what each package does and how to enable it.
 
 **Default install** means `phlo[defaults]` installs the package, which is what `phlo init` uses. **Part of** is the v1 scope: `core` packages are in the v1 core profile, `optional` packages are opt-in, and `outside v1` packages are not part of the v1 boundary. **Version** is the version in the current release set.
 
@@ -20,42 +20,42 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 
 | Package | What it provides | Default install | Part of | Version |
 | --- | --- | --- | --- | --- |
-| `phlo` | Core CLI, configuration, capabilities, and runtime | yes | core | 0.20.0 |
-| `phlo-alerting` | Alerting destinations and hooks for Phlo | yes | core | 0.19.0 |
-| `phlo-api` | Phlo API - Backend service exposing Phlo internals to Observatory | yes | core | 0.20.0 |
-| `phlo-core-plugins` | Core plugin package for Phlo | yes | core | 0.17.0 |
-| `phlo-dagster` | Dagster service plugin for Phlo | yes | core | 0.20.0 |
-| `phlo-dbt` | dbt integration capability plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-dlt` | DLT ingestion engine capability plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-iceberg` | Iceberg table-store capability plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-minio` | MinIO service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-nessie` | Nessie service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-oauth2-proxy` | oauth2-proxy service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-observatory` | Phlo Observatory - Data platform UI (bundled with phlo core) | yes | core | 0.20.0 |
-| `phlo-observe-plugin` | phlo-observe SDK integration and phlo-observer service for Phlo | yes | core | 0.3.0 |
-| `phlo-openbao` | OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine | yes | core | 0.2.0 |
-| `phlo-pandera` | Quality checks and schema utilities for Phlo | yes | core | 0.18.0 |
-| `phlo-postgres` | Postgres service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-azure` | Azure Storage as a Phlo project's object store | no | optional | 0.1.0 |
-| `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | optional | 0.19.0 |
-| `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.2.0 |
-| `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.2.0 |
-| `phlo-files` | Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change | no | optional | 0.2.0 |
-| `phlo-gcs` | Google Cloud Storage as a Phlo project's object store | no | optional | 0.1.0 |
-| `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.18.0 |
-| `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.17.0 |
-| `phlo-mcp` | MCP server for Phlo observability and lakehouse operations | no | optional | 0.18.0 |
-| `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.17.0 |
-| `phlo-postgrest` | postgrest service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-rustfs` | RustFS service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-s3` | Amazon S3 (or an S3-compatible service) as a Phlo project's object store | no | optional | 0.1.0 |
-| `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.17.0 |
-| `phlo-superset` | superset service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | optional | 0.3.0 |
+| `phlo` | Core CLI, configuration, capabilities, and runtime | yes | core | 0.21.0 |
+| `phlo-alerting` | Alerting destinations and hooks for Phlo | yes | core | 0.19.1 |
+| `phlo-api` | Phlo API - Backend service exposing Phlo internals to Observatory | yes | core | 0.21.0 |
+| `phlo-core-plugins` | Core plugin package for Phlo | yes | core | 0.18.0 |
+| `phlo-dagster` | Dagster service plugin for Phlo | yes | core | 0.21.0 |
+| `phlo-dbt` | dbt integration capability plugin for Phlo | yes | core | 0.19.1 |
+| `phlo-dlt` | DLT ingestion engine capability plugin for Phlo | yes | core | 0.19.1 |
+| `phlo-iceberg` | Iceberg table-store capability plugin for Phlo | yes | core | 0.20.0 |
+| `phlo-minio` | MinIO service plugin for Phlo | yes | core | 0.20.0 |
+| `phlo-nessie` | Nessie service plugin for Phlo | yes | core | 0.20.0 |
+| `phlo-oauth2-proxy` | oauth2-proxy service plugin for Phlo | yes | core | 0.19.1 |
+| `phlo-observatory` | Phlo Observatory - Data platform UI (bundled with phlo core) | yes | core | 0.21.0 |
+| `phlo-observe-plugin` | phlo-observe SDK integration and phlo-observer service for Phlo | yes | core | 0.3.1 |
+| `phlo-openbao` | OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine | yes | core | 0.2.1 |
+| `phlo-pandera` | Quality checks and schema utilities for Phlo | yes | core | 0.18.1 |
+| `phlo-postgres` | Postgres service plugin for Phlo | yes | core | 0.20.0 |
+| `phlo-trino` | Trino service plugin for Phlo | yes | core | 0.20.0 |
+| `phlo-azure` | Azure Storage as a Phlo project's object store | no | optional | 0.2.0 |
+| `phlo-clickhouse` | ClickHouse service and resource plugin for Phlo | no | optional | 0.18.0 |
+| `phlo-clickstack` | clickstack service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-delta` | Delta Lake table-store capability plugin for Phlo | no | optional | 0.20.0 |
+| `phlo-duckdb` | DuckDB query-engine plugin for Phlo: queries run in-process on the table store | no | optional | 0.3.0 |
+| `phlo-ducklake` | DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk | no | optional | 0.3.0 |
+| `phlo-files` | Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change | no | optional | 0.2.1 |
+| `phlo-gcs` | Google Cloud Storage as a Phlo project's object store | no | optional | 0.2.0 |
+| `phlo-hasura` | hasura service plugin for Phlo | no | optional | 0.18.1 |
+| `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.17.1 |
+| `phlo-mcp` | MCP server for Phlo observability and lakehouse operations | no | optional | 0.18.1 |
+| `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.17.1 |
+| `phlo-postgrest` | postgrest service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-rustfs` | RustFS service plugin for Phlo | no | optional | 0.18.0 |
+| `phlo-s3` | Amazon S3 (or an S3-compatible service) as a Phlo project's object store | no | optional | 0.2.0 |
+| `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.18.0 |
+| `phlo-superset` | superset service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | optional | 0.3.1 |
 
 ## Preview
 
@@ -63,16 +63,16 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 
 | Package | What it provides | Default install | Part of | Version |
 | --- | --- | --- | --- | --- |
-| `phlo-airbyte` | Airbyte control-plane integration plugin for Phlo | no | outside v1 | 0.17.0 |
-| `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-catalog-plugin` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.2.0 |
-| `phlo-fivetran` | Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | no | outside v1 | 0.2.0 |
-| `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.19.0 |
-| `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.19.0 |
-| `phlo-loki` | loki service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-openmetadata` | OpenMetadata integration for Phlo | no | outside v1 | 0.17.0 |
-| `phlo-polaris` | Apache Polaris catalog service plugin for Phlo | no | outside v1 | 0.19.0 |
-| `phlo-prometheus` | prometheus service plugin for Phlo | no | optional | 0.17.0 |
+| `phlo-airbyte` | Airbyte control-plane integration plugin for Phlo | no | outside v1 | 0.18.0 |
+| `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-catalog-plugin` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.2.1 |
+| `phlo-fivetran` | Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | no | outside v1 | 0.2.1 |
+| `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.19.1 |
+| `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.19.1 |
+| `phlo-loki` | loki service plugin for Phlo | no | optional | 0.17.1 |
+| `phlo-openmetadata` | OpenMetadata integration for Phlo | no | outside v1 | 0.17.1 |
+| `phlo-polaris` | Apache Polaris catalog service plugin for Phlo | no | outside v1 | 0.20.0 |
+| `phlo-prometheus` | prometheus service plugin for Phlo | no | optional | 0.17.1 |
 
 ## Development only
 
@@ -80,6 +80,6 @@ These are for local development, examples, and tests. Do not deploy them.
 
 | Package | What it provides | Default install | Part of | Version |
 | --- | --- | --- | --- | --- |
-| `phlo-observatory-example` | Example Observatory extension plugin | no | outside v1 | 0.17.0 |
-| `phlo-pgweb` | pgweb service plugin for Phlo | no | outside v1 | 0.17.0 |
-| `phlo-testing` | Testing utilities for Phlo | no | outside v1 | 0.18.0 |
+| `phlo-observatory-example` | Example Observatory extension plugin | no | outside v1 | 0.17.1 |
+| `phlo-pgweb` | pgweb service plugin for Phlo | no | outside v1 | 0.17.1 |
+| `phlo-testing` | Testing utilities for Phlo | no | outside v1 | 0.19.0 |

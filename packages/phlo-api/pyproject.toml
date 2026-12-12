@@ -7,13 +7,13 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "fastapi>=0.127.0,<0.137",
     "httpx>=0.28.1",
     "anyio>=4.14.2",
     "psycopg2-binary>=2.9.11",
-    "phlo-pandera>=0.18.0,<0.19",
-    "phlo-postgres>=0.19.0,<0.20",
+    "phlo-pandera>=0.18.1,<0.19",
+    "phlo-postgres>=0.20.0,<0.21",
     "pydantic>=2.0",
     "pyyaml>=6.0.1",
     "sqlglot>=30.2.1,<31",
@@ -22,7 +22,7 @@ dependencies = [
 description = "Phlo API - Backend service exposing Phlo internals to Observatory"
 name = "phlo-api"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.21.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -45,26 +45,26 @@ phlo-api = "phlo_api.upgrade_migrations:UPGRADE_MIGRATIONS"
 text = "MIT"
 
 [project.optional-dependencies]
-clickhouse = ["phlo-clickhouse>=0.17.0,<0.18"]
-clickstack = ["phlo-clickstack>=0.17.0,<0.18"]
+azure = ["phlo-azure>=0.2.0,<0.3"]
+clickhouse = ["phlo-clickhouse>=0.18.0,<0.19"]
+clickstack = ["phlo-clickstack>=0.17.1,<0.18"]
 dagster = ["phlo-dagster>=0.3.2"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-dlt = ["phlo-dlt>=0.19.0,<0.20"]
-duckdb = ["phlo-duckdb>=0.2.0,<0.3"]
-ducklake = ["phlo-ducklake>=0.2.0,<0.3"]
-files = ["phlo-files>=0.2.0,<0.3"]
-fivetran = ["phlo-fivetran>=0.2.0,<0.3"]
-gcs = ["phlo-gcs>=0.1.0,<0.2"]
-azure = ["phlo-azure>=0.1.0,<0.2"]
-grafana = ["phlo-grafana>=0.19.0,<0.20"]
-iceberg = ["phlo-iceberg>=0.19.0,<0.20"]
+dlt = ["phlo-dlt>=0.19.1,<0.20"]
+duckdb = ["phlo-duckdb>=0.3.0,<0.4"]
+ducklake = ["phlo-ducklake>=0.3.0,<0.4"]
+files = ["phlo-files>=0.2.1,<0.3"]
+fivetran = ["phlo-fivetran>=0.2.1,<0.3"]
+gcs = ["phlo-gcs>=0.2.0,<0.3"]
+grafana = ["phlo-grafana>=0.19.1,<0.20"]
+iceberg = ["phlo-iceberg>=0.20.0,<0.21"]
 lineage = ["phlo-lineage>=0.1.0"]
-loki = ["phlo-loki>=0.17.0,<0.18"]
-minio = ["phlo-minio>=0.19.0,<0.20"]
-nessie = ["phlo-nessie>=0.19.0,<0.20"]
+loki = ["phlo-loki>=0.17.1,<0.18"]
+minio = ["phlo-minio>=0.20.0,<0.21"]
+nessie = ["phlo-nessie>=0.20.0,<0.21"]
 notebook-host = [
     "duckdb>=1.1",
     "ipykernel>=6.29",
@@ -76,12 +76,12 @@ notebooks = [
     "croniter>=2.0",
     "websockets>=15.0",
 ]
-prometheus = ["phlo-prometheus>=0.17.0,<0.18"]
-rustfs = ["phlo-rustfs>=0.17.0,<0.18"]
-s3 = ["phlo-s3>=0.1.0,<0.2"]
-sling = ["phlo-sling>=0.17.0,<0.18"]
-transform = ["phlo-transform>=0.3.0,<0.4"]
-trino = ["phlo-trino>=0.19.0,<0.20"]
+prometheus = ["phlo-prometheus>=0.17.1,<0.18"]
+rustfs = ["phlo-rustfs>=0.18.0,<0.19"]
+s3 = ["phlo-s3>=0.2.0,<0.3"]
+sling = ["phlo-sling>=0.18.0,<0.19"]
+transform = ["phlo-transform>=0.3.1,<0.4"]
+trino = ["phlo-trino>=0.20.0,<0.21"]
 
 [project.readme]
 content-type = "text/plain"

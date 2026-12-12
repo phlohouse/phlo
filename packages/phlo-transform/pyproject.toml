@@ -6,11 +6,11 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21"]
+dependencies = ["phlo>=0.21.0,<0.22"]
 description = "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine"
 name = "phlo-transform"
 requires-python = ">=3.12"
-version = "0.3.0"
+version = "0.3.1"
 
 [[project.authors]]
 email = "team@phlo.dev"
