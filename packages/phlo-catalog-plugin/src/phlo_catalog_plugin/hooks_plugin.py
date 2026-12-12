@@ -530,6 +530,8 @@ def translate_hook_event(
     ``facts`` indexes asset declarations by relation and asset key; ``masks``
     maps a relation to its masked columns (defaults to ``access_policies``).
     """
+    if not _is_catalogued(event):
+        return []
     corr = getattr(event, "correlation", None)
     ctx = _Translation(
         project=project,
@@ -553,6 +555,19 @@ def translate_hook_event(
     if isinstance(event, SchemaMigrationEvent) and event.table_name:
         return _schema_events(event, ctx)
     return []
+
+
+def _is_catalogued(event: HookEvent) -> bool:
+    """Return whether ``translate_hook_event`` can turn this event into catalogue events."""
+    if isinstance(event, IngestionEvent):
+        return event.event_type == "ingestion.end"
+    if isinstance(event, TransformEvent):
+        return event.event_type == "transform.end"
+    if isinstance(event, LineageEvent):
+        return bool(event.edges)
+    if isinstance(event, SchemaMigrationEvent):
+        return bool(event.table_name)
+    return isinstance(event, QualityResultEvent)
 
 
 def push_translated_events(client: CatalogClient, payloads: list[dict[str, Any]]) -> None:
@@ -612,6 +627,11 @@ class CatalogHookPlugin(HookPlugin):
         return CatalogClient(base, token=catalog_ingest_token())
 
     def _handle(self, event: HookEvent) -> None:
+        # Every hook event reaches this handler, log events included; only a
+        # few kinds become catalogue events, and resolving the client builds
+        # settings, so decide first.
+        if not _is_catalogued(event):
+            return
         client = self._resolve_client()
         if client is None:
             return

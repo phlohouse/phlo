@@ -734,3 +734,23 @@ def test_a_model_declared_to_read_nothing_clears_its_lineage() -> None:
         "event_type": "catalog.lineage.replaced",
         "data": {"downstream_urn": "phlo:acme:gold.seeded", "source": "phlo", "upstreams": []},
     }
+
+
+def test_events_the_catalogue_ignores_never_resolve_a_client(monkeypatch) -> None:
+    # Log events reach every hook; resolving the client builds settings, which
+    # cost tens of milliseconds per log line in the API before this check.
+    from phlo.hooks.events import LogEvent
+
+    plugin = CatalogHookPlugin()
+    resolved: list[bool] = []
+    monkeypatch.setattr(plugin, "_resolve_client", lambda: resolved.append(True))
+
+    plugin._handle(
+        LogEvent(event_type="log.record", logger="phlo", level="warning", message="hello")
+    )
+    assert resolved == []
+
+    plugin._handle(
+        QualityResultEvent(event_type="quality.result", asset_key="a", check_name="c", passed=True)
+    )
+    assert resolved == [True]

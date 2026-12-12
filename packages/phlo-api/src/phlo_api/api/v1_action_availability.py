@@ -8,7 +8,9 @@ version, signature and provider checks at the time of the action.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from importlib import import_module
+from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -163,8 +165,35 @@ def _lifecycle_prerequisites(request: Request, operation: str) -> None:
         import_module("phlo_transform.editor")
 
 
-def _csv_prerequisites(request: Request, operation: str) -> None:
-    if file_upload_source_kind() is None:
+def _remembered[T](compute: Callable[[], T]) -> Callable[[], T]:
+    """Run ``compute`` at most once and replay its result or its error.
+
+    One availability page checks many operations against the same installed
+    packages; answering each of them afresh rediscovered every capability
+    provider several times per request.
+    """
+    outcome: list[tuple[bool, Any]] = []
+
+    def recall() -> T:
+        if not outcome:
+            try:
+                outcome.append((True, compute()))
+            except Exception as exc:
+                outcome.append((False, exc))
+        succeeded, value = outcome[0]
+        if not succeeded:
+            raise value
+        return value
+
+    return recall
+
+
+def _csv_prerequisites(
+    request: Request,
+    operation: str,
+    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
+) -> None:
+    if (upload_kind or file_upload_source_kind)() is None:
         raise BackendUnavailableError(
             "No installed ingestion package can load CSV uploads. "
             "Install one that offers an upload source."
@@ -180,7 +209,11 @@ def _csv_prerequisites(request: Request, operation: str) -> None:
 
 
 def _local_prerequisites(
-    request: Request, env: Environment, target: EnvironmentTarget, operation: str
+    request: Request,
+    env: Environment,
+    target: EnvironmentTarget,
+    operation: str,
+    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
 ) -> None:
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:
@@ -194,7 +227,7 @@ def _local_prerequisites(
         if operation in {"v1_branch_checks", "v1_branch_trial_merge", "v1_branch_merge"}:
             _check_job_names(env)
     if operation in _CSV:
-        _csv_prerequisites(request, operation)
+        _csv_prerequisites(request, operation, upload_kind)
     if operation in _TRANSFORM:
         import_module("phlo_transform.editor")
         if operation in {"v1_transform_model_draft_save", "v1_transform_model_execute"}:
@@ -229,6 +262,7 @@ async def v1_action_availability(
         if value
     }
     actions = {}
+    upload_kind = _remembered(file_upload_source_kind)
     for operation in sorted(_OPERATIONS):
         spec = HTTP_ROUTE_MANIFEST[operation]
         if any(key != "env" and key not in context for key in spec.resource_keys):
@@ -238,7 +272,9 @@ async def v1_action_availability(
             continue
         try:
             await enforce_http_operation(scoped, spec, context)
-            await asyncio.to_thread(_local_prerequisites, scoped, env, target, operation)
+            await asyncio.to_thread(
+                _local_prerequisites, scoped, env, target, operation, upload_kind
+            )
         except HTTPException as exc:
             reason = (
                 "You are not authorized for this action."
