@@ -1,0 +1,2 @@
+### Changed
+- phlo-dagster: the generated `dagster.yaml` uses `phlo_dagster.pooled_storage.PooledPostgresStorage`, Dagster's Postgres storage with the same configuration whose event log keeps one connection per process instead of opening a new connection for every event a run writes. A 50-model dbt run writes about 150 events; in a medium lakehouse the dbt group fell from 22 s to 19 s and 25 small ingestion assets from 48 s to 45 s. Run and schedule storage still connect per query, so many concurrent runs stay within Postgres's connection limit

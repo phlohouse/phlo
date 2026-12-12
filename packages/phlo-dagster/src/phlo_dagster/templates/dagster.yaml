@@ -1,17 +1,21 @@
+# The stock Postgres storage, reusing one connection per process instead of
+# connecting for every event a run writes (see phlo_dagster.pooled_storage).
 storage:
-  postgres:
-    postgres_db:
-      hostname:
-        env: POSTGRES_HOST
-      port:
-        env: POSTGRES_PORT
-      username:
-        env: POSTGRES_USER
-      password:
-        env: POSTGRES_PASSWORD
-      db_name:
-        env: POSTGRES_DB
-
+  custom:
+    module: phlo_dagster.pooled_storage
+    class: PooledPostgresStorage
+    config:
+      postgres_db:
+        hostname:
+          env: POSTGRES_HOST
+        port:
+          env: POSTGRES_PORT
+        username:
+          env: POSTGRES_USER
+        password:
+          env: POSTGRES_PASSWORD
+        db_name:
+          env: POSTGRES_DB
 run_coordinator:
   module: phlo_dagster.daemon_identity
   class: PhloQueuedRunCoordinator

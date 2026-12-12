@@ -71,7 +71,9 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
         "module": "phlo_dagster.run_worker_health",
         "class": "PhloRunLauncher",
     }
-    assert config["storage"]["postgres"]["postgres_db"]["password"] == {"env": "POSTGRES_PASSWORD"}
+    assert config["storage"]["custom"]["config"]["postgres_db"]["password"] == {
+        "env": "POSTGRES_PASSWORD"
+    }
     assert config["sensors"] == {"use_threads": True, "num_workers": 7}
     assert "do-not-copy-this-secret" not in json.dumps(config)
     compose = yaml.safe_load((output / "docker-compose.yml").read_text(encoding="utf-8"))
@@ -220,7 +222,9 @@ def test_explicit_class_replacement_drops_old_config_only_at_that_node(tmp_path)
         "class": "QueuedRunCoordinator",
         "config": {"max_concurrent_runs": 2},
     }
-    assert config["storage"]["postgres"]["postgres_db"]["password"] == {"env": "POSTGRES_PASSWORD"}
+    assert config["storage"]["custom"]["config"]["postgres_db"]["password"] == {
+        "env": "POSTGRES_PASSWORD"
+    }
     assert config["run_launcher"]["class"] == "PhloRunLauncher"
 
 
