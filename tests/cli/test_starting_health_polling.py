@@ -34,6 +34,16 @@ def test_service_without_start_period_gets_a_short_one_with_fast_probes() -> Non
     }
 
 
+def test_the_service_definitions_own_healthcheck_is_not_changed() -> None:
+    declared = {"test": ["CMD", "pg_isready"], "interval": "10s"}
+    config = {"healthcheck": declared}
+
+    _poll_health_quickly_while_starting(config)
+
+    assert declared == {"test": ["CMD", "pg_isready"], "interval": "10s"}
+    assert config["healthcheck"]["start_interval"] == STARTING_HEALTH_INTERVAL
+
+
 def test_declared_values_are_kept() -> None:
     healthcheck = {
         "test": ["CMD", "true"],

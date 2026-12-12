@@ -196,12 +196,14 @@ DEFAULT_HEALTH_START_PERIOD = "30s"
 def _poll_health_quickly_while_starting(config: dict[str, Any]) -> None:
     """Probe a starting service every second, so dependants start once it is ready.
 
-    Only the start-up phase changes: a failed probe during the start period
-    is not counted, exactly as before, and once the service is healthy it is
-    probed at its declared ``interval`` with its declared ``retries``. A
-    service with no ``start_period`` gets a short one, because Docker uses
-    ``start_interval`` only inside it. Values a service or the user declares
-    are kept.
+    Only the start-up phase changes: once the service is healthy it is probed
+    at its declared ``interval`` with its declared ``retries``. A service with
+    no ``start_period`` gets a 30 s one, because Docker uses ``start_interval``
+    only inside it. Failed probes inside a start period are not counted, so
+    such a service that never comes up is reported unhealthy up to 30 s later
+    than before (dependants wait for healthy either way). Values a service or
+    the user declares are kept. The healthcheck is copied first: it can be the
+    service definition's own dictionary, which later renders reuse.
     """
     healthcheck = config.get("healthcheck")
     if not isinstance(healthcheck, dict) or healthcheck.get("disable"):
@@ -209,6 +211,7 @@ def _poll_health_quickly_while_starting(config: dict[str, Any]) -> None:
     test = healthcheck.get("test")
     if not test or test == ["NONE"]:
         return
+    healthcheck = config["healthcheck"] = dict(healthcheck)
     healthcheck.setdefault("start_period", DEFAULT_HEALTH_START_PERIOD)
     healthcheck.setdefault("start_interval", STARTING_HEALTH_INTERVAL)
 
