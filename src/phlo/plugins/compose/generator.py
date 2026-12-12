@@ -185,6 +185,37 @@ def _make_healthcheck_portable(config: dict[str, Any]) -> None:
         healthcheck["test"] = ["CMD-SHELL", shlex.join(str(arg) for arg in test[1:])]
 
 
+# Docker probes a starting container every ``start_interval`` until its first
+# success, then every ``interval``. Without these, a service declaring a 30 s
+# interval and no start period was first seen healthy up to 30 s after it was
+# ready, and every service waiting on it waited too.
+STARTING_HEALTH_INTERVAL = "1s"
+DEFAULT_HEALTH_START_PERIOD = "30s"
+
+
+def _poll_health_quickly_while_starting(config: dict[str, Any]) -> None:
+    """Probe a starting service every second, so dependants start once it is ready.
+
+    Only the start-up phase changes: once the service is healthy it is probed
+    at its declared ``interval`` with its declared ``retries``. A service with
+    no ``start_period`` gets a 30 s one, because Docker uses ``start_interval``
+    only inside it. Failed probes inside a start period are not counted, so
+    such a service that never comes up is reported unhealthy up to 30 s later
+    than before (dependants wait for healthy either way). Values a service or
+    the user declares are kept. The healthcheck is copied first: it can be the
+    service definition's own dictionary, which later renders reuse.
+    """
+    healthcheck = config.get("healthcheck")
+    if not isinstance(healthcheck, dict) or healthcheck.get("disable"):
+        return
+    test = healthcheck.get("test")
+    if not test or test == ["NONE"]:
+        return
+    healthcheck = config["healthcheck"] = dict(healthcheck)
+    healthcheck.setdefault("start_period", DEFAULT_HEALTH_START_PERIOD)
+    healthcheck.setdefault("start_interval", STARTING_HEALTH_INTERVAL)
+
+
 def _name_service(config: dict[str, Any], name: str) -> None:
     """Have a service that runs Phlo report itself by its own name.
 
@@ -499,6 +530,7 @@ class ComposeGenerator:
         )
         apply_container_limits(config, override, self.limits)
         _make_healthcheck_portable(config)
+        _poll_health_quickly_while_starting(config)
         return config
 
     def _service_image_config(
