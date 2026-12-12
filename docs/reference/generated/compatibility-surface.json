@@ -2883,21 +2883,6 @@
           "type": "text"
         },
         {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "iceberg_schema",
-          "nargs": 1,
-          "options": [
-            "--iceberg-schema"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
           "default": true,
           "envvar": null,
           "is_flag": true,

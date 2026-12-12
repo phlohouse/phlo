@@ -58,11 +58,7 @@ Discovery refuses an installed plugin that declares no range, an unreadable rang
 
 ## Deprecated now
 
-| Surface | Name | Replacement | Removed in |
-| --- | --- | --- | --- |
-| CLI | `phlo dbt publishing scaffold --iceberg-schema` | `--physical-schema` | `0.21.0` |
-
-The register holds the full list, including removals and recorded exceptions.
+Nothing is deprecated right now. The register holds the full list, including removals and recorded exceptions.
 
 ## Which releases you can upgrade from
 
