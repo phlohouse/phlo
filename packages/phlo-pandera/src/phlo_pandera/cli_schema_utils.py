@@ -8,6 +8,7 @@ classifies schema changes as SAFE, WARNING, or BREAKING.
 import hashlib
 import importlib
 import importlib.util
+import os
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -113,6 +114,33 @@ def _scan_schema_file(path: Path, py_file: Path, data_frame_model: type, schemas
         )
 
 
+#: Directories a dbt project writes its build output, logs and installed
+#: packages to. They hold no schema modules but can hold thousands of files.
+_DBT_OUTPUT_DIRS = frozenset({"target", "logs", "dbt_packages"})
+
+
+def _schema_files(path: Path) -> list[Path]:
+    """``schemas/*.py`` files under ``path``, as ``path.glob("**/schemas/*.py")``.
+
+    The walk skips hidden directories, ``__pycache__`` and ``node_modules``,
+    and a dbt project's output directories, which can hold thousands of files
+    (a medium project's ``target`` made each discovery take about 65 ms).
+    """
+    found = []
+    for directory, subdirectories, files in os.walk(path, followlinks=True):
+        in_dbt_project = "dbt_project.yml" in files
+        subdirectories[:] = [
+            name
+            for name in subdirectories
+            if not name.startswith(".")
+            and name not in {"__pycache__", "node_modules"}
+            and not (in_dbt_project and name in _DBT_OUTPUT_DIRS)
+        ]
+        if directory != str(path) and Path(directory).name == "schemas":
+            found.extend(Path(directory) / name for name in files if name.endswith(".py"))
+    return found
+
+
 def discover_pandera_schemas(
     search_paths: Optional[list[str]] = None,
 ) -> dict[str, type]:
@@ -143,7 +171,7 @@ def discover_pandera_schemas(
                 if module_name == package_name or module_name.startswith(f"{package_name}."):
                     sys.modules.pop(module_name, None)
             importlib.invalidate_caches()
-            for py_file in path.glob("**/schemas/*.py"):
+            for py_file in _schema_files(path):
                 if py_file.name.startswith("_"):
                     continue
                 _scan_schema_file(path, py_file, DataFrameModel, schemas)
