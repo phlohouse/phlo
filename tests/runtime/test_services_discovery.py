@@ -597,6 +597,13 @@ def test_service_definition_exposes_typed_ports_without_resolving_environment(
     )
 
 
+def test_a_loopback_port_without_a_host_port_is_left_to_the_engine() -> None:
+    """``127.0.0.1::4566`` (an inline service's container-only port) is ephemeral."""
+    assert ServicePort.parse("127.0.0.1::4566") == ServicePort(
+        container_port=4566, host_ip="127.0.0.1"
+    )
+
+
 @pytest.mark.parametrize("port", ["4000:0", "65536:8080", "4000:65536", "4000:8080/sctp"])
 def test_service_definition_rejects_invalid_published_ports(port: str) -> None:
     service = ServiceDefinition.from_inline("example", {"ports": [port]})

@@ -189,6 +189,39 @@ def test_ports_cmd_json_output(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Non
     assert json.loads(result.output)["data"] == []
 
 
+def test_ports_cmd_lists_inline_services(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """A service declared inline in phlo.yaml shows its published port too."""
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text(
+        "name: test\nservices:\n  localstack:\n    type: inline\n"
+        "    image: localstack/localstack:4.12\n    ports: ['4566']\n"
+    )
+
+    class EmptyFakeDiscovery(FakeDiscovery):
+        def discover(self) -> dict[str, ServiceDefinition]:
+            return {}
+
+    running = {
+        "localstack": {
+            "status": "running",
+            "ports": [{"host_port": "32768", "host_ip": "127.0.0.1", "container_port": "4566"}],
+        }
+    }
+    monkeypatch.setattr(ports_module, "ServiceDiscovery", EmptyFakeDiscovery)
+    monkeypatch.setattr(ports_module, "get_project_name", lambda: "test")
+    monkeypatch.setattr(ports_module, "_get_running_container_ports", lambda *_args: running)
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(ports_module.ports_cmd, ["--json"])
+    assert result.exit_code == 0, result.output
+    [entry] = json.loads(result.output)["data"]
+    assert (entry["service"], entry["host_port"], entry["container_port"]) == (
+        "localstack",
+        32768,
+        4566,
+    )
+
+
 def test_ports_cmd_json_output_is_payload_only(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     (tmp_path / ".phlo").mkdir()
     (tmp_path / "phlo.yaml").write_text("name: test\n")

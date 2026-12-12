@@ -70,7 +70,8 @@ class ServicePort:
             # Colons inside ${VAR:-default} and bracketed IPv6 are not separators.
             parts = re.split(r":(?![^${}]*})(?![^\[\]]*\])", mapping)
             target = parts[-1]
-            published = parts[-2] if len(parts) > 1 else None
+            # ``127.0.0.1::4566`` leaves the host port to the engine (ephemeral).
+            published = (parts[-2] or None) if len(parts) > 1 else None
             host_ip = ":".join(parts[:-2]) or None
         if protocol != "tcp" and protocol != "udp":
             raise ValueError("Service port protocol must be tcp or udp")

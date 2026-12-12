@@ -43,6 +43,7 @@ def _bucket_store(project: LiveProject) -> fs.S3FileSystem:
         access_key="test",
         secret_key="test",
         region="eu-west-2",
+        allow_bucket_creation=True,
     )
 
 
