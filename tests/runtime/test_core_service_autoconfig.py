@@ -85,7 +85,8 @@ def test_core_service_dependencies_are_declared() -> None:
     """Verify core service dependency declarations match expected topology."""
     expected = {
         # The object store comes from the declared `object_store` role.
-        "dagster": {"dagster-code", "postgres", "nessie", "trino"},
+        # The catalog and query engine are waited for by the daemon, not the UI.
+        "dagster": {"dagster-code", "postgres"},
         "nessie": {"postgres"},
         "trino": {"nessie"},
         "postgres": {"postgres-volume-setup"},
