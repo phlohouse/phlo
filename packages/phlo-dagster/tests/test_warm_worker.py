@@ -38,6 +38,19 @@ def test_per_command_variables_are_left_out_of_the_load() -> None:
     assert loaded == {"PATH": "/usr/bin", "PHLO_AUTO_REFRESH_CONTRACTS": "0"}
 
 
+def test_the_idle_time_is_read_before_loading_strips_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PHLO_WARM_WORKER_IDLE_SECONDS", "42")
+
+    assert warm_worker.configured_idle_seconds() == 42.0
+    # Loading strips the worker's own variables, so main reads it first.
+    assert "PHLO_WARM_WORKER_IDLE_SECONDS" not in warm_worker.loading_environment(os.environ)
+    source = Path(warm_worker.__file__).read_text()
+    main = source[source.index("def main()") :]
+    assert main.index("configured_idle_seconds()") < main.index("os.environ.clear()")
+
+
 def test_a_forced_executor_is_part_of_the_definitions_not_the_command() -> None:
     # The executor is chosen while the definitions load.
     assert not warm_worker.is_per_command("PHLO_FORCE_IN_PROCESS_EXECUTOR")

@@ -617,6 +617,13 @@ def _refuse(reason: str) -> int:
     return 0
 
 
+def configured_idle_seconds() -> float:
+    """``PHLO_WARM_WORKER_IDLE_SECONDS`` from this process's environment."""
+    from phlo_dagster.settings import get_process_settings
+
+    return get_process_settings().phlo_warm_worker_idle_seconds
+
+
 def main() -> int:
     """Load the definitions, check they are safe to fork from, then serve."""
     import fcntl
@@ -630,6 +637,8 @@ def main() -> int:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return 0  # another worker is loading or serving
+    # Read before loading strips the worker's own variables from the environment.
+    idle = configured_idle_seconds()
     caller_environment = dict(os.environ)
     os.environ.clear()
     os.environ.update(loading_environment(caller_environment))
@@ -657,9 +666,6 @@ def main() -> int:
     threads = _other_threads()
     if threads:
         return _refuse(f"loading left threads running: {', '.join(threads)}")
-    from phlo_dagster.settings import get_process_settings
-
-    idle = get_process_settings().phlo_warm_worker_idle_seconds
     worker = _Worker(Path.cwd(), caller_environment, lock, idle_seconds=idle)
     worker.load_output = (load_output.stdout, load_output.stderr)
     worker.load_records = records.records
