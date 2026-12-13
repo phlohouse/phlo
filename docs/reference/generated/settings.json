@@ -1,5 +1,5 @@
 {
-  "field_count": 388,
+  "field_count": 390,
   "model_count": 58,
   "models": [
     {
@@ -2504,6 +2504,17 @@
           ],
           "name": "phlo_observatory_maintenance_execute",
           "required": false
+        },
+        {
+          "alias": "PHLO_WARM_WORKER_IDLE_SECONDS",
+          "annotation": "<class 'float'>",
+          "default": 1800.0,
+          "description": "Seconds the warm materialize worker waits for a command before it exits; default 1800.",
+          "environment_names": [
+            "PHLO_WARM_WORKER_IDLE_SECONDS"
+          ],
+          "name": "phlo_warm_worker_idle_seconds",
+          "required": false
         }
       ],
       "inherited_fields": {},
@@ -2557,6 +2568,17 @@
             "PHLO_HOST_PLATFORM"
           ],
           "name": "phlo_host_platform",
+          "required": false
+        },
+        {
+          "alias": "phlo_warm_worker",
+          "annotation": "<class 'bool'>",
+          "default": true,
+          "description": "Run `phlo materialize` in the warm worker that keeps the definitions loaded in the Dagster container; false starts a fresh process for every command.",
+          "environment_names": [
+            "PHLO_WARM_WORKER"
+          ],
+          "name": "phlo_warm_worker",
           "required": false
         },
         {

@@ -149,7 +149,7 @@ def test_container_backfill_preserves_command_environment(
     assert command[len(wrapper) :] == [
         "python",
         "-m",
-        "phlo_dagster.tagged_materialize",
+        "phlo_dagster.warm_run",
         "--",
         "-m",
         "phlo_dagster.framework.definitions",

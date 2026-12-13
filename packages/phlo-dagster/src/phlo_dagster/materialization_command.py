@@ -72,7 +72,16 @@ def build_materialization_command(
     default_partition = partition if partition and partition_is_default else None
     # The tagged entry point also records which process runs the run, so a run
     # whose process dies (with its container) is failed instead of left running.
-    launcher = ["python", "-m", "phlo_dagster.tagged_materialize"]
+    # phlo_dagster.warm_run runs it in the warm worker when one is serving
+    # (see phlo_dagster.warm_worker); PHLO_WARM_WORKER=false always starts fresh.
+    from phlo_dagster.settings import get_settings
+
+    entry = (
+        "phlo_dagster.warm_run"
+        if get_settings().phlo_warm_worker
+        else "phlo_dagster.tagged_materialize"
+    )
+    launcher = ["python", "-m", entry]
     if target is not None and target[1]:
         launcher.extend(["--location", target[1]])
     if default_partition is not None:

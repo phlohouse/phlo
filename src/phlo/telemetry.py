@@ -308,11 +308,37 @@ def configure(**overrides: Any) -> bool:
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
             _attach_journal_drain(runtime, journal_dir)
+        _flush_when_worker_exits()
     except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
         _configure_failed = True
         return False
     return True
+
+
+def _flush_when_worker_exits() -> None:
+    """In a ``multiprocessing`` worker, deliver queued events before it exits.
+
+    The observe runtime delivers events on a background thread and flushes
+    them from an ``atexit`` handler, but a ``multiprocessing`` worker (a
+    Dagster step worker, for example) ends with ``os._exit`` and never runs
+    ``atexit``. Its last events (a step's write, checks and outcome) were
+    lost whenever the delivery thread lagged behind. ``multiprocessing``
+    runs its own finalizers as such a worker ends, so flush from one.
+    """
+    import multiprocessing
+    from multiprocessing import util
+
+    if multiprocessing.parent_process() is None:
+        return
+    util.Finalize(None, _shutdown_runtime, exitpriority=100)
+
+
+def _shutdown_runtime() -> None:
+    runtime = _import_optional("observe_core.runtime")
+    if runtime is not None and hasattr(runtime, "shutdown"):
+        with contextlib.suppress(Exception):
+            runtime.shutdown()
 
 
 def _attach_pretty_drain(runtime: Any) -> None:
@@ -359,6 +385,39 @@ def _attach_journal_drain(runtime: Any, journal_dir: Any) -> None:
 
 def reset_for_tests() -> None:
     """Reset cached SDK/config state and the process runtime. Intended for tests only."""
+    _forget_configuration()
+
+
+def reset_after_fork() -> None:
+    """Forget the parent's telemetry setup in a freshly forked process.
+
+    A process forked from a long-lived parent (the warm materialize worker)
+    inherits the parent's "already configured" flags, journal drain and
+    run session. The child serves a different command, so it must configure
+    telemetry again from its own environment on first use.
+    """
+    _forget_configuration()
+
+
+def release_for_fork(timeout: float = 2.0) -> None:
+    """Stop this process's observe runtime so the process can fork safely.
+
+    The runtime delivers events on worker threads, and a process must not
+    fork while another thread may hold a lock. A long-lived parent that
+    forks workers (the warm materialize worker) calls this once it has
+    loaded; pending events are flushed first. Telemetry is configured again
+    on the next use, in the parent or in a child.
+    """
+    runtime = _import_optional("observe_core.runtime")
+    if runtime is not None and hasattr(runtime, "shutdown"):
+        try:
+            runtime.shutdown(timeout)
+        except Exception as exc:  # noqa: BLE001  # reason: telemetry must never abort its caller
+            logger.warning("phlo_observe_release_failed", error=str(exc))
+    _forget_configuration()
+
+
+def _forget_configuration() -> None:
     global _configured, _configure_failed, _sdk_checked, _enabled_override
     global _pretty_drain_attached, _pretty_attach_attempted, _journal_drain_attached
     global _journal_drain
@@ -465,7 +524,7 @@ class _Announced:
 def current_correlation() -> dict[str, Any]:
     """The run, step and span the calling code is in; empty outside a run."""
     effective = _import_optional("observe_core.context", "effective_correlation")
-    if effective is None or _journal_drain is None:
+    if effective is None or _journal() is None:
         return {}
     try:
         correlation = dict(effective())
@@ -476,12 +535,25 @@ def current_correlation() -> dict[str, Any]:
 
 def keeps_debug_on_failure() -> bool:
     """Whether a failed step's debug detail is written to the run journal."""
-    return _journal_drain is not None and TelemetryProcessSettings().run_keep_debug
+    return _journal() is not None and TelemetryProcessSettings().run_keep_debug
+
+
+def _journal() -> Any | None:
+    """This process's run journal drain, configuring telemetry first if need be.
+
+    The journal is attached when telemetry is configured, which usually
+    happens on the first logged event. A process that logged nothing yet
+    (a run forked from the warm worker, for example) configures it here, so
+    journal-only records are never dropped for want of an earlier event.
+    """
+    if _journal_drain is None and not _configured:
+        _ensure_configured()
+    return _journal_drain
 
 
 def write_to_journal(records: list[dict[str, Any]]) -> None:
     """Append ready-made events to the run journal only (never raises)."""
-    drain = _journal_drain
+    drain = _journal()
     if drain is None or not records:
         return
     try:
@@ -496,7 +568,7 @@ def write_to_journal(records: list[dict[str, Any]]) -> None:
 
 def _note_started(kind: str, name: str | None) -> None:
     """Append a ``work.started`` line to the run journal (never raises)."""
-    drain = _journal_drain
+    drain = _journal()
     if drain is None:
         return
     effective = _import_optional("observe_core.context", "effective_correlation")

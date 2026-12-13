@@ -71,6 +71,11 @@ class DagsterSettings(BaseConfig):
     phlo_force_multiprocess_executor: bool = Field(
         default=False, description="Force use of multiprocess executor"
     )
+    phlo_warm_worker: bool = Field(
+        default=True,
+        description="Run `phlo materialize` in the warm worker that keeps the definitions "
+        "loaded in the Dagster container; false starts a fresh process for every command.",
+    )
     phlo_host_platform: str | None = Field(
         default=None,
         description="Host platform for executor selection (Darwin/Linux/Windows). "
@@ -116,6 +121,11 @@ class DagsterProcessSettings(ProcessOverrides):
         None,
         validation_alias="PHLO_CONTRACT_REFRESH_SELECTION",
         description="Optional selection for automatic contract refresh.",
+    )
+    phlo_warm_worker_idle_seconds: float = Field(
+        1800.0,
+        validation_alias="PHLO_WARM_WORKER_IDLE_SECONDS",
+        description="Seconds the warm materialize worker waits for a command before it exits; default 1800.",
     )
     phlo_dagster_incident_location_env_map: str | None = Field(
         None,

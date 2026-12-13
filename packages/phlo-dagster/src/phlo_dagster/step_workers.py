@@ -10,8 +10,11 @@ the seven seconds a small ingestion step took.
 * Workers fork from a ``forkserver`` that has already imported the heavy
   third-party libraries (:data:`PRELOADED_MODULES`), so a worker starts in
   about a second. Only libraries that start no threads when imported are
-  preloaded (never phlo itself or the project's definitions), so forking
-  from the server is safe.
+  preloaded, so forking from the server is safe.
+* In a run forked from the warm worker, which checked that loading the
+  definitions leaves no thread running once run telemetry is released, the
+  forkserver also loads phlo's definitions (:data:`DEFINITIONS_PRELOAD_MODULE`),
+  so a worker starts with them loaded instead of loading them again.
 * A run with exactly one step (one asset, or one dbt group of many models)
   runs it in the run's own process. A worker process would add only its
   start-up time to such a run.
@@ -63,6 +66,25 @@ PRELOADED_MODULES = (
 WORKER_GC_MODULE = "phlo_dagster.worker_gc"
 #: The definitions module that resumes collection once it has loaded.
 RESUMING_DEFINITIONS = "phlo_dagster.framework.definitions"
+
+
+#: Imported last by the forkserver when the definitions are known to fork
+#: safely: workers then start with them loaded (see ``phlo_dagster.worker_definitions``).
+DEFINITIONS_PRELOAD_MODULE = "phlo_dagster.worker_definitions"
+
+_definitions_fork_safely = False
+
+
+def preload_definitions_in_workers() -> None:
+    """Let this process's forkserver load phlo's definitions before forking workers.
+
+    Only for a process that knows loading the definitions in this environment
+    leaves no thread running once run telemetry is released: a run forked
+    from the warm worker (``phlo_dagster.warm_worker``), which checked exactly
+    that before serving. Without it, workers load the definitions themselves.
+    """
+    global _definitions_fork_safely
+    _definitions_fork_safely = True
 
 
 def _loads_resuming_definitions(job: Any) -> bool:
@@ -120,6 +142,8 @@ def _with_warm_workers(config: dict[str, Any], resumes_collection: bool = False)
     preload = preloaded_modules()
     if resumes_collection:
         preload = [WORKER_GC_MODULE, *preload]
+        if _definitions_fork_safely:
+            preload.append(DEFINITIONS_PRELOAD_MODULE)
     return {**config, "start_method": {"forkserver": {"preload_modules": preload}}}
 
 

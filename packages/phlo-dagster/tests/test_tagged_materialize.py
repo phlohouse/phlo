@@ -23,6 +23,27 @@ class _Backend:
         return ["docker", "exec", container_name, *command[len(wrapper) :]]
 
 
+def test_phlo_materialize_runs_fresh_when_the_warm_worker_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from phlo_dagster import settings
+
+    monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
+    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    commands = {}
+    for value in ("true", "false"):
+        monkeypatch.setenv("PHLO_WARM_WORKER", value)
+        settings.get_settings.cache_clear()
+        commands[value] = materialization_command.build_materialization_command(
+            _Backend(), "dagster", "orders", None
+        )
+    settings.get_settings.cache_clear()
+
+    assert "phlo_dagster.warm_run" in commands["true"]
+    assert "phlo_dagster.tagged_materialize" in commands["false"]
+    assert "phlo_dagster.warm_run" not in commands["false"]
+
+
 def test_command_tags_runs_with_the_default_environment_ref(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -35,7 +56,7 @@ def test_command_tags_runs_with_the_default_environment_ref(
     assert argv[3:11] == [
         "python",
         "-m",
-        "phlo_dagster.tagged_materialize",
+        "phlo_dagster.warm_run",
         "--location",
         "defs",
         "phlo/ref=main",
@@ -57,7 +78,7 @@ def test_command_passes_a_chosen_partition_as_a_default(
     assert argv[3:9] == [
         "python",
         "-m",
-        "phlo_dagster.tagged_materialize",
+        "phlo_dagster.warm_run",
         "--default-partition",
         "2026-02-03",
         "--",
@@ -74,7 +95,7 @@ def test_command_without_environments_still_tags_the_run_worker(
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", None
     )
-    assert argv[3:7] == ["python", "-m", "phlo_dagster.tagged_materialize", "--"]
+    assert argv[3:7] == ["python", "-m", "phlo_dagster.warm_run", "--"]
 
 
 def _workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
