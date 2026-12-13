@@ -308,11 +308,37 @@ def configure(**overrides: Any) -> bool:
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
             _attach_journal_drain(runtime, journal_dir)
+        _flush_when_worker_exits()
     except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
         _configure_failed = True
         return False
     return True
+
+
+def _flush_when_worker_exits() -> None:
+    """In a ``multiprocessing`` worker, deliver queued events before it exits.
+
+    The observe runtime delivers events on a background thread and flushes
+    them from an ``atexit`` handler, but a ``multiprocessing`` worker (a
+    Dagster step worker, for example) ends with ``os._exit`` and never runs
+    ``atexit``. Its last events (a step's write, checks and outcome) were
+    lost whenever the delivery thread lagged behind. ``multiprocessing``
+    runs its own finalizers as such a worker ends, so flush from one.
+    """
+    import multiprocessing
+    from multiprocessing import util
+
+    if multiprocessing.parent_process() is None:
+        return
+    util.Finalize(None, _shutdown_runtime, exitpriority=100)
+
+
+def _shutdown_runtime() -> None:
+    runtime = _import_optional("observe_core.runtime")
+    if runtime is not None and hasattr(runtime, "shutdown"):
+        with contextlib.suppress(Exception):
+            runtime.shutdown()
 
 
 def _attach_pretty_drain(runtime: Any) -> None:
@@ -465,7 +491,7 @@ class _Announced:
 def current_correlation() -> dict[str, Any]:
     """The run, step and span the calling code is in; empty outside a run."""
     effective = _import_optional("observe_core.context", "effective_correlation")
-    if effective is None or _journal_drain is None:
+    if effective is None or _journal() is None:
         return {}
     try:
         correlation = dict(effective())
@@ -476,12 +502,25 @@ def current_correlation() -> dict[str, Any]:
 
 def keeps_debug_on_failure() -> bool:
     """Whether a failed step's debug detail is written to the run journal."""
-    return _journal_drain is not None and TelemetryProcessSettings().run_keep_debug
+    return _journal() is not None and TelemetryProcessSettings().run_keep_debug
+
+
+def _journal() -> Any | None:
+    """This process's run journal drain, configuring telemetry first if need be.
+
+    The journal is attached when telemetry is configured, which usually
+    happens on the first logged event. A process that logged nothing yet
+    configures it here, so journal-only records (a run's outcome) are never
+    dropped for want of an earlier event.
+    """
+    if _journal_drain is None and not _configured:
+        _ensure_configured()
+    return _journal_drain
 
 
 def write_to_journal(records: list[dict[str, Any]]) -> None:
     """Append ready-made events to the run journal only (never raises)."""
-    drain = _journal_drain
+    drain = _journal()
     if drain is None or not records:
         return
     try:
@@ -496,7 +535,7 @@ def write_to_journal(records: list[dict[str, Any]]) -> None:
 
 def _note_started(kind: str, name: str | None) -> None:
     """Append a ``work.started`` line to the run journal (never raises)."""
-    drain = _journal_drain
+    drain = _journal()
     if drain is None:
         return
     effective = _import_optional("observe_core.context", "effective_correlation")
