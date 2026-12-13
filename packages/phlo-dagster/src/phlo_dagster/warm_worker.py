@@ -47,6 +47,7 @@ import json
 import os
 import select
 import socket
+import stat
 import struct
 import sys
 import time
@@ -144,6 +145,24 @@ PRELOADED_MODULES = (
 
 #: Length prefix of every message on the socket.
 HEADER = struct.Struct("!Q")
+
+
+def private_state_directory() -> bool:
+    """Whether the state directory exists and only this user can reach it.
+
+    A request carries the caller's environment, secrets included, and its
+    standard streams, so neither side uses a directory another user could
+    have made or could write to.
+    """
+    try:
+        found = STATE_DIRECTORY.lstat()
+    except OSError:
+        return False
+    return (
+        stat.S_ISDIR(found.st_mode)
+        and found.st_uid == os.getuid()
+        and not found.st_mode & (stat.S_IRWXG | stat.S_IRWXO)
+    )
 
 
 def is_per_command(name: str) -> bool:
@@ -603,6 +622,9 @@ def main() -> int:
     import fcntl
 
     STATE_DIRECTORY.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not private_state_directory():
+        _log(f"not serving: {STATE_DIRECTORY} is not private to this user")
+        return 0
     lock = (STATE_DIRECTORY / LOCK_NAME).open("w")  # noqa: SIM115  # reason: held for the process lifetime
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

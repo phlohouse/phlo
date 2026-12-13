@@ -258,7 +258,7 @@ _SERVER = textwrap.dedent(
 def served(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     root = _project(tmp_path)
     state = tmp_path / "state"
-    state.mkdir()
+    state.mkdir(mode=0o700)
     monkeypatch.setattr(warm_worker, "STATE_DIRECTORY", state)
     env = _stable_environment()
     process = subprocess.Popen(
@@ -334,6 +334,24 @@ def test_a_stale_worker_hands_the_command_back(served: Path) -> None:
 
 # ---------------------------------------------------------------------------
 # The command phlo materialize runs
+
+
+def test_a_directory_others_can_reach_is_never_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    monkeypatch.setattr(warm_worker, "STATE_DIRECTORY", state)
+    assert warm_worker.private_state_directory()
+
+    state.chmod(0o777)
+    connect = pytest.fail
+    monkeypatch.setattr(warm_run.socket, "socket", connect)
+    monkeypatch.setattr(warm_run.subprocess, "Popen", pytest.fail)
+
+    assert not warm_worker.private_state_directory()
+    assert warm_run.run_warm(["--"]) is None
+    warm_run.start_worker()
 
 
 def test_without_a_worker_the_command_is_not_run_warm(

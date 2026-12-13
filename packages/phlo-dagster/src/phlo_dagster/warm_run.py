@@ -45,6 +45,8 @@ def _forward_signals(pid: int) -> None:
 
 def run_warm(argv: Sequence[str]) -> int | None:
     """Run in the warm worker; None when it cannot (not serving, or stale)."""
+    if not warm_worker.private_state_directory():
+        return None
     path = warm_worker.STATE_DIRECTORY / warm_worker.SOCKET_NAME
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -89,6 +91,8 @@ def start_worker() -> None:
     directory = warm_worker.STATE_DIRECTORY
     try:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not warm_worker.private_state_directory():
+            return
         log = (directory / warm_worker.LOG_NAME).open("ab")  # noqa: SIM115  # reason: handed to the child
     except OSError:
         return
