@@ -43,7 +43,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -60,6 +60,7 @@ from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 import phlo.telemetry as phlo_observe
+from phlo_iceberg import concurrency as iceberg_concurrency
 from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.catalog import create_namespace, get_catalog
 from phlo_iceberg.schema_alignment import (
@@ -69,6 +70,9 @@ from phlo_iceberg.schema_alignment import (
     validate_schema_policy,
 )
 from phlo_iceberg.storage import list_storage_files, storage_path_key
+
+# Several tables may commit at once in one process (threaded steps).
+iceberg_concurrency.install()
 
 logger = get_logger(__name__)
 
@@ -162,6 +166,41 @@ class _MergeKeyPredicate(In):
         return bound
 
 
+def _may_hold_keys(table: Table, unique_key: str | None, rows: pa.Table) -> bool:
+    """Whether any data file of ``table`` may hold a key of ``rows``.
+
+    A merge deletes the incoming keys before it appends them. Building that
+    delete costs a Python object per key (seconds for a large batch) and
+    reads every manifest, which is wasted when no file can match, as on a
+    table's first load or a batch of new keys: the files' column bounds say
+    so without the per-key predicate. Any doubt (no bounds, nulls) means yes.
+    """
+    import pyarrow.compute as pc
+    from pyiceberg.expressions import And, GreaterThanOrEqual, LessThanOrEqual, Reference
+
+    if unique_key is None:
+        return True
+    column = rows.column(unique_key)
+    if column.null_count:
+        return True
+    bounds = cast(Any, pc).min_max(column)
+    low, high = bounds["min"].as_py(), bounds["max"].as_py()
+    if low is None or high is None:
+        return True
+    try:
+        if table.current_snapshot() is None:
+            return False
+        candidates = table.scan(
+            row_filter=And(
+                GreaterThanOrEqual(term=Reference(unique_key), value=low),
+                LessThanOrEqual(term=Reference(unique_key), value=high),
+            )
+        ).plan_files()
+        return any(True for _ in candidates)
+    except Exception:  # noqa: BLE001  # reason: an unprovable miss takes the full delete
+        return True
+
+
 def _snapshot_stamp() -> dict[str, Any]:
     """Write arguments naming the run and step doing this write, if any."""
     stamp = phlo_observe.work_stamp()
@@ -201,7 +240,7 @@ def _write_arrow_table(
                 if operation == "overwrite":
                     writer.overwrite(aligned, **stamp)
                 else:
-                    if operation == "merge" and keys:
+                    if operation == "merge" and keys and _may_hold_keys(table, unique_key, aligned):
                         assert unique_key is not None
                         # Each delete can scan and rewrite matching files. One
                         # predicate avoids repeating that work for every key batch.

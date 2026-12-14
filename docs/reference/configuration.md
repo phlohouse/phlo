@@ -490,7 +490,7 @@ The observability profile writes the local observer endpoint and enables concise
 | `PHLO_FORCE_MULTIPROCESS_EXECUTOR` | `false` | Force multiprocess execution. |
 | `PHLO_HOST_PLATFORM` | unset | Host platform override. |
 
-On Linux the default executor runs each step of a multi-step run in a worker process forked from a server that has already imported Dagster, dlt, pyiceberg, pandas and pyarrow, and runs a single-step run (one asset, or one dbt group) in the run's own process. macOS hosts run every step in-process. `PHLO_FORCE_MULTIPROCESS_EXECUTOR` gives Dagster's own multiprocess executor, which starts a new Python for every step.
+The default executor runs a run's steps on threads (up to 16 at once), because phlo's steps mostly wait on the catalogue, object store, query engine and run storage. On Linux, when many steps are ready at once, they are split into batches: the run's own process runs one batch, and up to one worker process per CPU (forked from a server that has already imported Dagster, dlt, pyiceberg, pandas and pyarrow) each load the definitions once and run another batch, so a wide run is not held to one CPU. macOS hosts run every step on threads of the run's own process. `PHLO_FORCE_IN_PROCESS_EXECUTOR` runs steps one at a time in the run's process; `PHLO_FORCE_MULTIPROCESS_EXECUTOR` gives Dagster's own multiprocess executor, which starts a new Python for every step.
 
 #### DltSettings
 

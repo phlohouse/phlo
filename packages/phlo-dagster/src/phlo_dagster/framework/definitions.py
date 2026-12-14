@@ -53,7 +53,7 @@ from phlo_dagster.framework.asset_check_inventory import add_asset_check_invento
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
 from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
 from phlo_dagster.run_end import noting_run_end
-from phlo_dagster.step_workers import step_worker_executor
+from phlo_dagster.step_threads import step_thread_executor
 from phlo_dagster.settings import get_settings
 from phlo.logging import get_logger, setup_logging
 
@@ -138,9 +138,9 @@ def _default_executor() -> dg.ExecutorDefinition | None:
 
     Explicit force-in-process and force-multiprocess overrides win, followed
     by the configured host platform and finally ``platform.system()``.
-    Defaults to the in-process executor on Darwin/macOS because DuckDB has
-    been crashing (SIGBUS) when multiprocessing runs under Docker
-    Desktop/Colima on macOS.
+    The default runs steps on threads (:mod:`phlo_dagster.step_threads`); on
+    Darwin/macOS hosts only in the run's own process, because DuckDB has been
+    crashing (SIGBUS) when multiprocessing runs under Docker Desktop/Colima.
     """
     settings = get_settings()
 
@@ -163,15 +163,18 @@ def _default_executor() -> dg.ExecutorDefinition | None:
     else:
         logger.info("using_phlo_host_platform", host_platform=host_platform)
 
-    # Use in-process executor if host is macOS
+    # On macOS hosts no worker processes: DuckDB crashed (SIGBUS) in forked
+    # workers under Docker Desktop/Colima. Steps still share the run's process
+    # on threads, which forks nothing.
     if host_platform == "Darwin":
-        logger.info("Using in-process executor (host platform: Darwin/macOS)")
-        return noting_run_end(dg.in_process_executor)
+        logger.info("using_step_thread_executor_in_process", host_platform=host_platform)
+        return noting_run_end(step_thread_executor).configured({"workers": 1})
 
-    # Default for Linux: worker processes forked from a warm server, and a
-    # one-step run in the run's own process (see phlo_dagster.step_workers).
-    logger.info("using_multiprocess_executor", host_platform=host_platform)
-    return noting_run_end(step_worker_executor).configured({"max_concurrent": 4})
+    # Default for Linux: steps on threads of the run's process, with batches
+    # of ready steps spread over warm worker processes (see
+    # phlo_dagster.step_threads).
+    logger.info("using_step_thread_executor", host_platform=host_platform)
+    return noting_run_end(step_thread_executor)
 
 
 def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:
