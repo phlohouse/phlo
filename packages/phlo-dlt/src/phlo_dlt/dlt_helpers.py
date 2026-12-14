@@ -729,6 +729,15 @@ def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
     return dlt.resource(source, name=name, columns=cast(TTableSchemaColumns, columns))
 
 
+def _is_string_field(dtype: Any) -> bool:
+    """Return whether a Pandera column holds strings, not other Python objects.
+
+    Pandas reports object dtype (dates, decimals, ``object``) as a string
+    dtype; forcing those to text staged dates as strings the table rejects.
+    """
+    return pd.api.types.is_string_dtype(dtype) and not pd.api.types.is_object_dtype(dtype)
+
+
 def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | None) -> Any:
     """Apply declared string types as DLT staging hints, preserving caller hints.
 
@@ -746,7 +755,7 @@ def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | Non
     string_columns = {
         name
         for name, column in schema.columns.items()
-        if pd.api.types.is_string_dtype(getattr(column.dtype, "type", column.dtype))
+        if _is_string_field(getattr(column.dtype, "type", column.dtype))
     }
     if not string_columns:
         return dlt_source
@@ -864,8 +873,17 @@ def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
     import pyarrow as pa
     import pyarrow.parquet as pq
 
+    def decoded(schema: pa.Schema) -> pa.Schema:
+        # DLT dictionary-encodes its load id in Arrow loads only, so a load
+        # that mixes Arrow and row items holds both spellings of one column.
+        return pa.schema(
+            field.with_type(field.type.value_type) if pa.types.is_dictionary(field.type) else field
+            for field in schema
+        )
+
     schema = pa.unify_schemas(
-        [pq.read_schema(str(path)) for path in parquet_paths], promote_options="permissive"
+        [decoded(pq.read_schema(str(path))) for path in parquet_paths],
+        promote_options="permissive",
     )
     combined = parquet_paths[0].parent / f"phlo-load-{ulid.ULID()}.parquet"
     with pq.ParquetWriter(str(combined), schema) as writer:
