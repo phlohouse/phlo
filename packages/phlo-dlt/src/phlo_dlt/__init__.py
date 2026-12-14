@@ -124,6 +124,7 @@ def __getattr__(name: str) -> Any:
         "partitioned_sql_resource",
         "partitioned_sql_source",
         "run_partitioned_sql",
+        "run_partitioned_sql_batches",
     }:
         from phlo_dlt import partitioned_sql
 
@@ -141,4 +142,5 @@ __all__ = [
     "partitioned_sql_source",
     "phlo_ingestion",
     "run_partitioned_sql",
+    "run_partitioned_sql_batches",
 ]

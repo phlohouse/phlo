@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import dlt
@@ -110,3 +111,24 @@ def test_executor_applies_hints_before_staging(monkeypatch, tmp_path: Path) -> N
 
     with pytest.raises(RuntimeError, match="staging boundary reached"):
         ingester.run_ingestion(partition_key="2026-01-01")
+
+
+class ObjectTypedRecords(DataFrameModel):
+    """Schema whose date and decimal columns Pandas reports as object dtype."""
+
+    record_id: str
+    day: date
+    amount: Decimal
+
+
+def test_validation_schema_hints_leave_object_columns_to_dlt() -> None:
+    @dlt.resource(name="records")
+    def records():
+        yield {"record_id": "1", "day": date(2024, 1, 1), "amount": Decimal("1.5")}
+
+    resource = apply_validation_schema_hints(records(), ObjectTypedRecords)
+
+    columns = resource.compute_table_schema()["columns"]
+    assert columns["record_id"]["data_type"] == "text"
+    assert "data_type" not in columns.get("day", {})
+    assert "data_type" not in columns.get("amount", {})
