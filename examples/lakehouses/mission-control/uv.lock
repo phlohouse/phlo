@@ -2539,6 +2539,7 @@ version = "0.19.0"
 source = { editable = "../../../packages/phlo-dlt" }
 dependencies = [
     { name = "dlt" },
+    { name = "numpy" },
     { name = "pandas" },
     { name = "phlo" },
     { name = "pyarrow" },
@@ -2549,6 +2550,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "dlt", specifier = ">=1.18.2" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "phlo", editable = "../../../" },
     { name = "pyarrow", specifier = ">=26.0.0,<27" },
