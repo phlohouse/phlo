@@ -441,7 +441,7 @@ Source: `packages/phlo-dbt/src/phlo_dbt/settings.py`
 | `dbt_query_password` | `["DBT_QUERY_PASSWORD"]` | `<class 'str'>` | false | `""` | Query engine password for generated dbt profiles |
 | `dbt_query_port` | `["DBT_QUERY_PORT"]` | `<class 'int'>` | false | `8080` | Query engine port for generated dbt profiles |
 | `dbt_query_schema` | `["DBT_QUERY_SCHEMA"]` | `<class 'str'>` | false | `raw` | Default schema for generated dbt profiles |
-| `dbt_query_threads` | `["DBT_QUERY_THREADS"]` | `<class 'int'>` | false | `2` | Worker threads for generated dbt profiles |
+| `dbt_query_threads` | `["DBT_QUERY_THREADS"]` | `<class 'int'>` | false | `8` | Worker threads for generated dbt profiles |
 | `dbt_query_user` | `["DBT_QUERY_USER"]` | `<class 'str'>` | false | `dagster` | Query engine user for generated dbt profiles |
 | `dbt_shared_schema` | `["DBT_SHARED_SCHEMA"]` | `<class 'bool'>` | false | `false` | Keep the shared dbt_query_schema for every activated project. By default, multi-project activation isolates each project in its own schema ({project_name}_{schema}) so independent domains do not write into the same relations. |
 

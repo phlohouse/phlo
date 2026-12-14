@@ -11,6 +11,10 @@ Imported by the phlo-api backend and phlo-dagster framework to populate the capa
 
 from __future__ import annotations
 
+import hashlib
+import os
+import threading
+from pathlib import Path
 from typing import Any
 
 from phlo.application.observability import (
@@ -23,6 +27,7 @@ from phlo.capabilities.authorization import (
     register_default_capability_providers as register_default_authorization_providers,
 )
 from phlo.capabilities.registry import (
+    get_capability_registry,
     iter_provider_capabilities,
     register_capability,
 )
@@ -35,6 +40,46 @@ from phlo.plugins.discovery.registry import get_global_registry
 logger = get_logger(__name__)
 
 
+_DISCOVERY_LOCK = threading.RLock()
+# (inputs fingerprint, capability registry revision) after the last discovery.
+_last_discovery: tuple[tuple[Any, ...], int] | None = None
+
+
+def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
+    """Return everything a discovery's result depends on, cheaply.
+
+    Providers build their specs from the installed plugins, the environment
+    and the project's configuration files, so discovery is repeated only when
+    one of those changed (or someone changed the capability registry since).
+    """
+    from phlo.config.project import _default_project_root
+
+    root = _default_project_root()
+    stamps = []
+    for path in (root / "phlo.yaml", root / ".env", root / ".phlo" / ".env", root / ".phlo"):
+        try:
+            stat = path.stat()
+        except OSError:
+            stamps.append(None)
+        else:
+            stamps.append((stat.st_mtime_ns, stat.st_size))
+    rbac = root / ".phlo" / "authorization"
+    if rbac.is_dir():
+        stamps.extend(
+            (str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(rbac.rglob("*"))
+        )
+    environment = hashlib.sha256(
+        "\0".join(f"{k}={v}" for k, v in sorted(os.environ.items())).encode()
+    ).hexdigest()
+    return (
+        authentication,
+        str(Path(root).resolve()),
+        get_global_registry().version,
+        environment,
+        tuple(stamps),
+    )
+
+
 def discover_capabilities(*, authentication: bool = True) -> None:
     """Discover capability providers and register their specs.
 
@@ -42,7 +87,23 @@ def discover_capabilities(*, authentication: bool = True) -> None:
     OIDC provider fetches the identity provider's keys when it is built; the
     production readiness report checks that configuration itself and must not
     contact the network in its static stage.
+
+    A repeat call whose inputs (installed plugins, environment, project
+    configuration files) are unchanged, and after which nothing changed the
+    capability registry, does nothing: the registry already holds its result.
+    Each step of a run resolves its capabilities this way, so the steps of one
+    run share one discovery.
     """
+    global _last_discovery
+    with _DISCOVERY_LOCK:
+        inputs = _discovery_inputs(authentication)
+        if _last_discovery == (inputs, get_capability_registry().revision):
+            return
+        _discover_capabilities(authentication)
+        _last_discovery = (inputs, get_capability_registry().revision)
+
+
+def _discover_capabilities(authentication: bool) -> None:
     logger.info("capability_discovery_started")
     if authentication:
         register_default_authentication_providers()

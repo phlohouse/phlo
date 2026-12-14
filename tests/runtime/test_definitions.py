@@ -33,16 +33,21 @@ def test_default_executor_honors_platform() -> None:
         with patch("platform.system", return_value="Darwin"):
             from phlo_dagster.framework.definitions import _default_executor
 
-            executor = _default_executor()
-            assert executor is not None
-            assert executor.name == "in_process"
+            mac = _default_executor()
 
         with patch("platform.system", return_value="Linux"):
             from phlo_dagster.framework.definitions import _default_executor
 
-            executor = _default_executor()
-            assert executor is not None
-            assert executor.name == "multiprocess"
+            linux = _default_executor()
+
+    # Both run steps on threads; only Linux may also start worker processes.
+    assert mac is not None and linux is not None
+    assert mac.name == linux.name == "step_threads"
+    linux_config = linux.config_schema.as_field().config_type
+    mac_config = mac.config_schema.as_field().config_type
+    assert "workers" in linux_config.fields
+    # macOS is configured (workers=1), so its config can no longer be set.
+    assert not hasattr(mac_config, "fields")
 
 
 def test_default_executor_honors_force_flags() -> None:

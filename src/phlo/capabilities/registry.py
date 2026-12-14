@@ -398,6 +398,12 @@ class CapabilityRegistry:
 
     _families: dict[str, CapabilityFamily[Any, Any]] = field(init=False, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _revision: int = field(default=0, init=False, repr=False)
+
+    @property
+    def revision(self) -> int:
+        """Return a counter that changes whenever any family's specs change."""
+        return self._revision
 
     def __post_init__(self) -> None:
         self._families = {
@@ -414,6 +420,7 @@ class CapabilityRegistry:
             )
         with self._lock:
             self._families[family].register(spec)
+            self._revision += 1
 
     def list(self, family: str) -> builtins.list[Any]:
         """Return a snapshot list of registered specs for one family."""
@@ -426,12 +433,14 @@ class CapabilityRegistry:
         capability_family(family)
         with self._lock:
             self._families[family].clear()
+            self._revision += 1
 
     def clear_all(self) -> None:
         """Remove all specs from every capability family."""
         with self._lock:
             for family_name in CAPABILITY_FAMILIES:
                 self._families[family_name].clear()
+            self._revision += 1
 
 
 _GLOBAL_REGISTRY = CapabilityRegistry()

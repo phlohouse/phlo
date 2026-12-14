@@ -9,6 +9,7 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "dlt>=1.18.2",
+    "numpy>=1.26",
     "pandas>=2.3.3",
     "pyarrow>=26.0.0,<27",
     "pyiceberg>=0.10.0,<0.12",

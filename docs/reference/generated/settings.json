@@ -2845,7 +2845,7 @@
         {
           "alias": "dbt_query_threads",
           "annotation": "<class 'int'>",
-          "default": 2,
+          "default": 8,
           "description": "Worker threads for generated dbt profiles",
           "environment_names": [
             "DBT_QUERY_THREADS"

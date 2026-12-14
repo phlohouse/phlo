@@ -184,7 +184,9 @@ class DbtSettings(BaseConfig):
         description="Auth method for generated dbt profiles",
     )
     dbt_query_threads: int = Field(
-        default=2,
+        # dbt's threads mostly wait on the query engine: views and small
+        # tables finish far faster with more in flight than the host has CPUs.
+        default=8,
         description="Worker threads for generated dbt profiles",
     )
 

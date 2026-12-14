@@ -35,6 +35,7 @@ See Also:
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -43,6 +44,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import dlt
+import numpy as np
+import pyarrow as pa
 import pandas as pd
 import ulid
 from dlt.common.pipeline import LoadInfo
@@ -194,6 +197,41 @@ def generate_row_id() -> str:
     return str(ulid.ULID())
 
 
+_CROCKFORD = np.frombuffer(b"0123456789ABCDEFGHJKMNPQRSTVWXYZ", dtype=np.uint8)
+_ULID_BITS = 1 << np.arange(4, -1, -1, dtype=np.uint8)
+
+
+def generate_row_ids(count: int) -> pa.StringArray:
+    """Return ``count`` ULID strings as one Arrow array, without a Python object per row.
+
+    Equivalent to ``count`` calls of :func:`generate_row_id` within one
+    millisecond: a 48-bit millisecond timestamp, then 80 bits that start
+    random and increase by one per row (ULID's monotonic form), so the ids
+    sort in row order, in ULID's 26-character Crockford base32 form.
+    """
+    if count <= 0:
+        return pa.array([], type=pa.string())
+    stamp = int(time.time() * 1000).to_bytes(6, "big")
+    random = os.urandom(10)
+    # High 16 random bits stay fixed; the low 64 start below 2**63, so adding
+    # the row number cannot carry into them.
+    low = int.from_bytes(random[2:], "big") & ((1 << 63) - 1)
+    lows = (np.uint64(low) + np.arange(count, dtype=np.uint64)).astype(">u8")
+    raw = np.empty((count, 16), dtype=np.uint8)
+    raw[:, :6] = np.frombuffer(stamp, dtype=np.uint8)
+    raw[:, 6:8] = np.frombuffer(random[:2], dtype=np.uint8)
+    raw[:, 8:] = lows.view(np.uint8).reshape(count, 8)
+    # 128 bits, left-padded to 130, read as 26 five-bit Crockford digits.
+    bits = np.zeros((count, 130), dtype=np.uint8)
+    bits[:, 2:] = np.unpackbits(raw, axis=1)
+    digits = bits.reshape(count, 26, 5) @ _ULID_BITS
+    text = _CROCKFORD[digits]
+    offsets = np.arange(0, 26 * count + 1, 26, dtype=np.int32)
+    return pa.Array.from_buffers(
+        pa.string(), count, [None, pa.py_buffer(offsets), pa.py_buffer(text.tobytes())]
+    )
+
+
 def get_branch_from_context(context: Any) -> str:
     """Return the table-store branch resolved from the runtime context.
 
@@ -317,12 +355,11 @@ def inject_metadata_columns(
 
     ingested_at = datetime.now(timezone.utc)
 
-    row_ids = [generate_row_id() for _ in range(num_rows)]
-    row_id_col = pa.array(row_ids, type=pa.string())
+    row_id_col = generate_row_ids(num_rows)
 
-    ingested_at_col = pa.array([ingested_at] * num_rows, type=pa.timestamp("us", tz="UTC"))
-    partition_date_col = pa.array([partition_date] * num_rows, type=pa.string())
-    run_id_col = pa.array([run_id] * num_rows, type=pa.string())
+    ingested_at_col = pa.repeat(pa.scalar(ingested_at, type=pa.timestamp("us", tz="UTC")), num_rows)
+    partition_date_col = pa.repeat(pa.scalar(partition_date, type=pa.string()), num_rows)
+    run_id_col = pa.repeat(pa.scalar(run_id, type=pa.string()), num_rows)
 
     arrow_table = arrow_table.append_column("_phlo_row_id", row_id_col)
     arrow_table = arrow_table.append_column("_phlo_ingested_at", ingested_at_col)
