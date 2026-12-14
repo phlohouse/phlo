@@ -78,6 +78,10 @@ from importlib import import_module
 from importlib.metadata import version
 from typing import Any
 
+from phlo._arrow_timezones import keep_arrow_timezones
+
+keep_arrow_timezones()
+
 __version__ = version("phlo")
 
 _CONTRACT_EXPORTS = {"Consumer", "SLA"}

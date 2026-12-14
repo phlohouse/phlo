@@ -1,0 +1,2 @@
+### Fixed
+- phlo: importing Pandera set `PYARROW_IGNORE_TIMEZONE=1` for the whole process, so pyarrow stored timezone-aware datetimes built from Python values at their local wall-clock time as UTC (12:00+02:00 became 12:00 UTC instead of 10:00 UTC). This affected `phlo migrate tables` copies from sources that return non-UTC timestamps, Kafka and Polaris rows built with `Table.from_pylist`, and user code doing the same. Importing phlo now clears the switch, before or after Pandera, unless PySpark (which needs it) is installed
