@@ -250,4 +250,12 @@ fi
 mkdir -p "$runtime_home"
 chown "$runtime_user" "$runtime_home"
 chmod 700 "$runtime_home"
+# The root bootstrap above writes into the mounted project (the editable
+# install's *.egg-info, uv's cache under .phlo). Hand what it left back to the
+# host identity, or the host user's next install or run cannot write there.
+# -xdev stays off nested mounts such as read-only secrets.
+if [ -n "${PHLO_RUNTIME_UID:-}" ] && [ -n "$PHLO_PROJECT_PATH" ] && [ -d "$PHLO_PROJECT_PATH" ]; then
+    find "$PHLO_PROJECT_PATH" -xdev -user 0 -print0 2>/dev/null \
+        | xargs -0 -r chown -h "$runtime_user" 2>/dev/null || true
+fi
 exec gosu "$runtime_user" env HOME="$runtime_home" "$@"

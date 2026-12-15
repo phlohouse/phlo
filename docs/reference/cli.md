@@ -2379,6 +2379,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `service_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `command` | argument | none | `text` | false | `Sentinel.UNSET` | nargs=-1 |
 | `tty` | option | `--tty` `--no-tty` | `boolean` | false | `false` | flag |
+| `exec_user` | option | `--user` | `text` | false | `none` | none |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
 
 ## `phlo services init`

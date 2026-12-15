@@ -41,7 +41,7 @@ def _emit_error(message: str, output_json: bool, reason: str = "configuration_er
 def _in_service(child: list[str]) -> int | None:
     """Run ``child`` in the orchestrator's service container; None when there is no stack."""
     from phlo.cli.commands.services.utils import ensure_phlo_dir
-    from phlo.cli.infrastructure.compose import compose_base_cmd
+    from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
     from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.plugins.compose.secret_env import with_secret_env
@@ -57,6 +57,7 @@ def _in_service(child: list[str]) -> int | None:
         *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
         "exec",
         "-T",
+        *host_identity_exec_args(service),
         service,
         *with_secret_env(child),
     ]
