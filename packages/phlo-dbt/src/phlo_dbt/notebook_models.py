@@ -105,8 +105,7 @@ class DbtModelPromotion:
     label = "dbt"
     notes = (
         "Tables become ref() when the project has a dbt model of that name, source() "
-        "when a source declares them, and stay as schema.table otherwise. Nothing is "
-        "overwritten."
+        "when a source declares them, and stay as schema.table otherwise."
     )
 
     def plan(
