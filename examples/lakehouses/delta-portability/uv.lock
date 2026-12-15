@@ -2824,6 +2824,7 @@ requires-dist = [
     { name = "phlo-clickhouse", marker = "extra == 'clickhouse'", editable = "../../../packages/phlo-clickhouse" },
     { name = "phlo-clickstack", marker = "extra == 'clickstack'", editable = "../../../packages/phlo-clickstack" },
     { name = "phlo-dagster", marker = "extra == 'dagster'", editable = "../../../packages/phlo-dagster" },
+    { name = "phlo-dbt", marker = "extra == 'dbt'", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-dlt", marker = "extra == 'dlt'", editable = "../../../packages/phlo-dlt" },
     { name = "phlo-duckdb", marker = "extra == 'duckdb'", editable = "../../../packages/phlo-duckdb" },
     { name = "phlo-ducklake", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-ducklake" },
@@ -2853,7 +2854,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "clickstack", "dagster", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"]
+provides-extras = ["clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"

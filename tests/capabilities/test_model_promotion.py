@@ -24,7 +24,7 @@ class _Promotion:
     def __init__(self, directory: str) -> None:
         self.directory = directory
 
-    def plan(self, project, **kwargs):  # pragma: no cover - not called here
+    def plan(self, project, **kwargs):
         return []
 
 
