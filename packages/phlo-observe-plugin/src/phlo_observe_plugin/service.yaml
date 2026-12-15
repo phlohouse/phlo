@@ -109,3 +109,9 @@ secret_env:
     PHLO_OBSERVER_INGEST_TOKENS: ${PHLO_OBSERVER_INGEST_TOKENS:-}
     PHLO_OBSERVER_READ_TOKENS: ${PHLO_OBSERVER_READ_TOKENS:-}
     PHLO_OBSERVER_ADMIN_TOKENS: ${PHLO_OBSERVER_ADMIN_TOKENS:-}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the client CA and PGSSLMODE=verify-full, which asyncpg reads when the URL
+# names no ssl option, so the observer verifies Postgres.
+tls:
+  client: true

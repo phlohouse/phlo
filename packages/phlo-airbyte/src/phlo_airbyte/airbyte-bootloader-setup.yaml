@@ -24,7 +24,10 @@ compose:
     AB_AUTH_SECRET_CREATION_ENABLED: "false"
     AIRBYTE_VERSION: "2.2.0"
     DATABASE_USER: ${POSTGRES_USER:-phlo}
-    DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}
+    # Airbyte's migrations name the public schema; without currentSchema they
+    # land in a schema named after the database user once one exists (phlo
+    # creates it), and fail with 'type "public.actor_type" does not exist'.
+    DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=public
     CONFIGS_DATABASE_MINIMUM_FLYWAY_MIGRATION_VERSION: "0.35.15.001"
     JOBS_DATABASE_MINIMUM_FLYWAY_MIGRATION_VERSION: "0.29.15.001"
     STORAGE_TYPE: minio
@@ -47,3 +50,11 @@ secret_env:
   variables:
     DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
     AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-{{object_store.secret_key}}}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the JDBC driver verifies Postgres against the stack's CA.
+tls:
+  client: true
+  compose:
+    environment:
+      DATABASE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=public&sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt"

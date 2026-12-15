@@ -9,6 +9,10 @@ image: postgrest/postgrest:v14.15@sha256:2f8e7b656f09db697a8875177694b417b35cb76
 depends_on:
   - postgres
 
+# With the sign-in gateway in the stack, the API is published through it
+# and only after sign-in (it serves published marts to anonymous callers).
+sign_in: [3000]
+
 compose:
   mem_limit: 256m
   restart: unless-stopped
@@ -62,3 +66,9 @@ hooks:
 configs:
   postgrest-db-uri:
     content: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the client CA and PGSSLMODE=verify-full, so libpq reaches Postgres over
+# verified TLS, as every other client of the stack does.
+tls:
+  client: true

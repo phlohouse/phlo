@@ -29,23 +29,6 @@ from phlo.security.advisor import (
 
 _SECURE_THE_STACK = docs_url("guides/secure-the-stack")
 
-# Services that serve a web UI to a browser. Sign-in is judged per service.
-WEB_UI_SERVICES = frozenset(
-    {
-        "dagster",
-        "dagster-webserver",
-        "grafana",
-        "minio",
-        "observatory",
-        "pgweb",
-        "phlo-api",
-        "superset",
-    }
-)
-
-# A gateway that signs users in before traffic reaches a UI.
-SIGN_IN_GATEWAY_SERVICES = frozenset({"oauth2-proxy"})
-
 # Values the project shipped before it generated per-project credentials.
 BUNDLED_DEFAULT_PASSWORDS = {
     "POSTGRES_PASSWORD": "phlo",
@@ -138,21 +121,61 @@ def _check_ports(ctx: AdvisorContext) -> AdvisorCheck:
     )
 
 
+def _target_port(port: Any) -> int | None:
+    """Return the container port of a Compose port entry, or None if unreadable."""
+    if isinstance(port, Mapping):
+        target = port.get("target")
+    else:
+        target = str(port).rsplit(":", 1)[-1].split("/", 1)[0]
+    try:
+        return int(str(target))
+    except ValueError:
+        return None
+
+
+def _sign_in_ports(name: str) -> frozenset[int]:
+    """Container ports a service declares for the sign-in gateway (``sign_in``)."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    definition = ServiceDiscovery().get_service(name)
+    return frozenset(definition.sign_in) if definition is not None else frozenset()
+
+
 def _check_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
+    """Report web UIs and APIs published to the host without the sign-in gateway.
+
+    A service names the ports that serve people under ``sign_in``. The gateway
+    takes those ports over when it is part of the stack, so a ``sign_in`` port
+    still published by its own service is reachable without signing in.
+    """
     check_id = "auth.web_ui_without_sign_in"
-    uis = sorted(ctx.services & WEB_UI_SERVICES)
-    if not uis:
-        return not_applicable(check_id, "No web UI service is part of this stack.")
-    if ctx.services & SIGN_IN_GATEWAY_SERVICES:
-        return ok(check_id, "A sign-in gateway (oauth2-proxy) is part of this stack.")
+    declared: list[str] = []
+    unprotected: list[str] = []
+    for name, service in sorted((ctx.compose.get("services") or {}).items()):
+        sign_in = _sign_in_ports(str(name))
+        if not sign_in:
+            continue
+        declared.append(str(name))
+        published = {_target_port(port) for port in (service or {}).get("ports") or []}
+        if published & sign_in:
+            unprotected.append(str(name))
+    if not declared:
+        return not_applicable(check_id, "No web UI or API service is part of this stack.")
+    if not unprotected:
+        return ok(
+            check_id,
+            "Every web UI and API is published through the sign-in gateway: "
+            + ", ".join(declared)
+            + ".",
+        )
     return finding(
         check_id,
         ctx.severity_for_gap(),
-        "Web UIs are reachable without sign-in: " + ", ".join(uis) + ".",
+        "Web UIs and APIs are reachable without sign-in: " + ", ".join(unprotected) + ".",
         "Add the sign-in gateway: `phlo services add oauth2-proxy`, then set "
         "OAUTH2_PROXY_OIDC_ISSUER_URL and OAUTH2_PROXY_CLIENT_ID in phlo.yaml env: "
         f"(see {_SECURE_THE_STACK}).",
-        details={"services": uis},
+        details={"services": unprotected},
     )
 
 

@@ -101,9 +101,12 @@ What it does:
 
 What it does not do (leave these plaintext, say so, or configure them yourself):
 
-- PostgreSQL still **accepts** plain connections, so services that do not speak TLS yet
-  (pgweb, Superset, PostgREST, Hasura, the postgres exporter) keep working. The stack's
-  own clients connect with `verify-full`.
+- PostgreSQL still **accepts** plain connections, so a client you add that does not
+  speak TLS keeps working. Every client the stack ships (pgweb, PostgREST, Hasura,
+  Grafana, the postgres exporter, phlo-observer, Polaris, phlo-catalog and Airbyte
+  with its Temporal) connects with `verify-full`;
+  `phlo doctor --security` names any service in the stack that reaches PostgreSQL
+  without verifying the CA (`postgres.tls`).
 - `phlo-api`'s own listener (port 4000) and Observatory stay plain HTTP.
 - Optional services that call Trino, MinIO or Nessie over `http://` (Superset, Grafana,
   Prometheus scraping MinIO, Traefik routes to the TLS services, `trino-preview`,
@@ -304,8 +307,12 @@ and it does not start without oauth2-proxy.
 
 Behind the gateway by default: Observatory (`3001`), the API (`4000`), Dagster
 (`10006`) and the MinIO console (`10002`), plus pgweb, Grafana, Prometheus,
-Loki and Alloy when you add them. Services with their own login (Superset,
-OpenMetadata, Hasura, PostgREST, ClickStack) and the data ports that programs
+Loki, Alloy, PostgREST and Hasura when you add them. PostgREST and Hasura serve
+published marts to anonymous callers, so without the gateway anyone who can reach
+their ports reads those marts. `phlo doctor --security` lists every service whose
+`sign_in` ports are still published without the gateway
+(`auth.web_ui_without_sign_in`). Services with their own login (Superset,
+OpenMetadata, ClickStack) and the data ports that programs
 use (PostgreSQL, the S3 API, Trino, Nessie) are not behind the gateway; they
 keep their own generated credentials and stay on loopback. Trino has none
 unless you turn on [query sign-in](#sign-in-for-the-query-engine).
