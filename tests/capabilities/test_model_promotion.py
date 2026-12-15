@@ -62,3 +62,37 @@ def test_written_files_stay_in_the_folder_and_never_replace(tmp_path: Path) -> N
     with pytest.raises(ModelPromotionInvalid):
         write_promoted(tmp_path, "models/nb", [PromotedFile("models/other.sql", "", False)])
     assert not (tmp_path / "models/other.sql").exists()
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (None, ".phlo/notebook-models"),
+        ("PHLO_NOTEBOOK_MODELS_DIR=", ".phlo/notebook-models"),
+        ("PHLO_NOTEBOOK_MODELS_DIR=.phlo/notebook-models", ".phlo/notebook-models"),
+        ("PHLO_NOTEBOOK_MODELS_DIR=transforms/notebooks", "transforms/notebooks"),
+    ],
+)
+def test_the_api_mount_follows_the_generated_setting(
+    tmp_path: Path, line: str | None, expected: str
+) -> None:
+    """Without a provider that takes models the API mounts a placeholder under .phlo."""
+    from phlo.config.layout import env_defaults_path
+    from phlo.plugins.compose.runtime_dirs import notebook_models_dir
+
+    if line is not None:
+        path = env_defaults_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"OTHER=1\n{line}\n", encoding="utf-8")
+    assert notebook_models_dir(tmp_path) == expected
+
+
+def test_a_setting_outside_the_project_is_refused(tmp_path: Path) -> None:
+    from phlo.config.layout import env_defaults_path
+    from phlo.plugins.compose.runtime_dirs import notebook_models_dir
+
+    path = env_defaults_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("PHLO_NOTEBOOK_MODELS_DIR=../elsewhere\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="project-relative"):
+        notebook_models_dir(tmp_path)

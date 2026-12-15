@@ -34,7 +34,9 @@ def notebook_models_dir(phlo_dir: Path) -> str:
         key, _, value = line.partition("=")
         if key.strip() == NOTEBOOK_MODELS_ENV:
             value = value.strip().strip("'\"")
-            return check_directory(value) if value else NO_NOTEBOOK_MODELS_DIR
+            if not value or value == NO_NOTEBOOK_MODELS_DIR:
+                return NO_NOTEBOOK_MODELS_DIR
+            return check_directory(value)
     return NO_NOTEBOOK_MODELS_DIR
 
 

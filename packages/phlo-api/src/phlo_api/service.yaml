@@ -215,8 +215,8 @@ env_vars:
         default: "dagster,dlt,iceberg,nessie,trino"
         description: Comma-separated API provider extras to install when building; the default gives Observatory the core stack's providers (Dagster, dlt, Iceberg, Nessie, Trino). Set it to an empty value for a minimal image
     PHLO_NOTEBOOK_MODELS_DIR:
-        default: ".phlo/notebook-models"
-        description: Project folder models promoted from notebooks are written to; set by phlo services init from the transformation provider
+        default: ""
+        description: Project folder models promoted from notebooks are written to; set by phlo services init from the transformation provider (empty when it takes none)
     PHLO_API_TRINO_HOST:
         default: trino
         description: Writable coordinator hostname reachable from the API container
