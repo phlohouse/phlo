@@ -23,7 +23,13 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from phlo.capabilities import AuthPrincipal
-from phlo_api import notebook_files, notebook_kernels, notebook_promote, notebook_state
+from phlo_api import (
+    notebook_files,
+    notebook_git,
+    notebook_kernels,
+    notebook_promote,
+    notebook_state,
+)
 from phlo_api.api import v1_notebooks
 from phlo_api.errors import PhloApiError, error_envelope
 from phlo_api.notebook_kernels import (
@@ -932,58 +938,73 @@ def test_git_commit_is_off_unless_the_operator_allows_it(notebook_api):
     assert response.status_code == 503
 
 
-def test_promote_turns_a_sql_cell_into_a_dbt_model_with_lineage(notebook_api, monkeypatch, denied):
+class _FakePromotion:
+    """A transformation provider's promotion: one file per model, under its own folder."""
+
+    directory = "transforms/notebooks"
+    label = "Fake transform"
+    notes = "Tables stay as they are."
+
+    def plan(self, project, *, notebook, cell_name, sql, model, catalog, dialect):
+        if model == "taken":
+            raise notebook_promote.PromoteConflict("The project already has a model called taken.")
+        path = f"{self.directory}/{model}.sql"
+        return [
+            notebook_promote.PromotedFile(
+                path=path,
+                content=f"-- from {notebook} ({dialect}, {catalog})\n{sql}\n",
+                exists=(project / path).exists(),
+            )
+        ]
+
+
+@pytest.fixture
+def promotion(monkeypatch):
+    found = _FakePromotion()
+    monkeypatch.setattr(notebook_promote, "active_model_promotion", lambda project: found)
+    monkeypatch.setattr(notebook_git, "active_model_promotion", lambda project: found)
+    return found
+
+
+def test_promote_writes_the_project_providers_model(notebook_api, monkeypatch, promotion, denied):
     client, root = notebook_api
     monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
-    dbt = root / "workflows/transforms/dbt"
-    (dbt / "models/sources").mkdir(parents=True)
-    (dbt / "dbt_project.yml").write_text("name: demo\n")
-    (dbt / "models/stg_trials.sql").write_text("select 1")
-    (dbt / "models/sources/raw.yml").write_text(
-        "version: 2\nsources:\n  - name: raw\n    schema: bronze\n    tables:\n      - name: orders\n"
-    )
-    document = _open(client)
-    cells = document["cells"]
-    cells[1]["source"] = (
-        "SELECT t.modality, count(*) AS n FROM lake.silver.stg_trials AS t "
-        "JOIN lake.bronze.orders o ON o.id = t.id JOIN gold.registry r ON r.id = t.id GROUP BY 1"
-    )
-    client.put(
-        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
-        json={"cells": cells, "expected_digest": document["digest"]},
-    )
     url = "/api/v1/notebooks/promote?env=prod&path=market/trials.ipynb"
     preview = client.post(url, json={"cell_id": "q1", "model": "trial_modalities"}).json()
-    sql = preview["files"][0]
-    assert sql["path"] == "workflows/transforms/dbt/models/notebooks/trial_modalities.sql"
-    assert "{{ ref('stg_trials') }} AS t" in sql["content"]
-    assert "{{ source('raw', 'orders') }} AS o" in sql["content"]
-    assert "gold.registry AS r" in sql["content"]
-    assert "lake." not in sql["content"]
-    assert not (root / sql["path"]).exists()
+    assert preview["label"] == "Fake transform"
+    assert preview["notes"] == "Tables stay as they are."
+    model = preview["files"][0]
+    assert model["path"] == "transforms/notebooks/trial_modalities.sql"
+    assert model["content"].startswith("-- from market/trials.ipynb (trino, ")
+    assert not (root / model["path"]).exists()
 
     written = client.post(url, json={"cell_id": "q1", "model": "trial_modalities", "apply": True})
     assert written.json()["applied"] is True
-    assert (root / sql["path"]).read_text() == sql["content"]
+    assert (root / model["path"]).read_text() == model["content"]
     again = client.post(url, json={"cell_id": "q1", "model": "trial_modalities", "apply": True})
     assert again.status_code == 409
-    clash = client.post(url, json={"cell_id": "q1", "model": "stg_trials"})
-    assert clash.status_code == 409
-    python = client.post(url, json={"cell_id": "py1", "model": "nope"})
-    assert python.status_code == 422
+    assert client.post(url, json={"cell_id": "q1", "model": "taken"}).status_code == 409
+    assert client.post(url, json={"cell_id": "py1", "model": "nope"}).status_code == 422
 
 
-def test_promote_refuses_projects_without_dbt(tmp_path):
-    with pytest.raises(notebook_promote.PromoteInvalid):
-        notebook_promote.plan(
-            tmp_path,
-            notebook="a.ipynb",
-            cell_name=None,
-            sql="SELECT 1",
-            model="m",
-            catalog="lake",
-            dialect="trino",
-        )
+def test_promote_needs_a_provider_that_takes_models(notebook_api, monkeypatch):
+    client, _ = notebook_api
+    monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
+    monkeypatch.setattr(notebook_promote, "active_model_promotion", lambda project: None)
+    url = "/api/v1/notebooks/promote?env=prod&path=market/trials.ipynb"
+    refused = client.post(url, json={"cell_id": "q1", "model": "m"})
+    assert refused.status_code == 422
+    assert "cannot take notebook models" in refused.json()["error"]["message"]
+
+
+def test_only_the_providers_notebook_models_can_be_committed(promotion) -> None:
+    models = promotion.directory
+    assert notebook_git.allowed_path(f"{models}/m.sql", models) == f"{models}/m.sql"
+    for path in (f"{models}/../x.sql", "workflows/other/m.sql", f"{models}/sub/m.sql"):
+        with pytest.raises(notebook_git.GitRefused):
+            notebook_git.allowed_path(path, models)
+    with pytest.raises(notebook_git.GitRefused):
+        notebook_git.allowed_path(f"{models}/m.sql", None)
 
 
 class _Other:
@@ -1192,12 +1213,9 @@ def test_a_whole_notebook_run_uses_each_cells_engine(kernel_api):
     assert queries.engines == ["clickhouse", None]
 
 
-def test_promote_refuses_a_cell_on_another_engine_than_dbt(notebook_api, monkeypatch):
-    client, root = notebook_api
+def test_promote_refuses_a_cell_on_another_engine(notebook_api, monkeypatch, promotion):
+    client, _ = notebook_api
     monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
-    dbt = root / "workflows/transforms/dbt"
-    dbt.mkdir(parents=True)
-    (dbt / "dbt_project.yml").write_text("name: demo\n")
     document = _open(client)
     cells = document["cells"]
     cells[1]["query_engine"] = "clickhouse"
@@ -1208,11 +1226,11 @@ def test_promote_refuses_a_cell_on_another_engine_than_dbt(notebook_api, monkeyp
     url = "/api/v1/notebooks/promote?env=prod&path=market/trials.ipynb"
     refused = client.post(url, json={"cell_id": "q1", "model": "marts"})
     assert refused.status_code == 422
-    assert "dbt models run on Trino" in refused.json()["error"]["message"]
+    assert "Models run on Trino" in refused.json()["error"]["message"]
 
     document = _open(client)
     cells = document["cells"]
-    cells[1]["query_engine"] = "trino"  # the selected engine, named: dbt runs it
+    cells[1]["query_engine"] = "trino"  # the selected engine, named: models run on it
     client.put(
         "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
         json={"cells": cells, "expected_digest": document["digest"]},

@@ -663,6 +663,13 @@ class ComposeGenerator:
                 config["environment"]["PHLO_DEV_MODE"] = "true"
             elif isinstance(config["environment"], list):
                 config["environment"].append("PHLO_DEV_MODE=true")
+            # An image that declares the build argument learns it is built for a
+            # development stack (the workspace may publish extras a release lacks).
+            build = config.get("build")
+            if isinstance(build, dict):
+                args = build.get("args")
+                if isinstance(args, dict) and "PHLO_DEV_MODE" in args:
+                    build["args"] = {**args, "PHLO_DEV_MODE": "true"}
 
         # Remove empty volumes list
         if not config["volumes"]:

@@ -331,7 +331,7 @@ export function describeCron(cron: string): string {
   return cron
 }
 
-/** The dbt model name a cell would promote to by default. */
+/** The model name a cell would promote to by default. */
 export function modelName(cell: NotebookCell) {
   const stem = (cell.name ?? 'notebook_model')
     .toLowerCase()

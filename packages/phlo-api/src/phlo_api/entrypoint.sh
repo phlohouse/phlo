@@ -39,18 +39,13 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
     if [ -n "${PHLO_CATALOG_URL:-}" ] && [ -f "$PHLO_DEV_ROOT/packages/phlo-catalog-plugin/pyproject.toml" ]; then
         packages="$packages phlo-catalog-plugin"
     fi
-    # Extras of phlo-api itself, as opposed to provider packages.
-    api_extras=""
-    for extra in $(printf '%s' "${PHLO_API_EXTRAS:-}" | tr ',' ' '); do
-        case "$extra" in
-            azure|clickhouse|dagster|dlt|duckdb|ducklake|files|fivetran|gcs|grafana|iceberg|lineage|loki|minio|nessie|prometheus|rustfs|s3|sling|transform|trino) packages="$packages phlo-$extra" ;;
-            # ClickStack's provider depends on the exporter package, which must
-            # come from the workspace too, so it is installed first.
-            clickstack) packages="$packages phlo-otel phlo-clickstack" ;;
-            notebooks) api_extras="${api_extras:+$api_extras,}$extra" ;;
-            *) echo "Unsupported API provider extra: $extra" >&2; exit 1 ;;
-        esac
-    done
+    # Each requested extra maps to the workspace packages it names (and the
+    # workspace packages those depend on), read from the workspace phlo-api's
+    # optional dependencies; an extra that needs anything else stays an extra
+    # of phlo-api itself. An extra phlo-api does not publish stops the start.
+    plan="$(python "$PHLO_DEV_ROOT/packages/phlo-api/src/phlo_api/dev_workspace.py" "$PHLO_DEV_ROOT" "${PHLO_API_EXTRAS:-}")"
+    packages="$packages $(printf '%s\n' "$plan" | sed -n 1p)"
+    api_extras="$(printf '%s\n' "$plan" | sed -n 2p)"
     export PYTHONPATH="$PHLO_DEV_ROOT/src:$DEV_INSTALL_ROOT/site-packages:${PYTHONPATH:-/app}"
     # Workspace paths hold no spaces, so a plain word list carries the arguments
     # and leaves "$@" (the image command) untouched.

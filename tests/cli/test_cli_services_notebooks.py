@@ -50,7 +50,28 @@ def test_project_settings_win_over_notebook_defaults() -> None:
 def test_without_the_kernel_host_nothing_changes() -> None:
     """Verify notebooks stay off when the kernel host is not installed."""
     overrides = {"PHLO_API_EXTRAS": "trino"}
-    assert apply_notebook_defaults([API], overrides) == overrides
+    result = apply_notebook_defaults([API], overrides)
+    result.pop("PHLO_NOTEBOOK_MODELS_DIR", None)
+    assert result == overrides
+
+
+def test_the_api_mounts_the_active_providers_notebook_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The folder notebook models are promoted into comes from the transformation provider."""
+    from phlo.cli.commands.services import utils
+
+    class Promotion:
+        directory = "transforms/notebooks"
+
+    monkeypatch.setattr(utils, "active_model_promotion", lambda root: Promotion())
+    result = apply_notebook_defaults([API], {"PHLO_API_EXTRAS": "trino"})
+    assert result["PHLO_NOTEBOOK_MODELS_DIR"] == "transforms/notebooks"
+
+    monkeypatch.setattr(utils, "active_model_promotion", lambda root: None)
+    assert "PHLO_NOTEBOOK_MODELS_DIR" not in apply_notebook_defaults(
+        [API], {"PHLO_API_EXTRAS": "trino"}
+    )
 
 
 def _write_policies(phlo_dir: Path, policy_ids: list[str]) -> Path:

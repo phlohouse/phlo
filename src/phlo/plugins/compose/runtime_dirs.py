@@ -11,6 +11,32 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
+from phlo.capabilities.model_promotion import (
+    NO_NOTEBOOK_MODELS_DIR,
+    NOTEBOOK_MODELS_ENV,
+    check_directory,
+)
+from phlo.config.layout import env_defaults_path
+
+
+def notebook_models_dir(phlo_dir: Path) -> str:
+    """Return the folder the API mounts for promoted notebook models.
+
+    ``phlo services init`` writes it to the generated defaults env file (from
+    the project's transformation provider); an empty placeholder otherwise.
+    """
+    path = env_defaults_path(phlo_dir)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return NO_NOTEBOOK_MODELS_DIR
+    for line in lines:
+        key, _, value = line.partition("=")
+        if key.strip() == NOTEBOOK_MODELS_ENV:
+            value = value.strip().strip("'\"")
+            return check_directory(value) if value else NO_NOTEBOOK_MODELS_DIR
+    return NO_NOTEBOOK_MODELS_DIR
+
 
 def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) -> None:
     """Create default API writable binds before Docker can create them as root.
@@ -45,7 +71,8 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/notebook-outputs", 0o700),
         (".phlo/notebook-runs", 0o700),
         ("notebooks", 0o755),
-        ("workflows/transforms/dbt/models/notebooks", 0o755),
+        # Models promoted from notebooks go to the transformation provider's folder.
+        (notebook_models_dir(phlo_dir), 0o755),
         # The generated preview Trino's certificate and passwords.
         (".phlo/query-preview", 0o700),
     ):

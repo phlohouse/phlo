@@ -1,0 +1,64 @@
+"""Notebook model promotion belongs to the project's transformation provider."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from phlo.capabilities import model_promotion
+from phlo.capabilities.model_promotion import (
+    ModelPromotionConflict,
+    ModelPromotionInvalid,
+    PromotedFile,
+    active_model_promotion,
+    check_directory,
+    write_promoted,
+)
+
+
+class _Promotion:
+    label = "x"
+    notes = ""
+
+    def __init__(self, directory: str) -> None:
+        self.directory = directory
+
+    def plan(self, project, **kwargs):  # pragma: no cover - not called here
+        return []
+
+
+def _providers(monkeypatch: pytest.MonkeyPatch, **found) -> None:
+    monkeypatch.setattr(model_promotion, "_promotions", lambda: found)
+
+
+def test_the_selected_provider_decides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    dbt, other = _Promotion("a/models"), _Promotion("b/models")
+    _providers(monkeypatch, dbt=dbt, other=other)
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
+    # Two providers can take models and none is selected: the project must choose.
+    assert active_model_promotion(tmp_path) is None
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "other")
+    assert active_model_promotion(tmp_path) is other
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "transform")
+    assert active_model_promotion(tmp_path) is None
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER")
+    _providers(monkeypatch, dbt=dbt)
+    assert active_model_promotion(tmp_path) is dbt
+
+
+@pytest.mark.parametrize("directory", ["", "/abs", "../up", "a/../b", ".", ".phlo/x", "a//b"])
+def test_promotion_folders_stay_in_the_project(directory: str) -> None:
+    with pytest.raises(ValueError):
+        check_directory(directory)
+
+
+def test_written_files_stay_in_the_folder_and_never_replace(tmp_path: Path) -> None:
+    files = [PromotedFile("models/nb/m.sql", "select 1\n", False)]
+    write_promoted(tmp_path, "models/nb", files)
+    assert (tmp_path / "models/nb/m.sql").read_text() == "select 1\n"
+    with pytest.raises(ModelPromotionConflict):
+        write_promoted(tmp_path, "models/nb", files)
+    with pytest.raises(ModelPromotionInvalid):
+        write_promoted(tmp_path, "models/nb", [PromotedFile("models/other.sql", "", False)])
+    assert not (tmp_path / "models/other.sql").exists()

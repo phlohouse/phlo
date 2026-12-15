@@ -26,6 +26,9 @@ ARG PHLO_VERSION=
 ARG PHLO_API_VERSION=
 ARG PHLO_WHEELHOUSE=
 ARG PHLO_API_EXTRAS=dagster,dlt,iceberg,nessie,trino
+# Set by `phlo services init --dev`: the mounted workspace installs the
+# providers when the container starts (see entrypoint.sh).
+ARG PHLO_DEV_MODE=
 
 ENV PHLO_API_EXTRAS=${PHLO_API_EXTRAS}
 
@@ -78,11 +81,11 @@ RUN set -eux; \
         uv pip install --system --requirement /tmp/phlo-url-requirements.txt phlo "$PHLO_API_REQUIREMENT"; \
     fi
 
-# Name any requested extra the installed phlo-api does not publish: uv installs
-# nothing for it, so its provider is missing from the image. This warns rather
-# than fails because a newer phlo CLI can ask a published phlo-api for an extra
-# it only gains in the next release.
-RUN python -c 'import importlib.metadata as md, os, re; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); missing and print("WARNING: phlo-api", md.version("phlo-api"), f"has no extras {missing}; their providers are not installed")'
+# Fail on any requested extra the installed phlo-api does not publish: uv
+# installs nothing for it, so its provider would be missing from the image. A
+# development stack is the exception: its workspace phlo-api can publish extras
+# the released one lacks, and the entrypoint installs those from the workspace.
+RUN python -c 'import importlib.metadata as md, os, re, sys; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); dev = os.environ.get("PHLO_DEV_MODE") == "true"; missing and print("phlo-api", md.version("phlo-api"), "has no extras", missing, "; the workspace installs them at start" if dev else "; build with a phlo-api that publishes them or remove them from PHLO_API_EXTRAS", file=sys.stderr); sys.exit(1 if missing and not dev else 0)'
 
 # Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 RUN apt-get purge -y --auto-remove gcc libc6-dev \

@@ -618,6 +618,36 @@ def test_compose_generator_dev_mode_builds_phlo_services_from_source(tmp_path) -
     assert compose["services"]["dagster"]["build"]["dockerfile"] == "dagster/Dockerfile"
 
 
+def test_an_image_that_asks_learns_it_is_built_for_a_dev_stack(tmp_path) -> None:
+    """A Dockerfile declaring PHLO_DEV_MODE gets "true" in dev stacks and nothing otherwise."""
+    args = {"PHLO_DEV_MODE": "", "KEEP": "1"}
+    service = ServiceDefinition(
+        name="phlo-api",
+        description="api",
+        category="api",
+        default=True,
+        phlo_dev=True,
+        build={"context": ".", "dockerfile": "phlo-api/Dockerfile", "args": args},
+        compose=dict(_PHLO_DEV_COMPOSE),
+        secret_env=_PHLO_DEV_SECRET_ENV,
+    )
+    generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
+
+    def build_args(**dev: object) -> dict:
+        compose = yaml.safe_load(
+            generator.generate_compose(services=[service], output_dir=tmp_path, **dev)
+        )
+        return compose["services"]["phlo-api"]["build"]["args"]
+
+    assert build_args(dev_mode=True, phlo_src_path="../phlo/src/phlo") == {
+        "PHLO_DEV_MODE": "true",
+        "KEEP": "1",
+    }
+    assert build_args() == {"PHLO_DEV_MODE": "", "KEEP": "1"}
+    # The service definition itself is left as declared.
+    assert args == {"PHLO_DEV_MODE": "", "KEEP": "1"}
+
+
 @pytest.fixture(autouse=True)
 def _rootful_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep host-identity tests independent of the machine's container engine."""

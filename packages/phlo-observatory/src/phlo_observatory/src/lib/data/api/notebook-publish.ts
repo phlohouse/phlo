@@ -1,4 +1,4 @@
-/** Notebook schedules, background runs, git commits, promotion to dbt models and lineage. */
+/** Notebook schedules, background runs, git commits, promotion to pipeline models and lineage. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
@@ -32,12 +32,18 @@ const gitSchema = z.object({
   protected: z.boolean(),
   changed: z.array(z.string()),
   message: z.string().nullable(),
+  /** Where models promoted from notebooks go; null when the project's transformation provider takes none */
+  models_dir: z.string().nullable().optional(),
 })
 const promoteSchema = z.object({
   files: z.array(
     z.object({ path: z.string(), content: z.string(), exists: z.boolean() }),
   ),
   applied: z.boolean(),
+  /** The transformation provider that picks the model up, such as dbt */
+  label: z.string(),
+  /** How the provider rewrote the SQL */
+  notes: z.string(),
 })
 const assetSchema = z.object({
   id: z.string(),
@@ -146,7 +152,7 @@ export const commitNotebookFiles = createServerFn({ method: 'POST' })
     ),
   )
 
-/** Previews, or with `apply` writes, a dbt model made from a lakehouse SQL cell. */
+/** Previews, or with `apply` writes, a pipeline model made from a lakehouse SQL cell. */
 export const promoteNotebookCell = createServerFn({ method: 'POST' })
   .inputValidator(
     pathInput.extend({

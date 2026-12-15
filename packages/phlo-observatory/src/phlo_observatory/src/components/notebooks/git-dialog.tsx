@@ -100,7 +100,7 @@ function CommitForm({
         git.changed.filter(
           (item) =>
             item === `notebooks/${path}` ||
-            item.startsWith('workflows/transforms/dbt/models/notebooks/'),
+            (!!git.models_dir && item.startsWith(`${git.models_dir}/`)),
         ),
       ),
   )
