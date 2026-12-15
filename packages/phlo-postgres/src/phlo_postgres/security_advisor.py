@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from phlo.security.advisor import (
     AdvisorCheck,
     AdvisorContext,
-    AdvisorState,
     finding,
     not_applicable,
     ok,
@@ -56,7 +55,7 @@ class PostgresSecurityAdvisor:
         return [
             finding(
                 "postgres.tls",
-                AdvisorState.INFO,
+                context.severity_for_gap(),
                 f"Postgres clients may connect without TLS (sslmode={mode}).",
                 "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml), or set "
                 "POSTGRES_SSL_MODE: require (or verify-full) under env: in phlo.yaml.",

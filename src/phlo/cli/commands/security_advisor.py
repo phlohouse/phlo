@@ -53,7 +53,6 @@ BUNDLED_DEFAULT_PASSWORDS = {
 }
 
 _LOOPBACK_HOSTS = ("127.0.0.1:", "[::1]:", "localhost:")
-_DEV_ENVIRONMENTS = frozenset({"", "dev", "development", "local", "test"})
 
 
 def _port_is_loopback(port: Any) -> bool:
@@ -148,7 +147,7 @@ def _check_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
         return ok(check_id, "A sign-in gateway (oauth2-proxy) is part of this stack.")
     return finding(
         check_id,
-        ctx.severity_by_exposure(),
+        ctx.severity_for_gap(),
         "Web UIs are reachable without sign-in: " + ", ".join(uis) + ".",
         "Add the sign-in gateway: `phlo services add oauth2-proxy`, then set "
         "OAUTH2_PROXY_OIDC_ISSUER_URL and OAUTH2_PROXY_CLIENT_ID in phlo.yaml env: "
@@ -180,7 +179,7 @@ def _check_authorization(ctx: AdvisorContext) -> AdvisorCheck:
         problems.append("no authorization backend is configured")
     return finding(
         check_id,
-        ctx.severity_by_exposure(),
+        ctx.severity_for_gap(),
         "phlo-api HTTP authorization is not enforced: " + " and ".join(problems) + ".",
         "Set in phlo.yaml: `api: {authorization: {backend: default, mode: required}}`.",
     )
@@ -210,7 +209,7 @@ def _check_plaintext_secrets(ctx: AdvisorContext) -> AdvisorCheck:
     fix = "Encrypt them with `phlo secrets encrypt`." if _secrets_encrypt_available() else None
     return finding(
         check_id,
-        AdvisorState.INFO,
+        ctx.severity_for_gap(),
         f"Secrets are stored as plaintext in {relative} (see secrets.file_permissions for its mode).",
         fix,
     )
@@ -332,12 +331,7 @@ def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
     ) or flagged.lower() in {"1", "true", "yes", "on"}
     if not active:
         return ok(check_id, "The local Observatory development sign-in is not active.")
-    environment = str(ctx.env.get("PHLO_ENVIRONMENT", "development")).strip().lower()
-    severity = (
-        AdvisorState.WARN
-        if ctx.exposed or environment not in _DEV_ENVIRONMENTS
-        else AdvisorState.INFO
-    )
+    severity = ctx.severity_for_gap()
     return finding(
         check_id,
         severity,
@@ -399,7 +393,7 @@ def _check_internal_tls(ctx: AdvisorContext) -> AdvisorCheck:
     if not (project_tls_enabled(ctx.project) or tls_enabled(ctx.env)):
         return finding(
             check_id,
-            AdvisorState.INFO,
+            ctx.severity_for_gap(),
             "Traffic between the stack's services is not encrypted (internal TLS is off).",
             "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml).",
         )
