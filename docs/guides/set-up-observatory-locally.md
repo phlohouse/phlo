@@ -191,20 +191,23 @@ explicit promotion configuration exists. A single target has no promotion source
 
 ## Build an authoring-enabled API image
 
-The base API image does not install every provider. To retain and load reviewed
-CSV files and use native SQL drafts, build with explicit provider extras:
+The published API image installs the default stack's providers. `phlo services
+init` writes `PHLO_API_EXTRAS` for your project from the extras phlo-api
+publishes: one for each selected table store, catalogue and query engine, each
+installed query engine, ingestion and transformation provider (for example
+`phlo-dlt`, `phlo-transform` or `phlo-dbt`), and each running service the API
+reads through (Dagster, MinIO, ClickStack). Install the package, then rebuild:
 
 ```bash
-export PHLO_API_EXTRAS=dagster,iceberg,dlt,nessie,trino,transform
 phlo services init
 phlo services start --build
 ```
 
-Keep this selection in your generated project's environment configuration for
-later rebuilds. Setting `PHLO_API_EXTRAS` on an already-built container does not
-install providers. Development source mounts also use this explicit selection.
-The `dagster` extra is required in the API to launch reviewed CSV loads, not
-only in the Dagster worker. Add `lineage` only when the API needs that provider. Add `clickhouse` when ClickHouse is your query engine, so notebook SQL cells have its read-only path.
+To choose the extras yourself, set `PHLO_API_EXTRAS` in `phlo.yaml` `env:`;
+that value wins. Setting it on an already-built container does not install
+providers. A build that asks for an extra the installed phlo-api does not
+publish fails; in a development stack (`phlo services init --dev`) the mounted
+workspace installs such extras when the container starts.
 
 Install `phlo-dlt` in the Dagster code-location and run images too. The unlocked
 Dagster image installs it through `phlo[defaults]`. For a lock-aware project,

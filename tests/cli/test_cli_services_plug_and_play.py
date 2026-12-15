@@ -16,7 +16,6 @@ from phlo.cli.commands.services import start as start_module
 from phlo.cli.commands.services import utils as utils_module
 from phlo.cli.commands.services.upgrade import _bake_derived_defaults
 from phlo.cli.commands.services.utils import (
-    DEFAULT_API_EXTRAS,
     apply_action_defaults,
     apply_notebook_defaults,
     grant_dev_access,
@@ -27,6 +26,9 @@ from phlo.plugins.compose.env import (
     render_env,
 )
 from tests.support import FakeDiscovery, _service
+
+# The default stack's data providers (each capability's family default).
+DEFAULT_API_EXTRAS = "iceberg,nessie,trino"
 
 API = _service("phlo-api")
 DAGSTER = _service("dagster")
@@ -81,7 +83,7 @@ def test_installed_authoring_providers_reach_the_api_image(monkeypatch: pytest.M
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt", "sling"))
     result = apply_notebook_defaults([API], {})
-    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},sling"
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},dlt,sling"
 
 
 def test_workspace_ingestion_providers_are_discovered() -> None:
@@ -100,7 +102,8 @@ def test_a_service_the_api_has_an_extra_for_reaches_the_api_image(
 
     result = apply_notebook_defaults([API, clickstack, hasura], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack"
-    assert "PHLO_API_EXTRAS" not in apply_notebook_defaults([API, hasura], {})
+    plain = apply_notebook_defaults([API, hasura], {})
+    assert plain["PHLO_API_EXTRAS"] == DEFAULT_API_EXTRAS
 
     with_notebooks = apply_notebook_defaults([API, KERNELS, clickstack], {})
     assert with_notebooks["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
@@ -122,6 +125,16 @@ def test_an_installed_profile_service_brings_its_extra_only_once_enabled(
     )
     assert enabled["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},clickstack,notebooks"
     assert utils_module.selected_service_extras([clickstack]) == ("clickstack",)
+
+
+def test_the_orchestrator_and_object_store_services_bring_their_extras(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dagster and MinIO reach the API image as services, not from a list in phlo."""
+    monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt",))
+    result = apply_notebook_defaults([API, DAGSTER, _service("minio")], {})
+    assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},dlt,dagster,minio"
 
 
 def test_service_extras_need_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) -> None:

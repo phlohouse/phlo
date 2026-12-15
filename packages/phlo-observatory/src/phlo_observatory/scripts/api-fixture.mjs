@@ -480,6 +480,7 @@ function publishFixture(method, url, body, env, ref, state) {
           'workflows/transforms/dbt/models/notebooks/trial_starts_by_modality.yml',
         ],
         message: null,
+        models_dir: 'workflows/transforms/dbt/models/notebooks',
       },
     }
   if (url.pathname === '/api/v1/notebooks/git/commit')
@@ -498,6 +499,9 @@ function publishFixture(method, url, body, env, ref, state) {
       status: 200,
       body: {
         applied: input.apply,
+        label: 'dbt',
+        notes:
+          'Tables become ref() when the project has a dbt model of that name, source() when a source declares them, and stay as schema.table otherwise.',
         files: [
           {
             path: `workflows/transforms/dbt/models/notebooks/${input.model}.sql`,

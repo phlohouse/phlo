@@ -1,0 +1,2 @@
+### Fixed
+- phlo-api: committing notebooks to git from Observatory (`PHLO_NOTEBOOK_GIT_COMMIT=1` in `phlo.yaml` `env:`) works in the generated stack. The API image now includes git, `phlo services init` binds the project's `.git` writable into the API (only when opted in; the rest of the project stays read-only), git trusts the mounted project, and the signed-in person is the committer when the repository names none.

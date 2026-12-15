@@ -20,10 +20,12 @@ from uuid import uuid4
 import click
 
 from phlo.application.access_policies import check_access_policies
+from phlo.capabilities.model_promotion import NOTEBOOK_MODELS_ENV, active_model_promotion
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.output import missing_compose_file_error, missing_phlo_project_error, user_error
+from phlo.config.env import resolve_project_root
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.process import get_process_settings
 from phlo.config.project import (
@@ -45,7 +47,7 @@ from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.image_build import image_build_contributions
 from phlo.plugins.compose.limits import ContainerLimits
-from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
+from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
 from phlo.plugins.compose.service_files import (
     extensible_dockerfile,
     prepare_service_files,
@@ -879,24 +881,31 @@ def generate_compose_or_fail(composer, *args: Any, **kwargs: Any) -> str:
         raise user_error("could not generate services", details={"Error": str(exc)}) from exc
 
 
-# Adding the notebook kernel host is the whole opt-in for notebooks: the host
-# isolates kernel code, so the API's notebook switches start on and its image
-# gets the notebooks extra. The generated API runs one uvicorn process, which
-# kernels require. Values set in phlo.yaml `env:` still win.
-# The providers the API needs for the default stack; matches phlo-api's service.yaml.
-DEFAULT_API_EXTRAS = "dagster,dlt,iceberg,nessie,trino"
-# phlo-api extras named like the capability providers they install.
-API_PROVIDER_EXTRAS = frozenset(
-    {"clickhouse", "duckdb", "ducklake", "iceberg", "nessie", "s3", "trino"}
-)
-# Installed ingestion providers get the phlo-api extra of the same name when
-# phlo-api publishes one, so the source kinds they declare reach the Sources page.
+# phlo-api publishes one extra per provider package it can use, named like the
+# provider. Nothing here names a provider: the published extras are read from
+# phlo-api's metadata and matched against what the project selects, installs
+# and runs, so a new provider package only needs a phlo-api extra of its name.
+# Installed ingestion and transformation providers get the phlo-api extra of the
+# same name, so the source kinds they declare reach the Sources page and the
+# notebook models they take can be written.
 _API_AUTHORING_GROUPS = (
     "phlo.plugins.ingestion_providers",
     "phlo.plugins.transformation_providers",
 )
-# Capabilities whose selected provider the API reads tables through.
+# Capabilities whose selected provider the API reads tables through. An object
+# store running as a service brings its extra as a service (see
+# selected_service_extras); one outside the stack is named in phlo.yaml.
 _API_DATA_CAPABILITIES = ("table_store", "catalog", "query_engine")
+
+
+def published_api_extras() -> frozenset[str]:
+    """Return the extras the installed phlo-api publishes, or none without phlo-api."""
+    from importlib.metadata import PackageNotFoundError, metadata
+
+    try:
+        return frozenset(metadata("phlo-api").get_all("Provides-Extra") or [])
+    except PackageNotFoundError:
+        return frozenset()
 
 
 def installed_query_engines() -> tuple[str, ...]:
@@ -908,30 +917,25 @@ def installed_query_engines() -> tuple[str, ...]:
     """
     from importlib.metadata import entry_points
 
+    published = published_api_extras()
     names: set[str] = set()
     for entry_point in entry_points(group="phlo.plugins.resources"):
-        if entry_point.name not in API_PROVIDER_EXTRAS:
+        if entry_point.name not in published:
             continue
         try:
             provider = entry_point.load()()
             specs = provider.get_query_engines() if hasattr(provider, "get_query_engines") else []
         except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
             continue
-        names.update(spec.name for spec in specs if spec.name in API_PROVIDER_EXTRAS)
+        names.update(spec.name for spec in specs if spec.name in published)
     return tuple(sorted(names))
 
 
 def installed_authoring_providers() -> tuple[str, ...]:
-    """Return the installed ingestion providers that phlo-api publishes an extra for.
+    """Return the installed ingestion and transformation providers phlo-api has an extra for."""
+    from importlib.metadata import entry_points
 
-    The extras are read from phlo-api's metadata, so nothing here names a provider.
-    """
-    from importlib.metadata import PackageNotFoundError, entry_points, metadata
-
-    try:
-        published = set(metadata("phlo-api").get_all("Provides-Extra") or [])
-    except PackageNotFoundError:
-        return ()
+    published = published_api_extras()
     return tuple(
         sorted(
             {
@@ -945,7 +949,7 @@ def installed_authoring_providers() -> tuple[str, ...]:
 
 
 def installed_api_extras() -> tuple[str, ...]:
-    """Return every installed query engine and ingestion provider phlo-api has an extra for."""
+    """Return every installed query engine and authoring provider phlo-api has an extra for."""
     return (*installed_query_engines(), *installed_authoring_providers())
 
 
@@ -954,19 +958,14 @@ def selected_service_extras(
 ) -> tuple[str, ...]:
     """Return the phlo-api extras named after services the project runs.
 
-    A service the API talks to through its own provider package (an
-    observability backend the API queries traces from, say) ships that
-    provider as a phlo-api extra of the same name. Nothing here names such a
-    service: the extras phlo-api publishes are read from its metadata. A
-    service that is rendered but does not start with the project (an
-    installed profile service nobody enabled) brings no extra.
+    A service the API talks to through its own provider package (the
+    orchestrator, an object store, an observability backend the API queries
+    traces from) ships that provider as a phlo-api extra of the same name.
+    Nothing here names such a service: the extras phlo-api publishes are read
+    from its metadata. A service that is rendered but does not start with the
+    project (an installed profile service nobody enabled) brings no extra.
     """
-    from importlib.metadata import PackageNotFoundError, metadata
-
-    try:
-        published = set(metadata("phlo-api").get_all("Provides-Extra") or [])
-    except PackageNotFoundError:
-        return ()
+    published = published_api_extras()
     enabled: frozenset[str] | None = None
     if config is not None:
         enabled_names, disabled_names = get_enabled_disabled_service_names(dict(config))
@@ -987,64 +986,63 @@ def api_provider_extras(
 ) -> str:
     """Return the phlo-api extras for the project's selected data providers.
 
-    The orchestrator and ingestion extras are always included. Each selected
-    table store, catalog and query engine that phlo-api has an extra for is
-    added; with nothing selected the default stack's extras are used, so a
-    project that picks DuckLake and DuckDB gets an API image without Iceberg,
-    Nessie or Trino. ``installed_engines`` adds every other query engine and
-    ingestion provider the project has installed, so notebooks and the Query
-    page can run on each engine and the Sources page offers each provider.
+    Each selected table store, catalog, query engine and object store that
+    phlo-api has an extra for is added (with nothing selected, each
+    capability's family default), so a project that picks DuckLake and DuckDB
+    gets an API image without Iceberg, Nessie or Trino. ``installed_engines``
+    adds every other query engine and authoring provider the project has
+    installed, so notebooks and the Query page can run on each engine and the
+    Sources page offers each provider. Only extras phlo-api publishes are kept.
     """
-    selected = _selected_api_extras(config)
-    extras = selected.split(",")
-    extras.extend(
-        name
-        for name in installed_engines
-        if name not in extras
-        and (name in API_PROVIDER_EXTRAS or name in installed_authoring_providers())
-    )
-    return ",".join(extras)
+    published = published_api_extras()
+    extras = [name for name in _selected_providers(config) if name in published]
+    return _with_extras(",".join(extras), [name for name in installed_engines if name in published])
 
 
 def _with_extras(extras: str, more: Sequence[str]) -> str:
-    names = extras.split(",")
-    return ",".join([*names, *(name for name in more if name not in names)])
+    names = [name for name in extras.split(",") if name]
+    return ",".join([*names, *(name for name in dict.fromkeys(more) if name not in names)])
 
 
-def _selected_api_extras(config: Mapping[str, object] | None) -> str:
-    extras = _selected_data_extras(config)
-    # The API reads table files from the project's object store, so a bucket
-    # outside the stack needs its provider in the image too.
-    store: object = (config or {}).get("object_store")
-    provider = (
-        cast(Mapping[str, object], store).get("provider") if isinstance(store, Mapping) else None
-    )
-    if isinstance(provider, str) and provider in API_PROVIDER_EXTRAS:
-        extras = _with_extras(extras, [provider])
-    return extras
+def _selected_providers(config: Mapping[str, object] | None) -> list[str]:
+    from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
 
-
-def _selected_data_extras(config: Mapping[str, object] | None) -> str:
     capabilities: object = (config or {}).get("capabilities")
     defaults: object = (
         cast(Mapping[str, object], capabilities).get("defaults")
         if isinstance(capabilities, Mapping)
         else None
     )
-    if not isinstance(defaults, Mapping):
-        return DEFAULT_API_EXTRAS
-    from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
-
-    extras = ["dagster", "dlt"]
+    selected = cast(Mapping[str, object], defaults) if isinstance(defaults, Mapping) else {}
+    # The API reads table files from the project's object store, so a bucket
+    # outside the stack needs its provider in the image too.
+    store: object = (config or {}).get("object_store")
+    provider = (
+        cast(Mapping[str, object], store).get("provider") if isinstance(store, Mapping) else None
+    )
+    names: list[str] = []
     for capability in _API_DATA_CAPABILITIES:
-        name = cast(Mapping[str, object], defaults).get(capability) or (
-            FAMILY_DEFAULT_CAPABILITIES.get(capability)
-        )
-        if isinstance(name, str) and name in API_PROVIDER_EXTRAS and name not in extras:
-            extras.append(name)
-    return ",".join(extras)
+        name = selected.get(capability) or FAMILY_DEFAULT_CAPABILITIES.get(capability)
+        if isinstance(name, str) and name not in names:
+            names.append(name)
+    for name in (selected.get("object_store"), provider):
+        if isinstance(name, str) and name not in names:
+            names.append(name)
+    return names
 
 
+def api_extras(services: Sequence[object], config: Mapping[str, object] | None) -> str:
+    """Return every phlo-api extra the project needs, in a stable order."""
+    return _with_extras(
+        api_provider_extras(config, installed_api_extras()),
+        selected_service_extras(services, config),
+    )
+
+
+# Adding the notebook kernel host is the whole opt-in for notebooks: the host
+# isolates kernel code, so the API's notebook switches start on and its image
+# gets the notebooks extra. The generated API runs one uvicorn process, which
+# kernels require. Values set in phlo.yaml `env:` still win.
 _NOTEBOOK_SWITCHES = (
     "PHLO_NOTEBOOK_KERNELS",
     "PHLO_NOTEBOOK_PACKAGES",
@@ -1087,6 +1085,22 @@ def notebook_kernel_network(config: Mapping[str, object] | None, env_overrides: 
     return value
 
 
+def _apply_notebook_git_dir(result: dict) -> None:
+    # Opted-in notebook commits need the project's git directory writable in
+    # the API; the rest of the project stays read-only.
+    if str(result.get("PHLO_NOTEBOOK_GIT_COMMIT", "")).strip() != "1":
+        return
+    if (resolve_project_root(None) / GIT_DIR).is_dir():
+        result[NOTEBOOK_GIT_ENV] = GIT_DIR
+        return
+    click.secho(
+        "Warning: PHLO_NOTEBOOK_GIT_COMMIT=1 but the project has no .git directory of its "
+        "own, so Observatory cannot commit notebooks.",
+        fg="yellow",
+        err=True,
+    )
+
+
 def apply_notebook_defaults(
     services: list, env_overrides: dict, config: Mapping[str, object] | None = None
 ) -> dict:
@@ -1099,12 +1113,15 @@ def apply_notebook_defaults(
     kernel_network = notebook_kernel_network(config, env_overrides)
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
-        selected = _with_extras(
-            api_provider_extras(config, installed_api_extras()),
-            selected_service_extras(services, config),
-        )
-        if selected != DEFAULT_API_EXTRAS:
-            result["PHLO_API_EXTRAS"] = selected
+        result["PHLO_API_EXTRAS"] = api_extras(services, config)
+    if NOTEBOOK_MODELS_ENV not in result and any(
+        service.name == "phlo-api" for service in services
+    ):
+        promotion = active_model_promotion(resolve_project_root(None))
+        if promotion is not None:
+            result[NOTEBOOK_MODELS_ENV] = promotion.directory
+    if NOTEBOOK_GIT_ENV not in result and any(service.name == "phlo-api" for service in services):
+        _apply_notebook_git_dir(result)
     if not any(service.name == "phlo-notebook-kernels" for service in services):
         return result
     for name in _NOTEBOOK_SWITCHES:
@@ -1120,10 +1137,7 @@ def apply_notebook_defaults(
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
-        configured = _with_extras(
-            api_provider_extras(config, installed_api_extras()),
-            selected_service_extras(services, config),
-        )
+        configured = api_extras(services, config)
     extras = [e.strip() for e in str(configured).split(",") if e.strip()]
     if "notebooks" not in extras:
         result["PHLO_API_EXTRAS"] = ",".join([*extras, "notebooks"])

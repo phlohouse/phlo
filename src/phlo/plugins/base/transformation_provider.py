@@ -77,3 +77,10 @@ class TransformationProviderPlugin(Plugin, ABC):
     def get_manifest_loader(self) -> Any | None:
         """Return a manifest loader function, or None if not available."""
         return None
+
+    def get_model_promotion(self) -> Any | None:
+        """Return how notebook queries become this provider's models, or None.
+
+        The object follows ``phlo.capabilities.model_promotion.ModelPromotion``.
+        """
+        return None

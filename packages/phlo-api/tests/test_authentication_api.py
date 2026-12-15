@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from importlib.resources import files
 from pathlib import Path
+import shutil
 import subprocess
 import tomllib
 from typing import Any
@@ -361,8 +362,15 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
     (api_source / "src" / "phlo_api").mkdir(parents=True)
     (postgres_source / "src" / "phlo_postgres").mkdir(parents=True)
     (workspace / "pyproject.toml").write_text("[project]\nname = 'phlo'\n")
-    (api_source / "pyproject.toml").write_text("[project]\nname = 'phlo-api'\n")
+    (api_source / "pyproject.toml").write_text(
+        "[project]\nname = 'phlo-api'\n[project.optional-dependencies]\ndlt = ['phlo-dlt>=0.19']\n"
+    )
     (api_source / "src" / "phlo_api" / "__init__.py").write_text("# local API source\n")
+    # The entrypoint reads the extras' packages with the workspace's own script.
+    shutil.copy(
+        Path(__file__).resolve().parents[1] / "src" / "phlo_api" / "dev_workspace.py",
+        api_source / "src" / "phlo_api" / "dev_workspace.py",
+    )
     (postgres_source / "pyproject.toml").write_text("[project]\nname = 'phlo-postgres'\n")
     (postgres_source / "src" / "phlo_postgres" / "__init__.py").write_text(
         "# local provider source\n"

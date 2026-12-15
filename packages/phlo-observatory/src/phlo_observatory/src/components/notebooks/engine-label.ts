@@ -30,7 +30,7 @@ export function useEngineLabel(cell: Pick<NotebookCell, 'query_engine'>) {
   return engineLabelFor(useQueryEngines(), cell)
 }
 
-/** Whether `cell` runs on the selected engine, the one dbt models run on. */
+/** Whether `cell` runs on the selected engine, the one pipeline models run on. */
 export function onSelectedEngine(
   engines: QueryEngines | null,
   cell: Pick<NotebookCell, 'query_engine'>,

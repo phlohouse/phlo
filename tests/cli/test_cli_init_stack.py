@@ -10,7 +10,6 @@ import yaml
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.utils import (
-    DEFAULT_API_EXTRAS,
     api_provider_extras,
     installed_query_engines,
 )
@@ -35,7 +34,7 @@ def test_ducklake_stack_selects_ducklake_and_duckdb(tmp_path: Path, template: st
         "catalog": "ducklake",
         "query_engine": "duckdb",
     }
-    assert api_provider_extras(config) == "dagster,dlt,ducklake,duckdb"
+    assert api_provider_extras(config) == "ducklake,duckdb"
 
 
 def test_default_stack_is_unchanged(tmp_path: Path) -> None:
@@ -56,20 +55,31 @@ def test_unknown_stack_is_refused(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("config", "expected"),
     [
-        (None, DEFAULT_API_EXTRAS),
-        ({}, DEFAULT_API_EXTRAS),
-        ({"capabilities": {"defaults": {"query_engine": "clickhouse"}}}, None),
+        # Nothing selected: each data capability's family default.
+        (None, "iceberg,nessie,trino"),
+        ({}, "iceberg,nessie,trino"),
+        # Unselected families keep their defaults; the chosen engine replaces Trino.
+        (
+            {"capabilities": {"defaults": {"query_engine": "clickhouse"}}},
+            "iceberg,nessie,clickhouse",
+        ),
+        # An object store outside the stack brings its provider.
+        ({"object_store": {"provider": "s3"}}, "iceberg,nessie,trino,s3"),
+        # A provider phlo-api publishes no extra for is left out.
+        ({"capabilities": {"defaults": {"query_engine": "unknown"}}}, "iceberg,nessie"),
     ],
 )
-def test_api_provider_extras(config: dict | None, expected: str | None) -> None:
-    extras = api_provider_extras(config)
-    if expected is not None:
-        assert extras == expected
-    else:
-        # Unselected families keep their defaults; the chosen engine replaces Trino.
-        assert extras.split(",")[:2] == ["dagster", "dlt"]
-        assert "clickhouse" in extras.split(",")
-        assert "trino" not in extras.split(",")
+def test_api_provider_extras(config: dict | None, expected: str) -> None:
+    assert api_provider_extras(config) == expected
+
+
+def test_api_provider_extras_follow_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new provider only needs a phlo-api extra of its name; none are listed in phlo."""
+    from phlo.cli.commands.services import utils
+
+    monkeypatch.setattr(utils, "published_api_extras", lambda: frozenset({"newstore"}))
+    config = {"capabilities": {"defaults": {"table_store": "newstore"}}}
+    assert api_provider_extras(config) == "newstore"
 
 
 def test_api_provider_extras_add_installed_query_engines() -> None:

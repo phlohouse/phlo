@@ -304,6 +304,8 @@ class GitState(WireModel):
     protected: bool
     changed: list[str]
     message: str | None = None
+    # Where models promoted from notebooks go; None when the provider takes none.
+    models_dir: str | None = None
 
 
 class GitCommitRequest(WireModel):
@@ -331,6 +333,9 @@ class PromotedFile(WireModel):
 class PromoteView(WireModel):
     files: list[PromotedFile]
     applied: bool
+    # What picks the model up (the transformation provider) and how the SQL was rewritten.
+    label: str
+    notes: str
 
 
 # -- helpers --------------------------------------------------------------------
@@ -911,7 +916,11 @@ async def v1_notebook_git(request: Request, env: Environment) -> GitState:
     except notebook_git.GitUnavailable as exc:
         return GitState(enabled=False, branch=None, protected=True, changed=[], message=str(exc))
     return GitState(
-        enabled=True, branch=current.branch, protected=current.protected, changed=current.changed
+        enabled=True,
+        branch=current.branch,
+        protected=current.protected,
+        changed=current.changed,
+        models_dir=notebook_git.promoted_dir(project_root()),
     )
 
 
@@ -955,7 +964,10 @@ async def v1_notebook_git_commit(
 async def v1_notebook_promote(
     request: Request, env: Environment, path: str, payload: PromoteRequest
 ) -> PromoteView:
-    """Preview (or, with ``apply``, write) a dbt model made from a lakehouse SQL cell."""
+    """Preview (or, with ``apply``, write) a model made from a lakehouse SQL cell.
+
+    The project's transformation provider decides what the model looks like.
+    """
     _target(request, env, allowed_query=_PATH_QUERY)
     document = _read(path)
     cell = next((item for item in document.cells if item.id == payload.cell_id), None)
@@ -968,15 +980,15 @@ async def v1_notebook_promote(
     except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(str(exc)) from exc
     if cell.query_engine and cell.query_engine != selected:
-        # dbt models run on the selected engine; another engine's tables and SQL are not theirs.
+        # Models run on the selected engine; another engine's tables and SQL are not theirs.
         other = _engine_info(env, cell.query_engine).label or cell.query_engine
         raise UnprocessableInputError(
-            f"dbt models run on {engine.display_name}, and this cell runs on "
+            f"Models run on {engine.display_name}, and this cell runs on "
             f"{other}. Run the cell on {engine.display_name} to promote it.",
             code="notebook_invalid",
         )
     try:
-        planned = notebook_promote.plan(
+        promotion, planned = notebook_promote.plan(
             project_root(),
             notebook=path,
             cell_name=cell.name,
@@ -986,7 +998,9 @@ async def v1_notebook_promote(
             dialect=engine.sql_dialect,
         )
         if payload.apply:
-            notebook_promote.apply(project_root(), planned)
+            notebook_promote.apply(project_root(), promotion, planned)
+    except notebook_promote.PromoteUnavailable as exc:
+        raise UnprocessableInputError(str(exc), code="notebook_invalid") from exc
     except notebook_promote.PromoteInvalid as exc:
         raise UnprocessableInputError(str(exc), code="notebook_invalid") from exc
     except notebook_promote.PromoteConflict as exc:
@@ -1000,7 +1014,10 @@ async def v1_notebook_promote(
             "written",
         )
     return PromoteView(
-        files=[PromotedFile(**vars(item)) for item in planned], applied=payload.apply
+        files=[PromotedFile(**vars(item)) for item in planned],
+        applied=payload.apply,
+        label=promotion.label,
+        notes=promotion.notes,
     )
 
 

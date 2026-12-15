@@ -1,4 +1,4 @@
-/** Turn a lakehouse SQL cell into a dbt model in the project, previewing the files first. */
+/** Turn a lakehouse SQL cell into a model of the project's transformation provider, previewing the files first. */
 import * as React from 'react'
 import { Loader2Icon } from 'lucide-react'
 import type { PromotePlan } from '@/lib/data/api/notebook-publish'
@@ -35,14 +35,12 @@ function PlanView({ plan }: { plan: PromotePlan | null }) {
       ))}
       {plan?.applied ? (
         <p role="status" className="text-[13px] text-ok-text">
-          Written. dbt picks the model up on the next build; commit it from
-          Share, Commit to git.
+          Written. {plan.label} picks the model up on the next build; commit it
+          from Share, Commit to git.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Tables become ref() when the project has a dbt model of that name,
-          source() when a source declares them, and stay as schema.table
-          otherwise. Nothing is overwritten.
+          {plan?.notes ? `${plan.notes} ` : ''}Nothing is overwritten.
         </p>
       )}
     </>
@@ -162,10 +160,10 @@ export function PromoteDialog({
     <Dialog open={cell !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[640px]">
         <DialogHeader>
-          <DialogTitle>Promote to a dbt model</DialogTitle>
+          <DialogTitle>Promote to a model</DialogTitle>
           <DialogDescription>
-            Makes this query part of the pipeline, under
-            workflows/transforms/dbt/models/notebooks.
+            Makes this query part of the pipeline, as a model of the project's
+            transformation tool.
           </DialogDescription>
         </DialogHeader>
         {cell ? (

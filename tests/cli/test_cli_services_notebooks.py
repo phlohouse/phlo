@@ -50,7 +50,28 @@ def test_project_settings_win_over_notebook_defaults() -> None:
 def test_without_the_kernel_host_nothing_changes() -> None:
     """Verify notebooks stay off when the kernel host is not installed."""
     overrides = {"PHLO_API_EXTRAS": "trino"}
-    assert apply_notebook_defaults([API], overrides) == overrides
+    result = apply_notebook_defaults([API], overrides)
+    result.pop("PHLO_NOTEBOOK_MODELS_DIR", None)
+    assert result == overrides
+
+
+def test_the_api_mounts_the_active_providers_notebook_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The folder notebook models are promoted into comes from the transformation provider."""
+    from phlo.cli.commands.services import utils
+
+    class Promotion:
+        directory = "transforms/notebooks"
+
+    monkeypatch.setattr(utils, "active_model_promotion", lambda root: Promotion())
+    result = apply_notebook_defaults([API], {"PHLO_API_EXTRAS": "trino"})
+    assert result["PHLO_NOTEBOOK_MODELS_DIR"] == "transforms/notebooks"
+
+    monkeypatch.setattr(utils, "active_model_promotion", lambda root: None)
+    assert "PHLO_NOTEBOOK_MODELS_DIR" not in apply_notebook_defaults(
+        [API], {"PHLO_API_EXTRAS": "trino"}
+    )
 
 
 def _write_policies(phlo_dir: Path, policy_ids: list[str]) -> Path:
@@ -278,3 +299,19 @@ def test_companion_gated_by_a_config_key_joins_only_when_the_key_is_set() -> Non
 def test_enabled_by_must_be_a_dotted_key() -> None:
     with pytest.raises(ValueError, match="enabled_by"):
         ServiceDefinition(name="x", description="x", enabled_by="Not A Key")
+
+
+def test_opted_in_notebook_commits_mount_the_projects_git_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only PHLO_NOTEBOOK_GIT_COMMIT=1 in a git checkout makes .git writable in the API."""
+    from phlo.cli.commands.services import utils
+
+    monkeypatch.setattr(utils, "resolve_project_root", lambda _: tmp_path)
+    overrides = {"PHLO_API_EXTRAS": "trino"}
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], overrides)
+    opted_in = {**overrides, "PHLO_NOTEBOOK_GIT_COMMIT": "1"}
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], opted_in)
+    (tmp_path / ".git").mkdir()
+    assert apply_notebook_defaults([API], opted_in)["PHLO_NOTEBOOK_GIT_DIR"] == ".git"
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], overrides)

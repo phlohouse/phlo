@@ -226,7 +226,7 @@ export type CellActions = {
   move: (by: -1 | 1) => void
   remove: () => void
   select: () => void
-  /** Turn this lakehouse SQL cell into a dbt model */
+  /** Turn this lakehouse SQL cell into a pipeline model */
   promote?: () => void
 }
 
@@ -260,7 +260,7 @@ function CellMenu({
   onEdit?: () => void
 }) {
   const engines = useQueryEngines()
-  // dbt models run on the selected engine, so only its cells can become one.
+  // Pipeline models run on the selected engine, so only its cells can become one.
   const promotable =
     cell.kind === 'sql' &&
     cell.engine !== 'duckdb' &&
@@ -278,7 +278,7 @@ function CellMenu({
       <DropdownMenuContent>
         {promotable ? (
           <DropdownMenuItem onClick={actions.promote}>
-            <WorkflowIcon /> Promote to dbt model
+            <WorkflowIcon /> Promote to model
           </DropdownMenuItem>
         ) : null}
         {editable ? <EditItems {...{ index, count, actions, onEdit }} /> : null}
