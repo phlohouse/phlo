@@ -18,6 +18,19 @@ unchanged for every service that declares nothing. Two declarations take part:
   ``phlo-reader`` identity for tools outside the stack this way
   (``when: connect.reader``, see ``phlo connect``).
 
+* a project lists query users that are not services (people, BI tools,
+  downstream consumers) in ``phlo.yaml``::
+
+      query_auth:
+        enabled: true
+        users:
+          - user: consumer_a
+            access: read          # password: QUERY_USER_CONSUMER_A_PASSWORD
+
+  Each gets a generated password secret (named by ``password``, or
+  ``QUERY_USER_<USER>_PASSWORD``) that the engines declare, so ``phlo services
+  init`` generates it and ``phlo secrets get`` shows it.
+
 * an engine that checks passwords names where it reads the identities::
 
       query_auth:
@@ -34,7 +47,7 @@ import copy
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
 from phlo.config.query_auth import QUERY_AUTH_ENV
 from phlo.plugins.discovery._service_definition import ServiceDefinition
@@ -135,7 +148,88 @@ def query_identities(
     return identities
 
 
-def _engine_overlay(service: ServiceDefinition, content: str) -> ServiceDefinition:
+PROJECT_USERS = "phlo.yaml"
+
+
+def project_user_password(user: str) -> str:
+    """The default secret name holding a project query user's password."""
+    return "QUERY_USER_" + re.sub(r"[^A-Z0-9]+", "_", user.upper()).strip("_") + "_PASSWORD"
+
+
+def project_query_users(config: Mapping[str, Any] | None) -> list[QueryIdentity]:
+    """The query users ``phlo.yaml`` declares under ``query_auth.users``; reject malformed ones."""
+    block = (config or {}).get("query_auth")
+    users = block.get("users") if isinstance(block, Mapping) else None
+    if users is None:
+        return []
+    if not isinstance(users, list):
+        raise ValueError("query_auth.users must be a list of users")
+    identities: list[QueryIdentity] = []
+    for index, raw in enumerate(users):
+        where = f"query_auth.users[{index}]"
+        if not isinstance(raw, Mapping) or not ({"user", "access"} <= set(raw) <= _KEYS):
+            raise ValueError(f"{where} takes user, access and optional password")
+        entry = cast("Mapping[str, Any]", raw)
+        user, access = str(entry["user"]), str(entry["access"])
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", user):
+            raise ValueError(
+                f"{where}.user {user!r} is not a valid user name "
+                "(lower-case letters, digits, '.', '_' and '-')"
+            )
+        if access not in ACCESS_LEVELS:
+            raise ValueError(f"{where}.access must be read or write")
+        password = str(entry.get("password") or project_user_password(user))
+        if not _VARIABLE.fullmatch(password):
+            raise ValueError(f"{where}.password must be a secret name such as {password.upper()}")
+        identities.append(QueryIdentity(PROJECT_USERS, user, access, password))
+    return identities
+
+
+def _declare_user_passwords(
+    service: ServiceDefinition, users: list[QueryIdentity]
+) -> ServiceDefinition:
+    """``service`` with the project users' password secrets among its own.
+
+    The engine declares them, so they are generated, listed and rotated like
+    its own secrets.
+    """
+    env_vars = dict(service.env_vars)
+    for user in users:
+        env_vars.setdefault(
+            user.password,
+            {
+                "description": f"Password of the {user.user} query user (query_auth.users in "
+                "phlo.yaml); give it to that user",
+                "secret": True,
+                "rotate": "restart",
+            },
+        )
+    return replace(service, env_vars=env_vars)
+
+
+def declare_project_user_secrets(
+    services: list[ServiceDefinition], config: Mapping[str, Any] | None
+) -> list[ServiceDefinition]:
+    """``services`` with the engines declaring the project users' password secrets.
+
+    For commands that work from the discovered definitions rather than the
+    rendered stack (generating missing secrets on start, rotation).
+    """
+    block = (config or {}).get("query_auth")
+    if not (isinstance(block, Mapping) and block.get("enabled") is True):
+        return services
+    users = project_query_users(config)
+    if not users:
+        return services
+    return [
+        _declare_user_passwords(service, users) if service.query_auth else service
+        for service in services
+    ]
+
+
+def _engine_overlay(
+    service: ServiceDefinition, content: str, users: list[QueryIdentity]
+) -> ServiceDefinition:
     target = service.query_auth.get("identities")
     if not isinstance(target, str) or not target.startswith("/"):
         raise ValueError(f"{service.name}: query_auth.identities must be an absolute path")
@@ -152,7 +246,8 @@ def _engine_overlay(service: ServiceDefinition, content: str) -> ServiceDefiniti
         **service.configs,
         IDENTITIES_CONFIG: {"content": content},
     }
-    return replace(service, compose=compose, configs=configs)
+    overlaid = replace(service, compose=compose, configs=configs)
+    return _declare_user_passwords(overlaid, users)
 
 
 def apply_query_auth(
@@ -174,7 +269,16 @@ def apply_query_auth(
             "(add a query engine that supports sign-in, such as Trino)"
         )
     identities = query_identities(services, config)
-    content = "".join(identity.line() for identity in identities)
+    users = project_query_users(config)
+    taken = {identity.user: identity.service for identity in identities}
+    for user in users:
+        if user.user in taken:
+            raise ValueError(
+                f"query_auth.users names {user.user}, which {taken[user.user]} already uses"
+            )
+        taken[user.user] = PROJECT_USERS
+    content = "".join(identity.line() for identity in [*identities, *users])
     return [
-        _engine_overlay(service, content) if service.query_auth else service for service in services
+        _engine_overlay(service, content, users) if service.query_auth else service
+        for service in services
     ]
