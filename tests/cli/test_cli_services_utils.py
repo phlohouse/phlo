@@ -375,6 +375,8 @@ def test_stale_generated_build_inputs_reports_only_drifted_copies(tmp_path: Path
     ]
 
     (phlo_dir / "grafana/provisioning/datasources.yml").write_text("apiVersion: 2\n")
+    # The project file the override names.
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12-slim\nRUN true\n")
     assert service_utils.stale_generated_build_inputs(
         discovery,
         phlo_dir,
@@ -448,3 +450,37 @@ def test_regenerate_compose_keeps_the_projects_inline_services(
 
     assert generated == [["postgres", "emulator"]]
     assert expanded_with == [["emulator"]]
+
+
+def test_stale_generated_build_inputs_compares_with_the_templates_tls_selects(
+    tmp_path: Path,
+) -> None:
+    """With TLS on, the TLS variant `services init` wrote is current, not drift."""
+    templates = tmp_path / "templates"
+    (templates / "tls").mkdir(parents=True)
+    (templates / "config.properties").write_text("http-server.http.enabled=true\n")
+    (templates / "tls" / "config.properties").write_text("http-server.https.enabled=true\n")
+    phlo_dir = tmp_path / ".phlo"
+    (phlo_dir / "trino").mkdir(parents=True)
+    (phlo_dir / "trino" / "config.properties").write_text("http-server.https.enabled=true\n")
+    service = ServiceDefinition(
+        name="trino",
+        description="trino service",
+        category="query",
+        files=[{"source": "config.properties", "dest": "trino/config.properties"}],
+        tls={"files": [{"source": "tls/config.properties", "dest": "trino/config.properties"}]},
+        source_path=templates,
+    )
+    discovery = FakeDiscovery({"trino": service})
+    tls_on = {"tls": {"enabled": True}}
+
+    assert (
+        service_utils.stale_generated_build_inputs(
+            discovery, phlo_dir, ["trino"], project_config=tls_on
+        )
+        == []
+    )
+    # Without TLS the plain template is the current one, so the copy is drift.
+    assert service_utils.stale_generated_build_inputs(discovery, phlo_dir, ["trino"]) == [
+        "trino/config.properties"
+    ]

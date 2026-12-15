@@ -1347,11 +1347,13 @@ def _report_start_failure(
         # layout preserves across regeneration: a project initialised by
         # an earlier phlo keeps failing on a build input that has since
         # been fixed, so name it and the command that refreshes it.
+        project_config = _load_project_config(Path.cwd())
         stale_inputs = stale_generated_build_inputs(
             discovery,
             phlo_dir,
             docker_service_names,
-            user_overrides=_get_service_overrides(_load_project_config(Path.cwd())),
+            user_overrides=_get_service_overrides(project_config),
+            project_config=project_config,
         )
         if stale_inputs:
             logger.warning(
