@@ -6,6 +6,12 @@ when ``[tool.setuptools.package-data]`` matches them, so a source the patterns m
 works from a checkout and fails from a PyPI install (issue #1537: Trino's ``tls/``
 folder). This walks every file entry anywhere in each definition, including
 overlays such as ``tls.files``, and checks it against the package-data patterns.
+
+Services are not only ``files:`` sources: sibling manifests such as
+``airbyte-temporal-setup.yaml`` are discovered next to ``service.yaml``, and
+templates, SQL and scripts are read at run time. So every non-Python file
+under a package's import directory must ship too, unless it is listed in
+``DEV_ONLY`` as a file that only matters in a checkout.
 """
 
 from __future__ import annotations
@@ -44,15 +50,28 @@ def _definitions(package_dir: Path) -> Iterator[Path]:
             yield path
 
 
-def _setuptools_packages() -> list[Path]:
+def _setuptools_packages(*, with_definitions: bool = True) -> list[Path]:
     found = []
     for pyproject in sorted(PACKAGES.glob("*/pyproject.toml")):
         config = tomllib.loads(pyproject.read_text(encoding="utf-8"))
         if config.get("build-system", {}).get("build-backend") != "setuptools.build_meta":
             continue
-        if any(True for _ in _definitions(pyproject.parent)):
+        if not with_definitions or any(True for _ in _definitions(pyproject.parent)):
             found.append(pyproject.parent)
     return found
+
+
+# Files that only matter in a checkout (editor, lint and container-build
+# settings of the Observatory front end); everything else must ship.
+DEV_ONLY = frozenset(
+    {
+        "phlo_observatory/.dockerignore",
+        "phlo_observatory/.gitignore",
+        "phlo_observatory/.prettierignore",
+        "phlo_observatory/knip.jsonc",
+    }
+)
+_NEVER_SHIPPED = ("__pycache__", "node_modules", ".egg-info")
 
 
 def _shipped(package_dir: Path, import_dir: Path) -> set[Path]:
@@ -95,3 +114,35 @@ def test_service_file_sources_are_in_package_data(package_dir: Path) -> None:
                 if leaf.suffix != ".py" and leaf.resolve() not in shipped
             )
     assert not missing, "Service files missing from the wheel:\n" + "\n".join(missing)
+
+
+def _data_files(import_dir: Path) -> Iterator[Path]:
+    for path in sorted(import_dir.rglob("*")):
+        relative = path.relative_to(import_dir.parent)
+        if not path.is_file() or path.suffix in {".py", ".pyc"}:
+            continue
+        if any(part.endswith(_NEVER_SHIPPED) for part in relative.parts):
+            continue
+        if relative.as_posix() in DEV_ONLY:
+            continue
+        yield path
+
+
+@pytest.mark.parametrize(
+    "package_dir", _setuptools_packages(with_definitions=False), ids=lambda path: path.name
+)
+def test_every_data_file_is_in_package_data(package_dir: Path) -> None:
+    missing: list[str] = []
+    for import_dir in sorted((package_dir / "src").iterdir()):
+        if not (import_dir / "__init__.py").is_file():
+            continue
+        shipped = _shipped(package_dir, import_dir)
+        missing.extend(
+            str(path.relative_to(package_dir))
+            for path in _data_files(import_dir)
+            if path.resolve() not in shipped
+        )
+    assert not missing, (
+        "Files missing from the wheel (add them to [tool.setuptools.package-data], "
+        "or to DEV_ONLY if only a checkout needs them):\n" + "\n".join(missing)
+    )
