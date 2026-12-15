@@ -46,7 +46,7 @@ class TrinoSecurityAdvisor:
             results.append(
                 finding(
                     "trino.https",
-                    AdvisorState.INFO,
+                    context.severity_for_gap(),
                     "Trino serves plain HTTP.",
                     "Run `phlo services init --tls` (records `tls: {enabled: true}` in phlo.yaml).",
                     source=_SOURCE,
@@ -68,7 +68,7 @@ def _authentication_check(context: AdvisorContext) -> AdvisorCheck:
     # exposure decides how much that matters.
     return finding(
         "trino.authentication",
-        context.severity_by_exposure(),
+        context.severity_for_gap(),
         "Trino accepts queries without authentication: a client can name any user.",
         "Run `phlo services init --query-auth` so Trino accepts only the stack's identities, "
         "each with its own password. access_policies in phlo.yaml restrict what each named "
@@ -130,7 +130,7 @@ def _audit_log_check(context: AdvisorContext) -> AdvisorCheck:
         )
     return finding(
         "trino.query_audit_log",
-        AdvisorState.INFO,
+        context.severity_for_gap(),
         "No query audit log: nothing records who ran which SQL against the lakehouse.",
         "Add trino.audit_log (optionally retention_days) to phlo.yaml, then run "
         "phlo services init.",

@@ -8,6 +8,7 @@ production mode rejects default or reused passwords unless
 --allow-default-credentials downgrades that to a warning.
 """
 
+import copy
 import json
 import os
 import sys
@@ -321,6 +322,16 @@ def _echo_rendered_services(
     ),
 )
 @click.option(
+    "--secure",
+    is_flag=True,
+    help=(
+        "Turn on the hardened set in one go: --tls, --query-auth, and the settings each "
+        "installed service declares for a hardened stack (MinIO encryption at rest, the "
+        "Trino query audit log), recorded in phlo.yaml. Settings already in phlo.yaml are "
+        "kept. Off by default."
+    ),
+)
+@click.option(
     "--encrypt-secrets",
     is_flag=True,
     help="Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, "
@@ -349,6 +360,7 @@ def init_cmd(
     allow_insecure: bool,
     tls: bool,
     query_auth: bool,
+    secure: bool,
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
@@ -451,8 +463,15 @@ def init_cmd(
         )
         sys.exit(1)
 
-    _record_tls(config_file, requested=tls)
-    _record_query_auth(config_file, requested=query_auth)
+    _record_security_choices(
+        config_file,
+        discovery,
+        all_services,
+        profiles,
+        tls=tls,
+        query_auth=query_auth,
+        secure=secure,
+    )
 
     # Load existing phlo.yaml config for user overrides
     existing_config = _load_existing_project_config(config_file)
@@ -520,7 +539,7 @@ def init_cmd(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )
     except (ValueError, OSError) as exc:
-        raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
+        raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
     _rewrite_tls_files(service_files, services_to_install, existing_config)
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
@@ -802,6 +821,74 @@ def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: st
             encoding="utf-8",
         )
     click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {key}")
+
+
+def _record_security_choices(
+    config_file: Path,
+    discovery: ServiceDiscovery,
+    all_services: dict[str, ServiceDefinition],
+    profiles: tuple[str, ...],
+    *,
+    tls: bool,
+    query_auth: bool,
+    secure: bool,
+) -> None:
+    """Record the opt-in hardening the flags ask for; ``secure`` asks for all of it."""
+    _record_tls(config_file, requested=tls or secure)
+    _record_query_auth(config_file, requested=query_auth or secure)
+    if secure:
+        _record_hardening(config_file, discovery, all_services, profiles)
+
+
+def _leaf_paths(value: object, path: str) -> list[str]:
+    if isinstance(value, Mapping) and value:
+        return [leaf for key, item in value.items() for leaf in _leaf_paths(item, f"{path}.{key}")]
+    return [path]
+
+
+def _merge_missing(target: dict, suggested: Mapping[str, Any], path: str = "") -> list[str]:
+    """Add the keys of ``suggested`` that ``target`` lacks; return their dotted paths."""
+    added: list[str] = []
+    for key, value in suggested.items():
+        dotted = f"{path}{key}"
+        if key not in target:
+            target[key] = copy.deepcopy(value)
+            added.extend(_leaf_paths(value, dotted))
+        elif isinstance(target[key], dict) and isinstance(value, Mapping):
+            added.extend(_merge_missing(target[key], value, f"{dotted}."))
+    return added
+
+
+def _record_hardening(
+    config_file: Path,
+    discovery: ServiceDiscovery,
+    all_services: dict[str, ServiceDefinition],
+    profiles: tuple[str, ...],
+) -> None:
+    """Record, in phlo.yaml, the hardening settings the selected services declare.
+
+    Each service's ``hardening`` block names phlo.yaml settings for a hardened
+    stack. A setting the project already has, whatever its value, is the
+    project's choice and is kept.
+    """
+    config = _load_existing_project_config(config_file)
+    user_overrides = _get_service_overrides(config)
+    _, selected = _select_initial_services(
+        discovery, all_services, config, user_overrides, _get_env_overrides(config), profiles
+    )
+    added: list[str] = []
+    for service in selected:
+        if isinstance(service.hardening, Mapping):
+            added.extend(_merge_missing(config, service.hardening))
+    if added:
+        config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        for name in added:
+            click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {name}")
+    click.echo(
+        "Still your choice: access_policies (who sees which tables), sign-in for the web UIs "
+        "(--auth), encrypted secrets (--encrypt-secrets) and MinIO audit logging (needs an endpoint). "
+        "`phlo doctor --security` lists what is left."
+    )
 
 
 def _record_profile_services(

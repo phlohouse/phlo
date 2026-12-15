@@ -71,6 +71,8 @@ phlo_trino = [
     "config.properties",
     "node.properties",
     "catalog/*.properties",
+    "tls/*",
+    "tls/catalog/*",
     "observatory_assets/*",
     "preview/*",
     "preview/catalog/*",

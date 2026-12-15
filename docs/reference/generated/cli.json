@@ -11036,6 +11036,22 @@
           "type": "boolean"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "User to run as, e.g. root. Services that run as the host user (the Dagster services) default to it, so files the command writes stay yours.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "exec_user",
+          "nargs": 1,
+          "options": [
+            "--user"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "choices": [
             "docker",
             "podman",
@@ -11306,6 +11322,22 @@
           "nargs": 1,
           "options": [
             "--query-auth"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Turn on the hardened set in one go: --tls, --query-auth, and the settings each installed service declares for a hardened stack (MinIO encryption at rest, the Trino query audit log), recorded in phlo.yaml. Settings already in phlo.yaml are kept. Off by default.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "secure",
+          "nargs": 1,
+          "options": [
+            "--secure"
           ],
           "required": false,
           "secondary_options": [],

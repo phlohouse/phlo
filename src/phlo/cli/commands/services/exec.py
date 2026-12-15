@@ -15,7 +15,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
-from phlo.cli.infrastructure.compose import compose_base_cmd
+from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import declares_secret_env, with_secret_env
@@ -41,6 +41,15 @@ def _uses_secret_env(compose_file: Path, service_name: str) -> bool:
 @click.argument("command", nargs=-1, type=click.UNPROCESSED)
 @click.option("--tty/--no-tty", default=False, show_default=True, help="Allocate a TTY.")
 @click.option(
+    "--user",
+    "exec_user",
+    default=None,
+    help=(
+        "User to run as, e.g. root. Services that run as the host user (the Dagster "
+        "services) default to it, so files the command writes stay yours."
+    ),
+)
+@click.option(
     "--backend",
     "backend_name",
     type=click.Choice(["docker", "podman", "auto"]),
@@ -52,6 +61,7 @@ def exec_cmd(
     service_name: str,
     command: tuple[str, ...],
     tty: bool,
+    exec_user: str | None,
     backend_name: str | None,
 ) -> None:
     """Run a command inside a running Phlo service container.
@@ -87,6 +97,10 @@ def exec_cmd(
     # stdin and captured output work instead of failing on TTY allocation.
     if not tty:
         cmd.append("-T")
+    if exec_user:
+        cmd.extend(["--user", exec_user])
+    else:
+        cmd.extend(host_identity_exec_args(service_name, backend_name=backend_name))
     cmd.append(service_name)
     # A service whose credentials arrive through secret_env keeps them out of
     # its container environment, so load them for the exec'd command too.

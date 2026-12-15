@@ -14,6 +14,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
+# PHLO_ENVIRONMENT values that mean a developer's own stack.
+DEVELOPMENT_ENVIRONMENTS = frozenset({"", "dev", "development", "local", "test"})
+
 
 class AdvisorState(StrEnum):
     """Outcome of one check: ``info`` and ``warn`` mean the option is left off."""
@@ -98,6 +101,22 @@ class AdvisorContext:
         """Return ``warn`` when host ports are reachable from the network, else ``info``."""
         return AdvisorState.WARN if self.exposed else AdvisorState.INFO
 
+    @property
+    def hardening_expected(self) -> bool:
+        """Whether the project says it needs hardening: regulated mode, or a
+        PHLO_ENVIRONMENT that is not a development one (for example production)."""
+        environment = str(self.env.get("PHLO_ENVIRONMENT", "development")).strip().lower()
+        return self.regulated or environment not in DEVELOPMENT_ENVIRONMENTS
+
+    def severity_for_gap(self) -> AdvisorState:
+        """Severity of a security option left off: ``warn`` when it matters here.
+
+        That is when host ports are reachable from the network, or the project
+        is regulated or not a development environment. On a developer's own
+        loopback stack the option stays ``info``: hardening is opt-in.
+        """
+        return AdvisorState.WARN if self.exposed or self.hardening_expected else AdvisorState.INFO
+
 
 class SecurityAdvisorProvider(Protocol):
     """Provider-owned checks; must be read-only and must not contact a live service."""
@@ -106,6 +125,7 @@ class SecurityAdvisorProvider(Protocol):
 
 
 __all__ = [
+    "DEVELOPMENT_ENVIRONMENTS",
     "AdvisorCheck",
     "AdvisorContext",
     "AdvisorState",

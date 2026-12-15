@@ -40,7 +40,7 @@ class MinioSecurityAdvisor:
             results.append(
                 finding(
                     "minio.audit_logging",
-                    AdvisorState.INFO,
+                    context.severity_for_gap(),
                     "MinIO audit logging is off.",
                     "Set MINIO_AUDIT_ENABLED: 'on' and MINIO_AUDIT_ENDPOINT under env: in phlo.yaml.",
                     source=_SOURCE,
@@ -71,7 +71,7 @@ class MinioSecurityAdvisor:
             results.append(
                 finding(
                     "minio.server_side_encryption",
-                    AdvisorState.INFO,
+                    context.severity_for_gap(),
                     "MinIO objects are not encrypted at rest by the server.",
                     "Set MINIO_AUTO_ENCRYPTION: 'on' under env: in phlo.yaml; MinIO then encrypts "
                     "new objects with the generated MINIO_KMS_SECRET_KEY.",

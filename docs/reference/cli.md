@@ -2379,6 +2379,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `service_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `command` | argument | none | `text` | false | `Sentinel.UNSET` | nargs=-1 |
 | `tty` | option | `--tty` `--no-tty` | `boolean` | false | `false` | flag |
+| `exec_user` | option | `--user` | `text` | false | `none` | none |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
 
 ## `phlo services init`
@@ -2404,6 +2405,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `tls` | option | `--tls` | `boolean` | false | `false` | flag |
 | `query_auth` | option | `--query-auth` | `boolean` | false | `false` | flag |
+| `secure` | option | `--secure` | `boolean` | false | `false` | flag |
 | `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 

@@ -30,7 +30,7 @@ import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
-from phlo.cli.infrastructure.compose import compose_base_cmd
+from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
@@ -163,7 +163,15 @@ def _run_dbt_in_container(
         if select_expr is not None:
             dbt_cmd.extend(["--select", select_expr])
         # Credentials live in the service's secret_env file, not its environment.
-        cmd = [*compose_cmd, "exec", "-T", exec_service_name, *with_secret_env(dbt_cmd)]
+        cmd = [
+            *compose_cmd,
+            "exec",
+            "-T",
+            # As the host user, so dbt's target/ in the project stays writable (#1542).
+            *host_identity_exec_args(exec_service_name),
+            exec_service_name,
+            *with_secret_env(dbt_cmd),
+        ]
 
         click.echo(f"Running dbt {subcommand} in {exec_service_name} at {project_dir}...")
         logger.debug(

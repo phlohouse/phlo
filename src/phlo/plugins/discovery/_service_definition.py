@@ -348,6 +348,10 @@ class ServiceDefinition:
     # Generated file -> {setting in that file: phlo.yaml setting that controls it},
     # so a regeneration that discards a local edit can name the supported way.
     file_settings: dict[str, dict[str, str]] = field(default_factory=dict)
+    # phlo.yaml settings this service suggests for a hardened stack, merged into
+    # phlo.yaml by `phlo services init --secure` where the project has not set
+    # them (for example an encryption-at-rest switch under ``env``).
+    hardening: dict[str, Any] = field(default_factory=dict)
     # Overlays applied only when the project turns on a backup feature in
     # phlo.yaml (phlo.plugins.compose.backup), keyed by feature (``pitr``).
     backup: dict[str, Any] = field(default_factory=dict)
@@ -527,6 +531,7 @@ class ServiceDefinition:
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},
             file_settings=data.get("file_settings") or {},
+            hardening=data.get("hardening") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
             hooks=data.get("hooks", {}),
@@ -574,6 +579,7 @@ class ServiceDefinition:
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},
             file_settings=data.get("file_settings") or {},
+            hardening=data.get("hardening") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
             hooks=data.get("hooks", {}),
