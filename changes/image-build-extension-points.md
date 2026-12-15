@@ -1,0 +1,7 @@
+### Changed
+- phlo: packages extend service images through one generic contract. Images that accept additions declare `build.extension_point` (Dagster and the Phlo API offer `phlo-runtime`) and mark where contributed build stages and runtime steps go; packages register an `ImageBuildContribution` under the `phlo.image_builds` entry point, used only when the project needs it. An extended image is built locally; a contributor that fails stops `phlo services init` (ADR 0121).
+- phlo-transform: the engine build stage, `PHLO_TRANSFORM_*` build arguments and approved-binary option now come from the phlo-transform package, so lakehouses that do not use it no longer get them in their Dagster and API Dockerfiles or Compose file. The approved prebuilt engine now also reaches the Dagster image.
+- phlo-api: the image checks `PHLO_API_EXTRAS` against the extras phlo-api publishes rather than a list kept in the Dockerfile.
+
+### Removed
+- phlo: `TransformationProviderPlugin.get_image_build_args` and the service manifest `build.local_args` key; use an `ImageBuildContribution` instead.

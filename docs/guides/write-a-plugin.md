@@ -197,6 +197,52 @@ phlo plugin create mydb --type service --path ./plugins/
 
 The generated package is project-local source material. Install it with `uv pip install -e plugins/mydb` so entry-point discovery sees it in the active environment.
 
+## Extend a service image
+
+A package that needs something inside another service's image (a native
+engine, a system library) contributes it; the image's Dockerfile never names
+the package. Images that accept contributions say so in their manifest with
+`build.extension_point` (Dagster and the Phlo API offer `phlo-runtime`) and mark
+two places in their Dockerfile: `# phlo:image-build-stages` before the runtime
+stage, and `# phlo:image-build-runtime` inside it.
+
+Register a function under the `phlo.image_builds` entry point group. `phlo
+services init` calls it with the project root; return `None` when the project
+does not need you, so other projects keep the published images:
+
+```python
+from pathlib import Path
+
+from phlo.plugins.base.image_build import ImageBuildContribution
+
+
+def image_build(project_root: Path) -> ImageBuildContribution | None:
+    if not (project_root / "mytool.toml").exists():
+        return None
+    return ImageBuildContribution(
+        name="mytool",
+        extension_points=("phlo-runtime",),
+        stages="FROM phlo-runtime-base AS mytool-build\nARG MYTOOL_REF\nRUN ...",
+        runtime="COPY --from=mytool-build /out/mytool /usr/local/bin/\nRUN mytool --version",
+        build_args={"MYTOOL_REF": "1.2.3"},
+    )
+```
+
+```toml
+[project.entry-points."phlo.image_builds"]
+mytool = "mytool.image_build:image_build"
+```
+
+Stages may build `FROM phlo-runtime-base`, which matches the runtime's libc,
+and read the project's extra certificate authorities from the
+`phlo-build-context` stage's `/opt/phlo-build-context/certs/`. Runtime steps run
+as root before the image drops privileges. Each build argument reaches the
+build as `${NAME:-value}`, so `phlo.yaml` `env:` can override it. An image that
+receives a contribution is built locally instead of pulled. A contribution that
+fails to load stops `phlo services init` rather than building an image without
+it. A project that replaces the Dockerfile through a file override keeps its
+own file unchanged.
+
 ## Declare what your assets are
 
 Shared Phlo code never checks which engine built an asset. Schema contracts,

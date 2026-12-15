@@ -17,6 +17,7 @@ import yaml
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
+from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose.artifacts import HOST_IDENTITY_SERVICES, render_shared_gitignore
 from phlo.plugins.compose.env import (
     generate_env as _generate_env,
@@ -25,6 +26,12 @@ from phlo.plugins.compose.env import (
     generate_env_local as _generate_env_local,
 )
 from phlo.plugins.compose.gateway import apply_sign_in_gateway
+from phlo.plugins.compose.image_build import (
+    contributed_build_args,
+    contributions_for,
+    extension_point,
+    image_build_contributions,
+)
 from phlo.plugins.compose.limits import ContainerLimits, apply_container_limits
 from phlo.plugins.compose.secret_env import (
     PROJECT_SECRETS_NAME,
@@ -244,6 +251,8 @@ class ComposeGenerator:
         defaults to the host UID and GID.
         """
         self.discovery = discovery
+        # What installed packages add to extensible images; set per generation.
+        self.image_contributions: tuple[ImageBuildContribution, ...] = ()
         self.host_identity = host_identity
         self.limits = ContainerLimits()
 
@@ -268,6 +277,7 @@ class ComposeGenerator:
         omitted).
         """
         self.limits = container_limits or ContainerLimits()
+        self.image_contributions = image_build_contributions(output_dir.parent)
         if deployment_profile == "production" and (dev_mode or service_dev_mode):
             raise ValueError(
                 "production deployment profile cannot use dev_mode or service_dev_mode"
@@ -542,7 +552,6 @@ class ComposeGenerator:
         output_dir: Path,
         env_values: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        env_values = env_values or {}
         config: dict[str, Any] = {}
 
         # Image or build
@@ -564,13 +573,17 @@ class ComposeGenerator:
             if service.build.get("args"):
                 build_config["args"] = service.build["args"]
             config["build"] = build_config
-            # A build argument the published image was not built with (a native
-            # engine a provider compiles in, say) means the image must be built
-            # here: Compose would otherwise pull the published one and skip it.
-            if any(
-                str(env_values.get(name) or "").strip()
-                for name in service.build.get("local_args") or ()
-            ):
+            # Packages that extend this image (a native engine compiled in, say)
+            # make it differ from the published one, so it must be built here:
+            # Compose would otherwise pull the published image and skip them.
+            contributed = contributions_for(
+                extension_point(service.build), self.image_contributions
+            )
+            if contributed:
+                build_config["args"] = {
+                    **(build_config.get("args") or {}),
+                    **contributed_build_args(contributed),
+                }
                 config.pop("image", None)
         return config
 

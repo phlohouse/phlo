@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
@@ -18,6 +19,13 @@ from pydantic import TypeAdapter, ValidationError
 
 from phlo.config_schema import ServiceFileOverride
 from phlo.logging import get_logger
+from phlo.plugins.base.image_build import ImageBuildContribution
+from phlo.plugins.compose.image_build import (
+    contributions_for,
+    extension_point,
+    image_build_contributions,
+    render_dockerfile,
+)
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 logger = get_logger(__name__)
@@ -223,6 +231,7 @@ def prepare_service_files(
     """
     plan = ServiceFilePlan(output_dir)
     root = project_root or output_dir.parent
+    contributions = image_build_contributions(root)
     for service in services:
         files = _declared_files(service, plan)
         raw = (user_overrides or {}).get(service.name, {}).get("files", {})
@@ -243,8 +252,51 @@ def prepare_service_files(
         for destination, source in files.items():
             if destination not in overrides:
                 plan.files[destination] = (source, None)
+        _apply_image_contributions(service, plan, files, overrides, contributions)
         _apply_generated(service, plan, files, overrides, root)
     return plan
+
+
+def extensible_dockerfile(service: ServiceDefinition) -> str | None:
+    """Return the generated Dockerfile a service's ``build.extension_point`` applies to."""
+    if extension_point(service.build) is None:
+        return None
+    dockerfile = (service.build or {}).get("dockerfile")
+    if not isinstance(dockerfile, str):
+        return None
+    declared = {spec["dest"] for spec in service.files or []}
+    return dockerfile if dockerfile in declared else None
+
+
+def render_service_dockerfile(
+    service: ServiceDefinition,
+    source: Path,
+    contributions: Sequence[ImageBuildContribution],
+) -> bytes:
+    """Return a service's bundled Dockerfile with installed packages' contributions."""
+    return render_dockerfile(
+        source.read_text(encoding="utf-8"),
+        contributions_for(extension_point(service.build), contributions),
+        dockerfile=f"{service.name}/{source.name}",
+    ).encode("utf-8")
+
+
+def _apply_image_contributions(
+    service: ServiceDefinition,
+    plan: ServiceFilePlan,
+    files: dict[str, Path],
+    overrides: dict[str, ServiceFileOverride],
+    contributions: Sequence[ImageBuildContribution],
+) -> None:
+    """Render the extension points of the Dockerfile the service builds from.
+
+    A project's own replacement Dockerfile wins and is left as written.
+    """
+    destination = extensible_dockerfile(service)
+    if destination is None or destination in overrides or destination not in files:
+        return
+    source = files[destination]
+    plan.files[destination] = (source, render_service_dockerfile(service, source, contributions))
 
 
 def _project_config(root: Path) -> dict[str, Any]:

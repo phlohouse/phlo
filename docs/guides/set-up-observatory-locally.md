@@ -212,9 +212,11 @@ declare `phlo-dlt` in the project's runtime dependencies, update its lockfile,
 and rebuild Dagster. API-only installation cannot register an uploaded workflow
 in another process.
 
-The Python `phlo-transform` provider is not the native engine. To include an
-approved engine in the API image, stage the executable inside the generated
-`.phlo` build context and provide its separately verified SHA256:
+The Python `phlo-transform` provider is not the native engine. In a project
+that uses phlo-transform, the package compiles the engine into the Dagster and
+API images. To use an approved prebuilt engine instead, stage the executable
+inside the generated `.phlo` build context and provide its separately verified
+SHA256:
 
 ```bash
 export PHLO_TRANSFORM_BINARY=bin/phlo-transform

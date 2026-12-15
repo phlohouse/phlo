@@ -43,8 +43,13 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
+from phlo.plugins.compose.image_build import image_build_contributions
 from phlo.plugins.compose.limits import ContainerLimits
-from phlo.plugins.compose.service_files import prepare_service_files
+from phlo.plugins.compose.service_files import (
+    extensible_dockerfile,
+    prepare_service_files,
+    render_service_dockerfile,
+)
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -209,41 +214,6 @@ def apply_uv_lock_env_override(
     return env_overrides
 
 
-def provider_image_build_args() -> dict[str, str]:
-    """Return the image build arguments installed transformation providers ask for.
-
-    A provider that is installed but fails to load contributes nothing; its own
-    commands report the failure.
-    """
-    from importlib.metadata import entry_points
-
-    args: dict[str, str] = {}
-    for entry_point in entry_points(group="phlo.plugins.transformation_providers"):
-        try:
-            plugin = entry_point.load()()
-            contributed = plugin.get_image_build_args()
-        # reason: a broken provider must not block services init.
-        except Exception:  # noqa: BLE001
-            logger.warning(
-                "transformation_provider_build_args_failed",
-                provider=entry_point.name,
-                exc_info=True,
-            )
-            continue
-        for key, value in (contributed or {}).items():
-            if value:
-                args.setdefault(str(key), str(value))
-    return args
-
-
-def apply_provider_image_build_args(env_overrides: dict[str, object]) -> dict[str, object]:
-    """Add installed providers' image build arguments unless phlo.yaml ``env:`` sets them."""
-    result = dict(env_overrides)
-    for key, value in provider_image_build_args().items():
-        result.setdefault(key, value)
-    return result
-
-
 def stale_generated_build_inputs(
     discovery: ServiceDiscovery,
     phlo_dir: Path,
@@ -261,11 +231,13 @@ def stale_generated_build_inputs(
     project file overrides intentionally differ from templates and are excluded.
     """
     services = discovery.discover()
+    contributions = image_build_contributions(phlo_dir.parent)
     stale: set[str] = set()
     for name in service_names:
         service = services.get(name)
         if service is None or not service.source_path:
             continue
+        rendered = extensible_dockerfile(service)
         for spec in service.files or []:
             source = service.source_path / spec["source"]
             dest = phlo_dir / spec["dest"]
@@ -284,7 +256,12 @@ def stale_generated_build_inputs(
                 relative = dest_file.relative_to(phlo_dir).as_posix()
                 if relative in (user_overrides or {}).get(name, {}).get("files", {}):
                     continue
-                if dest_file.is_file() and source_file.read_bytes() != dest_file.read_bytes():
+                expected = (
+                    render_service_dockerfile(service, source_file, contributions)
+                    if relative == rendered
+                    else source_file.read_bytes()
+                )
+                if dest_file.is_file() and expected != dest_file.read_bytes():
                     stale.add(relative)
     return sorted(stale)
 
@@ -1560,7 +1537,6 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     except (ValueError, OSError) as exc:
         raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
-    env_overrides = apply_provider_image_build_args(env_overrides)
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}

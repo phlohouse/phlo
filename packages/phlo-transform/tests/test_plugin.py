@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib.metadata import entry_points
+from pathlib import Path
 
 import pytest
 
@@ -78,18 +79,37 @@ def test_phlo_discovers_transform_providers() -> None:
     assert isinstance(registry.get("transformation_provider", "transform"), TransformProvider)
 
 
-def test_provider_asks_the_images_for_the_pinned_engine_only_when_used(
+def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     tmp_path, monkeypatch
 ) -> None:
+    from phlo.plugins.compose.image_build import contributed_build_args, render_dockerfile
     from phlo_transform.binary import ENGINE_REVISION
-    from phlo_transform.plugin import TransformProvider
+    from phlo_transform.image_build import image_build
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
     monkeypatch.delenv("PHLO_TRANSFORM_ROOT", raising=False)
     (tmp_path / "phlo.yaml").write_text("name: p\n")
-    assert TransformProvider().get_image_build_args() == {}
+    assert image_build(tmp_path) is None
 
     (tmp_path / "phlo.toml").write_text("[transform]\n")
-    assert TransformProvider().get_image_build_args() == {"PHLO_TRANSFORM_REF": ENGINE_REVISION}
+    contribution = image_build(tmp_path)
+    assert contribution is not None
+    assert contribution.extension_points == ("phlo-runtime",)
+    assert contributed_build_args([contribution])["PHLO_TRANSFORM_REF"] == (
+        f"${{PHLO_TRANSFORM_REF:-{ENGINE_REVISION}}}"
+    )
+    dockerfile = (
+        Path(__file__).resolve().parents[2] / "phlo-dagster/src/phlo_dagster/Dockerfile"
+    ).read_text()
+    rendered = render_dockerfile(dockerfile, [contribution])
+    assert "FROM phlo-runtime-base AS phlo-transform-build" in rendered
+    assert rendered.index("AS phlo-transform-build") < rendered.index("AS runtime")
+    assert "COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/" in rendered
+    assert rendered.index("AS runtime") < rendered.index("RUN phlo-transform --version")
+
+
+def test_the_engine_build_is_registered_for_images() -> None:
+    names = {item.value for item in entry_points(group="phlo.image_builds")}
+    assert "phlo_transform.image_build:image_build" in names
