@@ -14,12 +14,9 @@ build:
         PHLO_API_VERSION: ${PHLO_API_VERSION:-}
         PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
-        PHLO_TRANSFORM_BINARY: ${PHLO_TRANSFORM_BINARY:-}
-        PHLO_TRANSFORM_SHA256: ${PHLO_TRANSFORM_SHA256:-}
-        # Set by `phlo services init` when phlo-transform is installed: the
-        # engine is compiled in from this revision and the image built here.
-        PHLO_TRANSFORM_REF: ${PHLO_TRANSFORM_REF:-}
-    local_args: [PHLO_TRANSFORM_REF]
+    # Installed packages can extend this image (see the Dockerfile's
+    # phlo:image-build markers); an extended image is built here, not pulled.
+    extension_point: phlo-runtime
 
 depends_on:
     - postgres
@@ -140,8 +137,8 @@ compose:
           bind:
               create_host_path: false
         - type: bind
-          source: ../.phlo/transform-editor
-          target: /app/.phlo/transform-editor
+          source: ../.phlo/editors
+          target: /app/.phlo/editors
           bind:
               create_host_path: false
         - type: bind
@@ -213,12 +210,6 @@ env_vars:
     PHLO_API_EXTRAS:
         default: "dagster,dlt,iceberg,nessie,trino"
         description: Comma-separated API provider extras to install when building; the default gives Observatory the core stack's providers (Dagster, dlt, Iceberg, Nessie, Trino). Set it to an empty value for a minimal image
-    PHLO_TRANSFORM_BINARY:
-        default: ""
-        description: Optional approved native engine path relative to the API image build context; must run on the image platform and libc
-    PHLO_TRANSFORM_SHA256:
-        default: ""
-        description: Required expected SHA256 when including a native engine in the API image
     PHLO_API_TRINO_HOST:
         default: trino
         description: Writable coordinator hostname reachable from the API container

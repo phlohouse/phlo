@@ -29,7 +29,7 @@ def test_api_authoring_directories_are_private_and_preserve_existing_permissions
     existing = tmp_path / "workflows/uploads"
     existing.mkdir(parents=True, mode=0o750)
     service_utils.prepare_api_runtime_directories(phlo_dir, ["phlo-api"])
-    for relative in (".phlo/uploads", ".phlo/transform-editor", "contracts/uploads"):
+    for relative in (".phlo/uploads", ".phlo/editors", "contracts/uploads"):
         path = tmp_path / relative
         assert path.is_dir()
         if os.name == "posix":

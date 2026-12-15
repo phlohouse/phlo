@@ -73,7 +73,8 @@ def _storage(root: Path) -> str:
 
 def _directory(root: Path, execution_id: str) -> Path:
     return _contained(
-        root, root / ".phlo" / "transform-editor" / "executions" / _uuid(execution_id) / "workspace"
+        root,
+        root / ".phlo" / "editors" / "transform" / "executions" / _uuid(execution_id) / "workspace",
     )
 
 
@@ -376,7 +377,7 @@ def reclaim_model_execution(
     if record.get("reclaimed_at"):
         return record
     directory = (
-        root.resolve() / ".phlo/transform-editor/executions" / _uuid(execution_id) / "workspace"
+        root.resolve() / ".phlo/editors/transform/executions" / _uuid(execution_id) / "workspace"
     )
     started = {**record}
     if not record.get("reclaim_started_at"):

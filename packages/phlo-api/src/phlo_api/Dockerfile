@@ -1,55 +1,24 @@
-# Native transform releases target GNU libc, matching the Dagster runtime.
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS phlo-build-context
+# Debian (glibc), matching the Dagster runtime, so native tools packages build
+# in run in both images.
+FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS phlo-runtime-base
+
+FROM phlo-runtime-base AS phlo-build-context
 
 WORKDIR /opt/phlo-build-context
-
-ARG PHLO_TRANSFORM_BINARY=
-ARG PHLO_TRANSFORM_SHA256=
 
 COPY . .
 RUN set -eux; \
     if [ -f entrypoint.sh ]; then entrypoint=entrypoint.sh; else entrypoint=phlo-api/entrypoint.sh; fi; \
     install -m 0755 "$entrypoint" /opt/phlo-build-context/phlo-api-entrypoint.sh; \
-    mkdir -p /opt/phlo-build-context/wheelhouse /opt/phlo-build-context/certs /opt/phlo-native; \
-    if [ -n "$PHLO_TRANSFORM_BINARY" ]; then \
-        test -n "$PHLO_TRANSFORM_SHA256"; \
-        printf '%s  %s\n' "$PHLO_TRANSFORM_SHA256" "$PHLO_TRANSFORM_BINARY" > /tmp/phlo-transform.sha256; \
-        sha256sum -c /tmp/phlo-transform.sha256; \
-        install -m 0755 "$PHLO_TRANSFORM_BINARY" /opt/phlo-native/phlo-transform; \
-    fi
+    mkdir -p /opt/phlo-build-context/wheelhouse /opt/phlo-build-context/certs
 
-# phlo-transform's native engine, compiled from a pinned source revision when a
-# project installs phlo-transform (`phlo services init` sets PHLO_TRANSFORM_REF
-# from the installed package). Built on the runtime's own base image so the
-# binary matches its glibc. Without the argument the stage is an empty
-# directory and costs nothing.
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS phlo-transform-build
+# Build stages that installed packages contribute to this image (`phlo
+# services init` fills them in; the published image has none). They may build
+# FROM phlo-runtime-base, which matches the runtime's glibc, and read extra
+# certificate authorities from the phlo-build-context stage's certs/ directory.
+# phlo:image-build-stages
 
-ARG PHLO_TRANSFORM_REF=""
-ARG PHLO_TRANSFORM_REPOSITORY="https://github.com/phlohouse/phlo-transform"
-ARG PHLO_TRANSFORM_RUST_TOOLCHAIN="1.93.0"
-
-COPY --from=phlo-build-context /opt/phlo-build-context/certs/ /usr/local/share/ca-certificates/phlo/
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# hadolint ignore=DL3008
-RUN set -eux; \
-    mkdir -p /opt/phlo-transform/bin; \
-    if [ -n "$PHLO_TRANSFORM_REF" ]; then \
-        [[ "$PHLO_TRANSFORM_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "PHLO_TRANSFORM_REF must be a full commit SHA, got: $PHLO_TRANSFORM_REF" >&2; exit 1; }; \
-        apt-get update; \
-        apt-get install --yes --no-install-recommends build-essential ca-certificates curl git pkg-config; \
-        update-ca-certificates; \
-        export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup; \
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$PHLO_TRANSFORM_RUST_TOOLCHAIN"; \
-        git init -q /tmp/phlo-transform; \
-        git -C /tmp/phlo-transform fetch -q --depth 1 "$PHLO_TRANSFORM_REPOSITORY" "$PHLO_TRANSFORM_REF"; \
-        git -C /tmp/phlo-transform checkout -q FETCH_HEAD; \
-        /opt/cargo/bin/cargo install --locked --path /tmp/phlo-transform/crates/phlo-transform-cli --root /opt/phlo-transform; \
-        /opt/phlo-transform/bin/phlo-transform --version; \
-    fi
-
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS runtime
+FROM phlo-runtime-base AS runtime
 
 WORKDIR /app
 
@@ -59,8 +28,6 @@ ARG PHLO_WHEELHOUSE=
 ARG PHLO_API_EXTRAS=dagster,dlt,iceberg,nessie,trino
 
 ENV PHLO_API_EXTRAS=${PHLO_API_EXTRAS}
-
-RUN python -c 'import os; extras = set(filter(None, os.environ["PHLO_API_EXTRAS"].split(","))); unknown = extras - {"azure", "clickhouse", "clickstack", "dagster", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"}; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
 
 # Extra certificate authorities (for example a corporate TLS-inspecting proxy)
 # come from the project's .phlo/certs/*.crt; the directory is usually empty.
@@ -111,6 +78,12 @@ RUN set -eux; \
         uv pip install --system --requirement /tmp/phlo-url-requirements.txt phlo "$PHLO_API_REQUIREMENT"; \
     fi
 
+# Name any requested extra the installed phlo-api does not publish: uv installs
+# nothing for it, so its provider is missing from the image. This warns rather
+# than fails because a newer phlo CLI can ask a published phlo-api for an extra
+# it only gains in the next release.
+RUN python -c 'import importlib.metadata as md, os, re; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); missing and print("WARNING: phlo-api", md.version("phlo-api"), f"has no extras {missing}; their providers are not installed")'
+
 # Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 RUN apt-get purge -y --auto-remove gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/* /root/.cache/uv
@@ -122,11 +95,10 @@ RUN python -m compileall -q -j0 /usr/local/lib/python3.12/site-packages >/dev/nu
     || echo "Some modules could not be precompiled; they compile when imported."
 
 COPY --from=phlo-build-context /opt/phlo-build-context/phlo-api-entrypoint.sh /usr/local/bin/phlo-api-entrypoint.sh
-COPY --from=phlo-build-context /opt/phlo-native/ /usr/local/bin/
-COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/
 
-# Reject an unusable approved binary in the final runtime, not on the first save.
-RUN if [ -f /usr/local/bin/phlo-transform ]; then phlo-transform --version; fi
+# Runtime steps that installed packages contribute (as root, before the image
+# drops privileges); none in the published image.
+# phlo:image-build-runtime
 
 # Fixed ids: Compose hands the service its credentials file owned by 999:999.
 RUN groupadd --system --gid 999 phlo \

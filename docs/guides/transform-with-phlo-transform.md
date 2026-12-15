@@ -17,7 +17,7 @@ phlo services init && phlo services start
 
 `--transform phlo-transform` adds the `phlo[transform]` extra, selects phlo-transform as the transformation provider in `phlo.yaml`, and writes an empty `phlo.toml` workspace with a `transforms/` folder for models.
 
-You do not install the engine yourself. When phlo-transform is installed, `phlo services init` sets `PHLO_TRANSFORM_REF` to the engine revision the package is tested against. The Dagster and API images then compile that revision in, so they are built locally rather than pulled. The first build compiles the engine and takes 15 to 20 minutes; later builds reuse the cached layer.
+You do not install the engine yourself. When the project uses phlo-transform, the package adds a build stage to the Dagster and API images through their `phlo-runtime` [image extension point](write-a-plugin.md#extend-a-service-image), compiling the engine revision it is tested against (`PHLO_TRANSFORM_REF`; set it in `phlo.yaml` `env:` to build another). Those two images are then built locally rather than pulled. A project that does not use phlo-transform gets no stage at all and keeps the published images. The first build compiles the engine and takes 15 to 20 minutes; later builds reuse the cached layer.
 
 The provider takes its target from the project's query engine through the `SessionQueryEngine` capability, so there is nothing to configure:
 

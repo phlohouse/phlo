@@ -144,17 +144,27 @@ def _init_project(run: GoldenPathRun) -> None:
     else:
         command = ["services", "init", "--no-dev", "--force"]
     run.phlo(command, timeout=180)
-    env = run.reload_env()
-    revision = env.get("PHLO_TRANSFORM_REF", "")
-    _expect(len(revision) == 40, f"services init set PHLO_TRANSFORM_REF={revision!r}")
+    run.reload_env()
     services = _compose(run.project_dir)
     absent = _stack(run)["absent"] & set(services)
     _expect(not absent, f"{stack} stack rendered services it does not run: {sorted(absent)}")
+    revision = ""
     for name in ENGINE_SERVICES:
         if name in services:
             _expect(
                 "image" not in services[name] and "build" in services[name],
                 f"{name} would pull its published image, which has no phlo-transform engine",
+            )
+            # phlo-transform contributes the build: `${PHLO_TRANSFORM_REF:-<sha>}`.
+            arg = str(services[name]["build"].get("args", {}).get("PHLO_TRANSFORM_REF", ""))
+            revision = arg.removeprefix("${PHLO_TRANSFORM_REF:-").removesuffix("}")
+            _expect(len(revision) == 40, f"{name} builds PHLO_TRANSFORM_REF={arg!r}")
+    for dockerfile in (".phlo/dagster/Dockerfile", ".phlo/phlo-api/Dockerfile"):
+        path = run.project_dir / dockerfile
+        if path.is_file():
+            _expect(
+                "AS phlo-transform-build" in path.read_text(encoding="utf-8"),
+                f"{dockerfile} has no phlo-transform build stage",
             )
     log_success(f"Images build phlo-transform {revision[:12]}")
     _write_workspace(run.project_dir)
@@ -164,7 +174,7 @@ def _init_project(run: GoldenPathRun) -> None:
 def _start_services(run: GoldenPathRun) -> None:
     log_step("Step 4: Start the stack (no --build: the engine images must build by themselves)")
     # A user runs a plain `phlo services start`. The Dagster and API images
-    # build here because PHLO_TRANSFORM_REF is set; the rest are pulled.
+    # build here because phlo-transform extends them; the rest are pulled.
     run.phlo(["services", "start", "--ready-timeout", "900"], timeout=5400)
     run.reload_env()
     _expect(

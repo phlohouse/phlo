@@ -198,7 +198,7 @@ def test_non_dev_api_profile_compose_is_reachable_without_dev_mounts(tmp_path) -
         "/app/.phlo/observatory",
         "/app/.phlo/state",
         "/app/.phlo/uploads",
-        "/app/.phlo/transform-editor",
+        "/app/.phlo/editors",
         "/app/contracts/uploads",
         "/app/workflows/uploads",
     }

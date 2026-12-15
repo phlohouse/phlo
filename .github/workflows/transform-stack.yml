@@ -18,6 +18,8 @@ on:
       - packages/phlo-transform/**
       - packages/phlo-dagster/src/phlo_dagster/Dockerfile
       - packages/phlo-api/src/phlo_api/Dockerfile
+      - src/phlo/plugins/compose/image_build.py
+      - src/phlo/plugins/base/image_build.py
       - scripts/golden_path_transform.py
       - .github/workflows/transform-stack.yml
 
