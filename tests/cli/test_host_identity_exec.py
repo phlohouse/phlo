@@ -48,3 +48,36 @@ def test_dbt_compile_hook_execs_as_the_host_user(monkeypatch: pytest.MonkeyPatch
     assert command[command.index("--user") + 1] == "1000:1000"
     assert "HOME=/var/lib/phlo-runtime" in command
     assert "demo-dagster-1" in command
+
+
+def test_missing_bind_mount_directories_are_created_before_compose(tmp_path) -> None:
+    import yaml
+
+    from phlo.cli.commands.services.start import _create_bind_mount_sources
+
+    phlo_dir = tmp_path / "project" / ".phlo"
+    phlo_dir.mkdir(parents=True)
+    (phlo_dir / "docker-compose.yml").write_text(
+        yaml.safe_dump(
+            {
+                "services": {
+                    "nessie": {"volumes": ["./nessie:/deployments/phlo-authz:ro"]},
+                    "other": {
+                        "volumes": [
+                            "named-volume:/data",
+                            {"type": "bind", "source": "./bound", "target": "/b"},
+                            "../../outside:/x",
+                            "${HOST_DIR}:/y",
+                        ]
+                    },
+                }
+            }
+        )
+    )
+
+    _create_bind_mount_sources(phlo_dir)
+
+    assert (phlo_dir / "nessie").is_dir()
+    assert (phlo_dir / "bound").is_dir()
+    assert not (tmp_path / "outside").exists()
+    assert not (phlo_dir / "named-volume").exists()

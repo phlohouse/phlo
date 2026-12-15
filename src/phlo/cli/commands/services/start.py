@@ -757,6 +757,45 @@ def _preflight_required_env_vars(
     )
 
 
+def _bind_sources(volumes: object) -> list[str]:
+    sources: list[str] = []
+    for volume in volumes if isinstance(volumes, list) else []:
+        if isinstance(volume, str) and volume.startswith((".", "/")):
+            sources.append(volume.split(":", 1)[0])
+        elif isinstance(volume, dict) and volume.get("type") == "bind":
+            source = volume.get("source")
+            if isinstance(source, str):
+                sources.append(source)
+    return sources
+
+
+def _create_bind_mount_sources(phlo_dir: Path) -> None:
+    """Create missing bind-mount directories in the project before Compose does.
+
+    The container engine creates a missing bind source as root, so a directory
+    such as ``.phlo/nessie`` that phlo writes into later as the host user would
+    be unwritable (#1542). Creating it here gives it the host user's ownership.
+    Only paths inside the project are created.
+    """
+    root = phlo_dir.parent.resolve()
+    files = [phlo_dir / "docker-compose.yml", *sorted((phlo_dir / "overrides").glob("*.yaml"))]
+    for compose_file in files:
+        try:
+            document = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+        services = document.get("services") if isinstance(document, dict) else None
+        for service in (services or {}).values():
+            if not isinstance(service, dict):
+                continue
+            for source in _bind_sources(service.get("volumes")):
+                if "$" in source:
+                    continue
+                path = (phlo_dir / source).resolve()
+                if path.is_relative_to(root) and not path.exists():
+                    path.mkdir(parents=True, exist_ok=True)
+
+
 def _repair_host_overrides(phlo_dir: Path, backend_name: str | None) -> None:
     """Give services a newer release added the host identity before they start.
 
@@ -987,6 +1026,7 @@ def start_cmd(
         raise missing_compose_file_error(compose_file.relative_to(Path.cwd()))
 
     _repair_host_overrides(phlo_dir, backend_name)
+    _create_bind_mount_sources(phlo_dir)
 
     profile = validate_requested_profiles(profile)
 
