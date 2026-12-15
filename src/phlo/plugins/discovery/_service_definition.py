@@ -345,6 +345,9 @@ class ServiceDefinition:
     # Declared by a query engine that checks passwords: where it reads the
     # stack's identities when query sign-in is on.
     query_auth: dict[str, Any] = field(default_factory=dict)
+    # Generated file -> {setting in that file: phlo.yaml setting that controls it},
+    # so a regeneration that discards a local edit can name the supported way.
+    file_settings: dict[str, dict[str, str]] = field(default_factory=dict)
     # phlo.yaml settings this service suggests for a hardened stack, merged into
     # phlo.yaml by `phlo services init --secure` where the project has not set
     # them (for example an encryption-at-rest switch under ``env``).
@@ -527,6 +530,7 @@ class ServiceDefinition:
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},
+            file_settings=data.get("file_settings") or {},
             hardening=data.get("hardening") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
@@ -574,6 +578,7 @@ class ServiceDefinition:
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
             unsupported_env=data.get("unsupported_env") or {},
+            file_settings=data.get("file_settings") or {},
             hardening=data.get("hardening") or {},
             files=data.get("files", []),
             gitignore=data.get("gitignore", []),
