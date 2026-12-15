@@ -230,6 +230,8 @@ A mapping containing only `$replace` replaces that entire node with its value. C
 
 Native text formats, including Trino properties, JVM options, Alloy configuration, and PostgREST configuration, require `mode: replace`. Phlo does not attempt to merge their syntax. A replacement supplies the complete file, including required provider settings.
 
+Edit a generated file under `.phlo/` directly and the next `phlo services init --force` or `phlo services add` replaces it with phlo's version. Phlo then lists each hand-edited file and the lines you changed, names the `phlo.yaml` setting that controls a line when the service declares one (for example `trino.guardrails.query_max_memory_per_node` for `query.max-memory-per-node`), and keeps your edited copy in `.phlo/replaced-edits/<time>/`. Use a setting or a file override like the ones below to make a change last.
+
 ### Dagster concurrency and sensors
 
 This `phlo.yaml` entry uses a project file named `config/dagster-instance.yaml`:

@@ -178,6 +178,17 @@ files:
   - source: phlo-sql.sh
     dest: trino/phlo-sql.sh
 
+# The phlo.yaml settings behind lines of the generated files. When
+# `phlo services init --force` replaces a hand-edited file, it names these.
+file_settings:
+  trino/config.properties:
+    query.max-memory-per-node: trino.guardrails.query_max_memory_per_node
+    query.max-memory: trino.guardrails.query_max_memory
+    query.max-run-time: trino.guardrails.query_max_run_time
+    http-server.https.enabled: "tls.enabled (phlo services init --tls)"
+    http-server.http.enabled: "tls.enabled (phlo services init --tls)"
+    http-server.authentication.type: "query_auth.enabled (phlo services init --query-auth)"
+
 # What `phlo services init --secure` turns on for Trino, besides TLS and query
 # sign-in: the query audit log (read it with `phlo audit queries`).
 hardening:
