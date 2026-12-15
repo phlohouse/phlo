@@ -9,6 +9,12 @@ phlo API does. The SQL is written in the dialect of that database's backend.
 Datasets phlo publishes carry ``{"phlo_semantic_model": <name>}`` in their
 ``extra``; a dataset with the same name that phlo did not publish is never
 touched, and only datasets phlo published are removed when their model goes.
+
+Superset replaces a dataset's whole metric list on update, so the metrics
+someone adds in Superset to a published dataset are sent back with phlo's own.
+``extra`` also records which metrics phlo wrote (``phlo_semantic_metrics``):
+a metric phlo wrote is updated, or removed once the semantic layer drops it,
+and any other metric is left as it is.
 """
 
 from __future__ import annotations
@@ -26,6 +32,20 @@ from phlo.semantic.sinks import SemanticPublishReport, SemanticSinkUnavailable
 from phlo_superset.settings import get_settings
 
 MARKER = "phlo_semantic_model"
+METRICS_MARKER = "phlo_semantic_metrics"
+# Metric fields Superset accepts on a dataset update, copied for metrics phlo keeps.
+_METRIC_FIELDS = (
+    "id",
+    "metric_name",
+    "expression",
+    "verbose_name",
+    "description",
+    "metric_type",
+    "d3format",
+    "currency",
+    "extra",
+    "warning_text",
+)
 # SQLAlchemy backend names whose sqlglot dialect has another name.
 _BACKEND_DIALECTS = {"postgresql": "postgres", "clickhousedb": "clickhouse", "mssql": "tsql"}
 
@@ -193,7 +213,17 @@ class SupersetSemanticSink:
     def _update(self, dataset_id: int, detail: dict[str, Any], dataset: SemanticDataset) -> None:
         model = dataset.model
         extra = _extra(detail)
+        wanted_metrics = {metric.name for metric in dataset.metrics}
+        written = extra.get(METRICS_MARKER)
+        # Datasets published before the record existed: only names phlo still
+        # publishes are known to be its own, so every other metric is kept.
+        previously_written = (
+            {name for name in written if isinstance(name, str)}
+            if isinstance(written, list)
+            else set()
+        )
         extra[MARKER] = model.name
+        extra[METRICS_MARKER] = sorted(wanted_metrics)
         self._call(
             "PUT",
             f"dataset/{dataset_id}",
@@ -234,6 +264,13 @@ class SupersetSemanticSink:
             if metric.name in current_metrics:
                 item["id"] = current_metrics[metric.name]["id"]
             metric_payload.append(item)
+        # Metrics made in Superset: sent back unchanged, or Superset deletes them.
+        for name, current in current_metrics.items():
+            if name in wanted_metrics or name in previously_written:
+                continue
+            metric_payload.append(
+                {key: current[key] for key in _METRIC_FIELDS if current.get(key) is not None}
+            )
         self._call(
             "PUT",
             f"dataset/{dataset_id}",
