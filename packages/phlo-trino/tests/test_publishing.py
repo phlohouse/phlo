@@ -457,3 +457,115 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monke
     finally:
         postgres.connection.close()
         reader.close()
+
+
+_POLICY_CONFIG = {
+    "access_policies": [
+        {
+            "table": "silver.orders",
+            "users": ["analyst"],
+            "column_masks": {"status": "'***'"},
+            "row_filter": "amount > 11",
+        }
+    ]
+}
+
+
+def _policies(config: dict) -> object:
+    from phlo.security.access_policy import parse_access_policies
+
+    return parse_access_policies(config)
+
+
+def test_protected_tables_are_published_masked_and_filtered() -> None:
+    policies = _policies(_POLICY_CONFIG)
+    policy = publishing._protecting_policy(policies, "iceberg.silver.orders")
+    assert policy is not None
+    relation = publishing._masked_relation(policy, '"silver"."orders"', ["order_id", "STATUS"])
+    assert relation == (
+        '(SELECT "order_id", \'***\' AS "STATUS" FROM "silver"."orders" '
+        "WHERE amount > 11) AS phlo_masked"
+    )
+    assert publishing._protecting_policy(policies, "silver.customers") is None
+    assert publishing._protecting_policy(policies, "orders") is policy
+    assert publishing._protecting_policy(None, "silver.orders") is None
+
+
+def test_publish_reads_a_protected_table_through_its_policy(monkeypatch) -> None:
+    queries: list[str] = []
+    monkeypatch.setattr(publishing, "execute_values", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(publishing, "_publishing_policies", lambda: _policies(_POLICY_CONFIG))
+
+    class _Cursor:
+        def __init__(self) -> None:
+            self._rows: list[tuple[object, ...]] = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+        def execute(self, query: object) -> None:
+            if not isinstance(query, str):  # psycopg2 SQL for Postgres
+                return
+            queries.append(query)
+            if query.startswith(("DESCRIBE ", "SHOW COLUMNS FROM ")):
+                self._rows = [("order_id", "bigint"), ("status", "varchar")]
+            else:
+                self._rows = []
+
+        def fetchall(self):
+            return list(self._rows)
+
+        def fetchmany(self, _size: int):
+            rows, self._rows = self._rows, []
+            return rows
+
+    class _Connection:
+        def cursor(self) -> _Cursor:
+            return _Cursor()
+
+        def commit(self) -> None:
+            return None
+
+    def publish(**kwargs: object) -> None:
+        publishing._publish_marts(
+            context=None,
+            trino=_Connection(),
+            postgres=_Connection(),
+            target_system="postgres",
+            tables_to_publish={"orders": "silver.orders"},
+            data_source="orders",
+            target_schema="marts",
+            batch_size=10,
+            **kwargs,
+        )
+
+    publish()
+    select = next(query for query in queries if query.startswith("SELECT "))
+    assert "'***' AS \"status\"" in select and "WHERE amount > 11" in select
+
+    queries.clear()
+    monkeypatch.setattr(
+        publishing, "_publishing_policies", lambda: pytest.fail("policies were read")
+    )
+    publish(apply_access_policies=False)
+    select = next(query for query in queries if query.startswith("SELECT "))
+    assert "phlo_masked" not in select
+
+
+def test_policies_for_another_engine_stop_publishing(monkeypatch) -> None:
+    config = {**_POLICY_CONFIG, "capabilities": {"defaults": {"query_engine": "duckdb"}}}
+    monkeypatch.setattr("phlo.config.project.load_project_config", lambda *_args: config)
+    with pytest.raises(ValueError, match="publishing reads through Trino"):
+        publishing._publishing_policies()
+
+
+def test_invalid_policies_stop_publishing(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "phlo.config.project.load_project_config",
+        lambda *_args: {"access_policies": [{"table": "x"}]},
+    )
+    with pytest.raises(ValueError, match="access_policies.0"):
+        publishing._publishing_policies()
