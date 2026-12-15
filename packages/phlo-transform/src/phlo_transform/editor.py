@@ -146,7 +146,7 @@ def _uuid(value: str) -> str:
 def _artifact(root: Path, draft_id: str, artifact_id: str) -> Path:
     return _contained(
         root,
-        root / ".phlo" / "transform-editor" / _uuid(draft_id) / _uuid(artifact_id) / "workspace",
+        root / ".phlo" / "editors" / "transform" / _uuid(draft_id) / _uuid(artifact_id) / "workspace",
     )
 
 
@@ -312,7 +312,7 @@ def archive_model_draft(
 def _reclaim_workspace_bytes(root: Path, directory: Path) -> int:
     """Measure only the literal retained workspace, never a symlink destination."""
     if directory.absolute() != directory.resolve() or not directory.is_relative_to(
-        root.resolve() / ".phlo" / "transform-editor"
+        root.resolve() / ".phlo" / "editors" / "transform"
     ):
         raise TransformEditorError(
             "Reclamation requires a contained non-symlink workspace.", status=409
@@ -398,7 +398,7 @@ def reclaim_model_draft(
         )
     directory = (
         root.resolve()
-        / ".phlo/transform-editor"
+        / ".phlo/editors/transform"
         / saved["draft_id"]
         / saved["artifact_id"]
         / "workspace"

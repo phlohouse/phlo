@@ -137,8 +137,8 @@ compose:
           bind:
               create_host_path: false
         - type: bind
-          source: ../.phlo/transform-editor
-          target: /app/.phlo/transform-editor
+          source: ../.phlo/editors
+          target: /app/.phlo/editors
           bind:
               create_host_path: false
         - type: bind

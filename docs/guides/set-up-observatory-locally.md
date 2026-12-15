@@ -241,7 +241,8 @@ and draft storage do not require a configured query endpoint; compilation and
 preview do.
 
 `phlo services init` and `start` prepare four private authoring directories:
-`.phlo/uploads`, `.phlo/transform-editor`, `contracts/uploads`, and
+`.phlo/uploads`, `.phlo/editors` (drafts of editors that packages add, such as
+phlo-transform's), `contracts/uploads`, and
 `workflows/uploads`. The API mounts only these subtrees writable in addition to
 its existing state, audit, settings, and log directories. The project root and
 unrelated workflow and contract files remain read-only. Existing directory

@@ -152,7 +152,8 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
         (".phlo/state", 0o700),
         (".phlo/observatory", 0o700),
         (".phlo/uploads", 0o700),
-        (".phlo/transform-editor", 0o700),
+        # Editors that packages add to Observatory keep their drafts here.
+        (".phlo/editors", 0o700),
         ("contracts/uploads", 0o700),
         ("workflows/uploads", 0o700),
         # Source workflow files written from the Sources page. Project source, so readable.
