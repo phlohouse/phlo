@@ -45,6 +45,21 @@ class ExportContext:
     runtime: RuntimeContext
     upstream_versions: dict[str, str] = field(default_factory=dict)
 
+    def select(self, table: str, columns: Sequence[str]) -> str:
+        """SQL that reads ``columns`` of ``table`` with the project's access policies applied.
+
+        An export leaves the stack, so its readers are nobody phlo knows: every
+        column mask and the row filter of the table's ``access_policies`` entry
+        apply, whichever users the entry names. Run the statement on the
+        project's selected query engine, whose SQL the masks are written in.
+        Reading a table with your own query instead skips the policies.
+        """
+        from phlo.config.project import load_project_config
+        from phlo.security.access_policy import AccessPolicies, parse_access_policies
+
+        policies = parse_access_policies(load_project_config()) or AccessPolicies()
+        return policies.select_for_everyone(table, columns)
+
 
 def _export_root(destination: str | Path, name: str) -> Path:
     if not name or name in {".", ".."} or "/" in name or "\\" in name:
