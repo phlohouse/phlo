@@ -6,3 +6,6 @@
 
 ### Removed
 - phlo: `TransformationProviderPlugin.get_image_build_args` and the service manifest `build.local_args` key; use an `ImageBuildContribution` instead.
+
+### Fixed
+- phlo: `phlo upgrade` creates the writable directories a service binds before running that service's migration container, so a release that adds a bind (such as `.phlo/editors`) no longer fails the upgrade and rolls back.

@@ -1268,3 +1268,14 @@ def test_a_recorded_provider_rewrite_still_matches_its_render(
     assert seeds == ["PYTHONHASHSEED=0", "PYTHONHASHSEED=1"]
     kept = project / ".phlo" / "upgrades" / plan.token / "previous-generated"
     assert (kept / ".phlo" / "docker-compose.yml").read_text() == COMPOSE_OLD
+
+
+def test_a_migration_container_gets_the_new_release_writable_binds(monkeypatch, project) -> None:
+    """A release can bind a directory the old one never created; the one-off run makes it."""
+    stack = engine.ComposeStack(project, lambda argv, **kw: CommandResult(0, "", ""))
+    monkeypatch.setattr(stack, "_compose", lambda profiles, *args: list(args))
+    assert not (project / ".phlo/editors").exists()
+
+    assert stack.run_oneoff("phlo-api", ["phlo-api", "migrate"], ()).returncode == 0
+
+    assert (project / ".phlo/editors").is_dir()

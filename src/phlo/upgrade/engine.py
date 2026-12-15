@@ -40,6 +40,7 @@ from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
+from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.upgrade.migrations import (
     DataAdoption,
@@ -1457,6 +1458,12 @@ class ComposeStack:
     def run_oneoff(
         self, service: str, argv: Sequence[str], profiles: Sequence[str]
     ) -> CommandResult:
+        # The new release's compose can bind directories the old one never
+        # created (a migration runs before `phlo services start` would).
+        try:
+            prepare_runtime_directories(self.root / ".phlo", [service])
+        except ValueError as exc:
+            raise UpgradeError(str(exc)) from exc
         command = self._compose(profiles, "run", "--rm", "--no-deps", "-T", service, *argv)
         return self.run(command, cwd=self.root, timeout=1800)
 
