@@ -81,7 +81,11 @@ def _shipped(package_dir: Path, import_dir: Path) -> set[Path]:
     patterns = [*package_data.get(import_dir.name, []), *package_data.get("*", [])]
     shipped: set[Path] = set()
     for pattern in patterns:
-        shipped.update(path.resolve() for path in import_dir.glob(pattern) if path.is_file())
+        # setuptools reads a trailing ``**`` as every file below; Path.glob
+        # matches only directories with it before Python 3.13.
+        expanded = [pattern, f"{pattern}/*"] if pattern.endswith("**") else [pattern]
+        for glob in expanded:
+            shipped.update(path.resolve() for path in import_dir.glob(glob) if path.is_file())
     return shipped
 
 
