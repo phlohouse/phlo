@@ -677,8 +677,15 @@ def _generate_missing_secrets(
     never rewrites the secrets file. Compose interpolates every service in the
     file, so this covers all of them, not only the ones being started.
     """
+    from phlo.plugins.compose.query_auth import declare_project_user_secrets
+
     known = discovery.discover()
     services = [known[name] for name in load_compose_service_names(compose_file) if name in known]
+    # Query users phlo.yaml adds later get their passwords here too.
+    try:
+        services = declare_project_user_secrets(services, _load_project_config(phlo_dir.parent))
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     path = env_secrets_path(phlo_dir)
     # A value set in any env layer is the project's choice and is kept. The
     # generated defaults layer is the exception: phlo rewrites it, and a value

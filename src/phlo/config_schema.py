@@ -893,6 +893,27 @@ class TlsConfig(BaseModel):
     )
 
 
+class QueryUserConfig(BaseModel):
+    """A query user that is not a service: a person, BI tool or downstream consumer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user: str = Field(
+        pattern=r"^[a-z0-9][a-z0-9_.-]*$", description="User name the client signs in with."
+    )
+    access: Literal["read", "write"] = Field(
+        description="read: SELECT only; write: everything. access_policies narrow it further."
+    )
+    password: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z][A-Z0-9_]*$",
+        description=(
+            "Secret holding the generated password; defaults to QUERY_USER_<USER>_PASSWORD. "
+            "Read it with `phlo secrets get`."
+        ),
+    )
+
+
 class QueryAuthConfig(BaseModel):
     """Opt-in sign-in for the stack's query engines (off by default)."""
 
@@ -905,6 +926,13 @@ class QueryAuthConfig(BaseModel):
             "Query engines that check passwords accept only the identities the stack's "
             "services declare, each with a generated password and read or write access. "
             "Needs `tls`. `phlo services init --query-auth` records both."
+        ),
+    )
+    users: list[QueryUserConfig] = Field(
+        default_factory=list,
+        description=(
+            "Query users that are not services, each with its own generated password, "
+            "signed in like a service identity."
         ),
     )
 

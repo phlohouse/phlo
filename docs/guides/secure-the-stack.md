@@ -165,7 +165,32 @@ passwords.
 
 The passwords are hashed inside the Trino container at start-up; the plain
 values reach it only as a root-owned file. Sign-in for people through your
-identity provider is not part of this yet: people use the `admin` identity.
+identity provider is not part of this yet.
+
+### Query users of your own
+
+Give each person, BI tool or downstream consumer its own sign-in by listing it
+under `query_auth.users`:
+
+```yaml
+# phlo.yaml
+query_auth:
+  enabled: true
+  users:
+    - user: consumer_a
+      access: read
+    - user: finance-bi
+      access: read
+      password: FINANCE_BI_TRINO_PASSWORD   # optional secret name
+```
+
+`phlo services init` generates each password into the project's secrets, named
+`QUERY_USER_<USER>_PASSWORD` unless you name it, and `phlo services restart
+--service trino` signs the users in. Read a password with
+`phlo secrets get QUERY_USER_CONSUMER_A_PASSWORD` and hand it over; `phlo secrets
+rotate` changes it like any other. A user name a service already uses is
+refused. Combine read users with `access_policies` to limit which tables and
+rows each one sees.
 
 ## 1. Keep secrets in local configuration
 

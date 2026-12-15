@@ -14,7 +14,10 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.query_auth import (
     IDENTITIES_CONFIG,
     apply_query_auth,
+    declare_project_user_secrets,
     parse_query_identity,
+    project_query_users,
+    project_user_password,
     query_identities,
 )
 from phlo.plugins.compose.tls import apply_tls
@@ -190,3 +193,61 @@ def test_the_engine_gets_the_reader_only_with_connect_reader(tmp_path) -> None:
     assert "phlo-reader" not in identities({})
     content = identities({"connect": {"reader": True}})
     assert "phlo-reader\tread\t${TRINO_READER_PASSWORD:?" in content
+
+
+# Query users phlo.yaml declares (#1534)
+
+
+def _users(*users: dict) -> dict:
+    return {"query_auth": {"enabled": True, "users": list(users)}}
+
+
+def test_project_users_sign_in_like_service_identities(tmp_path) -> None:
+    discovery, services = _services(*STACK)
+    config = _users(
+        {"user": "consumer_a", "access": "read"},
+        {"user": "bi-tool", "access": "write", "password": "BI_TOOL_TRINO_PASSWORD"},
+    )
+
+    overlaid = apply_query_auth(apply_tls(services, True), True, config)
+    content = _render(overlaid, tmp_path, discovery)["configs"][IDENTITIES_CONFIG]["content"]
+    trino = next(service for service in overlaid if service.name == "trino")
+
+    assert "consumer_a\tread\t${QUERY_USER_CONSUMER_A_PASSWORD:?" in content
+    assert "bi-tool\twrite\t${BI_TOOL_TRINO_PASSWORD:?" in content
+    # The engine declares their passwords, so they are generated and rotated.
+    assert trino.env_vars["QUERY_USER_CONSUMER_A_PASSWORD"]["secret"] is True
+    assert "QUERY_USER_CONSUMER_A_PASSWORD" in trino.rotations
+
+
+def test_project_users_secrets_are_declared_for_start_and_rotation() -> None:
+    _, services = _services(*STACK)
+    declared = declare_project_user_secrets(services, _users({"user": "x", "access": "read"}))
+    trino = next(service for service in declared if service.name == "trino")
+    assert "QUERY_USER_X_PASSWORD" in trino.env_vars
+
+    off = {"query_auth": {"users": [{"user": "x", "access": "read"}]}}
+    assert declare_project_user_secrets(services, off) == services
+
+
+@pytest.mark.parametrize(
+    ("users", "message"),
+    [
+        ([{"user": "Bad Name", "access": "read"}], "not a valid user name"),
+        ([{"user": "a", "access": "admin"}], "read or write"),
+        ([{"user": "a"}], "takes user, access"),
+        ([{"user": "a", "access": "read", "password": "lower"}], "secret name"),
+        ([{"user": "admin", "access": "read"}], "already uses"),
+        ([{"user": "a", "access": "read"}, {"user": "a", "access": "write"}], "already uses"),
+    ],
+)
+def test_a_malformed_or_clashing_project_user_is_refused(users, message) -> None:
+    _, services = _services(*STACK)
+    with pytest.raises(ValueError, match=message):
+        apply_query_auth(apply_tls(services, True), True, _users(*users))
+
+
+def test_project_user_password_names() -> None:
+    assert project_user_password("consumer_a") == "QUERY_USER_CONSUMER_A_PASSWORD"
+    assert project_user_password("bi-tool.prod") == "QUERY_USER_BI_TOOL_PROD_PASSWORD"
+    assert [u.user for u in project_query_users(_users({"user": "a", "access": "read"}))] == ["a"]
