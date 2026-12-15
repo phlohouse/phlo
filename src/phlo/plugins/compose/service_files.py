@@ -193,13 +193,13 @@ def _declared_files(service: ServiceDefinition, plan: ServiceFilePlan) -> dict[s
         _check_output_path(plan.output_dir, relative)
         source = service.source_path / spec["source"]
         if not source.exists():
-            logger.warning(
-                "compose_service_file_source_missing",
-                service_name=service.name,
-                source=str(source),
-                destination=str(relative),
+            # A provider file the installed package lacks is a packaging bug:
+            # skipping it would leave the service with a stale or missing file.
+            raise ValueError(
+                f"{service.name}: the installed package is missing {spec['source']} "
+                f"({source}), which {relative.as_posix()} is generated from. "
+                "Reinstall the package; if it is still missing, the release left it out."
             )
-            continue
         if source.is_dir():
             plan.directories.append(relative.as_posix())
             leaves = sorted(path for path in source.rglob("*") if path.is_file())

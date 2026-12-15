@@ -1512,7 +1512,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
             services_to_install, phlo_dir, user_overrides=user_overrides
         )
     except (ValueError, OSError) as exc:
-        raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
+        raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)

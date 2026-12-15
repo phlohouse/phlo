@@ -518,7 +518,7 @@ def init_cmd(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )
     except (ValueError, OSError) as exc:
-        raise user_error("invalid service file override", details={"Error": str(exc)}) from exc
+        raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
     _rewrite_tls_files(service_files, services_to_install, existing_config)
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
