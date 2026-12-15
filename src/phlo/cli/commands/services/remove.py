@@ -24,6 +24,7 @@ from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import missing_phlo_project_error, user_error
+from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -171,8 +172,10 @@ def remove_cmd(service_name: str, keep_running: bool):
     normalize_services_enabled_disabled_config(config)
 
     # Write updated config
-    with config_file.open("w") as f:
-        yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+    # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+    config_file.write_text(
+        render_changes(config_file.read_text(encoding="utf-8"), config), encoding="utf-8"
+    )
     logger.info("services_remove_config_updated", service_name=service_name)
 
     if dependent_names:

@@ -36,6 +36,7 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
 from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
+from phlo.config.yaml_blocks import render_changes
 from phlo.infrastructure.container_backend import (
     project_compose_paths,
     project_container_host_identity,
@@ -163,7 +164,13 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
     roles["subjects"]["users"] = {local_subject(): users["dev_user"]}
     policies = ".phlo/authorization/policies.yaml"
     return {
-        "phlo.yaml": (yaml.safe_dump(updated, sort_keys=False).encode(), 0o600),
+        # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+        "phlo.yaml": (
+            render_changes(
+                checked_path(root, "phlo.yaml").read_text(encoding="utf-8"), updated
+            ).encode(),
+            0o600,
+        ),
         ".phlo/authorization/roles.yaml": (yaml.safe_dump(roles).encode(), 0o600),
         policies: (checked_path(root, policies).read_bytes(), 0o600),
     }

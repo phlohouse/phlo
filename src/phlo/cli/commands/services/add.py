@@ -29,6 +29,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import user_error
+from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -234,8 +235,10 @@ def add_cmd(
 
     _update_config_enabled_services(config, services_to_enable=services_to_enable)
 
-    with config_file.open("w") as handle:
-        yaml.dump(config, handle, default_flow_style=False, sort_keys=False)
+    # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+    config_file.write_text(
+        render_changes(config_file.read_text(encoding="utf-8"), config), encoding="utf-8"
+    )
 
     logger.info(
         "services_add_config_updated",
