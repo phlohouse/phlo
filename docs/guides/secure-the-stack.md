@@ -103,7 +103,8 @@ What it does not do (leave these plaintext, say so, or configure them yourself):
 
 - PostgreSQL still **accepts** plain connections, so a client you add that does not
   speak TLS keeps working. Every client the stack ships (pgweb, PostgREST, Hasura,
-  Grafana, the postgres exporter, phlo-observer) connects with `verify-full`;
+  Grafana, the postgres exporter, phlo-observer, Polaris, phlo-catalog and Airbyte
+  with its Temporal) connects with `verify-full`;
   `phlo doctor --security` names any service in the stack that reaches PostgreSQL
   without verifying the CA (`postgres.tls`).
 - `phlo-api`'s own listener (port 4000) and Observatory stay plain HTTP.

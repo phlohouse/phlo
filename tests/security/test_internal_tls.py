@@ -239,6 +239,36 @@ def test_every_postgres_client_verifies_tls_when_it_is_on() -> None:
         assert tls_on[name].tls.get("client") is True
 
 
+def test_every_packaged_postgres_client_declares_tls() -> None:
+    """A new Postgres client must say how it verifies the CA, or postgres.tls flags it."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    missing = sorted(
+        service.name
+        for service in ServiceDiscovery().discover().values()
+        if "postgres" in service.depends_on and not service.tls
+    )
+    assert missing == []
+
+
+def test_jdbc_and_sqlx_clients_verify_the_ca_when_tls_is_on() -> None:
+    names = ("polaris", "polaris-bootstrap", "airbyte", "airbyte-bootloader", "catalog")
+    _discovery, services = _services("postgres", *names)
+    for service in apply_tls(services, True):
+        environment = service.compose.get("environment") or {}
+        urls = [
+            value
+            for key, value in {**environment, **service.secret_env.get("variables", {})}.items()
+            if key in ("QUARKUS_DATASOURCE_JDBC_URL", "DATABASE_URL", "CONFIG_DATABASE_REPLICA_URL")
+        ]
+        if service.name in names:
+            assert urls, service.name
+            assert all(
+                url.endswith("sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt")
+                for url in urls
+            ), service.name
+
+
 # --- client scheme switching -------------------------------------------------------------
 
 
