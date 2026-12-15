@@ -1556,10 +1556,12 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
 
     grant_dev_access(phlo_dir, services_to_install, config.get("environments") or {})
 
-    # Copy any new service files
+    # Copy any new service files; hand edits they replace are kept and reported.
+    replaced = replaced_local_edits(phlo_dir, service_files, services_to_install)
     copied_files = service_files.write()
     for f in copied_files:
         click.echo(f"Updated: .phlo/{f}")
+    report_replaced_local_edits(*replaced)
     _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
 
 
@@ -1583,3 +1585,21 @@ def _record_regenerated_files(phlo_dir: Path, generated: list[str]) -> None:
     files.update({name: file_digest(root, name) for name in names})
     recorded["files"] = dict(sorted(files.items()))
     write_sensitive_file(path, json.dumps(recorded, indent=2) + "\n")
+
+
+def replaced_local_edits(
+    phlo_dir: Path, plan: Any, services: list[ServiceDefinition]
+) -> tuple[list[Any], Path | None]:
+    """Find hand edits ``plan`` will replace and keep a copy of each before it does."""
+    from phlo.plugins.compose.local_edits import find_local_edits, keep_copies
+
+    edits = find_local_edits(phlo_dir, plan, services)
+    return edits, keep_copies(phlo_dir, edits)
+
+
+def report_replaced_local_edits(edits: list[Any], kept: Path | None) -> None:
+    """Warn about hand edits a regeneration replaced (#1538)."""
+    from phlo.plugins.compose.local_edits import describe
+
+    for line in describe(edits, kept, Path.cwd()):
+        click.echo(line, err=True)

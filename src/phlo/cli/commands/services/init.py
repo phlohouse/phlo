@@ -43,6 +43,8 @@ from phlo.cli.commands.services.utils import (
     get_phlo_dir,
     grant_dev_access,
     prepare_api_runtime_directories,
+    replaced_local_edits,
+    report_replaced_local_edits,
     resolve_phlo_package_dir,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
@@ -586,10 +588,17 @@ def init_cmd(
     prepare_api_runtime_directories(phlo_dir, (service.name for service in services_to_install))
     grant_dev_access(phlo_dir, services_to_install, existing_config.get("environments") or {})
 
-    # Copy service files (Dockerfiles, configs, etc.)
+    # Copy service files (Dockerfiles, configs, etc.). A forced regeneration
+    # replaces hand edits, so keep a copy of each and say how to keep the change.
+    replaced = (
+        ([], None)
+        if preserve_shared
+        else replaced_local_edits(phlo_dir, service_files, services_to_install)
+    )
     copied_files = service_files.write(overwrite=not preserve_shared)
     for f in copied_files:
         click.echo(f"Created: .phlo/{f}")
+    report_replaced_local_edits(*replaced)
 
     # Never adopt existing customized files during a preserving re-init.
     _record_initial_generation(
