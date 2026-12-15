@@ -232,3 +232,63 @@ def test_missing_identity_fails_before_writer(tmp_path):
     with pytest.raises(ValueError, match="stable runtime run_id"):
         execute(None)
     assert not (tmp_path / "survey").exists()
+
+
+def test_select_reads_a_protected_table_as_nobody_in_particular_sees_it(
+    tmp_path, monkeypatch, request
+):
+    """An export leaves the stack, so every mask and the row filter apply."""
+    duckdb = pytest.importorskip("duckdb", reason="the SQL is run on a real engine")
+    (tmp_path / "phlo.yaml").write_text(
+        "name: lake\n"
+        "access_policies:\n"
+        "  - table: marts.customers\n"
+        "    users: [analyst]\n"
+        "    column_masks: {email: \"'***'\"}\n"
+        "    row_filter: \"region = 'EU'\"\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    from phlo.config.project import load_project_config, load_project_model
+
+    for cached in (load_project_config, load_project_model):
+        cached.cache_clear()
+        request.addfinalizer(cached.cache_clear)
+    connection = duckdb.connect()
+    connection.execute("CREATE SCHEMA marts")
+    connection.execute("CREATE TABLE marts.customers (id INT, email TEXT, region TEXT)")
+    connection.execute(
+        "INSERT INTO marts.customers VALUES (1, 'a@x.io', 'EU'), (2, 'b@x.io', 'US')"
+    )
+    connection.execute("CREATE TABLE marts.orders (id INT)")
+    connection.execute("INSERT INTO marts.orders VALUES (7)")
+
+    @phlo.export(name="customers", destination=tmp_path / "out", outputs={"rows": "rows.csv"})
+    def write(context: ExportContext):
+        customers = connection.execute(
+            context.select("marts.customers", ["id", "email", "region"])
+        ).fetchall()
+        orders = connection.execute(context.select("marts.orders", ["id"])).fetchall()
+        (context.staging_dir / "rows.csv").write_text(repr((customers, orders)))
+
+    execute()
+
+    current = resolve_export_manifest(tmp_path / "out", "customers")
+    written = Path(current.artifacts[0].uri).read_text()
+    assert written == repr(([(1, "***", "EU")], [(7,)]))
+
+
+@pytest.mark.parametrize("columns", [[], "email", ["email; DROP TABLE x"]])
+def test_select_refuses_columns_it_cannot_quote(columns):
+    from phlo.security.access_policy import AccessPolicies
+
+    with pytest.raises(ValueError):
+        AccessPolicies().select_for_everyone("marts.customers", columns)
+
+
+def test_select_refuses_table_names_it_cannot_quote():
+    from phlo.security.access_policy import AccessPolicies
+
+    with pytest.raises(ValueError):
+        AccessPolicies().select_for_everyone('marts."x"; --', ["id"])

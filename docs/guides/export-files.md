@@ -48,6 +48,16 @@ The example uses fixed observations and needs no database. For a real source, de
 
 Close every output before the writer returns. Create parent directories for nested output paths inside `context.staging_dir`.
 
+### Read protected tables through `context.select`
+
+An export leaves the stack, so the project's [`access_policies`](../reference/configuration.md#column-masks-and-row-filters-access_policies) must shape what it holds. Build the query with `context.select(table, columns)`: it returns SQL that reads those columns with every column mask and the row filter of the table's policy applied, whichever users the policy names, because the people who receive the files are nobody Phlo knows. Run it on the project's selected query engine, whose SQL the masks are written in:
+
+```python
+rows = trino.execute(context.select("marts.customers", ["id", "email", "region"])).fetchall()
+```
+
+A table without a policy reads as written. A query you write yourself reads the raw table and skips the policies.
+
 ## 2. Discover and run the asset
 
 Save the following as `run_export.py` and run `python run_export.py`:
