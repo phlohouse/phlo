@@ -31,6 +31,10 @@ def test_services_exec_runs_command_in_service_container(monkeypatch) -> None:
         lambda **_kwargs: ["docker", "compose", "-p", "demo"],
     )
     monkeypatch.setattr(
+        "phlo.infrastructure.container_backend.project_container_host_identity",
+        lambda **_kwargs: (1000, 1000),
+    )
+    monkeypatch.setattr(
         "phlo.cli.commands.services.exec.subprocess",
         SimpleNamespace(
             run=lambda cmd, check=False: captured.append(cmd) or CompletedProcess(cmd, 0)
@@ -51,6 +55,11 @@ def test_services_exec_runs_command_in_service_container(monkeypatch) -> None:
             "demo",
             "exec",
             "-T",
+            # Dagster runs as the host user, so the exec does too (#1542).
+            "--user",
+            "1000:1000",
+            "-e",
+            "HOME=/var/lib/phlo-runtime",
             "dagster",
             "dbt",
             "run",
@@ -82,3 +91,37 @@ def test_services_exec_requires_initialized_services(monkeypatch, tmp_path) -> N
     assert result.exit_code == 1
     assert "Phlo services have not been initialized" in result.output
     assert "Run: phlo services init" in result.output
+
+
+def test_exec_user_overrides_the_host_identity_and_other_services_keep_theirs(
+    monkeypatch,
+) -> None:
+    captured: list[list[str]] = []
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.exec.require_container_backend", lambda *_a, **_k: None
+    )
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.exec.ensure_compose_project", lambda: Path("/tmp/.phlo")
+    )
+    monkeypatch.setattr("phlo.cli.commands.services.exec.get_project_name", lambda: "demo")
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.exec.compose_base_cmd", lambda **_kwargs: ["compose"]
+    )
+    monkeypatch.setattr(
+        "phlo.infrastructure.container_backend.project_container_host_identity",
+        lambda **_kwargs: (1000, 1000),
+    )
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.exec.subprocess",
+        SimpleNamespace(
+            run=lambda cmd, check=False: captured.append(cmd) or CompletedProcess(cmd, 0)
+        ),
+    )
+
+    CliRunner().invoke(exec_cmd, ["dagster", "--user", "root", "--", "id"])
+    CliRunner().invoke(exec_cmd, ["trino", "--", "id"])
+
+    assert captured == [
+        ["compose", "exec", "-T", "--user", "root", "dagster", "id"],
+        ["compose", "exec", "-T", "trino", "id"],
+    ]

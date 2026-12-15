@@ -23,6 +23,7 @@ by other phlo modules; drives compilation through phlo.cli.infrastructure.
 from __future__ import annotations
 
 import argparse
+import platform
 from pathlib import Path
 
 import yaml
@@ -45,6 +46,28 @@ def _find_dagster_container(project_name: str) -> str:
         legacy_names=(f"{project_name}-dagster-webserver-1",),
         include_pattern=rf"{project_name}.*dagster",
         exclude_substrings=("daemon",),
+    )
+
+
+def _dagster_exec(container_name: str, script: str) -> list[str]:
+    """Exec ``script`` in the Dagster container as the identity Dagster runs as.
+
+    As root, dbt would leave a root-owned ``target/`` in the mounted project that
+    the next run, as the host user, cannot write (#1542).
+    """
+    from phlo.cli.infrastructure.compose import RUNTIME_HOME
+    from phlo.infrastructure.container_backend import (
+        container_host_identity,
+        select_project_container_backend,
+    )
+
+    backend = select_project_container_backend()
+    identity = container_host_identity(backend.name) if platform.system() == "Linux" else None
+    return backend.container_exec_cmd(
+        container_name=container_name,
+        user=f"{identity[0]}:{identity[1]}" if identity else None,
+        env={"HOME": RUNTIME_HOME} if identity else None,
+        command=with_secret_env(["bash", "-c", script]),
     )
 
 
@@ -145,18 +168,10 @@ def compile_dbt() -> int:
             )
             if declares_packages(local_project):
                 deps_result = run_command(
-                    [
-                        "docker",
-                        "exec",
+                    _dagster_exec(
                         container_name,
-                        *with_secret_env(
-                            [
-                                "bash",
-                                "-c",
-                                f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
-                            ]
-                        ),
-                    ],
+                        f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
+                    ),
                     timeout_seconds=60,
                     check=False,
                 )
@@ -171,18 +186,10 @@ def compile_dbt() -> int:
                     )
 
             compile_result = run_command(
-                [
-                    "docker",
-                    "exec",
+                _dagster_exec(
                     container_name,
-                    *with_secret_env(
-                        [
-                            "bash",
-                            "-c",
-                            f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
-                        ]
-                    ),
-                ],
+                    f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
+                ),
                 timeout_seconds=120,
                 check=False,
             )
