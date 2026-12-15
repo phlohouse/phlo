@@ -21,7 +21,7 @@ from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
 from time import sleep as _readiness_sleep
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
 import click
@@ -759,12 +759,14 @@ def _preflight_required_env_vars(
 
 def _bind_sources(volumes: object) -> list[str]:
     sources: list[str] = []
-    for volume in volumes if isinstance(volumes, list) else []:
+    items: list[Any] = volumes if isinstance(volumes, list) else []
+    for volume in items:
         if isinstance(volume, str) and volume.startswith((".", "/")):
             sources.append(volume.split(":", 1)[0])
-        elif isinstance(volume, dict) and volume.get("type") == "bind":
-            source = volume.get("source")
-            if isinstance(source, str):
+        elif isinstance(volume, dict):
+            entry = cast("dict[str, Any]", volume)
+            source = entry.get("source")
+            if entry.get("type") == "bind" and isinstance(source, str):
                 sources.append(source)
     return sources
 

@@ -7575,6 +7575,21 @@
           "type": "boolean"
         },
         {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "exec_user",
+          "nargs": 1,
+          "options": [
+            "--user"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "choices": [
             "docker",
             "podman",
