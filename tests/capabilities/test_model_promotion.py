@@ -96,3 +96,38 @@ def test_a_setting_outside_the_project_is_refused(tmp_path: Path) -> None:
     path.write_text("PHLO_NOTEBOOK_MODELS_DIR=../elsewhere\n", encoding="utf-8")
     with pytest.raises(ValueError, match="project-relative"):
         notebook_models_dir(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (None, ".phlo/notebook-git"),
+        ("PHLO_NOTEBOOK_GIT_DIR=", ".phlo/notebook-git"),
+        ("PHLO_NOTEBOOK_GIT_DIR=.git", ".git"),
+    ],
+)
+def test_only_the_projects_git_directory_is_mounted_writable(
+    tmp_path: Path, line: str | None, expected: str
+) -> None:
+    from phlo.config.layout import env_defaults_path
+    from phlo.plugins.compose.runtime_dirs import notebook_git_dir, prepare_runtime_directories
+
+    phlo_dir = tmp_path / ".phlo"
+    if line is not None:
+        path = env_defaults_path(phlo_dir)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{line}\n", encoding="utf-8")
+    assert notebook_git_dir(phlo_dir) == expected
+    prepare_runtime_directories(phlo_dir, ["phlo-api"])
+    assert (tmp_path / ".phlo/notebook-git").is_dir() is (expected != ".git")
+
+
+def test_another_git_directory_is_refused(tmp_path: Path) -> None:
+    from phlo.config.layout import env_defaults_path
+    from phlo.plugins.compose.runtime_dirs import notebook_git_dir
+
+    path = env_defaults_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("PHLO_NOTEBOOK_GIT_DIR=../other/.git\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="PHLO_NOTEBOOK_GIT_DIR"):
+        notebook_git_dir(tmp_path)

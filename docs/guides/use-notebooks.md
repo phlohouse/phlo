@@ -60,8 +60,9 @@ notebook's own results. A cell that picks an engine stores its name as
 is not installed, the cell fails with a message saying so, instead of running
 somewhere else. A cell that picks none follows the selected engine. A schedule's
 signature covers each cell's engine, so changing it pauses the schedule like any
-other edit. Only cells on the selected engine can be promoted to a dbt model,
-because dbt runs on that engine.
+other edit. Only cells on the selected engine can be promoted to a model,
+because the project's transformation provider (dbt, for example) runs on that
+engine. A project whose provider takes no notebook models cannot promote cells.
 
 Adding an engine's service, for example `phlo services add clickhouse`, is all
 the setup a cell needs: the engine's service hands the API the credentials its
@@ -70,8 +71,25 @@ read-only path uses (see [ADR 0095](../architecture/decisions/0095-notebook-cell
 With your own authorization setup, the person using notebooks needs
 `object.read` and `object.write` on the environment to open and save them,
 `run.execute` to start kernels, and `dataset.query` for SQL cells. Scheduling
-needs `run.manage` as well, and promoting a cell to a dbt model needs
+needs `run.manage` as well, and promoting a cell to a model needs
 `asset.manage`.
+
+## Commit notebooks to git
+
+To commit notebooks and the models promoted from them from Observatory (Share,
+Commit to git), turn it on in `phlo.yaml` and regenerate the stack:
+
+```yaml
+env:
+  PHLO_NOTEBOOK_GIT_COMMIT: "1"
+```
+
+`phlo services init` then binds the project's `.git` directory writable into
+the API; the rest of the project stays read-only there. The project must be a
+git checkout with its own `.git` directory. Commits hold only the chosen
+notebook and model files, never go to a protected branch, and name the
+signed-in person as author (and as committer when the repository sets no
+`user.name` and `user.email`).
 
 ## How kernels are isolated
 

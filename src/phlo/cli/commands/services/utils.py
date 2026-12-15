@@ -47,7 +47,7 @@ from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.image_build import image_build_contributions
 from phlo.plugins.compose.limits import ContainerLimits
-from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
+from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
 from phlo.plugins.compose.service_files import (
     extensible_dockerfile,
     prepare_service_files,
@@ -1085,6 +1085,22 @@ def notebook_kernel_network(config: Mapping[str, object] | None, env_overrides: 
     return value
 
 
+def _apply_notebook_git_dir(result: dict) -> None:
+    # Opted-in notebook commits need the project's git directory writable in
+    # the API; the rest of the project stays read-only.
+    if str(result.get("PHLO_NOTEBOOK_GIT_COMMIT", "")).strip() != "1":
+        return
+    if (resolve_project_root(None) / GIT_DIR).is_dir():
+        result[NOTEBOOK_GIT_ENV] = GIT_DIR
+        return
+    click.secho(
+        "Warning: PHLO_NOTEBOOK_GIT_COMMIT=1 but the project has no .git directory of its "
+        "own, so Observatory cannot commit notebooks.",
+        fg="yellow",
+        err=True,
+    )
+
+
 def apply_notebook_defaults(
     services: list, env_overrides: dict, config: Mapping[str, object] | None = None
 ) -> dict:
@@ -1104,6 +1120,8 @@ def apply_notebook_defaults(
         promotion = active_model_promotion(resolve_project_root(None))
         if promotion is not None:
             result[NOTEBOOK_MODELS_ENV] = promotion.directory
+    if NOTEBOOK_GIT_ENV not in result and any(service.name == "phlo-api" for service in services):
+        _apply_notebook_git_dir(result)
     if not any(service.name == "phlo-notebook-kernels" for service in services):
         return result
     for name in _NOTEBOOK_SWITCHES:

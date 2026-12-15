@@ -44,7 +44,7 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get upgrade --no-install-recommends --yes \
-    && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev \
+    && apt-get install -y --no-install-recommends ca-certificates gcc git libc6-dev \
     && rm -rf /var/lib/apt/lists/* \
     && update-ca-certificates \
     && pip install --no-cache-dir \
@@ -86,6 +86,10 @@ RUN set -eux; \
 # development stack is the exception: its workspace phlo-api can publish extras
 # the released one lacks, and the entrypoint installs those from the workspace.
 RUN python -c 'import importlib.metadata as md, os, re, sys; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); dev = os.environ.get("PHLO_DEV_MODE") == "true"; missing and print("phlo-api", md.version("phlo-api"), "has no extras", missing, "; the workspace installs them at start" if dev else "; build with a phlo-api that publishes them or remove them from PHLO_API_EXTRAS", file=sys.stderr); sys.exit(1 if missing and not dev else 0)'
+
+# Observatory commits notebooks to the project's git checkout (opt-in). The
+# project is mounted from the host, often owned by another user than the API.
+RUN git config --system --add safe.directory /app
 
 # Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 RUN apt-get purge -y --auto-remove gcc libc6-dev \

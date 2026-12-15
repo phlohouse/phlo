@@ -927,6 +927,27 @@ def test_git_commit_only_the_chosen_notebook_and_never_on_main(git_project):
     assert "unrelated.txt" in _git(root, "diff", "--cached", "--name-only")
 
 
+def test_the_author_commits_when_git_names_no_committer(git_project, monkeypatch):
+    """The API container has no git identity; the signed-in person then commits."""
+    client, root = git_project
+    _git(root, "config", "--unset", "user.name")
+    _git(root, "config", "--unset", "user.email")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    _git(root, "checkout", "-q", "-b", "analysis")
+    document = _open(client)
+    cells = document["cells"]
+    cells[2]["source"] = "x = 4"
+    client.put(
+        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+        json={"cells": cells, "expected_digest": document["digest"]},
+    )
+    body = {"paths": ["notebooks/market/trials.ipynb"], "message": "No committer"}
+    committed = client.post("/api/v1/notebooks/git/commit?env=prod", json=body)
+    assert committed.status_code == 200, committed.text
+    assert _git(root, "show", "-s", "--format=%an|%cn", "HEAD").strip() == "analyst|analyst"
+
+
 def test_git_commit_is_off_unless_the_operator_allows_it(notebook_api):
     client, _ = notebook_api
     state = client.get("/api/v1/notebooks/git?env=prod").json()

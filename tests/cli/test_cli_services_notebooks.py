@@ -299,3 +299,19 @@ def test_companion_gated_by_a_config_key_joins_only_when_the_key_is_set() -> Non
 def test_enabled_by_must_be_a_dotted_key() -> None:
     with pytest.raises(ValueError, match="enabled_by"):
         ServiceDefinition(name="x", description="x", enabled_by="Not A Key")
+
+
+def test_opted_in_notebook_commits_mount_the_projects_git_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only PHLO_NOTEBOOK_GIT_COMMIT=1 in a git checkout makes .git writable in the API."""
+    from phlo.cli.commands.services import utils
+
+    monkeypatch.setattr(utils, "resolve_project_root", lambda _: tmp_path)
+    overrides = {"PHLO_API_EXTRAS": "trino"}
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], overrides)
+    opted_in = {**overrides, "PHLO_NOTEBOOK_GIT_COMMIT": "1"}
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], opted_in)
+    (tmp_path / ".git").mkdir()
+    assert apply_notebook_defaults([API], opted_in)["PHLO_NOTEBOOK_GIT_DIR"] == ".git"
+    assert "PHLO_NOTEBOOK_GIT_DIR" not in apply_notebook_defaults([API], overrides)

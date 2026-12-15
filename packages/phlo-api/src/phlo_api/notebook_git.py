@@ -4,7 +4,8 @@ Opt-in with ``PHLO_NOTEBOOK_GIT_COMMIT=1``. Only notebook files and models
 promoted from notebooks (in the transformation provider's notebooks folder) can be committed, only those paths go into the commit
 (anything else already staged is left alone), and never on a protected branch
 or a detached HEAD. The commit's author is the signed-in person; the committer
-and any signing follow the repository's own git configuration.
+and any signing follow the repository's own git configuration (the author also
+commits when the repository names no committer).
 """
 
 from __future__ import annotations
@@ -104,6 +105,27 @@ async def status(project: Path, protected: set[str]) -> GitStatus:
     )
 
 
+_AUTHOR = re.compile(r"^(?P<name>[^<>]+?)\s*<(?P<email>[^<>\s]+)>$")
+
+
+async def _committer(project: Path, author: str) -> list[str]:
+    """Return git options that make the author the committer when git names nobody.
+
+    The API container has no user git configuration, so a repository that
+    does not set ``user.name`` and ``user.email`` itself would refuse the
+    commit; the repository's own identity still wins when it has one.
+    """
+    try:
+        await _git(project, "config", "user.email")
+        await _git(project, "config", "user.name")
+    except GitUnavailable:
+        match = _AUTHOR.match(author)
+        if match is None:
+            raise GitRefused("The signed-in person has no name and email for git.") from None
+        return ["-c", f"user.name={match['name']}", "-c", f"user.email={match['email']}"]
+    return []
+
+
 async def commit(
     project: Path,
     paths: list[str],
@@ -132,6 +154,16 @@ async def commit(
     if not text or len(text) > 2000:
         raise GitRefused("Write a commit message.")
     await _git(project, "add", "-A", "--", *targets)
-    await _git(project, "commit", "--only", f"--author={author}", "-m", text, "--", *targets)
+    await _git(
+        project,
+        *await _committer(project, author),
+        "commit",
+        "--only",
+        f"--author={author}",
+        "-m",
+        text,
+        "--",
+        *targets,
+    )
     sha = (await _git(project, "rev-parse", "HEAD")).strip()
     return current.branch, sha
