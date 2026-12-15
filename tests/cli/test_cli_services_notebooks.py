@@ -94,6 +94,53 @@ def test_dev_identity_gets_notebook_rights_once(tmp_path: Path) -> None:
     assert grant_dev_access(tmp_path, [KERNELS], ["sandbox"]) is False
 
 
+def test_granting_keeps_the_users_edits_to_the_policy_file(tmp_path: Path) -> None:
+    """The policy file is the user's: new grants are appended, comments and layout kept."""
+    path = _write_policies(tmp_path, ["observatory-dev-discovery"])
+    edited = "# Our team's notes on who may do what\n" + path.read_text(encoding="utf-8").replace(
+        "policies:\n", "policies:\n# read access for local development\n"
+    )
+    path.write_text(edited, encoding="utf-8")
+
+    assert grant_dev_access(tmp_path, [KERNELS], ["sandbox"]) is True
+
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith(edited.rstrip())
+    policies = yaml.safe_load(text)["policies"]
+    assert policies[0]["policy_id"] == "observatory-dev-discovery"
+    assert len(policies) == 11
+
+
+def test_granting_indents_like_the_policy_file(tmp_path: Path) -> None:
+    """A list indented under `policies:` stays one list after grants are appended."""
+    path = _write_policies(tmp_path, ["observatory-dev-discovery"])
+    path.write_text(
+        "policies:\n  - policy_id: observatory-dev-discovery\n    action: '*.read'\n",
+        encoding="utf-8",
+    )
+
+    assert grant_dev_access(tmp_path, [KERNELS], ["sandbox"]) is True
+
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("policies:\n  - policy_id: observatory-dev-discovery\n")
+    assert len(yaml.safe_load(text)["policies"]) == 11
+
+
+def test_granting_rewrites_a_file_where_the_list_is_not_last(tmp_path: Path) -> None:
+    """When appending text would land in another block, the file is written out whole."""
+    path = _write_policies(tmp_path, ["observatory-dev-discovery"])
+    path.write_text(
+        "policies:\n- policy_id: observatory-dev-discovery\n  action: '*.read'\nversion: 1\n",
+        encoding="utf-8",
+    )
+
+    assert grant_dev_access(tmp_path, [KERNELS], ["sandbox"]) is True
+
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert data["version"] == 1
+    assert len(data["policies"]) == 11
+
+
 def test_other_authorization_is_never_widened(tmp_path: Path) -> None:
     """Verify a policy file not written by --observatory-dev is left alone."""
     path = _write_policies(tmp_path, ["team-readers"])

@@ -6,6 +6,7 @@ compose/config plumbing shared across the services command group.
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -1412,6 +1413,31 @@ def dev_access_policies(
     if not added:
         return None
     data["policies"] = [*policies, *added]
+    return _append_policies(current, data, added)
+
+
+def _append_policies(current: str, data: dict, added: list[dict]) -> str:
+    """``current`` with ``added`` appended to its policy list, keeping everything else.
+
+    The file is the user's to edit, so their comments and layout stay. When the
+    list is not the file's last block (the appended text would land elsewhere),
+    the whole file is written out instead.
+    """
+    import yaml
+
+    entries = yaml.safe_dump(added, sort_keys=False)
+    match = re.search(
+        r"^policies:[ \t]*\n(?:[ \t]*(?:#.*)?\n)*([ \t]*)- ", current, flags=re.MULTILINE
+    )
+    if match:
+        indent = match.group(1)
+        appended = "".join(f"{indent}{line}" if line else line for line in entries.splitlines(True))
+        text = f"{current.rstrip()}\n{appended}"
+        try:
+            if yaml.safe_load(text) == data:
+                return text
+        except yaml.YAMLError:
+            pass
     return yaml.safe_dump(data, sort_keys=False)
 
 
