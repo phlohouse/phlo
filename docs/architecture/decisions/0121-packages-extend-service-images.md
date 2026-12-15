@@ -18,14 +18,14 @@ ADR 0113 compiled the phlo-transform engine into the Dagster and API images with
 3. **`phlo services init` renders and builds locally.** Contributions are inserted after the markers in the generated Dockerfile; with none, the file is byte-identical to the bundled one. Contributed build arguments reach Compose as `${NAME:-value}`, so `phlo.yaml` `env:` still wins, and an extended image drops its `image:` so it is built rather than pulled. A project's own Dockerfile override is left alone.
 4. **Fail closed.** A contributor that raises or returns the wrong type stops generation; an image is never quietly built without what an in-use package needs.
 5. **phlo-transform moves onto it.** Its compile stage, approved-binary stage and runtime install live in `phlo_transform.image_build`, applied only when the project selects phlo-transform or has a workspace. `TransformationProviderPlugin.get_image_build_args` and `build.local_args` are removed (pre-1.0, no users).
-6. **The API image checks extras against phlo-api's own metadata** (`Provides-Extra`) instead of a list of package names in the Dockerfile.
+6. **The API image checks extras against phlo-api's own metadata** (`Provides-Extra`) instead of a list of package names in the Dockerfile. It warns in the build log rather than failing, because a newer phlo CLI can ask a published phlo-api for an extra it only gains in the next release (the old list accepted such names silently).
 
 ## Consequences
 
 - A lakehouse without phlo-transform has no transform stage, argument or toolchain in its generated Dockerfiles or Compose file.
 - The approved prebuilt engine (`PHLO_TRANSFORM_BINARY`, `PHLO_TRANSFORM_SHA256`) now works for the Dagster image too, and only in projects that use phlo-transform.
 - A shared-layout project keeps its committed `.phlo` Dockerfiles until `phlo services init --force`, as before; the stale-input check at `phlo services start --build` compares against the rendered file.
-- An unknown API extra now fails after the install step rather than before it.
+- A misspelt API extra no longer fails the build before installing; the build log names every extra the installed phlo-api does not publish.
 
 ## Alternatives considered
 

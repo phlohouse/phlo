@@ -78,9 +78,11 @@ RUN set -eux; \
         uv pip install --system --requirement /tmp/phlo-url-requirements.txt phlo "$PHLO_API_REQUIREMENT"; \
     fi
 
-# Every requested extra must be one phlo-api publishes: an unknown name would
-# otherwise install nothing and leave its provider silently missing.
-RUN python -c 'import importlib.metadata as md, os, re; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; unknown = {norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known; assert not unknown, f"Unsupported API provider extras: {sorted(unknown)}"'
+# Name any requested extra the installed phlo-api does not publish: uv installs
+# nothing for it, so its provider is missing from the image. This warns rather
+# than fails because a newer phlo CLI can ask a published phlo-api for an extra
+# it only gains in the next release.
+RUN python -c 'import importlib.metadata as md, os, re; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); missing and print("WARNING: phlo-api", md.version("phlo-api"), f"has no extras {missing}; their providers are not installed")'
 
 # Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 RUN apt-get purge -y --auto-remove gcc libc6-dev \
