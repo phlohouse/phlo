@@ -45,13 +45,10 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
-from phlo.plugins.compose.image_build import image_build_contributions
 from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
 from phlo.plugins.compose.service_files import (
-    extensible_dockerfile,
     prepare_service_files,
-    render_service_dockerfile,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
@@ -185,6 +182,7 @@ def stale_generated_build_inputs(
     service_names: list[str],
     *,
     user_overrides: dict | None = None,
+    project_config: Mapping[str, object] | None = None,
 ) -> list[str]:
     """Return generated service files that differ from the installed templates.
 
@@ -194,40 +192,36 @@ def stale_generated_build_inputs(
     by an earlier phlo therefore keeps building a stale Dockerfile, so the build
     failure names the difference and the command that refreshes it. Explicit
     project file overrides intentionally differ from templates and are excluded.
+    The templates are the ones the project's settings select (``project_config``):
+    with TLS on, the TLS variants that ``services init`` writes, so a hardened
+    project that is up to date is not told to refresh.
     """
-    services = discovery.discover()
-    contributions = image_build_contributions(phlo_dir.parent)
+    discovered = discovery.discover()
+    selected = [
+        discovered[name]
+        for name in service_names
+        if name in discovered and discovered[name].source_path
+    ]
+    config = project_config or {}
+    # The files `services init` writes for these settings: overlays, rendered
+    # Dockerfiles and generated content included.
+    try:
+        selected = apply_backup_overlays(
+            apply_project_tls(selected, config, phlo_dir, issue=False), config
+        )
+        plan = prepare_service_files(selected, phlo_dir, user_overrides=user_overrides)
+    except (OSError, ValueError, click.ClickException):
+        # This only explains a failed build; a project phlo cannot plan for
+        # has a louder error on its next `services init`.
+        return []
     stale: set[str] = set()
-    for name in service_names:
-        service = services.get(name)
-        if service is None or not service.source_path:
+    for relative, (source, content) in plan.files.items():
+        if relative in plan.overridden:
             continue
-        rendered = extensible_dockerfile(service)
-        for spec in service.files or []:
-            source = service.source_path / spec["source"]
-            dest = phlo_dir / spec["dest"]
-            if not source.exists():
-                continue
-            candidates = (
-                [
-                    (path, dest / path.relative_to(source))
-                    for path in source.rglob("*")
-                    if path.is_file()
-                ]
-                if source.is_dir()
-                else [(source, dest)]
-            )
-            for source_file, dest_file in candidates:
-                relative = dest_file.relative_to(phlo_dir).as_posix()
-                if relative in (user_overrides or {}).get(name, {}).get("files", {}):
-                    continue
-                expected = (
-                    render_service_dockerfile(service, source_file, contributions)
-                    if relative == rendered
-                    else source_file.read_bytes()
-                )
-                if dest_file.is_file() and expected != dest_file.read_bytes():
-                    stale.add(relative)
+        dest_file = phlo_dir / relative
+        expected = content if content is not None else source.read_bytes()
+        if dest_file.is_file() and expected != dest_file.read_bytes():
+            stale.add(relative)
     return sorted(stale)
 
 
