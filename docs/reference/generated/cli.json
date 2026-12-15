@@ -11036,6 +11036,22 @@
           "type": "boolean"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "User to run as, e.g. root. Services that run as the host user (the Dagster services) default to it, so files the command writes stay yours.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "exec_user",
+          "nargs": 1,
+          "options": [
+            "--user"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "choices": [
             "docker",
             "podman",

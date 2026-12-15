@@ -212,7 +212,7 @@ def _query_client_service(phlo_dir: Path) -> str | None:
 def _run_in_service(argv: list[str]) -> int | None:
     """Run ``phlo semantic query --local`` in the query engine's client service."""
     from phlo.cli.commands.services.utils import ensure_phlo_dir
-    from phlo.cli.infrastructure.compose import compose_base_cmd
+    from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
     from phlo.plugins.compose.secret_env import with_secret_env
 
@@ -227,6 +227,7 @@ def _run_in_service(argv: list[str]) -> int | None:
         *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
         "exec",
         "-T",
+        *host_identity_exec_args(service),
         service,
         *with_secret_env(["phlo", "semantic", "query", "--local", *argv]),
     ]
