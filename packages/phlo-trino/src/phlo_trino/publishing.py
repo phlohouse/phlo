@@ -26,6 +26,13 @@ Internal Functions:
     _trino_type_to_postgres: Map Trino types to Postgres.
     _resolve_asset_key: Resolve Dagster asset key for events.
 
+Access policies:
+    A published copy is read by whoever can reach the target, users Trino
+    never sees. So a table that an ``access_policies`` entry protects is
+    published the way the preview server shows it to everyone: masked columns
+    hold their mask and only rows passing the row filter are copied. Pass
+    ``apply_access_policies=False`` to publish the raw table on purpose.
+
 Example:
     >>> from phlo_trino.publishing import publish_marts_to_postgres
     >>> stats = publish_marts_to_postgres(
@@ -60,6 +67,7 @@ from phlo.hooks import (
 from phlo.config.base import BaseConfig
 from phlo.logging import get_logger
 from phlo.references import ref
+from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, parse_access_policies
 from phlo.utils import dedupe_preserve_order
 from phlo_trino._errors import iter_exception_chain
 from pydantic import Field
@@ -93,6 +101,7 @@ def publish_marts_to_target(
     data_source: str,
     target_schema: str | None = None,
     batch_size: int = 10_000,
+    apply_access_policies: bool = True,
 ) -> dict[str, TablePublishStats]:
     """Copy analytical outputs into a structured publish target.
 
@@ -127,6 +136,7 @@ def publish_marts_to_target(
         data_source=data_source,
         target_schema=resolved_schema,
         batch_size=batch_size,
+        apply_access_policies=apply_access_policies,
     )
 
 
@@ -139,6 +149,7 @@ def publish_marts_to_postgres(
     data_source: str,
     target_schema: str | None = None,
     batch_size: int = 10_000,
+    apply_access_policies: bool = True,
 ) -> dict[str, TablePublishStats]:
     """Copy Trino tables into Postgres and emit publish lifecycle events.
 
@@ -171,6 +182,7 @@ def publish_marts_to_postgres(
         data_source=data_source,
         target_schema=target_schema or TrinoPublishingSettings().postgres_mart_schema,
         batch_size=batch_size,
+        apply_access_policies=apply_access_policies,
     )
 
 
@@ -198,9 +210,12 @@ def _publish_marts(
     data_source: str,
     target_schema: str,
     batch_size: int,
+    apply_access_policies: bool = True,
 ) -> dict[str, TablePublishStats]:
     """Shared publish implementation for Postgres-backed publish targets."""
     schema = target_schema
+    # Read before any copy, so an invalid or unenforceable policy fails closed.
+    policies = _publishing_policies() if apply_access_policies else None
     asset_key = _resolve_asset_key(context, data_source)
     correlation = HookCorrelation(
         run_id=getattr(context, "run_id", None),
@@ -255,6 +270,15 @@ def _publish_marts(
                 target_table=target_table,
                 batch_size=batch_size,
             )
+            policy = _protecting_policy(policies, _resolve_source_table_reference(source_table))
+            if policy is not None:
+                logger.info(
+                    "trino_publish_table_masked",
+                    source_table=source_table,
+                    policy_table=policy.table,
+                    masked_columns=sorted(policy.column_masks),
+                    row_filter=policy.row_filter is not None,
+                )
             row_count, column_count = _copy_table(
                 trino=trino,
                 postgres=postgres,
@@ -262,6 +286,7 @@ def _publish_marts(
                 target_schema=schema,
                 target_table=target_table,
                 batch_size=batch_size,
+                policy=policy,
             )
             stats[target_table] = TablePublishStats(
                 row_count=row_count,
@@ -414,8 +439,11 @@ def _copy_table(
     target_schema: str,
     target_table: str,
     batch_size: int,
+    policy: TableAccessPolicy | None = None,
 ) -> tuple[int, int]:
     """Load privately, then atomically replace one serving table.
+
+    With ``policy`` the rows are read through its masks and row filter.
 
     The staging table and replacement share one transaction. Readers retain
     the previous publication until the complete replacement commits; failure
@@ -429,6 +457,10 @@ def _copy_table(
     ]
     column_idents = [sql.Identifier(name) for name, _pg_type, _expr in columns]
     select_exprs = [expr for _name, _pg_type, expr in columns]
+    if policy is not None:
+        source_table_ref = _masked_relation(
+            policy, source_table_ref, [name for name, _pg_type, _expr in columns]
+        )
 
     staging_table = f"__phlo_publish_{uuid4().hex}"
     insert_query = sql.SQL("INSERT INTO {}.{} ({}) VALUES %s").format(
@@ -473,6 +505,69 @@ def _copy_table(
         raise
 
     return row_count, len(columns)
+
+
+def _publishing_policies() -> AccessPolicies | None:
+    """The project's ``access_policies``, checked for Trino; None without any."""
+    from phlo.config.project import load_project_config
+
+    policies = parse_access_policies(load_project_config())
+    if policies is None or not policies.tables:
+        return policies
+    from phlo.application.access_policies import selected_query_engine
+
+    engine = selected_query_engine(load_project_config())
+    if engine not in (None, "trino"):
+        raise ValueError(
+            "access_policies masks are written for the selected query engine "
+            f"({engine}), but publishing reads through Trino, so it cannot apply them. "
+            "Publish with that engine, or pass apply_access_policies=False to "
+            "publish raw data on purpose."
+        )
+    return policies
+
+
+def _protecting_policy(
+    policies: AccessPolicies | None, source_table: str
+) -> TableAccessPolicy | None:
+    """The table policy covering ``source_table``, if any.
+
+    A name without a schema matches a policy on that table in any schema, so
+    an unqualified source errs toward the policy.
+    """
+    if policies is None:
+        return None
+    parts = [part for part, _was_quoted in _split_trino_qualified_name(source_table)]
+    if len(parts) >= 2:
+        catalog = parts[-3] if len(parts) >= 3 else None
+        for entry in policies.tables:
+            if (
+                entry.schema_name.lower() == parts[-2].lower()
+                and entry.table_name.lower() == parts[-1].lower()
+                and (
+                    entry.catalog is None
+                    or catalog is None
+                    or entry.catalog.lower() == catalog.lower()
+                )
+            ):
+                return entry
+        return None
+    return next(
+        (entry for entry in policies.tables if entry.table_name.lower() == parts[-1].lower()),
+        None,
+    )
+
+
+def _masked_relation(policy: TableAccessPolicy, source_ref: str, columns: list[str]) -> str:
+    """``source_ref`` as everyone sees it under ``policy``: masks shown, rows filtered."""
+    masks = {name.lower(): expression for name, expression in policy.column_masks.items()}
+    selected = []
+    for column in columns:
+        quoted = '"' + column.replace('"', '""') + '"'
+        mask = masks.get(column.lower())
+        selected.append(f"{mask} AS {quoted}" if mask is not None else quoted)
+    where = f" WHERE {policy.row_filter}" if policy.row_filter is not None else ""
+    return f"(SELECT {', '.join(selected)} FROM {source_ref}{where}) AS phlo_masked"
 
 
 def _resolve_source_table_reference(source_table: str) -> str:
