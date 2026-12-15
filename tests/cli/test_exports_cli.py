@@ -140,6 +140,12 @@ def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch
         "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
     )
     monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    # The host identity probes the container engine with subprocess.run, which
+    # is faked above; keep the test independent of what earlier tests cached.
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.host_identity_exec_args",
+        lambda service: ["--user", "1001:1001"] if service == "dagster" else [],
+    )
     monkeypatch.setattr(
         "phlo.orchestrators.selection.get_active_orchestrator",
         lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
@@ -151,3 +157,4 @@ def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["data"] == {"name": "acme"}
     assert calls[0][-5:] == ["exports", "test", "acme", "--local", "--json"]
+    assert calls[0][calls[0].index("--user") + 1] == "1001:1001"
