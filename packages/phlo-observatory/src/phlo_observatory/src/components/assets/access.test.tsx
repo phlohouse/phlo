@@ -60,6 +60,8 @@ const protectedView: TableAccess = {
   policy,
   enforcers: surfaces,
   unenforced_engines: ['clickhouse'],
+  allow_listed_readers: [],
+  allow_listed_denied: [],
 }
 
 describe('table access helpers', () => {
@@ -134,5 +136,44 @@ describe('AccessTab', () => {
       'no installed component',
     )
     expect(screen.queryByRole('table', { name: 'Column access' })).toBeNull()
+  })
+
+  it('shows table allow-lists and who they keep out', () => {
+    render(
+      <AccessTab
+        asset={asset}
+        data={{
+          ...protectedView,
+          status: 'open',
+          policy: null,
+          allow_listed_readers: ['bi_tool'],
+          allow_listed_denied: ['consumer_a'],
+        }}
+      />,
+    )
+    expect(screen.getByText('Table allow-lists')).toBeTruthy()
+    expect(screen.getByText('consumer_a')).toBeTruthy()
+    expect(screen.getByText(/who cannot read it/)).toBeTruthy()
+  })
+
+  it('tells an allow-listed user they cannot read the table', async () => {
+    render(
+      <AccessTab
+        asset={asset}
+        data={{
+          ...protectedView,
+          allow_listed_readers: [],
+          allow_listed_denied: ['consumer_a'],
+        }}
+      />,
+    )
+    await userEvent.type(
+      screen.getByLabelText('User name to check'),
+      'consumer_a',
+    )
+    const result = screen.getByRole('table', { name: 'What consumer_a sees' })
+    expect(within(result).getAllByRole('row')[0].textContent).toBe(
+      'trinoNo access',
+    )
   })
 })

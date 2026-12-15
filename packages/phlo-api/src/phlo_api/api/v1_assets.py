@@ -491,6 +491,8 @@ class TableAccess(WireModel):
     policy: TableAccessPolicy | None
     enforcers: list[TableAccessEnforcer]
     unenforced_engines: list[str]
+    allow_listed_readers: list[str] = Field(default_factory=list)
+    allow_listed_denied: list[str] = Field(default_factory=list)
 
 
 class SnapshotRollback(WireModel):

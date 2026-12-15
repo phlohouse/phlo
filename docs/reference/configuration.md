@@ -395,6 +395,19 @@ access_policies:
 | `column_masks` | Column name to a SQL expression shown in its place, such as `'***'` or `to_hex(sha256(to_utf8(email)))`. It may use the table's other columns and must keep the column's type. The engine's SQL dialect applies. |
 | `row_filter` | A SQL predicate. Restricted users only see rows for which it is true. |
 
+#### Table allow-lists
+
+A user reads every table no entry restricts, so a table added later is readable by default. To limit a user to chosen tables instead, add an entry with `tables`:
+
+```yaml
+access_policies:
+  - users: [consumer_a]
+    tables: [marts.orders, reporting.*]   # schema.table or schema.*
+    catalog: iceberg                      # optional; unset allows every catalog
+```
+
+A user named by an allow-list reads only the tables its allow-lists list, and nothing else: a table created later stays closed to them until it is listed. Masks and row filters from table entries that restrict the user still apply to the allowed tables. Users no allow-list names are unaffected. Allow-lists need an engine that knows who is asking: Trino enforces them on the main server (pair them with `phlo services init --query-auth` so the user name is proven), while the read-only preview server runs as service identities and ignores them. DuckDB has no users, so `phlo services init` refuses allow-lists when DuckDB is the selected engine. Observatory's **Access** tab lists the allow-listed users who can and cannot read each table.
+
 Each entry needs `column_masks` and/or `row_filter`. Two entries that could match the same user on one table are rejected, because engines apply the first matching rule only. If `access_policies` is set and no installed component declares the `access_policy_enforcer` capability, or the selected query engine is not one that does, `phlo services init` stops with an error saying so. Only the selected engine checks the masks and filters in its dialect. Invalid values stop it with the key and the reason, for example ``access_policies.0.row_filter: 'region =' is not valid Trino SQL``. `phlo doctor --security` reports `data.access_policies` at `info` level while the key is missing.
 
 With Trino, Phlo renders Trino's file-based access control (`trino/access-control.properties` and `trino/access-control.json`, with `tables[].columns[].mask` and `tables[].filter`). A restricted user gets `SELECT` only on the table and none of its `$` metadata tables (`customers$files` holds raw column bounds); every other user keeps every privilege. Removing the key and running `phlo services init` deletes the generated files.

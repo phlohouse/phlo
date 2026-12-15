@@ -279,3 +279,51 @@ def test_a_surface_must_say_who_it_restricts() -> None:
 
     with pytest.raises(ValueError, match="applies_to must be"):
         AccessPolicySurface("engine", "Somewhere", cast(Any, "some"))
+
+
+def test_table_view_lists_allow_listed_readers_and_denied_users(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    _surface_registry(monkeypatch)
+    config = {
+        "access_policies": [
+            POLICY,
+            {"users": ["consumer_a"], "tables": ["sales.orders"]},
+            {"users": ["bi_tool"], "tables": ["sales.*"]},
+        ],
+        "capabilities": {"defaults": {"query_engine": "engine"}},
+    }
+    orders = describe_table_access(config, "Sales", "Orders")
+    assert orders.status == "open"
+    assert orders.allow_listed_readers == ["consumer_a", "bi_tool"]
+    assert orders.allow_listed_denied == []
+    customers = describe_table_access(config, "sales", "customers")
+    assert customers.status == "protected"
+    assert customers.allow_listed_readers == ["bi_tool"]
+    assert customers.allow_listed_denied == ["consumer_a"]
+
+
+def test_allow_lists_parse_next_to_table_policies() -> None:
+    policies = parse_access_policies(
+        {
+            "access_policies": [
+                {"users": ["a"], "tables": ["sales.orders"]},
+                POLICY,
+                {"users": ["a", "b"], "tables": ["marts.*"], "catalog": "iceberg"},
+            ]
+        }
+    )
+    assert policies is not None
+    assert [entry.table for entry in policies.tables] == ["sales.customers"]
+    assert policies.allow_listed_users == ["a", "b"]
+    assert policies.allowed_tables("a") == [
+        (None, "sales", "orders"),
+        ("iceberg", "marts", "*"),
+    ]
+    assert policies.allowed_tables("analyst") is None
+    assert policies.may_read("a", "marts", "anything", "iceberg")
+    assert not policies.may_read("a", "marts", "anything", "other")
+    assert not policies.may_read("b", "sales", "orders")
+    assert policies.may_read("analyst", "sales", "orders")

@@ -213,3 +213,85 @@ def test_trino_declares_the_enforcer_capability() -> None:
         spec.provider.validate(
             parse_access_policies(_block({"table": "s.t", "users": ["a"], "row_filter": "x ="}))
         )
+
+
+ALLOW = {"users": ["consumer_a"], "tables": ["sales.orders", "marts.*"]}
+
+
+def _table_rules(*entries: dict) -> list[dict]:
+    return json.loads(generate_service_files(_block(*entries))["trino/access-control.json"])[
+        "tables"
+    ]
+
+
+def test_allow_list_grants_its_tables_then_denies_everything_else() -> None:
+    orders, marts, deny, *rest = _table_rules(ALLOW)
+    assert orders == {
+        "user": "consumer_a",
+        "catalog": ".*",
+        "schema": "sales",
+        "table": r"orders(\$.*)?",
+        "privileges": ["SELECT"],
+    }
+    assert marts["schema"] == "marts" and marts["table"] == ".*"
+    assert marts["privileges"] == ["SELECT"]
+    # The closing deny comes before every other rule, so a table created later
+    # is not readable by consumer_a.
+    assert deny == {"user": "consumer_a", "privileges": []}
+    # Users no allow-list names keep the old behaviour.
+    assert "user" not in rest[-1] and "OWNERSHIP" in rest[-1]["privileges"]
+
+
+def test_allow_list_keeps_masks_for_restricted_tables() -> None:
+    masked = {**EMAIL, "users": ["consumer_a"]}
+    rules = _table_rules({**ALLOW, "tables": ["sales.customers"]}, masked)
+    hidden, customers, allowed, deny = rules[:4]
+    assert hidden["user"] == "consumer_a" and hidden["privileges"] == []
+    assert customers["user"] == "consumer_a" and customers["table"] == "customers"
+    assert customers["columns"][0] == {"name": "email", "mask": "'***'"}
+    assert customers["filter"] == "region = 'EU'"
+    assert allowed["table"] == r"customers(\$.*)?"
+    assert deny == {"user": "consumer_a", "privileges": []}
+    # The table policy itself still follows for its users.
+    assert rules[5]["user"] == "consumer_a" and rules[5]["columns"]
+
+
+def test_allow_list_skips_policies_that_do_not_restrict_the_user() -> None:
+    rules = _table_rules({**ALLOW, "tables": ["sales.customers"]}, EMAIL)
+    allowed, deny = rules[:2]
+    assert allowed["table"] == r"customers(\$.*)?" and "columns" not in allowed
+    assert deny == {"user": "consumer_a", "privileges": []}
+
+
+def test_allow_list_catalog_scope() -> None:
+    allowed, _ = _table_rules({**ALLOW, "tables": ["sales.orders"], "catalog": "iceberg"})[:2]
+    assert allowed["catalog"] == "iceberg"
+
+
+def test_preview_server_ignores_allow_lists() -> None:
+    policies = parse_trino_policies(_block(ALLOW, EMAIL))
+    assert all(rule.get("user") != "consumer_a" for rule in preview_table_rules(_block(ALLOW, EMAIL)))
+    assert policies is not None and policies.allow_listed_users == ["consumer_a"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    [
+        ([{"users": ["a"], "tables": ["orders"]}], "access_policies.0.tables: 'orders' must be"),
+        (
+            [EMAIL, {"users": ["a b"], "tables": ["sales.orders"]}],
+            "access_policies.1.users",
+        ),
+        ([{"users": [], "tables": ["sales.orders"]}], "access_policies.0.users"),
+        ([{"users": ["a"], "tables": []}], "access_policies.0.tables"),
+        ([{"users": ["a"], "tables": ["sales.orders"], "extra": 1}], "access_policies.0.extra"),
+    ],
+)
+def test_invalid_allow_lists_name_their_position(entries: list, message: str) -> None:
+    with pytest.raises(ValueError, match=message.replace(".", r"\.")):
+        parse_access_policies(_block(*entries))
+
+
+def test_overlap_errors_name_the_phlo_yaml_position() -> None:
+    with pytest.raises(ValueError, match=r"access_policies\.2: user 'analyst'"):
+        parse_access_policies(_block(EMAIL, ALLOW, {**EMAIL, "users": ["analyst"]}))

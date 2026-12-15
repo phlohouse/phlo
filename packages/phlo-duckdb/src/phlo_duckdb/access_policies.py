@@ -60,7 +60,16 @@ def _check_expression(text: str, what: str) -> None:
 
 
 def check_duckdb_sql(policies: AccessPolicies) -> None:
-    """Check each mask and filter parses as one DuckDB SQL expression."""
+    """Check each mask and filter parses as one DuckDB SQL expression.
+
+    Table allow-lists are refused: DuckDB has no users, so it cannot limit one
+    person to some tables, and reading past an allow-list would fail open.
+    """
+    if policies.allow_lists:
+        raise ValueError(
+            f"{KEY}: DuckDB has no users, so it cannot enforce per-user table "
+            "allow-lists; use an engine with sign-in such as Trino"
+        )
     for index, entry in enumerate(policies.tables):
         for column, expression in entry.column_masks.items():
             try:

@@ -85,33 +85,83 @@ def _users_regex(entry: TableAccessPolicy, *, everyone: bool) -> str:
     return f"(?!(?:{names})$).+"
 
 
+def _masked_rule(entry: TableAccessPolicy, match: dict[str, str]) -> list[dict[str, Any]]:
+    """The hidden-metadata deny and the masked SELECT rule for one table policy."""
+    # Hidden metadata tables (``t$files``, ``t$partitions``) carry column
+    # statistics of the raw data, so restricted users get none of them.
+    rules: list[dict[str, Any]] = [
+        {**match, "table": re.escape(entry.table_name) + r"\$.*", "privileges": []}
+    ]
+    rule: dict[str, Any] = {**match, "table": re.escape(entry.table_name), "privileges": ["SELECT"]}
+    if entry.column_masks:
+        rule["columns"] = [
+            {"name": column, "mask": mask} for column, mask in entry.column_masks.items()
+        ]
+    if entry.row_filter is not None:
+        rule["filter"] = entry.row_filter
+    rules.append(rule)
+    return rules
+
+
+def _restricts(entry: TableAccessPolicy, user: str) -> bool:
+    if entry.users is not None:
+        return user in entry.users
+    return user not in (entry.except_users or [])
+
+
+def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
+    """Rules for users an allow-list names: their tables, then nothing else.
+
+    They come first, so the deny closing each user's rules wins over every
+    later rule. A table policy that restricts the user on an allowed table is
+    repeated here for that user, so its masks and filter still apply.
+    """
+    rules: list[dict[str, Any]] = []
+    for user in access.allow_listed_users:
+        user_match = re.escape(user)
+        for catalog, schema, table in access.allowed_tables(user) or []:
+            match = {
+                "user": user_match,
+                "catalog": re.escape(catalog) if catalog else ".*",
+                "schema": re.escape(schema),
+            }
+            for entry in access.tables:
+                if (
+                    entry.schema_name.lower() == schema.lower()
+                    and table.lower() in ("*", entry.table_name.lower())
+                    and (
+                        entry.catalog is None
+                        or catalog is None
+                        or entry.catalog.lower() == catalog.lower()
+                    )
+                    and _restricts(entry, user)
+                ):
+                    entry_match = {
+                        **match,
+                        "catalog": re.escape(entry.catalog) if entry.catalog else match["catalog"],
+                    }
+                    rules.extend(_masked_rule(entry, entry_match))
+            pattern = ".*" if table == "*" else re.escape(table) + r"(\$.*)?"
+            rules.append({**match, "table": pattern, "privileges": ["SELECT"]})
+        rules.append({"user": user_match, "privileges": []})
+    return rules
+
+
 def render_table_rules(access: AccessPolicies, *, everyone: bool = False) -> list[dict[str, Any]]:
     """Trino ``tables`` rules that restrict the configured users, most specific first.
 
-    ``everyone`` applies each entry to every user (the preview server).
+    ``everyone`` applies each entry to every user (the preview server). Allow-list
+    rules come first on the main server; the preview server runs as a service
+    identity, so per-user allow-lists do not apply there.
     """
-    rules: list[dict[str, Any]] = []
+    rules: list[dict[str, Any]] = [] if everyone else render_allow_list_rules(access)
     for entry in access.tables:
         match = {
             "user": _users_regex(entry, everyone=everyone),
             "catalog": re.escape(entry.catalog) if entry.catalog else ".*",
             "schema": re.escape(entry.schema_name),
         }
-        # Hidden metadata tables (``t$files``, ``t$partitions``) carry column
-        # statistics of the raw data, so restricted users get none of them.
-        rules.append({**match, "table": re.escape(entry.table_name) + r"\$.*", "privileges": []})
-        rule: dict[str, Any] = {
-            **match,
-            "table": re.escape(entry.table_name),
-            "privileges": ["SELECT"],
-        }
-        if entry.column_masks:
-            rule["columns"] = [
-                {"name": column, "mask": mask} for column, mask in entry.column_masks.items()
-            ]
-        if entry.row_filter is not None:
-            rule["filter"] = entry.row_filter
-        rules.append(rule)
+        rules.extend(_masked_rule(entry, match))
     return rules
 
 

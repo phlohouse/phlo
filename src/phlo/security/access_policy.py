@@ -113,12 +113,95 @@ class TableAccessPolicy(BaseModel):
         return self.table.split(".")[1]
 
 
-class AccessPolicies(BaseModel):
-    """The validated ``access_policies`` list."""
+class TableAllowList(BaseModel):
+    """The only tables some users may read: everything else is denied to them.
+
+    Without it a user reads every table no entry restricts, so a table added
+    later is readable by default. A user an allow-list names reads only the
+    tables the allow-lists naming them list (``schema.table`` or
+    ``schema.*``); masks and row filters for those tables still apply.
+    """
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    tables: list[TableAccessPolicy] = Field(min_length=1)
+    users: list[str] = Field(min_length=1, description="Users limited to these tables.")
+    tables: list[str] = Field(
+        min_length=1, description="schema.table or schema.* entries those users may read."
+    )
+    catalog: str | None = Field(
+        default=None,
+        description="Engine catalog; unset allows the tables in every catalog they are in.",
+    )
+
+    @field_validator("users")
+    @classmethod
+    def _plain_users(cls, value: list[str]) -> list[str]:
+        for user in value:
+            if not _USER.fullmatch(user):
+                raise ValueError(f"{user!r} is not a plain user name")
+        return value
+
+    @field_validator("tables")
+    @classmethod
+    def _tables(cls, value: list[str]) -> list[str]:
+        for table in value:
+            parts = table.split(".")
+            if len(parts) != 2:
+                raise ValueError(f"{table!r} must be schema.table or schema.*")
+            _identifier(parts[0], "schema name")
+            if parts[1] != "*":
+                _identifier(parts[1], "table name")
+        return value
+
+    @field_validator("catalog")
+    @classmethod
+    def _catalog(cls, value: str | None) -> str | None:
+        return None if value is None else _identifier(value, "catalog name")
+
+
+class AccessPolicies(BaseModel):
+    """The validated ``access_policies`` list: per-table policies and allow-lists."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    tables: list[TableAccessPolicy] = Field(default_factory=list)
+    allow_lists: list[TableAllowList] = Field(default_factory=list)
+
+    def allowed_tables(self, user: str) -> list[tuple[str | None, str, str]] | None:
+        """``(catalog, schema, table)`` entries ``user`` may read, ``None`` when unlimited.
+
+        ``table`` is ``*`` for a whole schema.
+        """
+        named = [entry for entry in self.allow_lists if user in entry.users]
+        if not named:
+            return None
+        allowed: list[tuple[str | None, str, str]] = []
+        for entry in named:
+            for table in entry.tables:
+                schema, name = table.split(".")
+                item = (entry.catalog, schema, name)
+                if item not in allowed:
+                    allowed.append(item)
+        return allowed
+
+    def may_read(self, user: str, schema: str, table: str, catalog: str | None = None) -> bool:
+        """Whether the allow-lists let ``user`` read ``schema.table``; unlisted users may."""
+        allowed = self.allowed_tables(user)
+        if allowed is None:
+            return True
+        return any(
+            entry_schema.lower() == schema.lower()
+            and entry_table.lower() in ("*", table.lower())
+            and (
+                entry_catalog is None or catalog is None or entry_catalog.lower() == catalog.lower()
+            )
+            for entry_catalog, entry_schema, entry_table in allowed
+        )
+
+    @property
+    def allow_listed_users(self) -> list[str]:
+        """Users limited to allow-listed tables, in first-mention order."""
+        return list(dict.fromkeys(user for entry in self.allow_lists for user in entry.users))
 
     def check_overlaps(self) -> None:
         """Reject entries for one table that could match the same user.
@@ -158,17 +241,33 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
             f"{KEY}: must be a list of tables, for example "
             "[{table: sales.customers, users: [analyst], column_masks: {email: \"'***'\"}}]"
         )
+    # An entry with a ``tables`` list is an allow-list; any other is a table policy.
+    kinds = [
+        "allow_lists" if isinstance(item, Mapping) and "tables" in item else "tables"
+        for item in raw
+    ]
+    positions = {kind: [i for i, k in enumerate(kinds) if k == kind] for kind in set(kinds)}
+    split = {kind: [raw[i] for i in indexes] for kind, indexes in positions.items()}
+
+    def where(loc: tuple[Any, ...]) -> str:
+        # Name the entry by its position in phlo.yaml, not in the split lists.
+        if len(loc) >= 2 and loc[0] in positions and isinstance(loc[1], int):
+            return ".".join(str(part) for part in (positions[loc[0]][loc[1]], *loc[2:]))
+        return ".".join(str(part) for part in loc[1:])
+
     try:
-        policies = AccessPolicies.model_validate({"tables": raw})
+        policies = AccessPolicies.model_validate(split)
         policies.check_overlaps()
     except ValidationError as exc:
         details = "; ".join(
-            f"{KEY}.{'.'.join(str(part) for part in error['loc'][1:])}: "
-            f"{error['msg'].removeprefix('Value error, ')}"
+            f"{KEY}.{where(tuple(error['loc']))}: {error['msg'].removeprefix('Value error, ')}"
             for error in exc.errors()
         )
         raise ValueError(details) from None
     except ValueError as exc:
+        index, _, rest = str(exc).partition(":")
+        if index.isdigit():
+            raise ValueError(f"{KEY}.{positions['tables'][int(index)]}:{rest}") from None
         raise ValueError(f"{KEY}.{exc}") from None
     return policies
 
