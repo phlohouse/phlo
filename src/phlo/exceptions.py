@@ -8,6 +8,8 @@ import re
 from enum import Enum
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
+from phlo.docs_links import docs_url
+
 _KEY_VALUE_SENSITIVE_PATTERN = re.compile(
     r"(?<![?&])\b(password|passwd|token|secret|api_key|apikey|credential)\b\s*[:=]\s*[^\s,;&]+",
     re.IGNORECASE,
@@ -142,7 +144,7 @@ class PhloError(Exception):
         self.code = code
         self.suggestions = suggestions or []
         self.cause = cause
-        self.doc_url = f"https://docs.phlo.dev/errors/{code.value}"
+        self.doc_url = docs_url("guides/troubleshoot-errors", code.value.lower())
 
         # Build formatted error message
         full_message = self._format_message(message)

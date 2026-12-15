@@ -17,6 +17,7 @@ import yaml
 from phlo.config.env import load_project_env, parse_project_config_env
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_secrets import ProjectSecretsError, secrets_form
+from phlo.docs_links import docs_url
 from phlo.security.advisor import (
     AdvisorCheck,
     AdvisorContext,
@@ -25,6 +26,8 @@ from phlo.security.advisor import (
     not_applicable,
     ok,
 )
+
+_SECURE_THE_STACK = docs_url("guides/secure-the-stack")
 
 # Services that serve a web UI to a browser. Sign-in is judged per service.
 WEB_UI_SERVICES = frozenset(
@@ -149,7 +152,7 @@ def _check_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
         "Web UIs are reachable without sign-in: " + ", ".join(uis) + ".",
         "Add the sign-in gateway: `phlo services add oauth2-proxy`, then set "
         "OAUTH2_PROXY_OIDC_ISSUER_URL and OAUTH2_PROXY_CLIENT_ID in phlo.yaml env: "
-        "(see docs/guides/secure-the-stack.md).",
+        f"(see {_SECURE_THE_STACK}).",
         details={"services": uis},
     )
 
@@ -342,7 +345,7 @@ def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
         "UI and API ports is signed in as an administrator.",
         "Replace the `authentication:` block in phlo.yaml with a real provider and drop "
         "PHLO_AUTH_DEV_MODE from services.phlo-api.environment, then run "
-        "`phlo services init --force` (see docs/guides/secure-the-stack.md).",
+        f"`phlo services init --force` (see {_SECURE_THE_STACK}).",
     )
 
 
