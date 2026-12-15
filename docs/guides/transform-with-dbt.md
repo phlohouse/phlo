@@ -40,7 +40,7 @@ models:
     +materialized: table
 ```
 
-You do not write a `profiles.yml`. `phlo-dbt` generates the `phlo` profile from your Trino settings when it compiles the project.
+You do not write a `profiles.yml`. `phlo-dbt` generates the `phlo` profile from your Trino settings when it compiles the project. phlo rewrites only the output for the target it runs (and the profile's default `target`), so you can add outputs for other warehouses, or other profiles, to the same file and they are kept. Comments in the file are not kept.
 
 ## 2. Declare the Phlo table as a source
 
