@@ -123,6 +123,9 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
         <div role="table" aria-label={`What ${name} sees`}>
           {surfaces.map((surface) => {
             const restricted = isRestricted(policy, name, surface.applies_to)
+            const denied =
+              surface.applies_to === 'listed_users' &&
+              data.allow_listed_denied.includes(name)
             return (
               <div
                 role="row"
@@ -133,8 +136,12 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
                   {surface.name}
                 </Mono>
                 <span role="cell">
-                  <Badge variant={restricted ? 'ok' : 'warn'}>
-                    {restricted ? restrictedLabel(policy) : 'Raw data'}
+                  <Badge variant={restricted || denied ? 'ok' : 'warn'}>
+                    {denied
+                      ? 'No access'
+                      : restricted
+                        ? restrictedLabel(policy)
+                        : 'Raw data'}
                   </Badge>
                 </span>
               </div>
@@ -149,6 +156,8 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
 function summary(data: TableAccess, policy: Policy | null) {
   if (policy)
     return `${restrictedReaders(policy)} Where an engine runs as a service identity, every reader is restricted.`
+  if (data.status === 'open' && data.allow_listed_denied.length)
+    return `No access_policies entry masks ${data.table_name}. Every reader sees every column and row, except users an allow-list limits to other tables, who cannot read it.`
   if (data.status === 'open')
     return `No access_policies entry covers ${data.table_name}, so every reader sees every column and row.`
   if (data.status === 'not_configured')
@@ -310,6 +319,35 @@ function PolicyUsers({ policy }: { policy: Policy }) {
   )
 }
 
+function AllowLists({ data }: { data: TableAccess }) {
+  if (!data.allow_listed_readers.length && !data.allow_listed_denied.length)
+    return null
+  const group = (label: string, users: Array<string>) =>
+    users.length ? (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12.5px] text-muted-foreground">{label}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {users.map((user) => (
+            <Badge key={user} variant="outline">
+              <Mono>{user}</Mono>
+            </Badge>
+          ))}
+        </div>
+      </div>
+    ) : null
+  return (
+    <div className="flex flex-col gap-2">
+      <Eyebrow>Table allow-lists</Eyebrow>
+      {group('Allowed to read this table', data.allow_listed_readers)}
+      {group('Cannot read this table', data.allow_listed_denied)}
+      <span className="text-[12.5px] text-muted-foreground">
+        These users read only the tables their allow-lists name, on engines that
+        know the user.
+      </span>
+    </div>
+  )
+}
+
 const applicable = new Set<TableAccess['status']>([
   'protected',
   'open',
@@ -338,6 +376,7 @@ export function AccessTab({
       </section>
       <aside className="flex flex-col gap-[22px] border-t border-line px-4 py-5 lg:border-t-0 lg:border-l lg:px-6">
         {policy ? <PolicyUsers policy={policy} /> : null}
+        <AllowLists data={data} />
         <Surfaces data={data} />
       </aside>
     </div>

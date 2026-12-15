@@ -494,6 +494,8 @@ access_policies:
 
 `phlo services init` hands the policy to the selected query engine, which must declare the `access_policy_enforcer` capability (`phlo-trino` for Trino, including Observatory's Query page; `phlo-duckdb` on the DuckLake stack, where every entry applies to everyone reading through notebooks and previews), and fails if it does not. With Trino, a user name is only a claim, because phlo does not configure Trino authentication: keep Trino on loopback (the default) and prefer `except_users`. To see who reads a table masked, open its asset page in Observatory and choose **Access**: it lists each column's mask, the row filter, the restricted users, where each installed engine applies the policies (and any query engine that does not), and checks what a user name you type sees on each. The keys, limits and the `except_users` alternative are in [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies).
 
+To limit a user to chosen tables, so that tables created later stay closed to them, add an allow-list entry such as `- {users: [consumer_a], tables: [marts.orders, reporting.*]}`. See [Table allow-lists](../reference/configuration.md#table-allow-lists).
+
 ## 6. Regenerate and preflight
 
 Render the service settings, then run the production checks without contacting Docker:

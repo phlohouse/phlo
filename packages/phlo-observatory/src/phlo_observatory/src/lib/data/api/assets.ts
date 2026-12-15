@@ -163,6 +163,8 @@ const tableAccessSchema = z.object({
     }),
   ),
   unenforced_engines: z.array(z.string()),
+  allow_listed_readers: z.array(z.string()).default([]),
+  allow_listed_denied: z.array(z.string()).default([]),
 })
 export type TableAccess = z.infer<typeof tableAccessSchema>
 const usageSchema = z.object({

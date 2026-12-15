@@ -134,6 +134,14 @@ class TableAccessView(BaseModel):
         default_factory=list,
         description="Installed query engines that do not apply access_policies.",
     )
+    allow_listed_readers: list[str] = Field(
+        default_factory=list,
+        description="Users limited to allow-listed tables whose allow-lists include this table.",
+    )
+    allow_listed_denied: list[str] = Field(
+        default_factory=list,
+        description="Users limited to allow-listed tables who cannot read this table.",
+    )
 
 
 def _surfaces(spec: Any) -> list[AccessSurfaceView]:
@@ -175,13 +183,20 @@ def describe_table_access(
         status: TableAccessStatus,
         message: str | None = None,
         policy: TablePolicyView | None = None,
+        policies: AccessPolicies | None = None,
     ) -> TableAccessView:
+        listed = policies.allow_listed_users if policies else []
+        readers = [
+            user for user in listed if policies and policies.may_read(user, schema, table, catalog)
+        ]
         return TableAccessView(
             status=status,
             message=message,
             policy=policy,
             enforcers=enforcers,
             unenforced_engines=unenforced,
+            allow_listed_readers=readers,
+            allow_listed_denied=[user for user in listed if user not in readers],
         )
 
     try:
@@ -197,7 +212,7 @@ def describe_table_access(
         return view("invalid" if enforced else "unenforced", str(exc))
     entry = policy_for_table(policies, schema, table, catalog)
     if entry is None:
-        return view("open")
+        return view("open", policies=policies)
     policy = TablePolicyView(
         table=entry.table,
         catalog=entry.catalog,
@@ -208,4 +223,4 @@ def describe_table_access(
         ],
         row_filter=entry.row_filter,
     )
-    return view("protected", policy=policy)
+    return view("protected", policy=policy, policies=policies)

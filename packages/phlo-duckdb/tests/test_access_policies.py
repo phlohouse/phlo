@@ -220,3 +220,12 @@ def test_query_page_catalog_and_plans_work_with_policies(lake: EngineAttachment)
         )
     )
     assert "region='EU'" in str(plan["rows"])
+
+
+def test_allow_lists_are_refused_because_duckdb_has_no_users() -> None:
+    policies = parse_access_policies(
+        {"access_policies": [{"users": ["consumer_a"], "tables": ["sales.orders"]}]}
+    )
+    assert policies is not None
+    with pytest.raises(ValueError, match="cannot enforce per-user table allow-lists"):
+        DuckDBAccessPolicyEnforcer().validate(policies)
