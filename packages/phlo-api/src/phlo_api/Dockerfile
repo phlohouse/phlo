@@ -87,12 +87,11 @@ RUN set -eux; \
 # the released one lacks, and the entrypoint installs those from the workspace.
 RUN python -c 'import importlib.metadata as md, os, re, sys; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); dev = os.environ.get("PHLO_DEV_MODE") == "true"; missing and print("phlo-api", md.version("phlo-api"), "has no extras", missing, "; the workspace installs them at start" if dev else "; build with a phlo-api that publishes them or remove them from PHLO_API_EXTRAS", file=sys.stderr); sys.exit(1 if missing and not dev else 0)'
 
+# Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 # Observatory commits notebooks to the project's git checkout (opt-in). The
 # project is mounted from the host, often owned by another user than the API.
-RUN git config --system --add safe.directory /app
-
-# Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
-RUN apt-get purge -y --auto-remove gcc libc6-dev \
+RUN git config --system --add safe.directory /app \
+    && apt-get purge -y --auto-remove gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/* /root/.cache/uv
 
 # Ship compiled bytecode. The API runs as a non-root user (999, or the host
