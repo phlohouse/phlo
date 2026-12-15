@@ -270,7 +270,9 @@ def test_allow_list_catalog_scope() -> None:
 
 def test_preview_server_ignores_allow_lists() -> None:
     policies = parse_trino_policies(_block(ALLOW, EMAIL))
-    assert all(rule.get("user") != "consumer_a" for rule in preview_table_rules(_block(ALLOW, EMAIL)))
+    assert all(
+        rule.get("user") != "consumer_a" for rule in preview_table_rules(_block(ALLOW, EMAIL))
+    )
     assert policies is not None and policies.allow_listed_users == ["consumer_a"]
 
 
