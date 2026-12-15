@@ -31,6 +31,10 @@ compose:
     # Read by the provisioned PostgreSQL data source.
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
+    # Plain connections unless the stack runs TLS; the TLS overlay below
+    # replaces both with verify-full against the stack's CA.
+    PGSSLMODE: disable
+    PGSSLROOTCERT: ""
   ports:
     - "${GRAFANA_PORT:-3003}:3000"
   volumes:
@@ -97,3 +101,9 @@ secret_env:
   variables:
     GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run phlo services init to generate GRAFANA_ADMIN_PASSWORD}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the client CA and PGSSLMODE=verify-full, which the provisioned PostgreSQL
+# data source reads, so Grafana verifies Postgres like every other client.
+tls:
+  client: true

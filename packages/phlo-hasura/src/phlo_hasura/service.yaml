@@ -9,6 +9,10 @@ image: ${HASURA_IMAGE:-hasura/graphql-engine:v2.49.5@sha256:a9f427a9078b75c5f43e
 depends_on:
   - postgres
 
+# With the sign-in gateway in the stack, the API is published through it
+# and only after sign-in (it serves published marts to anonymous callers).
+sign_in: [8080]
+
 compose:
   mem_limit: 1g
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
@@ -65,3 +69,9 @@ secret_env:
   variables:
     HASURA_GRAPHQL_DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET:?Run phlo services init to generate HASURA_ADMIN_SECRET}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the client CA and PGSSLMODE=verify-full, so libpq reaches Postgres over
+# verified TLS, as every other client of the stack does.
+tls:
+  client: true

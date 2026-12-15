@@ -73,3 +73,11 @@ secret_env:
     DATABASE_URL: postgres://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     PHLO_CATALOG_INGEST_TOKENS: ${PHLO_CATALOG_INGEST_TOKEN:?Run phlo services init to generate PHLO_CATALOG_INGEST_TOKEN}
     PHLO_CATALOG_PROXY_KEY: ${PHLO_CATALOG_PROXY_KEY:?Run phlo services init to generate PHLO_CATALOG_PROXY_KEY}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# sqlx verifies Postgres against the stack's CA.
+tls:
+  client: true
+  secret_env:
+    variables:
+      DATABASE_URL: "postgres://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt"

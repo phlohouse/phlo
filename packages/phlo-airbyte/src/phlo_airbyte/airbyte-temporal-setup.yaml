@@ -44,3 +44,19 @@ secret_env:
   user: "1000:1000"
   variables:
     POSTGRES_PWD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the schema tool (SQL_TLS*) and the server (SQL_TLS_ENABLED, SQL_CA, ...)
+# verify Postgres against the stack's CA.
+tls:
+  client: true
+  compose:
+    environment:
+      SQL_TLS: "true"
+      SQL_TLS_CA_FILE: /etc/phlo/tls/ca-bundle.crt
+      SQL_TLS_ENABLE_HOST_VERIFICATION: "true"
+      SQL_TLS_SERVER_NAME: postgres
+      SQL_TLS_ENABLED: "true"
+      SQL_CA: /etc/phlo/tls/ca-bundle.crt
+      SQL_HOST_VERIFICATION: "true"
+      SQL_HOST_NAME: postgres

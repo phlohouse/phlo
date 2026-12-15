@@ -10,7 +10,7 @@ error derived from that capability lookup, never silently ignored.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -184,6 +184,20 @@ class AccessPolicies(BaseModel):
                     allowed.append(item)
         return allowed
 
+    def select_for_everyone(self, table: str, columns: Sequence[str]) -> str:
+        """SQL reading ``columns`` of ``table`` as a restricted user sees them.
+
+        For data leaving the stack (an export, a delivery), whose readers are
+        nobody phlo knows: every mask and the row filter of the table's policy
+        apply, whichever users the policy names. Masks are SQL of the selected
+        query engine, so run the statement there.
+        """
+        parts = _relation_parts(table)
+        catalog = parts[0] if len(parts) == 3 else None
+        return select_for_everyone(
+            policy_for_table(self, parts[-2], parts[-1], catalog), table, columns
+        )
+
     def may_read(self, user: str, schema: str, table: str, catalog: str | None = None) -> bool:
         """Whether the allow-lists let ``user`` read ``schema.table``; unlisted users may."""
         allowed = self.allowed_tables(user)
@@ -226,6 +240,32 @@ class AccessPolicies(BaseModel):
                         f"{index}: user {shared[0]!r} is already restricted on "
                         f"{entry.table} by entry {earlier_index}; combine the entries"
                     )
+
+
+def _relation_parts(table: str) -> list[str]:
+    parts = table.split(".")
+    if len(parts) not in (2, 3):
+        raise ValueError(f"{table!r} must be schema.table or catalog.schema.table")
+    for part in parts:
+        _identifier(part, "catalog, schema or table name")
+    return parts
+
+
+def select_for_everyone(
+    policy: TableAccessPolicy | None, table: str, columns: Sequence[str]
+) -> str:
+    """``SELECT columns FROM table`` with ``policy``'s masks and row filter applied."""
+    if isinstance(columns, str) or not columns:
+        raise ValueError("name the columns to read, as a list")
+    source = ".".join(f'"{part}"' for part in _relation_parts(table))
+    masks = {} if policy is None else {k.lower(): v for k, v in policy.column_masks.items()}
+    selected = []
+    for column in columns:
+        quoted = f'"{_identifier(column, "column name")}"'
+        mask = masks.get(column.lower())
+        selected.append(f"{mask} AS {quoted}" if mask is not None else quoted)
+    where = "" if policy is None or policy.row_filter is None else f" WHERE {policy.row_filter}"
+    return f"SELECT {', '.join(selected)} FROM {source}{where}"
 
 
 def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:

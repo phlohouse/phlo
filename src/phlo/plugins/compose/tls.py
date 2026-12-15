@@ -168,11 +168,15 @@ def _overlay(service: ServiceDefinition) -> ServiceDefinition:
         files = [item for item in files if item["dest"] != override["dest"]]
         files.append(dict(override))
     env_vars = _merge(service.env_vars, tls.get("env_vars", {}))
+    # Connection strings a service reads from a file (``secret_env``) carry
+    # their TLS options too, such as a Postgres URL's sslmode.
+    secret_env = _merge(service.secret_env, tls.get("secret_env", {}))
     return replace(
         service,
         compose=compose,
         files=files,
         env_vars=env_vars,
+        secret_env=secret_env,
         depends_on=[*service.depends_on, TLS_SETUP_SERVICE]
         if tls.get("certificate") or tls.get("client")
         else service.depends_on,

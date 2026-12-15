@@ -34,3 +34,12 @@ secret_env:
   user: "1000:1000"
   variables:
     DATABASE_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=disable
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# Postgres is reached with sslmode=verify-full against the stack's CA, as every
+# other client of the stack does.
+tls:
+  client: true
+  secret_env:
+    variables:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}?sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt"

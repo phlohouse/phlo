@@ -76,18 +76,34 @@ def test_loopback_ports_are_ok_and_all_interface_ports_warn(tmp_path: Path) -> N
     assert ok_check.state is AdvisorState.OK
 
 
-def test_web_ui_without_gateway_is_info_on_loopback_and_warn_when_exposed(tmp_path: Path) -> None:
-    _project(tmp_path, services={"superset": ["127.0.0.1:8088:8088"]})
+def test_web_ui_without_gateway_is_info_on_loopback_and_warn_when_exposed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # What each service declares under ``sign_in``, as its package would.
+    declared = {"pgweb": frozenset({8081}), "postgrest": frozenset({3000})}
+    monkeypatch.setattr(advisor, "_sign_in_ports", lambda name: declared.get(name, frozenset()))
+
+    _project(tmp_path, services={"pgweb": ["127.0.0.1:8081:8081"]})
     assert _by_id(advisor.run_advisor(tmp_path))["auth.web_ui_without_sign_in"].state is (
         AdvisorState.INFO
     )
 
-    _project(tmp_path, services={"superset": ["8088:8088"]})
+    _project(tmp_path, services={"pgweb": ["8081:8081"], "postgrest": ["127.0.0.1:3002:3000"]})
     exposed = _by_id(advisor.run_advisor(tmp_path))["auth.web_ui_without_sign_in"]
     assert exposed.state is AdvisorState.WARN
+    assert exposed.details["services"] == ["pgweb", "postgrest"]
     assert exposed.fix is not None and "phlo services add oauth2-proxy" in exposed.fix
 
-    _project(tmp_path, services={"superset": ["8088:8088"], "oauth2-proxy": []})
+    # The gateway took pgweb's port over; PostgREST still publishes its own.
+    _project(
+        tmp_path,
+        services={"pgweb": [], "postgrest": ["3002:3000"], "gateway": ["8081:8081"]},
+    )
+    partial = _by_id(advisor.run_advisor(tmp_path))["auth.web_ui_without_sign_in"]
+    assert partial.state is AdvisorState.WARN
+    assert partial.details["services"] == ["postgrest"]
+
+    _project(tmp_path, services={"pgweb": [], "postgrest": [], "gateway": ["8081:8081"]})
     assert _by_id(advisor.run_advisor(tmp_path))["auth.web_ui_without_sign_in"].state is (
         AdvisorState.OK
     )
@@ -96,6 +112,13 @@ def test_web_ui_without_gateway_is_info_on_loopback_and_warn_when_exposed(tmp_pa
     assert _by_id(advisor.run_advisor(tmp_path))["auth.web_ui_without_sign_in"].state is (
         AdvisorState.NOT_APPLICABLE
     )
+
+
+def test_sign_in_ports_come_from_the_service_definitions() -> None:
+    assert 8081 in advisor._sign_in_ports("pgweb")
+    assert 3000 in advisor._sign_in_ports("postgrest")
+    assert 8080 in advisor._sign_in_ports("hasura")
+    assert advisor._sign_in_ports("postgres") == frozenset()
 
 
 @pytest.mark.parametrize(

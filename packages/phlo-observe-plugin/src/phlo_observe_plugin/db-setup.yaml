@@ -41,3 +41,8 @@ compose:
 secret_env:
   variables:
     PGPASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# the client CA and PGSSLMODE=verify-full, so psql verifies Postgres.
+tls:
+  client: true

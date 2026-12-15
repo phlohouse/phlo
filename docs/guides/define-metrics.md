@@ -112,7 +112,7 @@ phlo semantic publish            # every installed BI tool that takes semantic m
 phlo semantic publish --dry-run  # what would change
 ```
 
-With Superset, each semantic model becomes a dataset of the same name on the database that points at the query engine. The dataset exposes every dimension the model can reach as a column, marks time dimensions as temporal, and carries the model's metrics as saved metrics. `phlo services start` publishes them too, so a fresh stack has them. Phlo only changes or removes datasets it published itself. If a dataset with the same name already exists, publishing stops and says so.
+With Superset, each semantic model becomes a dataset of the same name on the database that points at the query engine. The dataset exposes every dimension the model can reach as a column, marks time dimensions as temporal, and carries the model's metrics as saved metrics. `phlo services start` publishes them too, so a fresh stack has them. Phlo only changes or removes datasets it published itself. If a dataset with the same name already exists, publishing stops and says so. Metrics you add to a published dataset in Superset stay there: phlo updates and removes only the metrics it wrote.
 
 A metric that needs measures from more than one model (a derived metric over orders and refunds, for example) cannot be one Superset dataset metric. The publish report lists it as skipped. The API, the Query page and notebooks still compute it.
 

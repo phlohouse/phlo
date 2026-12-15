@@ -113,6 +113,19 @@ def installed_services(root: Path) -> list[Any]:
     discovery = ServiceDiscovery()
     known = discovery.discover()
     services = [known[name] for name in sorted(names) if name in known]
+    from phlo.plugins.compose.query_auth import declare_project_user_secrets
+
+    config_file = root / "phlo.yaml"
+    config = (
+        yaml.safe_load(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
+    )
+    try:
+        # Project query users' passwords rotate with the engines that check them.
+        services = declare_project_user_secrets(
+            services, config if isinstance(config, dict) else {}
+        )
+    except ValueError as exc:
+        raise RotationError(str(exc)) from exc
     return discovery.resolve_dependencies(services)
 
 

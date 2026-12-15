@@ -35,6 +35,20 @@ class PostgresSecurityAdvisor:
             "yes",
             "on",
         }:
+            unverified = _clients_without_tls(context.services)
+            if unverified:
+                return [
+                    finding(
+                        "postgres.tls",
+                        context.severity_for_gap(),
+                        "Postgres serves TLS, but these services reach it without verifying "
+                        "the stack's CA: " + ", ".join(unverified) + ".",
+                        "Their packages do not declare a `tls` block yet; keep their traffic "
+                        "on the stack's private network, or remove them from the stack.",
+                        source=_SOURCE,
+                        details={"services": unverified},
+                    )
+                ]
             return [
                 ok(
                     "postgres.tls",
@@ -62,3 +76,16 @@ class PostgresSecurityAdvisor:
                 source=_SOURCE,
             )
         ]
+
+
+def _clients_without_tls(services: frozenset[str]) -> list[str]:
+    """Services in the stack that depend on Postgres but declare no ``tls`` block."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    discovery = ServiceDiscovery()
+    missing = []
+    for name in sorted(services - {"postgres"}):
+        definition = discovery.get_service(name)
+        if definition is not None and "postgres" in definition.depends_on and not definition.tls:
+            missing.append(name)
+    return missing
