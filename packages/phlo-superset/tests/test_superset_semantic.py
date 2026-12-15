@@ -10,7 +10,12 @@ import pytest
 
 from phlo.semantic import load_semantic_layer
 from phlo.semantic.sinks import SemanticSink, SemanticSinkUnavailable
-from phlo_superset.semantic import MARKER, SupersetSemanticSink, dialect_for_backend
+from phlo_superset.semantic import (
+    MARKER,
+    METRICS_MARKER,
+    SupersetSemanticSink,
+    dialect_for_backend,
+)
 
 LAYER = """
 semantic_models:
@@ -179,3 +184,47 @@ def test_start_hook_publishes_nothing_without_a_semantic_layer(
     (tmp_path / "semantic").mkdir()
     (tmp_path / "semantic" / "bad.yml").write_text("metrics: [{name: m, type: simple}]\n")
     assert hooks.publish_semantic_models() is False
+
+
+def _metric_names(superset: _FakeSuperset) -> list[str]:
+    return sorted(metric["metric_name"] for metric in superset.datasets[1]["metrics"])
+
+
+def test_metrics_made_in_superset_survive_a_publish(layer, tmp_path: Path) -> None:
+    superset = _FakeSuperset()
+    sink = _sink(superset)
+    sink.publish(layer)
+    superset.datasets[1]["metrics"].append(
+        {"id": 7, "metric_name": "by_hand", "expression": "COUNT(*)", "d3format": ",d"}
+    )
+
+    sink.publish(layer)
+    assert _metric_names(superset) == ["by_hand", "revenue"]
+    by_hand = next(m for m in superset.datasets[1]["metrics"] if m["metric_name"] == "by_hand")
+    assert by_hand == {
+        "id": 7,
+        "metric_name": "by_hand",
+        "expression": "COUNT(*)",
+        "d3format": ",d",
+    }
+
+    # A metric phlo wrote goes when the semantic layer drops it; the hand-made one stays.
+    (tmp_path / "semantic" / "shop.yml").write_text(LAYER.replace("name: revenue", "name: takings"))
+    sink.publish(load_semantic_layer(tmp_path))
+    assert _metric_names(superset) == ["by_hand", "takings"]
+    assert json.loads(superset.datasets[1]["extra"])[METRICS_MARKER] == ["takings"]
+
+
+def test_metrics_of_datasets_published_before_the_record_are_kept(layer) -> None:
+    superset = _FakeSuperset(
+        {
+            1: {
+                "table_name": "orders",
+                "extra": json.dumps({MARKER: "orders"}),
+                "columns": [],
+                "metrics": [{"id": 5, "metric_name": "old", "expression": "1"}],
+            }
+        }
+    )
+    _sink(superset).publish(layer)
+    assert _metric_names(superset) == ["old", "revenue"]
