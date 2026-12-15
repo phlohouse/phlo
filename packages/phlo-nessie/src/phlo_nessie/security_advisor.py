@@ -37,7 +37,7 @@ class NessieSecurityAdvisor:
         return [
             finding(
                 "nessie.authentication",
-                context.severity_by_exposure(),
+                context.severity_for_gap(),
                 "The Nessie catalog accepts requests without sign-in.",
                 "Set NESSIE_OIDC_ENABLED: 'true', NESSIE_OIDC_SERVER_URL and NESSIE_OIDC_CLIENT_ID "
                 "under env: in phlo.yaml.",

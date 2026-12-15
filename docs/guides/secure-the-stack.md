@@ -15,6 +15,18 @@ and protect every exposed service with appropriate network controls and authenti
 This flag affects host publishing only; services continue to listen on their
 container networks. Reapply the flag when regenerating with `services init`.
 
+## Turn on the hardened set in one go
+
+```bash
+phlo services init --secure --force
+```
+
+`--secure` turns on internal TLS (`--tls`), query sign-in (`--query-auth`), and the settings each installed service declares for a hardened stack: MinIO encryption at rest (`env: {MINIO_AUTO_ENCRYPTION: "on"}`) and the Trino query audit log (`trino: {audit_log: true}`). Each is recorded in `phlo.yaml`, so later regenerations keep it. A setting you already have in `phlo.yaml` is kept as you set it. It stays off by default; nothing is forced.
+
+Some choices need you: who sees which tables (`access_policies`), sign-in for the web UIs (`--auth` or your own provider), encrypted secrets (`--encrypt-secrets`) and MinIO audit logging, which needs an endpoint. `phlo doctor --security` lists what is still off.
+
+A package adds its own settings to `--secure` with a `hardening:` block in its `service.yaml`, holding the `phlo.yaml` keys to record.
+
 ## See what is left off
 
 Hardening in Phlo is opt-in, so a plain `phlo init` runs without sign-in,
@@ -36,7 +48,7 @@ changes a file or contacts a running service, and it exits `0` unless you pass
 | --- | --- |
 | `ok` | The option is on. |
 | `info` | The option is off; that is a normal choice for a local stack. |
-| `warn` | The option is off and the stack is exposed or misconfigured (for example host ports on all interfaces, secrets readable by other users, or a bundled default password). |
+| `warn` | The option is off and it matters here: host ports are published on all interfaces, the project is regulated (`regulated: true`), or `PHLO_ENVIRONMENT` is not a development one (for example `production`). Misconfigurations, such as secrets readable by other users or a bundled default password, always warn. |
 | `not_applicable` | The service the check is about is not in this stack. |
 
 Sign-in and authorization findings rise from `info` to `warn` once any host port

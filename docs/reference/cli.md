@@ -2404,6 +2404,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `tls` | option | `--tls` | `boolean` | false | `false` | flag |
 | `query_auth` | option | `--query-auth` | `boolean` | false | `false` | flag |
+| `secure` | option | `--secure` | `boolean` | false | `false` | flag |
 | `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 
