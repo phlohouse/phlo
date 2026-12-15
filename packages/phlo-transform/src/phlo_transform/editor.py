@@ -146,7 +146,13 @@ def _uuid(value: str) -> str:
 def _artifact(root: Path, draft_id: str, artifact_id: str) -> Path:
     return _contained(
         root,
-        root / ".phlo" / "editors" / "transform" / _uuid(draft_id) / _uuid(artifact_id) / "workspace",
+        root
+        / ".phlo"
+        / "editors"
+        / "transform"
+        / _uuid(draft_id)
+        / _uuid(artifact_id)
+        / "workspace",
     )
 
 

@@ -73,7 +73,8 @@ def _storage(root: Path) -> str:
 
 def _directory(root: Path, execution_id: str) -> Path:
     return _contained(
-        root, root / ".phlo" / "editors" / "transform" / "executions" / _uuid(execution_id) / "workspace"
+        root,
+        root / ".phlo" / "editors" / "transform" / "executions" / _uuid(execution_id) / "workspace",
     )
 
 
