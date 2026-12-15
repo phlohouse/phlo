@@ -219,6 +219,26 @@ def test_client_services_trust_the_ca_without_a_private_key(tmp_path) -> None:
     assert "tls" not in compose["postgres"]["environment"]
 
 
+def test_every_postgres_client_verifies_tls_when_it_is_on() -> None:
+    """Clients that pin sslmode in a URL get verify-full; the rest get PGSSLMODE."""
+    _discovery, services = _services(
+        "postgres", "pgweb", "postgres-exporter", "postgrest", "hasura"
+    )
+    tls_on = {service.name: service for service in apply_tls(services, True)}
+    for name, variable in (("pgweb", "DATABASE_URL"), ("postgres-exporter", "DATA_SOURCE_NAME")):
+        plain = next(s for s in services if s.name == name).secret_env["variables"][variable]
+        assert plain.endswith("?sslmode=disable")
+        url = tls_on[name].secret_env["variables"][variable]
+        assert url.endswith("?sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt")
+        assert url.split("?")[0] == plain.split("?")[0]
+        assert (
+            tls_on[name].secret_env["user"]
+            == next(s for s in services if s.name == name).secret_env["user"]
+        )
+    for name in ("postgrest", "hasura"):
+        assert tls_on[name].tls.get("client") is True
+
+
 # --- client scheme switching -------------------------------------------------------------
 
 

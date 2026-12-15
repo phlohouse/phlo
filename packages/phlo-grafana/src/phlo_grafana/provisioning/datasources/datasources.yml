@@ -39,4 +39,8 @@ datasources:
       password: ${POSTGRES_PASSWORD}
     jsonData:
       database: ${POSTGRES_DB}
-      sslmode: disable
+      # disable, or verify-full against the stack's CA when TLS is on
+      # (PGSSLMODE and PGSSLROOTCERT come from the service definition).
+      sslmode: ${PGSSLMODE}
+      tlsConfigurationMethod: file-path
+      sslRootCertFile: ${PGSSLROOTCERT}
