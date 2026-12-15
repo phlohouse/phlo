@@ -36,6 +36,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
@@ -320,7 +321,14 @@ def scaffold_cmd(
         description=resolved_description,
     )
 
-    rendered = _dump_yaml(updated_config)
+    # An existing file is the user's: only the changed keys' lines are rewritten,
+    # so its comments survive a re-scaffold.
+    existing_text = output.read_text(encoding="utf-8") if output.exists() else ""
+    rendered = (
+        render_changes(existing_text, updated_config)
+        if existing_text.strip()
+        else _dump_yaml(updated_config)
+    )
     if dry_run:
         logger.info(
             "dbt_publishing_scaffold_rendered",

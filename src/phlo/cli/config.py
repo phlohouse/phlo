@@ -18,6 +18,7 @@ from rich.table import Table
 
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.yaml_blocks import render_changes
 from phlo.config_schema import InfrastructureConfig, ProjectConfig
 from phlo.infrastructure.config import (
     ProjectConfigError,
@@ -255,13 +256,8 @@ def upgrade(force: bool, plan_only: bool):
     candidate_path = Path(candidate_name)
     try:
         with os.fdopen(fd, "w") as f:
-            yaml.dump(
-                project_config,
-                f,
-                default_flow_style=False,
-                sort_keys=False,
-                allow_unicode=True,
-            )
+            # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+            f.write(render_changes(config_path.read_text(encoding="utf-8"), project_config))
         written = _load_phlo_yaml(candidate_path)
         InfrastructureConfig.model_validate(written.get("infrastructure", {}))
     except Exception as exc:

@@ -129,6 +129,17 @@ def _is_uninitialized_phlo_dir(phlo_dir: Path) -> bool:
     return True
 
 
+def _write_project_config(config_file: Path, config: dict) -> None:
+    """Write ``config`` to phlo.yaml, rewriting only the lines of changed keys.
+
+    phlo.yaml is the user's file, so their comments and layout are kept.
+    """
+    from phlo.config.yaml_blocks import render_changes
+
+    text = config_file.read_text(encoding="utf-8") if config_file.exists() else ""
+    config_file.write_text(render_changes(text, config), encoding="utf-8")
+
+
 def _load_existing_project_config(config_file: Path) -> dict:
     try:
         with config_file.open() as f:
@@ -813,7 +824,7 @@ def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: st
         return
     if key in config:
         config[key] = {**(block if isinstance(block, dict) else {}), "enabled": True}
-        config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        _write_project_config(config_file, config)
     else:
         text = config_file.read_text(encoding="utf-8")
         config_file.write_text(
@@ -881,7 +892,7 @@ def _record_hardening(
         if isinstance(service.hardening, Mapping):
             added.extend(_merge_missing(config, service.hardening))
     if added:
-        config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        _write_project_config(config_file, config)
         for name in added:
             click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {name}")
     click.echo(
@@ -917,7 +928,7 @@ def _record_profile_services(
     if not added:
         return
     services["enabled"] = sorted({*listed_names, *added})
-    config_file.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    _write_project_config(config_file, config)
     click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {', '.join(added)}")
 
 
@@ -1003,7 +1014,7 @@ def _render_project_config(config_file: Path, original: dict, config: dict) -> s
     """Return phlo.yaml with ``config``'s changes, keeping the file's comments.
 
     New top-level sections are appended to the existing text. When a section
-    that already exists changes, the whole file is rewritten from ``config``.
+    that already exists changes, only the changed keys' lines are rewritten.
     """
     try:
         text = config_file.read_text(encoding="utf-8")
@@ -1011,7 +1022,9 @@ def _render_project_config(config_file: Path, original: dict, config: dict) -> s
         text = ""
     changed = [key for key in config if config[key] != original.get(key)]
     if not text.strip() or any(key in original for key in changed):
-        return yaml.safe_dump(config, sort_keys=False)
+        from phlo.config.yaml_blocks import render_changes
+
+        return render_changes(text, config)
     added = yaml.safe_dump({key: config[key] for key in changed}, sort_keys=False)
     return f"{text.rstrip()}\n\n# Local sign-in (development only)\n{added}"
 
