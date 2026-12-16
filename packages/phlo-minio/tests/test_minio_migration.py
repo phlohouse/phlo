@@ -15,7 +15,7 @@ from phlo.cli.infrastructure.command import CommandError
 from phlo.operations.generated_stack import REWRITES, apply_rewrites, digest, file_digest
 from phlo_minio.cli import minio_group
 
-IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.5"
+IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"
 
 
 def _project(root: Path, directory: str = "/data") -> Path:

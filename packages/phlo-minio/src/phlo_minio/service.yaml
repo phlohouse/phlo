@@ -30,7 +30,7 @@ provides:
     access_key: ${MINIO_ROOT_USER:-minio}
     secret_key: ${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}
 
-image: ghcr.io/phlohouse/phlo-minio:0.17.5
+image: ghcr.io/phlohouse/phlo-minio:0.17.6
 build:
   context: ./minio
   dockerfile: Dockerfile

@@ -34,7 +34,7 @@ GATE_JOB = "integration"
 OPERATIONS_JOB = "operations"
 GATE_STEP = "Run PostgreSQL concurrency gates"
 API_GROUPS = ("api-contracts", "api-query")
-MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.5"
+MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"
 MINIO_IMAGE_ID = "sha256:" + "a" * 64
 GATE_DSN_ENV_VARS = (
     "PHLO_SERVICE_TOKEN_TEST_POSTGRES_DSN",

@@ -9,7 +9,7 @@ upgrade:
 category: core
 default: true
 
-image: ghcr.io/phlohouse/phlo-minio:0.17.5
+image: ghcr.io/phlohouse/phlo-minio:0.17.6
 build:
   context: ./minio
   dockerfile: Dockerfile
