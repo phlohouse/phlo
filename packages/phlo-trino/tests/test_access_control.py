@@ -59,6 +59,9 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
     assert table["filter"] == "region = 'EU'"
     # Anyone else keeps every privilege, as without the block.
     assert "user" not in fallback and "OWNERSHIP" in fallback["privileges"]
+    # Catalogs stay as open as without the block: WAP creates and drops its
+    # branch catalogs, which Trino refuses without a catalog owner rule.
+    assert document["catalogs"] == [{"allow": "owner"}]
 
 
 def test_both_servers_reread_their_rules_so_access_changes_need_no_restart() -> None:
@@ -331,7 +334,7 @@ def test_preview_rebuilds_its_rules_when_the_table_rules_change(tmp_path: Path) 
         f'source_dir="{source}"; templates="{templates}"; config="{config}"\n'
         f"{functions}\n"
         'build_rules; before="$(rules_stamp)"\n'
-        f"printf '[{{\"table\": \"events\"}}]' > \"{templates}/table-rules.json\"\n"
+        f'printf \'[{{"table": "events"}}]\' > "{templates}/table-rules.json"\n'
         '[ "$(rules_stamp)" != "$before" ] && build_rules\n'
     )
     subprocess.run([bash, "-euo", "pipefail", "-c", harness], check=True)

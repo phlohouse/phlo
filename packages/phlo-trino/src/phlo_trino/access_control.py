@@ -218,7 +218,13 @@ def render_access_control(
         document = signed_in_rules(table_rules)
         source = "phlo.yaml query_auth and access_policies"
     else:
-        document = {"tables": [*table_rules, {"privileges": _PRIVILEGES}]}
+        # Without catalog rules Trino's file access control refuses CREATE and
+        # DROP CATALOG, which WAP and candidate catalogs need. Without sign-in
+        # anyone may act as any user, so catalogs stay as open as the default.
+        document = {
+            "catalogs": [{"allow": "owner"}],
+            "tables": [*table_rules, {"privileges": _PRIVILEGES}],
+        }
         source = "phlo.yaml access_policies"
     properties = (
         f"# Generated from {source}.\n"

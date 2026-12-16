@@ -5,3 +5,7 @@
   merged rules when `phlo services init` rewrites them, so editing
   `access_policies` and running `phlo services init` revokes access within
   seconds without interrupting running queries or pipelines
+- trino: with `access_policies` set and no `query_auth`, Trino refused
+  `CREATE CATALOG` and `DROP CATALOG`, so finished WAP runs could not drop their
+  branch catalog and stayed "cleanup pending". The generated rules now keep
+  catalogs as open as a project without `access_policies`
