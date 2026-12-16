@@ -199,9 +199,10 @@ query_auth:
       password: FINANCE_BI_TRINO_PASSWORD   # optional secret name
 ```
 
-`phlo services init` generates each password into the project's secrets, named
-`QUERY_USER_<USER>_PASSWORD` unless you name it, and `phlo services restart
---service trino` signs the users in. Read a password with
+`phlo services init --force` generates each password into the project's
+secrets, named `QUERY_USER_<USER>_PASSWORD` unless you name it, and `phlo
+services restart --service trino` signs the users in. (A plain re-init keeps
+the shared Compose file and warns that phlo.yaml now asks for a different one.) Read a password with
 `phlo secrets get QUERY_USER_CONSUMER_A_PASSWORD` and hand it over; `phlo secrets
 rotate` changes it like any other. A user name a service already uses is
 refused. Combine read users with `access_policies` to limit which tables and
