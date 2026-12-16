@@ -502,7 +502,9 @@ def _write_encrypted(
     unchanged = (
         previous is not None
         and previous_values is not None
-        and list(previous_values.items()) == [(k, str(v)) for k, v in values.items()]
+        # Order is not content: a run that gathers the same secrets in another
+        # order (another platform's plugin discovery) must not rewrite them.
+        and dict(previous_values) == {k: str(v) for k, v in values.items()}
         and previous.recipients == targets
     )
     if unchanged:
