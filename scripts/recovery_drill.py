@@ -29,7 +29,7 @@ from typing import Any
 from uuid import uuid4
 
 POSTGRES_IMAGE = "postgres:18-alpine"
-MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.5"
+MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"
 NESSIE_IMAGE = "ghcr.io/projectnessie/nessie:0.108.3"
 MC_IMAGE = MINIO_IMAGE
 HELPER_IMAGE = "python@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9"
