@@ -479,3 +479,32 @@ def test_queue_reports_unfixed_existing_advisories_as_notices() -> None:
     fixable, unfixed = delta.split_unfixed([finding], details.__getitem__)
     assert [item["advisories"] for item in fixable] == [["GHSA-fixed"]]
     assert [item["advisories"] for item in unfixed] == [["GHSA-unfixed"]]
+
+
+def test_a_fix_for_an_older_range_or_a_git_commit_does_not_make_a_finding_fixable() -> None:
+    """orjson PYSEC-2026-4406: 3.8.x was fixed, 3.10.6 to 3.13.0 (latest) has no fix."""
+    detail = {
+        "affected": [
+            {
+                "package": {"ecosystem": "PyPI", "name": "orjson"},
+                "ranges": [
+                    {"type": "GIT", "events": [{"introduced": "abc"}, {"fixed": "def"}]},
+                    {
+                        "type": "ECOSYSTEM",
+                        "events": [
+                            {"introduced": "3.8.4"},
+                            {"fixed": "3.8.10"},
+                            {"introduced": "3.10.6"},
+                            {"last_affected": "3.13.0"},
+                        ],
+                    },
+                ],
+            }
+        ]
+    }
+    assert not delta.advisory_fixable(detail, "PyPI", "orjson", "3.11.8")
+    assert not delta.advisory_fixable(detail, "PyPI", "orjson", "3.13.0")
+    assert delta.advisory_fixable(detail, "PyPI", "orjson", "3.8.5")
+    # An open-ended range has no fix either.
+    detail["affected"][0]["ranges"][1]["events"] = [{"introduced": "0"}]
+    assert not delta.advisory_fixable(detail, "PyPI", "orjson", "3.11.8")
