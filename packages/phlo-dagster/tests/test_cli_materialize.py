@@ -8,10 +8,12 @@ live services.
 import json
 from subprocess import PIPE, STDOUT
 from unittest.mock import patch
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from click.testing import CliRunner
+from phlo.config_schema import WapConfig
 
 from phlo_dagster.cli_materialize import materialize, wait_for_dagster_runtime
 
@@ -755,3 +757,50 @@ def test_each_partition_reports_its_own_outcome(
         assert "2026-01-03  failed" in result.output
         assert "2026-01-04  not run" in result.output
         assert PARTITION_RESULT_PREFIX not in result.output
+
+
+def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> None:
+    """From the host, the catalog and engine routes differ from the stack's, so the
+    launch runs in the Dagster container and names the host user as who ran it."""
+    from phlo_dagster import cli_materialize
+
+    commands: list[list[str]] = []
+    monkeypatch.setattr(cli_materialize, "in_stack_network", lambda: False)
+    monkeypatch.setattr("phlo_dagster.materialization_command.launched_by", lambda: "local:ana")
+    monkeypatch.setattr(
+        cli_materialize,
+        "load_wap_config",
+        lambda: WapConfig(enabled=True),
+    )
+    monkeypatch.setattr("phlo_dagster.wap_context.select_wap_target", lambda environment: None)
+    monkeypatch.setattr(cli_materialize, "get_project_name", lambda: "shop")
+    monkeypatch.setattr(cli_materialize, "find_dagster_container", lambda project: "shop-dagster-1")
+    monkeypatch.setattr(cli_materialize, "wait_for_dagster_runtime", lambda *a, **k: None)
+    monkeypatch.setattr(
+        cli_materialize,
+        "prepare_wap_launch",
+        lambda **_kwargs: (_ for _ in ()).throw(AssertionError("must not launch on the host")),
+    )
+
+    class Backend:
+        name = "docker"
+
+        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+            return ["exec", container_name, json.dumps(env, sort_keys=True), *command]
+
+    monkeypatch.setattr(cli_materialize, "select_project_container_backend", Backend)
+
+    def run(cmd, **_kwargs):
+        if "materialize" in cmd:
+            commands.append(cmd)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(cli_materialize.subprocess, "run", run)
+
+    result = CliRunner().invoke(materialize, ["dlt_orders", "--partition", "2026-12-15"])
+
+    assert result.exit_code == 0, result.output
+    [cmd] = commands
+    assert cmd[1] == "shop-dagster-1"
+    assert json.loads(cmd[2])["PHLO_LAUNCHED_BY"] == "local:ana"
+    assert cmd[-5:] == ["phlo", "materialize", "dlt_orders", "--partition", "2026-12-15"]

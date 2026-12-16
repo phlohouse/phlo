@@ -107,6 +107,11 @@ class DagsterProcessSettings(ProcessOverrides):
         validation_alias="PHLO_DAGSTER_ACCESS_TOKEN",
         description="Dagster access token for CLI operations; no default.",
     )
+    phlo_launched_by: str | None = Field(
+        None,
+        validation_alias="PHLO_LAUNCHED_BY",
+        description="Who ran `phlo materialize` on the host, passed to the launcher it runs in the Dagster container; no default.",
+    )
     phlo_auto_refresh_contracts: bool = Field(
         False,
         validation_alias="PHLO_AUTO_REFRESH_CONTRACTS",

@@ -72,7 +72,11 @@ def test_materialize_wap_json_is_submitted_not_completed(monkeypatch):
         cli_materialize,
         "load_wap_config",
         lambda: SimpleNamespace(
-            enabled=True, job_name="job", repository_location_name=None, repository_name=None
+            enabled=True,
+            job_name="job",
+            repository_location_name=None,
+            repository_name=None,
+            dagster_url=None,
         ),
     )
     monkeypatch.setattr(
@@ -138,7 +142,11 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
         cli_materialize,
         "load_wap_config",
         lambda: SimpleNamespace(
-            enabled=True, job_name="job", repository_location_name=None, repository_name=None
+            enabled=True,
+            job_name="job",
+            repository_location_name=None,
+            repository_name=None,
+            dagster_url=None,
         ),
     )
     monkeypatch.setattr(

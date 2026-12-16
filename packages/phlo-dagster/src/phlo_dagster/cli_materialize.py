@@ -82,7 +82,11 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import wait_for_dagster_http
 from phlo_dagster.settings import get_process_settings
 from phlo_dagster.tagged_materialize import PARTITION_RESULT_PREFIX
-from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
+from phlo_dagster.wap_endpoint import (
+    in_stack_network,
+    resolve_wap_access_token,
+    resolve_wap_dagster_url,
+)
 from phlo_dagster.wap_launch import WapLaunchError, prepare_wap_launch, submit_wap_launch
 
 
@@ -438,6 +442,11 @@ def _materialize_wap(
     from phlo_dagster.wap_context import select_wap_target
 
     select_wap_target(environment)
+    if not wap_config.dagster_url and not in_stack_network():
+        # A launch binds the catalog and engine routes it sees, and the run and
+        # its promotion check them from inside the stack: launch from there too.
+        _materialize_wap_in_stack(asset_name, partition, dry_run, output_json, environment)
+        return
     dagster_url = resolve_wap_dagster_url(wap_config)
     access_token = resolve_wap_access_token(
         wap_config, dagster_url, get_process_settings().phlo_dagster_access_token
@@ -712,6 +721,76 @@ def _materialize_container(
             exc_info=True,
         )
         raise
+
+
+# The project bind mount is the one directory both the host and the launcher
+# in the container persist to, so the launcher keeps its journal there.
+_IN_STACK_JOURNAL_DIR = "/app/.phlo/operations-journal"
+
+
+def wap_in_stack_command(
+    backend: ContainerBackend,
+    container_name: str,
+    asset_name: str,
+    partition: str | None,
+    *,
+    dry_run: bool,
+    output_json: bool,
+    environment: str | None,
+) -> list[str]:
+    """Run the same WAP launch with the launcher in the Dagster container."""
+    import platform
+
+    from phlo.cli.infrastructure.container_backend import container_host_identity
+    from phlo.plugins.compose.secret_env import with_secret_env
+
+    from phlo_dagster.materialization_command import launched_by
+
+    command = ["phlo", "materialize", asset_name]
+    command.extend(["--partition", partition] if partition else ["--no-default-partition"])
+    if environment:
+        command.extend(["--environment", environment])
+    if dry_run:
+        command.append("--dry-run")
+    if output_json:
+        command.append("--json")
+    env = {"PHLO_PROJECT_PATH": "/app", "PHLO_OPERATIONS_JOURNAL_DIR": _IN_STACK_JOURNAL_DIR}
+    if user := launched_by():
+        env["PHLO_LAUNCHED_BY"] = user
+    return backend.container_exec_cmd(
+        container_name=container_name,
+        user=":".join(map(str, container_host_identity(backend.name)))
+        if platform.system() == "Linux"
+        else None,
+        env=env,
+        workdir="/app",
+        command=with_secret_env(command),
+    )
+
+
+def _materialize_wap_in_stack(
+    asset_name: str,
+    partition: str | None,
+    dry_run: bool,
+    output_json: bool,
+    environment: str | None,
+) -> None:
+    backend = select_project_container_backend()
+    container_name = find_dagster_container(get_project_name())
+    if not dry_run:
+        wait_for_dagster_runtime(container_name, backend=backend)
+    cmd = wap_in_stack_command(
+        backend,
+        container_name,
+        asset_name,
+        partition,
+        dry_run=dry_run,
+        output_json=output_json,
+        environment=environment,
+    )
+    returncode = subprocess.run(cmd, check=False).returncode
+    if returncode:
+        raise click.exceptions.Exit(returncode)
 
 
 def _launched_by_tags() -> dict[str, str]:

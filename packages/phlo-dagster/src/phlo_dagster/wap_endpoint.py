@@ -13,6 +13,17 @@ from phlo.config_schema import WapConfig
 
 from phlo_dagster.settings import get_settings
 
+DAGSTER_SERVICE = "dagster"
+# The port the webserver listens on inside the stack network (service.yaml);
+# DAGSTER_PORT is only the port it is published on to the host.
+DAGSTER_CONTAINER_PORT = 3000
+
+
+def in_stack_network() -> bool:
+    """Whether this process reaches the stack's services by their service names."""
+    host, _ = resolve_host(DAGSTER_SERVICE, DAGSTER_CONTAINER_PORT)
+    return host == DAGSTER_SERVICE
+
 
 def resolve_wap_dagster_url(config: WapConfig) -> str:
     """Return an explicit remote endpoint or resolve the local Dagster service.
@@ -23,8 +34,11 @@ def resolve_wap_dagster_url(config: WapConfig) -> str:
     """
     if config.dagster_url:
         return config.dagster_url
+    if in_stack_network():
+        return f"http://{DAGSTER_SERVICE}:{DAGSTER_CONTAINER_PORT}/graphql"
+    # Outside the stack network the webserver is reached on its published port.
     host, port = resolve_host(
-        "dagster",
+        DAGSTER_SERVICE,
         get_settings().dagster_port,
         port_env_var="DAGSTER_PORT",
     )
