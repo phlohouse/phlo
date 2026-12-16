@@ -134,3 +134,61 @@ def test_start_preflight_plan_contains_compose_inputs(tmp_path: Path) -> None:
     assert plan.project_name == "demo"
     assert plan.service_names == ["postgres"]
     assert plan.backend_name == "docker"
+
+
+def test_selection_plan_leaves_out_defaults_that_need_a_disabled_service() -> None:
+    """Disabling minio also keeps out minio-setup, which would pull minio back in."""
+    services = {
+        "minio": _service("minio", default=True),
+        "minio-setup": ServiceDefinition.from_dict(
+            {
+                "name": "minio-setup",
+                "image": "setup:latest",
+                "default": True,
+                "depends_on": ["minio"],
+            },
+            None,
+        ),
+        "bucket-report": ServiceDefinition.from_dict(
+            {
+                "name": "bucket-report",
+                "image": "r:latest",
+                "default": True,
+                "depends_on": ["minio-setup"],
+            },
+            None,
+        ),
+        "rustfs": _service("rustfs"),
+        "trino": _service("trino", default=True),
+    }
+
+    plan = build_service_selection_plan(
+        services=services,
+        config={"services": {"enabled": ["rustfs"], "disabled": ["minio"]}},
+        profiles=(),
+        requested_names=[],
+    )
+
+    assert [service.name for service in plan.selected_services] == ["trino", "rustfs"]
+
+
+def test_install_selection_leaves_out_defaults_that_need_a_disabled_service() -> None:
+    """The regenerate path (select_services_to_install) agrees with the planner."""
+    from phlo.cli.infrastructure.selection import select_services_to_install
+
+    minio = _service("minio", default=True)
+    setup = ServiceDefinition.from_dict(
+        {"name": "minio-setup", "image": "s:latest", "default": True, "depends_on": ["minio"]},
+        None,
+    )
+    trino = _service("trino", default=True)
+    all_services = {"minio": minio, "minio-setup": setup, "trino": trino}
+
+    selected = select_services_to_install(
+        all_services=all_services,
+        default_services=[minio, setup, trino],
+        enabled_names=[],
+        disabled_names=["minio"],
+    )
+
+    assert [service.name for service in selected] == ["trino"]

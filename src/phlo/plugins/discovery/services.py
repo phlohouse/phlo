@@ -10,6 +10,7 @@ Imported by phlo.plugins.discovery (its public facade) and by the CLI services
 command utilities.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -157,10 +158,10 @@ class ServiceDiscovery:
     def get_default_services(
         self, disabled_services: set[str] | None = None
     ) -> list[ServiceDefinition]:
-        """Get all services marked as default, excluding disabled ones."""
+        """Get all services marked as default, excluding disabled ones and their dependents."""
         self.discover()
-        disabled = disabled_services or set()
-        return [s for s in self._services.values() if s.default and s.name not in disabled]
+        blocked = disabled_with_dependents(self._services.values(), disabled_services or set())
+        return [s for s in self._services.values() if s.default and s.name not in blocked]
 
     def get_services_by_profile(self, profile: str) -> list[ServiceDefinition]:
         """Get all services in a specific profile."""
@@ -200,3 +201,23 @@ class ServiceDiscovery:
             }
             for s in sorted(self._services.values(), key=lambda x: (x.category, x.name))
         ]
+
+
+def disabled_with_dependents(
+    services: Iterable[ServiceDefinition], disabled: Iterable[str]
+) -> set[str]:
+    """Return the disabled names plus every service that depends on one, transitively.
+
+    A default service such as minio-setup needs minio; selecting it while minio
+    is disabled would bring minio back through its dependency.
+    """
+    candidates = list(services)
+    blocked = set(disabled)
+    changed = True
+    while changed:
+        changed = False
+        for service in candidates:
+            if service.name not in blocked and blocked.intersection(service.depends_on):
+                blocked.add(service.name)
+                changed = True
+    return blocked

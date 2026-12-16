@@ -16,7 +16,11 @@ from phlo.config.project_secrets import read_project_secrets
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.logging import get_logger
 from phlo.plugins.compose.generator import ComposeGenerator
-from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.plugins.discovery.services import (
+    ServiceDefinition,
+    ServiceDiscovery,
+    disabled_with_dependents,
+)
 
 logger = get_logger(__name__)
 
@@ -135,10 +139,11 @@ def _select_services(
     ]
 
     default_services = discovery.get_default_services(disabled_services=disabled_services)
+    blocked = disabled_with_dependents(all_services.values(), disabled_services)
     profile_services = [
         service
         for service in all_services.values()
-        if service.profile and service.name not in disabled_services
+        if service.profile and service.name not in blocked
     ]
 
     return default_services + profile_services + inline_services
