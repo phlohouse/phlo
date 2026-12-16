@@ -190,7 +190,9 @@ def apply_sign_in_gateway(
     idp = rendered.get(LOCAL_IDP_SERVICE)
     if idp is not None:
         environment = idp.setdefault("environment", {})
-        environment["PHLO_SIGN_IN_REDIRECT_URIS"] = ",".join(callback_urls(ports))
+        environment["PHLO_SIGN_IN_REDIRECT_URIS"] = ",".join(
+            [*callback_urls(ports), *_declared_callbacks(rendered)]
+        )
         # The API and Dagster load the identity provider's signing keys when
         # they start, so they wait for it.
         for name in _identity_consumers(rendered):
@@ -200,6 +202,19 @@ def apply_sign_in_gateway(
                 depends_on = {item: {"condition": "service_started"} for item in depends_on}
             depends_on[LOCAL_IDP_SERVICE] = {"condition": "service_healthy"}
             config["depends_on"] = depends_on
+
+
+def _declared_callbacks(rendered: dict[str, Any]) -> list[str]:
+    """Callback URLs that services signing people in themselves declare (query engines)."""
+    from phlo.plugins.compose.query_auth import CALLBACKS_LABEL
+
+    callbacks: list[str] = []
+    for config in rendered.values():
+        labels = config.get("labels") if isinstance(config, dict) else None
+        value = labels.get(CALLBACKS_LABEL) if isinstance(labels, dict) else None
+        if isinstance(value, str):
+            callbacks.extend(item for item in value.split(",") if item)
+    return callbacks
 
 
 def _identity_consumers(rendered: dict[str, Any]) -> list[str]:

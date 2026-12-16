@@ -39,6 +39,25 @@ unchanged for every service that declares nothing. Two declarations take part:
   The engine receives one tab-separated ``user access password`` line per
   identity of an enabled service, as a Compose config readable only by its
   start-up user, and makes its own password and group files from it.
+
+* with ``query_auth.identity_provider.enabled``, people sign in through the
+  identity provider oauth2-proxy uses instead of with passwords::
+
+      query_auth:
+        enabled: true
+        identity_provider:
+          enabled: true
+          principal: email          # the token claim naming the user
+          people:
+            - user: ana@example.com
+              access: write
+
+  Each person becomes a ``user access !`` line: read or write access, and no
+  password. An engine that supports it declares how it takes the provider's
+  settings under ``query_auth.identity_provider``: the ``environment`` it
+  needs, where it reads the client secret (``client_secret: {variable,
+  target}``) and the ``callback`` URL the provider must allow (``{host}`` is
+  filled in with each loopback name).
 """
 
 from __future__ import annotations
@@ -53,6 +72,10 @@ from phlo.config.query_auth import QUERY_AUTH_ENV
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 IDENTITIES_CONFIG = "phlo-query-identities"
+CLIENT_SECRET_CONFIG = "phlo-query-sign-in-secret"
+CALLBACKS_LABEL = "phlo.sign-in.callbacks"
+NO_PASSWORD = "!"
+PEOPLE = "phlo.yaml identity_provider"
 ACCESS_LEVELS = ("read", "write")
 
 _VARIABLE = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -67,10 +90,15 @@ class QueryIdentity:
     service: str
     user: str
     access: str
-    password: str
+    password: str | None
 
     def line(self) -> str:
-        """The identity as the engine reads it; Compose fills in the password."""
+        """The identity as the engine reads it; Compose fills in the password.
+
+        A person who signs in through the identity provider has no password: ``!``.
+        """
+        if self.password is None:
+            return f"{self.user}\t{self.access}\t{NO_PASSWORD}\n"
         missing = f"Run phlo services init to generate {self.password}"
         return f"{self.user}\t{self.access}\t${{{self.password}:?{missing}}}\n"
 
@@ -185,6 +213,84 @@ def project_query_users(config: Mapping[str, Any] | None) -> list[QueryIdentity]
     return identities
 
 
+def project_identity_provider(config: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """The ``query_auth.identity_provider`` block when it is on, else None."""
+    block = (config or {}).get("query_auth")
+    provider = block.get("identity_provider") if isinstance(block, Mapping) else None
+    if isinstance(provider, Mapping) and provider.get("enabled") is True:
+        return provider
+    return None
+
+
+def project_query_people(config: Mapping[str, Any] | None) -> list[QueryIdentity]:
+    """The people ``query_auth.identity_provider.people`` lets sign in; reject malformed ones."""
+    provider = project_identity_provider(config)
+    if provider is None:
+        return []
+    people = provider.get("people") or []
+    if not isinstance(people, list):
+        raise ValueError("query_auth.identity_provider.people must be a list")
+    identities: list[QueryIdentity] = []
+    for index, raw in enumerate(people):
+        where = f"query_auth.identity_provider.people[{index}]"
+        if not isinstance(raw, Mapping) or set(raw) != {"user", "access"}:
+            raise ValueError(f"{where} takes user and access")
+        user, access = str(raw["user"]), str(raw["access"])
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.@+-]*", user):
+            raise ValueError(f"{where}.user {user!r} is not a valid user name")
+        if access not in ACCESS_LEVELS:
+            raise ValueError(f"{where}.access must be read or write")
+        identities.append(QueryIdentity(PEOPLE, user, access, None))
+    return identities
+
+
+def _identity_provider_overlay(service: ServiceDefinition) -> ServiceDefinition:
+    """``service`` taking the identity provider's settings as it declares."""
+    declared = service.query_auth.get("identity_provider")
+    if not isinstance(declared, Mapping):
+        raise ValueError(
+            f"{service.name} cannot sign people in through the identity provider; "
+            "turn query_auth.identity_provider off or use an engine that supports it"
+        )
+    compose = copy.deepcopy(service.compose)
+    environment = compose.setdefault("environment", {})
+    for name, value in dict(declared.get("environment") or {}).items():
+        environment[str(name)] = str(value)
+    configs = dict(service.configs)
+    secret = declared.get("client_secret")
+    if secret is not None:
+        if not (
+            isinstance(secret, Mapping)
+            and _VARIABLE.fullmatch(str(secret.get("variable", "")))
+            and str(secret.get("target", "")).startswith("/")
+        ):
+            raise ValueError(
+                f"{service.name}: query_auth.identity_provider.client_secret takes "
+                "variable and an absolute target"
+            )
+        variable = str(secret["variable"])
+        missing = f"Turn on sign-in (phlo services init --auth) or set {variable}"
+        configs[CLIENT_SECRET_CONFIG] = {"content": f"${{{variable}:?{missing}}}"}
+        compose.setdefault("configs", []).append(
+            {
+                "source": CLIENT_SECRET_CONFIG,
+                "target": str(secret["target"]),
+                "uid": "0",
+                "gid": "0",
+                "mode": 0o400,
+            }
+        )
+    callback = declared.get("callback")
+    if isinstance(callback, str) and "{host}" in callback:
+        labels = compose.setdefault("labels", {})
+        if not isinstance(labels, dict):
+            raise ValueError(f"{service.name}: query_auth needs mapping compose.labels")
+        labels[CALLBACKS_LABEL] = ",".join(
+            callback.replace("{host}", host) for host in ("localhost", "127.0.0.1")
+        )
+    return replace(service, compose=compose, configs=configs)
+
+
 def _declare_user_passwords(
     service: ServiceDefinition, users: list[QueryIdentity]
 ) -> ServiceDefinition:
@@ -195,6 +301,8 @@ def _declare_user_passwords(
     """
     env_vars = dict(service.env_vars)
     for user in users:
+        if user.password is None:
+            continue
         env_vars.setdefault(
             user.password,
             {
@@ -270,15 +378,24 @@ def apply_query_auth(
         )
     identities = query_identities(services, config)
     users = project_query_users(config)
+    people = project_query_people(config)
     taken = {identity.user: identity.service for identity in identities}
-    for user in users:
+    for user in [*users, *people]:
         if user.user in taken:
-            raise ValueError(
-                f"query_auth.users names {user.user}, which {taken[user.user]} already uses"
+            where = (
+                "query_auth.users"
+                if user.service == PROJECT_USERS
+                else "query_auth.identity_provider.people"
             )
-        taken[user.user] = PROJECT_USERS
-    content = "".join(identity.line() for identity in [*identities, *users])
-    return [
-        _engine_overlay(service, content, users) if service.query_auth else service
-        for service in services
-    ]
+            raise ValueError(f"{where} names {user.user}, which {taken[user.user]} already uses")
+        taken[user.user] = user.service
+    content = "".join(identity.line() for identity in [*identities, *users, *people])
+    sign_in = project_identity_provider(config) is not None
+    overlaid: list[ServiceDefinition] = []
+    for service in services:
+        if service.query_auth:
+            service = _engine_overlay(service, content, users)
+            if sign_in:
+                service = _identity_provider_overlay(service)
+        overlaid.append(service)
+    return overlaid

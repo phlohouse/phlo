@@ -179,8 +179,9 @@ signs in with `TRINO_USER` and `TRINO_PASSWORD`, or as `admin` when only
 passwords.
 
 The passwords are hashed inside the Trino container at start-up; the plain
-values reach it only as a root-owned file. Sign-in for people through your
-identity provider is not part of this yet.
+values reach it only as a root-owned file. People can also sign in through
+your identity provider: see [People sign in through your identity
+provider](#people-sign-in-through-your-identity-provider).
 
 ### Query users of your own
 
@@ -206,6 +207,49 @@ query_auth:
 rotate` changes it like any other. A user name a service already uses is
 refused. Combine read users with `access_policies` to limit which tables and
 rows each one sees.
+
+### People sign in through your identity provider
+
+With the stack's sign-in on (`--auth`, the bundled Dex or your own provider
+through oauth2-proxy), Trino can accept the same provider, so people sign in
+with their own account instead of a shared password:
+
+```yaml
+# phlo.yaml
+query_auth:
+  enabled: true
+  identity_provider:
+    enabled: true
+    people:
+      - user: ana@example.com
+        access: write
+      - user: ben@example.com
+        access: read
+```
+
+After `phlo services init --force` and `phlo services restart --service trino`:
+
+- The Trino web UI sends people to the provider's sign-in page.
+- The Trino CLI signs in through the browser with
+  `--external-authentication`.
+- Tools that already hold one of the provider's tokens send it as a bearer
+  token (JWT); Trino checks the issuer, the audience (the client ID) and the
+  signature against the provider's keys.
+- The service identities and `query_auth.users` keep their passwords.
+
+Trino uses the provider and client oauth2-proxy uses
+(`OAUTH2_PROXY_OIDC_ISSUER_URL`, `OAUTH2_PROXY_CLIENT_ID` and its secret) and
+adds its callback, `https://localhost:<TRINO_PORT>/oauth2/callback`, to the
+bundled Dex. With your own provider, register that callback for the client.
+`principal` names the token claim that becomes the Trino user (`email` by
+default). Without OIDC discovery, Trino uses `OAUTH2_PROXY_LOGIN_URL`,
+`OAUTH2_PROXY_REDEEM_URL` and `OAUTH2_PROXY_OIDC_JWKS_URL`, which `--auth` sets
+for Dex; set `discovery: true` when Trino can reach your provider's issuer URL.
+
+Access is granted per person: only the people listed get read or write access,
+and anyone else who signs in may do nothing. Trino does not read group claims
+from the provider's tokens, so list each person. `access_policies` rules still
+apply on top.
 
 ## 1. Keep secrets in local configuration
 

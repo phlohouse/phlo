@@ -1,7 +1,8 @@
 // Turn the stack's query identities into Trino's password and group files.
 //
 // Runs once per container start, as root, before Trino starts. Input: one
-// "user<TAB>access<TAB>password" line per identity (phlo.plugins.compose.query_auth).
+// "user<TAB>access<TAB>password" line per identity (phlo.plugins.compose.query_auth);
+// "!" for the password marks a person who signs in through the identity provider.
 // Output: password.db with PBKDF2 hashes only, never a password, and groups.txt
 // putting each user in phlo_read or phlo_write, which access-control.json uses.
 import java.nio.charset.StandardCharsets;
@@ -21,6 +22,9 @@ public class QueryIdentities {
     // Trino 483 verifies PBKDF2WithHmacSHA1 with the stored hash's key length.
     private static final int ITERATIONS = 600_000;
     private static final Pattern USER = Pattern.compile("[a-z0-9][a-z0-9_.-]*");
+    // People are named by the identity provider's token, often an email address.
+    private static final Pattern PERSON = Pattern.compile("[a-z0-9][a-z0-9_.@+-]*");
+    private static final String NO_PASSWORD = "!";
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) {
@@ -45,7 +49,8 @@ public class QueryIdentities {
             String user = parts[0];
             String access = parts[1];
             String password = parts[2];
-            if (!USER.matcher(user).matches()) {
+            boolean person = NO_PASSWORD.equals(password);
+            if (!(person ? PERSON : USER).matcher(user).matches()) {
                 fail("not a valid user name: " + user);
             }
             if (!seen.add(user)) {
@@ -54,6 +59,11 @@ public class QueryIdentities {
             Set<String> group = groups.get("phlo_" + access);
             if (group == null) {
                 fail(user + ": access must be read or write, not " + access);
+            }
+            if (person) {
+                // Signs in with the identity provider's token: a group, no password.
+                group.add(user);
+                continue;
             }
             if (password.length() < 16) {
                 fail(user + ": the password must have at least 16 characters");

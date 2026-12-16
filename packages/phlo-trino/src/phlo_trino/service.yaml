@@ -144,7 +144,9 @@ unsupported_env:
   TRINO_AUTH_TYPE: &auth >-
     turn on sign-in with `phlo services init --query-auth` (query_auth:
     {enabled: true} in phlo.yaml): Trino then accepts only the stack's own
-    identities, each with a generated password and read or write access.
+    identities, each with a generated password and read or write access. For
+    single sign-on, add query_auth.identity_provider (enabled, people): Trino
+    then also accepts the identity provider oauth2-proxy uses.
   TRINO_LDAP_URL: *auth
   TRINO_LDAP_USER_BIND_PATTERN: *auth
   TRINO_OAUTH2_ISSUER: *auth
@@ -212,6 +214,22 @@ query_identity:
     when: connect.reader
 query_auth:
   identities: /run/secrets/phlo-query-identities
+  # With `query_auth.identity_provider.enabled` people sign in through the
+  # identity provider oauth2-proxy uses (OAuth 2.0 in the browser and the
+  # Trino CLI, JWT for tools with its tokens). The local one (`phlo services
+  # init --auth`) is reached at another address from inside the stack, so
+  # its endpoints are passed explicitly; an external provider is discovered.
+  identity_provider:
+    callback: "https://{host}:${TRINO_PORT:-10005}/oauth2/callback"
+    client_secret:
+      variable: OAUTH2_PROXY_CLIENT_SECRET
+      target: /run/secrets/phlo-query-sign-in-secret
+    environment:
+      PHLO_QUERY_OIDC_ISSUER: "${OAUTH2_PROXY_OIDC_ISSUER_URL:?query_auth.identity_provider needs sign-in: run phlo services init --auth, or set OAUTH2_PROXY_OIDC_ISSUER_URL}"
+      PHLO_QUERY_OIDC_CLIENT_ID: "${OAUTH2_PROXY_CLIENT_ID:?query_auth.identity_provider needs OAUTH2_PROXY_CLIENT_ID}"
+      PHLO_QUERY_OIDC_AUTH_URL: "${OAUTH2_PROXY_LOGIN_URL:-}"
+      PHLO_QUERY_OIDC_TOKEN_URL: "${OAUTH2_PROXY_REDEEM_URL:-}"
+      PHLO_QUERY_OIDC_JWKS_URL: "${OAUTH2_PROXY_OIDC_JWKS_URL:?query_auth.identity_provider needs OAUTH2_PROXY_OIDC_JWKS_URL, the provider's signing keys}"
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls).
 # Trino serves HTTPS on its usual port and no longer answers plain HTTP. It

@@ -914,6 +914,57 @@ class QueryUserConfig(BaseModel):
     )
 
 
+class QueryPersonConfig(BaseModel):
+    """A person who signs in to the query engines through the identity provider."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user: str = Field(
+        pattern=r"^[a-z0-9][a-z0-9_.@+-]*$",
+        description="The user name the identity provider's token gives them (see `principal`).",
+    )
+    access: Literal["read", "write"] = Field(
+        description="read: SELECT only; write: everything. access_policies narrow it further."
+    )
+
+
+class QueryIdentityProviderConfig(BaseModel):
+    """People sign in to the query engines through the stack's identity provider."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Query engines that support it also accept the identity provider oauth2-proxy "
+            "uses (OAUTH2_PROXY_OIDC_ISSUER_URL, client ID and secret): people through the "
+            "browser or the Trino CLI's --external-authentication, tools with its tokens."
+        ),
+    )
+    principal: str = Field(
+        default="email",
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
+        description="The token claim that names the user.",
+    )
+    discovery: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Read the provider's endpoints from its discovery document, which the query "
+            "engine must reach at the issuer URL. Off: they come from OAUTH2_PROXY_LOGIN_URL, "
+            "OAUTH2_PROXY_REDEEM_URL and OAUTH2_PROXY_OIDC_JWKS_URL, which "
+            "`phlo services init --auth` sets for the local provider."
+        ),
+    )
+    people: list[QueryPersonConfig] = Field(
+        default_factory=list,
+        description=(
+            "Who may query and with what access. Anyone else who signs in may do nothing."
+        ),
+    )
+
+
 class QueryAuthConfig(BaseModel):
     """Opt-in sign-in for the stack's query engines (off by default)."""
 
@@ -934,6 +985,10 @@ class QueryAuthConfig(BaseModel):
             "Query users that are not services, each with its own generated password, "
             "signed in like a service identity."
         ),
+    )
+    identity_provider: QueryIdentityProviderConfig = Field(
+        default_factory=QueryIdentityProviderConfig,
+        description="Opt-in single sign-on for people through the stack's identity provider.",
     )
 
 

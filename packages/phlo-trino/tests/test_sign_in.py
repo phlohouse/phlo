@@ -153,3 +153,53 @@ def test_https_connections_carry_basic_auth(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert args["http_scheme"] == "https"
     assert isinstance(args["auth"], BasicAuthentication)
+
+
+PEOPLE_SIGN_IN = {
+    "tls": {"enabled": True},
+    "query_auth": {
+        "enabled": True,
+        "identity_provider": {
+            "enabled": True,
+            "people": [{"user": "ana@example.com", "access": "read"}],
+        },
+    },
+}
+
+
+def test_people_sign_in_adds_oauth2_and_jwt_next_to_passwords() -> None:
+    config = with_query_auth(PEOPLE_SIGN_IN, {})[CONFIG_PROPERTIES]
+
+    assert config is not None
+    assert "http-server.authentication.type=PASSWORD,OAUTH2,JWT" in config
+    assert "web-ui.authentication.type=oauth2" in config
+    assert "oauth2.principal-field=email" in config
+    assert "jwt.principal-field=email" in config
+    assert "oauth2.oidc.discovery=false" in config
+    assert "oauth2.token-url=${ENV:PHLO_QUERY_OIDC_TOKEN_URL}" in config
+    assert "jwt.key-file=${ENV:PHLO_QUERY_OIDC_JWKS_URL}" in config
+    assert "jwt.required-audience=${ENV:PHLO_QUERY_OIDC_CLIENT_ID}" in config
+    assert "client-secret=${ENV:PHLO_QUERY_OIDC_CLIENT_SECRET}" in config
+
+
+def test_people_sign_in_can_use_discovery_and_another_claim() -> None:
+    project = json.loads(json.dumps(PEOPLE_SIGN_IN))
+    project["query_auth"]["identity_provider"] |= {"discovery": True, "principal": "sub"}
+
+    config = with_query_auth(project, {})[CONFIG_PROPERTIES]
+
+    assert config is not None
+    assert "oauth2.oidc.discovery=true" in config
+    assert "oauth2.auth-url" not in config
+    assert "oauth2.principal-field=sub" in config
+
+
+def test_identity_provider_off_keeps_password_only_sign_in() -> None:
+    project = json.loads(json.dumps(PEOPLE_SIGN_IN))
+    project["query_auth"]["identity_provider"]["enabled"] = False
+
+    config = with_query_auth(project, {})[CONFIG_PROPERTIES]
+
+    assert config is not None
+    assert config.rstrip().endswith("http-server.authentication.type=PASSWORD")
+    assert "OAUTH2" not in config
