@@ -61,6 +61,20 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
     assert "user" not in fallback and "OWNERSHIP" in fallback["privileges"]
 
 
+def test_both_servers_reread_their_rules_so_access_changes_need_no_restart() -> None:
+    """A regenerated rules file revokes access within the refresh period (#1570)."""
+    from importlib.resources import files
+
+    generated = generate_service_files(_block(EMAIL))
+    assert "security.refresh-period=10s" in generated["trino/access-control.properties"]
+    preview = files("phlo_trino").joinpath("preview/access-control.properties").read_text()
+    assert "security.refresh-period=10s" in preview
+    entrypoint = files("phlo_trino").joinpath("preview/entrypoint.sh").read_text()
+    # The preview merges the table rules at start, so it must merge them again
+    # when `phlo services init` rewrites them.
+    assert "rules_stamp" in entrypoint and "build_rules" in entrypoint
+
+
 def test_except_users_restricts_everyone_else() -> None:
     entry = {**EMAIL, "users": None}
     entry.pop("users")
@@ -297,3 +311,30 @@ def test_invalid_allow_lists_name_their_position(entries: list, message: str) ->
 def test_overlap_errors_name_the_phlo_yaml_position() -> None:
     with pytest.raises(ValueError, match=r"access_policies\.2: user 'analyst'"):
         parse_access_policies(_block(EMAIL, ALLOW, {**EMAIL, "users": ["analyst"]}))
+
+
+def test_preview_rebuilds_its_rules_when_the_table_rules_change(tmp_path: Path) -> None:
+    """The preview entrypoint's merge runs again on change and keeps good rules on error."""
+    import shutil
+    import subprocess
+    from importlib.resources import files
+
+    bash = shutil.which("bash")
+    assert bash is not None, "bash is needed to run the preview entrypoint's functions"
+    script = files("phlo_trino").joinpath("preview/entrypoint.sh").read_text()
+    functions = script[script.index("build_rules() {") : script.index("build_rules || exit 1")]
+    source, templates, config = (tmp_path / name for name in ("source", "templates", "config"))
+    for directory in (source, templates, config / "preview"):
+        directory.mkdir(parents=True)
+    (source / "access-control.json").write_text('{\n  "catalogs": []\n}\n')
+    harness = (
+        f'source_dir="{source}"; templates="{templates}"; config="{config}"\n'
+        f"{functions}\n"
+        'build_rules; before="$(rules_stamp)"\n'
+        f"printf '[{{\"table\": \"events\"}}]' > \"{templates}/table-rules.json\"\n"
+        '[ "$(rules_stamp)" != "$before" ] && build_rules\n'
+    )
+    subprocess.run([bash, "-euo", "pipefail", "-c", harness], check=True)
+
+    merged = json.loads((config / "preview" / "access-control.json").read_text())
+    assert merged == {"catalogs": [], "tables": [{"table": "events"}]}

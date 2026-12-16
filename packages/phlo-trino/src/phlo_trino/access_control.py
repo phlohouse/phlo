@@ -32,6 +32,8 @@ from phlo.security.access_policy import (
 ACCESS_CONTROL_PROPERTIES = "trino/access-control.properties"
 ACCESS_CONTROL_JSON = "trino/access-control.json"
 PREVIEW_TABLE_RULES = "trino-preview/table-rules.json"
+# How soon Trino applies regenerated access rules (`phlo services init`).
+REFRESH_PERIOD = "10s"
 
 _PRIVILEGES = ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]
 
@@ -222,6 +224,8 @@ def render_access_control(
         f"# Generated from {source}.\n"
         "access-control.name=file\n"
         "security.config-file=/etc/trino/access-control.json\n"
+        # Re-read the rules so a regenerated file revokes access without a restart.
+        f"security.refresh-period={REFRESH_PERIOD}\n"
     )
     return {
         ACCESS_CONTROL_PROPERTIES: properties,
