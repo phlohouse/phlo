@@ -483,6 +483,7 @@ def _materialize_wap(
                 asset_key_path=asset_name,
                 access_token=access_token,
                 partition_key=partition,
+                extra_tags=_launched_by_tags(),
             )
         )
     except WapLaunchError as exc:
@@ -711,3 +712,11 @@ def _materialize_container(
             exc_info=True,
         )
         raise
+
+
+def _launched_by_tags() -> dict[str, str]:
+    """Record who ran ``phlo materialize``, for the commit that publishes the run."""
+    from phlo_dagster.materialization_command import PHLO_LAUNCHED_BY_TAG, launched_by
+
+    user = launched_by()
+    return {PHLO_LAUNCHED_BY_TAG: user} if user else {}

@@ -26,6 +26,7 @@ class Catalog:
     def __init__(self):
         self.refs = {"main": "production-0", "qa": "qa-0"}
         self.merges = []
+        self.published_meta = []
         self.deletes = []
         self.unavailable = False
 
@@ -60,10 +61,12 @@ class Catalog:
         message=None,
         expected_target_hash=None,
         expected_source_hash=None,
+        commit_meta=None,
     ):
         if self.refs[target] != expected_target_hash:
             return False
         self.merges.append((source, target))
+        self.published_meta.append(commit_meta)
         self.refs[target] = expected_source_hash
         return True
 
@@ -738,6 +741,8 @@ def test_approve_policy_holds_publication_until_a_person_decides(
         assert "review_required" not in report
         promotion = [o for o in environment.observations if o["operation"] == "promotion"]
         assert promotion[-1]["metadata"]["approval"]["decided_by"] == "alice"
+        # The commit that publishes the run names the person who approved it.
+        assert environment.catalog.published_meta[-1].properties["phlo.approved_by"] == "alice"
     elif decision == "rejected":
         assert report["status"] == "promotion_blocked"
         assert report["failure_reason"] == "approval_rejected"
@@ -820,3 +825,112 @@ def test_approve_policy_refuses_a_run_that_would_publish_directly(monkeypatch, t
     assert not result.success
     assert "declared with approve=True" in result.failure_data_for_node("orders").error.to_string()
     assert writes == []
+
+
+class RecordingCatalog(Catalog):
+    """A catalog that publishes onto a commit naming who published and the run."""
+
+    def __init__(self):
+        super().__init__()
+        self.commit_meta = []
+
+    def merge_branch(self, source, target="main", *, commit_meta=None, **kwargs):
+        if not super().merge_branch(source, target, **kwargs):
+            return False
+        self.commit_meta.append(commit_meta)
+        self.refs[target] = f"publication-of-{kwargs['expected_source_hash']}"
+        return True
+
+    def published_source_hash(self, ref, commit_hash):
+        return (
+            commit_hash.removeprefix("publication-of-")
+            if commit_hash.startswith("publication-of-")
+            else None
+        )
+
+
+@pytest.fixture
+def recording(environment, monkeypatch):
+    catalog = RecordingCatalog()
+    resolution = ResolutionResult(
+        "catalog",
+        "nessie",
+        catalog,
+        {},
+        CapabilitySupport(supports_refs=True, supports_promote=True),
+    )
+
+    def resolve(kind, *args, **kwargs):
+        return resolution if kind == "catalog" else None
+
+    for module in (wap_launch, wap_context, wap_sensors):
+        monkeypatch.setattr(module, "resolve_capability", resolve)
+    environment.catalog = catalog
+    return environment
+
+
+def test_publication_records_who_triggered_the_run_and_what_it_ran(recording):
+    launch = wap_launch.prepare_wap_launch(logical_run_id="attributed")
+    run = run_for(launch)
+    run.tags.update(
+        {
+            "phlo/launched_by": "local:ana",
+            "dagster/schedule_name": "nightly",
+            "phlo/code_version": "abc123",
+        }
+    )
+    run.job_name = "__ASSET_JOB"
+    run.asset_selection = {dg.AssetKey(["orders"]), dg.AssetKey(["raw", "events"])}
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    recording.catalog.refs[launch.branch] = "audited-rows"
+
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+
+    [meta] = recording.catalog.commit_meta
+    assert meta.authors == ("local:ana", "schedule:nightly")
+    assert meta.properties["phlo.run_id"] == "attributed"
+    assert meta.properties["phlo.dagster_run_id"] == run.run_id
+    assert meta.properties["phlo.job"] == "__ASSET_JOB"
+    assert meta.properties["phlo.asset_selection"] == "orders,raw/events"
+    assert meta.properties["phlo.code_version"] == "abc123"
+    assert meta.properties["phlo.version"]
+    report = recording.evidence.read_report("attributed")
+    assert report["status"] == "promoted"
+    assert report["source_hash"] == "audited-rows"
+    # The target sits on the commit that records the publication.
+    assert report["target_hash_after"] == "publication-of-audited-rows"
+
+
+def test_unattributed_run_still_names_its_author_honestly(recording):
+    launch = wap_launch.prepare_wap_launch(logical_run_id="anonymous")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    recording.catalog.refs[launch.branch] = "audited-rows"
+
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+
+    assert recording.catalog.commit_meta[0].authors == ("unattributed",)
+
+
+def test_lost_publication_on_a_recording_catalog_is_settled_not_repeated(recording, monkeypatch):
+    """A target on the publication commit of the pinned source proves it landed."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id="lost-attributed")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    recording.catalog.refs[launch.branch] = "audited-rows"
+    publish = recording.catalog.merge_branch
+
+    def lose_response(*args, **kwargs):
+        assert publish(*args, **kwargs)
+        raise ConnectionError("response lost after conditional assignment")
+
+    monkeypatch.setattr(recording.catalog, "merge_branch", lose_response)
+    context = sensor_context([run])
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    monkeypatch.setattr(recording.catalog, "merge_branch", publish)
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+
+    report = recording.evidence.read_report(launch.logical_run_id)
+    assert report["status"] == "promoted"
+    assert recording.catalog.merges == [(launch.branch, "qa")]
+    assert recording.catalog.deletes == [launch.branch]

@@ -18,6 +18,14 @@ if TEST_DIR not in sys.path:
     sys.path.insert(0, TEST_DIR)
 
 
+@pytest.fixture(autouse=True)
+def _no_launching_user(monkeypatch):
+    """Keep the host user out of launched commands and tags unless a test sets one."""
+    from phlo_dagster import materialization_command
+
+    monkeypatch.setattr(materialization_command, "launched_by", lambda: None)
+
+
 @pytest.fixture
 def synthetic_wap_context(monkeypatch):
     """Routing context for existing isolated CLI, telemetry and lifecycle fakes.

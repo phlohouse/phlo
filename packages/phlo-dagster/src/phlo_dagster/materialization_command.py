@@ -4,12 +4,36 @@ Forward host identity and project pretty-drain settings. Contract refresh
 is left unset unless the caller explicitly enables or disables it.
 """
 
+import getpass
 import platform
 from collections.abc import Sequence
 
 from phlo.cli.infrastructure.container_backend import ContainerBackend, container_host_identity
 from phlo.config.env import load_project_env
 from phlo.plugins.compose.secret_env import with_secret_env
+
+# Who ran ``phlo materialize`` on the host, for the commit that publishes it.
+# A host user name is self-declared, so it is kept apart from ``phlo/actor``,
+# which only an authenticated API launch sets.
+PHLO_LAUNCHED_BY_TAG = "phlo/launched_by"
+
+
+def launched_by() -> str | None:
+    """Name who runs this CLI: its configured principal, else the local user."""
+    from phlo.cli.authorization import CliPrincipalResolver
+
+    subject = CliPrincipalResolver.resolve().subject
+    if subject and subject != "anonymous":
+        return subject
+    try:
+        user = getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None
+    return f"local:{user}" if user else None
+
+
+def _host_user() -> str | None:
+    return launched_by()
 
 
 def _default_run_target() -> tuple[str, str | None] | None:
@@ -85,6 +109,8 @@ def build_materialization_command(
         partition = partitions[0]
     if target is not None:
         launcher.append(f"phlo/ref={target[0]}")
+    if host_user := _host_user():
+        launcher.append(f"{PHLO_LAUNCHED_BY_TAG}={host_user}")
     launcher.append("--")
     command = [
         *launcher,

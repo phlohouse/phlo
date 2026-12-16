@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from phlo.capabilities.interfaces import SnapshotPromotionCatalog
+from phlo.capabilities.interfaces import CommitMetadata, SnapshotPromotionCatalog
 from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 
@@ -59,12 +59,20 @@ def ensure_branch(branch: str, *, from_ref: str = "main", catalog: Any = None) -
     return provider.create_branch(branch, from_ref=from_ref)
 
 
-def publish_branch(branch: str, *, target_ref: str = "main", catalog: Any = None) -> bool:
-    """Merge a staged branch into the target ref."""
+def publish_branch(
+    branch: str,
+    *,
+    target_ref: str = "main",
+    catalog: Any = None,
+    commit_meta: CommitMetadata | None = None,
+) -> bool:
+    """Merge a staged branch into the target ref, recording ``commit_meta`` when given."""
     provider = catalog or resolve_versioned_catalog()
     if not hasattr(provider, "merge_branch"):
         raise PhloConfigError(message="Catalog provider does not support branch merges")
-    return bool(provider.merge_branch(branch, target=target_ref))
+    if commit_meta is None:
+        return bool(provider.merge_branch(branch, target=target_ref))
+    return bool(provider.merge_branch(branch, target=target_ref, commit_meta=commit_meta))
 
 
 def publish_if_checks_pass(

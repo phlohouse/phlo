@@ -58,6 +58,7 @@ import dagster as dg
 from phlo._attempt import attempt_from_tags
 from phlo._correlation import ProjectIdentity, resolve_project_identity
 from phlo.capabilities.interfaces import (
+    CommitMetadata,
     IndependentReviewRequired,
     RefQueryCatalogManager,
     SnapshotPromotionCatalog,
@@ -85,6 +86,7 @@ from phlo.run_evidence import (
 )
 
 from phlo_dagster.run_evidence import DagsterRunEvidenceSource
+from phlo_dagster.materialization_command import PHLO_LAUNCHED_BY_TAG
 from phlo_dagster.settings import WapSensorSettings
 from phlo_dagster.wap_context import validate_wap_context
 from phlo_dagster.wap_launch import (
@@ -172,11 +174,12 @@ def _publish_pinned(
     message: str | None,
     source_hash: str,
     target_hash: str,
+    commit_meta: CommitMetadata | None = None,
 ) -> bool:
     """Assign the target to the pinned source hash, conditional on its pinned hash.
 
-    A refused assignment whose target now is the pinned source hash means an
-    earlier attempt, whose answer was lost, already published it.
+    A refused assignment whose target now publishes the pinned source hash
+    means an earlier attempt, whose answer was lost, already published it.
     """
     merged = catalog.merge_branch(
         source=branch_name,
@@ -184,10 +187,96 @@ def _publish_pinned(
         message=message,
         expected_target_hash=target_hash,
         expected_source_hash=source_hash,
+        commit_meta=commit_meta,
     )
-    if not merged and _branch_hash(catalog, target_ref) == source_hash:
+    if not merged and _published_hash(catalog, target_ref) == source_hash:
         return True
     return bool(merged)
+
+
+def _published_source(catalog: Any, ref: str, commit_hash: str | None) -> str | None:
+    """Map a target hash to the source hash it publishes.
+
+    A catalog that records who published on a merge commit leaves the target
+    at that commit, whose content is exactly the pinned source's; any other
+    hash publishes itself.
+    """
+    resolve = getattr(catalog, "published_source_hash", None)
+    if not commit_hash or not callable(resolve):
+        return commit_hash
+    try:
+        published = resolve(ref, commit_hash)
+    except Exception:
+        logger.warning("wap_published_source_lookup_failed", ref=ref, exc_info=True)
+        return commit_hash
+    return published if isinstance(published, str) and published else commit_hash
+
+
+def _published_hash(catalog: Any, ref: str) -> str | None:
+    """Return the source hash the ref currently publishes."""
+    return _published_source(catalog, ref, _branch_hash(catalog, ref))
+
+
+_AUTHOR_TAGS = ("phlo/actor", "phlo/initiating_principal", PHLO_LAUNCHED_BY_TAG)
+_SELECTION_PROPERTY_LIMIT = 1000
+
+
+def _publication_commit_meta(run: Any, logical_run_id: str) -> CommitMetadata:
+    """Say who triggered a run and what it ran, for the commit that publishes it.
+
+    Authors are the signed-in person who launched it, the person who started
+    its trigger, the host user of ``phlo materialize``, then the schedule or
+    sensor that launched it and the platform principal that ran it.
+    """
+    tags = getattr(run, "tags", None) or {}
+    authors: list[str] = []
+
+    def add(author: object) -> None:
+        if isinstance(author, str) and author.strip() and author.strip() not in authors:
+            authors.append(author.strip())
+
+    for tag in _AUTHOR_TAGS:
+        add(tags.get(tag))
+    if tags.get("dagster/schedule_name"):
+        add(f"schedule:{tags['dagster/schedule_name']}")
+    if tags.get("dagster/sensor_name"):
+        add(f"sensor:{tags['dagster/sensor_name']}")
+    add(tags.get("phlo/executing_principal"))
+    properties: dict[str, str] = {
+        "phlo.run_id": logical_run_id,
+        "phlo.dagster_run_id": str(getattr(run, "run_id", "") or ""),
+        "phlo.version": _phlo_version(),
+    }
+    if job_name := getattr(run, "job_name", None):
+        properties["phlo.job"] = str(job_name)
+    selection = getattr(run, "asset_selection", None)
+    if selection:
+        keys = ",".join(sorted(key.to_user_string() for key in selection))
+        if len(keys) > _SELECTION_PROPERTY_LIMIT:
+            keys = keys[: _SELECTION_PROPERTY_LIMIT - 3] + "..."
+        properties["phlo.asset_selection"] = keys
+    for tag, name in (
+        ("phlo/code_version", "phlo.code_version"),
+        ("phlo/project_id", "phlo.project_id"),
+        ("dagster/partition", "phlo.partition"),
+        ("phlo/trigger", "phlo.trigger"),
+    ):
+        if tags.get(tag):
+            properties[name] = str(tags[tag])
+    approval = (_evidence().read_report(logical_run_id) or {}).get("approval")
+    if isinstance(approval, dict) and approval.get("state") == "approved":
+        if approval.get("decided_by"):
+            properties["phlo.approved_by"] = str(approval["decided_by"])
+    return CommitMetadata(authors=tuple(authors) or ("unattributed",), properties=properties)
+
+
+def _phlo_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("phlo")
+    except PackageNotFoundError:
+        return "unknown"
 
 
 def _load_versioned_catalog() -> VersionedCatalog:
@@ -2178,6 +2267,7 @@ def _resume_unacknowledged_publication(
     proves the outcome, publishing the pinned candidate if it never landed;
     None, after recording why, while it cannot.
     """
+    target_hash = _published_source(catalog, target_ref, target_hash)
     if _publication_settled(prior_report, target_hash, source_hash):
         # The pinned fast-forward makes the outcome provable: the target is
         # either the pinned source hash (published) or still the hash it was
@@ -2199,6 +2289,7 @@ def _resume_unacknowledged_publication(
             message=message,
             source_hash=pinned_source,
             target_hash=pinned_target,
+            commit_meta=_publication_commit_meta(run, logical_run_id),
         )
         return merged, pinned_source, pinned_target
     if not target_hash:
@@ -2333,6 +2424,7 @@ def _promote_branch(
                 message=merge_message,
                 expected_target_hash=expected_hash,
                 expected_source_hash=source_hash,
+                commit_meta=_publication_commit_meta(run, logical_run_id),
             )
         except IndependentReviewRequired as exc:
             write_wap_report(
@@ -2414,9 +2506,14 @@ def _finish_branch_promotion(
     promoted = blocked = 0
 
     target_ref = _publication_target(run)
-    target_hash_after = (
-        prior_report.get("target_hash_after") if already_merged and prior_report else source_hash
-    )
+    if already_merged and prior_report:
+        target_hash_after = prior_report.get("target_hash_after")
+    else:
+        # Recording who published lands the target on a merge commit holding
+        # exactly the source's content; name that commit when it is the one.
+        current = _branch_hash(catalog, target_ref)
+        published = _published_source(catalog, target_ref, current)
+        target_hash_after = current if current and published == source_hash else source_hash
     # This acknowledged transition is what makes a subsequent sensor
     # evaluation replay evidence/cleanup rather than invoke merge again.
     if not already_merged and not write_wap_report(

@@ -282,10 +282,11 @@ def test_enabled_wap_materialize_requires_one_explicit_asset(monkeypatch) -> Non
     assert "--wap" not in help_result.output
 
 
-def test_enabled_wap_materialize_uses_project_configuration(
-    monkeypatch,
-) -> None:
+@pytest.mark.parametrize("launcher", [None, "local:ana"])
+def test_enabled_wap_materialize_uses_project_configuration(monkeypatch, launcher) -> None:
+    """The launch carries who ran it, for the commit that later publishes it."""
     captured: dict[str, str] = {}
+    monkeypatch.setattr("phlo_dagster.materialization_command.launched_by", lambda: launcher)
     discovery_calls: list[bool] = []
 
     class Launch:
@@ -359,6 +360,7 @@ def test_enabled_wap_materialize_uses_project_configuration(
             "phlo/run_id": "request-42",
             "phlo/wap_branch": "pipeline-run-request-42",
             "phlo/ref": "pipeline-run-request-42",
+            **({"phlo/launched_by": launcher} if launcher else {}),
         },
     }
     assert discovery_calls == [True]

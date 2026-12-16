@@ -31,7 +31,7 @@ from urllib.parse import quote
 import requests
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
-from phlo.capabilities.interfaces import IndependentReviewRequired
+from phlo.capabilities.interfaces import CommitMetadata, IndependentReviewRequired
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 from phlo.wap_identity import canonical_endpoint
@@ -40,6 +40,12 @@ from phlo_nessie.settings import get_settings
 logger = get_logger(__name__)
 
 _MAX_RETRIES = 3
+# A pinned publication that records who and why merges the source into a
+# scratch branch at the pinned target hash, then fast-forwards the target to
+# that merge commit. The branch prefix is not the WAP-owned prefix, so branch
+# sweeps never mistake it for a run's branch.
+PUBLISH_BRANCH_PREFIX = "phlo-publish-"
+PUBLISHED_SOURCE_PROPERTY = "phlo.published_source_hash"
 _BACKOFF_SCHEDULE = [0.5, 1.0]
 
 
@@ -312,7 +318,22 @@ class NessieResource:
             status_code=status_code,
             deleted=deleted,
         )
+        if deleted and not name.startswith(PUBLISH_BRANCH_PREFIX):
+            # A publication whose answer was lost leaves its scratch branch.
+            # It holds nothing the target does not, so remove it with the source.
+            self._delete_publish_branch(name)
         return deleted
+
+    def _delete_publish_branch(self, source: str) -> None:
+        publish_branch = f"{PUBLISH_BRANCH_PREFIX}{source}"
+        publish_hash = self.get_branch_hash(publish_branch)
+        if publish_hash:
+            self._request(
+                "DELETE",
+                self._url(f"/api/v1/trees/branch/{publish_branch}"),
+                params={"expectedHash": publish_hash},
+                timeout=10,
+            )
 
     def create_branch(self, name: str, from_ref: str = "main") -> str | None:
         """Create a new branch from an existing reference.
@@ -369,8 +390,15 @@ class NessieResource:
         message: str | None = None,
         expected_target_hash: str | None = None,
         expected_source_hash: str | None = None,
+        commit_meta: CommitMetadata | None = None,
     ) -> bool:
         """Merge source branch into target branch.
+
+        ``commit_meta`` records the authors and provenance properties on the
+        merge commit. With pinned hashes, the target is fast-forwarded with
+        strict CAS; ``commit_meta`` then makes it land on a merge commit of
+        the pinned source onto the pinned target, whose content is exactly
+        the source's (see ``published_source_hash``).
 
         Example:
             >>> nessie = NessieResource()
@@ -395,7 +423,14 @@ class NessieResource:
         if expected_target_hash is not None:
             if not source_hash or expected_source_hash is None:
                 return False
-            return self._publish_fast_forward(source, target, source_hash, expected_target_hash)
+            return self._publish_fast_forward(
+                source,
+                target,
+                source_hash,
+                expected_target_hash,
+                message=message,
+                commit_meta=commit_meta,
+            )
         target_hash = self.get_branch_hash(target)
         if not source_hash or not target_hash:
             logger.warning(
@@ -409,11 +444,12 @@ class NessieResource:
         response = self._request(
             "POST",
             self._url(f"/api/v2/trees/{target}@{target_hash}/history/merge"),
-            json={
-                "fromRefName": source,
-                "fromHash": source_hash,
-                "message": message if message is not None else f"Merge {source} into {target}",
-            },
+            json=_merge_body(
+                source,
+                source_hash,
+                message if message is not None else f"Merge {source} into {target}",
+                commit_meta,
+            ),
             timeout=30,
         )
         status_code = self._status_code(response)
@@ -446,7 +482,14 @@ class NessieResource:
         return merged
 
     def _publish_fast_forward(
-        self, source: str, target: str, source_hash: str, target_hash: str
+        self,
+        source: str,
+        target: str,
+        source_hash: str,
+        target_hash: str,
+        *,
+        message: str | None = None,
+        commit_meta: CommitMetadata | None = None,
     ) -> bool:
         """Publish an immutable descendant with strict reference-pointer CAS.
 
@@ -460,11 +503,24 @@ class NessieResource:
             return False
         if not self._has_ancestor(source, source_hash, target_hash):
             return False
+        publish_ref, publish_hash = source, source_hash
+        if commit_meta is not None and source_hash != target_hash:
+            publication = self._publication_commit(
+                source,
+                target,
+                source_hash,
+                target_hash,
+                message=message or f"Publish {source} into {target}",
+                commit_meta=commit_meta,
+            )
+            if publication is None:
+                return False
+            publish_ref, publish_hash = publication
         response = self._request(
             "PUT",
             self._url(f"/api/v1/trees/branch/{target}"),
             params={"expectedHash": target_hash},
-            json={"type": "BRANCH", "name": source, "hash": source_hash},
+            json={"type": "BRANCH", "name": publish_ref, "hash": publish_hash},
             timeout=30,
             retry=False,
         )
@@ -472,7 +528,114 @@ class NessieResource:
         # or turn that uncertainty into a definitive rejection and expiry.
         if self._status_code(response) >= 500:
             response.raise_for_status()
-        return self._status_code(response) < 300
+        published = self._status_code(response) < 300
+        if published and publish_ref != source:
+            self._delete_publish_branch(source)
+        return published
+
+    def _publication_commit(
+        self,
+        source: str,
+        target: str,
+        source_hash: str,
+        target_hash: str,
+        *,
+        message: str,
+        commit_meta: CommitMetadata,
+    ) -> tuple[str, str] | None:
+        """Merge the pinned source onto the pinned target in a scratch branch.
+
+        The source descends from the target, so the merge commit's content is
+        exactly the source's; its first parent is the target hash, so the
+        target's assignment to it stays a strict fast-forward. Returns the
+        scratch branch and the merge commit hash, or None when Nessie did not
+        produce exactly that commit.
+        """
+        publish_branch = f"{PUBLISH_BRANCH_PREFIX}{source}"
+        stale_hash = self.get_branch_hash(publish_branch)
+        if stale_hash:
+            # Left by an attempt whose answer was lost: never reuse a commit
+            # this attempt did not prove, start again from the pinned target.
+            self._request(
+                "DELETE",
+                self._url(f"/api/v1/trees/branch/{publish_branch}"),
+                params={"expectedHash": stale_hash},
+                timeout=10,
+            )
+        created = self._request(
+            "POST",
+            self._url("/api/v2/trees"),
+            params={"name": publish_branch, "type": "BRANCH"},
+            json={"type": "BRANCH", "name": target, "hash": target_hash},
+            timeout=10,
+        )
+        if self._status_code(created) >= 300:
+            logger.warning(
+                "nessie_resource_publish_branch_failed",
+                branch_name=publish_branch,
+                status_code=self._status_code(created),
+                body=created.text[:200],
+            )
+            return None
+        properties = {**commit_meta.properties, PUBLISHED_SOURCE_PROPERTY: source_hash}
+        merged = self._request(
+            "POST",
+            self._url(f"/api/v2/trees/{publish_branch}@{target_hash}/history/merge"),
+            json=_merge_body(
+                source, source_hash, message, CommitMetadata(commit_meta.authors, properties)
+            ),
+            timeout=30,
+        )
+        result = merged.json() if self._status_code(merged) < 300 else {}
+        merge_hash = result.get("resultantTargetHash") if isinstance(result, dict) else None
+        if not isinstance(merge_hash, str) or not merge_hash:
+            logger.warning(
+                "nessie_resource_publish_merge_failed",
+                branch_name=publish_branch,
+                status_code=self._status_code(merged),
+                body=merged.text[:200],
+            )
+            return None
+        entry = self._commit_entry(publish_branch, merge_hash)
+        parents = (entry or {}).get("commitMeta", {}).get("parentCommitHashes")
+        if parents != [target_hash, source_hash]:
+            logger.warning(
+                "nessie_resource_publish_merge_unexpected_parents",
+                branch_name=publish_branch,
+                merge_hash=merge_hash,
+            )
+            return None
+        return publish_branch, merge_hash
+
+    def _commit_entry(self, ref: str, commit_hash: str) -> dict[str, Any] | None:
+        response = self._request(
+            "GET",
+            self._url(f"/api/v2/trees/{ref}@{commit_hash}/history"),
+            params={"max-records": 1},
+            timeout=30,
+        )
+        if self._status_code(response) != 200:
+            return None
+        entries = (response.json() or {}).get("logEntries") or []
+        entry = entries[0] if entries else None
+        if not isinstance(entry, dict) or entry.get("commitMeta", {}).get("hash") != commit_hash:
+            return None
+        return entry
+
+    def published_source_hash(self, ref: str, commit_hash: str) -> str | None:
+        """Return the source hash that a publication commit made visible, if it is one.
+
+        A publication commit is the merge commit ``merge_branch`` makes for a
+        pinned publication with ``commit_meta``: its second parent is the
+        published source hash, which its properties also name.
+        """
+        entry = self._commit_entry(ref, commit_hash)
+        meta = (entry or {}).get("commitMeta", {})
+        recorded = (meta.get("allProperties") or {}).get(PUBLISHED_SOURCE_PROPERTY)
+        parents = meta.get("parentCommitHashes") or []
+        if isinstance(recorded, list) and len(recorded) == 1 and parents[1:] == recorded:
+            return str(recorded[0])
+        return None
 
     def _has_ancestor(self, source: str, tip: str, ancestor: str) -> bool:
         """Prove first-parent ancestry from immutable hashes, not mutable HEAD."""
@@ -659,3 +822,17 @@ class BranchManagerResource:
             cleaned=cleaned,
         )
         return cleaned
+
+
+def _merge_body(
+    source: str, source_hash: str, message: str, commit_meta: CommitMetadata | None
+) -> dict[str, Any]:
+    """Build a Nessie v2 merge request, with authors and properties when given."""
+    body: dict[str, Any] = {"fromRefName": source, "fromHash": source_hash, "message": message}
+    if commit_meta is not None:
+        body["commitMeta"] = {
+            "message": message,
+            "authors": [author for author in commit_meta.authors if author],
+            "properties": dict(commit_meta.properties),
+        }
+    return body
