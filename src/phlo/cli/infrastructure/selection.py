@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from phlo.plugins.discovery.services import ServiceDefinition
+from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
 
 
 def select_services_to_install(
@@ -26,7 +26,7 @@ def select_services_to_install(
     order, then profile services in discovery order; names are deduplicated
     across sources and `disabled_names` wins.
     """
-    disabled = set(disabled_names)
+    disabled = disabled_with_dependents(all_services.values(), disabled_names)
     services_to_install: list[ServiceDefinition] = [
         service for service in default_services if service.name not in disabled
     ]
