@@ -261,8 +261,12 @@ async def submit_wap_launch(
     asset_key_path: str,
     access_token: str | None = None,
     partition_key: str | None = None,
+    extra_tags: dict[str, str] | None = None,
 ) -> str:
     """Submit a prepared launch and acknowledge its physical identity durably.
+
+    ``extra_tags`` add facts such as who launched the run; the launch's own
+    routing tags always win.
 
     Returns a run ID only after the immutable launch manifest is stored. All
     failures retain the staging ref. An accepted but unrecorded run is carried
@@ -280,7 +284,7 @@ async def submit_wap_launch(
             access_token=access_token,
             partition_key=partition_key,
             idempotency_key=launch.logical_run_id,
-            tags=launch.tags,
+            tags={**(extra_tags or {}), **launch.tags},
         )
     except MaterializationNotSubmitted as exc:
         launch.record_launch_result(status="launch_rejected", error=str(exc))

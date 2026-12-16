@@ -749,6 +749,14 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
     assert applied_request[3]["isDryRun"] is False
     assert "dryRun" not in applied_request[3]
     assert applied_request[3]["keyMergeModes"] == [{"key": {"elements": ["sales", "orders"]}}]
+    # The merge commit names the person who merged and the signature it consumed.
+    commit_meta = applied_request[3]["commitMeta"]
+    assert commit_meta["message"] == "Resolve the reviewed schema conflict"
+    assert commit_meta["authors"] and all(commit_meta["authors"])
+    assert commit_meta["properties"] == {
+        "phlo.signature_id": "sig-schema",
+        "phlo.incident_id": "incident-1",
+    }
 
 
 def test_branch_schema_diff_binds_observed_scoped_heads(branch_api, monkeypatch) -> None:

@@ -609,9 +609,12 @@ class TestNessieResourceBranchOps:
         result = nessie.delete_branch("pipeline-run-1")
 
         assert result is True
-        delete_url = mock_requests.delete.call_args.args[0]
-        assert delete_url.endswith("/api/v1/trees/branch/pipeline-run-1")
-        assert mock_requests.delete.call_args.kwargs["params"] == {"expectedHash": "branch-hash"}
+        first_delete = mock_requests.delete.call_args_list[0]
+        assert first_delete.args[0].endswith("/api/v1/trees/branch/pipeline-run-1")
+        assert first_delete.kwargs["params"] == {"expectedHash": "branch-hash"}
+        # A publication whose answer was lost leaves its scratch branch; it goes too.
+        scratch_delete = mock_requests.delete.call_args_list[1]
+        assert scratch_delete.args[0].endswith("/api/v1/trees/branch/phlo-publish-pipeline-run-1")
 
 
 # ---------------------------------------------------------------------------
@@ -797,6 +800,7 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
             message=None,
             expected_target_hash="target-before",
             expected_source_hash="source-before",
+            commit_meta=ANY,
         )
         catalog.delete_branch.assert_not_called()
         query_catalog_manager.drop_ref_query_catalog.assert_not_called()
@@ -813,6 +817,7 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
         message=None,
         expected_target_hash="target-before",
         expected_source_hash="source-before",
+        commit_meta=ANY,
     )
     expected_cleanup_attempts = 2 if checkpoint_failure in {"cleanup", "aged_pending"} else 1
     assert query_catalog_manager.drop_ref_query_catalog.call_count == expected_cleanup_attempts
@@ -1020,6 +1025,7 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
         message=None,
         expected_target_hash="target-before",
         expected_source_hash="source",
+        commit_meta=ANY,
     )
     catalog.delete_branch.assert_not_called()
     payload = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{run_id}.json").read_text())

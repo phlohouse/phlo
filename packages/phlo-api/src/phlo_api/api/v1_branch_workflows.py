@@ -898,6 +898,8 @@ async def _merge_payload(
     message: str,
     dry_run: bool,
     key_merge_modes: tuple[dict[str, Any], ...] = (),
+    authors: tuple[str, ...] = (),
+    properties: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "fromRefName": source.name,
@@ -907,6 +909,13 @@ async def _merge_payload(
         "isReturnConflictAsResult": True,
         "isFetchAdditionalInfo": True,
     }
+    if authors or properties:
+        # Record who merged, and under which signature, on the merge commit.
+        body["commitMeta"] = {
+            "message": message,
+            "authors": list(authors),
+            "properties": dict(properties or {}),
+        }
     if key_merge_modes:
         body["keyMergeModes"] = list(key_merge_modes)
     response = await _nessie(
@@ -915,6 +924,16 @@ async def _merge_payload(
         body=body,
     )
     return _object(response, "Nessie returned an invalid trial merge result.")
+
+
+def _merge_properties(payload: BranchMerge) -> dict[str, str]:
+    """Provenance kept on a signed merge commit: signature, reviewer and incident."""
+    properties = {"phlo.signature_id": payload.signature_id}
+    if payload.reviewer_subject:
+        properties["phlo.reviewed_by"] = payload.reviewer_subject
+    if payload.incident_id:
+        properties["phlo.incident_id"] = payload.incident_id
+    return properties
 
 
 def _merge_conflict_keys(trial: dict[str, Any]) -> list[str]:
@@ -1685,6 +1704,8 @@ async def v1_branch_merge(
                     message=payload.message,
                     dry_run=False,
                     key_merge_modes=prepared.key_merge_modes if prepared is not None else (),
+                    authors=(actor.subject,),
+                    properties=_merge_properties(payload),
                 )
             if applied.get("wasApplied") is not True or applied.get("wasSuccessful") is not True:
                 raise BackendUnavailableError("Nessie did not confirm the signed branch merge.")

@@ -45,6 +45,25 @@ def test_command_tags_runs_with_the_default_environment_ref(
     assert argv[-4:] == ["--select", "orders", "--partition", "2026-02-03"]
 
 
+def test_command_tags_the_host_user_who_launched_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify the host user is recorded, so the commit that publishes the run names them."""
+    monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
+    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    monkeypatch.setattr(materialization_command, "_host_user", lambda: "local:ana")
+    argv = materialization_command.build_materialization_command(
+        _Backend(), "dagster", "orders", None
+    )
+    assert argv[3:8] == [
+        "python",
+        "-m",
+        "phlo_dagster.tagged_materialize",
+        "phlo/launched_by=local:ana",
+        "--",
+    ]
+
+
 def test_command_passes_a_chosen_partition_as_a_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

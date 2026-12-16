@@ -513,6 +513,20 @@ class IndependentReviewRequired(PermissionError):
     """A catalog cannot prove classification or consume required human review."""
 
 
+@dataclass(frozen=True, slots=True)
+class CommitMetadata:
+    """Who made a catalog change and why, recorded on the commit that publishes it.
+
+    ``authors`` names the person or service that triggered the change;
+    ``properties`` carries provenance such as the run ID, the job or asset
+    selection and the code version. Catalogs that keep commit history record
+    both on the commit that makes the change visible on the target.
+    """
+
+    authors: tuple[str, ...] = ()
+    properties: Mapping[str, str] = field(default_factory=dict)
+
+
 @runtime_checkable
 class VersionedCatalog(Protocol):
     """Protocol for optional catalog/versioning providers.
@@ -541,8 +555,17 @@ class VersionedCatalog(Protocol):
         message: str | None = None,
         expected_target_hash: str | None = None,
         expected_source_hash: str | None = None,
+        commit_meta: CommitMetadata | None = None,
     ) -> bool:
-        """Merge normally, or fast-forward pinned source/target hashes with strict CAS."""
+        """Merge normally, or publish pinned source/target hashes with strict CAS.
+
+        ``commit_meta`` records who triggered the change and why on the commit
+        that publishes it. A pinned publication with ``commit_meta`` may leave
+        the target at a commit other than the source hash whose content is
+        exactly the source's. Such providers also offer
+        ``published_source_hash(ref, commit_hash)``, which maps that commit
+        back to the source hash it published.
+        """
         ...
 
     def delete_branch(self, name: str, *, expected_hash: str | None = None) -> bool:
