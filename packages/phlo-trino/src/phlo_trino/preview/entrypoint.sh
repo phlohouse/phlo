@@ -43,24 +43,33 @@ sed -e '/^http-server.https.keystore.key=/d' \
 # Every user on this server is a preview identity, so all share the bounded group.
 sed -e 's/"phlo_api_preview_(prod|staging)"/"phlo_api_preview_.*"/' \
     "$templates/resource-groups.json" >"$config/preview/resource-groups.json"
-cp "$source_dir/access-control.json" "$config/preview/access-control.json"
 # Column masks and row filters from phlo.yaml access_policies, when set, are added
 # as the rules' "tables" so no Query page identity can read what they hide. The
 # image has no JSON tool, so append to phlo-api's pretty-printed object.
-if [ -f "$templates/table-rules.json" ]; then
-    rules="$config/preview/access-control.json"
-    if grep -q '"tables"' "$rules"; then
-        echo "trino-preview: the preview rules already have table rules; cannot add access_policies." >&2
-        exit 1
+build_rules() {
+    local rules="$config/preview/access-control.json"
+    if [ -f "$templates/table-rules.json" ]; then
+        if grep -q '"tables"' "$source_dir/access-control.json"; then
+            echo "trino-preview: the preview rules already have table rules; cannot add access_policies." >&2
+            return 1
+        fi
+        {
+            head -n -1 "$source_dir/access-control.json"
+            printf '  ,"tables": '
+            cat "$templates/table-rules.json"
+            printf '}\n'
+        } >"$rules.new"
+    else
+        cp "$source_dir/access-control.json" "$rules.new"
     fi
-    {
-        head -n -1 "$rules"
-        printf '  ,"tables": '
-        cat "$templates/table-rules.json"
-        printf '}\n'
-    } >"$rules.new"
+    chown trino:trino "$rules.new" 2>/dev/null || true
     mv "$rules.new" "$rules"
-fi
+}
+rules_stamp() {
+    # The table rules exist only with access_policies; a missing file is a state.
+    { cat "$source_dir/access-control.json"; cat "$templates/table-rules.json" 2>/dev/null || true; } | cksum
+}
+build_rules || exit 1
 cp "$source_dir/password.db" "$config/secrets/preview-password.db"
 cp "$source_dir/server.pem" "$config/secrets/server.pem"
 cp "$source_dir/ca.pem" "$config/secrets/ca.pem"
@@ -95,6 +104,20 @@ if [ -r /run/secrets/phlo-azure-key ] && [ -s /run/secrets/phlo-azure-key ]; the
     AZURE_STORAGE_ACCOUNT_KEY="$(cat /run/secrets/phlo-azure-key)"
     export AZURE_STORAGE_ACCOUNT_KEY
 fi
+# Revoking access must not wait for a restart: when `phlo services init`
+# rewrites the table rules (or phlo-api the preview rules), rebuild the merged
+# file; Trino re-reads it every security.refresh-period. A rebuild that fails
+# keeps the last good rules.
+(
+    stamp="$(rules_stamp)"
+    while sleep 5; do
+        current="$(rules_stamp)"
+        if [ "$current" != "$stamp" ] && build_rules; then
+            stamp="$current"
+            echo "trino-preview: access rules changed; reloading them" >&2
+        fi
+    done
+) &
 TRINO_INTERNAL_SHARED_SECRET="$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
 export TRINO_INTERNAL_SHARED_SECRET
 exec chroot --skip-chdir --userspec=trino:trino --groups=trino / "$@"
