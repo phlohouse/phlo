@@ -217,6 +217,10 @@ jobs:
     name: nightly / live packages
     uses: ./.github/workflows/live-packages.yml
 
+  lived-in-project:
+    name: nightly / lived-in project
+    uses: ./.github/workflows/lived-in-project.yml
+
   nightly-status:
     name: nightly / status
     if: always()
@@ -235,6 +239,7 @@ jobs:
       - ducklake-stack
       - transform-stack
       - live-packages
+      - lived-in-project
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -292,6 +297,7 @@ jobs:
           DUCKLAKE_STACK: ${{ needs.ducklake-stack.result }}
           TRANSFORM_STACK: ${{ needs.transform-stack.result }}
           LIVE_PACKAGES: ${{ needs.live-packages.result }}
+          LIVED_IN_PROJECT: ${{ needs.lived-in-project.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -300,7 +306,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$PYTHON_313" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1
