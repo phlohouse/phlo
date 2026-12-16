@@ -13,7 +13,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.commands.services.utils import get_enabled_disabled_service_names
-from phlo.plugins.discovery.services import ServiceDefinition
+from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
 from phlo.utils import dedupe_preserve_order
 
 
@@ -63,19 +63,23 @@ def build_service_selection_plan(
             f"Requested service(s) are disabled in phlo.yaml: {', '.join(disabled_requested)}"
         )
 
+    blocked = disabled_with_dependents(services.values(), disabled_names)
     selected_names: list[str] = []
     if requested_names:
         selected_names.extend(requested_names)
     else:
+        # A default or profile service that needs a disabled one (minio-setup
+        # when minio is disabled) is left out too, or its dependency would
+        # bring the disabled service back.
         selected_names.extend(
             service.name
             for service in services.values()
-            if service.default and service.name not in disabled_names
+            if service.default and service.name not in blocked
         )
         selected_names.extend(
             service.name
             for service in services.values()
-            if service.profile in profiles and service.name not in disabled_names
+            if service.profile in profiles and service.name not in blocked
         )
         selected_names.extend(name for name in enabled_names if name in services)
 
