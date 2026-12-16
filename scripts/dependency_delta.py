@@ -218,14 +218,54 @@ def rated_severity(data: dict, detail: Callable[[str], dict]) -> str:
     return severity
 
 
-def advisory_fixable(detail: dict, ecosystem: str, name: str) -> bool:
-    """True when OSV records a fixed version for this package."""
+def _version_key(version: str) -> tuple:
+    """Order release versions by their numeric parts (pre-releases sort before)."""
+    parts = re.match(r"\d+(?:\.\d+)*", version.strip().lstrip("vV"))
+    numbers = tuple(int(part) for part in parts.group(0).split(".")) if parts else (0,)
+    return numbers + (0,) * (6 - len(numbers)) + (0 if parts and parts.end() < len(version) else 1,)
+
+
+def _range_fixes(events: list[dict], version: str | None) -> bool | None:
+    """Whether the affected interval holding ``version`` ends in a fixed release.
+
+    None means ``version`` is outside every interval of this range. Without a
+    version, any fixed event counts.
+    """
+    if version is None:
+        return any("fixed" in event for event in events)
+    current = _version_key(version)
+    start: tuple | None = None
+    for event in events:
+        if "introduced" in event:
+            start = _version_key("0" if event["introduced"] == "0" else event["introduced"])
+        elif start is not None and start <= current:
+            if "fixed" in event and current < _version_key(event["fixed"]):
+                return True
+            if "last_affected" in event and current <= _version_key(event["last_affected"]):
+                return False
+            if "limit" in event and current < _version_key(event["limit"]):
+                return False
+            start = None
+        elif start is not None:
+            start = None
+    return False if start is not None and start <= current else None
+
+
+def advisory_fixable(detail: dict, ecosystem: str, name: str, version: str | None = None) -> bool:
+    """True when OSV records a fixed release for this package (and this version).
+
+    Only version ranges count: a GIT range's ``fixed`` commit says nothing about
+    a release, and a range that ends in ``last_affected`` has no fix yet (orjson's
+    PYSEC-2026-4406 fixed 3.8.x but not 3.10.6 to 3.13.0, the latest release).
+    """
     for affected in detail.get("affected", []) or []:
         package = affected.get("package", {})
         if package.get("ecosystem") != ecosystem or package.get("name", "").lower() != name.lower():
             continue
         for ranges in affected.get("ranges", []) or []:
-            if any("fixed" in event for event in ranges.get("events", []) or []):
+            if ranges.get("type", "ECOSYSTEM") == "GIT":
+                continue
+            if _range_fixes(ranges.get("events", []) or [], version):
                 return True
     return False
 
@@ -331,7 +371,9 @@ def split_unfixed(
                 # One advisory often affects many lockfiles; read it once.
                 details[advisory] = detail(advisory)
             entry = {**finding, "advisories": [advisory]}
-            if advisory_fixable(details[advisory], finding["ecosystem"], finding["name"]):
+            if advisory_fixable(
+                details[advisory], finding["ecosystem"], finding["name"], finding.get("version")
+            ):
                 fixable.append(entry)
             else:
                 unfixed.append(entry)
@@ -349,7 +391,9 @@ def release_blocking(
             continue
         for advisory in finding["advisories"]:
             data = detail(advisory)
-            if not advisory_fixable(data, finding["ecosystem"], finding["name"]):
+            if not advisory_fixable(
+                data, finding["ecosystem"], finding["name"], finding.get("version")
+            ):
                 continue
             severity = rated_severity(data, detail)
             if severity in RELEASE_BLOCKING:

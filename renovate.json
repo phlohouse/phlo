@@ -5,6 +5,9 @@
   "prHourlyLimit": 0,
   "prConcurrentLimit": 3,
   "labels": ["dependencies"],
+  "constraints": {
+    "npm": "^11.0.0"
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 6am on monday"]
