@@ -78,6 +78,8 @@ def _assert_rotated_audit_is_complete(audit_dir: Path, expected_targets: set[str
     records = _audit_records(audit_dir)
     debug = {p.name: p.read_text() for p in audit_dir.parent.parent.glob("debug-*.json")}
     listing = sorted(str(p.relative_to(audit_dir.parent.parent)) for p in audit_dir.parent.parent.rglob("*"))
+    from process_test_support import _probe
+    print("PARENT", _probe())
     print("DEBUG", debug)
     print("LISTING", listing)
     print("RECORDS", [r["target"] for r in records])

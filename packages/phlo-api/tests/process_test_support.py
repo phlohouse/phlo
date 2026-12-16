@@ -35,7 +35,25 @@ def process_audit_writer(project_path: str, barrier: Any, index: int) -> None:
         _json.dump({"env": os.environ.get("PHLO_PROJECT_PATH"), "root": str(_root()),
                     "max_bytes": _s.phlo_api_audit_max_bytes, "max_files": _s.phlo_api_audit_max_files,
                     "data_type": type(getattr(os.environ, "_data", None)).__name__,
-                    "gen": _sc.environ_generation(), "cwd": os.getcwd()}, _h)
+                    "gen": _sc.environ_generation(), "cwd": os.getcwd(), **_probe()}, _h)
+
+
+def _probe() -> dict:
+    from pydantic_settings import EnvSettingsSource
+    from phlo.config import process as _p
+    from phlo.config import source_cache as _sc
+    out = {}
+    try:
+        out["settings"] = repr(_p.get_process_settings().phlo_project_path)
+        out["fresh"] = repr(_p.CoreProcessSettings().phlo_project_path)
+        out["src"] = repr(EnvSettingsSource(_p.CoreProcessSettings, case_sensitive=True)().get("phlo_project_path"))
+        out["keys"] = [k for k in os.environ._data if "PROJECT" in str(k)]
+        out["installed"] = _sc._installed
+        _sc.clear()
+        out["after_clear"] = repr(_p.CoreProcessSettings().phlo_project_path)
+    except Exception as exc:
+        out["error"] = repr(exc)
+    return out
 
 
 def process_idempotency_resolution(project_path: str, barrier: Any) -> None:
