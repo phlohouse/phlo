@@ -1,0 +1,55 @@
+name: Lived-in project
+
+# Lives the life of a real project: phlo and every package installed from
+# wheels, a hardened (--secure) stack run as the host user, phlo.yaml, the dbt
+# profile and a generated file edited by hand, then services init, add, remove,
+# init --force and upgrade plan run over it. Fails if anything the user wrote
+# was lost, anything became root-owned, a secret leaked, or the hardening is
+# not really on. Nightly calls it; it also runs on demand and on pull requests
+# that change the lane itself.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/lived_in_project.py
+      - .github/workflows/lived-in-project.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lived-in-project-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lived-in:
+    name: lived-in / project
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/docker-mirror
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.12.1"
+          enable-cache: true
+          cache-suffix: lived-in-3.12
+
+      - name: Live in a hardened project installed from wheels
+        run: |
+          uv python install 3.12
+          python3 scripts/lived_in_project.py --evidence "$RUNNER_TEMP/lived-in/evidence.json"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: lived-in-project-${{ github.sha }}
+          path: ${{ runner.temp }}/lived-in/
+          if-no-files-found: warn
