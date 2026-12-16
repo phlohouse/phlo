@@ -13,6 +13,7 @@ from click.testing import CliRunner
 
 from phlo.cli.infrastructure.command import CommandError
 from phlo.operations.generated_stack import REWRITES, apply_rewrites, digest, file_digest
+from phlo.plugins.compose.secret_env import wrap_entrypoint
 from phlo_minio.cli import minio_group
 
 IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"
@@ -228,6 +229,44 @@ def test_migration_keeps_compose_recognised_as_generated(tmp_path, monkeypatch, 
     )
     # Unmodified generated output stays replaceable; a local edit still conflicts.
     assert matches == (outcome == "apply")
+
+
+@pytest.mark.parametrize(
+    ("entrypoint", "migrates"),
+    [
+        (wrap_entrypoint(["minio"]), True),
+        (["minio"], True),
+        (["/bin/sh", "-c", "custom-start"], False),
+        (wrap_entrypoint(["/usr/local/bin/custom"]), False),
+    ],
+)
+def test_the_secret_env_wrapper_around_minio_is_not_a_custom_entrypoint(
+    tmp_path, monkeypatch, entrypoint, migrates
+):
+    """Generated stacks run MinIO through the secret_env wrapper; that migrates."""
+    path = _project(tmp_path)
+    document = yaml.safe_load(path.read_text())
+    document["services"]["minio"]["entrypoint"] = entrypoint
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    effective = copy.deepcopy(document)
+    effective["volumes"]["minio-data"]["name"] = "existing-lakehouse_minio-data"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo_minio.migrate.require_container_backend", lambda: None)
+
+    def execute(command, **kwargs):
+        if "config" in command:
+            return subprocess.CompletedProcess(command, 0, json.dumps(effective), "")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("phlo_minio.migrate.run_command", execute)
+    result = CliRunner().invoke(minio_group, ["migrate-image", "--apply"])
+
+    assert (result.exit_code == 0) == migrates, result.output
+    if migrates:
+        migrated = yaml.safe_load(path.read_text())["services"]["minio"]
+        assert migrated["entrypoint"] == entrypoint
+    else:
+        assert "Custom MinIO entrypoints" in result.output
 
 
 @pytest.mark.integration
