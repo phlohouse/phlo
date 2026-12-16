@@ -8,7 +8,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import dagster as dg
 import pytest
@@ -854,6 +854,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
             message="Publish validated WAP run one: all required quality checks passed.",
             expected_target_hash="head",
             expected_source_hash="head",
+            commit_meta=ANY,
         )
         report = wap_sensors._evidence().read_report("one")
         assert report["status"] == "promoted"
