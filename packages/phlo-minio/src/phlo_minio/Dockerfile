@@ -19,7 +19,8 @@ WORKDIR /src/minio
 # go get ./... resolves local packages against that module graph, not @latest.
 # hadolint ignore=DL3062
 RUN go get github.com/apache/thrift@v0.24.0 github.com/buger/jsonparser@v1.1.2 \
-        github.com/go-jose/go-jose/v4@v4.1.6 github.com/klauspost/compress@v1.18.7 \
+        github.com/go-jose/go-jose/v4@v4.1.6 github.com/go-openapi/swag/yamlutils@v0.27.1 \
+        github.com/klauspost/compress@v1.20.2 \
         github.com/prometheus/prometheus@v0.311.3 \
         github.com/rabbitmq/amqp091-go@v1.13.0 go.opentelemetry.io/otel/sdk@v1.44.0 \
         golang.org/x/crypto@v0.58.0 golang.org/x/net@v0.62.0 \
@@ -33,7 +34,7 @@ RUN go get github.com/apache/thrift@v0.24.0 github.com/buger/jsonparser@v1.1.2 \
 
 WORKDIR /src/mc
 # hadolint ignore=DL3062
-RUN go get github.com/klauspost/compress@v1.18.7 \
+RUN go get github.com/klauspost/compress@v1.20.2 \
         github.com/prometheus/prometheus@v0.311.3 \
         golang.org/x/crypto@v0.58.0 golang.org/x/net@v0.62.0 \
         golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.83.2 \

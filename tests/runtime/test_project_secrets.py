@@ -82,6 +82,16 @@ def test_rewriting_unchanged_secrets_keeps_the_file_and_a_change_touches_one_lin
     assert store.read_project_secrets(phlo_dir) == {"A": "1", "B": "3"}
 
 
+def test_the_same_secrets_in_another_order_keep_the_committed_file(key_file, phlo_dir):
+    """Windows discovers plugins in another order; the shared layout must not change."""
+    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2", "C": "3"})
+    before = path.read_bytes()
+
+    store.write_project_secrets(phlo_dir, {"C": "3", "A": "1", "B": "2"})
+
+    assert path.read_bytes() == before
+
+
 def test_secrets_layer_is_decrypted_with_the_secrets_precedence(key_file, phlo_dir):
     (phlo_dir / "overrides" / ".env").write_text("SHARED=default\nONLY_DEFAULT=x\n")
     store.write_project_secrets(phlo_dir, {"SHARED": "secret"})
