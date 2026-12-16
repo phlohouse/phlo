@@ -136,3 +136,30 @@ def test_per_environment_results_do_not_share_lists(monkeypatch):
     assert first.source_cache_list is not None
     first.source_cache_list.append("changed")
     assert build().source_cache_list == ["a"]
+
+
+def test_a_cache_hit_keeps_the_case_switch_the_loader_made(monkeypatch):
+    """pydantic-settings 2.16+ turns case-sensitive matching off on Windows while loading.
+
+    The second, cached read must switch the source the same way, or upper-case
+    names are looked up among lower-cased values (Windows nightly, audit writers
+    in spawned processes used the working directory as the project).
+    """
+
+    def windows_loader(source):
+        source.case_sensitive = False
+        return {key.lower(): value for key, value in os.environ.items()}
+
+    load = source_cache._cached_load_env_vars(windows_loader)
+    monkeypatch.setenv("SOURCE_CACHE_CASE_PROBE", "value")
+
+    class _Source:
+        case_sensitive = True
+        env_ignore_empty = False
+        env_parse_none_str = None
+
+    first, second = _Source(), _Source()
+    assert load(first)["source_cache_case_probe"] == "value"
+    assert first.case_sensitive is False
+    assert load(second)["source_cache_case_probe"] == "value"
+    assert second.case_sensitive is False

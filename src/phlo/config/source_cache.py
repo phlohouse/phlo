@@ -46,7 +46,7 @@ _FIELD_CACHE_SIZE = 4096
 _lock = threading.Lock()
 _environ_snapshot: dict[Any, Any] | None = None
 _environ_generation = 0
-_env_cache: dict[tuple[Any, ...], dict[str, str | None]] = {}
+_env_cache: dict[tuple[Any, ...], tuple[dict[str, str | None], bool]] = {}
 _dotenv_cache: OrderedDict[tuple[Any, ...], dict[str, str | None]] = OrderedDict()
 _field_cache: OrderedDict[tuple[Any, ...], tuple[Any, Any]] = OrderedDict()
 _installed = False
@@ -102,11 +102,17 @@ def _cached_load_env_vars(original: Callable[[Any], Mapping[str, str | None]]) -
         with _lock:
             cached = _env_cache.get(key)
         if cached is None:
-            cached = dict(original(self))
+            # pydantic-settings 2.16+ switches the source to case-insensitive
+            # matching on Windows while loading. Remember that switch with the
+            # values, or a cache hit would leave the source case-sensitive and
+            # look up upper-case names among lower-cased ones.
+            cached = (dict(original(self)), self.case_sensitive)
             with _lock:
                 if generation == _environ_generation:
                     _env_cache[key] = cached
-        return dict(cached)
+        values, case_sensitive = cached
+        self.case_sensitive = case_sensitive
+        return dict(values)
 
     return _load_env_vars
 
