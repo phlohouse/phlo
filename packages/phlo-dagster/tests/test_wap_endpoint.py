@@ -13,7 +13,9 @@ from phlo_dagster.wap_endpoint import resolve_wap_dagster_url
 def test_local_wap_resolves_dagster_host_and_project_port(monkeypatch) -> None:
     monkeypatch.setattr(
         "phlo_dagster.wap_endpoint.resolve_host",
-        lambda host, port, *, port_env_var: ("localhost", 18443),
+        lambda host, port, *, port_env_var=None: (
+            ("localhost", 18443) if port_env_var else ("localhost", port)
+        ),
     )
     monkeypatch.setattr(
         "phlo_dagster.wap_endpoint.get_settings",
@@ -21,6 +23,20 @@ def test_local_wap_resolves_dagster_host_and_project_port(monkeypatch) -> None:
     )
 
     assert resolve_wap_dagster_url(WapConfig(enabled=True)) == "http://localhost:18443/graphql"
+
+
+def test_wap_inside_the_stack_uses_the_webserver_port_not_the_published_one(monkeypatch) -> None:
+    """In the stack network Dagster listens on 3000; DAGSTER_PORT is the host's port."""
+    monkeypatch.setattr(
+        "phlo_dagster.wap_endpoint.resolve_host",
+        lambda host, port, *, port_env_var=None: (host, port),
+    )
+    monkeypatch.setattr(
+        "phlo_dagster.wap_endpoint.get_settings",
+        lambda: SimpleNamespace(dagster_port=10006),
+    )
+
+    assert resolve_wap_dagster_url(WapConfig(enabled=True)) == "http://dagster:3000/graphql"
 
 
 def test_remote_wap_uses_the_explicit_configured_endpoint(monkeypatch) -> None:

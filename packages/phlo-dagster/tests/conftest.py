@@ -26,6 +26,12 @@ def _no_launching_user(monkeypatch):
     monkeypatch.setattr(materialization_command, "launched_by", lambda: None)
 
 
+@pytest.fixture(autouse=True)
+def _launch_wap_in_process(monkeypatch):
+    """Tests drive the WAP launcher itself, as it runs inside the stack network."""
+    monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)
+
+
 @pytest.fixture
 def synthetic_wap_context(monkeypatch):
     """Routing context for existing isolated CLI, telemetry and lifecycle fakes.

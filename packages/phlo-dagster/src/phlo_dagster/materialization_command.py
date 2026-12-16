@@ -19,8 +19,17 @@ PHLO_LAUNCHED_BY_TAG = "phlo/launched_by"
 
 
 def launched_by() -> str | None:
-    """Name who runs this CLI: its configured principal, else the local user."""
+    """Name who runs this CLI: its configured principal, else the local user.
+
+    A launcher the host CLI runs in the Dagster container is told the host's
+    answer, since the container's own user is not the person.
+    """
     from phlo.cli.authorization import CliPrincipalResolver
+
+    from phlo_dagster.settings import get_process_settings
+
+    if passed := get_process_settings().phlo_launched_by:
+        return passed
 
     subject = CliPrincipalResolver.resolve().subject
     if subject and subject != "anonymous":
