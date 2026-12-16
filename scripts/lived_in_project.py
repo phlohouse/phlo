@@ -610,6 +610,7 @@ def main(argv: list[str] | None = None) -> int:
         lane.evidence["problems"] = lane.problems
         lane.evidence["seconds"] = round(time.monotonic() - started)
         if args.evidence:
+            args.evidence.parent.mkdir(parents=True, exist_ok=True)
             args.evidence.write_text(json.dumps(lane.evidence, indent=2), encoding="utf-8")
         if args.keep_project:
             print(f"kept the project at {lane.project}")
