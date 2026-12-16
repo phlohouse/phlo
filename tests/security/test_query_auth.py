@@ -12,10 +12,12 @@ import yaml
 from phlo.config.query_auth import project_query_auth_enabled, query_auth_enabled
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.query_auth import (
+    CLIENT_SECRET_CONFIG,
     IDENTITIES_CONFIG,
     apply_query_auth,
     declare_project_user_secrets,
     parse_query_identity,
+    project_query_people,
     project_query_users,
     project_user_password,
     query_identities,
@@ -251,3 +253,83 @@ def test_project_user_password_names() -> None:
     assert project_user_password("consumer_a") == "QUERY_USER_CONSUMER_A_PASSWORD"
     assert project_user_password("bi-tool.prod") == "QUERY_USER_BI_TOOL_PROD_PASSWORD"
     assert [u.user for u in project_query_users(_users({"user": "a", "access": "read"}))] == ["a"]
+
+
+def _people(*people: dict, **settings: object) -> dict:
+    return {
+        "query_auth": {
+            "enabled": True,
+            "identity_provider": {"enabled": True, "people": list(people), **settings},
+        }
+    }
+
+
+def test_people_sign_in_through_the_identity_provider_without_passwords(tmp_path) -> None:
+    """People get read or write access and no password; Trino takes the provider (#1569)."""
+    discovery, services = _services(*STACK, "oauth2-proxy", "dex", "gateway")
+    config = _people(
+        {"user": "ana@example.com", "access": "write"},
+        {"user": "bo@example.com", "access": "read"},
+    )
+
+    overlaid = apply_query_auth(apply_tls(services, True), True, config)
+    rendered = _render(overlaid, tmp_path, discovery)
+    content = rendered["configs"][IDENTITIES_CONFIG]["content"]
+    trino = rendered["services"]["trino"]
+
+    assert "ana@example.com\twrite\t!\n" in content
+    assert "bo@example.com\tread\t!\n" in content
+    environment = trino["environment"]
+    assert environment["PHLO_QUERY_OIDC_ISSUER"].startswith("${OAUTH2_PROXY_OIDC_ISSUER_URL:?")
+    assert environment["PHLO_QUERY_OIDC_JWKS_URL"].startswith("${OAUTH2_PROXY_OIDC_JWKS_URL:?")
+    # The client secret is a root-only file, never part of the environment.
+    assert "CLIENT_SECRET" not in json.dumps(environment)
+    mount = next(item for item in trino["configs"] if item["source"] == CLIENT_SECRET_CONFIG)
+    assert mount["target"] == "/run/secrets/phlo-query-sign-in-secret"
+    assert mount["mode"] == 0o400
+    assert rendered["configs"][CLIENT_SECRET_CONFIG]["content"].startswith(
+        "${OAUTH2_PROXY_CLIENT_SECRET:?"
+    )
+    # The local identity provider lets the browser come back to Trino.
+    redirects = rendered["services"]["dex"]["environment"]["PHLO_SIGN_IN_REDIRECT_URIS"]
+    assert "https://localhost:${TRINO_PORT:-10005}/oauth2/callback" in redirects.split(",")
+
+
+def test_the_identity_provider_off_changes_nothing() -> None:
+    _, services = _services(*STACK)
+    config = _people({"user": "ana@example.com", "access": "write"})
+    config["query_auth"]["identity_provider"]["enabled"] = False
+    trino = next(
+        service
+        for service in apply_query_auth(apply_tls(services, True), True, config)
+        if service.name == "trino"
+    )
+    assert "PHLO_QUERY_OIDC_ISSUER" not in trino.compose["environment"]
+    assert CLIENT_SECRET_CONFIG not in trino.configs
+
+
+def test_an_engine_that_cannot_take_the_identity_provider_is_refused() -> None:
+    _, services = _services(*STACK)
+    services = [
+        replace(service, query_auth={"identities": "/run/secrets/ids"})
+        if service.name == "trino"
+        else service
+        for service in services
+    ]
+    with pytest.raises(ValueError, match="cannot sign people in through the identity provider"):
+        apply_query_auth(apply_tls(services, True), True, _people())
+
+
+@pytest.mark.parametrize(
+    ("people", "message"),
+    [
+        ([{"user": "Ana@Example.com", "access": "write"}], "not a valid user name"),
+        ([{"user": "ana@example.com", "access": "admin"}], "must be read or write"),
+        ([{"user": "admin", "access": "read"}], "which trino already uses"),
+    ],
+)
+def test_a_malformed_or_clashing_person_is_refused(people, message) -> None:
+    _, services = _services(*STACK)
+    assert project_query_people({"query_auth": {"enabled": True}}) == []
+    with pytest.raises(ValueError, match=message):
+        apply_query_auth(apply_tls(services, True), True, _people(*people))

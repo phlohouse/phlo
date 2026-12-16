@@ -38,6 +38,19 @@ if [ -r /run/secrets/phlo-azure-key ] && [ -s /run/secrets/phlo-azure-key ]; the
     export AZURE_STORAGE_ACCOUNT_KEY
 fi
 
+# The identity provider's client secret (query_auth.identity_provider), mounted
+# as a file only root can read. The config reads ${ENV:PHLO_QUERY_OIDC_CLIENT_SECRET}.
+if [ -r /run/secrets/phlo-query-sign-in-secret ] && [ -s /run/secrets/phlo-query-sign-in-secret ]; then
+    PHLO_QUERY_OIDC_CLIENT_SECRET="$(cat /run/secrets/phlo-query-sign-in-secret)"
+    export PHLO_QUERY_OIDC_CLIENT_SECRET
+    if grep -q '^http-server.authentication.oauth2.auth-url=' /etc/trino/config.properties \
+        && { [ -z "${PHLO_QUERY_OIDC_AUTH_URL:-}" ] || [ -z "${PHLO_QUERY_OIDC_TOKEN_URL:-}" ]; }; then
+        echo "trino: query_auth.identity_provider needs OAUTH2_PROXY_LOGIN_URL and" \
+            "OAUTH2_PROXY_REDEEM_URL, or discovery: true" >&2
+        exit 1
+    fi
+fi
+
 if [ "$(id -u)" = 0 ]; then
     prepare_config_access \
         /etc/trino/config.properties \
