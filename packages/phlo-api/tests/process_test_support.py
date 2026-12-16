@@ -28,7 +28,7 @@ def process_audit_writer(project_path: str, barrier: Any, index: int) -> None:
     )
     import json as _json
     from phlo_api.api.operation_controls import project_root as _root
-    from phlo_api.settings import get_api_settings as _api
+    from phlo_api.settings import get_settings as _api
     from phlo.config import source_cache as _sc
     _s = _api()
     with open(os.path.join(project_path, f"debug-{index}.json"), "w") as _h:
