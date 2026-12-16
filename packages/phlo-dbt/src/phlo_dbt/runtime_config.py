@@ -26,6 +26,8 @@ from typing import Any
 
 import yaml
 
+from phlo.config.yaml_blocks import render_changes
+
 from phlo.capabilities import (
     CapabilitySupport,
     RefQueryCatalogManager,
@@ -454,6 +456,8 @@ def write_dbt_profile(
     phlo owns only the output for ``config.target_name`` (and the profile's
     default ``target``). Every other output and profile already in the file is
     kept, so a project can add targets for other warehouses next to phlo's.
+    Only the changed lines are rewritten, so comments stay, and a user's own
+    file (no generated-file line) stays theirs: phlo adds no marker to it.
 
     When the file is the user's own (no generated-file line) and names only
     **other engines** than the config, it is preserved untouched - capability
@@ -485,12 +489,21 @@ def write_dbt_profile(
             )
             return profile_path
 
-    body = yaml.safe_dump(_merged_profile(existing, config), sort_keys=False)
-    text = GENERATED_PROFILE_MARKER + "\n" + body
+    merged = _merged_profile(existing, config)
     try:
-        unchanged = profile_path.read_text(encoding="utf-8") == text
+        current = profile_path.read_text(encoding="utf-8")
     except OSError:
-        unchanged = False
+        current = ""
+    if generated:
+        # Notes and targets people added below the marker stay, comments included.
+        _, _, below = (
+            current.partition("\n") if current.startswith(_MARKER_PREFIX) else ("", "", "")
+        )
+        text = GENERATED_PROFILE_MARKER + "\n" + render_changes(below, merged)
+    else:
+        # The user's own file: only phlo's target changes, and it stays theirs.
+        text = render_changes(current, merged)
+    unchanged = current == text
     # An unchanged profile keeps its mtime, so a newer profile means dbt must re-parse.
     if not unchanged:
         profile_path.write_text(text, encoding="utf-8")
