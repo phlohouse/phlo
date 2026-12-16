@@ -361,6 +361,71 @@ class TestNessieIntegrationReal:
             catalog.delete_branch(source)
             catalog.delete_branch(target)
 
+    def test_publication_commit_records_who_and_the_run(self, nessie_client):
+        """A pinned publication with commit metadata lands on an attributed commit (#1571)."""
+        import uuid
+
+        import requests
+
+        from phlo.capabilities.interfaces import CommitMetadata
+
+        catalog = nessie_client
+        prefix = f"wap-meta-{uuid.uuid4().hex[:8]}"
+        target, source = f"{prefix}-qa", f"{prefix}-candidate"
+        try:
+            assert catalog.create_branch(target)
+            before = catalog.create_branch(source, target)
+            response = requests.post(
+                catalog._url(f"/api/v1/trees/branch/{source}/commit"),
+                params={"expectedHash": before},
+                json={
+                    "commitMeta": {"message": "disposable WAP write"},
+                    "operations": [
+                        {
+                            "type": "PUT",
+                            "key": {"elements": [prefix]},
+                            "content": {
+                                "type": "NAMESPACE",
+                                "elements": [prefix],
+                                "properties": {},
+                            },
+                        }
+                    ],
+                },
+                timeout=10,
+            )
+            response.raise_for_status()
+            audited = catalog.get_branch_hash(source)
+            assert catalog.merge_branch(
+                source,
+                target,
+                message="Publish run-1",
+                expected_target_hash=before,
+                expected_source_hash=audited,
+                commit_meta=CommitMetadata(("local:ana",), {"phlo.run_id": "run-1"}),
+            )
+            published = catalog.get_branch_hash(target)
+            history = requests.get(
+                catalog._url(f"/api/v2/trees/{target}/history"),
+                params={"max-records": 1},
+                timeout=10,
+            ).json()
+            meta = history["logEntries"][0]["commitMeta"]
+            assert meta["hash"] == published != audited
+            assert meta["parentCommitHashes"] == [before, audited]
+            assert meta["authors"] == ["local:ana"]
+            assert meta["allProperties"]["phlo.run_id"] == ["run-1"]
+            assert catalog.published_source_hash(target, published) == audited
+            assert catalog.get_branch_hash(f"phlo-publish-{source}") is None
+            diff = requests.get(
+                catalog._url(f"/api/v2/trees/{source}@{audited}/diff/{target}@{published}"),
+                timeout=10,
+            ).json()
+            assert diff["diffs"] == []  # exactly the audited content
+        finally:
+            catalog.delete_branch(source)
+            catalog.delete_branch(target)
+
     def test_list_branches(self, nessie_client):
         """Test listing branches from real Nessie."""
         branches = nessie_client.list_branches()
