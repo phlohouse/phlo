@@ -328,8 +328,8 @@ def _check_phlo_yaml(lane: Lane, config: Path, *, after: str) -> None:
     name, value = USER_SETTING
     if f"{name}: {value}" not in text:
         lane.problem(f"`phlo {after}` lost the user's env setting {name} from phlo.yaml")
-    start = lane.evidence.get("phlo_yaml_comments_at_start") or []
-    missing = [line for line in start if line not in text]  # type: ignore[union-attr]
+    start = lane.evidence.get("phlo_yaml_comments_at_start")
+    missing = [line for line in start if line not in text] if isinstance(start, list) else []
     if missing:
         lane.problem(
             f"`phlo {after}` dropped {len(missing)} comment line(s) from phlo.yaml, "
@@ -601,7 +601,8 @@ def main(argv: list[str] | None = None) -> int:
         live(lane)
     except subprocess.CalledProcessError as error:
         lane.problem(f"`{' '.join(map(str, error.cmd))}` failed with exit code {error.returncode}")
-    except Exception as error:  # noqa: BLE001 - report the failure with the evidence so far
+    # reason: any failure is reported with the evidence gathered so far.
+    except Exception as error:  # noqa: BLE001
         lane.problem(f"{type(error).__name__}: {error}")
     finally:
         if lane.problems:
