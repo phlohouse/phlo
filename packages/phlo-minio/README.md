@@ -22,11 +22,13 @@ Review upstream releases and security advisories before changing the pins.
 The build also pins dependency updates for vulnerabilities in those releases.
 Image `0.17.6` moves `github.com/klauspost/compress` to v1.20.2
 (CVE-2026-116591) and `github.com/go-openapi/swag/yamlutils` to v0.27.1
-(CVE-2026-85280), and its rebuilt Alpine base carries busybox 1.37.0-r32
-(CVE-2026-140044) and OpenSSL 3.5.10 (CVE-2026-107494, CVE-2026-124709).
-It retains the `0.17.5` fixes: Go 1.26.11 for CVE-2026-97054,
-`golang.org/x/net` v0.62.0 for CVE-2026-78661, with the required
-`golang.org/x/crypto` v0.58.0 and `golang.org/x/text` v0.43.0 updates,
+(CVE-2026-85280), builds with Go 1.26.12 and `golang.org/x/net` v0.64.0
+(CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049,
+CVE-2026-97053) with the required `golang.org/x/crypto` v0.60.0 and
+`golang.org/x/text` v0.44.0, and its rebuilt Alpine base carries busybox
+1.37.0-r32 (CVE-2026-140044) and OpenSSL 3.5.10 (CVE-2026-107494,
+CVE-2026-124709). It retains the earlier fixes: Go 1.26.11 for
+CVE-2026-97054, `golang.org/x/net` v0.62.0 for CVE-2026-78661,
 `github.com/go-jose/go-jose/v4` v4.1.6, and the Alpine package fixes from
 `0.17.3`, including CVE-2026-111943, CVE-2026-63209, CVE-2026-78669,
 CVE-2026-116587, and CVE-2026-92392.
