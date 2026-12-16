@@ -43,7 +43,7 @@ def test_host_generation_preserves_shared_compose_on_second_checkout(tmp_path, s
             }
         }
     }
-    write_compose_layers(state, yaml.safe_dump(second), preserve_shared=True)
+    assert write_compose_layers(state, yaml.safe_dump(second), preserve_shared=True) is False
     assert shared.read_bytes() == original
     assert yaml.safe_load(shared.read_text())["services"][service]["environment"] == {"TEAM": "yes"}
     assert yaml.safe_load((state / "overrides/compose.host.yaml").read_text())["services"][service][
@@ -52,6 +52,23 @@ def test_host_generation_preserves_shared_compose_on_second_checkout(tmp_path, s
         "PHLO_RUNTIME_UID": "2000",
         "PHLO_RUNTIME_GID": "2000",
     }
+
+
+def test_a_kept_shared_compose_that_phlo_yaml_changes_is_reported(tmp_path):
+    state = tmp_path / ".phlo"
+    state.mkdir()
+    (state / ".gitignore").write_text(render_shared_gitignore([]))
+    write_compose_layers(state, yaml.safe_dump({"services": {"trino": {"environment": {}}}}))
+    shared = state / "docker-compose.yml"
+    original = shared.read_bytes()
+
+    changed = {"services": {"trino": {"environment": {"PHLO_QUERY_AUTH": "true"}}}}
+    kept_stale = write_compose_layers(state, yaml.safe_dump(changed), preserve_shared=True)
+
+    assert kept_stale is True
+    assert shared.read_bytes() == original
+    assert write_compose_layers(state, yaml.safe_dump(changed)) is False
+    assert "PHLO_QUERY_AUTH" in shared.read_text()
 
 
 def test_portable_base_excludes_dev_paths(tmp_path):

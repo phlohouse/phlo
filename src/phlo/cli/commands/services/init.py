@@ -580,14 +580,14 @@ def init_cmd(
             container_limits=limits,
         )
     compose_file = phlo_dir / "docker-compose.yml"
-    write_compose_layers(
+    kept_stale = write_compose_layers(
         phlo_dir,
         compose_content,
         portable_rendered=portable_content,
         preserve_shared=preserve_shared,
         production=production,
     )
-    click.echo(f"Created: {compose_file.relative_to(Path.cwd())}")
+    _report_compose_file(compose_file, kept_stale=kept_stale)
 
     # Generate .env + .env.local
     env_file = env_defaults_path(phlo_dir)
@@ -753,6 +753,26 @@ def _write_initial_secrets(
             "nobody can start this lakehouse or restore its backups."
         )
     return path
+
+
+def _report_compose_file(compose_file: Path, *, kept_stale: bool) -> None:
+    """Say whether the Compose file was written, or kept although it is out of date.
+
+    A re-init keeps the shared file other checkouts use; changes to phlo.yaml
+    (or a newer phlo) only reach it on a forced regeneration.
+    """
+    shown = compose_file.relative_to(Path.cwd())
+    if not kept_stale:
+        click.echo(f"Created: {shown}")
+        return
+    click.echo(f"Kept: {shown}")
+    click.echo(
+        f"Warning: phlo.yaml or phlo now generates a different {shown}, which this "
+        "re-init kept. To apply phlo.yaml changes run `phlo services init --force` "
+        "(hand edits are kept as copies in .phlo/replaced-edits); after upgrading "
+        "phlo use `phlo upgrade plan`.",
+        err=True,
+    )
 
 
 def _record_initial_generation(
