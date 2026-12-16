@@ -26,6 +26,16 @@ def process_audit_writer(project_path: str, barrier: Any, index: int) -> None:
         auth={"subject": "test", "scopes": []},
         result={"index": index},
     )
+    import json as _json
+    from phlo_api.api.operation_controls import project_root as _root
+    from phlo_api.settings import get_api_settings as _api
+    from phlo.config import source_cache as _sc
+    _s = _api()
+    with open(os.path.join(project_path, f"debug-{index}.json"), "w") as _h:
+        _json.dump({"env": os.environ.get("PHLO_PROJECT_PATH"), "root": str(_root()),
+                    "max_bytes": _s.phlo_api_audit_max_bytes, "max_files": _s.phlo_api_audit_max_files,
+                    "data_type": type(getattr(os.environ, "_data", None)).__name__,
+                    "gen": _sc.environ_generation(), "cwd": os.getcwd()}, _h)
 
 
 def process_idempotency_resolution(project_path: str, barrier: Any) -> None:

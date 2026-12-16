@@ -76,7 +76,9 @@ def _audit_records(audit_dir: Path) -> list[dict[str, Any]]:
 
 def _assert_rotated_audit_is_complete(audit_dir: Path, expected_targets: set[str]) -> None:
     records = _audit_records(audit_dir)
-    assert {record["target"] for record in records} == expected_targets
+    debug = {p.name: p.read_text() for p in audit_dir.parent.parent.glob("debug-*.json")}
+    listing = sorted(str(p.relative_to(audit_dir.parent.parent)) for p in audit_dir.parent.parent.rglob("*"))
+    assert {record["target"] for record in records} == expected_targets, (debug, listing, records)
     assert len(records) == len(expected_targets)
 
 
