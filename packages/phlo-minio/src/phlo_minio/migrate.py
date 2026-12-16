@@ -17,6 +17,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.operations.generated_stack import REWRITES, rewrite_record
+from phlo.plugins.compose.secret_env import wrapped_entrypoint_target
 from phlo_minio.authorization import get_minio_cli_adapter
 
 
@@ -56,7 +57,11 @@ def _prepare(document: dict[str, Any], effective: dict[str, Any], image: str) ->
     storage = effective["volumes"][volume]
     if storage.get("driver", "local") != "local" or storage.get("driver_opts"):
         raise click.ClickException("Custom volume drivers require a manual migration.")
-    if services["minio"].get("entrypoint") not in (None, "minio", ["minio"]):
+    entrypoint = services["minio"].get("entrypoint")
+    # Generated stacks run the image's own entrypoint through the secret_env
+    # wrapper, which the new image keeps.
+    entrypoint = wrapped_entrypoint_target(entrypoint) or entrypoint
+    if entrypoint not in (None, "minio", ["minio"]):
         raise click.ClickException("Custom MinIO entrypoints require a manual migration.")
     effective_volume, effective_directory = _storage(effective["services"]["minio"])
     if (effective_volume, effective_directory) != (volume, directory):
