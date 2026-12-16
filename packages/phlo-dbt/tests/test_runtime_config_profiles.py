@@ -153,3 +153,38 @@ def test_a_profile_from_an_older_release_is_still_phlos(tmp_path) -> None:
     text = (tmp_path / "profiles.yml").read_text(encoding="utf-8")
     assert text.startswith(GENERATED_PROFILE_MARKER)
     assert yaml.safe_load(text)["phlo"]["outputs"]["dev"]["type"] == "trino"
+
+
+def test_a_users_own_profile_keeps_its_comments_and_stays_theirs(tmp_path) -> None:
+    """Rewriting phlo's target leaves the user's notes in place and adds no marker."""
+    text = (
+        "# Our warehouse targets: ask the data team before changing them.\n"
+        "phlo:\n"
+        "  target: dev\n"
+        "  outputs:\n"
+        "    dev:\n      type: trino\n      host: old\n"
+        "    # Finance reads from Snowflake.\n"
+        "    warehouse:\n      type: snowflake\n      account: acme\n"
+    )
+    (tmp_path / "profiles.yml").write_text(text, encoding="utf-8")
+
+    write_dbt_profile(DbtRuntimeConfig(), tmp_path)
+
+    written = (tmp_path / "profiles.yml").read_text(encoding="utf-8")
+    assert written.startswith("# Our warehouse targets: ask the data team before changing them.\n")
+    assert "    # Finance reads from Snowflake.\n" in written
+    assert GENERATED_PROFILE_MARKER not in written
+    assert yaml.safe_load(written)["phlo"]["outputs"]["dev"]["host"] == "trino"
+
+
+def test_notes_added_to_a_generated_profile_are_kept(tmp_path) -> None:
+    write_dbt_profile(DbtRuntimeConfig(target_name="dev"), tmp_path)
+    path = tmp_path / "profiles.yml"
+    marker, _, body = path.read_text(encoding="utf-8").partition("\n")
+    path.write_text(f"{marker}\n# Prod is for the nightly run only.\n{body}", encoding="utf-8")
+
+    write_dbt_profile(DbtRuntimeConfig(target_name="prod"), tmp_path)
+
+    written = path.read_text(encoding="utf-8")
+    assert written.startswith(f"{GENERATED_PROFILE_MARKER}\n# Prod is for the nightly run only.\n")
+    assert set(yaml.safe_load(written)["phlo"]["outputs"]) == {"dev", "prod"}
