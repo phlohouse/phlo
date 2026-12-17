@@ -21,10 +21,7 @@ def test_configured_location_wins(monkeypatch):
 
 def test_unset_location_is_the_active_orchestrators(monkeypatch):
     monkeypatch.setattr(context, "load_wap_config", lambda: _wap(None))
-    monkeypatch.setattr(
-        "phlo.orchestrators.selection.get_active_orchestrator",
-        lambda: SimpleNamespace(code_location=lambda: "airflow"),
-    )
+    monkeypatch.setattr(context, "_orchestrator_code_location", lambda: "airflow")
     targets = {"sandbox": SimpleNamespace(dagster_location="airflow", nessie_ref="main")}
     monkeypatch.setattr(context, "get_environment_targets", lambda: targets)
     monkeypatch.setattr(context, "get_default_environment", lambda: "sandbox")
@@ -34,10 +31,7 @@ def test_unset_location_is_the_active_orchestrators(monkeypatch):
 def test_the_dagster_default_gives_way_to_the_active_orchestrator(monkeypatch):
     from phlo.config_schema import WapConfig
 
-    monkeypatch.setattr(
-        "phlo.orchestrators.selection.get_active_orchestrator",
-        lambda: SimpleNamespace(code_location=lambda: "airflow"),
-    )
+    monkeypatch.setattr(context, "_orchestrator_code_location", lambda: "airflow")
     assert context.wap_location(WapConfig(enabled=True)) == "airflow"
     explicit = WapConfig(
         enabled=True, repository_location_name="phlo_dagster.framework.definitions"
@@ -45,14 +39,25 @@ def test_the_dagster_default_gives_way_to_the_active_orchestrator(monkeypatch):
     assert context.wap_location(explicit) == "phlo_dagster.framework.definitions"
 
 
-def test_no_known_location_refuses_the_launch(monkeypatch):
-    from phlo.exceptions import PhloConfigError
+def test_a_registered_orchestrator_is_read_without_discovering_again(monkeypatch):
+    """Discovery would rebuild capability providers mid-promotion (catalogue identity)."""
+    from phlo.plugins.discovery.registry import get_global_registry
 
-    def missing():
-        raise PhloConfigError(message="no orchestrator")
+    adapter = SimpleNamespace(code_location=lambda: "airflow")
+    registry = get_global_registry()
+    monkeypatch.setattr(registry, "get", lambda kind, name: adapter)
+    monkeypatch.setattr("phlo.orchestrators.selection.active_orchestrator_name", lambda: "airflow")
+    monkeypatch.setattr(
+        "phlo.application.discovery.discover_capabilities",
+        lambda **kw: pytest.fail("discovered again"),
+    )
+    assert context._orchestrator_code_location() == "airflow"
+
+
+def test_no_known_location_refuses_the_launch(monkeypatch):
 
     monkeypatch.setattr(context, "load_wap_config", lambda: _wap(None))
-    monkeypatch.setattr("phlo.orchestrators.selection.get_active_orchestrator", missing)
+    monkeypatch.setattr(context, "_orchestrator_code_location", lambda: None)
     monkeypatch.setattr(
         context,
         "get_environment_targets",
@@ -97,3 +102,56 @@ def test_wait_settles_on_the_report_or_the_orchestrator(
         sleep=lambda seconds: None,
     )
     assert (outcome.published, outcome.reason_code) == (published, reason)
+
+
+def test_a_second_discovery_keeps_the_providers_the_first_registered(monkeypatch):
+    """Promotion compares a run's catalogue by identity, so discovery must not rebuild it."""
+    from phlo.application import discovery
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    runs: list[int] = []
+    registry = get_global_registry()
+
+    def discover(authentication):
+        runs.append(1)
+        # Discovery registers plugins, which moves the plugin registry's version.
+        registry._version += 1
+
+    monkeypatch.setattr(discovery, "_last_discovery", None)
+    monkeypatch.setattr(discovery, "_discover_capabilities", discover)
+    monkeypatch.setattr(registry, "_version", registry._version)
+    discovery.discover_capabilities()
+    discovery.discover_capabilities()
+    assert runs == [1]
+
+
+class _Nessie:
+    pass
+
+
+class _OtherCatalog:
+    pass
+
+
+@pytest.mark.parametrize(("loaded", "accepted"), [(_Nessie(), True), (_OtherCatalog(), False)])
+def test_a_rebuilt_catalogue_still_matches_but_another_provider_does_not(
+    monkeypatch, loaded, accepted
+):
+    launch_context = {"location": "loc", "environment": "dev"}
+    # Discovery ran again since promotion loaded its catalogue: a new instance.
+    monkeypatch.setattr(
+        context, "resolve_capability", lambda kind: SimpleNamespace(provider=_Nessie())
+    )
+    monkeypatch.setattr(
+        context,
+        "resolve_wap_context",
+        lambda environment, resolution: SimpleNamespace(to_dict=lambda: launch_context),
+    )
+    run = SimpleNamespace(tags={}, location="loc", asset_selection=None)
+    binding = {"context": launch_context}
+
+    if accepted:
+        context.validate_wap_context(run, binding, loaded)
+    else:
+        with pytest.raises(ValueError, match="process catalog"):
+            context.validate_wap_context(run, binding, loaded)

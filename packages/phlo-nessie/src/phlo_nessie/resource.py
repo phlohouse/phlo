@@ -49,6 +49,7 @@ _MAX_RETRIES = 3
 EVIDENCE_PROVIDER = "nessie"
 PUBLISH_BRANCH_PREFIX = "phlo-publish-"
 PUBLISHED_SOURCE_PROPERTY = "phlo.published_source_hash"
+REBASE_BRANCH_PREFIX = "phlo-rebase-"
 _BACKOFF_SCHEDULE = [0.5, 1.0]
 
 
@@ -611,6 +612,105 @@ class NessieResource:
             )
             return None
         return publish_branch, merge_hash
+
+    def rebase_branch(
+        self,
+        name: str,
+        *,
+        onto: str,
+        expected_hash: str,
+        onto_hash: str,
+        message: str | None = None,
+    ) -> str | None:
+        """Replay a branch's changes on top of ``onto`` at ``onto_hash``; return its new hash.
+
+        For a WAP staging branch whose target moved after launch: a scratch
+        branch at ``onto_hash`` gets the branch's commits merged in, and the
+        branch is moved there only while it still points at ``expected_hash``.
+        The result's first parent is ``onto_hash``, so publishing it stays a
+        strict fast-forward. Nessie refuses the merge when both sides changed
+        the same content key, and so does this (``None``): only work on
+        different tables is combined.
+        """
+        scratch = f"{REBASE_BRANCH_PREFIX}{name}"
+        stale = self.get_branch_hash(scratch)
+        if stale:
+            self._delete_branch_at(scratch, stale)
+        created = self._request(
+            "POST",
+            self._url("/api/v2/trees"),
+            params={"name": scratch, "type": "BRANCH"},
+            json={"type": "BRANCH", "name": onto, "hash": onto_hash},
+            timeout=10,
+        )
+        if self._status_code(created) >= 300:
+            logger.warning(
+                "nessie_resource_rebase_branch_failed",
+                branch_name=name,
+                status_code=self._status_code(created),
+                body=created.text[:200],
+            )
+            return None
+        try:
+            merged = self._request(
+                "POST",
+                self._url(f"/api/v2/trees/{scratch}@{onto_hash}/history/merge"),
+                json=_merge_body(
+                    name, expected_hash, message or f"Rebase {name} onto {onto}", None
+                ),
+                timeout=30,
+            )
+            result = merged.json() if self._status_code(merged) < 300 else {}
+            rebased = result.get("resultantTargetHash") if isinstance(result, dict) else None
+            if not isinstance(rebased, str) or not rebased:
+                # 409: both sides changed the same table, so they cannot be combined.
+                logger.warning(
+                    "nessie_resource_rebase_conflict",
+                    branch_name=name,
+                    onto=onto,
+                    status_code=self._status_code(merged),
+                    body=merged.text[:500],
+                )
+                return None
+            entry = self._commit_entry(scratch, rebased)
+            parents = (entry or {}).get("commitMeta", {}).get("parentCommitHashes")
+            if parents != [onto_hash, expected_hash]:
+                logger.warning(
+                    "nessie_resource_rebase_unexpected_parents",
+                    branch_name=name,
+                    rebased_hash=rebased,
+                )
+                return None
+            moved = self._request(
+                "PUT",
+                self._url(f"/api/v1/trees/branch/{name}"),
+                params={"expectedHash": expected_hash},
+                json={"type": "BRANCH", "name": scratch, "hash": rebased},
+                timeout=30,
+                retry=False,
+            )
+            if self._status_code(moved) >= 300:
+                return None
+            logger.info(
+                "nessie_resource_rebase_branch_succeeded",
+                branch_name=name,
+                onto=onto,
+                from_hash=expected_hash,
+                to_hash=rebased,
+            )
+            return rebased
+        finally:
+            leftover = self.get_branch_hash(scratch)
+            if leftover:
+                self._delete_branch_at(scratch, leftover)
+
+    def _delete_branch_at(self, name: str, branch_hash: str) -> None:
+        self._request(
+            "DELETE",
+            self._url(f"/api/v1/trees/branch/{name}"),
+            params={"expectedHash": branch_hash},
+            timeout=10,
+        )
 
     def _commit_entry(self, ref: str, commit_hash: str) -> dict[str, Any] | None:
         response = self._request(
