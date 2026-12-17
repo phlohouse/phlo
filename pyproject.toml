@@ -8,6 +8,7 @@ dev = [
     "phlo-alerting>=0.1.0",
     "phlo-alloy>=0.1.0",
     "phlo-airbyte>=0.1.0",
+    "phlo-airflow>=0.1.0",
     "phlo-api[notebook-host,notebooks]>=0.1.0",
     "phlo-catalog-plugin>=0.1.0",
     "phlo-core-plugins>=0.1.0",
@@ -63,7 +64,9 @@ dev = [
     "dagster-postgres>=0.29,<0.30",
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
-    "fastapi>=0.127.0,<0.137",
+    "fastapi>=0.142.0,<0.169",
+    # dagster-postgres breaks on SQLAlchemy 2.1 (see the Dagster Dockerfile).
+    "sqlalchemy>=2.0,<2.1",
     "libcst>=1.5.0",
     "pandas>=2.3.3",
     "pandera>=0.26.1",
@@ -165,6 +168,41 @@ ducklake = [
     "phlo-observe-plugin>=0.1.0",
     "phlo-openbao>=0.1.0",
 ]
+airflow = ["phlo-airflow>=0.1.0"]
+# Each stack without an orchestrator, for projects that pick one themselves
+# (`phlo init --orchestrator airflow` depends on phlo[lakehouse-core,airflow]).
+lakehouse-core = [
+    "phlo-alerting>=0.1.0",
+    "phlo-core-plugins>=0.1.0",
+    "phlo-api>=0.1.0",
+    "phlo-iceberg>=0.3.2",
+    "phlo-dlt>=0.3.2",
+    "phlo-dbt>=0.1.0",
+    "phlo-pandera>=0.3.2",
+    "phlo-postgres>=0.1.0",
+    "phlo-minio>=0.16.1",
+    "phlo-nessie>=0.3.2",
+    "phlo-oauth2-proxy>=0.18.0",
+    "phlo-observatory>=0.1.0",
+    "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
+    "phlo-trino>=0.1.0",
+]
+ducklake-core = [
+    "phlo-alerting>=0.1.0",
+    "phlo-core-plugins>=0.1.0",
+    "phlo-api>=0.1.0",
+    "phlo-ducklake>=0.1.0",
+    "phlo-duckdb[dbt]>=0.1.0",
+    "phlo-dlt>=0.3.2",
+    "phlo-dbt>=0.1.0",
+    "phlo-pandera>=0.3.2",
+    "phlo-postgres>=0.1.0",
+    "phlo-oauth2-proxy>=0.18.0",
+    "phlo-observatory>=0.1.0",
+    "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
+]
 files = ["phlo-files>=0.1.0"]
 fivetran = ["phlo-fivetran>=0.1.0"]
 observe = ["phlo-observe-plugin>=0.1.0"]
@@ -178,7 +216,7 @@ runtime = [
     "dagster>=1.13,<1.14",
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
-    "fastapi>=0.127.0,<0.137",
+    "fastapi>=0.142.0,<0.169",
     "pandas>=2.3.3",
     "pandera>=0.26.1",
     "psycopg2-binary>=2.9.11",
@@ -210,6 +248,7 @@ exclude_type_checking_imports = false
 root_packages = [
     "phlo",
     "phlo_airbyte",
+    "phlo_airflow",
     "phlo_alerting",
     "phlo_alloy",
     "phlo_api",
@@ -517,6 +556,7 @@ extra-paths = [
     "packages/phlo-airbyte/src",
     "packages/phlo-alerting/src",
     "packages/phlo-alloy/src",
+    "packages/phlo-airflow/src",
     "packages/phlo-api/src",
     "packages/phlo-clickstack/src",
     "packages/phlo-clickhouse/src",
@@ -626,6 +666,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-ducklake]
+workspace = true
+
+[tool.uv.sources.phlo-airflow]
 workspace = true
 
 [tool.uv.sources.phlo-files]

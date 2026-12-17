@@ -258,6 +258,24 @@ class ServiceUpgradePolicy:
         return policy
 
 
+def _runs_by_default(data: Mapping[str, Any]) -> bool:
+    """``default``, and for an orchestrator's service, only while that orchestrator is active."""
+    if not data.get("default", False):
+        return False
+    orchestrator = data.get("orchestrator")
+    if not orchestrator:
+        return True
+    from phlo.config.project_secrets import ProjectSecretsError
+    from phlo.orchestrators.selection import active_orchestrator_name
+
+    try:
+        return active_orchestrator_name() == orchestrator
+    except (ProjectSecretsError, OSError, ValueError):
+        # An unreadable phlo.yaml is reported by whatever reads it next; the
+        # service list alone must not replace that report with its own.
+        return True
+
+
 @dataclass(slots=True)
 class ServiceDefinition:
     """Represents a parsed service.yaml definition."""
@@ -342,6 +360,14 @@ class ServiceDefinition:
     # engines with when the project turns on query sign-in
     # (phlo.plugins.compose.query_auth).
     query_identity: dict[str, Any] | list[dict[str, Any]] = field(default_factory=dict)
+    # Set by a service that starts as root only to install the mounted project
+    # and then runs as the host user on Linux, so files it writes there stay the
+    # host's (``home``: the HOME it runs with). Execs into it run as that user too.
+    host_identity: dict[str, Any] = field(default_factory=dict)
+    # The orchestrator this service runs for. Such a service is a default only
+    # while that orchestrator is the project's active one, so installing a
+    # second orchestrator's package does not add its services to the stack.
+    orchestrator: str | None = None
     # Declared by a query engine that checks passwords: where it reads the
     # stack's identities when query sign-in is on.
     query_auth: dict[str, Any] = field(default_factory=dict)
@@ -514,7 +540,7 @@ class ServiceDefinition:
             description=data["description"],
             category=data.get("category", "core"),
             version=data.get("version", "latest"),
-            default=data.get("default", False),
+            default=_runs_by_default(data),
             profile=data.get("profile"),
             depends_on=data.get("depends_on", []),
             image=data.get("image"),
@@ -526,6 +552,8 @@ class ServiceDefinition:
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
             query_identity=data.get("query_identity") or {},
+            host_identity=data.get("host_identity") or {},
+            orchestrator=data.get("orchestrator"),
             query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
@@ -562,7 +590,7 @@ class ServiceDefinition:
             description=data.get("description", ""),
             category=data.get("category", "core"),
             version=data.get("version", "latest"),
-            default=data.get("default", False),
+            default=_runs_by_default(data),
             profile=data.get("profile"),
             depends_on=data.get("depends_on", []),
             image=data.get("image"),
@@ -574,6 +602,8 @@ class ServiceDefinition:
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
             query_identity=data.get("query_identity") or {},
+            host_identity=data.get("host_identity") or {},
+            orchestrator=data.get("orchestrator"),
             query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),

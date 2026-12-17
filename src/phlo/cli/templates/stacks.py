@@ -113,12 +113,14 @@ def apply_transform(project_dir: Path, transform: str) -> None:
         raise ValueError(f"unknown transform engine {transform!r}")
     pyproject = project_dir / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
-    match = re.search(r'"phlo\[([^\]]*)\]"', text)
+    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
     if match is None:
         raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
     extras = [*match.group(1).split(","), "transform"]
     pyproject.write_text(
-        text.replace(match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]"', 1),
+        text.replace(
+            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
+        ),
         encoding="utf-8",
     )
     config = project_dir / "phlo.yaml"
@@ -128,6 +130,53 @@ def apply_transform(project_dir: Path, transform: str) -> None:
     models = project_dir / "transforms"
     models.mkdir(exist_ok=True)
     (models / ".gitkeep").write_text("", encoding="utf-8")
+
+
+# Orchestrators a new project can start on. Dagster is the default and comes
+# with each stack's extra; another orchestrator swaps the stack's extra for its
+# orchestrator-free twin (``<stack>-core``) plus the orchestrator's own extra,
+# so only one orchestrator's services join the stack.
+ORCHESTRATORS = ("dagster", "airflow")
+_CORE_EXTRAS = {"defaults": "lakehouse-core", "ducklake": "ducklake-core"}
+
+
+def _with_env(text: str, key: str, value: str) -> str:
+    """Return phlo.yaml text with ``key: value`` in its env block."""
+    block = re.search(r"^env:[ \t]*(#.*)?$", text, re.MULTILINE)
+    if block is None:
+        if re.search(r"^env:", text, re.MULTILINE):
+            raise ValueError("The template's phlo.yaml has an inline env: value")
+        return text.rstrip("\n") + f"\nenv:\n  {key}: {value}\n"
+    line = f"  {key}: {value}\n"
+    return text[: block.end()] + "\n" + line + text[block.end() + 1 :]
+
+
+def apply_orchestrator(project_dir: Path, orchestrator: str) -> None:
+    """Set a freshly rendered project up to run on ``orchestrator``."""
+    if orchestrator == "dagster":
+        return
+    if orchestrator not in ORCHESTRATORS:
+        raise ValueError(f"unknown orchestrator {orchestrator!r}")
+    pyproject = project_dir / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
+    if match is None:
+        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
+    extras = [_CORE_EXTRAS.get(extra.strip(), extra.strip()) for extra in match.group(1).split(",")]
+    if not any(extra in _CORE_EXTRAS.values() for extra in extras):
+        raise ValueError("The template's phlo extra has no orchestrator-free twin")
+    extras.append(orchestrator)
+    pyproject.write_text(
+        text.replace(
+            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
+        ),
+        encoding="utf-8",
+    )
+    config = project_dir / "phlo.yaml"
+    config.write_text(
+        _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator),
+        encoding="utf-8",
+    )
 
 
 # Object stores outside the stack a new project can start on, by URL scheme:
@@ -196,12 +245,14 @@ def apply_object_store(project_dir: Path, location: str, region: str | None = No
         raise ValueError(f"--region is required with {location}, for example --region eu-west-2")
     pyproject = project_dir / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
-    match = re.search(r'"phlo\[([^\]]*)\]"', text)
+    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
     if match is None:
         raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
     extras = [*match.group(1).split(","), store.extra]
     pyproject.write_text(
-        text.replace(match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]"', 1),
+        text.replace(
+            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
+        ),
         encoding="utf-8",
     )
     lines = [

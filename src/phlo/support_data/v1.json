@@ -13,6 +13,7 @@
     "packages": [
       {"name": "phlo", "version": "0.20.0"},
       {"name": "phlo-airbyte", "version": "0.17.0"},
+      {"name": "phlo-airflow", "version": "0.1.0"},
       {"name": "phlo-alerting", "version": "0.19.0"},
       {"name": "phlo-alloy", "version": "0.17.0"},
       {"name": "phlo-api", "version": "0.20.0"},
@@ -184,6 +185,10 @@
       "status": "available_without_v1_guarantee",
       "components": [
         "package:phlo-airbyte",
+        "package:phlo-airflow",
+        "service:airflow",
+        "service:airflow-scheduler",
+        "service:airflow-dag-processor",
         "package:phlo-fivetran",
         "package:phlo-alloy",
         "package:phlo-grafana",
@@ -457,6 +462,18 @@
       "evidence": [
         "packages/phlo-airbyte/pyproject.toml",
         "packages/phlo-airbyte/tests"
+      ]
+    },
+    {
+      "name": "phlo-airflow",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Apache Airflow as the orchestrator instead of Dagster, chosen with `phlo init --orchestrator airflow`: each asset (or provider group) becomes a DAG with its checks, schedule, partitions, retries and lineage, and `phlo materialize`/`phlo status` go through it. Write-Audit-Publish runs and approve= holds are refused on Airflow.",
+      "evidence": [
+        "packages/phlo-airflow/pyproject.toml",
+        "packages/phlo-airflow/tests",
+        "docs/guides/run-phlo-on-airflow.md"
       ]
     },
     {
@@ -1371,6 +1388,42 @@
       "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
       "evidence": [
         "packages/phlo-airbyte/src/phlo_airbyte/airbyte-bootloader-setup.yaml"
+      ]
+    },
+    {
+      "name": "airflow",
+      "package": "phlo-airflow",
+      "source": "packages/phlo-airflow/src/phlo_airflow/service.yaml",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "evidence": [
+        "packages/phlo-airflow/src/phlo_airflow/service.yaml"
+      ]
+    },
+    {
+      "name": "airflow-scheduler",
+      "package": "phlo-airflow",
+      "source": "packages/phlo-airflow/src/phlo_airflow/airflow-scheduler.yaml",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "evidence": [
+        "packages/phlo-airflow/src/phlo_airflow/airflow-scheduler.yaml"
+      ]
+    },
+    {
+      "name": "airflow-dag-processor",
+      "package": "phlo-airflow",
+      "source": "packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "evidence": [
+        "packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml"
       ]
     },
     {

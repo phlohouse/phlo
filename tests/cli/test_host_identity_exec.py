@@ -44,7 +44,7 @@ def test_dbt_compile_hook_execs_as_the_host_user(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(
         "phlo.infrastructure.container_backend.container_host_identity", lambda _name: (1000, 1000)
     )
-    command = hooks._dagster_exec("demo-dagster-1", "dbt compile")
+    command = hooks._orchestrator_exec("demo-dagster-1", "dbt compile")
     assert command[command.index("--user") + 1] == "1000:1000"
     assert "HOME=/var/lib/phlo-runtime" in command
     assert "demo-dagster-1" in command

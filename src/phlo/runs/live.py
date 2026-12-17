@@ -19,6 +19,7 @@ from typing import Any
 import click
 
 from phlo.runs import journal, services
+from phlo.runs.journal import short_run_id
 from phlo.runs.render import Style, clock, duration, plain, render_tree
 from phlo.runs.tree import (
     LOG_EVENT,
@@ -134,8 +135,8 @@ def run_result_lines(trees: list[RunTree]) -> list[str]:
     for tree in trees:
         took = duration(tree.duration_ms)
         lines.append(
-            f"\nrun {tree.run_id[:8]}  {tree.status}{'  in ' + took if took else ''}"
-            f"   (phlo logs --run {tree.run_id[:8]})"
+            f"\nrun {short_run_id(tree.run_id)}  {tree.status}{'  in ' + took if took else ''}"
+            f"   (phlo logs --run {short_run_id(tree.run_id)})"
         )
     return lines
 
@@ -180,7 +181,7 @@ def follow_everything(
             attributes = event.get("attributes") or {}
             if attributes.get("kind") == "step":
                 when = style(clock(str(event.get("observed_at") or "")) or "        ", dim=True)
-                run = style(f"run {str(journal.event_run_id(event) or '')[:8]}", dim=True)
+                run = style(f"run {short_run_id(str(journal.event_run_id(event) or ''))}", dim=True)
                 click.echo(
                     f"{when}  {style('▶', fg='cyan')} {style(step_key(event), bold=True)}  {run}"
                 )

@@ -129,6 +129,7 @@ def test_dbt_run_local_uses_host_dbt(monkeypatch, tmp_path) -> None:
             dbt_profiles_path_for=lambda _p: profiles_dir,
         ),
     )
+    monkeypatch.setattr("phlo_dbt.transformer.resolve_dbt_executable", lambda: "dbt")
     monkeypatch.setattr("phlo_dbt.cli_plugin.ensure_dbt_profile", lambda *_args, **_kwargs: None)
     imported_manifests: list[Path] = []
     monkeypatch.setattr(

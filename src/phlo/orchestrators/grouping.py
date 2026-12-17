@@ -1,5 +1,8 @@
 """Plan compatible asset groups without changing execution policies or graph order.
 
+Shared by every orchestrator adapter so a provider group (one dlt source that
+lands several tables) runs as one step whichever orchestrator runs it.
+
 Groups share one provider contract and equal partitions, resources, and routing.
 Contraction cycles retain individual runners across the complete asset graph.
 """

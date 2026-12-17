@@ -18,7 +18,7 @@ from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
 from phlo.plugins.base.image_build import ImageBuildContribution
-from phlo.plugins.compose.artifacts import HOST_IDENTITY_SERVICES, render_shared_gitignore
+from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL, render_shared_gitignore
 from phlo.plugins.compose.env import (
     generate_env as _generate_env,
 )
@@ -704,21 +704,31 @@ class ComposeGenerator:
             )
 
     def _apply_host_identity(self, config: dict[str, Any], service: ServiceDefinition) -> None:
-        if service.name in HOST_IDENTITY_SERVICES:
+        if service.host_identity:
+            home = str(service.host_identity.get("home") or "")
+            if not home.startswith("/"):
+                raise ValueError(f"{service.name}: host_identity.home must be an absolute path")
+            # Marks the rendered service for the host-override repair and for
+            # execs, which only see the Compose file.
+            labels = config.setdefault("labels", {})
+            if isinstance(labels, dict):
+                labels[HOST_IDENTITY_LABEL] = home
+            else:
+                labels.append(f"{HOST_IDENTITY_LABEL}={home}")
             if platform.system() == "Linux":
                 uid, gid = self.host_identity or (os.getuid(), os.getgid())
                 # Start as root so the entrypoint can install the mounted project's
-                # dependencies, then drop to the host identity before Dagster starts.
+                # dependencies, then drop to the host identity before the service starts.
                 config.pop("user", None)
                 environment = config.setdefault("environment", {})
                 if isinstance(environment, dict):
-                    environment.setdefault("HOME", "/opt/dagster")
+                    environment.setdefault("HOME", home)
                     environment["PHLO_RUNTIME_UID"] = str(uid)
                     environment["PHLO_RUNTIME_GID"] = str(gid)
                 elif isinstance(environment, list) and not any(
                     item.startswith("HOME=") for item in environment if isinstance(item, str)
                 ):
-                    environment.append("HOME=/opt/dagster")
+                    environment.append(f"HOME={home}")
                     environment.append(f"PHLO_RUNTIME_UID={uid}")
                     environment.append(f"PHLO_RUNTIME_GID={gid}")
             else:

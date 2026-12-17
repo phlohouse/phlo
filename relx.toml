@@ -28,6 +28,7 @@ files = ["registry/support/v1.json", "src/phlo/support_data/v1.json"]
 packages = [
     "phlo",
     "phlo-airbyte",
+    "phlo-airflow",
     "phlo-alerting",
     "phlo-alloy",
     "phlo-api",
@@ -104,6 +105,17 @@ packages = ["phlo-dagster"]
 search = "image: ghcr.io/phlohouse/{name}:{current_version}"
 replace = "image: ghcr.io/phlohouse/{name}:{next_version}"
 # ReleaseX checks this count independently for each package/file pair.
+expected_matches = 1
+
+[[release.replacements]]
+files = [
+    "packages/phlo-airflow/src/phlo_airflow/service.yaml",
+    "packages/phlo-airflow/src/phlo_airflow/airflow-scheduler.yaml",
+    "packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml",
+]
+packages = ["phlo-airflow"]
+search = "image: ghcr.io/phlohouse/{name}:{current_version}"
+replace = "image: ghcr.io/phlohouse/{name}:{next_version}"
 expected_matches = 1
 
 [[release.replacements]]

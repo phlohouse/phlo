@@ -35,10 +35,6 @@ from phlo.plugins.discovery.services import ServiceDiscovery
 
 logger = get_logger(__name__)
 
-# Services that install the mounted project's dependencies when they start, so
-# they only see a newly installed plugin package after a restart.
-_PROJECT_RUNTIME_SERVICES = ("dagster-code", "dagster", "dagster-daemon")
-
 
 def _load_project_config(config_file: Path) -> dict:
     """Load project config, ensuring a mapping root."""
@@ -305,8 +301,15 @@ def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
         rendered = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         rendered = {}
-    present = set((rendered.get("services") or {}).keys())
-    services = [name for name in _PROJECT_RUNTIME_SERVICES if name in present]
+    # Services that install the mounted project's dependencies when they start
+    # (they declare host_identity) only see a new plugin package after a restart.
+    from phlo.plugins.compose.artifacts import host_identity_home
+
+    services = [
+        name
+        for name, config in (rendered.get("services") or {}).items()
+        if host_identity_home(config) is not None
+    ]
     if not services:
         return
     click.echo(f"Restarting {', '.join(services)} to load the new packages...")

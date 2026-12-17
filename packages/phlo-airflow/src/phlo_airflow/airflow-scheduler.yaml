@@ -1,0 +1,147 @@
+name: airflow-scheduler
+description: Airflow scheduler; runs the project's DAGs with the LocalExecutor
+category: orchestration
+default: true
+# Part of the stack only while Airflow is the active orchestrator.
+orchestrator: airflow
+phlo_dev: true
+
+image: ghcr.io/phlohouse/phlo-airflow:0.1.0
+build:
+  context: .
+  dockerfile: airflow/Dockerfile
+  args:
+    PHLO_VERSION: ${PHLO_VERSION:-}
+    PHLO_AIRFLOW_VERSION: ${PHLO_AIRFLOW_VERSION:-}
+    PHLO_DEV_MODE: ""
+    PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
+    PHLO_UV_LOCKED: ${PHLO_UV_LOCKED:-}
+  # Installed packages can extend this image (see the Dockerfile's
+  # phlo:image-build markers); an extended image is built here, not pulled.
+  extension_point: phlo-runtime
+
+uses:
+  - object_store
+  - data_catalog
+
+# Starts as root to install the mounted project, then runs as the host user
+# on Linux so the files it writes there stay the host's.
+host_identity:
+  home: /opt/airflow
+
+# Exports telemetry to whichever collector the stack runs, when it runs one.
+client_of: [telemetry]
+
+# Runs reach the catalog and the query engine, so the scheduler waits for them
+# and for the API server (which migrated Airflow's database).
+depends_on:
+  - airflow
+  - nessie
+  - trino
+
+compose:
+  # Tasks run inside the scheduler (LocalExecutor), like Dagster's run workers.
+  mem_limit: 4g
+  restart: unless-stopped
+  labels:
+    phlo.backup.online: "true"
+  environment:
+    # Dropped unless a data_catalog service (phlo-catalog) is enabled.
+    PHLO_CATALOG_URL: "{{data_catalog.url}}"
+    PHLO_ORCHESTRATOR: airflow
+    PHLO_AIRFLOW_ROLE: scheduler
+    AIRFLOW_HOME: /opt/airflow
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/phlo-airflow-dags
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    # Schedules run out of the box, as on Dagster; pause a DAG in Airflow to stop one.
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+    # Importing a project's workflows (dlt sources, dbt manifests) can take a while.
+    AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: "300"
+    AIRFLOW__DAG_PROCESSOR__DAG_FILE_PROCESSOR_TIMEOUT: "330"
+    AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+    AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL: "60"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow:8080/execution/
+    # Sign-in is phlo's choice to offer, not Airflow's to force: with the sign-in
+    # gateway (phlo init --auth) the UI is published only behind it.
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+    AIRFLOW__LOGGING__BASE_LOG_FOLDER: /opt/airflow/logs
+    PYTHONPATH: /app
+    PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
+    MINIO_ROOT_USER: "{{object_store.access_key?}}"
+    AWS_ACCESS_KEY_ID: ${AIRFLOW_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
+    AWS_REGION: "{{object_store.region?}}"
+    AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
+    # Read by the Trino and Nessie adapters when they create catalogs.
+    S3_ENDPOINT: "{{object_store.endpoint}}"
+    S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+    ICEBERG_S3_ACCESS_KEY: ${AIRFLOW_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
+    ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
+    ICEBERG_S3_REGION: "{{object_store.region?}}"
+    NESSIE_HOST: nessie
+    NESSIE_PORT: 19120
+    TRINO_HOST: trino
+    TRINO_USER: ${AIRFLOW_TRINO_USER:-phlo-airflow}
+    TRINO_PORT: 8080
+    TRINO_CATALOG: iceberg
+    PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
+    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+    ICEBERG_STAGING_PATH: "{{object_store.root}}/stage"
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    POSTGRES_USER: ${POSTGRES_USER:-phlo}
+    POSTGRES_DB: ${POSTGRES_DB:-phlo}
+    WORKFLOWS_PATH: /app/workflows
+    PHLO_WORKFLOWS_PATH: /app/workflows
+    PHLO_PROJECT_PATH: /app
+    # Keep the run journal (.phlo/runs) that `phlo logs --run` reads.
+    PHLO_RUN_JOURNAL: ${PHLO_RUN_JOURNAL:-true}
+    PHLO_RUN_KEEP_DEBUG: ${PHLO_RUN_KEEP_DEBUG:-true}
+    PHLO_PROJECT: ${PHLO_PROJECT:-}
+    PHLO_HOST_PLATFORM: ${PHLO_HOST_PLATFORM:-}
+    DISABLE_PANDERA_IMPORT_WARNING: "True"
+  # Opt-in observability wiring: a non-empty OBSERVE_HTTP_ENDPOINT at generation
+  # time sends run events to the in-cluster phlo-observer service.
+  conditional_environment:
+    OBSERVE_HTTP_ENDPOINT:
+      OBSERVE_HTTP_ENDPOINT: "http://phlo-observer:8080/v1/events"
+  entrypoint: ["/usr/local/bin/phlo-airflow-entrypoint.sh"]
+  command: ["airflow", "scheduler"]
+  volumes:
+    - ./airflow:/opt/airflow
+    - ../:/app
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    AIRFLOW_SECRET: ${AIRFLOW_SECRET:?Run phlo services init to generate AIRFLOW_SECRET}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${AIRFLOW_DB:-airflow}
+    MINIO_ROOT_PASSWORD: "{{object_store.secret_key?}}"
+    AWS_SECRET_ACCESS_KEY: ${AIRFLOW_MINIO_SECRET_KEY:-{{object_store.secret_key?}}}
+    ICEBERG_S3_SECRET_KEY: ${AIRFLOW_MINIO_SECRET_KEY:-{{object_store.secret_key?}}}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
+    SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-}
+  # Observer credentials only reach the container when the observer is wired in.
+  conditional_variables:
+    # The data catalogue's push token, generated once the catalogue is added.
+    PHLO_CATALOG_INGEST_TOKEN:
+      PHLO_CATALOG_INGEST_TOKEN: ${PHLO_CATALOG_INGEST_TOKEN:-}
+    OBSERVE_HTTP_ENDPOINT:
+      OBSERVE_HTTP_TOKEN: "${OBSERVE_HTTP_TOKEN:-}"
+      OBSERVE_HTTP_API_KEY: "${OBSERVE_HTTP_API_KEY:-}"
+    # Query sign-in (query_auth in phlo.yaml): Airflow's own Trino identity.
+    PHLO_QUERY_AUTH:
+      TRINO_USER: ${AIRFLOW_TRINO_USER:-phlo-airflow}
+      TRINO_PASSWORD: ${AIRFLOW_TRINO_PASSWORD:?Run phlo services init to generate AIRFLOW_TRINO_PASSWORD}
+
+# Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
+# trust the stack CA and reach MinIO, Nessie, Trino and PostgreSQL over TLS.
+tls:
+  client: true
+  compose:
+    environment:
+      AWS_S3_ENDPOINT: "{{object_store.tls_endpoint}}"
+      ICEBERG_S3_ENDPOINT: "{{object_store.tls_endpoint}}"

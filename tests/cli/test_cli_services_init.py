@@ -689,6 +689,7 @@ def test_compose_generator_sets_host_user_for_project_writing_services(
         category="orchestration",
         default=True,
         compose={"user": "root"},
+        host_identity={"home": "/opt/dagster"},
     )
     unrelated = ServiceDefinition(
         name="trino",
@@ -768,6 +769,7 @@ def test_compose_generator_maps_host_user_to_container_root_under_rootless_docke
             category="orchestration",
             default=True,
             compose={"environment": {"EXISTING": "value"}},
+            host_identity={"home": "/opt/dagster"} if name == "dagster" else {},
         )
         for name in ("dagster", "phlo-api")
     ]
@@ -795,6 +797,7 @@ def test_compose_generator_adds_home_to_list_environment_on_linux(
         category="orchestration",
         default=True,
         compose={"environment": ["EXISTING=value"]},
+        host_identity={"home": "/opt/dagster"},
     )
 
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))

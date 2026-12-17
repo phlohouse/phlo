@@ -2,6 +2,8 @@ name: dagster
 description: Data orchestration platform for workflows and pipelines
 category: orchestration
 default: true
+# Part of the stack only while Dagster is the active orchestrator.
+orchestrator: dagster
 phlo_dev: true
 gitignore:
   - dagster/storage/
@@ -26,6 +28,11 @@ build:
 uses:
   - object_store
   - data_catalog
+
+# Starts as root to install the mounted project, then runs as the host user
+# on Linux so the files it writes there stay the host's.
+host_identity:
+  home: /opt/dagster
 
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]

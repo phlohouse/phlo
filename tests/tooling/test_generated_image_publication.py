@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,13 @@ def _is_remote_build_context(service: dict[str, Any]) -> bool:
     return str(build.get("context", "")).startswith(("http://", "https://", "git@", "ssh://"))
 
 
+def _package_version(package: str) -> str:
+    pyproject = tomllib.loads(
+        (REPO_ROOT / "packages" / package / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    return str(pyproject["project"]["version"])
+
+
 def test_every_generated_build_uses_a_versioned_ghcr_image() -> None:
     build_definitions: list[tuple[Path, str]] = []
     remote_builds: list[tuple[Path, dict[str, Any], str]] = []
@@ -76,6 +84,13 @@ def test_every_generated_build_uses_a_versioned_ghcr_image() -> None:
     # blessed-core release set.
     api_image = next(image for image in release_images if "/phlo-api:" in image)
     release_images.add(api_image.replace("/phlo-api:", "/phlo-notebook-kernels:"))
+    # The preview Airflow orchestrator is versioned with phlo-airflow, outside the
+    # release set; its three services share one image.
+    airflow_images = {
+        image for service_file, image in build_definitions if "phlo-airflow" in service_file.parts
+    }
+    assert airflow_images == {f"ghcr.io/phlohouse/phlo-airflow:{_package_version('phlo-airflow')}"}
+    release_images |= airflow_images
     assert {image for _, image in build_definitions} == release_images
     for service_file, image in build_definitions:
         assert image.startswith("ghcr.io/phlohouse/phlo-"), service_file

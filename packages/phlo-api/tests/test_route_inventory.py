@@ -13,6 +13,7 @@ import inspect
 import re
 
 import pytest
+from phlo_api.route_table import app_routes, flat_routes
 from fastapi import APIRouter, FastAPI
 
 from phlo_api.main import app
@@ -155,10 +156,9 @@ _PUBLIC_NON_GET_ROUTES: frozenset[tuple[str, str]] = frozenset()
 
 def _mutation_routes(routes: list) -> set[tuple[str, str]]:
     inventory: set[tuple[str, str]] = set()
-    for route in routes:
-        methods = set(getattr(route, "methods", None) or ())
-        for method in methods - _READ_METHODS:
-            inventory.add((method, route.path))
+    for entry in flat_routes(routes):
+        for method in entry.methods - _READ_METHODS:
+            inventory.add((method, entry.path))
     return inventory
 
 
@@ -186,9 +186,9 @@ _GUARD_CALL = re.compile(r"\b(require_scope|check_[a-z_]+)\s*\(")
 
 def _endpoint_dispatch_source(path: str, method: str) -> str:
     """Handler source plus one level of phlo_api callees (delegated guards)."""
-    for route in app.routes:
-        if getattr(route, "path", None) == path and method in set(route.methods or ()):
-            endpoint = route.endpoint
+    for entry in app_routes(app):
+        if entry.path == path and method in entry.methods:
+            endpoint = entry.endpoint
             break
     else:
         raise AssertionError(f"{method} {path} is not mounted")

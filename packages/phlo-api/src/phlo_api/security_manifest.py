@@ -30,6 +30,7 @@ from phlo.security.mode import (
     requires_http_authorization,
 )
 
+from phlo_api.route_table import flat_routes
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
@@ -955,23 +956,11 @@ def _all_manifest_names() -> list[str]:
 
 def _http_routes(routes: Iterable[Any], prefix: str = "") -> list[tuple[str, str, Any, str]]:
     """Flatten eager and lazy FastAPI router inclusions for boundary checks."""
-    resolved: list[tuple[str, str, Any, str]] = []
-    for route in routes:
-        included_router = getattr(route, "original_router", None)
-        include_context = getattr(route, "include_context", None)
-        include_prefix = getattr(include_context, "prefix", None)
-        if included_router is not None and isinstance(include_prefix, str):
-            resolved.extend(
-                _http_routes(getattr(included_router, "routes", ()), prefix + include_prefix)
-            )
-            continue
-
-        methods = getattr(route, "methods", None)
-        path = getattr(route, "path", None)
-        name = getattr(route, "name", None)
-        if methods and path and name:
-            resolved.append((name, prefix + path, route, prefix))
-    return resolved
+    return [
+        (entry.name, entry.path, entry.route, entry.prefix)
+        for entry in flat_routes(routes, prefix)
+        if entry.methods and entry.name
+    ]
 
 
 def validate_manifest(app: Any) -> tuple[OperationSpec, ...]:

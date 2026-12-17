@@ -82,6 +82,55 @@
       "source": "packages/phlo-airbyte/src/phlo_airbyte/airbyte-temporal-setup.yaml"
     },
     {
+      "default": true,
+      "depends_on": [
+        "postgres"
+      ],
+      "name": "airflow",
+      "package": "phlo-airflow",
+      "ports": [
+        {
+          "container_port": 8080,
+          "env_var": "AIRFLOW_PORT",
+          "host_ip": null,
+          "host_port": 10016,
+          "protocol": "tcp"
+        }
+      ],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-airflow/src/phlo_airflow/service.yaml"
+    },
+    {
+      "default": true,
+      "depends_on": [
+        "airflow"
+      ],
+      "name": "airflow-dag-processor",
+      "package": "phlo-airflow",
+      "ports": [],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml"
+    },
+    {
+      "default": true,
+      "depends_on": [
+        "airflow",
+        "nessie",
+        "trino"
+      ],
+      "name": "airflow-scheduler",
+      "package": "phlo-airflow",
+      "ports": [],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-airflow/src/phlo_airflow/airflow-scheduler.yaml"
+    },
+    {
       "default": false,
       "depends_on": [],
       "name": "alerts-docker",

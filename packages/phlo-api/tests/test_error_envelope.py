@@ -14,6 +14,7 @@ import types
 import typing
 
 import pytest
+from phlo_api.route_table import app_routes
 from fastapi.routing import APIRoute
 
 from phlo_api.api import maintenance, observability
@@ -39,12 +40,13 @@ def _response_model_unions_in_bare_dict(model: object) -> bool:
 
 def test_no_mounted_route_response_model_unions_in_a_bare_dict() -> None:
     offenders = []
-    for route in app.routes:
+    for entry in app_routes(app):
+        route = entry.route
         if not isinstance(route, APIRoute):
             continue
         model = route.response_model
         if model is not None and _response_model_unions_in_bare_dict(model):
-            offenders.append(f"{sorted(route.methods)} {route.path}")
+            offenders.append(f"{sorted(route.methods)} {entry.path}")
     assert offenders == []
 
 

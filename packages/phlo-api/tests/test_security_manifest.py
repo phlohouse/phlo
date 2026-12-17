@@ -14,6 +14,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from phlo_api.route_table import app_routes
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
@@ -85,15 +86,15 @@ def _principal(subject: str = "viewer") -> tuple[AuthPrincipal, Principal]:
 def test_http_route_manifest_covers_every_registered_route() -> None:
     resolved = validate_manifest(app)
     actual_operations = {
-        (method, route.path)
-        for route in app.routes
-        if getattr(route, "methods", None)
-        for method in route.methods
+        (method, entry.path)
+        for entry in app_routes(app)
+        if entry.methods
+        for method in entry.methods
     }
     resolved_operations = {(method, spec.path) for spec in resolved for method in spec.methods}
     assert resolved_operations == actual_operations
     assert len(HTTP_ROUTE_MANIFEST) == len(
-        {getattr(route, "name", None) for route in app.routes if getattr(route, "methods", None)}
+        {entry.name for entry in app_routes(app) if entry.methods}
     )
 
 

@@ -177,13 +177,27 @@ def _add_plugin_commands(plugin_names: Iterable[str]) -> None:
     from phlo.plugins.discovery.registry import get_global_registry
 
     registry = get_global_registry()
-    added_count = 0
+    plugins: list[CliCommandPlugin] = []
     for name in plugin_names:
         plugin = registry.get("cli_command", name)
         if plugin is None:
             logger.warning("cli_plugin_missing_in_registry", plugin_name=name)
             continue
-        plugin = cast(CliCommandPlugin, plugin)
+        plugins.append(cast(CliCommandPlugin, plugin))
+    if any(getattr(plugin, "orchestrator", None) for plugin in plugins):
+        from phlo.orchestrators.selection import active_orchestrator_name
+
+        active = active_orchestrator_name()
+        # Commands bound to an orchestrator the project does not run on would
+        # talk to services it does not have, so only the active one's are added;
+        # they come first, so a shared name (materialize) is the active one's.
+        plugins = [
+            plugin for plugin in plugins if getattr(plugin, "orchestrator", None) in (None, active)
+        ]
+        plugins.sort(key=lambda plugin: 0 if getattr(plugin, "orchestrator", None) else 1)
+    added_count = 0
+    for plugin in plugins:
+        name = plugin.metadata.name
         for command in plugin.get_cli_commands():
             if (
                 command.name is None
@@ -392,6 +406,16 @@ def _has_existing_content(project_dir: Path) -> bool:
     ),
 )
 @click.option(
+    "--orchestrator",
+    type=click.Choice(["dagster", "airflow"]),
+    default="dagster",
+    show_default=True,
+    help=(
+        "Orchestrator that runs the project's assets and schedules: dagster, or "
+        "airflow (Apache Airflow 3 in place of Dagster)."
+    ),
+)
+@click.option(
     "--object-store",
     "object_store",
     metavar="URL",
@@ -416,6 +440,7 @@ def init(
     template: str,
     stack: str,
     transform: str,
+    orchestrator: str,
     object_store: str | None,
     region: str | None,
     force: bool,
@@ -434,6 +459,7 @@ def init(
         phlo init weather-pipeline --template csv-batch
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
         phlo init shop --transform phlo-transform  # SQL models without dbt
+        phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
         phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -491,7 +517,14 @@ def init(
     # Create project structure
     try:
         selected_template = _create_project_structure(
-            project_dir, project_metadata_name, template, stack, transform, object_store, region
+            project_dir,
+            project_metadata_name,
+            template,
+            stack,
+            transform,
+            object_store,
+            region,
+            orchestrator=orchestrator,
         )
         next_steps = _with_object_store_steps(_render_next_steps(selected_template), object_store)
 
@@ -505,6 +538,7 @@ def init(
                         "stack": stack,
                         "object_store": object_store,
                         "transform": transform,
+                        "orchestrator": orchestrator,
                         "generated_paths": list(selected_template.metadata.generated_paths),
                         "next_steps": (
                             [f"cd {project_dir}", *next_steps]
@@ -600,11 +634,14 @@ def _create_project_structure(
     transform: str = "dbt",
     object_store: str | None = None,
     region: str | None = None,
+    *,
+    orchestrator: str = "dagster",
 ):
     """Resolve the named project template, validate its packages, apply stack and transform."""
     from phlo.cli.templates.stacks import (
         STACKS,
         apply_object_store,
+        apply_orchestrator,
         apply_stack,
         apply_transform,
         object_store_for,
@@ -644,6 +681,12 @@ def _create_project_structure(
     except ValueError as exc:
         raise click.ClickException(
             f"Template '{template}' cannot use transform '{transform}': {exc}"
+        ) from exc
+    try:
+        apply_orchestrator(project_dir, orchestrator)
+    except ValueError as exc:
+        raise click.ClickException(
+            f"Template '{template}' cannot use orchestrator '{orchestrator}': {exc}"
         ) from exc
     if object_store:
         try:

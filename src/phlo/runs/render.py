@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from phlo.runs.diff import Change, RunDiff, ranked, template
-from phlo.runs.journal import RunSummary
+from phlo.runs.journal import RunSummary, short_run_id
 from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
 from phlo.runs.tree import Attempt, Node, RunTree, Step
@@ -314,7 +314,7 @@ def render_tree(
 ) -> list[str]:
     """The whole run as lines of text."""
     min_level = _LOG_LEVELS.get(level.lower(), 20)
-    short = tree.run_id[:8]
+    short = short_run_id(tree.run_id)
     status = {
         "failed": style("failed", fg="red", bold=True),
         "ok": style("ok", fg="green", bold=True),
@@ -375,7 +375,9 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
         when = _started(run.started_at)
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
         partition = f"  partition {run.partition}" if run.partition else ""
-        lines.append(f"{run.run_id[:8]}  {status}  {when:<19}  {assets or '-'}{partition}")
+        lines.append(
+            f"{short_run_id(run.run_id)}  {status}  {when:<19}  {assets or '-'}{partition}"
+        )
     return lines
 
 
@@ -406,7 +408,7 @@ def describe_change(change: Change) -> str:
 def render_diff(diff: RunDiff, *, style: Style = plain) -> list[str]:
     """What differs between a run and the last good run of the same steps."""
     took = duration(diff.baseline_duration_ms)
-    head = f"run {diff.run_id[:8]} against run {diff.baseline_id[:8]}"
+    head = f"run {short_run_id(diff.run_id)} against run {short_run_id(diff.baseline_id)}"
     head += f"  started {_when(diff.baseline_started_at)}"
     if took:
         head += f"  succeeded in {took}"
@@ -482,9 +484,7 @@ def running_line(run: Running, style: Style = plain) -> str:
     parts.append(run.doing)
     took = f"{duration(run.elapsed_ms)} so far" + (f" ({run.usual})" if run.usual else "")
     parts.append(style(took, fg="yellow") if run.slow else took)
-    return (
-        f"  {style('▶', fg='cyan')} {' · '.join(parts)}  {style('run ' + run.run_id[:8], dim=True)}"
-    )
+    return f"  {style('▶', fg='cyan')} {' · '.join(parts)}  {style('run ' + short_run_id(run.run_id), dim=True)}"
 
 
 def unusual_lines(items: list[Unusual], style: Style = plain) -> list[str]:
