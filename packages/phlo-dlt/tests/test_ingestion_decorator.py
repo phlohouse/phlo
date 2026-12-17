@@ -35,6 +35,16 @@ from pyiceberg.schema import Schema
 from pyiceberg.types import NestedField, StringType
 
 
+LOAD_COLUMNS = [
+    "_dlt_load_id",
+    "_dlt_id",
+    "_phlo_row_id",
+    "_phlo_ingested_at",
+    "_phlo_partition_date",
+    "_phlo_run_id",
+]
+
+
 @pytest.fixture(autouse=True)
 def _clear_ingestion_registry() -> None:
     """Clear the ingestion asset registry before each test."""
@@ -392,12 +402,15 @@ def test_staged_checks_are_complete_and_emitted_once_before_strict_failure(
 
 
 @pytest.mark.parametrize("strict", [True, False])
-def test_no_data_emits_executor_check_without_running_domain_callbacks(monkeypatch, strict) -> None:
+def test_no_data_runs_checks_on_no_rows(monkeypatch, strict) -> None:
     class EmptyRows(DataFrameModel):
         id: int
 
-    def domain(_frame):
-        pytest.fail("No-data ingestion must not run domain callbacks")
+    seen: list[tuple[list[str], int]] = []
+
+    def domain(frame):
+        seen.append((list(frame.columns), len(frame)))
+        return None
 
     monkeypatch.setattr(
         "phlo_dlt.decorator._resolve_table_store_capability",
@@ -424,8 +437,11 @@ def test_no_data_emits_executor_check_without_running_domain_callbacks(monkeypat
         logger=get_logger("test_empty_checks"),
     )
     results = list(get_ingestion_assets()[0].run.fn(runtime))
-    assert len(results) == 2
-    check, materialization = results
+    assert len(results) == 3
+    check, domain_check, materialization = results
+    assert seen == [(["id"], 0)]
+    assert isinstance(domain_check, CheckResult) and domain_check.passed
+    assert domain_check.check_name == "quality_domain"
     assert isinstance(check, CheckResult) and check.passed
     assert check.metadata["total_count"] == 0
     assert check.metadata["blocking"] is strict
@@ -861,7 +877,10 @@ class TestSchemaAutoGeneration:
             """Placeholder asset function used for decorator registration tests."""
             pass
 
-        assert test_asset._phlo_table_config.table_schema is explicit_schema
+        table_schema = test_asset._phlo_table_config.table_schema
+        assert isinstance(table_schema, pa.Schema)
+        assert table_schema.names == ["custom_field", *LOAD_COLUMNS]
+        assert not table_schema.field("custom_field").nullable
         spec = get_asset_spec("dlt_test_table")
         assert spec.key == "dlt_test_table"
 
@@ -1475,3 +1494,136 @@ def test_decorator_applies_asset_key_and_description() -> None:
     spec = get_asset_spec("custom.orders")
     assert spec.key == "custom.orders"
     assert spec.description == "Curated orders for the warehouse."
+
+
+ORDERS_SCHEMA = pa.schema(
+    [pa.field("order_id", pa.string(), nullable=False), ("amount", pa.float64())]
+)
+
+
+def _declared_schema(**options: Any) -> pa.Schema:
+    @phlo_ingestion(table_name="orders", unique_key="order_id", group="raw", **options)
+    def orders(partition_date: str):
+        return []
+
+    return orders._phlo_table_config.table_schema
+
+
+def test_explicit_table_schema_gets_the_load_columns() -> None:
+    schema = _declared_schema(table_schema=ORDERS_SCHEMA)
+
+    assert schema.names == ["order_id", "amount", *LOAD_COLUMNS]
+    assert schema.field("_phlo_ingested_at").type == pa.timestamp("us", tz="UTC")
+    assert not any(schema.field(name).nullable for name in LOAD_COLUMNS)
+
+
+def test_explicit_table_schema_keeps_load_columns_it_declares() -> None:
+    declared = ORDERS_SCHEMA.append(pa.field("_dlt_id", pa.string(), nullable=True))
+
+    schema = _declared_schema(table_schema=declared)
+
+    assert schema.names.count("_dlt_id") == 1
+    assert schema.field("_dlt_id").nullable
+
+
+def test_explicit_table_schema_without_phlo_metadata_gets_only_dlt_columns() -> None:
+    schema = _declared_schema(table_schema=ORDERS_SCHEMA, add_metadata_columns=False)
+
+    assert schema.names == ["order_id", "amount", "_dlt_load_id", "_dlt_id"]
+
+
+def test_drop_extra_keeps_the_declared_schema_as_written() -> None:
+    assert _declared_schema(table_schema=ORDERS_SCHEMA, schema_policy="drop_extra") is ORDERS_SCHEMA
+
+
+def _run_empty_load(monkeypatch, **options: Any) -> tuple[list[Any], list[bool]]:
+    """Run a decorated ingestion whose source returns no rows; return results and allow_empty."""
+    seen_allow_empty: list[bool] = []
+
+    def extract(**kwargs: Any) -> DltStagingResult:
+        seen_allow_empty.append(kwargs["allow_empty"])
+        if not kwargs["allow_empty"]:
+            raise RuntimeError("DLT pipeline completed without producing parquet files")
+        return DltStagingResult([], 0.01, None)
+
+    monkeypatch.setattr(
+        "phlo_dlt.decorator._resolve_table_store_capability",
+        lambda _runtime: (SimpleNamespace(), "unused-store"),
+    )
+    monkeypatch.setattr("phlo_dlt.executor.extract_to_parquet", extract)
+
+    @phlo_ingestion(
+        table_name="orders",
+        unique_key="order_id",
+        group="raw",
+        table_schema=ORDERS_SCHEMA,
+        **options,
+    )
+    def orders(partition_date: str):
+        return iter(())
+
+    runtime = SimpleNamespace(
+        partition_key="2026-12-13" if options.get("partitioned", True) else None,
+        run_id="empty-day",
+        tags={},
+        resources={},
+        logger=get_logger("test_empty_partition"),
+    )
+    results: list[Any] = []
+    try:
+        for result in get_ingestion_assets()[0].run.fn(runtime):
+            results.append(result)
+    except RuntimeError as exc:
+        results.append(exc)
+    return results, seen_allow_empty
+
+
+def test_partitioned_ingestion_with_no_rows_is_an_empty_load(monkeypatch) -> None:
+    results, allow_empty = _run_empty_load(monkeypatch)
+
+    assert allow_empty == [True]
+    assert len(results) == 1
+    assert results[0].status == "no_data"
+    assert results[0].metadata["rows_loaded"] == 0
+    assert results[0].metadata["partition_date"] == "2026-12-13"
+
+
+def test_partitioned_ingestion_can_require_rows(monkeypatch) -> None:
+    results, allow_empty = _run_empty_load(monkeypatch, allow_empty=False)
+
+    assert allow_empty == [False]
+    assert isinstance(results[-1], RuntimeError)
+
+
+def test_unpartitioned_ingestion_with_no_rows_still_fails_by_default(monkeypatch) -> None:
+    results, allow_empty = _run_empty_load(monkeypatch, partitioned=False)
+
+    assert allow_empty == [False]
+    assert isinstance(results[-1], RuntimeError)
+
+
+def test_unpartitioned_ingestion_can_accept_no_rows(monkeypatch) -> None:
+    results, allow_empty = _run_empty_load(monkeypatch, partitioned=False, allow_empty=True)
+
+    assert allow_empty == [True]
+    assert results[-1].status == "no_data"
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_a_row_count_check_can_fail_an_empty_load(monkeypatch, strict) -> None:
+    def has_rows(frame):
+        assert list(frame.columns) == ["order_id", "amount", *LOAD_COLUMNS]
+        return None if len(frame) else "no orders for the day"
+
+    results, _ = _run_empty_load(monkeypatch, quality_checks=[has_rows], strict_validation=strict)
+
+    check = results[0]
+    assert isinstance(check, CheckResult)
+    assert check.check_name == "quality_has_rows"
+    assert not check.passed
+    assert check.metadata["violation"] == "no orders for the day"
+    if strict:
+        assert isinstance(results[-1], RuntimeError)
+        assert "Domain quality check failed" in str(results[-1])
+    else:
+        assert results[-1].status == "no_data"

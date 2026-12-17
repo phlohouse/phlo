@@ -43,6 +43,8 @@ def _isolated_checkpoint(monkeypatch, tmp_path):
     import phlo_dagster.cli_backfill as module
 
     monkeypatch.setattr(module, "BACKFILL_STATE_FILE", tmp_path / ".phlo/backfill_state.json")
+    # The WAP launch queue lives in the project: keep it per test too.
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
 
 
 async def _ready(*_args, **_kwargs) -> None:

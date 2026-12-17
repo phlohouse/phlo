@@ -489,6 +489,43 @@ def _resolve_wap_target(
     return resolved, partition
 
 
+def _prepare_in_line(
+    logical_run_id: str,
+    environment: str | None,
+    keys: Sequence[str],
+    partitioning: WapPartitioning,
+    *,
+    timeout_seconds: float,
+    output_json: bool,
+) -> Any:
+    """Prepare the launch once earlier WAP runs of the same assets have settled.
+
+    Two runs that write the same table cannot both publish, so a run of an
+    asset that a schedule, watch or person is still running waits for it and
+    stages on what it published (``phlo.orchestrators.wap.serial``).
+    """
+    from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
+
+    def announce(blockers: list[str]) -> None:
+        click.echo(
+            f"Waiting for earlier WAP runs of {', '.join(keys)} to settle: {', '.join(blockers)}",
+            err=output_json,
+        )
+
+    try:
+        with waiting_in_line(
+            logical_run_id, keys, timeout_seconds=timeout_seconds, on_wait=announce
+        ):
+            return prepare_wap_launch(
+                logical_run_id=logical_run_id,
+                environment=environment,
+                asset_selection=list(keys),
+                partitioning=partitioning,
+            )
+    except WaitInLineTimeout as exc:
+        raise click.ClickException(f"{exc}. Nothing was launched.") from exc
+
+
 def _materialize_wap(
     wap_config: WapConfig,
     target: WapTarget,
@@ -549,11 +586,13 @@ def _materialize_wap(
         access_token=access_token,
         location=location,
     )
-    wap_launch = prepare_wap_launch(
-        logical_run_id=logical_run_id,
-        environment=environment,
-        asset_selection=resolved.keys,
-        partitioning=WapPartitioning(partition, resolved.partitioned_keys),
+    wap_launch = _prepare_in_line(
+        logical_run_id,
+        environment,
+        resolved.keys,
+        WapPartitioning(partition, resolved.partitioned_keys),
+        timeout_seconds=target.timeout or DEFAULT_WAIT_TIMEOUT_SECONDS,
+        output_json=output_json,
     )
     try:
         run_id = asyncio.run(

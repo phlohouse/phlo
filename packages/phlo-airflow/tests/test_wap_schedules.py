@@ -139,7 +139,8 @@ def test_finish_after_a_skipped_start_records_nothing(monkeypatch):
     wap_schedules.finish_batch(ti=Ti(), dag_run=SimpleNamespace(dag_id="d"), run_id="r")
 
 
-def test_a_failed_launch_leaves_the_change_to_be_seen_again(monkeypatch):
+def test_a_failed_launch_leaves_the_change_to_be_seen_again(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     from phlo_airflow import alerting
 
     remembered: list = []

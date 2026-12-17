@@ -7,7 +7,9 @@ publishes second is held as ``target_hash_drift``. Schedules and watches whose
 runs overlap (a slow run still going when the next tick fires, or a watched
 source changing again mid-run) would block each other that way.
 
-So unattended launches queue here first. A launch waits while an earlier run
+So launches queue here first: schedules and watches (which return and are
+started later by their orchestrator) and launches a person asked for (which
+wait in line, see ``waiting_in_line``). A launch waits while an earlier run
 of any of its assets is still unsettled (launched, running or waiting for
 promotion) or an earlier queued launch of them has not started, then
 prepares its launch against the target as it is once that run has settled.
@@ -23,7 +25,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Iterable, Sequence
+import time
+from collections.abc import Callable, Generator, Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -65,6 +69,7 @@ class QueuedLaunch:
     queued_at: datetime
     launch: dict[str, Any]
     build: str | None = None
+    joinable: bool = True
 
 
 def _parse_time(value: Any) -> datetime | None:
@@ -96,6 +101,7 @@ class WapLaunchQueue:
         launch: dict[str, Any] | None = None,
         *,
         build: str | None = None,
+        joinable: bool = True,
         now: datetime | None = None,
     ) -> QueuedLaunch:
         """Queue a launch, or return the launch already queued that covers it.
@@ -106,16 +112,19 @@ class WapLaunchQueue:
         ``build`` is returned instead of queueing a second one, since it will
         read the sources when it starts. A schedule that fires faster than its
         runs finish therefore keeps one launch waiting, not a growing backlog.
-        Callers compare the returned ID with their own to tell.
+        Callers compare the returned ID with their own to tell. A launch a
+        person asked for (``joinable=False``) never joins another launch and
+        no trigger joins it, so it stays theirs.
         """
         existing = self.get(logical_run_id)
         if existing is not None:
             return existing
         moment = now or datetime.now(UTC)
         key = sorted(set(assets))
-        for other in self.queued():
+        for other in self.queued() if joinable else ():
             if (
-                other.build == build
+                other.joinable
+                and other.build == build
                 and list(other.assets) == key
                 and other.queued_at + STALE_AFTER > moment
                 and not self._started(other.logical_run_id)
@@ -125,6 +134,7 @@ class WapLaunchQueue:
             "logical_run_id": logical_run_id,
             "assets": key,
             "build": build,
+            "joinable": joinable,
             "queued_at": moment.isoformat(),
             "launch": launch or {},
         }
@@ -234,6 +244,7 @@ class WapLaunchQueue:
             queued_at=queued_at,
             launch=launch if isinstance(launch, dict) else {},
             build=record.get("build"),
+            joinable=record.get("joinable", True) is not False,
         )
 
 
@@ -242,3 +253,64 @@ def project_launch_queue() -> WapLaunchQueue:
     from phlo.config.process import get_process_settings
 
     return WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+class WaitInLineTimeout(TimeoutError):
+    """Earlier runs of a launch's assets did not settle in time."""
+
+    def __init__(self, logical_run_id: str, waiting_for: Sequence[str]):
+        self.logical_run_id = logical_run_id
+        self.waiting_for = list(waiting_for)
+        super().__init__(
+            f"WAP run {logical_run_id} waited too long for earlier runs of its assets: "
+            + ", ".join(self.waiting_for)
+        )
+
+
+@contextmanager
+def waiting_in_line(
+    logical_run_id: str,
+    assets: Sequence[str],
+    *,
+    timeout_seconds: float,
+    on_wait: Callable[[list[str]], None] | None = None,
+    queue: WapLaunchQueue | None = None,
+    poll_seconds: float = 5.0,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> Generator[None]:
+    """Hold a launch a person asked for until earlier runs of its assets settled.
+
+    Prepare the launch inside the block: it then stages on what those runs
+    published, and later launches of the same assets queue behind it until
+    its report exists. ``on_wait`` hears whenever the runs waited for change.
+    Raises ``WaitInLineTimeout`` after ``timeout_seconds``; nothing was
+    prepared then.
+    """
+    queue = queue or project_launch_queue()
+    sleep = sleep or _sleep
+    clock = clock or time.monotonic
+    queue.enqueue(logical_run_id, assets, joinable=False)
+    try:
+        deadline = clock() + timeout_seconds
+        reported: list[str] = []
+        while blockers := queue.blockers(logical_run_id):
+            if blockers != reported:
+                logger.info(
+                    "wap_launch_waiting_in_line",
+                    logical_run_id=logical_run_id,
+                    waiting_for=blockers,
+                )
+                if on_wait is not None:
+                    on_wait(blockers)
+                reported = blockers
+            if clock() >= deadline:
+                raise WaitInLineTimeout(logical_run_id, blockers)
+            sleep(poll_seconds)
+        yield
+    finally:
+        queue.dequeue(logical_run_id)

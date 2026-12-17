@@ -76,6 +76,7 @@ from phlo_dagster.operations import find_materialization_run, get_run_status, wa
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
 from phlo.orchestrators.wap.context import WapPartitioning
+from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
     WapLaunchError,
@@ -544,11 +545,13 @@ def _run_wap_backfill(
                 checkpoint()
                 # Each partition's run also rebuilds the selection's
                 # unpartitioned assets, so every publication is consistent.
-                launch = prepare_wap_launch(
-                    logical_run_id=logical_run_id,
+                launch = _prepare_partition_in_line(
+                    logical_run_id,
+                    assets,
+                    partition_date,
                     environment=context.environment,
-                    asset_selection=assets.keys,
-                    partitioning=WapPartitioning(partition_date, assets.partitioned_keys),
+                    timeout_seconds=timeout_seconds,
+                    console=console,
                 )
                 lifecycle["phase"] = "submitting"
                 checkpoint()
@@ -618,6 +621,44 @@ def _run_wap_backfill(
         )
     else:
         console.print("\n[green]✓ WAP backfill complete and promoted![/green]")
+
+
+def _prepare_partition_in_line(
+    logical_run_id: str,
+    assets: WapSelection,
+    partition_date: str,
+    *,
+    environment: str | None,
+    timeout_seconds: float | None,
+    console: Console,
+) -> Any:
+    """Prepare a partition's launch once earlier WAP runs of its assets settled.
+
+    A schedule, watch or person may still be running these assets; two runs of
+    one table cannot both publish, so the partition waits for them and stages
+    on what they published. A timeout prepares nothing, so it ends the
+    backfill as a terminal failure and a resume starts the partition afresh.
+    """
+    try:
+        with waiting_in_line(
+            logical_run_id,
+            assets.keys,
+            timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
+            on_wait=lambda blockers: console.print(
+                f"Partition {partition_date} waits for earlier WAP runs of its assets: "
+                + ", ".join(blockers)
+            ),
+        ):
+            return prepare_wap_launch(
+                logical_run_id=logical_run_id,
+                environment=environment,
+                asset_selection=assets.keys,
+                partitioning=WapPartitioning(partition_date, assets.partitioned_keys),
+            )
+    except WaitInLineTimeout as exc:
+        raise WapLifecycleTerminalError(
+            f"{exc}. Nothing was launched for partition {partition_date}."
+        ) from exc
 
 
 class WapLifecycleTerminalError(click.ClickException):

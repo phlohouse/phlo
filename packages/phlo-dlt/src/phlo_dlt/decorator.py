@@ -79,6 +79,7 @@ from phlo_dlt.dlt_helpers import (
     get_branch_from_context,
     get_catalog_system_from_context,
     get_write_branch_from_context,
+    with_load_columns,
 )
 from phlo_dlt.evidence import EVIDENCE_PROVIDER
 from phlo_dlt.executor import DomainQualityValidationError, validate_runtime_options
@@ -344,6 +345,7 @@ def phlo_ingestion(
     asset_key: str | None = None,
     interval_column: str | None = None,
     interval_lookback: timedelta = timedelta(0),
+    allow_empty: bool | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a DLT-backed ingestion asset.
 
@@ -380,7 +382,17 @@ def phlo_ingestion(
         - `unique_key` drives deduplication and merge operations and must exist
           in `validation_schema` when one is provided.
         - `table_schema` supplies an explicit table-store schema; otherwise the
-          provider derives one from `validation_schema`.
+          provider derives one from `validation_schema`. Declare the source's
+          columns only: the load columns every row carries (``_dlt_load_id``,
+          ``_dlt_id`` and, with `add_metadata_columns`, the ``_phlo_*`` columns)
+          are added unless the schema already declares them or `schema_policy`
+          is ``"drop_extra"``.
+        - `allow_empty` decides whether a run whose source returns no rows
+          succeeds as an empty load (status ``no_data``: 0 rows, the table is
+          left unchanged and the asset's checks still run) or fails. Omitted,
+          partitioned and interval ingestion accept an empty run, since quiet
+          days are normal, and unpartitioned ingestion fails. Failed DLT loader
+          jobs always fail the run.
         - `schema_policy` defaults to ``"strict"`` for providers advertising
           schema-policy support. ``"additive"`` permits new nullable columns;
           ``"drop_extra"`` explicitly discards extra source columns. Providers
@@ -555,6 +567,15 @@ def phlo_ingestion(
     )
 
     merge_cfg = _default_merge_config(merge_strategy, merge_config)
+    accept_empty = (
+        allow_empty if allow_empty is not None else partitioned or interval_column is not None
+    )
+
+    # Every loaded row carries DLT's and phlo's load columns, so a declared
+    # schema that names only the source's columns gets them added. drop_extra
+    # keeps the documented way to leave them out of the table.
+    if schema_policy != "drop_extra":
+        table_schema = with_load_columns(table_schema, phlo_columns=add_metadata_columns)
 
     table_config = TableConfig(
         table_name=table_name,
@@ -710,6 +731,7 @@ def phlo_ingestion(
                     validation_sample_size=validation_sample_size,
                     interval_column=interval_column,
                     interval_lookback=interval_lookback,
+                    allow_empty=accept_empty,
                 )
                 log_event(
                     logger, "info", "target_table_store_selected", table_store=table_store_name
