@@ -270,7 +270,14 @@ def materialize(
     run_tags = {**tags, **batch.tags} if batch is not None else tags
     failed = 0
     try:
-        failed = _run_all(runs, run_tags, keep_going=keep_going, timeout=timeout, emit=emit)
+        failed = _run_all(
+            runs,
+            run_tags,
+            keep_going=keep_going,
+            timeout=timeout,
+            emit=emit,
+            before_each=(lambda: _extend_wap_deadline(batch, timeout)) if batch else None,
+        )
     finally:
         if batch is not None:
             _finish_wap_batch(batch, runs, emit)
@@ -296,6 +303,12 @@ def _start_wap_batch(keys: Sequence[str], emit: Any) -> Any:
     return batch
 
 
+def _extend_wap_deadline(batch: Any, timeout: float) -> None:
+    from phlo_airflow import wap
+
+    wap.extend_deadline(batch, timeout)
+
+
 def _finish_wap_batch(batch: Any, runs: Sequence[PlannedRun], emit: Any) -> None:
     from phlo_airflow import wap
 
@@ -317,9 +330,12 @@ def _run_all(
     keep_going: bool,
     timeout: float,
     emit: Any,
+    before_each: Any = None,
 ) -> int:
     failed = 0
     for run in runs:
+        if before_each is not None:
+            before_each()
         _trigger(run, tags)
         emit(
             {

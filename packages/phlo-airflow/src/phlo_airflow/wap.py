@@ -9,35 +9,41 @@ ref and refuse to run unless the launch verifies.
 Promotion and cleanup (:mod:`phlo.orchestrators.wap.promotion`) see a batch
 as one run: it is finished when ``phlo materialize`` recorded the batch's DAG
 runs and all of them are finished, and it succeeded only when every one did.
-A batch whose launcher died is treated as failed once its DAG runs have all
-finished and an hour has passed, so it is never published.
+A batch whose launcher died before recording its runs is failed once the
+last run it started could have ended, plus an hour, so it is never published.
+
+Tasks may not open Airflow's database (Airflow 3), so the store reads batches
+from their WAP reports and asks Airflow for run states and task results
+through the Task SDK.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Protocol
 
 from phlo.logging import get_logger
+from phlo_airflow.naming import asset_dag_id
 from phlo.orchestrators.wap.launch import (
     WAP_RUN_ID_TAG,
     WapLaunch,
     prepare_wap_launch,
     write_wap_report,
 )
-from phlo.run_evidence.models import EvidenceCompleteness
+from phlo.run_evidence.models import EvidenceCompleteness, ResourceRef, RunEvent, RunStage
 from phlo.run_evidence.reconciliation import RunLookupOutcome, RunObservation
 
 logger = get_logger(__name__)
 
 BATCH_TAG = "phlo/airflow_batch"
 BATCH_PREFIX = "airflow-batch-"
-# A batch whose launcher never recorded its end is failed this long after its
-# last DAG run finished.
+# A batch whose launcher never recorded its runs is failed this long after the
+# last run it started could have ended.
 ABANDONED_AFTER = timedelta(hours=1)
 _TERMINAL = {"success": "success", "failed": "failure"}
 _RUN_TASKS = ("materialize",)
@@ -73,13 +79,24 @@ def start_batch(assets: Sequence[str], *, environment: str | None = None) -> Wap
     logical_run_id = f"airflow-{uuid.uuid4().hex[:20]}"
     launch = prepare_wap_launch(logical_run_id=logical_run_id, environment=environment)
     batch_id = f"{BATCH_PREFIX}{logical_run_id.removeprefix('airflow-')}"
-    if not launch.record_launch_result(status="launched", dagster_run_id=batch_id):
+    recorded = write_wap_report(
+        logical_run_id,
+        orchestrator="airflow",
+        airflow_batch_assets=list(assets),
+        airflow_batch_deadline=(datetime.now(UTC) + ABANDONED_AFTER).isoformat(),
+    ) and launch.record_launch_result(status="launched", dagster_run_id=batch_id)
+    if not recorded:
         raise RuntimeError(
             f"Could not record the WAP launch for {launch.branch}; the branch was retained "
             "and nothing ran."
         )
-    write_wap_report(logical_run_id, orchestrator="airflow", airflow_batch_assets=list(assets))
     return WapBatch(launch=launch, batch_id=batch_id)
+
+
+def extend_deadline(batch: WapBatch, run_timeout: float) -> None:
+    """Before each DAG run: the batch counts as abandoned only after this run could end."""
+    deadline = datetime.now(UTC) + timedelta(seconds=run_timeout) + ABANDONED_AFTER
+    write_wap_report(batch.launch.logical_run_id, airflow_batch_deadline=deadline.isoformat())
 
 
 def finish_batch(batch: WapBatch, runs: Iterable[tuple[str, str | None]]) -> None:
@@ -105,152 +122,175 @@ class AirflowWapRun:
     finished_at: datetime | None = None
 
 
-def _conf_tags(conf: Any) -> dict[str, str]:
-    if isinstance(conf, str):
-        try:
-            conf = json.loads(conf)
-        except ValueError:
-            return {}
-    tags = conf.get("tags") if isinstance(conf, dict) else None
-    return {str(k): str(v) for k, v in tags.items()} if isinstance(tags, dict) else {}
-
-
-def _state(value: Any) -> str:
-    return str(getattr(value, "value", value) or "")
-
-
-def _aware(moment: datetime | None) -> datetime | None:
-    if moment is None:
+def _parse_time(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-class AirflowWapRunStore:
-    """The WAP run store over Airflow's metadata database."""
+class AirflowApi(Protocol):
+    """What the store asks Airflow, through the Task SDK (tasks may not open its database)."""
 
-    def __init__(self, *, now: datetime | None = None) -> None:
+    def dag_run_state(self, dag_id: str, run_id: str) -> str | None: ...
+
+    def task_states(self, dag_id: str, run_id: str) -> dict[str, str]: ...
+
+    def task_summaries(self, dag_id: str, run_id: str) -> list[tuple[str, Any]]: ...
+
+
+class TaskSdkApi:
+    """Airflow's Task SDK, available inside a running task."""
+
+    def dag_run_state(self, dag_id: str, run_id: str) -> str | None:
+        from airflow.sdk.execution_time.task_runner import RuntimeTaskInstance
+
+        try:
+            state = RuntimeTaskInstance.get_dagrun_state(dag_id=dag_id, run_id=run_id)
+        except Exception:  # noqa: BLE001  # reason: an unknown run reads as not finished
+            logger.warning("airflow_wap_run_state_unavailable", dag_id=dag_id, run_id=run_id)
+            return None
+        return str(getattr(state, "value", state) or "") or None
+
+    def task_states(self, dag_id: str, run_id: str) -> dict[str, str]:
+        from airflow.sdk.execution_time.task_runner import RuntimeTaskInstance
+
+        states = RuntimeTaskInstance.get_task_states(dag_id=dag_id, run_ids=[run_id])
+        return {
+            str(task_id): str(getattr(state, "value", state) or "")
+            for task_id, state in ((states or {}).get(run_id) or {}).items()
+        }
+
+    def task_summaries(self, dag_id: str, run_id: str) -> list[tuple[str, Any]]:
+        from airflow.sdk.execution_time.xcom import XCom
+
+        return [
+            (
+                task_id,
+                XCom.get_one(key="return_value", dag_id=dag_id, task_id=task_id, run_id=run_id),
+            )
+            for task_id in sorted(self.task_states(dag_id, run_id))
+        ]
+
+
+def _reports() -> list[dict[str, Any]]:
+    """Every WAP report a ``phlo materialize`` on Airflow wrote."""
+    from phlo.orchestrators.wap.launch import _evidence
+
+    evidence = _evidence()
+    try:
+        paths = sorted(evidence.directory.glob("*.json"))
+    except OSError:
+        return []
+    reports = []
+    for path in paths:
+        report = evidence.read_report(path.stem)
+        if (
+            isinstance(report, dict)
+            and report.get("orchestrator") == "airflow"
+            and str(report.get("dagster_run_id") or "").startswith(BATCH_PREFIX)
+        ):
+            reports.append(report)
+    return reports
+
+
+class AirflowWapRunStore:
+    """The WAP run store for Airflow: batches from their WAP reports, states from Airflow."""
+
+    def __init__(self, *, api: AirflowApi | None = None, now: datetime | None = None) -> None:
+        self._api = api or TaskSdkApi()
         self._now = now
 
-    def _dag_runs(self, *, updated_after: datetime | None = None) -> list[Any]:
-        from airflow.models.dagrun import DagRun
-        from airflow.utils.session import create_session
-
-        with create_session() as session:
-            query = session.query(DagRun).filter(DagRun.dag_id.like("phlo\\_%", escape="\\"))
-            if updated_after is not None:
-                query = query.filter(
-                    (DagRun.end_date >= updated_after) | (DagRun.end_date.is_(None))
-                )
-            rows = query.all()
-            session.expunge_all()
-            return rows
-
-    def _batches(self, dag_runs: Iterable[Any]) -> dict[str, list[Any]]:
-        batches: dict[str, list[Any]] = {}
-        for dag_run in dag_runs:
-            batch_id = _conf_tags(dag_run.conf).get(BATCH_TAG)
-            if batch_id:
-                batches.setdefault(batch_id, []).append(dag_run)
-        return batches
-
-    def _view(self, batch_id: str, dag_runs: list[Any]) -> AirflowWapRun:
-        from phlo.orchestrators.wap.launch import _evidence
-
-        tags = _conf_tags(dag_runs[0].conf)
-        report = _evidence().read_report(tags.get(WAP_RUN_ID_TAG, "")) or {}
+    def _status(self, report: dict[str, Any]) -> str | None:
         recorded = report.get("airflow_batch_runs")
-        states = {(run.dag_id, run.run_id): _state(run.state) for run in dag_runs}
-        finished = [_aware(run.end_date) for run in dag_runs if run.end_date is not None]
-        all_finished = all(state in _TERMINAL for state in states.values())
-        status: str | None = None
         if isinstance(recorded, list):
-            expected = {(str(d), str(r)) for d, r in recorded}
-            if (
-                expected
-                and expected <= states.keys()
-                and all(states[key] in _TERMINAL for key in expected)
-            ):
-                failed = any(states[key] != "success" for key in expected)
-                status = "failure" if failed else "success"
-        elif all_finished and finished:
-            now = self._now or datetime.now(UTC)
-            if now - max(f for f in finished if f is not None) > ABANDONED_AFTER:
-                status = "failure"
+            states = [self._api.dag_run_state(str(d), str(r)) for d, r in recorded]
+            if not all(state in _TERMINAL for state in states):
+                return None
+            return "success" if all(state == "success" for state in states) else "failure"
+        deadline = _parse_time(report.get("airflow_batch_deadline")) or (
+            (_parse_time(report.get("created_at")) or datetime.now(UTC)) + ABANDONED_AFTER
+        )
+        # The launcher died before recording its runs: never publish the batch.
+        return "failure" if (self._now or datetime.now(UTC)) > deadline else None
+
+    def _view(self, report: dict[str, Any]) -> AirflowWapRun:
+        batch_id = str(report["dagster_run_id"])
+        status = self._status(report)
+        tags = {str(k): str(v) for k, v in (report.get("launch_tags") or {}).items()}
+        tags[BATCH_TAG] = batch_id
         assets = report.get("airflow_batch_assets")
+        recorded = report.get("airflow_batch_runs")
+        terminal_at = _parse_time(report.get("airflow_batch_terminal_at"))
+        if status is not None and terminal_at is None:
+            terminal_at = self._now or datetime.now(UTC)
+            write_wap_report(
+                str(report["run_id"]), airflow_batch_terminal_at=terminal_at.isoformat()
+            )
         return AirflowWapRun(
             run_id=batch_id,
             tags=tags,
             status=status,
             asset_selection=[str(a) for a in assets] if isinstance(assets, list) else [],
             location=configured_location(),
-            dag_runs=sorted(states),
-            started_at=min(
-                (_aware(r.start_date) for r in dag_runs if r.start_date is not None),
-                default=None,
-            ),
-            finished_at=max((f for f in finished if f is not None), default=None),
+            dag_runs=[(str(d), str(r)) for d, r in recorded] if isinstance(recorded, list) else [],
+            started_at=_parse_time(report.get("created_at")),
+            finished_at=terminal_at,
         )
 
     def terminal_runs(self, *, updated_after: datetime) -> Iterable[Any]:
-        recent = self._batches(self._dag_runs(updated_after=updated_after))
-        everything = self._batches(self._dag_runs()) if recent else {}
-        views = [
-            self._view(batch_id, everything.get(batch_id, runs))
-            for batch_id, runs in recent.items()
-        ]
-        return [view for view in views if view.status is not None]
+        views = []
+        for report in _reports():
+            seen = _parse_time(report.get("airflow_batch_terminal_at"))
+            if seen is not None and seen < updated_after:
+                continue
+            view = self._view(report)
+            if view.status is not None:
+                views.append(view)
+        return views
 
     def terminal_runs_by_id(self, run_ids: list[str]) -> Iterable[Any]:
         wanted = set(run_ids)
-        batches = self._batches(self._dag_runs())
-        views = [self._view(b, runs) for b, runs in batches.items() if b in wanted]
+        views = [self._view(r) for r in _reports() if r.get("dagster_run_id") in wanted]
         return [view for view in views if view.status is not None]
 
     def runs_with_logical_id(self, logical_run_id: str) -> Iterable[Any]:
-        batches = self._batches(
-            run
-            for run in self._dag_runs()
-            if _conf_tags(run.conf).get(WAP_RUN_ID_TAG) == logical_run_id
-        )
-        return [self._view(batch_id, runs) for batch_id, runs in batches.items()]
+        return [self._view(r) for r in _reports() if r.get("run_id") == logical_run_id]
+
+    def task_states(self, dag_id: str, run_id: str) -> dict[str, str]:
+        """Each task's state in one of the batch's DAG runs."""
+        return self._api.task_states(dag_id, run_id)
 
     def check_records(self, run_id: str) -> list[dict[str, Any]] | None:
         """Check outcomes from the batch's task summaries (blocking unless declared warn)."""
-        from airflow.models.xcom import XComModel
-        from airflow.utils.session import create_session
-
-        dag_runs = self._batches(self._dag_runs()).get(run_id)
-        if not dag_runs:
+        report = next((r for r in _reports() if r.get("dagster_run_id") == run_id), None)
+        recorded = report.get("airflow_batch_runs") if report else None
+        if not isinstance(recorded, list):
             return None
         records: list[dict[str, Any]] = []
-        with create_session() as session:
-            for dag_run in dag_runs:
-                rows = session.execute(
-                    XComModel.get_many(
-                        run_id=dag_run.run_id, key="return_value", dag_ids=dag_run.dag_id
-                    ).with_only_columns(XComModel.task_id, XComModel.value)
-                ).all()
-                for task_id, value in rows:
-                    summary = json.loads(value) if isinstance(value, str | bytes) else value
-                    if not isinstance(summary, dict):
+        for dag_id, dag_run_id in recorded:
+            for task_id, value in self._api.task_summaries(str(dag_id), str(dag_run_id)):
+                summary = json.loads(value) if isinstance(value, str | bytes) else value
+                if not isinstance(summary, dict):
+                    continue
+                for index, check in enumerate(summary.get("checks") or []):
+                    if not isinstance(check, dict):
                         continue
-                    for index, check in enumerate(summary.get("checks") or []):
-                        if not isinstance(check, dict):
-                            continue
-                        severity = str(check.get("severity") or "error").lower()
-                        record: dict[str, Any] = {
-                            "event_id": (
-                                f"airflow-quality:{dag_run.dag_id}:{dag_run.run_id}:"
-                                f"{task_id}:{index}"
-                            ),
-                            "passed": bool(check.get("passed")),
-                            "severity": "warn" if severity in {"warn", "warning"} else "error",
-                            "blocking": severity not in {"warn", "warning"},
-                        }
-                        candidate = check.get("candidate")
-                        if isinstance(candidate, dict):
-                            record["candidate"] = candidate
-                        records.append(record)
+                    severity = str(check.get("severity") or "error").lower()
+                    warn = severity in {"warn", "warning"}
+                    record: dict[str, Any] = {
+                        "event_id": f"airflow-quality:{dag_id}:{dag_run_id}:{task_id}:{index}",
+                        "passed": bool(check.get("passed")),
+                        "severity": "warn" if warn else "error",
+                        "blocking": not warn,
+                    }
+                    candidate = check.get("candidate")
+                    if isinstance(candidate, dict):
+                        record["candidate"] = candidate
+                    records.append(record)
         return records
 
     def mark_promoted(self, run_id: str) -> None:
@@ -262,7 +302,7 @@ class AirflowWapRunStore:
 
 
 class AirflowRunEvidenceSource:
-    """Observes a batch's outcome for run reconciliation."""
+    """Observes a batch for run reconciliation: its outcome, a terminal event and its tasks."""
 
     name = "airflow"
 
@@ -283,18 +323,73 @@ class AirflowRunEvidenceSource:
                 lookup_outcome=RunLookupOutcome.ABSENT,
             )
         view = views[0]
+        logical_run_id = view.tags.get(WAP_RUN_ID_TAG, run_id)
+        attempt = int(view.tags.get("phlo/attempt") or 1)
+        status = "success" if view.status == "success" else "failed"
+        resource_ref = ResourceRef(
+            resource_type="run",
+            resource_id=logical_run_id,
+            tenant=project_id,
+            attributes={"attempt": str(attempt)},
+        )
+        observed_at = view.finished_at or datetime.now(UTC)
+        asset_by_dag = {asset_dag_id(asset): asset for asset in view.asset_selection}
+        stages = tuple(
+            RunStage(
+                project_id=project_id,
+                run_id=logical_run_id,
+                stage_id=_digest(logical_run_id, attempt, dag_id, dag_run_id, task_id),
+                stage_type="airflow_task",
+                provider="airflow",
+                tool="airflow",
+                asset=asset_by_dag.get(dag_id),
+                attempt=attempt,
+                status=_STAGE_STATUS.get(state, "unknown"),
+                finished_at=observed_at,
+                metrics={"dag_id": dag_id, "dag_run_id": dag_run_id, "task_id": task_id},
+                resource_ref=resource_ref,
+            )
+            for dag_id, dag_run_id in view.dag_runs
+            for task_id, state in sorted(self.store.task_states(dag_id, dag_run_id).items())
+        )
+        terminal = RunEvent(
+            project_id=project_id,
+            run_id=logical_run_id,
+            event_id=_digest(run_id, "run.terminal"),
+            event_type="run.terminal",
+            producer="airflow",
+            payload={"status": status, "dag_runs": [list(run) for run in view.dag_runs]},
+            observed_at=observed_at,
+            attempt=attempt,
+            resource_ref=resource_ref,
+        )
         return RunObservation(
             project_id=project_id,
-            run_id=view.tags.get(WAP_RUN_ID_TAG, run_id),
-            attempt=int(view.tags.get("phlo/attempt") or 1),
+            run_id=logical_run_id,
+            attempt=attempt,
             pipeline_name=view.job_name,
             provider="airflow",
             provider_run_id=run_id,
-            status="success" if view.status == "success" else "failed",
+            status=status,
             started_at=view.started_at,
             finished_at=view.finished_at,
             source=self.name,
+            events=(terminal,),
+            stages=stages,
         )
+
+
+_STAGE_STATUS = {
+    "success": "success",
+    "failed": "failed",
+    "upstream_failed": "failed",
+    "skipped": "skipped",
+    "running": "running",
+}
+
+
+def _digest(*parts: Any) -> str:
+    return hashlib.sha256("\0".join(str(part) for part in parts).encode()).hexdigest()[:32]
 
 
 def approval_assets(asset_specs: Sequence[Any]) -> frozenset[str]:

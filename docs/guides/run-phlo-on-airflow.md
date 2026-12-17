@@ -91,6 +91,8 @@ Staged; phlo publishes once the runs succeeded and blocking checks passed.
 
 The `phlo_platform_wap` DAG publishes the batch a minute or so later, once every run succeeded and no blocking check failed. Assets declared with `approve=True` wait for `phlo wap approve`, as on Dagster. `phlo_platform_wap_cleanup` removes old staging refs hourly. Schedules and `watch=` are off under WAP, and a DAG run started from Airflow's UI refuses to write: start WAP runs with `phlo materialize`.
 
+The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo materialize`, the tasks and the WAP DAGs all read and write. On your own Airflow, give the workers the same project folder (a shared volume), not a copy.
+
 ## Limits
 
 - The Observatory's run pages (launch, retry, cancel, backfill, run history) still talk to Dagster.

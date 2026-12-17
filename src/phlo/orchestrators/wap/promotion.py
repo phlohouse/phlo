@@ -116,19 +116,24 @@ WAP_REQUIRED_CONTRIBUTIONS = (
     "pandera.check",
     "iceberg.snapshot",
     "nessie.catalog",
-    "dagster.terminal",
 )
 
 
-def _wap_evidence_profile():
+def wap_required_contributions(orchestrator: str) -> tuple[str, ...]:
+    """The WAP profile's contributions: the data stages plus the orchestrator's terminal evidence."""
+    return (*WAP_REQUIRED_CONTRIBUTIONS, f"{orchestrator}.terminal")
+
+
+def _wap_evidence_profile(orchestrator: str = "dagster"):
     """Lazily resolve the composed WAP evidence profile through core.
 
     Returns the composed profile (possibly unavailable) instead of a static,
-    provider-owned requirement set.
+    provider-owned requirement set. ``orchestrator`` names the evidence source
+    that observed the run; it contributes the terminal requirements.
     """
     from phlo.run_evidence.profiles import resolve_composed_evidence_profile
 
-    return resolve_composed_evidence_profile("wap", "1", WAP_REQUIRED_CONTRIBUTIONS)
+    return resolve_composed_evidence_profile("wap", "1", wap_required_contributions(orchestrator))
 
 
 def _branch_hash(catalog: VersionedCatalog, branch: str) -> str | None:
@@ -503,6 +508,7 @@ def _quality_check_records(instance: Any, run_id: str) -> list[dict[str, Any]] |
     try:
         return instance.check_records(run_id)
     except Exception:
+        logger.warning("wap_check_records_unreadable", run_id=run_id, exc_info=True)
         return None
 
 
@@ -753,13 +759,15 @@ def _publication_target(run: Any) -> str:
 
 
 def _reconcile_promoted_wap_run(run: Any, instance: Any) -> bool:
-    """Persist Dagster's authoritative history under the WAP logical identity."""
+    """Persist the orchestrator's authoritative history under the WAP logical identity."""
     dagster_run_id = getattr(run, "run_id", None)
     project_id = _project_id_for_run(run)
     if not dagster_run_id or not project_id:
         return False
     try:
-        composed = _wap_evidence_profile()
+        source = instance.evidence_source(project_id=project_id)
+        orchestrator = str(getattr(source, "name", "") or "dagster")
+        composed = _wap_evidence_profile(orchestrator)
         if not composed.available:
             logger.warning(
                 "wap_promoted_run_evidence_profile_unavailable",
@@ -767,17 +775,12 @@ def _reconcile_promoted_wap_run(run: Any, instance: Any) -> bool:
                 missing=composed.missing_contribution_ids,
             )
             # Fall back to a minimal profile when provider contributions
-            # are not yet registered (intermediate stacked-PR state).  Once
-            # all six contributions are declared (Plan 008), the composed
-            # profile is used instead.
-            profile = RequiredEvidenceProfile(profile_id="wap", version="1", provider="dagster")
+            # are not registered; the observed provider still has to match.
+            profile = RequiredEvidenceProfile(profile_id="wap", version="1", provider=orchestrator)
         else:
             profile = composed.profile
         with default_run_evidence_store() as store:
-            RunReconciler(
-                store,
-                instance.evidence_source(project_id=project_id),
-            ).reconcile(project_id, dagster_run_id, profile)
+            RunReconciler(store, source).reconcile(project_id, dagster_run_id, profile)
         return True
     except Exception:
         logger.warning(
