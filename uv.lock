@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -58,6 +58,7 @@ members = [
     "phlo-loki",
     "phlo-mcp",
     "phlo-minio",
+    "phlo-monitor",
     "phlo-nessie",
     "phlo-oauth2-proxy",
     "phlo-observatory",
@@ -5297,6 +5298,7 @@ defaults = [
     { name = "phlo-dlt" },
     { name = "phlo-iceberg" },
     { name = "phlo-minio" },
+    { name = "phlo-monitor" },
     { name = "phlo-nessie" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
@@ -5315,6 +5317,7 @@ ducklake = [
     { name = "phlo-dlt" },
     { name = "phlo-duckdb", extra = ["dbt"] },
     { name = "phlo-ducklake" },
+    { name = "phlo-monitor" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
     { name = "phlo-observe-plugin" },
@@ -5330,6 +5333,7 @@ ducklake-core = [
     { name = "phlo-dlt" },
     { name = "phlo-duckdb", extra = ["dbt"] },
     { name = "phlo-ducklake" },
+    { name = "phlo-monitor" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
     { name = "phlo-observe-plugin" },
@@ -5354,6 +5358,7 @@ lakehouse-core = [
     { name = "phlo-dlt" },
     { name = "phlo-iceberg" },
     { name = "phlo-minio" },
+    { name = "phlo-monitor" },
     { name = "phlo-nessie" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
@@ -5436,6 +5441,7 @@ dev = [
     { name = "phlo-loki" },
     { name = "phlo-mcp" },
     { name = "phlo-minio" },
+    { name = "phlo-monitor" },
     { name = "phlo-nessie" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
@@ -5528,6 +5534,10 @@ requires-dist = [
     { name = "phlo-minio", marker = "extra == 'core-services'", editable = "packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'lakehouse-core'", editable = "packages/phlo-minio" },
+    { name = "phlo-monitor", marker = "extra == 'defaults'", editable = "packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'ducklake'", editable = "packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'ducklake-core'", editable = "packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'lakehouse-core'", editable = "packages/phlo-monitor" },
     { name = "phlo-nessie", marker = "extra == 'core-services'", editable = "packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'defaults'", editable = "packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'lakehouse-core'", editable = "packages/phlo-nessie" },
@@ -5618,6 +5628,7 @@ dev = [
     { name = "phlo-loki", editable = "packages/phlo-loki" },
     { name = "phlo-mcp", editable = "packages/phlo-mcp" },
     { name = "phlo-minio", editable = "packages/phlo-minio" },
+    { name = "phlo-monitor", editable = "packages/phlo-monitor" },
     { name = "phlo-nessie", editable = "packages/phlo-nessie" },
     { name = "phlo-oauth2-proxy", editable = "packages/phlo-oauth2-proxy" },
     { name = "phlo-observatory", editable = "packages/phlo-observatory" },
@@ -6597,6 +6608,28 @@ provides-extras = ["dev"]
 name = "phlo-minio"
 version = "0.19.0"
 source = { editable = "packages/phlo-minio" }
+dependencies = [
+    { name = "phlo" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "phlo-monitor"
+version = "0.1.0"
+source = { editable = "packages/phlo-monitor" }
 dependencies = [
     { name = "phlo" },
 ]

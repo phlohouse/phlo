@@ -89,6 +89,11 @@ jobs:
             git merge-base --is-ancestor "$sha" origin/main
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      # phlo-monitor's screen is a Go program compiled into its wheel.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: packages/phlo-monitor/go/go.mod
+          cache-dependency-path: packages/phlo-monitor/go/go.sum
       - name: Build the release set once
         env:
           CANDIDATE_SHA: ${{ steps.sha.outputs.sha }}
@@ -99,6 +104,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tree"
           git archive "$CANDIDATE_SHA" | tar -x -C "$RUNNER_TEMP/tree"
           uv build --directory "$RUNNER_TEMP/tree" --all-packages --out-dir "$RUNNER_TEMP/distributions"
+          python3 scripts/check_monitor_wheel.py "$RUNNER_TEMP/distributions"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: distributions-${{ steps.sha.outputs.sha }}

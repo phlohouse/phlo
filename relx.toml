@@ -54,6 +54,7 @@ packages = [
     "phlo-loki",
     "phlo-mcp",
     "phlo-minio",
+    "phlo-monitor",
     "phlo-nessie",
     "phlo-oauth2-proxy",
     "phlo-observatory",

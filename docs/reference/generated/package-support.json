@@ -1,5 +1,5 @@
 {
-  "package_count": 51,
+  "package_count": 52,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -81,6 +81,15 @@
       "scope": "blessed_core",
       "status": "supported",
       "version": "0.19.0"
+    },
+    {
+      "current_maturity": "alpha",
+      "default_install": true,
+      "description": "The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, pipelines and runs",
+      "name": "phlo-monitor",
+      "scope": "blessed_core",
+      "status": "supported",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",

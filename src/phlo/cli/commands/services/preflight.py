@@ -484,24 +484,7 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
             "Cannot resolve generated Compose configuration. Run services preflight and review overrides."
         )
     services = json.loads(result.stdout)["services"]
-    urls = []
-    exposed: list[str] = []
-    for service, port in (("phlo-api", 4000), ("observatory", 3000)):
-        bindings = _published_bindings(services, service, port)
-        if not bindings:
-            raise click.ClickException(
-                "Local UI/API ports must be published. Review Compose override layers."
-            )
-        selected = [binding for binding in bindings if str(binding.get("target")) == str(port)]
-        if "gateway" in services:
-            selected = bindings
-        if len(selected) != 1 or not str(selected[0].get("published", "")).isdigit():
-            raise click.ClickException("Local UI/API ports must have one explicit published port.")
-        host_ip = selected[0].get("host_ip")
-        if host_ip not in {"127.0.0.1", "::1"}:
-            exposed.append(service)
-        host = "[::1]" if host_ip == "::1" else "127.0.0.1"
-        urls.append(f"http://{host}:{selected[0]['published']}")
+    urls, exposed = published_observatory_urls(services)
     if exposed:
         # Publishing beyond loopback is the user's choice (--publish-all-interfaces).
         message = (
@@ -512,6 +495,43 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
         click.echo(f"Warning: {message}", err=True)
     (phlo_dir / "observatory-ready.json").unlink(missing_ok=True)
     return urls[0], urls[1]
+
+
+def published_observatory_urls(services: dict) -> tuple[list[str], list[str]]:
+    """The loopback URLs of phlo-api and the Observatory in a rendered Compose file.
+
+    Also returns the services published beyond loopback. Raises when a port
+    is not published exactly once, so no URL is ever guessed.
+    """
+    urls: list[str] = []
+    exposed: list[str] = []
+    for service, port in (("phlo-api", 4000), ("observatory", 3000)):
+        url, loopback = published_service_url(services, service, port)
+        urls.append(url)
+        if not loopback:
+            exposed.append(service)
+    return urls, exposed
+
+
+def published_service_url(services: dict, service: str, port: int) -> tuple[str, bool]:
+    """The URL this machine reaches ``service``'s ``port`` on, and whether it is loopback only.
+
+    Through the sign-in gateway when the stack has one. Raises when the port
+    is not published exactly once.
+    """
+    bindings = _published_bindings(services, service, port)
+    if not bindings:
+        raise click.ClickException(
+            "Local UI/API ports must be published. Review Compose override layers."
+        )
+    selected = [binding for binding in bindings if str(binding.get("target")) == str(port)]
+    if "gateway" in services:
+        selected = bindings
+    if len(selected) != 1 or not str(selected[0].get("published", "")).isdigit():
+        raise click.ClickException("Local UI/API ports must have one explicit published port.")
+    host_ip = selected[0].get("host_ip")
+    host = "[::1]" if host_ip == "::1" else "127.0.0.1"
+    return f"http://{host}:{selected[0]['published']}", host_ip in {"127.0.0.1", "::1"}
 
 
 def _project_document(project_root: Path) -> dict:

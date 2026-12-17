@@ -563,3 +563,20 @@ def test_an_error_message_that_names_its_type_is_not_doubled() -> None:
     )
 
     assert _error_text(node) == ("RuntimeError", "worker crashed (not retried: ...)")
+
+
+def test_a_table_receipt_is_not_an_asset_of_the_run(tmp_path: Path) -> None:
+    drain = journal.RunJournalDrain(tmp_path, session="cli123")
+    drain.emit_raw(
+        [
+            json.dumps(e).encode()
+            for e in (
+                _event("pipeline.step", at="50.000", span="s1", duration_ms=10),
+                _event("phlo.observation", at="50.500", span="s1", asset="raw.orders"),
+                _event("pipeline.run", at="51.000", asset=None),
+            )
+        ]
+    )
+    drain.close()
+    [run] = journal.list_runs(tmp_path)
+    assert run.assets == ["dlt_orders"]

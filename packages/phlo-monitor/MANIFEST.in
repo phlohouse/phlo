@@ -1,0 +1,2 @@
+include README.md NOTICE-rex-stack.txt setup.py
+recursive-include go *.go go.mod go.sum

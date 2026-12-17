@@ -95,10 +95,33 @@ from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_
 from phlo_dagster.wap_wait import WapOutcome, wait_for_wap_outcome
 
 
+_EXCEPTION_LINE = re.compile(
+    r"^(?:[A-Za-z_][\w.]*\.)?(?P<name>[A-Z]\w*(?:Error|Exception)): (?P<message>.+)"
+)
+
+
 def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
-    """The last human-readable lines of process output (structured lines dropped)."""
+    """The last human-readable lines of process output (structured lines dropped).
+
+    A Python traceback is reduced to the error it ends with: its frames say
+    where the failure happened inside a library, not what went wrong.
+    """
     readable = [line.strip()[:240] for line in lines if line.strip()]
-    return [line for line in readable if not line.startswith("{")][-limit:]
+    readable = [line for line in readable if not line.startswith("{")]
+    if any(line.startswith(("Traceback (most recent call last)", 'File "')) for line in readable):
+        for line in reversed(readable):
+            match = _EXCEPTION_LINE.match(line)
+            if match:
+                return [f"{match['name']}: {match['message']}"]
+    return readable[-limit:]
+
+
+def unknown_partition_hint(lines: list[str], selection: str) -> list[str] | None:
+    """Explain a partition key the selected assets do not have."""
+    match = re.search(r"containing the passed partition key `([^`]*)`", "\n".join(lines))
+    if match is None:
+        return None
+    return [f"'{selection}' has no partition '{match.group(1)}'."]
 
 
 def unknown_selection_hint(lines: list[str], selection: str) -> list[str] | None:
@@ -169,7 +192,7 @@ def _materialization_failure(
         return command_failed_error(
             "materialization", exit_code=returncode, run=f"phlo logs --run {failed.run_id[:8]}"
         )
-    unknown = unknown_selection_hint(output, selection)
+    unknown = unknown_selection_hint(output, selection) or unknown_partition_hint(output, selection)
     if unknown is not None:
         return command_failed_error(
             "materialization", exit_code=returncode, details=unknown, run="phlo status"
