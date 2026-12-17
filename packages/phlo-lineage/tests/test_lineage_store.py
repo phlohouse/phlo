@@ -212,7 +212,9 @@ class TestGenerateRowId:
         tick = 2_000_000_000_000_000_000
         with (
             patch.object(store_module, "_last_row_id", 0),
-            patch.object(ulid.ULID, "provider", ulid.ValueProvider()),
+            patch.object(
+                ulid, "default_generator", ulid.ULIDGenerator(policy=ulid.PureRandomPolicy())
+            ),
             patch("ulid.time.time_ns", side_effect=[tick + offset * 1_000_000 for offset in ticks]),
             patch("ulid.os.urandom", side_effect=[b"\x7f" * 10, b"\x00" * 10]),
         ):

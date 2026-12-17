@@ -49,7 +49,7 @@ context.log.info(
         "asset_key": context.asset_key.to_string(),
         "partition_key": context.partition_key,
         "run_id": context.run_id,
-    }
+    },
 )
 ```
 

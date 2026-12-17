@@ -10,7 +10,7 @@ from pathlib import Path
 import psycopg2
 import pytest
 from click.testing import CliRunner
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo.metadata_schema.__main__ import main as metadata_schema_main
 from phlo.metadata_schema.core import RUN_EVIDENCE

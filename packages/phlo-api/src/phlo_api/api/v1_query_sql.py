@@ -38,7 +38,8 @@ def _limit_count(statement: exp.Query) -> int | None:
         return 1
     if isinstance(count, exp.Literal) and count.is_int and int(count.this) >= 0:
         return int(count.this)
-    if isinstance(count, exp.Column) and count.name.upper() == "ALL":
+    # Older sqlglot parses LIMIT ALL as a column, newer releases as a keyword variable.
+    if isinstance(count, (exp.Column, exp.Var)) and count.name.upper() == "ALL":
         return None
     raise InvalidWorkspaceQuery("Bounded preview requires a non-negative numeric LIMIT.")
 

@@ -132,7 +132,7 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
     query_api, monkeypatch
 ):
     import hashlib
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
     from phlo_api import incidents
 
     client, _ = query_api

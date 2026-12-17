@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.models import ToolContract
 
 
 def _register_introspection_resources(
-    mcp: FastMCP, _required_scope_for_tool: Callable[[str], str | None]
+    mcp: MCPServer, _required_scope_for_tool: Callable[[str], str | None]
 ) -> None:
     @mcp.resource("phlo://docs/mcp/tools", name="mcp_tools", mime_type="application/json")
     def mcp_tools() -> list[dict[str, Any]]:
@@ -51,7 +51,7 @@ def _register_introspection_resources(
         return "\n".join(lines)
 
 
-def _register_environment_resources(client: PhloApiClient, mcp: FastMCP) -> None:
+def _register_environment_resources(client: PhloApiClient, mcp: MCPServer) -> None:
     @mcp.resource(
         "phlo://runtime/environments/{env}/assets",
         name="environment_assets",
@@ -110,7 +110,7 @@ def _register_environment_resources(client: PhloApiClient, mcp: FastMCP) -> None
 
 def _register_resources(
     client: PhloApiClient,
-    mcp: FastMCP,
+    mcp: MCPServer,
     _required_scope_for_tool: Callable[[str], str | None],
 ) -> None:
     _register_environment_resources(client, mcp)

@@ -81,7 +81,9 @@ def serve_cmd(
         server = create_server(config)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
-    server.run(transport=config.transport)
+    from phlo_mcp.server import run_server
+
+    run_server(server, config)
 
 
 @mcp_group.command("config")

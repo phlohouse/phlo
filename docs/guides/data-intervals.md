@@ -23,16 +23,16 @@ The complete example uses a parameterised SQLite query and declares an Iceberg s
 
 ```python
 @phlo.ingest.dlt(
-	table_name="orders",
-	unique_key="id",
-	group="raw",
-	table_schema=order_schema,
-	interval_column="updated_at",
-	interval_lookback=timedelta(hours=2),
-	merge_strategy="merge",
+    table_name="orders",
+    unique_key="id",
+    group="raw",
+    table_schema=order_schema,
+    interval_column="updated_at",
+    interval_lookback=timedelta(hours=2),
+    merge_strategy="merge",
 )
 def orders(data_interval: DataInterval):
-	return bounded_order_resource(data_interval.start, data_interval.end)
+    return bounded_order_resource(data_interval.start, data_interval.end)
 ```
 
 Import `DataInterval` from `phlo.capabilities` and `timedelta` from `datetime`.

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from phlo_mcp.api_client import PhloApiClient
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
 
 
-def _register_platform_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: FastMCP) -> None:
+def _register_platform_tools(
+    client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer
+) -> None:
     @mcp.tool()
     @trace_tool
     def get_platform_health() -> dict[str, Any]:

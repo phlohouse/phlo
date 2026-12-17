@@ -3,11 +3,12 @@ inferred Pandera schemas from ingestion assets and existing source tables."""
 
 from __future__ import annotations
 
+import contextlib
+import tempfile
 from pathlib import Path
 
-from click.testing import CliRunner
 import pytest
-
+from click.testing import CliRunner
 from phlo.cli.main import cli
 
 pytestmark = pytest.mark.integration
@@ -35,7 +36,7 @@ def _add_cwd_to_syspath() -> None:
 def test_schema_generate_dry_run_from_ingestion_asset() -> None:
     """Verify dry-run schema generation renders an inferred schema class."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -87,7 +88,7 @@ def user_events(partition_date: str):
 def test_schema_generate_write_new_file_default_location() -> None:
     """Verify schema generation writes a new schema file at the default path."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -138,7 +139,7 @@ def user_events(partition_date: str):
 def test_schema_generate_refuses_overwrite_by_default() -> None:
     """Verify generation fails when output file exists and `--update` is not set."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -187,7 +188,7 @@ def user_events(partition_date: str):
 def test_schema_generate_update_in_place() -> None:
     """Verify generation updates an existing schema file when `--update` is used."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")

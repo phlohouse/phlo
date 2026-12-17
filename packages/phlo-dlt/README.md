@@ -50,6 +50,7 @@ This package is **fully auto-configured**:
 from phlo_dlt import phlo_ingestion
 from dlt.sources.rest_api import rest_api
 
+
 @phlo_ingestion(
     table_name="github_events",
     unique_key="id",
@@ -58,10 +59,12 @@ from dlt.sources.rest_api import rest_api
 def ingest_github_events(partition_date: str):
     return rest_api(
         client={"base_url": "https://api.github.com"},
-        resources=[{
-            "name": "events",
-            "endpoint": {"path": "/events"},
-        }]
+        resources=[
+            {
+                "name": "events",
+                "endpoint": {"path": "/events"},
+            }
+        ],
     )
 ```
 

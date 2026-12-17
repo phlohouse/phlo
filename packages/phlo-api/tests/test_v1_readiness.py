@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psycopg2
 import pytest
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo_api.api import v1_readiness
 from phlo_api.errors import BackendUnavailableError

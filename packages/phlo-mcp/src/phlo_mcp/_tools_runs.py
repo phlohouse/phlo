@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
 
 
-def _register_run_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: FastMCP) -> None:
+def _register_run_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
     def list_runs(

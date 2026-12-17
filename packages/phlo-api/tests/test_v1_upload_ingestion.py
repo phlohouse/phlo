@@ -484,7 +484,7 @@ def test_concurrent_legacy_readers_accept_only_identical_migration(
     )
     with ExitStack() as stack:
         if store_kind == "postgres":
-            from testcontainers.postgres import PostgresContainer
+            from testcontainers.community.postgres import PostgresContainer
             from phlo_postgres.settings_store import PostgresSettingsStore
 
             postgres = stack.enter_context(PostgresContainer("postgres:18-alpine", password="test"))

@@ -76,7 +76,7 @@ dev = [
     "ruff>=0.14.1",
     "import-linter>=2.15",
     "ty==0.0.115",
-    "testcontainers>=4.13.3",
+    "testcontainers>=4.15.0",
     "pyiceberg>=0.12,<0.13",
     "s3fs>=2026.6.0",
     "pymdx>=0.1.1; sys_platform != 'linux' or platform_machine != 'aarch64'",
@@ -510,6 +510,9 @@ filterwarnings = [
     "error",
     "ignore:Using `@model_validator` with mode='after' on a classmethod is deprecated:DeprecationWarning",
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
+    # reason: phlo-observe-core 0.4.0 (phlohouse/phlo-observe) still imports the
+    # OpenTelemetry log modules renamed in 1.46; drop once its next release is locked.
+    "ignore:The opentelemetry(\\.[a-z_]+)*\\._log(s|_exporter) module is deprecated:DeprecationWarning",
 ]
 markers = [
     "integration: marks tests that need external services, subprocess tooling, or a full stack (default runs exclude them)",

@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 
 from phlo_mcp.config import McpConfig, config_from_env, parse_transport
-from phlo_mcp.server import create_server
+from phlo_mcp.server import create_server, run_server
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,7 +56,7 @@ def main() -> None:
         server = create_server(config)
     except ValueError as exc:
         raise SystemExit(f"Error: {exc}") from exc
-    server.run(transport=config.transport)
+    run_server(server, config)
 
 
 if __name__ == "__main__":

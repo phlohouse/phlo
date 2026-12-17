@@ -25,7 +25,7 @@ import hashlib
 from datetime import datetime
 from typing import Any
 
-from opentelemetry._logs import LogRecord, SeverityNumber
+from opentelemetry.logs import LogRecord, SeverityNumber
 from opentelemetry.context import Context
 from opentelemetry.trace import (
     NonRecordingSpan,

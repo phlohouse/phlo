@@ -22,7 +22,7 @@ from pyiceberg.catalog.rest import RestCatalog
 from pyiceberg.io import load_file_io
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 from trino.auth import BasicAuthentication
 from trino.dbapi import connect
 from trino.exceptions import TrinoQueryError

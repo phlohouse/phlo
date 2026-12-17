@@ -49,13 +49,12 @@ Name the destinations in the export:
 
 ```python
 @phlo.export(
-	name="monthly_sky_survey",
-	destination=".phlo/exports",
-	outputs={"catalog": "catalog.csv", "summary": "summary.json"},
-	deliver_to=["acme_bucket", "globex_sftp", "initech_warehouse"],
+    name="monthly_sky_survey",
+    destination=".phlo/exports",
+    outputs={"catalog": "catalog.csv", "summary": "summary.json"},
+    deliver_to=["acme_bucket", "globex_sftp", "initech_warehouse"],
 )
-def export_sky_survey(context: ExportContext) -> None:
-	...
+def export_sky_survey(context: ExportContext) -> None: ...
 ```
 
 Run it as before. Once the set is published locally, phlo delivers it to each destination and records one result per destination in the materialisation's `phlo/export_deliveries` metadata.

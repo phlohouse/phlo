@@ -45,6 +45,7 @@ This package is **fully auto-configured**:
 import phlo
 from phlo.quality import NullCheck, UniqueCheck
 
+
 @phlo.quality.pandera(
     table="bronze.users",
     checks=[

@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "phlo-api>=0.1.0",
     "httpx>=0.28.1",
-    "mcp[cli]>=1.30.0",
+    "mcp[cli]>=2.3.0",
     "python-multipart>=0.0.31",
 ]
 description = "MCP server for Phlo observability and lakehouse operations"
@@ -44,6 +44,10 @@ phlo-mcp = "phlo_mcp.cli:main"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+# Ruff 0.17 widened its default rules; keep the set this package is held to.
+select = ["E4", "E7", "E9", "F"]
 
 [tool.setuptools]
 include-package-data = true

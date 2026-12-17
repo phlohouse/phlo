@@ -6,8 +6,10 @@ plan/apply behavior, scaffold determinism, and clean error surfaces without
 tracebacks.
 """
 
+import contextlib
 import json
 import os
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -250,7 +252,7 @@ def test_schema_migrate_export_contract_writes_default_path(monkeypatch) -> None
     """Writes a contract file to default location."""
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         result = runner.invoke(cli, ["schema-migrate", "export-contract", "warehouse.customers"])
         assert result.exit_code == 0
 
@@ -333,7 +335,7 @@ def test_schema_migrate_scaffold_yaml_reads_contract(monkeypatch) -> None:
     """Generates migration scaffold YAML from an existing contract file."""
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         export_result = runner.invoke(
             cli, ["schema-migrate", "export-contract", "warehouse.customers"]
         )
@@ -355,7 +357,7 @@ def test_schema_migrate_scaffold_yaml_reads_contract(monkeypatch) -> None:
 def test_schema_migrate_scaffold_yaml_backend_failure_is_clean_error(monkeypatch) -> None:
     """Backend failures while scaffolding do not leak tracebacks."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         contract_path = Path(".phlo/contracts/warehouse__customers.json")
         contract_path.parent.mkdir(parents=True, exist_ok=True)
         contract_path.write_text(
@@ -432,7 +434,7 @@ def test_schema_migrate_plan_passes_yaml_and_cli_renames(monkeypatch) -> None:
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         migration_path = Path(".phlo/migrations/warehouse__customers.yaml")
         migration_path.parent.mkdir(parents=True, exist_ok=True)
         migration_path.write_text(
@@ -463,7 +465,7 @@ def test_schema_migrate_plan_passes_yaml_and_cli_renames(monkeypatch) -> None:
 def test_schema_migrate_rename_conflict_tells_user_to_sort_yaml_or_cli(monkeypatch) -> None:
     """Conflicting YAML/CLI rename instructions fail before planning."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         migration_path = Path(".phlo/migrations/warehouse__customers.yaml")
         migration_path.parent.mkdir(parents=True, exist_ok=True)
         migration_path.write_text(
@@ -546,7 +548,7 @@ def test_schema_migrate_apply_refuses_rename_when_migrator_does_not_support_it(
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         result = runner.invoke(
             cli,
             [
@@ -611,7 +613,7 @@ def test_schema_migrate_apply_dry_run_refuses_unsupported_rename(monkeypatch) ->
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         result = runner.invoke(
             cli,
             [
@@ -633,7 +635,7 @@ def test_schema_migrate_scaffold_yaml_is_deterministic(monkeypatch) -> None:
     """Stable operation IDs are emitted for identical plans."""
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         contract_path = Path(".phlo/contracts/warehouse__customers.json")
         contract_path.parent.mkdir(parents=True, exist_ok=True)
         contract_path.write_text(
@@ -677,7 +679,7 @@ def test_schema_migrate_scaffold_yaml_recent_reads_recent_contracts(monkeypatch)
     """Scaffold recent contract additions into migration YAML files."""
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         contracts_dir = Path(".phlo/contracts")
         contracts_dir.mkdir(parents=True, exist_ok=True)
 
@@ -748,7 +750,7 @@ def test_schema_migrate_scaffold_yaml_recent_continues_after_error(monkeypatch) 
     """Recent scaffold continues processing valid contracts after per-item failures."""
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         contracts_dir = Path(".phlo/contracts")
         contracts_dir.mkdir(parents=True, exist_ok=True)
 
@@ -985,7 +987,7 @@ def test_schema_migrate_scaffold_rejects_invalid_contract_before_discovery(
 
     monkeypatch.setattr(schema_migrate_commands, "_resolve_migrator", unexpected_resolution)
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         source = Path("contract.json")
         source.write_text(json.dumps(contract), encoding="utf-8")
         result = runner.invoke(

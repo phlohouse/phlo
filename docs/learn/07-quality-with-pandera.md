@@ -69,7 +69,6 @@ For an ingestion contract, keep the schema and asset declaration from the guide 
     strict_validation=False,
     quality_checks=[no_future_events],
 )
-
 def events_with_warning(partition_date: str):
     return load_events(partition_date)
 ```

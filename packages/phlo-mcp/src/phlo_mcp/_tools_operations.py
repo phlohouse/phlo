@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, Literal
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.config import McpConfig
@@ -16,7 +16,7 @@ def _register_authoring_tools(
     _write_audit_context: Callable[[str, dict[str, Any], bool], dict[str, Any]],
     _append_audit_record: Callable[[dict[str, Any]], None],
     client: PhloApiClient,
-    mcp: FastMCP,
+    mcp: MCPServer,
 ) -> None:
     @mcp.tool()
     @trace_tool
@@ -66,7 +66,7 @@ def _register_backfill_tool(
     tracer: CanonicalTracer,
     _append_audit_record: Callable[[dict[str, Any]], None],
     client: PhloApiClient,
-    mcp: FastMCP,
+    mcp: MCPServer,
 ) -> None:
     @mcp.tool()
     @trace_tool
@@ -120,7 +120,7 @@ def _register_write_tools(
     _append_audit_record: Callable[[dict[str, Any]], None],
     client: PhloApiClient,
     tracer: CanonicalTracer,
-    mcp: FastMCP,
+    mcp: MCPServer,
 ) -> None:
     # Write tools are registered only when both the flag is set and an API token
     # exists: without a token every guarded call would run unauthenticated, so the

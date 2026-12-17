@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 
-def _register_prompts(mcp: FastMCP) -> None:
+def _register_prompts(mcp: MCPServer) -> None:
     @mcp.prompt(name="phlo.debug_run")
     def debug_run(run_id: str) -> str:
         """Guide an agent through run failure debugging with Phlo tools."""

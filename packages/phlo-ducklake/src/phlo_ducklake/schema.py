@@ -123,10 +123,15 @@ def create_table_sql(qualified_name: str, schema: pa.Schema) -> str:
     return f"CREATE TABLE {qualified_name} ({', '.join(columns)})"
 
 
-def arrow_table(result: duckdb.DuckDBPyConnection) -> pa.Table:
-    """Fetch a result as an Arrow table on DuckDB 1.4 and on 1.5+ (which renamed it)."""
-    fetch = getattr(result, "to_arrow_table", None) or result.fetch_arrow_table
-    return fetch()
+def arrow_table(conn: duckdb.DuckDBPyConnection, query: str) -> pa.Table:
+    """Run a read-only query and return its rows as an Arrow table.
+
+    A relation streams straight into Arrow; a DB-API result would copy the rows.
+    """
+    relation = conn.sql(query)
+    if relation is None:
+        raise ValueError("Query returned no rows to read")
+    return relation.to_arrow_table()
 
 
 def table_arrow_schema(
@@ -144,7 +149,7 @@ def table_arrow_schema(
     from phlo_ducklake.connection import quote_identifier
 
     qualified = ".".join(quote_identifier(part) for part in (catalog, namespace, table))
-    types = arrow_table(conn.execute(f"SELECT * FROM {qualified} LIMIT 0")).schema
+    types = arrow_table(conn, f"SELECT * FROM {qualified} LIMIT 0").schema
     nullable = {name: flag == "YES" for name, flag in rows}
     return pa.schema(
         [

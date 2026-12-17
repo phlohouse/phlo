@@ -81,9 +81,7 @@ from phlo_alerting.manager import AlertManager
 
 manager = AlertManager()
 manager.send_alert(
-    title="Quality Check Failed",
-    message="Null check failed on table users",
-    severity="critical"
+    title="Quality Check Failed", message="Null check failed on table users", severity="critical"
 )
 ```
 

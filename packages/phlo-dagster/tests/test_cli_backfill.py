@@ -7,14 +7,16 @@ lifecycle polling (transient retries, failure rejection), and state file
 management.
 """
 
-import json
+import contextlib
 import errno
+import json
 import shlex
 import sys
+import tempfile
 from contextlib import nullcontext
+from datetime import datetime
 from subprocess import CompletedProcess
 from types import SimpleNamespace
-from datetime import datetime
 from unittest.mock import ANY, patch
 
 import click
@@ -49,10 +51,11 @@ async def _ready(*_args, **_kwargs) -> None:
 
 @pytest.mark.parametrize("locking", ["native", "windows"])
 def test_backfill_rejects_a_second_checkpoint_owner(monkeypatch, tmp_path, locking):
-    from phlo_dagster import cli_backfill
     from phlo.orchestrators.wap.launch import (
         wap_lifecycle_lock,
     )
+
+    from phlo_dagster import cli_backfill
 
     state_file = tmp_path / "state.json"
     monkeypatch.setattr(cli_backfill, "BACKFILL_STATE_FILE", state_file)
@@ -659,12 +662,13 @@ def test_wap_backfill_recovers_lost_acknowledgement_without_relaunch(
 ):
     from phlo._correlation import resolve_project_identity
     from phlo.config import get_settings
-    from phlo.wap_evidence import WapEvidence
-    from phlo_dagster import cli_backfill
-    from phlo_dagster.operations import MaterializationNotSubmitted
     from phlo.orchestrators.wap.launch import (
         WapLaunch,
     )
+    from phlo.wap_evidence import WapEvidence
+
+    from phlo_dagster import cli_backfill
+    from phlo_dagster.operations import MaterializationNotSubmitted
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_PROJECT", "warehouse")
@@ -1063,7 +1067,7 @@ class TestBackfillCLI:
     def test_resume_without_state(self):
         """Reject resume without state file."""
         runner = CliRunner()
-        with runner.isolated_filesystem():
+        with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
             result = runner.invoke(backfill, ["--resume"])
             assert result.exit_code == 1
             assert "No backfill state found" in result.output

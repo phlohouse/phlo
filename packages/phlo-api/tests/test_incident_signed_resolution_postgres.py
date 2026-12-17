@@ -7,7 +7,7 @@ import time
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo.capabilities.interfaces import AuthPrincipal, AuthResult, AuthenticatedSession
 from phlo.identity.authority import IdentityAuthority

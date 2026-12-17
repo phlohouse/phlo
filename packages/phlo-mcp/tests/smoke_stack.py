@@ -436,7 +436,7 @@ async def _check_mcp_resources(session: ClientSession, env: str) -> None:
         raise SmokeFailure(f"MCP server is missing expected resources: {missing_resources}")
 
     templates = await session.list_resource_templates()
-    template_uris = {template.uriTemplate for template in templates.resourceTemplates}
+    template_uris = {template.uri_template for template in templates.resource_templates}
     expected_templates = {
         "phlo://docs/packages/{package_name}",
         "phlo://runtime/services/{service_name}",
@@ -483,7 +483,7 @@ async def _call_tool_json(
     arguments: dict[str, Any],
 ) -> dict[str, Any] | list[Any]:
     result = await session.call_tool(name, arguments)
-    if result.isError:
+    if result.is_error:
         raise SmokeFailure(f"MCP tool {name} returned an error: {result.content}")
     if not result.content:
         raise SmokeFailure(f"MCP tool {name} returned no content")

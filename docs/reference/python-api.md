@@ -82,6 +82,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 ```python
 import phlo
 
+
 @phlo.ingest.dlt(
     table_name="events",
     unique_key="event_id",
@@ -220,6 +221,7 @@ Enforcement uses the table store, found by capability: a `table_store` provider 
 ```python
 import phlo
 
+
 @phlo.ingest.sling(
     stream_name="public.users",
     table_name="users",
@@ -258,6 +260,7 @@ def replicate_users(context: object) -> dict[str, str]:
 ```python
 import phlo
 
+
 @phlo.quality.pandera(table="raw.events", checks=[NullCheck(columns=["name"])])
 def event_quality() -> object:
     return events
@@ -274,6 +277,7 @@ def event_quality() -> object:
 
 ```python
 import phlo
+
 
 @phlo.quality.rules(
     table="raw.events",
@@ -432,9 +436,11 @@ Dagster schedules:
 import phlo
 import pandera.pandas as pa
 
+
 class SalesSchema(pa.DataFrameModel):
     date: str
     sales: int
+
 
 @phlo.ingest.dlt(
     table_name="daily_sales",

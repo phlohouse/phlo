@@ -51,12 +51,14 @@ class AssetSpec:
     checks: list[AssetCheckSpec]
     run: RunSpec
 
+
 @dataclass(frozen=True)
 class RunSpec:
     fn: Callable[[RuntimeContext], Iterable[RunResult]]
     max_runtime_seconds: int | None
     retries: int | None
     retry_delay_seconds: int | None
+
 
 class RuntimeContext(Protocol):
     run_id: str | None

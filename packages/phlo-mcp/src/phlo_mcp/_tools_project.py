@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import trace_tool
 
 
-def _register_project_tools(client: PhloApiClient, mcp: FastMCP) -> None:
+def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
     def list_assets(

@@ -335,7 +335,7 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
     from fastapi import FastAPI, Request
     from fastapi.responses import JSONResponse
     from fastapi.testclient import TestClient
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     from phlo.capabilities import AuthPrincipal
     from phlo_api import incidents, usage

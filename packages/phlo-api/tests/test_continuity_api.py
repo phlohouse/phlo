@@ -462,7 +462,7 @@ def test_maintenance_http_key_binds_equal_revisions_to_the_exact_ref(
 
 @pytest.fixture(scope="module")
 def maintenance_postgres_dsn():
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("postgres:16", password="test") as postgres:
         yield postgres.get_connection_url(driver=None)

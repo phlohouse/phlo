@@ -38,7 +38,7 @@ def test_mcp_rejects_non_loopback_http_even_with_outbound_token(transport, host)
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1"])
 def test_mcp_allows_loopback_http_and_stdio(host) -> None:
-    assert create_server(McpConfig(transport="streamable-http", host=host)).settings.host == host
+    assert create_server(McpConfig(transport="streamable-http", host=host))
     assert create_server(McpConfig(transport="stdio", host="0.0.0.0"))
 
 
@@ -1038,8 +1038,10 @@ def test_canonical_registered_tools_and_resources(monkeypatch) -> None:
         assert json.loads(result[0].content)["env"] == "analytics"
         assert calls[-1][0].endswith(f"/api/v1/{suffix.replace('%2F', '/')}")
     count = len(calls)
-    with pytest.raises(Exception, match="string_pattern_mismatch"):
+    with pytest.raises(Exception) as rejected:
         asyncio.run(server.read_resource("phlo://runtime/environments/PROD/assets"))
+    # MCP 2 wraps the argument validation error in its own resource error.
+    assert "string_pattern_mismatch" in f"{rejected.value} {rejected.value.__cause__}"
     assert len(calls) == count
     tools_resource = next(
         r for r in server._resource_manager._resources.values() if r.name == "mcp_tools"

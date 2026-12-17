@@ -40,7 +40,7 @@ def test_add_columns_preserves_data_and_files(delta_table: str) -> None:
     result = migrator.apply_plan(plan=plan)
     table = DeltaTable(delta_table)
     assert result["applied_count"] == 2
-    assert table.to_pyarrow_table().to_pydict() == {
+    assert table.to_pyarrow_table(engine="datafusion").to_pydict() == {
         "id": [3, 17],
         "value": ["alpha", "omega"],
         "source": [None, None],
@@ -55,7 +55,10 @@ def test_empty_plan_does_not_commit(delta_table: str) -> None:
     table = DeltaTable(delta_table)
     assert result == {"status": "applied", "applied_count": 0, "changes_applied": []}
     assert table.version() == 0
-    assert table.to_pyarrow_table().to_pydict() == {"id": [3, 17], "value": ["alpha", "omega"]}
+    assert table.to_pyarrow_table(engine="datafusion").to_pydict() == {
+        "id": [3, 17],
+        "value": ["alpha", "omega"],
+    }
 
 
 def test_invalid_plans_are_rejected_before_any_change(delta_table: str) -> None:
@@ -97,7 +100,10 @@ def test_invalid_plans_are_rejected_before_any_change(delta_table: str) -> None:
             migrator.apply_plan(plan=plan)
     table = DeltaTable(delta_table)
     assert table.version() == 0
-    assert table.to_pyarrow_table().to_pydict() == {"id": [3, 17], "value": ["alpha", "omega"]}
+    assert table.to_pyarrow_table(engine="datafusion").to_pydict() == {
+        "id": [3, 17],
+        "value": ["alpha", "omega"],
+    }
 
 
 @pytest.mark.parametrize(

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from phlo_mcp._server_prompts import _register_prompts
 from phlo_mcp._server_resources import _register_resources
@@ -22,8 +22,8 @@ from phlo_mcp.config import McpConfig, config_from_env
 from phlo_mcp.tracing import get_tracer
 
 
-def create_server(config: McpConfig | None = None) -> FastMCP:
-    """Create a configured FastMCP server instance."""
+def create_server(config: McpConfig | None = None) -> MCPServer:
+    """Create a configured MCP server instance; start it with :func:`run_server`."""
     resolved = config or config_from_env()
     if resolved.transport in {"sse", "streamable-http"}:
         try:
@@ -37,10 +37,7 @@ def create_server(config: McpConfig | None = None) -> FastMCP:
                 "outbound API requests. Bind to 127.0.0.1 (or ::1) and use an authenticated "
                 "reverse proxy for remote access."
             )
-    mcp = FastMCP("phlo", json_response=True)
-    mcp.settings.host = resolved.host
-    mcp.settings.port = resolved.port
-    mcp.settings.streamable_http_path = resolved.streamable_http_path
+    mcp = MCPServer("phlo")
 
     tracer = get_tracer()
     client = PhloApiClient(resolved)
@@ -108,3 +105,19 @@ def create_server(config: McpConfig | None = None) -> FastMCP:
     _register_write_tools(resolved, _write_audit_context, _append_audit_record, client, tracer, mcp)
 
     return mcp
+
+
+def run_server(server: MCPServer, config: McpConfig) -> None:
+    """Serve ``server`` over the configured transport, binding where ``config`` says."""
+    if config.transport == "streamable-http":
+        server.run(
+            transport="streamable-http",
+            host=config.host,
+            port=config.port,
+            streamable_http_path=config.streamable_http_path,
+            json_response=True,
+        )
+    elif config.transport == "sse":
+        server.run(transport="sse", host=config.host, port=config.port)
+    else:
+        server.run(transport="stdio")
