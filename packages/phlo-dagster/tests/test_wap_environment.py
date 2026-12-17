@@ -264,6 +264,22 @@ def test_drift_and_tampering_block_execution_promotion_and_retention(environment
     assert environment.catalog.merges == environment.catalog.deletes == []
 
 
+def test_drift_report_names_the_setting_that_changed(environment):
+    """An operator sees which launch fact drifted, not just that one did."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id="named-drift")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.base_url = "http://other-backend:19120"
+
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+
+    report = environment.evidence.read_report("named-drift")
+    assert report["failure_reason"] == "wap_launch_context_invalid"
+    assert report["context_error"] == (
+        "WAP launch context configuration drift in backend_id; retain branch and review"
+    )
+
+
 def test_target_hash_drift_is_not_backend_outage(environment):
     launch = wap_launch.prepare_wap_launch(logical_run_id="target-drift")
     run = run_for(launch)
