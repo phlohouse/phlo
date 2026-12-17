@@ -25,4 +25,5 @@ DagsterCliPlugin = cli_command_plugin_class(
     plugin_api=">=1.0,<2",
     description="Dagster CLI commands (logs, status, backfill, materialize)",
     commands=[dev, logs, status, backfill, materialize],
+    orchestrator="dagster",
 )

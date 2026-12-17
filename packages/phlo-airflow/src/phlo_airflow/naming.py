@@ -1,0 +1,55 @@
+"""Names phlo gives its Airflow DAGs and assets.
+
+One DAG runs one phlo asset (or one provider group of assets that a single
+source lands together). The names are derived from asset keys so the CLI, the
+Observatory launcher and the DAG file agree without a lookup table.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+
+DAG_PREFIX = "phlo_"
+GROUP_DAG_PREFIX = "phlo_group_"
+WATCH_DAG_PREFIX = "phlo_watch_"
+PLATFORM_DAG_PREFIX = "phlo_platform_"
+ASSET_URI_SCHEME = "phlo"
+TAG = "phlo"
+
+_UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
+
+
+def _safe(value: str) -> str:
+    return _UNSAFE.sub("_", value)
+
+
+def asset_dag_id(asset_key: str) -> str:
+    """The DAG that materializes one asset."""
+    return f"{DAG_PREFIX}{_safe(asset_key)}"
+
+
+def group_dag_id(group_name: str, asset_keys: list[str]) -> str:
+    """The DAG that runs a provider group; the member keys keep two groups apart."""
+    digest = hashlib.sha256("\0".join(sorted(asset_keys)).encode()).hexdigest()[:8]
+    return f"{GROUP_DAG_PREFIX}{_safe(group_name)}_{digest}"
+
+
+def watch_dag_id(asset_key: str) -> str:
+    """The DAG that polls a watched asset's source and starts its run on change."""
+    return f"{WATCH_DAG_PREFIX}{_safe(asset_key)}"
+
+
+def platform_dag_id(name: str) -> str:
+    """A DAG for one of phlo's own jobs (retention, alerts)."""
+    return f"{PLATFORM_DAG_PREFIX}{_safe(name)}"
+
+
+def asset_uri(asset_key: str) -> str:
+    """The Airflow asset URI for a phlo asset, so Airflow draws the lineage."""
+    return f"{ASSET_URI_SCHEME}://asset/{asset_key}"
+
+
+def check_task_id(check_name: str) -> str:
+    """The task that runs one asset check after the asset."""
+    return f"check__{_safe(check_name)}"

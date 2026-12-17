@@ -22,6 +22,11 @@ class CliCommandPlugin(Plugin, ABC):
     - `phlo` core stays lightweight and only provides the CLI glue + shared utilities.
     """
 
+    #: The orchestrator this plugin's commands drive (``dagster``, ``airflow``).
+    #: When two plugins offer one command name (``phlo materialize``), the
+    #: plugin of the project's active orchestrator provides it.
+    orchestrator: str | None = None
+
     @abstractmethod
     def get_cli_commands(self) -> list[click.Command]:
         """Return Click commands/groups to register on the root CLI."""
@@ -36,13 +41,18 @@ def cli_command_plugin_class(
     plugin_api: str,
     description: str,
     commands: list[click.Command],
+    orchestrator: str | None = None,
 ) -> type[CliCommandPlugin]:
     """Create a CLI plugin class from static metadata and Click commands."""
     metadata = PluginMetadata(
         name=name, version=version, plugin_api=plugin_api, description=description
     )
 
+    bound_orchestrator = orchestrator
+
     class DeclarativeCliCommandPlugin(CliCommandPlugin):
+        orchestrator = bound_orchestrator
+
         @property
         def metadata(self) -> PluginMetadata:
             """Return the plugin metadata captured at class creation."""

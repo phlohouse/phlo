@@ -33,6 +33,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-sling` | Sling replication |
 | `phlo-traefik` | Reverse proxy |
 | `phlo-airbyte` | Airbyte integration |
+| `phlo-airflow` | Apache Airflow orchestration |
 | `phlo-fivetran` | Fivetran integration |
 | `phlo-snowflake` | Snowflake query engine |
 | `phlo-alloy` | Telemetry collector |
@@ -176,6 +177,12 @@ Provides Traefik reverse-proxy service metadata. Install with `uv add phlo-traef
 Provides Airbyte control-plane integration and the `airbyte` CLI group. Install with `uv add phlo-airbyte`. Support tier: preview. Settings class: `AirbyteSettings`.
 
 **Enable:** Run `phlo services add --service airbyte`. **Settings:** Set `AIRBYTE_PORT`, default `10020`, through `AirbyteSettings`. **Runs through Dagster as:** Airbyte assets declared in workflows. The `phlo airbyte` group calls the control plane directly.
+
+## phlo-airflow
+
+Runs a project's assets, checks and schedules on Apache Airflow 3.4 in place of Dagster, through the orchestrator adapter interface (ADR 0123). Install with `uv add phlo-airflow` (or `phlo[airflow]`). Support tier: preview.
+
+**Enable:** `phlo init <name> --orchestrator airflow`, or point an existing Airflow at the project with `phlo_dags()` in one DAG file. **Settings:** `AIRFLOW_PORT` (default `10016`); `PHLO_ORCHESTRATOR: airflow` in `phlo.yaml` picks it when both orchestrators are installed. **Runs as:** one DAG per asset (`phlo_<key>`) with its checks, cron schedule, retries and partitions; `phlo materialize` and `phlo status` start and read those DAG runs. See [Run phlo on Airflow](../guides/run-phlo-on-airflow.md).
 
 ## phlo-fivetran
 
@@ -347,6 +354,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-traefik` | Reverse-proxy service | [README](../../packages/phlo-traefik/README.md) |
 | `phlo-transform` | SQL transform capability | [README](../../packages/phlo-transform/README.md) |
 | `phlo-airbyte` | Airbyte CLI and integration | [README](../../packages/phlo-airbyte/README.md) |
+| `phlo-airflow` | Orchestrator, DAGs, services, CLI | [README](../../packages/phlo-airflow/README.md) |
 | `phlo-fivetran` | Fivetran syncs and CLI | [README](../../packages/phlo-fivetran/README.md) |
 | `phlo-snowflake` | Snowflake query engine | [README](../../packages/phlo-snowflake/README.md) |
 | `phlo-alloy` | Telemetry service | [README](../../packages/phlo-alloy/README.md) |

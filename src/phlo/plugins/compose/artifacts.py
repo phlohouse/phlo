@@ -1,6 +1,7 @@
 """Path policy shared by runtime artifact export and regeneration."""
 
 from pathlib import Path, PureWindowsPath
+from typing import Any, cast
 
 _PRIVATE_NAMES = {
     "certs",
@@ -113,7 +114,22 @@ def _ignore_literal(path: str) -> str:
 
 # Services that start as root and drop to the host user, so the project files
 # they read (such as the 0600 secrets file) must belong to the same identity.
-HOST_IDENTITY_SERVICES = frozenset({"dagster", "dagster-daemon", "dagster-code"})
+# Label the generator puts on a service that declares ``host_identity`` in its
+# service.yaml; its value is the HOME the service runs with as the host user.
+HOST_IDENTITY_LABEL = "phlo.host-identity-home"
+
+
+def host_identity_home(config: object) -> str | None:
+    """The HOME of a rendered service that runs as the host user, or None for others."""
+    if not isinstance(config, dict):
+        return None
+    labels: object = cast("dict[str, Any]", config).get("labels") or {}
+    if isinstance(labels, list):
+        labels = dict(str(item).partition("=")[::2] for item in labels)
+    home = labels.get(HOST_IDENTITY_LABEL) if isinstance(labels, dict) else None
+    return str(home) if home else None
+
+
 HOST_OVERRIDES = "overrides/compose.host.yaml"
 HOST_OVERRIDES_HEADER = "# Generated host overrides; put personal changes in compose.yaml.\n"
 
@@ -141,7 +157,8 @@ def missing_host_identity(base: dict, host: dict, identity: tuple[int, int]) -> 
     missing: dict = {}
     host_services = (host or {}).get("services") or {}
     for name, config in ((base or {}).get("services") or {}).items():
-        if name not in HOST_IDENTITY_SERVICES or not isinstance(config, dict):
+        home = host_identity_home(config)
+        if home is None or not isinstance(config, dict):
             continue
         environment = config.get("environment") or {}
         if isinstance(environment, list):
@@ -150,7 +167,7 @@ def missing_host_identity(base: dict, host: dict, identity: tuple[int, int]) -> 
         if isinstance(override, list):
             override = dict(str(item).partition("=")[::2] for item in override)
         wanted = {
-            "HOME": "/opt/dagster",
+            "HOME": home,
             "PHLO_RUNTIME_UID": str(identity[0]),
             "PHLO_RUNTIME_GID": str(identity[1]),
         }
@@ -203,12 +220,18 @@ def split_host_compose(compose: dict) -> tuple[dict, dict]:
         environment = config.get("environment", {})
         # A list, not a set: the order of the entries reaches the generated file, and
         # set order changes between processes, so a reviewed upgrade plan would go stale.
-        keys = ["PHLO_DEV_MODE"]
-        if name in HOST_IDENTITY_SERVICES:
-            keys += ["PHLO_RUNTIME_UID", "PHLO_RUNTIME_GID"]
+        # Only the generator sets PHLO_RUNTIME_UID/GID, and only for host identity,
+        # so they move whether or not the file predates the host identity label.
+        keys = ["PHLO_DEV_MODE", "PHLO_RUNTIME_UID", "PHLO_RUNTIME_GID"]
+        home = host_identity_home(config)
         if isinstance(environment, dict):
             identities = {key: environment.pop(key) for key in keys if key in environment}
-            if "PHLO_RUNTIME_UID" in identities and environment.get("HOME") == "/opt/dagster":
+            # The generator set HOME along with the identity.
+            if (
+                "PHLO_RUNTIME_UID" in identities
+                and "HOME" in environment
+                and (home is None or environment["HOME"] == home)
+            ):
                 identities["HOME"] = environment.pop("HOME")
         elif isinstance(environment, list):
             identities = {}

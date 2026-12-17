@@ -39,6 +39,9 @@ REQUIRED_WAIVER_FIELDS = {
 BLOCKING_SEVERITIES = {"CRITICAL", "HIGH"}
 PUBLISHED_SERVICE_REPOSITORIES = {
     "phlo-api": "ghcr.io/phlohouse/phlo-api:",
+    "airflow": "ghcr.io/phlohouse/phlo-airflow:",
+    "airflow-dag-processor": "ghcr.io/phlohouse/phlo-airflow:",
+    "airflow-scheduler": "ghcr.io/phlohouse/phlo-airflow:",
     "dagster": "ghcr.io/phlohouse/phlo-dagster:",
     "dagster-code": "ghcr.io/phlohouse/phlo-dagster:",
     "dagster-daemon": "ghcr.io/phlohouse/phlo-dagster:",
@@ -213,9 +216,10 @@ def image_build_inputs_changed(paths: set[str], package: str, service: str) -> b
         path.startswith(package + "/src/") or path == package + "/pyproject.toml" for path in paths
     ):
         return True
-    # API and Dagster consume the workspace wheelhouse and core dependency graph.
-    # MinIO compiles independent Go sources; Observatory builds its own Node app.
-    return service in {"phlo-api", "dagster"} and any(
+    # API and the orchestrators consume the workspace wheelhouse and core
+    # dependency graph. MinIO compiles independent Go sources; Observatory
+    # builds its own Node app.
+    return service in {"phlo-api", "dagster", "airflow"} and any(
         path in {"pyproject.toml", "uv.lock"}
         or path.startswith("src/phlo/")
         or re.match(r"packages/[^/]+/(src/|pyproject\.toml$)", path)

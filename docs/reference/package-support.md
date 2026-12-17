@@ -11,7 +11,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 | Status | Packages |
 | --- | --- |
 | [Supported](#supported) | 36 |
-| [Preview](#preview) | 11 |
+| [Preview](#preview) | 12 |
 | [Development only](#development-only) | 3 |
 
 ## Supported
@@ -64,6 +64,7 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | Package | What it provides | Default install | Part of | Version |
 | --- | --- | --- | --- | --- |
 | `phlo-airbyte` | Airbyte control-plane integration plugin for Phlo | no | outside v1 | 0.17.0 |
+| `phlo-airflow` | Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs | no | outside v1 | 0.1.0 |
 | `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-catalog-plugin` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.2.0 |
 | `phlo-fivetran` | Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | no | outside v1 | 0.2.0 |

@@ -42,7 +42,9 @@ class TestFastAPIApp:
         """Test that expected routes are registered."""
         from phlo_api.main import app
 
-        route_paths = [r.path for r in app.routes]  # type: ignore[attr-defined]
+        from phlo_api.route_table import app_routes
+
+        route_paths = [entry.path for entry in app_routes(app)]
 
         # Core endpoints
         assert "/health" in route_paths

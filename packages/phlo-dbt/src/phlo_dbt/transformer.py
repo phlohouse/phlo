@@ -34,6 +34,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Mapping
@@ -41,7 +42,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from phlo.logging import log_event
+from phlo.logging import get_logger, log_event
 from phlo.operations.transformation import BaseTransformer, TransformationResult
 from phlo.hooks.emitters import (
     LineageEventContext,
@@ -190,6 +191,22 @@ def _latest_project_mtime(dbt_project_path: Path) -> float:
     return latest
 
 
+_logger = get_logger(__name__)
+
+
+def resolve_dbt_executable() -> str:
+    """Return the dbt CLI installed with this interpreter, else ``dbt`` on PATH.
+
+    A scheduler started as ``.venv/bin/airflow`` (or any entry point) runs
+    with the environment's interpreter but without its ``bin`` on PATH, so a
+    bare ``dbt`` would miss the dbt installed alongside phlo-dbt.
+    """
+    candidate = Path(sys.executable).parent / ("dbt.exe" if os.name == "nt" else "dbt")
+    if candidate.is_file():
+        return str(candidate)
+    return shutil.which("dbt") or "dbt"
+
+
 def ensure_compiled(
     project_dir: str | Path | None = None,
     profiles_dir: str | Path | None = None,
@@ -234,7 +251,7 @@ def ensure_compiled(
         # explicitly and strip the variable from the child environment.
         result = subprocess.run(
             [
-                "dbt",
+                resolve_dbt_executable(),
                 "parse",
                 "--project-dir",
                 str(dbt_project_path),
@@ -248,11 +265,19 @@ def ensure_compiled(
             env={k: v for k, v in os.environ.items() if k != "DBT_PROJECT_DIR"},
         )
     except FileNotFoundError:
+        _logger.warning("dbt_parse_unavailable", reason="dbt executable not found")
         return False
     except subprocess.TimeoutExpired:
+        _logger.warning("dbt_parse_timed_out", project_dir=str(dbt_project_path))
         return False
 
     if result.returncode != 0 or not manifest_path.exists():
+        _logger.warning(
+            "dbt_parse_failed",
+            project_dir=str(dbt_project_path),
+            returncode=result.returncode,
+            output=(result.stdout or result.stderr or "")[-2000:],
+        )
         return False
 
     try:
@@ -341,7 +366,7 @@ class DbtTransformer(BaseTransformer):
         project_dir: Path,
         profiles_dir: Path,
         target: str = "dev",
-        dbt_executable: str = "dbt",
+        dbt_executable: str | None = None,
         translator: DbtSpecTranslator | None = None,
     ):
         """Initialize dbt transformer runtime configuration.
@@ -354,7 +379,7 @@ class DbtTransformer(BaseTransformer):
         self.project_dir = project_dir
         self.profiles_dir = profiles_dir
         self.target = target
-        self.dbt_executable = dbt_executable
+        self.dbt_executable = dbt_executable or resolve_dbt_executable()
         self.translator = translator if translator is not None else DbtSpecTranslator(project_dir)
         self.build_run_results: Mapping[str, Any] | None = None
 

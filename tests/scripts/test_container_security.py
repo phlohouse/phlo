@@ -45,6 +45,13 @@ def _published_images_by_service() -> dict[str, str]:
     images["phlo-notebook-kernels"] = images["phlo-api"].replace(
         "/phlo-api:", "/phlo-notebook-kernels:"
     )
+    # The preview Airflow orchestrator is versioned with phlo-airflow, outside the release set.
+    airflow = yaml.safe_load(
+        (REPO_ROOT / "packages/phlo-airflow/src/phlo_airflow/service.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    images["airflow"] = container_security._image_default(airflow["image"])
     return images
 
 
@@ -56,7 +63,7 @@ def _rescan_records() -> list[dict[str, object]]:
             "services": entry["services"],
         }
         for letter, entry in zip(
-            "abcde", container_security.published_fleet(REPO_ROOT), strict=True
+            "abcdef", container_security.published_fleet(REPO_ROOT), strict=True
         )
     ]
 
@@ -150,6 +157,7 @@ def test_affected_images_ignores_docs_and_selects_changed_service() -> None:
 def test_affected_images_selects_exact_unique_fleet_for_all_and_broad_changes() -> None:
     images = _published_images_by_service()
     expected = {
+        ("airflow", images["airflow"]),
         ("phlo-api", images["phlo-api"]),
         ("dagster", images["dagster"]),
         ("minio", images["minio"]),
@@ -171,15 +179,24 @@ def test_affected_images_selects_exact_unique_fleet_for_all_and_broad_changes() 
         ("security/container-waivers.yml", set()),
         ("scripts/container_security.py", set()),
         ("packages/phlo-minio/tests/test_minio_plugin.py", set()),
-        ("src/phlo/cli/main.py", {"phlo-api", "dagster"}),
-        ("uv.lock", {"phlo-api", "dagster"}),
-        ("pyproject.toml", {"phlo-api", "dagster"}),
-        ("packages/phlo-iceberg/src/phlo_iceberg/catalog.py", {"phlo-api", "dagster"}),
-        ("packages/phlo-minio/src/phlo_minio/Dockerfile", {"minio", "phlo-api", "dagster"}),
-        ("packages/phlo-minio/src/phlo_minio/minio-setup.yaml", {"minio", "phlo-api", "dagster"}),
+        ("src/phlo/cli/main.py", {"phlo-api", "dagster", "airflow"}),
+        ("uv.lock", {"phlo-api", "dagster", "airflow"}),
+        ("pyproject.toml", {"phlo-api", "dagster", "airflow"}),
+        (
+            "packages/phlo-iceberg/src/phlo_iceberg/catalog.py",
+            {"phlo-api", "dagster", "airflow"},
+        ),
+        (
+            "packages/phlo-minio/src/phlo_minio/Dockerfile",
+            {"minio", "phlo-api", "dagster", "airflow"},
+        ),
+        (
+            "packages/phlo-minio/src/phlo_minio/minio-setup.yaml",
+            {"minio", "phlo-api", "dagster", "airflow"},
+        ),
         (
             "packages/phlo-observatory/src/phlo_observatory/package-lock.json",
-            {"observatory", "phlo-api", "dagster"},
+            {"observatory", "phlo-api", "dagster", "airflow"},
         ),
     ],
 )
@@ -191,6 +208,10 @@ def test_pr_scan_selection_tracks_build_inputs_without_unrelated_images(path, ex
 def test_published_fleet_is_derived_from_source_with_required_shared_mapping() -> None:
     images = _published_images_by_service()
     assert container_security.published_fleet(REPO_ROOT) == [
+        {
+            "image": images["airflow"],
+            "services": ["airflow", "airflow-dag-processor", "airflow-scheduler"],
+        },
         {
             "image": images["phlo-api"],
             "services": ["phlo-api"],
@@ -220,7 +241,7 @@ def test_rescan_manifest_assembly_sorts_and_validates_complete_fleet() -> None:
     manifest = container_security.assemble_rescan_manifest(records, REPO_ROOT)
 
     assert [entry["image"] for entry in manifest] == sorted(entry["image"] for entry in records)
-    assert manifest[1]["services"] == ["dagster", "dagster-code", "dagster-daemon"]
+    assert manifest[2]["services"] == ["dagster", "dagster-code", "dagster-daemon"]
 
 
 def test_rescan_manifest_rejects_incomplete_duplicate_unexpected_and_malformed_records() -> None:
@@ -239,8 +260,9 @@ def test_rescan_manifest_rejects_incomplete_duplicate_unexpected_and_malformed_r
         "bad digest": [{**valid[0], "digest": "latest"}, *valid[1:]],
         "wrong Dagster mapping": [
             valid[0],
-            {**valid[1], "services": ["dagster"]},
-            valid[2],
+            valid[1],
+            {**valid[2], "services": ["dagster"]},
+            *valid[3:],
         ],
         "conflicting service": [
             valid[0],

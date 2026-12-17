@@ -33,26 +33,30 @@ def compose_base_cmd(
     )
 
 
-# The home the Dagster entrypoint prepares for the host identity it drops to.
+# The home a host-identity service's entrypoint prepares for the user it drops to.
 RUNTIME_HOME = "/var/lib/phlo-runtime"
+
+
+def _runs_as_host(service: str) -> bool:
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    definition = ServiceDiscovery().get_service(service)
+    return bool(definition is not None and definition.host_identity)
 
 
 def host_identity_exec_args(service: str, *, backend_name: str | None = None) -> list[str]:
     """Exec options that run a command as the identity ``service`` itself runs as.
 
-    Services in ``HOST_IDENTITY_SERVICES`` start as root only to bootstrap, then
-    drop to the host user so files they write in the mounted project stay the
-    host's. An exec without ``--user`` runs as root instead, and the root-owned
-    files it leaves (dbt ``target/``, ``/tmp/phlo``, ``data/``) break the next
+    Services that declare ``host_identity`` in their service.yaml start as root
+    only to bootstrap, then drop to the host user so files they write in the
+    mounted project stay the host's. An exec without ``--user`` runs as root
+    instead, and the root-owned files it leaves (dbt ``target/``, ``/tmp/phlo``, ``data/``) break the next
     run as the host user (#1542). Empty for other services and off Linux.
     """
     from phlo.infrastructure.container_backend import project_container_host_identity
-    from phlo.plugins.compose.artifacts import HOST_IDENTITY_SERVICES
 
-    if service not in HOST_IDENTITY_SERVICES:
-        return []
     identity = project_container_host_identity(cli_backend=backend_name)
-    if identity is None:
+    if identity is None or not _runs_as_host(service):
         return []
     uid, gid = identity
     return ["--user", f"{uid}:{gid}", "-e", f"HOME={RUNTIME_HOME}"]

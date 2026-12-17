@@ -303,7 +303,10 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".phlo").mkdir()
     (tmp_path / ".phlo" / "docker-compose.yml").write_text(
-        "services:\n  dagster: {}\n  dagster-code: {}\n  kafka: {}\n"
+        "services:\n"
+        "  dagster-code: {labels: {phlo.host-identity-home: /opt/dagster}}\n"
+        "  dagster: {labels: {phlo.host-identity-home: /opt/dagster}}\n"
+        "  kafka: {}\n"
     )
     (tmp_path / "phlo.yaml").write_text("services:\n  enabled: []\n")
     monkeypatch.setattr(add_module, "ServiceDiscovery", InstallingFakeDiscovery)

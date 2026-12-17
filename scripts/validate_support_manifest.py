@@ -90,6 +90,10 @@ NAMED_CLAIM_BINDINGS: dict[str, dict[str, object]] = {
     },
 }
 SERVICE_PRIMARY_OVERRIDES = {
+    "phlo-airflow": {
+        "airflow-scheduler": "src/phlo_airflow/airflow-scheduler.yaml",
+        "airflow-dag-processor": "src/phlo_airflow/airflow-dag-processor.yaml",
+    },
     "phlo-alerting": {
         "alerts-docker": "src/phlo_alerting/alerts-docker.yaml",
     },

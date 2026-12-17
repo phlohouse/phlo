@@ -1,5 +1,5 @@
 {
-  "component_count": 121,
+  "component_count": 125,
   "components": [
     {
       "applicable_gates": [
@@ -165,6 +165,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-airbyte",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-airflow",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "outside_v1",
@@ -717,6 +726,33 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:airbyte-temporal",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airflow",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airflow-dag-processor",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:airflow-scheduler",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "outside_v1",

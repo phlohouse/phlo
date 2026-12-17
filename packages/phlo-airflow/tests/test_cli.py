@@ -1,0 +1,155 @@
+"""``phlo materialize`` / ``phlo status`` on Airflow: the command they run and what they print."""
+
+from __future__ import annotations
+
+import io
+import json
+
+import pytest
+from click.testing import CliRunner
+
+from phlo_airflow import cli
+
+
+class _FakeProcess:
+    def __init__(self, lines, returncode):
+        self.stdout = io.StringIO(
+            "".join(
+                json.dumps(line) + "\n" if isinstance(line, dict) else line + "\n" for line in lines
+            )
+        )
+        self._returncode = returncode
+
+    def wait(self):
+        return self._returncode
+
+
+@pytest.fixture
+def scheduler(monkeypatch):
+    calls = {}
+
+    def install(lines, returncode=0):
+        monkeypatch.setattr(cli, "_exec_command", lambda child: ["exec", *child])
+
+        def popen(command, **kwargs):
+            calls["command"] = command
+            return _FakeProcess(lines, returncode)
+
+        monkeypatch.setattr(cli.subprocess, "Popen", popen)
+        return calls
+
+    return install
+
+
+def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
+    monkeypatch.setattr(
+        "phlo.orchestrators.partition_keys.last_daily_partition_key", lambda: "2026-12-15"
+    )
+    calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    result = CliRunner().invoke(cli.materialize, ["orders"])
+    assert result.exit_code == 0, result.output
+    assert calls["command"][:6] == [
+        "exec",
+        "python",
+        "-m",
+        "phlo_airflow.runs",
+        "materialize",
+        "orders",
+    ]
+    assert calls["command"][6:8] == ["--partition", "2026-12-15"]
+    assert "Successfully materialized orders" in result.output
+
+
+def test_range_and_flags_are_passed(scheduler):
+    calls = scheduler([])
+    result = CliRunner().invoke(
+        cli.materialize,
+        [
+            "--select",
+            "kind:dbt",
+            "--partition-range",
+            "2026-01-01..2026-01-02",
+            "--keep-going",
+            "--no-contract-refresh",
+            "--tag",
+            "team=a",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    command = calls["command"]
+    assert command.count("--partition") == 2
+    assert "--keep-going" in command and "--no-contract-refresh" in command
+    assert command[command.index("--tag") + 1] == "team=a"
+
+
+def test_failed_run_exits_non_zero_and_names_tasks(scheduler):
+    scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "state": "failed",
+                "tasks": {"materialize": "failed"},
+            }
+        ],
+        returncode=1,
+    )
+    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    assert result.exit_code == 1
+    assert "phlo_orders failed (tasks: materialize)" in result.output
+
+
+def test_json_result(scheduler):
+    scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition", "--json"])
+    payload = json.loads(result.output)
+    assert payload["status"] == "success"
+    assert payload["data"]["runs"][0]["dag_id"] == "phlo_orders"
+
+
+def test_scheduler_down_is_reported(scheduler):
+    scheduler(['service "airflow-scheduler" is not running'], returncode=1)
+    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    assert result.exit_code != 0
+    assert "airflow-scheduler is not available" in result.output
+
+
+def test_bad_tag_is_a_usage_error(scheduler):
+    scheduler([])
+    result = CliRunner().invoke(cli.materialize, ["orders", "--tag", "nope"])
+    assert result.exit_code == 2
+
+
+def test_status_lists_latest_runs(scheduler):
+    scheduler(
+        [
+            {
+                "event": "asset_status",
+                "dag_id": "phlo_orders",
+                "assets": ["orders"],
+                "state": "success",
+                "finished_at": "2026-12-16T01:00:00",
+            }
+        ]
+    )
+    result = CliRunner().invoke(cli.status, [])
+    assert result.exit_code == 0, result.output
+    assert "orders  success  2026-12-16T01:00:00" in result.output
+
+
+def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
+    scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_refunds",
+                "run_id": "manual__x",
+                "state": "failed",
+                "tasks": {"materialize": "failed"},
+            }
+        ],
+        returncode=1,
+    )
+    monkeypatch.setattr(cli, "_cause_lines", lambda run_id: [f"  Cause: boom in {run_id}"])
+    result = CliRunner().invoke(cli.materialize, ["refunds", "--no-default-partition"])
+    assert "Cause: boom in manual__x" in result.output

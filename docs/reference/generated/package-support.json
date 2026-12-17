@@ -1,5 +1,5 @@
 {
-  "package_count": 50,
+  "package_count": 51,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -162,6 +162,15 @@
       "scope": "outside_v1",
       "status": "preview",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs",
+      "name": "phlo-airflow",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "preview",

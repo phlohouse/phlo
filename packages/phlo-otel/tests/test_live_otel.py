@@ -64,7 +64,8 @@ def test_the_api_serves_the_run_trace_from_clickstack(project: LiveProject) -> N
     _arrived(project, "otel_traces", "SpanName = 'ingestion.raw.events'")
     response = requests.get(
         project.url("phlo-api", "/api/v1/observability/traces"),
-        params={"limit": 50},
+        # The newest spans can all belong to other services; ask for the run's span.
+        params={"span_name": "ingestion.raw.events", "limit": 50},
         timeout=30,
     )
     assert response.status_code == 200, response.text

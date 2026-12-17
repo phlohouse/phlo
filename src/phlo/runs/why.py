@@ -15,6 +15,7 @@ from typing import Any
 
 from phlo.runs import journal, services
 from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
+from phlo.runs.journal import short_run_id
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
 
 MAX_GUESSES = 3
@@ -196,7 +197,7 @@ def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
             ]
             if before:
                 table = before[-1].attributes.get("table") or "its table"
-                lines.append(f"{table} was last committed by run {run.run_id[:8]}")
+                lines.append(f"{table} was last committed by run {short_run_id(run.run_id)}")
                 break
     return lines
 
@@ -210,8 +211,8 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         # by its container has no step for the asset, only the asset's name.
         cut_off = tree.lost_to is not None and asset in tree.assets and not tree.steps
         tree = tree if cut_off else tree.only({asset})
-    subject = asset or f"run {tree.run_id[:8]}"
-    short = tree.run_id[:8]
+    subject = asset or f"run {short_run_id(tree.run_id)}"
+    short = short_run_id(tree.run_id)
     if asset is not None and not tree.steps and not cut_off:
         return Answer(
             subject=subject,

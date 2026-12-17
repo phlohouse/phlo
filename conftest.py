@@ -19,6 +19,9 @@ os.environ["DLT_TELEMETRY_DISABLED"] = "1"
 os.environ["DAGSTER_TELEMETRY_ENABLED"] = "False"
 os.environ["DAGSTER_DISABLE_TELEMETRY"] = "True"
 os.environ["DO_NOT_TRACK"] = "1"  # General standard
+# Importing Airflow (phlo-airflow's tests, or dlt's Airflow secrets provider)
+# otherwise configures Airflow's logging, replacing phlo's for later tests.
+os.environ["_AIRFLOW__AS_LIBRARY"] = "1"
 
 # `phlo services init` encrypts secrets with the age key it finds or creates in
 # the user's sops key file. Tests get a throwaway key file so they never read

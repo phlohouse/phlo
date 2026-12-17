@@ -2,8 +2,8 @@
 
 This module provides lifecycle hooks for dbt compilation and setup during
 Phlo service operations. After ``phlo services start`` it installs declared dbt
-packages and compiles the models in the Dagster container, so the manifest
-carries compiled SQL.
+packages and compiles the models in the orchestrator's container (the service
+its adapter names for CLI execution), so the manifest carries compiled SQL.
 
 Example:
     >>> # Run via command line
@@ -38,19 +38,24 @@ from phlo_dbt.settings import get_settings
 logger = get_logger(__name__)
 
 
-def _find_dagster_container(project_name: str) -> str:
-    """Resolve the Dagster webserver container via core infrastructure helpers."""
+def _find_orchestrator_container(project_name: str) -> str | None:
+    """The running container of the active orchestrator's exec service, if it has one."""
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    service = get_active_orchestrator().exec_service_name()
+    if not service:
+        return None
     return find_service_container(
         project_name=project_name,
-        service_name="dagster",
-        legacy_names=(f"{project_name}-dagster-webserver-1",),
-        include_pattern=rf"{project_name}.*dagster",
+        service_name=service,
+        legacy_names=(f"{project_name}-{service}-webserver-1",),
+        include_pattern=rf"{project_name}.*{service}",
         exclude_substrings=("daemon",),
     )
 
 
-def _dagster_exec(container_name: str, script: str) -> list[str]:
-    """Exec ``script`` in the Dagster container as the identity Dagster runs as.
+def _orchestrator_exec(container_name: str, script: str) -> list[str]:
+    """Exec ``script`` in the orchestrator's container as the identity it runs as.
 
     As root, dbt would leave a root-owned ``target/`` in the mounted project that
     the next run, as the host user, cannot write (#1542).
@@ -105,13 +110,12 @@ def declares_packages(project_dir: Path) -> bool:
 
 
 def compile_dbt() -> int:
-    """Compile dbt models in the Dagster container when a dbt project exists.
+    """Compile dbt models in the orchestrator's container when a dbt project exists.
 
     Installs declared packages and compiles models. Intended as a service hook
     that runs once ``phlo services start`` has seen the services healthy.
-    Nothing is restarted: Dagster's code server loads the definitions, not
-    the webserver or daemon, and ``phlo materialize`` reads the manifest when
-    it runs. Returns a process-style status code: 0 on success
+    Nothing is restarted: the orchestrator reads the manifest when it next
+    loads definitions, and ``phlo materialize`` reads it when it runs. Returns a process-style status code: 0 on success
     and also when no dbt project exists; failures surface via the return code
     and structured log events rather than exceptions.
 
@@ -143,7 +147,10 @@ def compile_dbt() -> int:
         return 0
 
     project_name = get_project_name()
-    container_name = _find_dagster_container(project_name)
+    container_name = _find_orchestrator_container(project_name)
+    if container_name is None:
+        logger.info("dbt_hook_compile_skipped_no_orchestrator_container")
+        return 0
     logger.info(
         "dbt_hook_compile_container_resolved",
         project_name=project_name,
@@ -153,8 +160,8 @@ def compile_dbt() -> int:
     compiled_projects: list[Path] = []
     try:
         for local_project in existing_projects:
-            # The profile is the container's: Dagster's code server wrote it
-            # while loading definitions, with the engine's service address.
+            # The profile is the container's: the orchestrator wrote it while
+            # loading definitions, with the engine's service address.
             # Writing it here would give it the host's published port, which
             # the container cannot reach, and the changed profile would make
             # the next dbt run parse the whole project again.
@@ -168,7 +175,7 @@ def compile_dbt() -> int:
             )
             if declares_packages(local_project):
                 deps_result = run_command(
-                    _dagster_exec(
+                    _orchestrator_exec(
                         container_name,
                         f"cd {container_project} && dbt deps --profiles-dir {container_profiles}",
                     ),
@@ -186,7 +193,7 @@ def compile_dbt() -> int:
                     )
 
             compile_result = run_command(
-                _dagster_exec(
+                _orchestrator_exec(
                     container_name,
                     f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
                 ),
