@@ -12,7 +12,7 @@ dependencies = [
     "pandera[pandas]>=0.26.1",
     "pyarrow>=14.0.0",
 ]
-description = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk"
+description = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk or in an S3 bucket"
 name = "phlo-ducklake"
 requires-python = ">=3.12"
 version = "0.2.0"
@@ -38,7 +38,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk."
+text = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk or in an S3 bucket."
 
 [tool.ruff]
 line-length = 100

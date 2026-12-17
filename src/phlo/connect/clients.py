@@ -266,6 +266,31 @@ def _path_style(storage: ConnectEndpoint) -> bool:
     return storage.properties.get("path_style", "true") == "true"
 
 
+def _ducklake_bucket_secret(endpoint: ConnectEndpoint) -> str:
+    """The DuckDB secret a recipe creates when the lake's data is in an S3 bucket."""
+    data_path = endpoint.properties.get("data_path", "")
+    if not data_path.startswith(("s3://", "s3a://", "s3n://")):
+        return ""
+    lines = ["    TYPE s3"]
+    if endpoint.properties.get("s3_provider") == "credential_chain":
+        lines.append("    PROVIDER credential_chain")
+    else:
+        secret = endpoint.credential.secret
+        key_id = endpoint.credential.user or secret_ref(
+            endpoint.properties.get("s3_key_id_secret", "S3_ACCESS_KEY_ID")
+        )
+        lines.append(f"    KEY_ID '{key_id}'")
+        lines.append(f"    SECRET '{secret_ref(secret) if secret else ''}'")
+    for key in ("region", "endpoint", "url_style"):
+        value = endpoint.properties.get(f"s3_{key}")
+        if value:
+            lines.append(f"    {key.upper()} '{value}'")
+    if endpoint.properties.get("s3_use_ssl"):
+        lines.append(f"    USE_SSL {endpoint.properties['s3_use_ssl']}")
+    lines.append(f"    SCOPE '{data_path}'")
+    return "INSTALL httpfs;\nCREATE SECRET phlo_lake (\n" + ",\n".join(lines) + "\n);\n"
+
+
 def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     if endpoint.protocol == "ducklake":
         catalog = endpoint.properties.get("catalog_name", "lake")
@@ -274,6 +299,7 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         options.append("READ_ONLY")
         snippet = (
             "INSTALL ducklake;\n"
+            f"{_ducklake_bucket_secret(endpoint)}"
             f"ATTACH '{endpoint.url}' AS {catalog} ({', '.join(options)});\n"
             f"SHOW ALL TABLES;\n"
         )

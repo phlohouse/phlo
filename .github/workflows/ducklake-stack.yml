@@ -4,8 +4,11 @@ name: DuckLake stack
 # `phlo init --stack ducklake` project: dlt ingestion with its contract and
 # quality rules, a dbt model with tests, then the mart queried through the
 # DuckDB CLI, the API and the Observatory Query page in a browser. Every image
-# is built from this checkout. Nightly calls it; it also runs on demand and on
-# pull requests that change the stack's packages or the lane itself.
+# is built from this checkout. The golden path runs twice: with the lake's
+# data on local disk, and in an S3 bucket (an emulator run next to the stack).
+# A second job runs the DuckLake store's whole life against MinIO. Nightly
+# calls it; it also runs on demand and on pull requests that change the
+# stack's packages or the lane itself.
 
 on:
   workflow_call:
@@ -15,6 +18,7 @@ on:
       - packages/phlo-ducklake/**
       - packages/phlo-duckdb/**
       - scripts/golden_path_ducklake.py
+      - scripts/run_golden_path.py
       - .github/workflows/ducklake-stack.yml
 
 permissions:
@@ -25,14 +29,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  bucket-store:
+    name: ducklake / data in an S3 bucket (MinIO)
+    if: github.head_ref != 'relx/release/monorepo/main-release-set'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.13.17"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Run the DuckLake store against MinIO
+        run: >-
+          uv run --locked pytest -m integration -p no:cacheprovider
+          packages/phlo-ducklake/tests/test_object_storage.py
+
   golden-path:
-    name: ducklake / golden path (fresh project, API, Observatory)
+    name: ducklake / golden path (${{ matrix.data }} data, API, Observatory)
     # The release PR pins every image to versions that are not on PyPI until
     # it merges, so this lane cannot build there; the release rehearsal
     # proves that PR with images built from its own wheels instead.
     if: github.head_ref != 'relx/release/monorepo/main-release-set'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        data: [local, bucket]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -57,16 +91,22 @@ jobs:
           npm install --global agent-browser@0.38.1
           agent-browser install --with-deps
 
+      - name: Resolve the bucket emulator's name to this machine
+        if: matrix.data == 'bucket'
+        run: echo "127.0.0.1 localstack" | sudo tee -a /etc/hosts
+
       - name: Run the DuckLake golden path from a fresh project
+        env:
+          DUCKLAKE_DATA: ${{ matrix.data }}
         run: >-
           uv run --locked python scripts/run_golden_path.py
-          --stack ducklake --mode dev --auto-cleanup
+          --stack ducklake --ducklake-data "$DUCKLAKE_DATA" --mode dev --auto-cleanup
           --project-dir "$RUNNER_TEMP/phlo-golden-path-ducklake"
 
       - name: Upload the Observatory query screenshot
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: ducklake-observatory-query
+          name: ducklake-observatory-query-${{ matrix.data }}
           path: ${{ runner.temp }}/phlo-golden-path-ducklake/observatory-query.png
           if-no-files-found: warn

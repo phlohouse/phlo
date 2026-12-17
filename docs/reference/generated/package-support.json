@@ -247,7 +247,7 @@
     {
       "current_maturity": "alpha",
       "default_install": false,
-      "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk",
+      "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk or in an S3 bucket",
       "name": "phlo-ducklake",
       "scope": "optional",
       "status": "supported",

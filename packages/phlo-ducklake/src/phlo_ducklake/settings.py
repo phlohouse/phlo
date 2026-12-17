@@ -11,11 +11,14 @@ machines share.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
-from pydantic import Field, PrivateAttr
+from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
+from phlo.capabilities.interfaces import EngineSecret
 from phlo.exceptions import PhloConfigError
 
 # DuckLake metadata backends and the DuckDB extension each needs.
@@ -25,6 +28,10 @@ CATALOG_BACKENDS: dict[str, str | None] = {
     "postgres": "postgres",
     "mysql": "mysql",
 }
+
+# Data path URL schemes DuckDB reaches through its httpfs S3 client.
+S3_SCHEMES = frozenset({"s3", "s3a", "s3n"})
+URL_STYLES = frozenset({"path", "vhost"})
 
 
 class DuckLakeSettings(BaseConfig):
@@ -57,7 +64,61 @@ class DuckLakeSettings(BaseConfig):
         ),
     )
 
+    ducklake_s3_access_key_id: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "ducklake_s3_access_key_id",
+            "DUCKLAKE_S3_ACCESS_KEY_ID",
+            # The s3 object store provider's project secret.
+            "S3_ACCESS_KEY_ID",
+        ),
+        description="Access key for an S3 data path (default: the S3_ACCESS_KEY_ID secret).",
+    )
+    ducklake_s3_secret_access_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices(
+            "ducklake_s3_secret_access_key",
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
+            "S3_SECRET_ACCESS_KEY",
+        ),
+        description="Secret key for an S3 data path (default: the S3_SECRET_ACCESS_KEY secret).",
+    )
+    ducklake_s3_endpoint: str = Field(
+        default="",
+        description=(
+            "Endpoint of an S3-compatible service, such as "
+            "https://ACCOUNT_ID.r2.cloudflarestorage.com. http:// turns TLS off. "
+            "Empty means AWS, or the endpoint of phlo.yaml's object_store block."
+        ),
+    )
+    ducklake_s3_region: str = Field(
+        default="",
+        description="Bucket region (auto for R2). Empty means the object store's or DuckDB's.",
+    )
+    ducklake_s3_url_style: str = Field(
+        default="",
+        description=(
+            "path or vhost addressing. Empty means path with an endpoint, vhost on AWS, "
+            "or what phlo.yaml's object_store block says."
+        ),
+    )
+    ducklake_s3_credential_chain: bool = Field(
+        default=False,
+        description=(
+            "Take S3 credentials from the machine's AWS credential chain (environment, "
+            "profile, instance role) instead of keys. Off by default."
+        ),
+    )
+
     _lake_root: Path | None = PrivateAttr(default=None)
+
+    @field_validator("ducklake_s3_url_style")
+    @classmethod
+    def _check_url_style(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value and value not in URL_STYLES:
+            raise ValueError("DUCKLAKE_S3_URL_STYLE must be path or vhost")
+        return value
 
     def _root(self) -> Path:
         if self._lake_root is not None:
@@ -94,16 +155,125 @@ class DuckLakeSettings(BaseConfig):
             location = str(self._root() / location)
         return backend, location
 
+    def project_object_store(self) -> Any | None:
+        """Return the addressing of phlo.yaml's S3 ``object_store`` block, or None.
+
+        Only an explicit block counts: the bundled MinIO of an Iceberg stack is
+        not where a DuckLake keeps its data unless DUCKLAKE_DATA_PATH says so.
+        """
+        from phlo.config.project import load_project_config
+
+        if not isinstance(load_project_config(self._root()).get("object_store"), dict):
+            return None
+        from phlo.config.object_store import AddressableObjectStore
+        from phlo.plugins.object_store import selected_object_store
+
+        provider = selected_object_store()
+        if not isinstance(provider, AddressableObjectStore):
+            return None
+        addressing = provider.addressing()
+        return addressing if addressing.protocol == "s3" else None
+
     def data_path(self) -> str:
         """Return the data directory, with a trailing slash as DuckLake expects."""
         raw = self.ducklake_data_path.strip()
         if not raw:
-            path = str(self.lake_dir() / "data")
+            store = self.project_object_store()
+            path = store.location("ducklake") if store else str(self.lake_dir() / "data")
         elif "://" in raw or Path(raw).is_absolute():
             path = raw
         else:
             path = str(self._root() / raw)
         return path if path.endswith("/") else path + "/"
+
+    def remote_data(self) -> bool:
+        """Whether the table data lives behind a URL rather than on disk."""
+        return "://" in self.data_path()
+
+    def s3_addressing(self) -> dict[str, Any]:
+        """Return how DuckDB addresses the data path's bucket, without credentials.
+
+        Keys are DuckDB S3 secret options: ``region``, ``endpoint`` (host:port),
+        ``use_ssl`` and ``url_style``, each only when it applies. Unset
+        settings take phlo.yaml's S3 ``object_store`` block when the data
+        lives in that bucket.
+        """
+        data = self.data_path()
+        store = self.project_object_store() if not self.ducklake_s3_endpoint.strip() else None
+        if store is not None and urlsplit(store.root).netloc != urlsplit(data).netloc:
+            store = None  # another bucket: phlo.yaml's endpoint says nothing about it
+        endpoint = self.ducklake_s3_endpoint.strip() or (store.endpoint if store else "")
+        options: dict[str, Any] = {}
+        region = self.ducklake_s3_region.strip() or (store.region if store else "")
+        if region:
+            options["region"] = region
+        if endpoint:
+            parsed = urlsplit(endpoint if "://" in endpoint else f"https://{endpoint}")
+            # DuckDB takes host:port and the scheme as a separate switch.
+            options["endpoint"] = parsed.netloc
+            options["use_ssl"] = parsed.scheme != "http"
+        url_style = self.ducklake_s3_url_style
+        if not url_style and store is not None:
+            url_style = "path" if store.path_style else "vhost"
+        if not url_style and endpoint:
+            url_style = "path"
+        if url_style:
+            options["url_style"] = url_style
+        return options
+
+    def object_store_secret(self) -> EngineSecret | None:
+        """Return the DuckDB secret that reaches a remote data path, or None for local data.
+
+        Raises PhloConfigError for a scheme DuckDB cannot write through, or for a
+        remote data path with no credentials, rather than letting DuckDB fail
+        with an opaque 403 later.
+        """
+        data = self.data_path()
+        if "://" not in data:
+            return None
+        scheme = urlsplit(data).scheme.lower()
+        if scheme not in S3_SCHEMES:
+            raise PhloConfigError(
+                message=f"DuckLake can't keep its data at {data}: only s3:// paths are supported",
+                suggestions=[
+                    "Use an S3-compatible bucket (AWS S3, R2, MinIO, RustFS, Tigris) "
+                    "with DUCKLAKE_S3_ENDPOINT for non-AWS services",
+                ],
+            )
+        options: dict[str, Any] = {}
+        if self.ducklake_s3_credential_chain:
+            options["provider"] = "credential_chain"
+        else:
+            key_id = self.ducklake_s3_access_key_id.strip()
+            secret = self.ducklake_s3_secret_access_key.get_secret_value().strip()
+            missing = [
+                name
+                for name, value in (
+                    ("DUCKLAKE_S3_ACCESS_KEY_ID", key_id),
+                    ("DUCKLAKE_S3_SECRET_ACCESS_KEY", secret),
+                )
+                if not value
+            ]
+            if missing:
+                raise PhloConfigError(
+                    message=(
+                        f"DuckLake's data is at {data}, but {' and '.join(missing)} "
+                        f"{'is' if len(missing) == 1 else 'are'} not set"
+                    ),
+                    suggestions=[
+                        "Set them with `phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID` and "
+                        "`phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY`",
+                        "Or set the project's S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY secrets",
+                        "Or set DUCKLAKE_S3_CREDENTIAL_CHAIN=true to use the machine's "
+                        "AWS credentials (environment, profile or instance role)",
+                    ],
+                )
+            options["key_id"] = key_id
+            options["secret"] = secret
+        options.update(self.s3_addressing())
+        # Only the lake's own files use these credentials.
+        options["scope"] = data
+        return EngineSecret(kind="s3", options=options)
 
     def extension_directory(self) -> str:
         """Return the DuckDB extension directory to use."""
@@ -121,7 +291,8 @@ class DuckLakeSettings(BaseConfig):
         """Return the DuckDB extensions the catalogue needs, ducklake first."""
         backend, _ = self.catalog()
         extra = CATALOG_BACKENDS[backend]
-        return ("ducklake", extra) if extra else ("ducklake",)
+        names = ("ducklake", extra) if extra else ("ducklake",)
+        return (*names, "httpfs") if self.remote_data() else names
 
     def prepare_local_paths(self) -> None:
         """Create the local catalogue and data directories when they live on disk."""

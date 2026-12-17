@@ -42,7 +42,7 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
             name="ducklake",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="DuckLake table store and catalogue: Parquet on local disk",
+            description="DuckLake table store and catalogue: Parquet on local disk or in an S3 bucket",
             support=DUCKLAKE_SUPPORT,
         )
 
