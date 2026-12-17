@@ -315,7 +315,7 @@ def _check_retention(ctx: AdvisorContext) -> AdvisorCheck:
 
 def _check_access_policies(ctx: AdvisorContext) -> AdvisorCheck:
     from phlo.application.access_policies import check_access_policies
-    from phlo.security.access_policy import CAPABILITY, KEY
+    from phlo.security.access_policy import CAPABILITY, KEY, unlisted_query_readers
 
     check_id = "data.access_policies"
     try:
@@ -336,6 +336,18 @@ def _check_access_policies(ctx: AdvisorContext) -> AdvisorCheck:
             f"Add {KEY} (per table: users, column_masks, row_filter) to phlo.yaml with a "
             f"query engine that declares the {CAPABILITY} capability, then run "
             "phlo services init.",
+        )
+    unlisted = unlisted_query_readers(ctx.project, configured)
+    if unlisted:
+        return finding(
+            check_id,
+            AdvisorState.WARN,
+            f"Query users with read access that no allow-list names read every unrestricted "
+            f"table, while other users are limited to allow-listed tables: "
+            f"{', '.join(unlisted)}. Removing a user's last allow-list entry leaves them "
+            "like this.",
+            f"To hold a user at no access, keep an entry for them with `tables: []` in {KEY}; "
+            "to grant them tables, list them. Then run phlo services init.",
         )
     return ok(
         check_id,
