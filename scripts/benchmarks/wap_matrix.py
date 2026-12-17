@@ -815,6 +815,12 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
     if args.secure:
         services.append("--secure")
     lake.phlo(services, timeout=900)
+    bundle = project_dir / ".phlo" / "certs" / "ca-bundle.crt"
+    if args.extra_ca and bundle.exists():
+        # A TLS stack's containers trust only this bundle (SSL_CERT_FILE).
+        with bundle.open("a", encoding="utf-8") as handle:
+            for certificate in args.extra_ca:
+                handle.write("\n" + Path(certificate).read_text(encoding="utf-8"))
     secrets = project_dir / ".phlo" / "secrets" / ".env"
     secrets.parent.mkdir(parents=True, exist_ok=True)
     with secrets.open("a", encoding="utf-8") as handle:
@@ -822,6 +828,33 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
         handle.write("\nPHLO_WAP_PROMOTION_INTERVAL_SECONDS=15\n")
     lake.phlo(["services", "start"], timeout=2400, check=False)
     return lake
+
+
+def require_running(lake: Lakehouse, timeout: float = 900) -> None:
+    """Fail setup, not every scenario, when the orchestrator never came up."""
+    service = "airflow-scheduler" if lake.orchestrator == "airflow" else "dagster"
+    deadline = time.monotonic() + timeout
+    while True:
+        running = subprocess.run(
+            [
+                "docker",
+                "ps",
+                "-q",
+                "--filter",
+                f"label=com.docker.compose.project={lake.project_dir.name}",
+                "--filter",
+                f"label=com.docker.compose.service={service}",
+                "--filter",
+                "status=running",
+            ],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if running:
+            return
+        if time.monotonic() > deadline:
+            raise MatrixError(f"the stack's {service} service is not running")
+        time.sleep(10)
 
 
 def run_scenarios(lake: Lakehouse, report: Report, names: Sequence[tuple[str, str]]) -> None:
@@ -876,6 +909,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     lake = None
     try:
         lake = start_lakehouse(args)
+        require_running(lake)
         run_scenarios(lake, report, names)
     except Exception as exc:
         report.error = f"{type(exc).__name__}: {exc}"[:3000]
