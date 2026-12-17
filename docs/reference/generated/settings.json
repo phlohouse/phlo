@@ -1,6 +1,6 @@
 {
-  "field_count": 391,
-  "model_count": 59,
+  "field_count": 389,
+  "model_count": 58,
   "models": [
     {
       "class": "BaseConfig",
@@ -1361,38 +1361,6 @@
       "module": "phlo_airbyte.settings",
       "package": "phlo-airbyte",
       "source": "packages/phlo-airbyte/src/phlo_airbyte/settings.py",
-      "status": "introspected"
-    },
-    {
-      "class": "AirflowLoaderSettings",
-      "fields": [
-        {
-          "alias": "PHLO_PROJECT_PATH",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Project folder phlo_dags() loads when called without one; else the working directory.",
-          "environment_names": [
-            "PHLO_PROJECT_PATH"
-          ],
-          "name": "phlo_project_path",
-          "required": false
-        },
-        {
-          "alias": "PHLO_WORKFLOWS_PATH",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Workflows folder for phlo_dags() without a project argument; else <project>/workflows.",
-          "environment_names": [
-            "PHLO_WORKFLOWS_PATH"
-          ],
-          "name": "phlo_workflows_path",
-          "required": false
-        }
-      ],
-      "inherited_fields": {},
-      "module": "phlo_airflow.settings",
-      "package": "phlo-airflow",
-      "source": "packages/phlo-airflow/src/phlo_airflow/settings.py",
       "status": "introspected"
     },
     {

@@ -3,6 +3,8 @@ name: dagster-daemon
 description: Dagster daemon for schedules, sensors, and run queue
 category: orchestration
 default: true
+# Part of the stack only while Dagster is the active orchestrator.
+orchestrator: dagster
 phlo_dev: true
 
 image: ghcr.io/phlohouse/phlo-dagster:0.20.0

@@ -2,6 +2,8 @@ name: airflow-dag-processor
 description: Airflow DAG processor; parses the project's workflows into DAGs
 category: orchestration
 default: true
+# Part of the stack only while Airflow is the active orchestrator.
+orchestrator: airflow
 phlo_dev: true
 
 image: ghcr.io/phlohouse/phlo-airflow:0.1.0

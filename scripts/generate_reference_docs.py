@@ -826,7 +826,8 @@ def topology_docs(root: Path) -> tuple[dict[str, object], str]:
                 "source": path.relative_to(root).as_posix(),
                 "package": path.parts[-4],
                 "profile": definition.profile,
-                "default": definition.default,
+                # As declared: an orchestrator's services are defaults only on that orchestrator.
+                "default": bool(manifest.get("default", False)),
                 "depends_on": sorted(definition.depends_on),
                 "requires": sorted(definition.requires),
                 "provides": sorted(definition.provides),

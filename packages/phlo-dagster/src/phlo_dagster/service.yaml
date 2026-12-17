@@ -2,6 +2,8 @@ name: dagster
 description: Data orchestration platform for workflows and pipelines
 category: orchestration
 default: true
+# Part of the stack only while Dagster is the active orchestrator.
+orchestrator: dagster
 phlo_dev: true
 gitignore:
   - dagster/storage/

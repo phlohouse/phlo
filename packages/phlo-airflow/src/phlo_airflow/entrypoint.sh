@@ -251,6 +251,11 @@ runtime_user="phlo"
 runtime_home="/var/lib/phlo-runtime"
 if [ -n "${PHLO_RUNTIME_UID:-}" ] && [ -n "${PHLO_RUNTIME_GID:-}" ]; then
     runtime_user="${PHLO_RUNTIME_UID}:${PHLO_RUNTIME_GID}"
+    # Airflow asks for the running user's name (getpass.getuser), which fails
+    # for a host uid the image has no account for. Give that uid an account.
+    if ! getent passwd "$PHLO_RUNTIME_UID" > /dev/null; then
+        echo "phlo-host:x:${PHLO_RUNTIME_UID}:${PHLO_RUNTIME_GID}:phlo host user:${runtime_home}:/usr/sbin/nologin" >> /etc/passwd
+    fi
 fi
 # Numeric runtime users do not have a passwd entry, so gosu resets HOME to "/"
 # when dropping privileges. Prepare an identity-owned home before the privilege
