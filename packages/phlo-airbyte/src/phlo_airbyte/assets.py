@@ -21,6 +21,10 @@ from phlo.logging import log_event
 from phlo.retention import normalize_retention, retention_metadata
 
 from phlo_airbyte.client import AirbyteClient
+from phlo_airbyte.secrets import SecretLookup, reference_name
+
+DEFAULT_CLIENT_ID = "${AIRBYTE_CLIENT_ID}"
+DEFAULT_CLIENT_SECRET = "${AIRBYTE_CLIENT_SECRET}"
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_airbyte_assets(), which tests and plugin reloads use to reset state.
@@ -42,6 +46,20 @@ def clear_airbyte_assets() -> None:
     _AIRBYTE_ASSETS.clear()
 
 
+def client_from_references(
+    client_id: str = DEFAULT_CLIENT_ID,
+    client_secret: str = DEFAULT_CLIENT_SECRET,
+    *,
+    lookup: SecretLookup | None = None,
+) -> AirbyteClient:
+    """Return a client signed in with the secrets the two references name."""
+    lookup = lookup or SecretLookup()
+    return AirbyteClient(
+        lookup.resolve(client_id, what="airbyte: client_id"),
+        lookup.resolve(client_secret, what="airbyte: client_secret"),
+    )
+
+
 def _validate_connection_config(connection_id: str, tables: list[str]) -> None:
     if not connection_id or not connection_id.strip():
         raise PhloConfigError(
@@ -61,7 +79,8 @@ def _build_asset_run(
     *,
     connection_id: str,
     tables: list[str],
-    client_factory: Callable[[], AirbyteClient] | None,
+    client_factory: Callable[[], AirbyteClient],
+    max_runtime_seconds: int,
 ) -> Callable[[RuntimeContext], Iterator[MaterializeResult]]:
     """Build the run callable that triggers and polls one Airbyte sync."""
 
@@ -69,11 +88,7 @@ def _build_asset_run(
         logger = runtime.logger
         log_event(logger, "info", "starting_airbyte_sync", connection_id=connection_id)
 
-        if client_factory is not None:
-            client = client_factory()
-        else:
-            client = AirbyteClient()
-        evidence = client.run_sync(connection_id)
+        evidence = client_factory().run_sync(connection_id, timeout_seconds=max_runtime_seconds)
 
         log_event(
             logger,
@@ -91,6 +106,8 @@ def _build_asset_run(
                 "airbyte_started_at": evidence.get("started_at"),
                 "airbyte_ended_at": evidence.get("ended_at"),
                 "airbyte_elapsed_seconds": evidence.get("elapsed_seconds"),
+                "airbyte_rows_synced": evidence.get("rows_synced"),
+                "airbyte_bytes_synced": evidence.get("bytes_synced"),
                 "source_state": {"job_id": evidence["job_id"], "status": evidence["status"]},
             },
             status="ok",
@@ -111,6 +128,8 @@ def phlo_airbyte_connection(
     max_retries: int = 1,
     retry_delay_seconds: int = 60,
     cron: str | None = None,
+    client_id: str = DEFAULT_CLIENT_ID,
+    client_secret: str = DEFAULT_CLIENT_SECRET,
     client_factory: Callable[[], AirbyteClient] | None = None,
     on_schema_change: str | None = None,
     pii: Mapping[str, str] | None = None,
@@ -133,6 +152,12 @@ def phlo_airbyte_connection(
     ``connection_id`` must reference a connection that already exists in the
     Airbyte workspace; Phlo triggers and observes the sync but never mutates
     Airbyte configuration.
+
+    ``client_id`` and ``client_secret`` are references to project secrets, by
+    default ``${AIRBYTE_CLIENT_ID}`` and ``${AIRBYTE_CLIENT_SECRET}``; they are
+    read when the run starts. The Airbyte phlo calls is the ``AIRBYTE_API_URL``
+    setting (Airbyte Cloud unless set). Raises: PhloConfigError when either is
+    not a ``${NAME}`` reference.
     """
     resolve_ingest_policies(
         provider="airbyte",
@@ -142,6 +167,17 @@ def phlo_airbyte_connection(
         approve=approve,
     )
     _validate_connection_config(connection_id, tables)
+    for label, reference in (("client_id", client_id), ("client_secret", client_secret)):
+        if reference_name(reference) is None:
+            raise PhloConfigError(
+                message=f"Airbyte {label} must be a secret reference such as "
+                f"{DEFAULT_CLIENT_ID if label == 'client_id' else DEFAULT_CLIENT_SECRET}",
+                suggestions=["Store it with `phlo secrets set` and name it here as ${NAME}"],
+            )
+
+    def signed_in_client() -> AirbyteClient:
+        return client_from_references(client_id, client_secret)
+
     retention_policy = normalize_retention(retention)
     asset_name = name or connection_id[:8]
     asset_key = f"{group}.{asset_name}"
@@ -171,7 +207,8 @@ def phlo_airbyte_connection(
             fn=_build_asset_run(
                 connection_id=connection_id,
                 tables=tables,
-                client_factory=client_factory,
+                client_factory=client_factory or signed_in_client,
+                max_runtime_seconds=max_runtime_seconds,
             ),
             max_runtime_seconds=max_runtime_seconds,
             max_retries=max_retries,

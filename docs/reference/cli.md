@@ -22,7 +22,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo airbyte`
 
-Interact with the Airbyte control plane (status, connections, sync).
+Check your Airbyte, list its connections, or run one sync.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 

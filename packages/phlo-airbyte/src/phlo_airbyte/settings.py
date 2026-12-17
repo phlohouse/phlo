@@ -1,46 +1,58 @@
-"""Airbyte settings resolved from the project environment."""
+"""Airbyte settings resolved from the project environment.
+
+Only behaviour lives here: where Airbyte's API is and how patiently phlo
+polls it. The client id and secret are not settings; each connection names
+them as ``${NAME}`` references to project secrets (see
+:mod:`phlo_airbyte.secrets`).
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from urllib.parse import urlsplit
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
-from phlo.config.network import resolve_host
+from phlo.config.network import resolve_url
 from pydantic import Field
+
+DEFAULT_API_URL = "https://api.airbyte.com/v1"
+CONTAINER_HOST_ALIAS = "host.docker.internal"
 
 
 class AirbyteSettings(BaseConfig):
-    """Settings for the Airbyte control-plane integration."""
+    """Settings for Airbyte's public API."""
 
-    airbyte_host: str = Field(default="airbyte-server", description="Airbyte API host")
-    airbyte_port: int = Field(default=8001, description="Airbyte server API port")
+    airbyte_api_url: str = Field(
+        default=DEFAULT_API_URL,
+        description=(
+            "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, "
+            "your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte"
+        ),
+    )
     airbyte_workspace_id: str | None = Field(
-        default=None, description="Airbyte workspace id for connection lookups"
-    )
-    airbyte_client_id: str | None = Field(
-        default=None, description="Airbyte API client id for token auth"
-    )
-    airbyte_client_secret: str | None = Field(
-        default=None,
-        description="Airbyte API client secret for token auth",
+        default=None, description="Airbyte workspace id that `phlo airbyte connections` lists"
     )
     airbyte_poll_interval_seconds: int = Field(
-        default=10, description="Seconds between sync job status polls"
+        default=10, ge=1, description="Seconds between sync job status polls"
     )
-    airbyte_sync_timeout_seconds: int = Field(
-        default=3600, description="Maximum seconds to wait for one sync to reach a terminal state"
+    airbyte_request_timeout_seconds: int = Field(
+        default=60, ge=1, description="Seconds before one Airbyte API request times out"
     )
 
-    def model_post_init(self, __context: Any) -> None:
-        host, port = resolve_host(self.airbyte_host, self.airbyte_port, port_env_var="AIRBYTE_PORT")
-        object.__setattr__(self, "airbyte_host", host)
-        object.__setattr__(self, "airbyte_port", port)
+    def api_base(self) -> str:
+        """Return the API base URL without a trailing slash.
 
-    def airbyte_api_uri(self) -> str:
-        """Return the Airbyte server API base URI."""
-        return f"http://{self.airbyte_host}:{self.airbyte_port}"
+        The URL is the one services in the stack use. When it names
+        ``host.docker.internal`` (an Airbyte on this machine) and that name
+        does not resolve, as on the host itself, the same port is reached on
+        localhost. Any other address is used as given, so a wrong host fails
+        rather than quietly reaching something else.
+        """
+        url = self.airbyte_api_url
+        if urlsplit(url).hostname == CONTAINER_HOST_ALIAS:
+            url = resolve_url(url)
+        return url.rstrip("/")
 
 
 @project_root_cached

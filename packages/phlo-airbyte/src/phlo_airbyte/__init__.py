@@ -1,13 +1,13 @@
 """Phlo Airbyte integration package.
 
-Provides the self-managed Airbyte service descriptor, the Configuration API
-client, and the ``AirbyteConnectionAsset`` that runs one Airbyte sync inside
-Phlo's Dagster-owned lifecycle with job-state evidence.
+Runs syncs of connections in an Airbyte the project runs itself (``abctl``,
+Helm) or in Airbyte Cloud, through Airbyte's public API, inside phlo's
+Dagster-owned lifecycle with job-state evidence.
 """
 
 from importlib.metadata import version
 
-from phlo_airbyte.plugin import AirbyteServicePlugin
+from phlo_airbyte.assets import phlo_airbyte_connection
 
-__all__ = ["AirbyteServicePlugin"]
+__all__ = ["phlo_airbyte_connection"]
 __version__ = version("phlo-airbyte")

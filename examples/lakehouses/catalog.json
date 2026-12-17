@@ -106,8 +106,7 @@
       "title": "Polaris streaming lakehouse",
       "focus": [
         "polaris",
-        "kafka",
-        "airbyte"
+        "kafka"
       ]
     },
     {

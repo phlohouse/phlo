@@ -1,5 +1,5 @@
 {
-  "component_count": 127,
+  "component_count": 123,
   "components": [
     {
       "applicable_gates": [
@@ -724,42 +724,6 @@
       "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
-    },
-    {
-      "applicable_gates": [],
-      "blockers": [],
-      "component": "service:airbyte",
-      "current_maturity": "preview",
-      "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
-    },
-    {
-      "applicable_gates": [],
-      "blockers": [],
-      "component": "service:airbyte-bootloader",
-      "current_maturity": "preview",
-      "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
-    },
-    {
-      "applicable_gates": [],
-      "blockers": [],
-      "component": "service:airbyte-manifest",
-      "current_maturity": "preview",
-      "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
-    },
-    {
-      "applicable_gates": [],
-      "blockers": [],
-      "component": "service:airbyte-temporal",
-      "current_maturity": "preview",
-      "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "preview"
     },
     {
       "applicable_gates": [],

@@ -3,8 +3,7 @@ description: >
   Streaming lakehouse showcasing the snapshot-WAP stack: Apache Polaris as
   the Iceberg REST catalog with credential principals, Kafka events landing
   through durable checkpoints into candidate branches, audited releases
-  exposed through a CAS release pointer, and the Airbyte control plane for
-  connector-managed ingestion.
+  exposed through a CAS release pointer.
 
 env:
   PHLO_PROJECT: polaris-streaming
@@ -33,14 +32,6 @@ services:
     enabled: true
   kafka:
     enabled: true
-  airbyte:
-    enabled: true
-  airbyte-temporal:
-    enabled: true
-  airbyte-manifest:
-    enabled: true
-  airbyte-bootloader:
-    enabled: false
 
 wap:
   enabled: true

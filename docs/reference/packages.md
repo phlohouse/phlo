@@ -32,7 +32,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-files` | Files as a source |
 | `phlo-sling` | Sling replication |
 | `phlo-traefik` | Reverse proxy |
-| `phlo-airbyte` | Airbyte integration |
+| `phlo-airbyte` | Airbyte connections as ingestion assets |
 | `phlo-airflow` | Apache Airflow orchestration |
 | `phlo-fivetran` | Fivetran integration |
 | `phlo-snowflake` | Snowflake query engine |
@@ -174,9 +174,9 @@ Provides Traefik reverse-proxy service metadata. Install with `uv add phlo-traef
 
 ## phlo-airbyte
 
-Provides Airbyte control-plane integration and the `airbyte` CLI group. Install with `uv add phlo-airbyte`. Support tier: preview. Settings class: `AirbyteSettings`.
+Runs syncs of connections in an Airbyte you run yourself (`abctl`, Helm) or in Airbyte Cloud, and records what they land. Install with `uv add phlo-airbyte`. Support tier: preview. Settings class: `AirbyteSettings`.
 
-**Enable:** Run `phlo services add --service airbyte`. **Settings:** Set `AIRBYTE_PORT`, default `10020`, through `AirbyteSettings`. **Runs through Dagster as:** Airbyte assets declared in workflows. The `phlo airbyte` group calls the control plane directly.
+**Enable:** Set `AIRBYTE_CLIENT_ID` and `AIRBYTE_CLIENT_SECRET` with `phlo secrets set`, set `AIRBYTE_API_URL` for a self-managed Airbyte, and declare connections with `phlo.ingest.airbyte(connection_id=..., tables=[...], group=...)`. phlo starts no Airbyte containers (ADR 0129). **Runs through Dagster as:** one asset per connection, `<group>/<name>`. The `phlo airbyte` group checks the sign-in, lists connections and runs one sync. See [Sync Airbyte connections](../guides/sync-airbyte-connections.md).
 
 ## phlo-airflow
 

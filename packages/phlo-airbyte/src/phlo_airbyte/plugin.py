@@ -1,4 +1,4 @@
-"""Airbyte plugin registrations: service, assets, and ingestion provider."""
+"""Airbyte plugin registrations: assets and ingestion provider."""
 
 from __future__ import annotations
 
@@ -10,17 +10,6 @@ from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
     PluginMetadata,
-    service_plugin_class,
-)
-
-AirbyteServicePlugin = service_plugin_class(
-    "AirbyteServicePlugin",
-    name="airbyte",
-    version="0.1.0",
-    plugin_api=">=1.0,<2",
-    description="Self-managed Airbyte control plane for connector-managed ingestion",
-    author="Phlo Team",
-    tags=["ingestion", "airbyte", "connectors"],
 )
 
 

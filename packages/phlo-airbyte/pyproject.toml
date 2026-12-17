@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "requests>=2.32.5",
 ]
-description = "Airbyte control-plane integration plugin for Phlo"
+description = "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets"
 name = "phlo-airbyte"
 requires-python = ">=3.12"
 version = "0.17.0"
@@ -28,12 +28,6 @@ airbyte = "phlo_airbyte.cli_plugin:AirbyteCliPlugin"
 [project.entry-points."phlo.plugins.ingestion_providers"]
 airbyte = "phlo_airbyte.plugin:AirbyteIngestionProvider"
 
-[project.entry-points."phlo.plugins.resources"]
-airbyte = "phlo_airbyte.resource_provider:AirbyteResourceProvider"
-
-[project.entry-points."phlo.plugins.services"]
-airbyte = "phlo_airbyte.plugin:AirbyteServicePlugin"
-
 [project.license]
 text = "MIT"
 
@@ -45,7 +39,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Airbyte control-plane integration plugin for Phlo."
+text = "Airbyte connections (self-managed or Airbyte Cloud) as Phlo ingestion assets."
 
 [tool.ruff]
 line-length = 100
@@ -58,8 +52,6 @@ select = ["E4", "E7", "E9", "F"]
 [tool.setuptools]
 include-package-data = true
 
-[tool.setuptools.package-data]
-phlo_airbyte = ["*.yaml"]
 
 [tool.setuptools.package-dir]
 "" = "src"

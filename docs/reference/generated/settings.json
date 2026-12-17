@@ -1,5 +1,5 @@
 {
-  "field_count": 400,
+  "field_count": 397,
   "model_count": 59,
   "models": [
     {
@@ -1280,36 +1280,14 @@
       "class": "AirbyteSettings",
       "fields": [
         {
-          "alias": "airbyte_client_id",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Airbyte API client id for token auth",
-          "environment_names": [
-            "AIRBYTE_CLIENT_ID"
-          ],
-          "name": "airbyte_client_id",
-          "required": false
-        },
-        {
-          "alias": "airbyte_client_secret",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Airbyte API client secret for token auth",
-          "environment_names": [
-            "AIRBYTE_CLIENT_SECRET"
-          ],
-          "name": "airbyte_client_secret",
-          "required": false
-        },
-        {
-          "alias": "airbyte_host",
+          "alias": "airbyte_api_url",
           "annotation": "<class 'str'>",
-          "default": "airbyte-server",
-          "description": "Airbyte API host",
+          "default": "https://api.airbyte.com/v1",
+          "description": "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte",
           "environment_names": [
-            "AIRBYTE_HOST"
+            "AIRBYTE_API_URL"
           ],
-          "name": "airbyte_host",
+          "name": "airbyte_api_url",
           "required": false
         },
         {
@@ -1324,32 +1302,21 @@
           "required": false
         },
         {
-          "alias": "airbyte_port",
+          "alias": "airbyte_request_timeout_seconds",
           "annotation": "<class 'int'>",
-          "default": 8001,
-          "description": "Airbyte server API port",
+          "default": 60,
+          "description": "Seconds before one Airbyte API request times out",
           "environment_names": [
-            "AIRBYTE_PORT"
+            "AIRBYTE_REQUEST_TIMEOUT_SECONDS"
           ],
-          "name": "airbyte_port",
-          "required": false
-        },
-        {
-          "alias": "airbyte_sync_timeout_seconds",
-          "annotation": "<class 'int'>",
-          "default": 3600,
-          "description": "Maximum seconds to wait for one sync to reach a terminal state",
-          "environment_names": [
-            "AIRBYTE_SYNC_TIMEOUT_SECONDS"
-          ],
-          "name": "airbyte_sync_timeout_seconds",
+          "name": "airbyte_request_timeout_seconds",
           "required": false
         },
         {
           "alias": "airbyte_workspace_id",
           "annotation": "str | None",
           "default": null,
-          "description": "Airbyte workspace id for connection lookups",
+          "description": "Airbyte workspace id that `phlo airbyte connections` lists",
           "environment_names": [
             "AIRBYTE_WORKSPACE_ID"
           ],

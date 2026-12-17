@@ -8,7 +8,7 @@ folder). This walks every file entry anywhere in each definition, including
 overlays such as ``tls.files``, and checks it against the package-data patterns.
 
 Services are not only ``files:`` sources: sibling manifests such as
-``airbyte-temporal-setup.yaml`` are discovered next to ``service.yaml``, and
+``polaris-bootstrap-daemon.yaml`` are discovered next to ``service.yaml``, and
 templates, SQL and scripts are read at run time. So every non-Python file
 under a package's import directory must ship too, unless it is listed in
 ``DEV_ONLY`` as a file that only matters in a checkout.

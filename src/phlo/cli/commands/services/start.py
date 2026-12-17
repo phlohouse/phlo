@@ -576,6 +576,19 @@ def _expand_requested_services(
             name: definition for name, definition in all_services.items() if name in service_names
         }
     unknown_services = [name for name in service_names if name not in all_services]
+    uninstalled = sorted(
+        set(unknown_services) & _load_enabled_service_names(Path.cwd()) - set(discovered_services)
+    )
+    if uninstalled:
+        # A package stopped shipping the service, or was uninstalled, while
+        # phlo.yaml still enables it: say so instead of suggesting a regenerate
+        # that cannot bring it back.
+        raise click.ClickException(
+            f"phlo.yaml enables {', '.join(uninstalled)}, which no installed package "
+            "provides any more. Remove it with "
+            + " and ".join(f"`phlo services remove {name}`" for name in uninstalled)
+            + ", or install the package that provides it."
+        )
     if unknown_services:
         raise click.ClickException(
             f"Unknown service name(s): {', '.join(unknown_services)}. "

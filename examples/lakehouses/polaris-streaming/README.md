@@ -3,7 +3,7 @@
 Streaming lakehouse showcasing Phlo's snapshot-WAP stack end to end:
 Apache Polaris as the Iceberg REST catalog, Kafka events landing through
 durable checkpoints into candidate branches, audited releases exposed via a
-compare-and-swap release pointer, and the Airbyte control plane.
+compare-and-swap release pointer.
 
 ## What it proves (scripts/e2e.py)
 
@@ -17,7 +17,6 @@ compare-and-swap release pointer, and the Airbyte control plane.
 | Checkpoint claim -> stage -> promote -> commit | phlo-kafka | real Kafka + Postgres |
 | Replay produces no duplicate logical rows | phlo-kafka | row counts |
 | Schema violation -> DLQ + retained offsets | phlo-kafka | events.dlq |
-| Airbyte control plane (health, connections) | phlo-airbyte | live API |
 
 ## Troubleshooting (compatibility pass notes)
 
@@ -44,12 +43,10 @@ Captured while proving this stack on arm64 Docker Desktop 29.2.1:
 
 ```bash
 # from this directory (packages installed in the workspace venv)
-uv run phlo services start postgres minio polaris kafka airbyte-temporal airbyte-manifest airbyte
+uv run phlo services start postgres minio polaris kafka
 uv run --locked --with confluent-kafka python scripts/e2e.py
 ```
 
-The Airbyte control plane proves health/connection APIs; connector syncs
-require the full self-managed Airbyte stack (abctl) per the compatibility
-spike in the phlo-airbyte README. Dagster-sensor automation of the same WAP
+Dagster-sensor automation of the same WAP
 lifecycle is the production path; this example drives the identical catalog
 contract directly for a compact, deterministic demo.

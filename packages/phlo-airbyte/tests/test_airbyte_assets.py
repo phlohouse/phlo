@@ -107,3 +107,40 @@ def test_retention_applies_to_every_landed_table():
 
 def test_no_retention_records_nothing():
     assert "phlo/retention" not in phlo_airbyte_connection("conn-1", ["raw.a"], "raw").metadata
+
+
+def test_credentials_must_be_secret_references():
+    with pytest.raises(PhloConfigError, match="client_id must be a secret reference"):
+        phlo_airbyte_connection("conn-1", ["raw.a"], "raw", client_id="plain-id")
+
+
+def test_a_missing_secret_names_how_to_set_it(tmp_path, monkeypatch):
+    from phlo_airbyte.assets import client_from_references
+    from phlo_airbyte.secrets import SecretLookup
+
+    monkeypatch.delenv("AIRBYTE_CLIENT_ID", raising=False)
+    with pytest.raises(PhloConfigError) as caught:
+        client_from_references(lookup=SecretLookup(tmp_path))
+    assert "AIRBYTE_CLIENT_ID is not set" in str(caught.value)
+    assert "abctl local credentials" in str(caught.value)
+
+
+def test_runs_sign_in_with_the_named_secrets(monkeypatch):
+    from phlo_airbyte import assets
+
+    seen = {}
+
+    def fake_client(client_id, client_secret, **_):
+        seen["refs"] = (client_id, client_secret)
+        return FakeClient()
+
+    monkeypatch.setattr(assets, "client_from_references", fake_client)
+    spec = phlo_airbyte_connection(
+        "conn-1",
+        ["raw.a"],
+        "raw",
+        client_id="${SALES_AIRBYTE_ID}",
+        client_secret="${SALES_AIRBYTE_SECRET}",
+    )
+    list(spec.run.fn(_runtime()))
+    assert seen["refs"] == ("${SALES_AIRBYTE_ID}", "${SALES_AIRBYTE_SECRET}")

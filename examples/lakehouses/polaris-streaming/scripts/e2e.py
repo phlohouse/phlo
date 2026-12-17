@@ -12,7 +12,6 @@ Every step prints PASS/FAIL and the script exits non-zero on any failure:
  6. Kafka: real broker, checkpoint claim -> candidate -> promote -> commit
  7. Replay: committed range skips; duplicate keys produce no new rows
  8. Schema violation: dead-lettered, offsets retained, table unchanged
- 9. Airbyte control plane: health + connection listing
 """
 
 from __future__ import annotations
@@ -37,8 +36,6 @@ os.environ.setdefault("POSTGRES_HOST", "localhost")
 os.environ.setdefault("POSTGRES_PORT", "13000")
 os.environ.setdefault("MINIO_API_PORT", "13001")
 os.environ.setdefault("ICEBERG_S3_ENDPOINT", "http://localhost:13001")
-os.environ.setdefault("AIRBYTE_HOST", "localhost")
-os.environ.setdefault("AIRBYTE_PORT", "13020")
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -293,12 +290,6 @@ def main() -> int:
         "kafka.offsets_retained",
         any(c.checkpoint_id == bad.get("checkpoint_id") for c in open_after),
     )
-
-    # -- 9. Airbyte control plane -------------------------------------------
-    from phlo_airbyte.client import AirbyteClient
-
-    airbyte = AirbyteClient()
-    check("airbyte.control_plane", airbyte.health_check())
 
     failed = [name for name, ok, _ in RESULTS if not ok]
     print(f"{len(RESULTS) - len(failed)}/{len(RESULTS)} checks passed")

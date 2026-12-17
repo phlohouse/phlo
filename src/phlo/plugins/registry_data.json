@@ -4,13 +4,14 @@
   "updated_at": "2026-09-03T00:00:00Z",
   "plugins": {
     "airbyte": {
-      "type": "service",
+      "type": "ingestion_providers",
       "package": "phlo-airbyte",
-      "description": "Self-managed Airbyte control plane for connector-managed ingestion",
+      "description": "Airbyte connections (self-managed or Airbyte Cloud) as ingestion assets: start syncs, wait for them, and record what landed",
       "author": "Phlo Team",
-      "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-airbyte",
-      "tags": ["ingestion", "airbyte", "connectors"],
-      "verified": false
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-airbyte",
+      "tags": ["ingestion", "airbyte", "elt", "connectors"],
+      "verified": false,
+      "core": false
     },
     "airflow": {
       "type": "service",

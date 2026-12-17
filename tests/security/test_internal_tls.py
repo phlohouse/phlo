@@ -252,7 +252,7 @@ def test_every_packaged_postgres_client_declares_tls() -> None:
 
 
 def test_jdbc_and_sqlx_clients_verify_the_ca_when_tls_is_on() -> None:
-    names = ("polaris", "polaris-bootstrap", "airbyte", "airbyte-bootloader", "catalog")
+    names = ("polaris", "polaris-bootstrap", "catalog")
     _discovery, services = _services("postgres", *names)
     for service in apply_tls(services, True):
         environment = service.compose.get("environment") or {}

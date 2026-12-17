@@ -5,6 +5,7 @@
     "ingest-data",
     "load-files",
     "sync-fivetran-connections",
+    "sync-airbyte-connections",
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",
