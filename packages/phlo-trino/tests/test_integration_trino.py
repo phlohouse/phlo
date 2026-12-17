@@ -229,6 +229,9 @@ class TestTrinoResourceUnit:
         statement = bootstrap_cursor.execute.call_args.args[0]
         assert 'CREATE CATALOG IF NOT EXISTS "iceberg_pipeline-run-1"' in statement
         assert "\"iceberg.nessie-catalog.ref\" = 'pipeline-run-1'" in statement
+        # Trino reads the store endpoint from its own environment, as its main
+        # catalog does, so the run catalog follows TLS (issue 1601).
+        assert "\"s3.endpoint\" = '${ENV:S3_ENDPOINT}'" in statement
         assert connect.call_args_list[0].kwargs["catalog"] == "system"
         assert connect.call_args_list[1].kwargs["catalog"] == "iceberg_pipeline-run-1"
         bootstrap.close.assert_called_once()

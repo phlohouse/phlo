@@ -77,10 +77,13 @@ secret_env:
     AWS_SECRET_ACCESS_KEY: ${ICEBERG_S3_SECRET_KEY:-{{object_store.secret_key}}}
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):
-# the JDBC driver verifies Postgres against the stack's CA.
+# the JDBC driver verifies Postgres against the stack's CA, and log and state
+# storage reach MinIO over HTTPS, trusting the CA through the JVM truststore.
 tls:
   client: true
   compose:
     environment:
+      MINIO_ENDPOINT: "{{object_store.tls_endpoint}}"
+      JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/phlo/tls/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit
       DATABASE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=public&sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt"
       CONFIG_DATABASE_REPLICA_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-phlo}?currentSchema=public&sslmode=verify-full&sslrootcert=/etc/phlo/tls/ca-bundle.crt"
