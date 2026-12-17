@@ -169,7 +169,12 @@ def read_review_output(directory: Path) -> tuple[str, dict]:
     comment_path = directory / "comment.md"
     if not comment_path.is_file():
         raise AgentOutputError("The agent wrote no comment.md")
-    comment = comment_path.read_text().strip()
+    # The agent sees its previous comment in the context and may copy the
+    # marker; publishing adds the only one.
+    lines = comment_path.read_text().splitlines()
+    comment = "\n".join(
+        line for line in lines if line.strip() not in {REVIEW_MARKER, REPLY_MARKER}
+    ).strip()
     if not comment:
         raise AgentOutputError("The agent's comment.md is empty")
     if len(comment) > MAX_COMMENT:

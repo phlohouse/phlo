@@ -129,6 +129,14 @@ class FakeGitHub:
         return [(method, path, body) for method, path, body in self.calls if method != "GET"]
 
 
+def test_review_output_drops_copied_markers(tmp_path) -> None:
+    (tmp_path / "comment.md").write_text(f"{agent.REVIEW_MARKER}\nNo findings.\n")
+    assert agent.read_review_output(tmp_path) == ("No findings.", {})
+    (tmp_path / "comment.md").write_text(f"{agent.REPLY_MARKER}\n")
+    with pytest.raises(agent.AgentOutputError, match="empty"):
+        agent.read_review_output(tmp_path)
+
+
 def test_a_review_edits_its_own_comment_instead_of_adding_another(tmp_path, monkeypatch) -> None:
     (tmp_path / "comment.md").write_text("Found one problem.")
     own = {
