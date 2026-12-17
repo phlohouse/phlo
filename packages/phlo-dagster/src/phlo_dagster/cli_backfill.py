@@ -75,6 +75,7 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
+from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
     WapLaunchError,
@@ -541,11 +542,23 @@ def _run_wap_backfill(
                 lifecycle = {"logical_run_id": logical_run_id, "phase": "preparing"}
                 in_flight_wap[partition_date] = lifecycle
                 checkpoint()
-                launch = prepare_wap_launch(
-                    logical_run_id=logical_run_id,
-                    environment=context.environment,
-                    asset_selection=assets,
-                )
+                # A schedule, watch or person may still be running these
+                # assets; two runs of one table cannot both publish, so the
+                # partition waits for them and stages on what they published.
+                with waiting_in_line(
+                    logical_run_id,
+                    assets,
+                    timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
+                    on_wait=lambda blockers, partition=partition_date: console.print(
+                        f"Partition {partition} waits for earlier WAP runs of its assets: "
+                        + ", ".join(blockers)
+                    ),
+                ):
+                    launch = prepare_wap_launch(
+                        logical_run_id=logical_run_id,
+                        environment=context.environment,
+                        asset_selection=assets,
+                    )
                 lifecycle["phase"] = "submitting"
                 checkpoint()
                 try:
@@ -592,6 +605,13 @@ def _run_wap_backfill(
             in_flight_wap.pop(partition_date, None)
             checkpoint()
             raise
+        except WaitInLineTimeout as exc:
+            # Nothing was prepared: a resume starts this partition afresh.
+            in_flight_wap.pop(partition_date, None)
+            checkpoint()
+            raise click.ClickException(
+                f"{exc}. Nothing was launched for partition {partition_date}."
+            ) from exc
         except Exception:
             checkpoint()
             raise

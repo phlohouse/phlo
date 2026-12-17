@@ -8,6 +8,13 @@ from click.testing import CliRunner
 
 from phlo_dagster import cli_backfill, cli_materialize, cli_status
 
+
+@pytest.fixture(autouse=True)
+def _isolated_wap_queue(monkeypatch, tmp_path):
+    """WAP launches queue in the project's .phlo: keep each test's out of the checkout."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 

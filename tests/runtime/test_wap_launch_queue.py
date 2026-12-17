@@ -122,3 +122,54 @@ def test_a_launch_that_already_started_absorbs_nothing(queue):
     queue.enqueue("cron-1", ["events"], now=NOW)
     _report(queue, "cron-1", "launched", asset_selection=["events"])
     assert queue.enqueue("cron-2", ["events"], now=NOW).logical_run_id == "cron-2"
+
+
+def test_a_manual_launch_waits_in_line_and_keeps_its_place(queue):
+    from phlo.orchestrators.wap.serial import waiting_in_line
+
+    _report(queue, "cron-1", "launched", created=datetime.now(UTC), asset_selection=["events"])
+    heard: list = []
+    prepared: list = []
+
+    def settle(seconds):
+        # While the manual launch waits, a later tick queues behind it, not beside it.
+        later = queue.enqueue("cron-2", ["events"])
+        assert later.logical_run_id == "cron-2"
+        assert queue.blockers("cron-2") == ["cron-1", "manual-1"]
+        _report(queue, "cron-1", "promoted", asset_selection=["events"])
+
+    with waiting_in_line(
+        "manual-1", ["events"], timeout_seconds=60, on_wait=heard.append, queue=queue, sleep=settle
+    ):
+        prepared.append("manual-1")
+
+    assert heard == [["cron-1"]]
+    assert prepared == ["manual-1"]
+    assert [launch.logical_run_id for launch in queue.queued()] == ["cron-2"]
+
+
+def test_a_manual_launch_never_joins_a_waiting_trigger(queue):
+    queue.enqueue("watch-1", ["events"], now=NOW)
+    manual = queue.enqueue("manual-1", ["events"], joinable=False, now=NOW)
+    assert manual.logical_run_id == "manual-1"
+    assert queue.enqueue("watch-2", ["events"], now=NOW).logical_run_id == "watch-1"
+
+
+def test_a_manual_launch_gives_up_after_its_timeout_and_leaves_the_queue(queue):
+    from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
+
+    _report(queue, "cron-1", "launched", created=datetime.now(UTC), asset_selection=["events"])
+    clock = iter([0.0, 30.0, 61.0])
+    with (
+        pytest.raises(WaitInLineTimeout, match="cron-1"),
+        waiting_in_line(
+            "manual-1",
+            ["events"],
+            timeout_seconds=60,
+            queue=queue,
+            sleep=lambda s: None,
+            clock=lambda: next(clock),
+        ),
+    ):
+        pytest.fail("prepared despite the open run")
+    assert queue.queued() == []
