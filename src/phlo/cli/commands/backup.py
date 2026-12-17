@@ -123,10 +123,20 @@ def backup_group() -> None:
     help="Online keeps services running that declare their state can be copied live "
     "(default: backup.online in phlo.yaml, else offline).",
 )
+@click.option(
+    "--skip-space-check",
+    is_flag=True,
+    help="Start even when the target disk has less free space than the lakehouse holds.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.create")
 def backup_create(
-    target: Path | None, reason: str, no_upload: bool, online: bool | None, output_json: bool
+    target: Path | None,
+    reason: str,
+    no_upload: bool,
+    online: bool | None,
+    skip_space_check: bool,
+    output_json: bool,
 ) -> None:
     """Back up the lakehouse of the project in the current directory.
 
@@ -148,6 +158,7 @@ def backup_create(
             target=target,
             progress=_progress(output_json),
             online=online,
+            space_check=not skip_space_check,
         )
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))

@@ -102,6 +102,26 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     return sorted(kept, key=lambda item: item.as_posix())
 
 
+def size_bytes(stack: ComposeStack) -> int:
+    """Bytes of the files a backup of the project's state would archive."""
+    total = 0
+    for relative in state_paths(stack):
+        absolute = stack.project_dir / relative
+        if absolute.is_symlink() or not absolute.exists():
+            continue
+        if absolute.is_file():
+            total += absolute.stat().st_size
+            continue
+        for root, dirs, files in os.walk(absolute):
+            dirs[:] = [name for name in dirs if name not in _TOOL_DIRS]
+            for name in files:
+                try:
+                    total += (Path(root) / name).lstat().st_size
+                except OSError:
+                    continue
+    return total
+
+
 def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
     """Archive the project's secrets and runtime state; return the evidence."""
     destination.mkdir(parents=True, exist_ok=True)
