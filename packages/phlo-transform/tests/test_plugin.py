@@ -99,8 +99,6 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     contribution = image_build(tmp_path)
     assert contribution is not None
     assert contribution.extension_points == ("phlo-runtime",)
-    # The engine's state store travels with the tables it describes in a backup.
-    assert contribution.state_paths == (".phlo/transform",)
     # Nothing is compiled by default; setting the argument compiles that commit.
     assert contributed_build_args([contribution])["PHLO_TRANSFORM_REF"] == "${PHLO_TRANSFORM_REF:-}"
     # The pinned engine image is addressed by revision and digest.
@@ -121,6 +119,11 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     assert rendered.index("AS runtime") < rendered.index("RUN phlo-transform --version")
 
 
+def test_engine_state_is_registered_as_project_state() -> None:
+    names = {item.name: item.value for item in entry_points(group="phlo.project_state")}
+    assert names["transform"] == "phlo_transform.image_build:state_paths"
+
+
 def test_the_engine_build_is_registered_for_images() -> None:
     names = {item.value for item in entry_points(group="phlo.image_builds")}
     assert "phlo_transform.image_build:image_build" in names
@@ -131,6 +134,14 @@ def test_state_paths_follow_each_workspace(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.delenv("PHLO_TRANSFORM_ROOT", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: p\n")
+    # Not using phlo-transform: nothing to keep.
+    assert state_paths(tmp_path) == ()
+    (tmp_path / "phlo.toml").write_text("[transform]\n")
+    # The engine's state store travels with the tables it describes in a backup.
+    assert state_paths(tmp_path) == (".phlo/transform",)
+    (tmp_path / "phlo.toml").unlink()
     workspace = tmp_path / "workflows" / "transforms" / "native"
     workspace.mkdir(parents=True)
     (workspace / "phlo.toml").write_text("[transform]\n")

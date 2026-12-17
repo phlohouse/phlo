@@ -16,7 +16,6 @@ from phlo.plugins.base.image_build import (
     IMAGE_BUILD_ENTRY_POINT_GROUP,
     RUNTIME_MARKER,
     STAGES_MARKER,
-    STATE_LABEL,
     ImageBuildContribution,
 )
 
@@ -104,30 +103,7 @@ def contributed_build_args(
     return args
 
 
-def contributed_state_paths(contributions: Iterable[ImageBuildContribution]) -> list[str]:
-    """Return the project-relative state directories the contributions write, sorted."""
-    return sorted({path for item in contributions for path in item.state_paths})
-
-
-def apply_state_label(config: dict[str, Any], paths: Sequence[str]) -> None:
-    """Record contributed state paths on a service's Compose labels."""
-    if not paths:
-        return
-    labels = config.get("labels")
-    value = ",".join(paths)
-    if isinstance(labels, list):
-        config["labels"] = [
-            *(item for item in labels if not str(item).startswith(f"{STATE_LABEL}=")),
-            f"{STATE_LABEL}={value}",
-        ]
-    else:
-        config["labels"] = {**(labels or {}), STATE_LABEL: value}
-
-
 __all__ = [
-    "STATE_LABEL",
-    "apply_state_label",
-    "contributed_state_paths",
     "contributed_build_args",
     "contributions_for",
     "extension_point",

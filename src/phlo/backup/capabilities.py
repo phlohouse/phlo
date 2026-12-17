@@ -21,7 +21,7 @@ Compose files and never names a service or consults installed plugins:
     Project-relative directories the service writes inside a bind mount of
     the whole project (an engine's state store, for example), which the
     mount alone does not make backup state. ``phlo services init`` adds the
-    label from the image build contributions that declare ``state_paths``.
+    label from the packages' ``phlo.project_state`` entry points.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ ONLINE_LABEL = "phlo.backup.online"
 PITR_LABEL = "phlo.backup.pitr"
 PITR_ARCHIVE_LABEL = "phlo.backup.pitr.archive"
 PITR_POSTGRES_WAL = "postgres-wal"
-# Written by phlo.plugins.compose (phlo.plugins.base.image_build.STATE_LABEL).
+# Written by phlo.plugins.compose (phlo.plugins.base.project_state.STATE_LABEL).
 STATE_LABEL = "phlo.backup.state"
 _TRUE = frozenset({"true", "1", "yes", "on"})
 
