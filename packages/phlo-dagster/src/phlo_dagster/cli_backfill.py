@@ -82,6 +82,7 @@ from phlo.orchestrators.wap.launch import (
     wap_lifecycle_lock,
 )
 from phlo_dagster.wap_launch import submit_wap_launch
+from phlo_dagster.wap_selection import WapSelectionError, resolve_wap_selection
 
 console = Console()
 logger = get_logger(__name__)
@@ -93,6 +94,14 @@ def _serialize_backfill(callback: Callable[..., Any]) -> Callable[..., Any]:
 
     @wraps(callback)
     def execute(*args: Any, **kwargs: Any) -> Any:
+        from phlo_dagster.cli_materialize import launches_wap_in_stack, run_in_stack
+
+        if launches_wap_in_stack(load_wap_config()):
+            # The launcher in the stack owns the checkpoint (the same file,
+            # through the project mount), so the host takes no lock.
+            return run_in_stack(
+                _in_stack_backfill_args(**kwargs), dry_run=bool(kwargs.get("dry_run"))
+            )
         if kwargs.get("dry_run"):
             return callback(*args, **kwargs)
         try:
@@ -102,6 +111,30 @@ def _serialize_backfill(callback: Callable[..., Any]) -> Callable[..., Any]:
             raise click.ClickException("Another backfill owns this project's checkpoint") from exc
 
     return execute
+
+
+def _backfill_target(asset_name: str | None, select: str | None) -> str | None:
+    """The one asset name or selection expression a backfill builds."""
+    if select and asset_name:
+        raise click.UsageError("Give ASSET_NAME or --select, not both.")
+    return select or asset_name
+
+
+def _in_stack_backfill_args(**options: Any) -> list[str]:
+    """The same ``phlo backfill`` invocation, to run in the Dagster container."""
+    command = ["phlo", "backfill"]
+    if options.get("asset_name"):
+        command.append(options["asset_name"])
+    for name in ("select", "start_date", "end_date", "partitions", "environment"):
+        if options.get(name):
+            command.extend([f"--{name.replace('_', '-')}", str(options[name])])
+    for name in ("parallel", "delay"):
+        if options.get(name) not in (None, 1, 0.0):
+            command.extend([f"--{name}", str(options[name])])
+    for flag, name in (("--resume", "resume"), ("--dry-run", "dry_run"), ("--json", "output_json")):
+        if options.get(name):
+            command.append(flag)
+    return command
 
 
 @click.command(
@@ -147,6 +180,10 @@ def _serialize_backfill(callback: Callable[..., Any]) -> Callable[..., Any]:
     default=0.0,
     help="Delay between parallel executions in seconds (rate limiting)",
 )
+@click.option(
+    "--select",
+    help="Asset selector expression (group:, tag:, +asset, asset+, comma list) instead of ASSET_NAME",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.option("--environment", help="Configured WAP environment, otherwise default_environment.")
 @_serialize_backfill
@@ -161,14 +198,17 @@ def backfill(
     delay: float,
     output_json: bool = False,
     environment: str | None = None,
+    select: str | None = None,
 ):
     """Run asset materialization across a date range with parallel execution.
 
     Invoked either with a --start-date/--end-date range, explicit
     comma-separated --partitions, or --resume to continue an interrupted
     backfill from its persisted state. Exits non-zero on validation or
-    backfill failure.
+    backfill failure. ``--select`` backfills a selection: one run per
+    partition builds every selected asset (under WAP, published as one commit).
     """
+    asset_name = _backfill_target(asset_name, select)
     console = Console(stderr=True) if output_json else globals()["console"]
     console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
     logger.info(
@@ -451,6 +491,16 @@ def _run_wap_backfill(
             "--parallel is limited to 1 for this target.[/yellow]"
         )
 
+    selection: tuple[str, ...] | None = None
+
+    def selected_assets() -> tuple[str, ...]:
+        nonlocal selection
+        if selection is None:
+            selection = _resolve_backfill_selection(
+                asset_name, wap_config, dagster_url, access_token, context.location
+            )
+        return selection
+
     def checkpoint() -> None:
         _save_backfill_state(
             asset_name,
@@ -477,11 +527,14 @@ def _run_wap_backfill(
                 )
             else:
                 logical_run_id = f"backfill-{uuid.uuid4().hex}"
+                assets = selected_assets()
                 lifecycle = {"logical_run_id": logical_run_id, "phase": "preparing"}
                 in_flight_wap[partition_date] = lifecycle
                 checkpoint()
                 launch = prepare_wap_launch(
-                    logical_run_id=logical_run_id, environment=context.environment
+                    logical_run_id=logical_run_id,
+                    environment=context.environment,
+                    asset_selection=assets,
                 )
                 lifecycle["phase"] = "submitting"
                 checkpoint()
@@ -491,7 +544,7 @@ def _run_wap_backfill(
                             launch,
                             config=wap_config,
                             dagster_url=dagster_url,
-                            asset_key_path=asset_name,
+                            asset_key_path=assets[0],
                             access_token=access_token,
                             partition_key=partition_date,
                         )
@@ -554,6 +607,34 @@ def _run_wap_backfill(
 
 class WapLifecycleTerminalError(click.ClickException):
     """A run or promotion reached a terminal failure state."""
+
+
+def _resolve_backfill_selection(
+    selection: str,
+    wap_config: WapConfig,
+    dagster_url: str,
+    access_token: str | None,
+    location: str,
+) -> tuple[str, ...]:
+    """The partitioned assets every new partition run of a WAP backfill builds."""
+    try:
+        resolved = asyncio.run(
+            resolve_wap_selection(
+                dagster_url=dagster_url,
+                selection=selection,
+                job_name=wap_config.job_name,
+                location=location,
+                repository=wap_config.repository_name,
+                access_token=access_token,
+            )
+        )
+    except WapSelectionError as exc:
+        raise WapLifecycleTerminalError(str(exc)) from exc
+    if not resolved.partitioned:
+        raise WapLifecycleTerminalError(
+            f"{selection} is not partitioned; materialize it with phlo materialize."
+        )
+    return resolved.keys
 
 
 def _recover_wap_partition(

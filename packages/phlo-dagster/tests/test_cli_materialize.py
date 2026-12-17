@@ -264,24 +264,131 @@ def test_enabled_wap_materialize_retains_new_branch_after_ambiguous_transport_fa
     assert "response lost" in str(records[0]["error"])
 
 
-def test_enabled_wap_materialize_requires_one_explicit_asset(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "phlo_dagster.cli_materialize.prepare_wap_launch",
-        lambda **_: (_ for _ in ()).throw(AssertionError("must not create a branch")),
+def _wap_config(**overrides):
+    return WapConfig(enabled=True, dagster_url="http://localhost:3000/graphql", **overrides)
+
+
+def _capture_launch(monkeypatch, *, keys, partitioned):
+    """Record what a WAP materialize seals and submits for a resolved selection."""
+    from phlo_dagster.wap_selection import WapSelection
+
+    captured: dict = {}
+
+    async def resolve(*, selection, **kwargs):
+        captured["selection"] = selection
+        captured["resolve"] = kwargs
+        return WapSelection(keys=keys, partitioned=partitioned)
+
+    class Launch:
+        context = None
+        logical_run_id = "request-42"
+        branch = "pipeline-run-request-42"
+        tags = {"phlo/run_id": logical_run_id}
+
+        def __init__(self, asset_selection):
+            self.asset_selection = tuple(asset_selection)
+
+        def record_launch_result(self, **_kwargs):
+            return True
+
+    def prepare(**kwargs):
+        captured["sealed"] = tuple(kwargs["asset_selection"])
+        return Launch(kwargs["asset_selection"])
+
+    async def launch(**kwargs):
+        captured["launch"] = kwargs
+        return type("Result", (), {"accepted": True, "message": "", "run_id": "run-1"})()
+
+    monkeypatch.setattr("phlo_dagster.cli_materialize.load_wap_config", _wap_config)
+    monkeypatch.setattr("phlo_dagster.cli_materialize.resolve_wap_selection", resolve)
+    monkeypatch.setattr("phlo_dagster.cli_materialize.prepare_wap_launch", prepare)
+    monkeypatch.setattr("phlo_dagster.cli_materialize.discover_capabilities", lambda: None)
+    monkeypatch.setattr("phlo_dagster.cli_materialize.wait_for_dagster_http", _ready)
+    monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
+    return captured
+
+
+def test_enabled_wap_materializes_a_selection_as_one_run(monkeypatch) -> None:
+    """--select seals every selected asset on one branch and launches one Dagster run."""
+    keys = ("dbt_orders", "dlt_orders", "stg/orders")
+    captured = _capture_launch(monkeypatch, keys=keys, partitioned=True)
+
+    result = CliRunner().invoke(
+        materialize, ["--select", "group:orders", "--partition", "2026-12-15", "--json"]
     )
-    runner = CliRunner()
 
-    monkeypatch.setattr(
-        "phlo_dagster.cli_materialize.load_wap_config",
-        lambda: type("Config", (), {"enabled": True})(),
-    )
-    incomplete_selector = runner.invoke(materialize, ["dlt_orders", "--select", "dlt_orders"])
+    assert result.exit_code == 0, result.output
+    assert captured["selection"] == "group:orders"
+    assert captured["resolve"]["job_name"] == "__ASSET_JOB"
+    assert captured["sealed"] == keys
+    assert captured["launch"]["asset_selection"] == list(keys)
+    assert captured["launch"]["partition_key"] == "2026-12-15"
+    payload = json.loads(result.output)
+    assert payload["data"]["assets"] == list(keys)
+    assert payload["data"]["selection"] == "group:orders"
 
-    assert incomplete_selector.exit_code != 0
-    assert "requires one ASSET_NAME" in incomplete_selector.output
 
-    help_result = runner.invoke(materialize, ["--help"])
-    assert "--wap" not in help_result.output
+def test_enabled_wap_drops_the_default_partition_for_unpartitioned_assets(monkeypatch) -> None:
+    captured = _capture_launch(monkeypatch, keys=("seed_regions",), partitioned=False)
+
+    result = CliRunner().invoke(materialize, ["seed_regions"])
+
+    assert result.exit_code == 0, result.output
+    assert captured["launch"]["partition_key"] is None
+
+
+def test_enabled_wap_refuses_a_partition_for_unpartitioned_assets(monkeypatch) -> None:
+    captured = _capture_launch(monkeypatch, keys=("seed_regions",), partitioned=False)
+
+    result = CliRunner().invoke(materialize, ["seed_regions", "--partition", "2026-12-15"])
+
+    assert result.exit_code != 0
+    assert "is not partitioned" in result.output
+    assert "sealed" not in captured
+
+
+def test_enabled_wap_refuses_an_unknown_selection_before_creating_a_branch(monkeypatch) -> None:
+    from phlo_dagster.wap_selection import WapSelectionError
+
+    captured = _capture_launch(monkeypatch, keys=("x",), partitioned=True)
+
+    async def unknown(**_kwargs):
+        raise WapSelectionError("No asset matches 'nope'")
+
+    monkeypatch.setattr("phlo_dagster.cli_materialize.resolve_wap_selection", unknown)
+
+    result = CliRunner().invoke(materialize, ["--select", "nope"])
+
+    assert result.exit_code != 0
+    assert "No asset matches 'nope'" in result.output
+    assert "sealed" not in captured
+    assert "--wap" not in CliRunner().invoke(materialize, ["--help"]).output
+
+
+def test_in_stack_wap_command_forwards_the_selection_and_explicit_partition_only() -> None:
+    from phlo_dagster.cli_materialize import WapTarget, wap_in_stack_command
+
+    class Backend:
+        name = "docker"
+
+        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+            return command
+
+    def command(target):
+        return wap_in_stack_command(
+            Backend(), "dagster", target, dry_run=False, output_json=False, environment=None
+        )
+
+    selected = command(WapTarget("group:orders", is_select=True, partition="2026-12-15"))
+    assert selected[-5:] == ["materialize", "--select", "group:orders", "--partition", "2026-12-15"]
+    # A default partition is chosen again in the stack, once the selection is known.
+    defaulted = command(WapTarget("dlt_orders", partition="2026-12-15", partition_is_default=True))
+    assert defaulted[-2:] == ["materialize", "dlt_orders"]
+    assert command(WapTarget("dlt_orders"))[-3:] == [
+        "materialize",
+        "dlt_orders",
+        "--no-default-partition",
+    ]
 
 
 @pytest.mark.parametrize("launcher", [None, "local:ana"])

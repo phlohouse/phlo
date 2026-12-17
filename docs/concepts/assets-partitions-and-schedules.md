@@ -28,7 +28,7 @@ To build several partitions in one call, pass them in the order you want them bu
 
 `phlo materialize` launches a Dagster asset run in the configured container backend. The Dagster UI can launch the same asset from the asset graph, and a provider decorator's `cron` value becomes a Dagster schedule through the definitions builder.
 
-The `--no-contract-refresh` option skips the automatic schema contract refresh before materialisation. When WAP is enabled in `phlo.yaml`, `phlo materialize` requires one asset name and does not accept `--select`, because WAP promotes one isolated run at a time.
+The `--no-contract-refresh` option skips the automatic schema contract refresh before materialisation. When WAP is enabled in `phlo.yaml`, `phlo materialize` accepts an asset name or `--select` and launches the whole selection as one Dagster run on one `pipeline-run-*` branch, so the refresh is audited and published as one commit (see [Write-audit-publish](write-audit-publish.md#launch-a-selection)).
 
 ## Selecting several assets
 
@@ -41,13 +41,13 @@ phlo materialize --select "*"
 phlo materialize --select "+event_summary"
 ```
 
-`+event_summary` selects `event_summary` and its upstream assets. The `--dry-run` option prints the Dagster command without launching a run. Do not use `--select` with WAP mode.
+`+event_summary` selects `event_summary` and its upstream assets. Comma-separated terms combine, as in `--select "dlt_orders,dlt_customers"`. The `--dry-run` option prints the Dagster command without launching a run. With WAP, the selection is resolved to asset keys before the branch is created, and every selected asset must share one partitioning (or none is partitioned).
 
 ## Backfills
 
 `phlo backfill` runs a partitioned asset across `--start-date` and `--end-date`, an explicit comma-separated `--partitions` list, or a saved run resumed with `--resume`. It launches one Dagster materialisation per partition and accepts `--parallel`, `--delay`, `--dry-run`, and `--json`.
 
-WAP backfills serialise partitions through promotion because each branch is based on the current catalog snapshot. `phlo backfill --resume` continues after an interrupted run.
+`phlo backfill --select "group:orders" --start-date ... --end-date ...` backfills a selection: each partition is one run of every selected asset. WAP backfills serialise partitions through promotion because each branch is based on the current catalog snapshot, and each partition's whole selection publishes as one commit. `phlo backfill --resume` continues after an interrupted run.
 
 ## Schedules and sensors
 

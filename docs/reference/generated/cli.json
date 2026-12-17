@@ -1111,6 +1111,22 @@
           "type": "float"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Asset selector expression (group:, tag:, +asset, asset+, comma list) instead of ASSET_NAME",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "select",
+          "nargs": 1,
+          "options": [
+            "--select"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Emit a structured result.",

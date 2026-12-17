@@ -16,7 +16,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -88,6 +88,7 @@ _IDENTITY_FIELDS = frozenset(
         "launch_manifest_checksum",
         "launch_source_hash",
         "launch_target_hash_before",
+        "asset_selection",
     }
 )
 _MERGE_RECEIPT_FIELDS = frozenset(
@@ -262,8 +263,14 @@ def _write_launch_manifest(
     source_hash: str | None,
     target_hash_before: str | None,
     context: WapContext | None = None,
+    asset_selection: tuple[str, ...] | None = None,
 ) -> str | None:
-    """Write the immutable, content-addressed binding used for promotion."""
+    """Write the immutable, content-addressed binding used for promotion.
+
+    ``asset_selection``, when the orchestrator names it before launch, binds
+    the run to exactly those asset keys: the worker and promotion refuse a run
+    that carries the launch's tags with any other selection.
+    """
     payload = {
         "schema_version": "phlo.wap_launch_manifest.v1",
         "logical_run_id": logical_run_id,
@@ -277,6 +284,8 @@ def _write_launch_manifest(
     if context:
         payload["schema_version"] = "phlo.wap_launch_manifest.v2"
         payload["context"] = context.to_dict()
+    if asset_selection is not None:
+        payload["asset_selection"] = list(asset_selection)
     serialized = json.dumps(payload, indent=2, sort_keys=True)
     checksum = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
     path = _evidence().binding_path(logical_run_id, checksum)
@@ -379,6 +388,9 @@ class WapLaunch:
     catalog_system: str | None = None
     context: WapContext | None = None
     binding_checksum: str | None = None
+    # The asset keys the launch runs, sorted, in the orchestrator's key form;
+    # None when the orchestrator selects its assets after launch.
+    asset_selection: tuple[str, ...] | None = None
 
     @classmethod
     def recover(cls, logical_run_id: str) -> WapLaunch:
@@ -407,6 +419,7 @@ class WapLaunch:
             catalog_system=tags.get(WAP_CATALOG_SYSTEM_TAG),
             context=context,
             binding_checksum=checksum,
+            asset_selection=_selection(binding.get("asset_selection")),
         )
 
     @property
@@ -437,6 +450,7 @@ class WapLaunch:
             source_hash=self.source_hash,
             target_hash_before=self.target_hash_before,
             context=self.context,
+            asset_selection=self.asset_selection,
         )
         if checksum is None:
             raise PhloConfigError(message="Cannot persist WAP execution binding; branch retained")
@@ -484,6 +498,8 @@ class WapLaunch:
             updates["launch_error"] = error
         if self.context:
             updates["context"] = self.context.to_dict()
+        if self.asset_selection is not None:
+            updates["asset_selection"] = list(self.asset_selection)
         if dagster_run_id is not None:
             checksum = _write_launch_manifest(
                 logical_run_id=self.logical_run_id,
@@ -493,6 +509,7 @@ class WapLaunch:
                 source_hash=self.source_hash,
                 target_hash_before=self.target_hash_before,
                 context=self.context,
+                asset_selection=self.asset_selection,
             )
             if checksum is None:
                 return False
@@ -501,7 +518,12 @@ class WapLaunch:
 
 
 def _prepare_snapshot_wap_launch(
-    *, logical_run_id: str, project_id: str, attempt: int, environment: str | None = None
+    *,
+    logical_run_id: str,
+    project_id: str,
+    attempt: int,
+    environment: str | None = None,
+    asset_selection: tuple[str, ...] | None = None,
 ) -> WapLaunch:
     """Open a run-scoped candidate namespace on a snapshot-promotion catalog."""
     resolution = resolve_capability("catalog")
@@ -558,6 +580,7 @@ def _prepare_snapshot_wap_launch(
         strategy=WAP_STRATEGY_SNAPSHOT,
         catalog_system=catalog_system,
         context=context,
+        asset_selection=asset_selection,
     ).seal()
     if not launch.record_launch_result(status="branch_created"):
         raise PhloConfigError(
@@ -570,8 +593,28 @@ def _prepare_snapshot_wap_launch(
     return launch
 
 
-def prepare_wap_launch(*, logical_run_id: str, environment: str | None = None) -> WapLaunch:
-    """Create a WAP staging ref and tags before asking the orchestrator to start work."""
+def _selection(keys: Iterable[str] | None) -> tuple[str, ...] | None:
+    """A launch's asset selection in its sealed form: unique, sorted keys."""
+    if keys is None:
+        return None
+    selection = tuple(sorted({str(key) for key in keys}))
+    if not selection or any(not key.strip() for key in selection):
+        raise PhloConfigError(message="A WAP launch needs at least one named asset")
+    return selection
+
+
+def prepare_wap_launch(
+    *,
+    logical_run_id: str,
+    environment: str | None = None,
+    asset_selection: Iterable[str] | None = None,
+) -> WapLaunch:
+    """Create a WAP staging ref and tags before asking the orchestrator to start work.
+
+    ``asset_selection`` seals the asset keys the run will build (all of them
+    land on the one staging ref and publish as one commit).
+    """
+    selection = _selection(asset_selection)
     from phlo.infrastructure.config import load_wap_config
 
     project = resolve_project_identity(configured_project=configured_project_id())
@@ -588,6 +631,7 @@ def prepare_wap_launch(*, logical_run_id: str, environment: str | None = None) -
             project_id=project.project_id,
             attempt=attempt,
             environment=environment,
+            asset_selection=selection,
         )
 
     resolution = resolve_capability("catalog")
@@ -653,6 +697,7 @@ def prepare_wap_launch(*, logical_run_id: str, environment: str | None = None) -
         attempt=attempt,
         catalog_system=catalog_system,
         context=context,
+        asset_selection=selection,
     ).seal()
     if not launch.record_launch_result(status="branch_created"):
         raise PhloConfigError(

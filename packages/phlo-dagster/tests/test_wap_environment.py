@@ -982,3 +982,45 @@ def test_lost_publication_on_a_recording_catalog_is_settled_not_repeated(recordi
     assert report["status"] == "promoted"
     assert recording.catalog.merges == [(launch.branch, "qa")]
     assert recording.catalog.deletes == [launch.branch]
+
+
+def test_a_sealed_asset_selection_binds_the_run_and_publishes_as_one_commit(environment):
+    """A selection launch runs only its sealed assets and lands as one publication."""
+    keys = ["dbt/orders", "dlt_orders", "stg_orders"]
+    launch = wap_launch.prepare_wap_launch(
+        logical_run_id="selection", asset_selection=reversed(keys)
+    )
+    assert launch.asset_selection == tuple(keys)
+    run = run_for(launch)
+    run.asset_selection = frozenset(dg.AssetKey.from_user_string(key) for key in keys)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    wap_launch.verify_wap_execution(run)
+    assert environment.evidence.read_report("selection")["asset_selection"] == keys
+    assert wap_launch.WapLaunch.recover("selection").asset_selection == tuple(keys)
+
+    environment.catalog.refs[launch.branch] = "audited-rows"
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    assert environment.catalog.merges == [(launch.branch, "qa")]
+    [meta] = environment.catalog.published_meta
+    assert meta.properties["phlo.asset_selection"] == ",".join(keys)
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [None, frozenset({dg.AssetKey("dlt_orders")}), frozenset({dg.AssetKey(["other"])})],
+)
+def test_a_run_with_other_assets_than_its_sealed_selection_never_writes(environment, selection):
+    launch = wap_launch.prepare_wap_launch(
+        logical_run_id="selection-drift", asset_selection=["dlt_orders", "stg_orders"]
+    )
+    run = run_for(launch)
+    run.asset_selection = selection
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    with pytest.raises(Exception, match="asset selection"):
+        wap_launch.verify_wap_execution(run)
+
+
+def test_an_empty_asset_selection_never_creates_a_branch(environment):
+    with pytest.raises(Exception, match="at least one named asset"):
+        wap_launch.prepare_wap_launch(logical_run_id="empty", asset_selection=[])
+    assert "pipeline-run-empty" not in environment.catalog.refs

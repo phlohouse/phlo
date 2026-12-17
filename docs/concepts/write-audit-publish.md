@@ -77,6 +77,21 @@ The stages share asset keys, relation references, dependency metadata, and run c
 
 This shared vocabulary lets operators trace a published table back to its write and audit evidence.
 
+## Launch a selection
+
+A WAP launch can build one asset or a selection of them:
+
+```bash
+phlo materialize dlt_orders --partition 2026-12-15
+phlo materialize --select "group:orders" --partition 2026-12-15
+phlo materialize --select "+fct_orders"
+phlo backfill --select "group:orders" --start-date 2026-12-01 --end-date 2026-12-07
+```
+
+The selection uses the same syntax as `--select` without WAP. Before it creates the branch, the launcher resolves the selection against the asset graph of the Dagster endpoint that will run it, counting only materializable assets of the WAP job in the configured code location. An unknown or empty selection, or one that mixes assets with different partitioning, is refused before any branch exists. A partition the CLI chose by default is dropped when no selected asset is partitioned; an explicit `--partition` on unpartitioned assets is refused.
+
+The resolved asset keys are sealed in the launch manifest. Dagster runs them as one run in dependency order on the one `pipeline-run-*` branch, so downstream assets read their upstreams' new output from the branch, not from the target. The worker refuses a run whose asset selection differs from the sealed one, as promotion does, so a run carrying copied tags cannot build other assets. Every selected asset's checks gate the branch, and the branch publishes as one commit whose `phlo.asset_selection` property lists the keys. Consumers never see a mix of new upstream and old downstream tables. `phlo backfill` does the same per partition.
+
 ## Select a WAP publication environment
 
 Branch-based WAP uses the selected environment's `nessie_ref` as both the base of its run-specific `pipeline-run-*` audit branch and the publication target. It does not implement cross-environment promotion.
