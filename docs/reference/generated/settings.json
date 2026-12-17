@@ -1,6 +1,6 @@
 {
-  "field_count": 389,
-  "model_count": 58,
+  "field_count": 400,
+  "model_count": 59,
   "models": [
     {
       "class": "BaseConfig",
@@ -4504,6 +4504,137 @@
       "module": "phlo_sling.settings",
       "package": "phlo-sling",
       "source": "packages/phlo-sling/src/phlo_sling/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "SnowflakeSettings",
+      "fields": [
+        {
+          "alias": "snowflake_account",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Snowflake account identifier, e.g. myorg-myaccount",
+          "environment_names": [
+            "SNOWFLAKE_ACCOUNT"
+          ],
+          "name": "snowflake_account",
+          "required": false
+        },
+        {
+          "alias": "snowflake_database",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Default database (catalog)",
+          "environment_names": [
+            "SNOWFLAKE_DATABASE"
+          ],
+          "name": "snowflake_database",
+          "required": false
+        },
+        {
+          "alias": "snowflake_endpoint",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "SQL API base URL; empty means https://ACCOUNT.snowflakecomputing.com (set it for a private link or an emulator)",
+          "environment_names": [
+            "SNOWFLAKE_ENDPOINT"
+          ],
+          "name": "snowflake_endpoint",
+          "required": false
+        },
+        {
+          "alias": "snowflake_private_key",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Unencrypted PKCS#8 RSA private key (PEM) itself",
+          "environment_names": [
+            "SNOWFLAKE_PRIVATE_KEY"
+          ],
+          "name": "snowflake_private_key",
+          "required": false
+        },
+        {
+          "alias": "snowflake_private_key_file",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Path to an unencrypted PKCS#8 RSA private key (PEM)",
+          "environment_names": [
+            "SNOWFLAKE_PRIVATE_KEY_FILE"
+          ],
+          "name": "snowflake_private_key_file",
+          "required": false
+        },
+        {
+          "alias": "snowflake_request_timeout_seconds",
+          "annotation": "<class 'int'>",
+          "default": 3600,
+          "description": "Seconds before one statement is abandoned",
+          "environment_names": [
+            "SNOWFLAKE_REQUEST_TIMEOUT_SECONDS"
+          ],
+          "name": "snowflake_request_timeout_seconds",
+          "required": false
+        },
+        {
+          "alias": "snowflake_role",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Role to use; empty uses the default",
+          "environment_names": [
+            "SNOWFLAKE_ROLE"
+          ],
+          "name": "snowflake_role",
+          "required": false
+        },
+        {
+          "alias": "snowflake_schema",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Default schema",
+          "environment_names": [
+            "SNOWFLAKE_SCHEMA"
+          ],
+          "name": "snowflake_schema",
+          "required": false
+        },
+        {
+          "alias": "snowflake_token",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Programmatic access token",
+          "environment_names": [
+            "SNOWFLAKE_TOKEN"
+          ],
+          "name": "snowflake_token",
+          "required": false
+        },
+        {
+          "alias": "snowflake_user",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Snowflake user phlo signs in as",
+          "environment_names": [
+            "SNOWFLAKE_USER"
+          ],
+          "name": "snowflake_user",
+          "required": false
+        },
+        {
+          "alias": "snowflake_warehouse",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Warehouse that runs queries",
+          "environment_names": [
+            "SNOWFLAKE_WAREHOUSE"
+          ],
+          "name": "snowflake_warehouse",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_snowflake.settings",
+      "package": "phlo-snowflake",
+      "source": "packages/phlo-snowflake/src/phlo_snowflake/settings.py",
       "status": "introspected"
     },
     {

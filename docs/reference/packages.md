@@ -35,6 +35,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-airbyte` | Airbyte integration |
 | `phlo-airflow` | Apache Airflow orchestration |
 | `phlo-fivetran` | Fivetran integration |
+| `phlo-snowflake` | Snowflake query engine |
 | `phlo-alloy` | Telemetry collector |
 | `phlo-clickhouse` | ClickHouse storage |
 | `phlo-clickstack` | ClickHouse observability stack |
@@ -188,6 +189,12 @@ Runs a project's assets, checks and schedules on Apache Airflow 3.4 in place of 
 Runs or records syncs of connections set up in Fivetran and records the tables they land. Install with `uv add phlo-fivetran` (or `phlo[fivetran]`). Support tier: preview. Settings class: `FivetranSettings`.
 
 **Enable:** Install it, set `FIVETRAN_API_KEY` and `FIVETRAN_API_SECRET` with `phlo secrets set`, and declare connections with `@phlo.ingest.fivetran("<connection id>")` or the Sources page. **Settings:** `FIVETRAN_API_URL` (default `https://api.fivetran.com`), `FIVETRAN_POLL_INTERVAL_SECONDS` (default `15`). **Runs through Dagster as:** one asset per connection, `fivetran_<name>`, started by `cron=`, `phlo materialize`, or (with `schedule="fivetran"`) a sensor that records Fivetran's own syncs. The `phlo fivetran` group lists connections and their tables.
+
+## phlo-snowflake
+
+Makes a Snowflake account the project's query engine through the Snowflake SQL API, so the Query page and quality checks run there and phlo-transform builds models in it. Install with `uv add phlo-snowflake` (or `phlo[snowflake]`). Support tier: preview. Settings class: `SnowflakeSettings`.
+
+**Enable:** Install it, set `capabilities.defaults.query_engine: snowflake` in `phlo.yaml`, set `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_WAREHOUSE` and `SNOWFLAKE_DATABASE`, and store one credential with `phlo secrets set`: `SNOWFLAKE_TOKEN` (programmatic access token) or `SNOWFLAKE_PRIVATE_KEY` (key-pair authentication; or `SNOWFLAKE_PRIVATE_KEY_FILE`). **Settings:** also `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE`, and `SNOWFLAKE_ENDPOINT` for a private link or an emulator. **Runs through Dagster as:** no assets of its own; transform assets build in Snowflake when phlo-transform is the transformation provider.
 
 ## phlo-alloy
 
@@ -349,6 +356,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-airbyte` | Airbyte CLI and integration | [README](../../packages/phlo-airbyte/README.md) |
 | `phlo-airflow` | Orchestrator, DAGs, services, CLI | [README](../../packages/phlo-airflow/README.md) |
 | `phlo-fivetran` | Fivetran syncs and CLI | [README](../../packages/phlo-fivetran/README.md) |
+| `phlo-snowflake` | Snowflake query engine | [README](../../packages/phlo-snowflake/README.md) |
 | `phlo-alloy` | Telemetry service | [README](../../packages/phlo-alloy/README.md) |
 | `phlo-clickhouse` | ClickHouse CLI and service | [README](../../packages/phlo-clickhouse/README.md) |
 | `phlo-clickstack` | ClickStack CLI and service | [README](../../packages/phlo-clickstack/README.md) |
