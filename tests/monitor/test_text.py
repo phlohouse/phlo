@@ -14,7 +14,10 @@ from phlo.monitor.text import parse_time, span
     [
         ("2026-12-17T14:00:00.123456789Z", datetime(2026, 12, 17, 14, 0, 0, 123456, tzinfo=UTC)),
         ("2026-12-17T14:00:00", datetime(2026, 12, 17, 14, 0, tzinfo=UTC)),
-        (datetime(2026, 12, 17, 14, 0), datetime(2026, 12, 17, 14, 0, tzinfo=UTC)),
+        (
+            datetime(2026, 12, 17, 14, 0, tzinfo=UTC).replace(tzinfo=None),
+            datetime(2026, 12, 17, 14, 0, tzinfo=UTC),
+        ),
         ("0001-01-01T00:00:00Z", None),
         ("", None),
         ("not a time", None),
