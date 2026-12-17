@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from phlo.plugins.base.image_build import (
-    STATE_LABEL,
     IMAGE_BUILD_ENTRY_POINT_GROUP,
     RUNTIME_MARKER,
     STAGES_MARKER,
+    STATE_LABEL,
     ImageBuildContribution,
 )
 
