@@ -153,3 +153,60 @@ def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
     monkeypatch.setattr(cli, "_cause_lines", lambda run_id: [f"  Cause: boom in {run_id}"])
     result = CliRunner().invoke(cli.materialize, ["refunds", "--no-default-partition"])
     assert "Cause: boom in manual__x" in result.output
+
+
+PUBLISHED = {
+    "event": "wap_outcome",
+    "published": True,
+    "status": "promoted",
+    "reason_code": "published",
+    "logical_run_id": "airflow-1",
+    "run_id": "airflow-batch-1",
+    "target_ref": "main",
+    "commit_hash": "abc123",
+}
+
+
+@pytest.mark.parametrize("output_json", [False, True])
+def test_wait_reports_the_publication_commit(scheduler, output_json):
+    calls = scheduler(
+        [{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, PUBLISHED]
+    )
+    args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
+    result = CliRunner().invoke(cli.materialize, args)
+    assert result.exit_code == 0, result.output
+    assert "--wait" in calls["command"]
+    if output_json:
+        payload = json.loads(result.output)
+        assert payload["reason_code"] == "materialization_published"
+        assert payload["data"]["publication"]["commit_hash"] == "abc123"
+    else:
+        assert "Published orders to main at abc123" in result.output
+
+
+@pytest.mark.parametrize("output_json", [False, True])
+def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
+    blocked = {
+        **PUBLISHED,
+        "published": False,
+        "status": "promotion_blocked",
+        "reason_code": "approval_required",
+        "commit_hash": None,
+    }
+    scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, blocked], 1)
+    args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
+    result = CliRunner().invoke(cli.materialize, args)
+    assert result.exit_code == 1
+    if output_json:
+        assert json.loads(result.output)["reason_code"] == "approval_required"
+    else:
+        assert "Not published: approval_required" in result.output
+        assert "phlo wap pending" in result.output
+
+
+def test_the_runner_is_told_who_launched(scheduler, monkeypatch):
+    monkeypatch.setattr(cli, "_launched_by", lambda: "gareth")
+    calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    command = calls["command"]
+    assert command[command.index("--launched-by") + 1] == "gareth"

@@ -59,15 +59,41 @@ class WapContext:
         return context
 
 
+def wap_location(wap: Any = None) -> str | None:
+    """The code location WAP launches bind to.
+
+    ``wap.repository_location_name`` when the project sets it; otherwise the
+    active orchestrator's own code location (``phlo services init`` writes the
+    same value as an environment's ``dagster_location``), so a plain
+    ``wap.enabled: true`` works on every orchestrator. Without an orchestrator
+    the setting's default (Dagster's code location) stands.
+    """
+    wap = wap if wap is not None else load_wap_config()
+    configured = wap.repository_location_name
+    explicit = "repository_location_name" in getattr(
+        wap, "model_fields_set", {"repository_location_name"}
+    )
+    if explicit and configured:
+        return configured
+    from phlo.exceptions import PhloConfigError
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    try:
+        return get_active_orchestrator().code_location()
+    except PhloConfigError:
+        return configured
+
+
 def select_wap_target(environment: str | None = None) -> tuple[str, EnvironmentTarget]:
-    """Validate selection without discovering providers or probing availability."""
+    """Validate selection without probing availability."""
     targets = get_environment_targets()
     selected = get_default_environment() if environment is None else environment
     if selected not in targets:
         raise ValueError(f"Unknown WAP environment {selected!r}")
     target = targets[selected]
     wap = load_wap_config()
-    if not wap.repository_location_name or target.dagster_location != wap.repository_location_name:
+    location = wap_location(wap)
+    if not location or target.dagster_location != location:
         raise ValueError(
             "WAP cross-location routing is unsupported; use the configured WAP location"
         )

@@ -272,6 +272,55 @@ def test_materialize_stages_every_run_on_one_batch(monkeypatch):
     ]
 
 
+@pytest.mark.parametrize(
+    ("state", "report", "code", "reason"),
+    [
+        ("success", {"status": "promoted", "target_hash_after": "abc"}, 0, "published"),
+        (
+            "success",
+            {"status": "promotion_blocked", "failure_reason": "asset_checks_failed"},
+            1,
+            "asset_checks_failed",
+        ),
+        ("failed", {"status": "launched"}, 1, "airflow_run_failed"),
+    ],
+)
+def test_materialize_wait_follows_the_batch_until_it_settles(
+    monkeypatch, tmp_path, state, report, code, reason
+):
+    from phlo.wap_evidence import WapEvidence
+
+    asset = AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: []))
+    monkeypatch.setattr(runs, "_load", lambda: ([asset], {"orders": "phlo_orders"}))
+    batch = SimpleNamespace(
+        batch_id="airflow-batch-1",
+        tags={"phlo/run_id": "airflow-1"},
+        launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
+    )
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", lambda keys: batch)
+    monkeypatch.setattr(wap, "finish_batch", lambda b, ran: None)
+    monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
+    monkeypatch.setattr(runs, "_trigger", lambda run, tags: setattr(run, "run_id", "r1"))
+    monkeypatch.setattr(runs, "_wait", lambda run, timeout, emit: setattr(run, "state", state))
+    monkeypatch.setattr(WapEvidence, "read_report", lambda self, logical: report)
+    events: list = []
+    result = runs.materialize(
+        "orders",
+        [None],
+        tags={},
+        keep_going=False,
+        timeout=5,
+        emit=events.append,
+        refresh_contracts=False,
+        wait=True,
+    )
+    assert result == code
+    (outcome,) = [e for e in events if e["event"] == "wap_outcome"]
+    assert outcome["reason_code"] == reason
+    assert outcome["published"] is (code == 0)
+
+
 def test_wap_projects_get_promotion_and_cleanup_dags(monkeypatch):
     monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: False)
     monkeypatch.setattr("phlo.retention.collect_policies", lambda: [])
@@ -317,3 +366,22 @@ def test_adapter_contributes_the_airflow_terminal_evidence():
     assert (spec.name, contribution.provider) == ("airflow.terminal", "airflow")
     assert contribution.requires_terminal_event
     assert [record.family for record in contribution.required_records] == ["resource"]
+
+
+def test_batch_that_started_no_run_fails_and_never_publishes(store):
+    store.reports.append(_report(airflow_batch_runs=[]))
+    (view,) = store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))
+    assert view.status == "failure"
+
+
+def test_batch_tags_name_the_schedule_and_never_override_launch_tags(store):
+    store.reports.append(
+        _report(
+            airflow_batch_runs=RUNS,
+            airflow_batch_tags={"phlo/schedule_name": "phlo_wap_cron_x", "phlo/run_id": "forged"},
+        )
+    )
+    store.airflow.states = {("phlo_a", "r1"): "success", ("phlo_b", "r2"): "success"}
+    (view,) = store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))
+    assert view.tags["phlo/schedule_name"] == "phlo_wap_cron_x"
+    assert view.tags["phlo/run_id"] == "airflow-abc"

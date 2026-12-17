@@ -1,0 +1,238 @@
+"""Cron and watch on Airflow when Write-Audit-Publish is enabled.
+
+A WAP run must belong to a launch that phlo prepared (staging ref, sealed
+manifest, launch tags). Under WAP a cron or a watched change therefore starts
+a batch DAG instead of the asset DAGs themselves:
+
+* ``start_batch`` prepares the launch, as ``phlo materialize`` does, and
+  hands each asset DAG run its conf (launch tags, partition) and run ID;
+* one ``TriggerDagRunOperator`` per asset DAG, upstream first, each waiting
+  for its run before the next starts;
+* ``finish_batch`` records the runs that started, so promotion can judge the
+  batch and publish it as one commit.
+
+Assets sharing a cron form one ``phlo_wap_cron_<hash>`` DAG; a watched asset's
+``phlo_watch_<key>`` DAG launches it and its ``with_assets``. The batch's
+logical run ID derives from its trigger (the DAG and tick, or the DAG and the
+source's change key), so a cleared or repeated trigger finds the existing
+report and starts nothing. The schedule or sensor is recorded as the
+publication's author.
+"""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, cast
+
+from phlo.capabilities.specs import AssetSpec
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+START_TASK = "start_batch"
+FINISH_TASK = "finish_batch"
+SCHEDULE_NAME_TAG = "phlo/schedule_name"
+SENSOR_NAME_TAG = "phlo/sensor_name"
+TRIGGER_TAG = "phlo/trigger"
+# How long each run of a scheduled batch may take before the batch counts as
+# abandoned (as ``phlo materialize --timeout``'s default).
+RUN_TIMEOUT_SECONDS = 6 * 3600.0
+_KIND_TAG = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}
+
+
+def logical_run_id(kind: str, name: str, occurrence: str) -> str:
+    """The batch's logical run ID: one per trigger occurrence."""
+    digest = hashlib.sha256("\0".join((kind, name, occurrence)).encode()).hexdigest()[:20]
+    return f"airflow-{digest}"
+
+
+def _moment(context: Mapping[str, Any]) -> datetime:
+    dag_run = context.get("dag_run")
+    moment = getattr(dag_run, "run_after", None) or context.get("logical_date")
+    return moment if isinstance(moment, datetime) else datetime.now(UTC)
+
+
+def _occurrence(kind: str, context: Mapping[str, Any]) -> str:
+    if kind == "watch":
+        change = context["ti"].xcom_pull(task_ids="source_changed")
+        if change:
+            return str(change)
+    return _moment(context).isoformat()
+
+
+def start_batch(
+    kind: str,
+    name: str,
+    runs: Sequence[tuple[str, list[str], bool]],
+    partitions: Mapping[str, Any],
+    watched_asset: str | None = None,
+    **context: Any,
+) -> dict[str, Any]:
+    """Prepare the WAP launch and each asset DAG run's conf and run ID.
+
+    ``runs`` is the batch's plan: (DAG id, asset keys, whether partitioned).
+    Partitioned runs build the newest complete partition at the trigger.
+    A watched source's change is recorded only once its launch is prepared,
+    so a change whose launch failed is seen again on the next poll.
+    """
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.launch import _evidence
+
+    from phlo_airflow import wap
+    from phlo_airflow.runtime import scheduled_partition_key
+
+    occurrence = _occurrence(kind, context)
+    logical = logical_run_id(kind, name, occurrence)
+    existing = _evidence().read_report(logical)
+    if existing:
+        _remember(watched_asset, occurrence)
+        raise AirflowSkipException(
+            f"{logical} was already launched ({existing.get('status') or 'unknown'})."
+        )
+    assets = [key for _, keys, _ in runs for key in keys]
+    tags = {_KIND_TAG[kind]: name, TRIGGER_TAG: kind}
+    batch = wap.start_batch(
+        assets,
+        logical_run_id=logical,
+        tags=tags,
+        run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+    )
+    _remember(watched_asset, occurrence)
+    moment = _moment(context)
+    confs: dict[str, Any] = {}
+    run_ids: dict[str, str] = {}
+    for index, (dag_id, keys, partitioned) in enumerate(runs):
+        conf: dict[str, Any] = {"tags": batch.tags}
+        if partitioned:
+            key = scheduled_partition_key(partitions.get(keys[0]), moment)
+            if key:
+                conf["partition"] = key
+        confs[str(index)] = conf
+        run_ids[str(index)] = f"{batch.batch_id}__{index}_{dag_id}"
+    logger.info(
+        "airflow_wap_scheduled_batch_started",
+        kind=kind,
+        name=name,
+        logical_run_id=logical,
+        branch=batch.launch.branch,
+        assets=assets,
+    )
+    return {
+        "batch_id": batch.batch_id,
+        "logical_run_id": logical,
+        "branch": batch.launch.branch,
+        "confs": confs,
+        "run_ids": run_ids,
+        "dag_ids": {str(index): dag_id for index, (dag_id, _, _) in enumerate(runs)},
+    }
+
+
+def _remember(watched_asset: str | None, change: str) -> None:
+    if watched_asset is not None:
+        from phlo_airflow import alerting
+
+        alerting.remember_watch_change(watched_asset, change)
+
+
+def finish_batch(**context: Any) -> None:
+    """Record the runs the batch started; promotion judges the batch from them.
+
+    The batch DAG run fails when preparing the launch or any asset run failed,
+    so a failed trigger shows as failed in Airflow, not hidden behind this
+    task's success.
+    """
+    from airflow.sdk.exceptions import AirflowFailException
+
+    from phlo_airflow import wap
+
+    api = wap.TaskSdkApi()
+    started = context["ti"].xcom_pull(task_ids=START_TASK)
+    if isinstance(started, dict):
+        runs = []
+        for index, run_id in sorted(started["run_ids"].items(), key=lambda item: int(item[0])):
+            dag_id = started["dag_ids"][index]
+            # A run whose trigger never fired does not exist; only started runs count.
+            if api.dag_run_state(dag_id, run_id) is not None:
+                runs.append((dag_id, run_id))
+        wap.record_batch_runs(started["logical_run_id"], runs)
+        logger.info(
+            "airflow_wap_scheduled_batch_finished",
+            logical_run_id=started["logical_run_id"],
+            runs=len(runs),
+        )
+    dag_run = context.get("dag_run")
+    states = api.task_states(str(getattr(dag_run, "dag_id", "")), str(context.get("run_id")))
+    failed = sorted(
+        task for task, state in states.items() if state in {"failed", "upstream_failed"}
+    )
+    if failed:
+        raise AirflowFailException(
+            f"The WAP batch did not run cleanly: {', '.join(failed)} failed."
+        )
+
+
+def batch_dag(
+    dag: Any,
+    *,
+    kind: str,
+    keys: Sequence[str],
+    assets: Sequence[AssetSpec],
+    dag_ids: Mapping[str, str],
+    upstream: Any = None,
+    watched_asset: str | None = None,
+) -> Any:
+    """Add the batch's tasks to ``dag``: start, one trigger per asset DAG, finish."""
+    from airflow.providers.standard.operators.python import PythonOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    from phlo_airflow.runs import plan_runs, resolve_selection
+
+    ordered = resolve_selection(",".join(keys), assets)
+    by_key = {spec.key: spec for spec in assets}
+    planned = plan_runs(ordered, assets, dict(dag_ids), [None])
+    runs = [
+        (run.dag_id, run.assets, any(by_key[key].partitions is not None for key in run.assets))
+        for run in planned
+    ]
+    start = PythonOperator(
+        task_id=START_TASK,
+        python_callable=functools.partial(
+            start_batch,
+            kind,
+            dag.dag_id,
+            runs,
+            {spec.key: spec.partitions for spec in assets},
+            watched_asset,
+        ),
+        retries=0,
+        dag=dag,
+    )
+    if upstream is not None:
+        upstream >> start
+    previous = start
+    pull = f"ti.xcom_pull(task_ids='{START_TASK}')"
+    for index, (dag_id, _, _) in enumerate(runs):
+        trigger = TriggerDagRunOperator(
+            task_id=f"run__{dag_id}",
+            trigger_dag_id=dag_id,
+            trigger_run_id=f"{{{{ {pull}['run_ids']['{index}'] }}}}",
+            # A template rendering to JSON: the operator parses a string conf at run time.
+            conf=cast("dict[str, Any]", f"{{{{ {pull}['confs']['{index}'] | tojson }}}}"),
+            wait_for_completion=True,
+            poke_interval=10,
+            dag=dag,
+        )
+        previous >> trigger
+        previous = trigger
+    finish = PythonOperator(
+        task_id=FINISH_TASK,
+        python_callable=finish_batch,
+        trigger_rule="all_done",
+        retries=2,
+        dag=dag,
+    )
+    previous >> finish
+    return dag

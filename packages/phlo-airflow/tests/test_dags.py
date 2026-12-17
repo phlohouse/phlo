@@ -130,16 +130,60 @@ def test_duplicate_assets_are_refused():
         build_dags(assets=[_asset("orders"), _asset("orders")], checks=[], resources=[])
 
 
-def test_wap_projects_get_no_schedules(monkeypatch):
+def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
     from types import SimpleNamespace as WapConfig
+
+    from phlo_airflow import wap_schedules
 
     monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=True))
     watched = _asset(
-        "orders", cron="0 2 * * *", watch=WatchSpec(fn=lambda: None, interval_seconds=60)
+        "orders",
+        cron="0 2 * * *",
+        watch=WatchSpec(fn=lambda: None, interval_seconds=60, with_assets=("orders_daily",)),
     )
-    dags = build_dags(assets=[watched], checks=[], resources=[])
-    assert set(dags) == {naming.asset_dag_id("orders")}
+    follower = AssetSpec(
+        key="orders_daily",
+        group="sales",
+        description=None,
+        deps={"orders"},
+        partitions=PartitionSpec(kind="daily"),
+        run=RunSpec(fn=_noop, cron="0 2 * * *"),
+    )
+    dags = build_dags(assets=[follower, watched], checks=[], resources=[])
+    cron_id = naming.wap_cron_dag_id("0 2 * * *")
+    assert set(dags) == {
+        naming.asset_dag_id("orders"),
+        naming.asset_dag_id("orders_daily"),
+        naming.watch_dag_id("orders"),
+        cron_id,
+    }
+    # Asset DAGs never run on their own under WAP: only a prepared batch starts them.
     assert type(dags[naming.asset_dag_id("orders")].timetable).__name__ == "NullTimetable"
+
+    cron = dags[cron_id]
+    assert type(cron.timetable).__name__ == "CronTriggerTimetable"
+    triggers = [t for t in cron.topological_sort() if hasattr(t, "trigger_dag_id")]
+    assert [t.trigger_dag_id for t in triggers] == [
+        naming.asset_dag_id("orders"),
+        naming.asset_dag_id("orders_daily"),
+    ]
+    assert "xcom_pull" in triggers[0].conf and "tojson" in triggers[0].conf
+    start = cron.get_task(wap_schedules.START_TASK)
+    assert start.retries == 0
+    assert start.python_callable.args[:2] == ("cron", cron_id)
+    assert start.python_callable.args[2] == [
+        (naming.asset_dag_id("orders"), ["orders"], False),
+        (naming.asset_dag_id("orders_daily"), ["orders_daily"], True),
+    ]
+    finish = cron.get_task(wap_schedules.FINISH_TASK)
+    assert str(finish.trigger_rule) in {"all_done", "TriggerRule.ALL_DONE"}
+    assert finish.upstream_task_ids == {triggers[-1].task_id}
+
+    watch = dags[naming.watch_dag_id("orders")]
+    poll = watch.get_task("source_changed")
+    assert poll.python_callable.func.__name__ == "watch_change"
+    assert watch.get_task(wap_schedules.START_TASK).upstream_task_ids == {"source_changed"}
+    assert watch.get_task(wap_schedules.START_TASK).python_callable.args[0] == "watch"
 
 
 def test_partitioned_asset_dag_builds():

@@ -14,8 +14,11 @@ Mapping (ADR 0123):
 * ``watch`` -> a polling DAG that starts the asset's DAG (and ``with_assets``)
   when the source reports a change.
 
-WAP-enabled projects get no automatic schedules: their runs need launch tags
-only ``phlo materialize`` prepares, as on Dagster.
+Under Write-Audit-Publish an asset run needs a prepared launch, so cron and
+``watch`` start batch DAGs instead (:mod:`phlo_airflow.wap_schedules`): assets
+sharing a cron form one ``phlo_wap_cron_<hash>`` DAG, and a watched asset's
+DAG launches it and its ``with_assets``; each trigger is one WAP batch,
+published as one commit.
 """
 
 from __future__ import annotations
@@ -31,7 +34,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.grouping import group_asset_specs
 
-from phlo_airflow import alerting, descriptor, execution, naming, run_end
+from phlo_airflow import alerting, descriptor, execution, naming, run_end, wap_schedules
 
 logger = get_logger(__name__)
 
@@ -183,7 +186,14 @@ def _group_dag(
     return dag
 
 
-def _watch_dag(spec: AssetSpec, dag_ids: Mapping[str, str], deps: Mapping[str, set[str]]) -> Any:
+def _watch_dag(
+    spec: AssetSpec,
+    dag_ids: Mapping[str, str],
+    deps: Mapping[str, set[str]],
+    assets: list[AssetSpec],
+    *,
+    wap_enabled: bool,
+) -> Any:
     from airflow.providers.standard.operators.python import ShortCircuitOperator
     from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 
@@ -193,15 +203,36 @@ def _watch_dag(spec: AssetSpec, dag_ids: Mapping[str, str], deps: Mapping[str, s
         naming.watch_dag_id(spec.key),
         schedule=timedelta(seconds=watch.interval_seconds),
         description=f"Starts {spec.key} when its source changes.",
-        tags=["watch"],
+        tags=["watch", "wap"] if wap_enabled else ["watch"],
     )
+    selected = [spec.key, *watch.with_assets]
+    for key in selected:
+        if key not in dag_ids:
+            raise PhloConfigError(
+                message=f"{spec.key} watches with {key}, which is not a phlo asset in this project."
+            )
+    # Under WAP the change key is the batch's identity, so the poll hands it on.
     poll = ShortCircuitOperator(
         task_id="source_changed",
-        python_callable=functools.partial(alerting.watch_changed, spec.key, watch.fn),
+        python_callable=(
+            # Under WAP the batch records the change once its launch is prepared.
+            functools.partial(alerting.watch_change, spec.key, watch.fn, remember=False)
+            if wap_enabled
+            else functools.partial(alerting.watch_changed, spec.key, watch.fn)
+        ),
         dag=dag,
     )
+    if wap_enabled:
+        return wap_schedules.batch_dag(
+            dag,
+            kind="watch",
+            keys=selected,
+            assets=assets,
+            dag_ids=dag_ids,
+            upstream=poll,
+            watched_asset=spec.key,
+        )
     # The watched asset first, then the assets that follow it, in dependency order.
-    selected = [spec.key, *watch.with_assets]
     order = [
         key
         for key in TopologicalSorter({key: deps.get(key, set()) for key in selected}).static_order()
@@ -209,14 +240,9 @@ def _watch_dag(spec: AssetSpec, dag_ids: Mapping[str, str], deps: Mapping[str, s
     ]
     previous = poll
     for key in order:
-        dag_id = dag_ids.get(key)
-        if dag_id is None:
-            raise PhloConfigError(
-                message=f"{spec.key} watches with {key}, which is not a phlo asset in this project."
-            )
         trigger = TriggerDagRunOperator(
             task_id=f"run__{key}".replace("/", "_"),
-            trigger_dag_id=dag_id,
+            trigger_dag_id=dag_ids[key],
             conf={"tags": {"phlo/trigger": "watch"}},
             wait_for_completion=True,
             poke_interval=10,
@@ -225,6 +251,28 @@ def _watch_dag(spec: AssetSpec, dag_ids: Mapping[str, str], deps: Mapping[str, s
         previous >> trigger
         previous = trigger
     return dag
+
+
+def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[Any]:
+    """Under WAP, one batch DAG per cron: each tick is one WAP batch of its assets."""
+    from airflow.sdk import CronTriggerTimetable
+
+    by_cron: dict[str, list[str]] = {}
+    for spec in assets:
+        if spec.run and spec.run.cron and spec.run.isolated_write is None:
+            by_cron.setdefault(spec.run.cron, []).append(spec.key)
+    dags = []
+    for cron, keys in sorted(by_cron.items()):
+        dag = _dag(
+            naming.wap_cron_dag_id(cron),
+            schedule=CronTriggerTimetable(cron, timezone="UTC"),
+            description=f"Runs {', '.join(sorted(keys))} as one WAP batch on {cron} (UTC).",
+            tags=["schedule", "wap"],
+        )
+        dags.append(
+            wap_schedules.batch_dag(dag, kind="cron", keys=keys, assets=assets, dag_ids=dag_ids)
+        )
+    return dags
 
 
 def build_dags(
@@ -273,11 +321,13 @@ def build_dags(
             dag_for_asset[spec.key] = dag.dag_id
 
     deps = {spec.key: set(spec.deps) for spec in asset_list}
-    if not wap_enabled:
-        for spec in asset_list:
-            if spec.run and spec.run.watch and spec.run.isolated_write is None:
-                dag = _watch_dag(spec, dag_for_asset, deps)
-                dags[dag.dag_id] = dag
+    for spec in asset_list:
+        if spec.run and spec.run.watch and spec.run.isolated_write is None:
+            dag = _watch_dag(spec, dag_for_asset, deps, asset_list, wap_enabled=wap_enabled)
+            dags[dag.dag_id] = dag
+    if wap_enabled:
+        for dag in _wap_cron_dags(asset_list, dag_for_asset):
+            dags[dag.dag_id] = dag
 
     for dag in platform.platform_dags(asset_list):
         dags[dag.dag_id] = dag

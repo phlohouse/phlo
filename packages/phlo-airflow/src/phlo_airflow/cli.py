@@ -137,7 +137,16 @@ def _cause_lines(run_id: str) -> list[str]:
 )
 @click.option("--tag", "tags", multiple=True, help="Run tag KEY=VALUE (repeatable)")
 @click.option(
-    "--timeout", type=float, default=6 * 3600.0, show_default=True, help="Seconds to wait per run"
+    "--wait",
+    is_flag=True,
+    help="With Write-Audit-Publish, wait until the batch is published; exit non-zero otherwise",
+)
+@click.option(
+    "--timeout",
+    type=float,
+    default=6 * 3600.0,
+    show_default=True,
+    help="Seconds to wait per run (and, with --wait, for publication)",
 )
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
@@ -150,6 +159,7 @@ def materialize(
     select: str | None,
     no_contract_refresh: bool,
     tags: tuple[str, ...],
+    wait: bool,
     timeout: float,
     dry_run: bool,
     output_json: bool,
@@ -176,6 +186,7 @@ def materialize(
             timeout=timeout,
             keep_going=keep_going,
             no_contract_refresh=no_contract_refresh,
+            wait=wait,
         )
     )
     if dry_run:
@@ -195,18 +206,48 @@ def materialize(
                     "partitions": partitions,
                     "runs": collector.finished,
                     "wap": collector.wap,
+                    **({"publication": collector.outcome} if collector.outcome else {}),
                 },
                 errors=collector.errors + [f"{run['dag_id']} {run.get('state')}" for run in failed],
                 warnings=collector.warnings,
-                reason_code="materialization_failed" if returncode else "materialization_completed",
+                reason_code=_reason_code(returncode, collector.outcome),
             )
         )
     elif returncode == 0:
         click.echo(f"\nSuccessfully materialized {selection}")
     else:
         _report_failed_runs(failed)
+    if collector.outcome and not output_json:
+        _report_outcome(selection, collector.outcome)
     if returncode:
         sys.exit(returncode)
+
+
+def _reason_code(returncode: int, outcome: dict[str, Any] | None) -> str:
+    if outcome is not None:
+        return "materialization_published" if outcome.get("published") else outcome["reason_code"]
+    return "materialization_failed" if returncode else "materialization_completed"
+
+
+def _report_outcome(selection: str, outcome: dict[str, Any]) -> None:
+    """What ``--wait`` saw: the publication commit, or why nothing was published."""
+    if outcome.get("published"):
+        click.echo(
+            f"Published {selection} to {outcome.get('target_ref')} at {outcome.get('commit_hash')}"
+        )
+        return
+    click.echo(
+        f"Not published: {outcome['reason_code']} (batch status {outcome.get('status')})",
+        err=True,
+    )
+    if outcome.get("message"):
+        click.echo(f"  {outcome['message']}", err=True)
+    step = (
+        "phlo wap pending"
+        if str(outcome["reason_code"]).startswith("approval")
+        else f"see .phlo/wap-reports/{outcome.get('logical_run_id')}.json"
+    )
+    click.echo(f"  Next: {step}", err=True)
 
 
 def _runs_argv(
@@ -217,6 +258,7 @@ def _runs_argv(
     timeout: float,
     keep_going: bool,
     no_contract_refresh: bool,
+    wait: bool = False,
 ) -> list[str]:
     """The ``phlo_airflow.runs materialize`` command run inside the scheduler."""
     child = ["python", "-m", "phlo_airflow.runs", "materialize", selection]
@@ -231,7 +273,31 @@ def _runs_argv(
         child.append("--keep-going")
     if no_contract_refresh:
         child.append("--no-contract-refresh")
+    if wait:
+        child.append("--wait")
+    if user := _launched_by():
+        child += ["--launched-by", user]
     return child
+
+
+def _launched_by() -> str | None:
+    """Who runs this CLI (its configured principal, else the local user), for the publication.
+
+    The runner in the scheduler is told the host's answer, since the
+    container's own user is not the person. A host user name is self-declared,
+    so it is recorded as ``phlo/launched_by``, never ``phlo/actor``.
+    """
+    import getpass
+
+    from phlo.cli.authorization import CliPrincipalResolver
+
+    subject = CliPrincipalResolver.resolve().subject
+    if subject and subject != "anonymous":
+        return subject
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None
 
 
 def _show_dry_run(
@@ -260,6 +326,7 @@ class _RunEvents:
         self.errors: list[str] = []
         self.warnings: list[str] = []
         self.wap: dict[str, Any] | None = None
+        self.outcome: dict[str, Any] | None = None
 
     def on_event(self, record: dict[str, Any]) -> None:
         kind = record["event"]
@@ -271,6 +338,8 @@ class _RunEvents:
             self.warnings.append(str(record.get("message")))
         elif kind == "wap_staged":
             self.wap = {k: v for k, v in record.items() if k != "event"}
+        elif kind == "wap_outcome":
+            self.outcome = {k: v for k, v in record.items() if k != "event"}
         if not self.output_json:
             self._print(kind, record)
 
