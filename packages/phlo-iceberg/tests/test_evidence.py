@@ -27,6 +27,9 @@ def test_successful_mutation_with_absent_readback_keeps_provider_success(monkeyp
     )
 
     assert captured[0]["status"] == "success"
+    # A table write is the provider's publish stage, under its own name.
+    assert captured[0]["observation_type"] == "publish"
+    assert captured[0]["evidence_provider"] == evidence.EVIDENCE_PROVIDER
     assert captured[0]["resources"][0]["resource_identity"] == {
         "resource_type": "iceberg_table",
         "resource_id": "raw.events",
