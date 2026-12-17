@@ -469,34 +469,6 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ## Services
 
-### `airbyte`
-
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
-
-### `airbyte-bootloader`
-
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
-
-### `airbyte-manifest`
-
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
-
-### `airbyte-temporal`
-
-- Target profile: `outside_v1`; target status: `preview`.
-- Current maturity: `preview`; readiness: `not gated`.
-- Applicable gates: none.
-- Blockers: none.
-
 ### `airflow`
 
 - Target profile: `outside_v1`; target status: `preview`.

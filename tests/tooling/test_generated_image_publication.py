@@ -341,6 +341,7 @@ def test_staging_renders_all_services_with_generated_credentials(
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     targets = json.loads(values["targets"])
     assert {target["service"] for target in targets} == {
+        "airflow",
         "dagster",
         "observatory",
         "phlo-api",

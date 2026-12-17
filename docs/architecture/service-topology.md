@@ -89,7 +89,7 @@ phlo services remove minio
 phlo services add --service rustfs
 ```
 
-Trino, Nessie, Polaris, Dagster and Airbyte then use RustFS without edits.
+Trino, Nessie, Polaris and Dagster then use RustFS without edits.
 `object_store` is the first role; others follow the same pattern.
 
 ## Core and API topology
@@ -133,7 +133,6 @@ The principal manifests are [PostgreSQL](../../packages/phlo-postgres/src/phlo_p
 | --- | --- | --- |
 | Optional target: supported; current: alpha | `hasura`, `postgrest` (`api`) | PostgreSQL; Hasura metadata and exposed schemas live there |
 | Optional target: supported; current: alpha | `oauth2-proxy`, `traefik` (`proxy`) | Identity provider and Docker socket respectively; no state of their own |
-| Preview | `airbyte` and its Temporal, manifest, and bootloader companions | Its package-defined databases and volumes |
 | Preview | `alloy`, `grafana`, `loki`, `prometheus`, `clickstack`, `phlo-observer` and DB setup (`observability`) | Metrics, logs, traces, and observer databases/volumes |
 | Preview | `clickhouse` plus setup, `kafka`, `polaris`, `rustfs` plus setup and volume setup | Alternative data services with package-owned volumes |
 | Preview | `openmetadata` plus setup, MySQL, and Elasticsearch (`openmetadata`) | Metadata, search, and database volumes |

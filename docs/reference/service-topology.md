@@ -8,10 +8,6 @@ Roles are bound at selection time: a service that requires a role starts after, 
 
 | Service | Package manifest | Dependencies | Requires roles | Provides roles | Host default → container/protocol (override) | Profile | Default |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `airbyte` | [phlo-airbyte](../../packages/phlo-airbyte/src/phlo_airbyte/service.yaml) | `airbyte-manifest`, `airbyte-temporal`, `postgres` | `object_store` | none | 10020 → 8001/tcp (AIRBYTE_PORT) | none | false |
-| `airbyte-bootloader` | [phlo-airbyte](../../packages/phlo-airbyte/src/phlo_airbyte/airbyte-bootloader-setup.yaml) | `postgres` | `object_store` | none | none | none | false |
-| `airbyte-manifest` | [phlo-airbyte](../../packages/phlo-airbyte/src/phlo_airbyte/airbyte-manifest-setup.yaml) | none | none | none | 8007 → 8080/tcp (AIRBYTE_MANIFEST_PORT) | none | false |
-| `airbyte-temporal` | [phlo-airbyte](../../packages/phlo-airbyte/src/phlo_airbyte/airbyte-temporal-setup.yaml) | `postgres` | none | none | 7233 → 7233/tcp (AIRBYTE_TEMPORAL_PORT) | none | false |
 | `airflow` | [phlo-airflow](../../packages/phlo-airflow/src/phlo_airflow/service.yaml) | `postgres` | none | none | 10016 → 8080/tcp (AIRFLOW_PORT) | none | true |
 | `airflow-dag-processor` | [phlo-airflow](../../packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml) | `airflow` | none | none | none | none | true |
 | `airflow-scheduler` | [phlo-airflow](../../packages/phlo-airflow/src/phlo_airflow/airflow-scheduler.yaml) | `airflow`, `nessie`, `trino` | none | none | none | none | true |

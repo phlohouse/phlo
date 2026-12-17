@@ -157,7 +157,7 @@
     {
       "current_maturity": "preview",
       "default_install": false,
-      "description": "Airbyte control-plane integration plugin for Phlo",
+      "description": "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets",
       "name": "phlo-airbyte",
       "scope": "outside_v1",
       "status": "preview",

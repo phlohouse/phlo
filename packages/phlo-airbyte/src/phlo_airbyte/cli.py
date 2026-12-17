@@ -1,17 +1,25 @@
-"""Airbyte CLI commands: status, connections, and manual sync."""
+"""Airbyte CLI commands: status, connections, and manual sync.
+
+Every command signs in with the project secrets ``AIRBYTE_CLIENT_ID`` and
+``AIRBYTE_CLIENT_SECRET`` and calls the Airbyte at ``AIRBYTE_API_URL``.
+"""
 
 from __future__ import annotations
 
 import click
-
-from phlo.cli.output import command_failed_error
 
 
 @click.command(name="airbyte")
 @click.argument("airbyte_args", nargs=-1, type=click.UNPROCESSED)
 @click.pass_context
 def airbyte_group(ctx: click.Context, airbyte_args: tuple[str, ...]) -> None:
-    """Interact with the Airbyte control plane (status, connections, sync)."""
+    """Check your Airbyte, list its connections, or run one sync.
+
+    \b
+    phlo airbyte status            reach and sign in to Airbyte
+    phlo airbyte connections       list connections (id, name, status)
+    phlo airbyte sync <id>         run one sync and wait for it
+    """
     args = list(airbyte_args)
     if not args or args[0] in {"-h", "--help", "help"}:
         click.echo(ctx.get_help())
@@ -25,39 +33,50 @@ def airbyte_group(ctx: click.Context, airbyte_args: tuple[str, ...]) -> None:
         return
     if command == "sync":
         if not args:
-            command_failed_error("sync requires a connection id")
+            raise click.ClickException("sync requires a connection id")
         _sync(args[0])
         return
     click.echo(f"Unknown airbyte command: {command}", err=True)
     ctx.exit(2)
 
 
-def _status() -> None:
-    from phlo_airbyte.client import AirbyteClient
+def _client():
+    from phlo_airbyte.assets import client_from_references
 
-    client = AirbyteClient()
-    healthy = client.health_check()
-    click.echo(f"Airbyte health: {'ok' if healthy else 'unavailable'}")
+    return client_from_references()
+
+
+def _status() -> None:
+    client = _client()
+    url = client.settings.api_base()
+    if not client.health_check():
+        raise click.ClickException(f"Airbyte at {url} is unreachable")
+    try:
+        client.check_access()
+    except Exception as exc:
+        raise click.ClickException(
+            f"Airbyte at {url} answers but refused to sign in: {exc}"
+        ) from exc
+    click.echo(f"Airbyte health: ok ({url}, signed in)")
 
 
 def _connections() -> None:
-    from phlo_airbyte.client import AirbyteClient
-
-    client = AirbyteClient()
     try:
-        connections = client.list_connections()
+        connections = _client().list_connections()
     except Exception as exc:
-        command_failed_error(f"Could not list Airbyte connections: {exc}")
+        raise click.ClickException(f"Could not list Airbyte connections: {exc}") from exc
     for connection in connections:
-        click.echo(f"  - {connection.get('connectionId', '?')}: {connection.get('name', '')}")
+        click.echo(
+            f"  - {connection.get('connectionId', '?')}: {connection.get('name', '')} "
+            f"({connection.get('status', 'unknown')})"
+        )
 
 
 def _sync(connection_id: str) -> None:
-    from phlo_airbyte.client import AirbyteClient
-
-    client = AirbyteClient()
     try:
-        evidence = client.run_sync(connection_id)
+        evidence = _client().run_sync(connection_id)
     except Exception as exc:
-        command_failed_error(f"Airbyte sync failed: {exc}")
-    click.echo(f"Sync {evidence['job_id']}: {evidence['status']}")
+        raise click.ClickException(f"Airbyte sync failed: {exc}") from exc
+    click.echo(
+        f"Sync {evidence['job_id']}: {evidence['status']} ({evidence.get('rows_synced')} rows)"
+    )

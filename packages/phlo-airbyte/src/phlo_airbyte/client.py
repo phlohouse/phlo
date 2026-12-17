@@ -1,15 +1,22 @@
-"""Airbyte Configuration API client with fail-closed job-state handling.
+"""Airbyte public API client with fail-closed job-state handling.
 
-Dagster owns scheduling; Airbyte owns connector execution and state. This
-client starts one sync, polls its job, and only returns a verdict when the
-pinned Airbyte release reports a known terminal state. Unknown or ambiguous
-states raise :class:`AmbiguousJobStateError` so the Phlo asset fails closed
-instead of guessing.
+phlo talks to an Airbyte the project runs itself (installed with Airbyte's
+``abctl``, or a Helm install) or to Airbyte Cloud, through Airbyte's public API.
+Dagster owns scheduling; Airbyte owns connectors, their credentials and state.
+This client starts one sync, polls its job, and only returns a verdict when
+Airbyte reports a known terminal state. Unknown states raise
+:class:`AmbiguousJobStateError` so the phlo asset fails closed instead of
+guessing.
+
+Every request carries a bearer token that the client exchanges for the
+connection's client id and secret (``POST /applications/token``) and renews
+before it expires.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 import requests
@@ -19,24 +26,50 @@ from phlo_airbyte.settings import AirbyteSettings, get_settings
 
 logger = get_logger(__name__)
 
-REQUEST_TIMEOUT_SECONDS = 30
+# Seconds before a token's stated expiry at which the client asks for a new one.
+TOKEN_RENEWAL_MARGIN_SECONDS = 60
 
 KNOWN_TERMINAL_STATUSES: dict[str, str] = {
     "succeeded": "succeeded",
     "failed": "failed",
     "cancelled": "cancelled",
 }
+IN_PROGRESS_STATUSES = frozenset({"pending", "running", "incomplete"})
 
 
-class AmbiguousJobStateError(RuntimeError):
-    """Raised when a sync job ends in an unknown or ambiguous state."""
+class AirbyteError(RuntimeError):
+    """An Airbyte API call or sync did not succeed."""
+
+
+class AirbyteAuthError(AirbyteError):
+    """Airbyte refused the client id and secret, or the token they gave."""
+
+
+class AmbiguousJobStateError(AirbyteError):
+    """Raised when a sync job reports a state phlo does not know."""
 
 
 class AirbyteClient:
-    """HTTP client for the Airbyte Configuration API."""
+    """HTTP client for Airbyte's public API."""
 
-    def __init__(self, settings: AirbyteSettings | None = None) -> None:
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        *,
+        settings: AirbyteSettings | None = None,
+        session: requests.Session | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if not client_id or not client_secret:
+            raise AirbyteAuthError("An Airbyte client id and secret are both required")
+        self._client_id = client_id
+        self._client_secret = client_secret
         self._settings = settings
+        self._session = session or requests.Session()
+        self._clock = clock
+        self._token: str | None = None
+        self._token_expires_at = 0.0
 
     @property
     def settings(self) -> AirbyteSettings:
@@ -44,50 +77,120 @@ class AirbyteClient:
             self._settings = get_settings()
         return self._settings
 
-    def _request(self, method: str, path: str, *, json_body: dict[str, Any] | None = None) -> Any:
-        url = f"{self.settings.airbyte_api_uri()}{path}"
-        response = requests.request(method, url, json=json_body, timeout=REQUEST_TIMEOUT_SECONDS)
+    def _url(self, path: str) -> str:
+        return f"{self.settings.api_base()}{path}"
+
+    def _access_token(self) -> str:
+        if self._token is not None and self._clock() < self._token_expires_at:
+            return self._token
+        response = self._session.post(
+            self._url("/applications/token"),
+            json={
+                "client_id": self._client_id,
+                "client_secret": self._client_secret,
+                "grant_type": "client_credentials",
+            },
+            timeout=self.settings.airbyte_request_timeout_seconds,
+        )
+        if response.status_code in (400, 401, 403):
+            raise AirbyteAuthError(
+                f"Airbyte refused the client id and secret ({response.status_code}) at "
+                f"{self.settings.api_base()}"
+            )
         response.raise_for_status()
-        payload = response.json()
-        return payload if payload is not None else {}
+        payload = response.json() or {}
+        token = payload.get("access_token")
+        if not token:
+            raise AirbyteAuthError("Airbyte returned no access token")
+        lifetime = float(payload.get("expires_in") or 180)
+        self._token = str(token)
+        self._token_expires_at = self._clock() + max(
+            lifetime - TOKEN_RENEWAL_MARGIN_SECONDS, lifetime / 2
+        )
+        return self._token
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        for attempt in (1, 2):
+            response = self._session.request(
+                method,
+                self._url(path),
+                json=json_body,
+                params=params,
+                headers={
+                    "Authorization": f"Bearer {self._access_token()}",
+                    "Accept": "application/json",
+                },
+                timeout=self.settings.airbyte_request_timeout_seconds,
+            )
+            if response.status_code == 401 and attempt == 1:
+                # The token expired early or was revoked: get a new one, once.
+                self._token = None
+                continue
+            if response.status_code in (401, 403):
+                raise AirbyteAuthError(
+                    f"Airbyte refused {method} {path} ({response.status_code}); "
+                    "check the application's permissions"
+                )
+            if response.status_code >= 400:
+                raise AirbyteError(
+                    f"Airbyte {method} {path} failed ({response.status_code}): "
+                    f"{response.text[:500]}"
+                )
+            payload = response.json() if response.content else {}
+            return payload if isinstance(payload, dict) else {}
+        raise AirbyteAuthError(f"Airbyte refused {method} {path} after a new token")
 
     def health_check(self) -> bool:
-        """Return whether the Airbyte server responds on its health endpoint."""
+        """Return whether Airbyte answers its health endpoint (no sign-in needed)."""
         try:
-            response = requests.get(
-                f"{self.settings.airbyte_api_uri()}/api/v1/health",
-                timeout=REQUEST_TIMEOUT_SECONDS,
+            response = self._session.get(
+                self._url("/health"), timeout=self.settings.airbyte_request_timeout_seconds
             )
         except requests.RequestException:
             logger.warning("airbyte_health_check_failed", exc_info=True)
             return False
         return response.status_code == 200
 
-    def list_connections(self) -> list[dict[str, Any]]:
-        """List connections in the configured workspace."""
-        body: dict[str, Any] = {}
-        if self.settings.airbyte_workspace_id:
-            body["workspaceId"] = self.settings.airbyte_workspace_id
-        payload = self._request("POST", "/api/v1/connections/list", json_body=body)
-        return list(payload.get("connections", []))
+    def check_access(self) -> None:
+        """Sign in and read the workspaces, raising when Airbyte refuses either."""
+        self._request("GET", "/workspaces", params={"limit": 1})
+
+    def list_connections(self, workspace_id: str | None = None) -> list[dict[str, Any]]:
+        """List connections, in one workspace when given (else the setting, else all)."""
+        workspace = workspace_id or self.settings.airbyte_workspace_id
+        params: dict[str, Any] = {"limit": 100}
+        if workspace:
+            params["workspaceIds"] = workspace
+        connections: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            payload = self._request("GET", "/connections", params={**params, "offset": offset})
+            page = [item for item in payload.get("data") or [] if isinstance(item, dict)]
+            connections.extend(page)
+            if len(page) < params["limit"]:
+                return connections
+            offset += len(page)
 
     def trigger_sync(self, connection_id: str) -> dict[str, Any]:
-        """Start one sync for a pre-existing Airbyte connection."""
-        return dict(
-            self._request(
-                "POST",
-                "/api/v1/jobs/run",
-                json_body={"connectionId": connection_id, "jobType": "sync"},
-            )
+        """Start one sync for a pre-existing Airbyte connection; return its job."""
+        return self._request(
+            "POST", "/jobs", json_body={"connectionId": connection_id, "jobType": "sync"}
         )
 
     def get_job(self, job_id: str) -> dict[str, Any]:
-        """Return the current job record for one sync."""
-        return dict(self._request("POST", "/api/v1/jobs/get", json_body={"id": int(job_id)}))
+        """Return the current record of one job."""
+        return self._request("GET", f"/jobs/{job_id}")
 
     @staticmethod
     def classify_status(status: str | None) -> str | None:
-        """Map an Airbyte job status to a Phlo terminal verdict, else None.
+        """Map an Airbyte job status to a phlo terminal verdict, else None.
 
         Raises AmbiguousJobStateError for any status that is neither a known
         terminal state nor a known in-progress state, so callers fail closed.
@@ -97,7 +200,7 @@ class AirbyteClient:
         normalized = str(status).strip().lower()
         if normalized in KNOWN_TERMINAL_STATUSES:
             return KNOWN_TERMINAL_STATUSES[normalized]
-        if normalized in {"pending", "running", "incomplete", "incomplete_retrying"}:
+        if normalized in IN_PROGRESS_STATUSES:
             return None
         raise AmbiguousJobStateError(
             f"Unknown Airbyte job status {status!r}; refusing to guess the outcome"
@@ -108,50 +211,45 @@ class AirbyteClient:
         connection_id: str,
         *,
         poll_interval_seconds: int | None = None,
-        timeout_seconds: int | None = None,
-        clock: Any = None,
+        timeout_seconds: int = 3600,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> dict[str, Any]:
         """Run one sync to a verified terminal state and return its evidence.
 
-        The returned evidence carries the job id, connection id, terminal
-        status, and timestamps for lineage. Unknown states and timeouts raise
-        rather than reporting success.
+        The evidence carries the job id, connection id, terminal status, row
+        and byte counts and timestamps for lineage. Failed or cancelled syncs,
+        unknown states and timeouts raise rather than reporting success.
         """
-        settings = self.settings
-        poll_interval = poll_interval_seconds or settings.airbyte_poll_interval_seconds
-        timeout = timeout_seconds or settings.airbyte_sync_timeout_seconds
-        sleep = clock.sleep if clock is not None else time.sleep
-
-        started = time.time()
-        job_payload = self.trigger_sync(connection_id)
-        job = job_payload.get("job", job_payload)
-        job_id = str(job.get("id"))
+        poll_interval = poll_interval_seconds or self.settings.airbyte_poll_interval_seconds
+        started = self._clock()
+        job = self.trigger_sync(connection_id)
+        job_id = str(job.get("jobId") or "")
+        if not job_id:
+            raise AmbiguousJobStateError("Airbyte started a sync but returned no job id")
         logger.info("airbyte_sync_started", connection_id=connection_id, job_id=job_id)
 
         while True:
-            record = self.get_job(job_id).get("job", {})
+            record = self.get_job(job_id)
             verdict = self.classify_status(record.get("status"))
             if verdict is not None:
-                evidence = {
-                    "job_id": job_id,
-                    "connection_id": connection_id,
-                    "status": verdict,
-                    "started_at": job.get("createdAt"),
-                    "ended_at": record.get("updatedAt"),
-                    "elapsed_seconds": round(time.time() - started, 2),
-                    "records_synced": record.get("recordsSynced")
-                    if isinstance(record, dict)
-                    else None,
-                }
                 if verdict != "succeeded":
-                    raise RuntimeError(
+                    raise AirbyteError(
                         f"Airbyte sync {job_id} for connection {connection_id} "
                         f"ended with status {verdict!r}"
                     )
-                return evidence
-            if time.time() - started > timeout:
+                return {
+                    "job_id": job_id,
+                    "connection_id": connection_id,
+                    "status": verdict,
+                    "started_at": record.get("startTime") or job.get("startTime"),
+                    "ended_at": record.get("lastUpdatedAt"),
+                    "elapsed_seconds": round(self._clock() - started, 2),
+                    "rows_synced": record.get("rowsSynced"),
+                    "bytes_synced": record.get("bytesSynced"),
+                }
+            if self._clock() - started > timeout_seconds:
                 raise TimeoutError(
                     f"Airbyte sync {job_id} for connection {connection_id} did not reach a "
-                    f"terminal state within {timeout}s"
+                    f"terminal state within {timeout_seconds}s"
                 )
             sleep(poll_interval)

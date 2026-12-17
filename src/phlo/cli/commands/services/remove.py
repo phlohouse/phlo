@@ -99,6 +99,11 @@ def remove_cmd(service_name: str, keep_running: bool):
     discovery = ServiceDiscovery()
     all_services = discovery.discover()
 
+    if service_name not in all_services and _forget_uninstalled_service(
+        config, config_file, service_name, discovery, phlo_dir
+    ):
+        return
+
     if service_name not in all_services:
         logger.warning(
             "services_remove_unknown_service",
@@ -191,3 +196,34 @@ def remove_cmd(service_name: str, keep_running: bool):
     logger.info("services_remove_completed", service_name=service_name)
 
     click.echo(f"Service '{service_name}' removed.")
+
+
+def _forget_uninstalled_service(
+    config: dict,
+    config_file: Path,
+    service_name: str,
+    discovery: ServiceDiscovery,
+    phlo_dir: Path,
+) -> bool:
+    """Drop a service phlo.yaml enables but no installed package provides any more.
+
+    A package can stop shipping a service, or be uninstalled, while the project
+    still lists it under ``services.enabled``. There is nothing left to stop or
+    to depend on it, so the name only leaves the configuration. Returns False
+    when phlo.yaml does not name the service, so the caller reports it as unknown.
+    """
+    enabled, disabled = normalize_services_enabled_disabled_config(config)
+    if service_name not in enabled:
+        return False
+    config["services"]["enabled"] = [name for name in enabled if name != service_name]
+    config["services"]["disabled"] = [name for name in disabled if name != service_name]
+    normalize_services_enabled_disabled_config(config)
+    config_file.write_text(
+        render_changes(config_file.read_text(encoding="utf-8"), config), encoding="utf-8"
+    )
+    logger.info("services_remove_uninstalled_service", service_name=service_name)
+    click.echo(
+        f"Removed '{service_name}' from phlo.yaml (no installed package provides it any more)"
+    )
+    _regenerate_compose(discovery, config, phlo_dir)
+    return True

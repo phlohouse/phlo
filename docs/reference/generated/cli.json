@@ -101,7 +101,7 @@
         "json": false
       },
       "command": "phlo airbyte",
-      "description": "Interact with the Airbyte control plane (status, connections, sync).",
+      "description": "Check your Airbyte, list its connections, or run one sync.",
       "kind": "command",
       "package": "phlo-airbyte",
       "parameters": [

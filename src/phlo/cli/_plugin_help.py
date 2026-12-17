@@ -28,7 +28,7 @@ _HELP = {
     },
     "phlo_sling.cli_plugin:SlingCliPlugin": {"sling": "Sling replication commands."},
     "phlo_airbyte.cli_plugin:AirbyteCliPlugin": {
-        "airbyte": "Interact with the Airbyte control plane (status, connections, sync)."
+        "airbyte": "Check your Airbyte, list its connections, or run one sync."
     },
     "phlo_fivetran.cli_plugin:FivetranCliPlugin": {
         "fivetran": "Fivetran connections: list them, show their tables and status, sync one."

@@ -28,6 +28,9 @@
   "packages/phlo-files/src/phlo_files/secrets.py": [
     "name"
   ],
+  "packages/phlo-airbyte/src/phlo_airbyte/secrets.py": [
+    "name"
+  ],
   "packages/phlo-fivetran/src/phlo_fivetran/secrets.py": [
     "name"
   ]
