@@ -2714,3 +2714,58 @@ def test_list_runs_page_is_stable_across_equal_activity_inserts_and_deletes(tmp_
         assert "idx_pipeline_run_activity_keyset" in " ".join(
             str(cell) for row in sql_cursor for cell in row
         )
+
+
+def _table_write(event_id: str, resource_id: str, **fields: object) -> tuple[RunEvent, RunResource]:
+    event = RunEvent(
+        project_id="project",
+        run_id="run",
+        event_id=event_id,
+        event_type="stage.finished",
+        producer=event_id,
+        payload={},
+    )
+    resource = RunResource(
+        project_id="project",
+        run_id="run",
+        resource_id=resource_id,
+        role="output",
+        resource_kind="iceberg_table",
+        table_name="raw.orders",
+        ref_name="main",
+        resource_ref=ResourceRef("iceberg_table", "raw.orders", tenant="project"),
+        **fields,
+    )
+    return event, resource
+
+
+def test_report_shows_a_write_attested_by_two_providers_once() -> None:
+    """dlt and the Iceberg store both record one table write; the report merges them."""
+    store = _store_with_run()
+    for event, resource in (
+        _table_write("dlt", "dlt-output", snapshot_after="42", record_count=3),
+        _table_write("iceberg", "iceberg-output", snapshot_after="42", schema_hash="abc"),
+    ):
+        store.append_event(event, resources=(resource,))
+
+    (output,) = build_run_report(store, "project", "run", 1).outputs
+
+    assert (output.snapshot_after, output.record_count, output.schema_hash) == ("42", 3, "abc")
+
+
+def test_report_keeps_disagreeing_write_records_apart() -> None:
+    store = _store_with_run()
+    for event, resource in (
+        _table_write("dlt", "dlt-output", snapshot_after="42", record_count=3),
+        _table_write("other", "other-output", snapshot_after="42", record_count=4),
+        _table_write("later", "later-output", snapshot_after="43", record_count=3),
+    ):
+        store.append_event(event, resources=(resource,))
+
+    outputs = build_run_report(store, "project", "run", 1).outputs
+
+    assert sorted((o.snapshot_after, o.record_count) for o in outputs) == [
+        ("42", 3),
+        ("42", 4),
+        ("43", 3),
+    ]
