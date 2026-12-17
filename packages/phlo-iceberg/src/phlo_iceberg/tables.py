@@ -68,6 +68,7 @@ from phlo_iceberg.schema_alignment import (
     prepare_arrow_write,
     validate_declared_schema,
     validate_schema_policy,
+    without_commit_retries,
 )
 from phlo_iceberg.storage import list_storage_files, storage_path_key
 
@@ -221,8 +222,12 @@ def _write_arrow_table(
     """Publish staged schema and data together; reconcile competing additions."""
     from pyiceberg.expressions import Reference
 
+    # Conflicts fail here and phlo retries the complete write itself.
     transaction, aligned, additions = prepare_arrow_write(
-        table, arrow_table, table_name=table_name, schema_policy=schema_policy
+        without_commit_retries(table),
+        arrow_table,
+        table_name=table_name,
+        schema_policy=schema_policy,
     )
     keys = []
     if operation == "merge":
@@ -272,7 +277,10 @@ def _write_arrow_table(
                             f"Conflicting concurrent definition for {table_name}.{field.name}"
                         ) from exc
             transaction, aligned, _ = prepare_arrow_write(
-                table, arrow_table, table_name=table_name, schema_policy=schema_policy
+                without_commit_retries(table),
+                arrow_table,
+                table_name=table_name,
+                schema_policy=schema_policy,
             )
     raise AssertionError("Unreachable write retry state")
 

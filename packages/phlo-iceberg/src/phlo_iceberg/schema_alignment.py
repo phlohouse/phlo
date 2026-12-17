@@ -143,7 +143,7 @@ def prepare_arrow_write(
             f"Unexpected columns for {table_name}: {[field.name for field in extras]}; "
             "use schema_policy='additive' or explicitly opt into 'drop_extra'"
         )
-    transaction = without_commit_retries(table).transaction()
+    transaction = table.transaction()
     additions = pa.schema([])
     if extras and schema_policy == "additive":
         if any(not field.nullable for field in extras):
