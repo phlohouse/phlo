@@ -103,6 +103,10 @@ def countries(partition_date: str):
     return load_country_list()
 ```
 
+### Days with no data
+
+A partitioned source that returns no rows for a day (a weekend, a holiday, an instrument that did nothing) is an empty load, not a failure. The run succeeds with status `no_data` and 0 rows, the table is left unchanged, and the asset's checks still run. `quality_checks` receive an empty frame with the table's columns, so a check such as `lambda frame: None if len(frame) else "no rows"` makes an empty day fail where that matters. To fail every empty run instead, set `allow_empty=False`. Unpartitioned sources still fail on no rows unless you set `allow_empty=True`. Failed DLT loader jobs always fail the run.
+
 ### Preserve immutable versions
 
 Use `merge_strategy="history"` when a source can replay immutable versions. Install `phlo-iceberg` as the table-store provider. Providers without atomic history support reject this mode before creating or writing a table.
@@ -210,7 +214,7 @@ To preserve new nullable columns, set `schema_policy="additive"` on `@phlo.inges
 
 To keep an existing pipeline that deliberately discards extra source columns, set `schema_policy="drop_extra"` on its decorator. This opt-in restores projection, not unsafe casting. Correct source types and supply every required field before retrying a rejected batch.
 
-If you pass an explicit `table_schema`, include the DLT and Phlo metadata columns that your pipeline emits. Alternatively, choose `drop_extra` if you deliberately do not retain those columns. A required metadata column cannot be omitted or filled with null. For derived writes that omit provenance, explicitly migrate those fields to nullable first.
+If you pass an explicit `table_schema`, declare the source's columns only. Phlo adds the load columns every row carries: `_dlt_load_id` and `_dlt_id`, plus `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id` when `add_metadata_columns` is on. A load column the schema already declares is kept as written. Choose `drop_extra` if you deliberately do not retain those columns: the schema is then used exactly as written. Before phlo added them, the first load of such a schema failed with `Unexpected columns ... _dlt_load_id` and could leave an empty table without the load columns, which later loads reject with `Unexpected column <table>._dlt_load_id`. That table holds no rows: drop it (for example `DROP TABLE iceberg.raw.orders` in Trino) and run the asset again. A required metadata column cannot be omitted or filled with null. For derived writes that omit provenance, explicitly migrate those fields to nullable first.
 
 Use an [explicit schema migration](manage-catalog-branches-and-migrations.md) for renames, drops, type changes, or changes to existing nullability. Write policies never apply those migrations automatically. See the [schema-policy reference](../reference/python-api.md#iceberg-write-schema-policies) for compatibility and concurrency rules.
 

@@ -240,17 +240,23 @@ def _evaluate_domain_quality_checks(
     *,
     parquet_paths: Sequence[Path],
     quality_checks: Sequence[Callable[[pd.DataFrame], str | None]],
+    empty_frame: pd.DataFrame | None = None,
 ) -> tuple[DomainQualityEvaluation, ...]:
-    """Evaluate domain checks against staged rows before the table-store write."""
+    """Evaluate domain checks against staged rows before the table-store write.
+
+    ``empty_frame`` stands in for the staged rows of a load that returned no
+    rows, so each check still decides whether an empty load is acceptable.
+    """
     evaluations: list[DomainQualityEvaluation] = []
     staged_frames = StagedFrameLoader(parquet_paths)
     for index, quality_check in enumerate(quality_checks):
         check_name = getattr(quality_check, "__name__", None) or f"quality_{index}"
-        if not parquet_paths:
+        if not parquet_paths and empty_frame is None:
             violation = "no staged parquet available for domain checks"
         else:
             try:
-                violation = quality_check(staged_frames.load())
+                frame = empty_frame.copy() if empty_frame is not None else staged_frames.load()
+                violation = quality_check(frame)
             except Exception as exc:  # noqa: BLE001 - a check error rejects strict publication
                 violation = f"quality check raised: {exc}"
         evaluations.append(DomainQualityEvaluation(check_name=check_name, violation=violation))
@@ -370,8 +376,13 @@ class DltIngester(BaseIngester):
         validation_sample_size: int = 1_000,
         interval_column: str | None = None,
         interval_lookback: timedelta = timedelta(0),
+        allow_empty: bool | None = None,
     ):
-        """Store the ingester's collaborators and validation/merge options."""
+        """Store the ingester's collaborators and validation/merge options.
+
+        ``allow_empty`` accepts a source that returns no rows as an empty load;
+        omitted, only interval ingestion accepts one.
+        """
         validate_runtime_options(
             merge_strategy=merge_strategy,
             unique_key=table_config.unique_key,
@@ -397,6 +408,7 @@ class DltIngester(BaseIngester):
         self.validation_sample_size = validation_sample_size
         self.interval_column = interval_column
         self.interval_lookback = interval_lookback
+        self.allow_empty = interval_column is not None if allow_empty is None else allow_empty
 
     def _create_source(self, partition_key: str | None, routing: RuntimeRouting) -> Any:
         """Prepare legacy or stateless bounded extraction before any records are read."""
@@ -466,7 +478,7 @@ class DltIngester(BaseIngester):
                 identity_parts=(context.table_name, context.partition_key, "no_data"),
             )
         schema = self.table_config.validation_schema
-        checks = (
+        contract_checks = (
             (
                 pandera_contract_asset_check_result(
                     PanderaContractEvaluation(True, 0, 0, []),
@@ -481,7 +493,21 @@ class DltIngester(BaseIngester):
             if self.validate and schema is not None
             else ()
         )
+        # Domain checks still run, on no rows, so a project can make an empty
+        # load fail (for example a row-count check).
+        domain = _evaluate_domain_quality_checks(
+            parquet_paths=(),
+            quality_checks=self.quality_checks,
+            empty_frame=self._empty_frame(),
+        )
+        checks = contract_checks + self._domain_check_results(
+            domain, context.partition_key, "status:no_data"
+        )
         _emit_check_evidence(context, checks)
+        if self.strict_validation and any(not outcome.passed for outcome in domain):
+            raise DomainQualityValidationError(
+                evaluations=domain, parquet_paths=(), check_results=checks
+            )
         return DltIngestionResult(
             status="no_data",
             rows_inserted=0,
@@ -489,6 +515,55 @@ class DltIngester(BaseIngester):
             metadata={"status": "no_data"},
             check_results=checks,
         )
+
+    def _empty_frame(self) -> pd.DataFrame:
+        """Return no rows with the table's declared columns, for checks on an empty load."""
+        import pyarrow as pa
+
+        table_schema = self.table_config.table_schema
+        if isinstance(table_schema, pa.Schema):
+            return table_schema.empty_table().to_pandas()
+        schema = self.table_config.validation_schema
+        to_schema = getattr(schema, "to_schema", None)
+        if callable(to_schema):
+            return pd.DataFrame(columns=list(to_schema().columns))
+        return pd.DataFrame()
+
+    def _domain_check_results(
+        self,
+        domain: tuple[DomainQualityEvaluation, ...],
+        partition_key: str | None,
+        query: str,
+    ) -> tuple[CheckResult, ...]:
+        """Turn domain check outcomes into check results, logging each failure."""
+        results: list[CheckResult] = []
+        for outcome in domain:
+            results.append(
+                CheckResult(
+                    passed=outcome.passed,
+                    check_name=f"quality_{outcome.check_name}",
+                    metadata={
+                        "source": "domain",
+                        "partition_key": partition_key,
+                        "violation": outcome.violation,
+                        "staged_parquet": query,
+                    },
+                    severity=None
+                    if outcome.passed
+                    else ("error" if self.strict_validation else "warn"),
+                    asset_key=self.table_config.ingestion_asset_key,
+                )
+            )
+            if not outcome.passed:
+                log_event(
+                    self.logger,
+                    "warning",
+                    "domain_quality_check_failed",
+                    table_name=self.table_config.full_table_name,
+                    check=outcome.check_name,
+                    violation=outcome.violation,
+                )
+        return tuple(results)
 
     def _validate_staged_contract(
         self,
@@ -546,32 +621,7 @@ class DltIngester(BaseIngester):
         domain = _evaluate_domain_quality_checks(
             parquet_paths=parquet_paths, quality_checks=self.quality_checks
         )
-        for outcome in domain:
-            checks.append(
-                CheckResult(
-                    passed=outcome.passed,
-                    check_name=f"quality_{outcome.check_name}",
-                    metadata={
-                        "source": "domain",
-                        "partition_key": partition_key,
-                        "violation": outcome.violation,
-                        "staged_parquet": query,
-                    },
-                    severity=None
-                    if outcome.passed
-                    else ("error" if self.strict_validation else "warn"),
-                    asset_key=self.table_config.ingestion_asset_key,
-                )
-            )
-            if not outcome.passed:
-                log_event(
-                    self.logger,
-                    "warning",
-                    "domain_quality_check_failed",
-                    table_name=self.table_config.full_table_name,
-                    check=outcome.check_name,
-                    violation=outcome.violation,
-                )
+        checks.extend(self._domain_check_results(domain, partition_key, query))
         results = tuple(checks)
         if event_context is not None:
             _emit_check_evidence(event_context, results)
@@ -825,7 +875,7 @@ class DltIngester(BaseIngester):
                         dlt_source=dlt_source,
                         pipeline_name=pipeline_name,
                         log=self.logger,
-                        allow_empty=self.interval_column is not None,
+                        allow_empty=self.allow_empty,
                     )
                 except Exception as staging_exc:
                     violation = contract_violation(staging_exc) if mode else None
