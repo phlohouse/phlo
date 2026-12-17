@@ -608,6 +608,7 @@ def build_workspace_asset_specs(
             (stages[dep] + bool(workspace.tests_for(models[dep].name)) for dep in graph[key]),
             default=0,
         )
+
     # A run's assets share one partitioning, so daily-partitioned models
     # group apart from unpartitioned ones at the same stage.
     def _group_of(key: str) -> tuple[int, bool]:

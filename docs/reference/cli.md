@@ -2767,6 +2767,8 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `upstream` | option | `--upstream` | `boolean` | false | `false` | flag |
 | `downstream` | option | `--downstream` | `boolean` | false | `false` | flag |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `full_refresh` | option | `--full-refresh` | `boolean` | false | `false` | flag |
+| `partition_key` | option | `--partition-key` | `text` | false | `none` | none |
 | `ref` | option | `--ref` | `text` | false | `none` | none |
 | `adapter` | option | `--adapter` | `text` | false | `none` | none |
 | `as_json` | option | `--json` | `boolean` | false | `false` | flag |
@@ -2784,6 +2786,8 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `upstream` | option | `--upstream` | `boolean` | false | `false` | flag |
 | `downstream` | option | `--downstream` | `boolean` | false | `false` | flag |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `full_refresh` | option | `--full-refresh` | `boolean` | false | `false` | flag |
+| `partition_key` | option | `--partition-key` | `text` | false | `none` | none |
 | `ref` | option | `--ref` | `text` | false | `none` | none |
 | `adapter` | option | `--adapter` | `text` | false | `none` | none |
 | `as_json` | option | `--json` | `boolean` | false | `false` | flag |

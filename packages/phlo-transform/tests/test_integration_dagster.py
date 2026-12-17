@@ -144,7 +144,7 @@ def test_partition_models_run_one_day_at_a_time(
 ) -> None:
     """A single-column partition model is a daily asset whose runs replace one day."""
 
-    dg = pytest.importorskip("dagster")
+    pytest.importorskip("dagster")
     duckdb = pytest.importorskip("duckdb")
     from phlo_dagster.adapter import DagsterOrchestratorAdapter
 
@@ -157,12 +157,9 @@ def test_partition_models_run_one_day_at_a_time(
         )
     workspace = tmp_path / "workflows" / "transforms" / "native"
     (workspace / "transforms").mkdir(parents=True)
-    (workspace / "phlo.toml").write_text(
-        '[transform]\ndefault_namespace = "main"\n'
-    )
+    (workspace / "phlo.toml").write_text('[transform]\ndefault_namespace = "main"\n')
     (workspace / "transforms" / "daily.sql").write_text(
-        "-- @incremental partition=d\n"
-        "select d, sum(amount) as total from raw.orders group by d\n",
+        "-- @incremental partition=d\nselect d, sum(amount) as total from raw.orders group by d\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)

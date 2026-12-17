@@ -39,7 +39,7 @@ BINARY_NAME = "phlo-transform"
 # in (PHLO_TRANSFORM_REF) and `phlo transform install` builds it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "1b91618b0c1a7f6e2173eafd93a949d3ff38f652"
+ENGINE_REVISION = "1277d7b6dc59e82063a307cbd7b9df3bbb43bdaa"
 
 _TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -214,9 +214,9 @@ def binary_capabilities(binary: Path, settings: TransformSettings) -> BinaryCapa
     if cached is not None:
         return cached
     invocation = run_cli(binary, ["capabilities", "--json"], settings=settings, root=None)
-    payload = invocation.json() if invocation.ok else None
-    adapters = payload.get("adapters") if payload else None
-    features = payload.get("features") if payload else None
+    payload = (invocation.json() if invocation.ok else None) or {}
+    adapters = payload.get("adapters")
+    features = payload.get("features")
     if not isinstance(adapters, list) or not isinstance(features, list):
         raise PhloCapabilitySetupError(
             capability="transform",

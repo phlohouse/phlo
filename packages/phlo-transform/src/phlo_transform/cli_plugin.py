@@ -142,9 +142,15 @@ def check_cmd(as_json: bool) -> None:
 @click.option("--downstream", is_flag=True, help="Include transitive dependents.")
 @click.option("--force", is_flag=True, help="Plan a rebuild regardless of state.")
 @click.option("--full-refresh", is_flag=True, help="Plan rebuilding selected models from scratch.")
-@click.option("--partition-key", default=None, help="Plan one day (YYYY-MM-DD) of partition models.")
+@click.option(
+    "--partition-key", default=None, help="Plan one day (YYYY-MM-DD) of partition models."
+)
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
+@click.option(
+    "--adapter",
+    default=None,
+    help="Execution adapter (one the engine reports: phlo-transform capabilities).",
+)
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def plan_cmd(
     select: tuple[str, ...],
@@ -190,7 +196,11 @@ def plan_cmd(
     help="Rebuild one day (YYYY-MM-DD) of single-column partition models.",
 )
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
+@click.option(
+    "--adapter",
+    default=None,
+    help="Execution adapter (one the engine reports: phlo-transform capabilities).",
+)
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def run_cmd(
     select: tuple[str, ...],
@@ -223,7 +233,11 @@ def run_cmd(
 @transform_group.command("test")
 @click.option("--select", "select", multiple=True, help="Model selector (repeatable).")
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
+@click.option(
+    "--adapter",
+    default=None,
+    help="Execution adapter (one the engine reports: phlo-transform capabilities).",
+)
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def test_cmd(select: tuple[str, ...], ref: str | None, adapter: str | None, as_json: bool) -> None:
     """Run workspace tests against the selected models."""

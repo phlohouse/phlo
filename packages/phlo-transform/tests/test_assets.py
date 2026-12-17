@@ -660,7 +660,9 @@ def test_full_refresh_needs_a_binary_that_supports_it(
 ) -> None:
     from phlo_transform.binary import BinaryCapabilities
 
-    old = BinaryCapabilities(version="0.1.0", contract=1, adapters=("duckdb",), features=frozenset())
+    old = BinaryCapabilities(
+        version="0.1.0", contract=1, adapters=("duckdb",), features=frozenset()
+    )
     monkeypatch.setattr("phlo_transform.binary.binary_capabilities", lambda *a, **k: old)
     seen = _capture_runs(monkeypatch)
     specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
@@ -745,11 +747,7 @@ def test_binary_capabilities_are_read_once_and_old_binaries_are_refused(
     calls = tmp_path / "calls"
     engine = tmp_path / "phlo-transform"
     report = {"ok": True, "version": "0.1.0", "contract": 1, "adapters": ["duckdb"], "features": []}
-    engine.write_text(
-        "#!/bin/sh\n"
-        f"echo x >> {calls}\n"
-        f"echo '{json.dumps(report)}'\n"
-    )
+    engine.write_text(f"#!/bin/sh\necho x >> {calls}\necho '{json.dumps(report)}'\n")
     engine.chmod(engine.stat().st_mode | stat.S_IEXEC)
 
     first = binary_module.binary_capabilities(engine, settings)

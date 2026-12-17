@@ -13542,6 +13542,38 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "help": "Plan rebuilding selected models from scratch.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Plan one day (YYYY-MM-DD) of partition models.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_key",
+          "nargs": 1,
+          "options": [
+            "--partition-key"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": null,
           "envvar": null,
           "help": "Logical environment / Nessie reference.",
@@ -13560,7 +13592,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Execution adapter (trino or duckdb).",
+          "help": "Execution adapter (one the engine reports: phlo-transform capabilities).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -13683,6 +13715,38 @@
           "type": "boolean"
         },
         {
+          "default": false,
+          "envvar": null,
+          "help": "Rebuild selected models from scratch; incremental tables are recreated.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Rebuild one day (YYYY-MM-DD) of single-column partition models.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_key",
+          "nargs": 1,
+          "options": [
+            "--partition-key"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": null,
           "envvar": null,
           "help": "Logical environment / Nessie reference.",
@@ -13701,7 +13765,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Execution adapter (trino or duckdb).",
+          "help": "Execution adapter (one the engine reports: phlo-transform capabilities).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -13807,7 +13871,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Execution adapter (trino or duckdb).",
+          "help": "Execution adapter (one the engine reports: phlo-transform capabilities).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
