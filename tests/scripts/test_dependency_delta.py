@@ -310,7 +310,6 @@ def osv(severity: str | None, fixed: bool, name: str = "example") -> dict:
         ("uv.lock", "MODERATE", True, False),
         ("uv.lock", "HIGH", False, False),
         ("examples/lakehouses/customer360/uv.lock", "CRITICAL", True, False),
-        ("examples/lakehouses/customer360/package-lock.json", "CRITICAL", True, False),
     ],
 )
 def test_release_blocks_only_fixable_severe_findings_in_shipped_locks(

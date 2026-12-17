@@ -290,17 +290,6 @@ def reuse(sha: str, output: Path) -> None:
 
 TREE_ARTIFACT = "validated-tree"
 QUEUE_BRANCH = re.compile(r"^gh-readonly-queue/(?:main|beta)/pr-(\d+)-[0-9a-f]{40}$")
-#: Only the lanes the queue reruns itself; everything else comes from the PR run.
-NO_LANES: dict[str, object] = {
-    "groups": [],
-    "python": False,
-    "frontend": False,
-    "writer": False,
-    "integration": False,
-    "docs": False,
-    "plugin": False,
-    "mutation": False,
-}
 
 
 def validate_tested_run(run: dict, workflow: dict, *, now: datetime | None = None) -> None:

@@ -204,8 +204,9 @@ current findings, keeping any maintainer notes above the scan marker, and does
 not repeat unchanged comments. When a complete assessment no longer finds a
 package, its issue is closed; older per-advisory issues are closed as
 superseded. Missing or unavailable assessments create a maintainer-owned
-escalation and close nothing. Every scheduled Phlo maintenance pass reconciles
-these findings and outstanding issues with current main before routine work.
+escalation and close nothing. The weekly agent maintenance run
+([agent automation](agent-automation.md)) reconciles these findings and
+outstanding issues with current main before routine work.
 For mechanical fixes, the agent resolves and verifies every affected consumer
 and opens or updates one draft PR. Existing advisory issues do not suppress
 fixes. Existing remediation PRs are reused rather than duplicated. Unavailable
@@ -219,8 +220,8 @@ Pull requests write, Actions read and Contents read to enable immediate webhook
 triage. Without it, the workflow uses `github.token` to record issues. Scheduled
 maintenance reads bot-authored issues directly, so remediation does not depend
 on webhook acceptance. Maintainers own escalation if the agent is unavailable.
-Verify a real signed delivery before claiming webhook triage. The existing agent
-schedule must be active; the workflow does not provision one.
+Verify a real signed delivery before claiming webhook triage. Agent maintenance runs
+only once the `OPENCODE_API_KEY` secret is set.
 
 ## Artifact readiness and publication
 
