@@ -304,6 +304,11 @@ def configure(**overrides: Any) -> bool:
                 runtime = sdk.configure_phlo(**overrides)
         finally:
             _configuring = False
+        # A remote drain that cannot be reached must not hold back the run
+        # journal and the terminal view, which share its delivery thread.
+        from phlo.telemetry_remote import detach_remote_drains
+
+        detach_remote_drains(runtime)
         if want_pretty:
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
