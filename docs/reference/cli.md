@@ -278,6 +278,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `reason` | option | `--reason` | `text` | false | `manual` | none |
 | `no_upload` | option | `--no-upload` | `boolean` | false | `false` | flag |
 | `online` | option | `--online` `--offline` | `boolean` | false | `none` | flag |
+| `skip_space_check` | option | `--skip-space-check` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo backup list`

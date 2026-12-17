@@ -1062,6 +1062,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "skip_space_check",
+          "nargs": 1,
+          "options": [
+            "--skip-space-check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [

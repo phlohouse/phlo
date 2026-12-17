@@ -6,7 +6,7 @@
 
 | Command | Effect |
 | --- | --- |
-| `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--online\|--offline] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. `--online` keeps the stack serving (default: `backup.online`). Requires mutation authorisation for `backup.create`. |
+| `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--online\|--offline] [--skip-space-check] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. `--online` keeps the stack serving (default: `backup.online`). Refuses to start, before stopping anything, when the target disk has less free space than the lakehouse holds plus 1 GB; `--skip-space-check` starts anyway. Requires mutation authorisation for `backup.create`. |
 | `phlo backup run [--json]` | One scheduled run: create (online when `backup.online` is set), upload, prune by `backup.retention`, record the outcome in `.phlo/backups/last-run.json`. |
 | `phlo backup prune [--keep-last N] [--keep-days N] [--remote] [--apply] [--json]` | Show, or with `--apply` delete, the sets the retention policy no longer keeps, and archived WAL no kept base backup needs. |
 | `phlo backup schedule enable [--cron EXPR]` / `disable` / `status` | Install or remove the host scheduler entry for `phlo backup run` and record `backup.schedule`; `status` shows the next run and whether the last one succeeded. |
@@ -41,6 +41,12 @@ Optional services are covered automatically. The engine resolves every service i
 ## Consistency
 
 By default (offline), every running service except `postgres` is stopped during `phlo backup create`, so writers cannot change data between parts. PostgreSQL stays up for the dumps and is stopped while volumes are archived. Exactly the services that were running are started again with `docker compose start` when the backup finishes, including when it fails. Expect a short outage of the stack for the length of the backup.
+
+### Disk use and resources
+
+Each volume is streamed out of a throwaway, network-less helper container that runs with `--log-driver none`. Without it, the container engine's log driver (Docker's default `json-file` has no size limit) stored the whole archive stream again in the container's log, at about four times the volume's size, on the engine's own disk. On Docker Desktop with WSL 2 that disk is a virtual disk on the Windows system drive, so a large backup could fill the drive and take the machine down.
+
+Before it stops anything, `phlo backup create` measures the copied volumes, PostgreSQL's data volume and the project state files, and refuses to start when the target disk has less free space than that plus 1 GB. Archives and dumps are compressed, so the set itself is usually smaller. It also removes helper containers (labelled `phlo.backup.helper=<project>`) and unfinished `.<id>.partial` directories in `.phlo/backups` that an interrupted earlier run left behind.
 
 ### Online backups (opt-in)
 

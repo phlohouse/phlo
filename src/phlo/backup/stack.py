@@ -25,6 +25,7 @@ from phlo.infrastructure.utils import compose_project_name
 POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)
 _DEFAULT_TIMEOUT = 600
+HELPER_LABEL = "phlo.backup.helper"
 
 
 class StackError(RuntimeError):
@@ -243,6 +244,29 @@ class ComposeStack:
             ]
         )
 
+    def helper_run_args(self) -> list[str]:
+        """The start of a ``run`` command for a throwaway helper container.
+
+        Helpers stream whole volumes through their stdout. The engine's logging
+        driver would otherwise write that stream a second time, several times
+        larger, into the container's log (Docker's default json-file driver
+        has no size limit), filling the engine's disk while the backup runs.
+        The label lets a later backup remove helpers a crashed run left behind.
+        """
+        return [
+            self.engine,
+            "run",
+            "--rm",
+            "--log-driver",
+            "none",
+            "--label",
+            f"{HELPER_LABEL}={self.project_name}",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+        ]
+
     def helper(
         self,
         volume: str,
@@ -256,17 +280,7 @@ class ComposeStack:
     ) -> bytes:
         """Run a shell ``script`` in a throwaway, network-less container on ``volume``."""
         mount = f"{volume}:/volume" + (":ro" if read_only else "")
-        cmd = [
-            self.engine,
-            "run",
-            "--rm",
-            "--network",
-            "none",
-            "--user",
-            "0:0",
-            "--entrypoint",
-            "sh",
-        ]
+        cmd = [*self.helper_run_args(), "--entrypoint", "sh"]
         if stdin is not None:
             cmd.append("-i")
         cmd += ["-v", mount, image, "-c", script]

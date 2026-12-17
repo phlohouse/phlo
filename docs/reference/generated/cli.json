@@ -1301,6 +1301,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Start even when the target disk has less free space than the lakehouse holds.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "skip_space_check",
+          "nargs": 1,
+          "options": [
+            "--skip-space-check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Emit a structured result.",
           "is_flag": true,
           "kind": "option",

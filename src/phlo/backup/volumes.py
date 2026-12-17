@@ -68,6 +68,28 @@ def helper_image(stack: ComposeStack) -> str:
     return postgres.image
 
 
+def disk_usage(stack: ComposeStack, names: list[str]) -> int:
+    """Bytes the named volumes use on disk, measured in one read-only helper.
+
+    Absent volumes count as empty. The size of a volume's files is an upper
+    bound for its compressed archive and for a logical dump of a database it
+    holds, which is what a free-space check needs.
+    """
+    present = [name for name in names if stack.volume_exists(name)]
+    if not present:
+        return 0
+    cmd = stack.helper_run_args()
+    for index, name in enumerate(present):
+        cmd += ["-v", f"{name}:/v/{index}:ro"]
+    cmd += ["--entrypoint", "sh", helper_image(stack), "-c", "du -sk /v/*"]
+    total = 0
+    for line in stack.run(cmd).decode().splitlines():
+        size = line.split("\t", 1)[0].strip()
+        if size.isdigit():
+            total += int(size) * 1024
+    return total
+
+
 def _digest(stack: ComposeStack, name: str, image: str) -> tuple[str, int]:
     output = stack.helper(name, _TREE_DIGEST, image=image, read_only=True).decode().split()
     return output[0], int(output[1])
