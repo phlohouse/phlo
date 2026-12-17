@@ -85,7 +85,10 @@ before the release PR. Publishing never changes the support manifest.
 ## Version the blessed_core set in lockstep
 
 Below `1.0.0`, ReleaseX versions each package from its own conventional
-commits. From `1.0.0`, every `blessed_core` package shares one version
+commits. While a package is at `0.x`, a breaking commit (`feat!:` or
+a `BREAKING CHANGE:` footer) bumps its minor version, not its major one, so only
+the readiness flip below takes phlo to `1.0.0`. From `1.0.0`, every
+`blessed_core` package shares one version
 ([ADR 0053](docs/architecture/decisions/0053-what-1-0-promises.md) decision 4).
 
 ReleaseX has no shared-version group. Its `--next-version` option applies one
