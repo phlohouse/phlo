@@ -774,10 +774,10 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
 ):
     _settings(second_gold_reviewer=not race)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    import phlo.infrastructure
+    from phlo.infrastructure import config as infrastructure_config
 
     monkeypatch.setattr(
-        phlo.infrastructure,
+        infrastructure_config,
         "load_wap_config",
         lambda: SimpleNamespace(enabled=True, strategy=strategy, require_approval=False),
     )
