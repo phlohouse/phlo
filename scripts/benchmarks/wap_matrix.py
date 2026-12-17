@@ -463,9 +463,14 @@ def _selection(report: dict[str, Any]) -> list[str]:
     return list(report.get("asset_selection") or report.get("airflow_batch_assets") or [])
 
 
-def _trigger(report: dict[str, Any]) -> str | None:
-    tags = {**(report.get("launch_tags") or {}), **(report.get("airflow_batch_tags") or {})}
-    return tags.get("phlo/trigger")
+def _trigger(logical: str, report: dict[str, Any]) -> str | None:
+    """``cron`` or ``watch`` for a scheduled or watched run, else None."""
+    trigger = (report.get("airflow_batch_tags") or {}).get("phlo/trigger")
+    if trigger:
+        return str(trigger)
+    # Dagster's logical run IDs say what started them.
+    kind = logical.split("-", 1)[0]
+    return kind if kind in {"cron", "watch"} else None
 
 
 def require_published(logical: str, report: dict[str, Any]) -> None:
@@ -684,7 +689,7 @@ class Scenarios:
                 (logical, report)
                 for logical, report in reports.items()
                 if logical not in before
-                and _trigger(report) == "watch"
+                and _trigger(logical, report) == "watch"
                 and report.get("status") in SETTLED
             ],
             timeout=600,
@@ -789,6 +794,10 @@ SCENARIOS: list[tuple[str, str]] = [
 def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
     """Scaffold a fresh project with the fixture and start its stack."""
     project_dir: Path = args.project_dir.expanduser().resolve()
+    if args.reuse and (project_dir / "phlo.yaml").exists():
+        lake = Lakehouse(project_dir, args.orchestrator)
+        lake.phlo(["services", "start"], timeout=2400, check=False)
+        return lake
     if project_dir.exists():
         shutil.rmtree(project_dir)
     project_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -849,6 +858,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--only", action="append", default=[], help="Run only matching scenarios.")
     parser.add_argument("--output", type=Path, help="Write the JSON result here.")
     parser.add_argument("--keep-running", action="store_true")
+    parser.add_argument(
+        "--reuse", action="store_true", help="Reuse a project an earlier --keep-running left."
+    )
     return parser.parse_args(argv)
 
 
