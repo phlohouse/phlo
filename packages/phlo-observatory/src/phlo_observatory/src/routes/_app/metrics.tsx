@@ -3,8 +3,6 @@ import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon } from 'lucide-react'
 import { z } from 'zod'
-import type { MetricModel } from '@/lib/data/api/metrics'
-import type { SemanticCatalog } from '@/lib/data/api/semantic'
 import { getMetricModel, getMetricsWorkspace } from '@/lib/data/api/metrics'
 import { getSemanticCatalog } from '@/lib/data/api/semantic'
 import { SemanticLayerView } from '@/components/metrics/semantic-layer'
@@ -16,6 +14,8 @@ import { PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { cn } from '@/lib/utils'
+import type { SemanticCatalog } from '@/lib/data/api/semantic'
+import type { MetricModel } from '@/lib/data/api/metrics'
 
 export const Route = createFileRoute('/_app/metrics')({
   validateSearch: z.object({

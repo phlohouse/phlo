@@ -77,7 +77,7 @@ def reviewed_rows(root: Path, manifest: dict[str, Any]) -> list[dict[str, Any]]:
     result = []
     for index, values in enumerate(records):
         original = dict(zip(header, values, strict=True))
-        row = {}
+        row: dict[str, Any] = {}
         for item in choices:
             row.update(csv_review_values(original[item["column"]], item))
         for item in choices:

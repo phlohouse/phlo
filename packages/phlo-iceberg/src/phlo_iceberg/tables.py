@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import contextlib
 import warnings
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -68,6 +68,7 @@ from phlo_iceberg.schema_alignment import (
     prepare_arrow_write,
     validate_declared_schema,
     validate_schema_policy,
+    without_commit_retries,
 )
 from phlo_iceberg.storage import list_storage_files, storage_path_key
 
@@ -116,7 +117,7 @@ def _catalog_system_for_ref() -> str:
 @contextmanager
 def _iceberg_commit_scope(
     table_name: str, ref: str, operation: str, **kwargs: Any
-) -> Iterator[Any]:
+) -> Generator[Any, None, None]:
     """Open an ``iceberg.commit`` observation scoped to the ambient run.
 
     ``snapshot_id_before`` is captured by the caller; ``snapshot_id_after`` is
@@ -221,8 +222,12 @@ def _write_arrow_table(
     """Publish staged schema and data together; reconcile competing additions."""
     from pyiceberg.expressions import Reference
 
+    # Conflicts fail here and phlo retries the complete write itself.
     transaction, aligned, additions = prepare_arrow_write(
-        table, arrow_table, table_name=table_name, schema_policy=schema_policy
+        without_commit_retries(table),
+        arrow_table,
+        table_name=table_name,
+        schema_policy=schema_policy,
     )
     keys = []
     if operation == "merge":
@@ -272,7 +277,10 @@ def _write_arrow_table(
                             f"Conflicting concurrent definition for {table_name}.{field.name}"
                         ) from exc
             transaction, aligned, _ = prepare_arrow_write(
-                table, arrow_table, table_name=table_name, schema_policy=schema_policy
+                without_commit_retries(table),
+                arrow_table,
+                table_name=table_name,
+                schema_policy=schema_policy,
             )
     raise AssertionError("Unreachable write retry state")
 

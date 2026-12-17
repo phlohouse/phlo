@@ -12,7 +12,7 @@ dependencies = [
     "numpy>=1.26",
     "pandas>=2.3.3",
     "pyarrow>=26.0.0,<27",
-    "pyiceberg>=0.10.0,<0.12",
+    "pyiceberg>=0.12,<0.13",
     "python-ulid>=2.0.0",
 ]
 description = "DLT ingestion engine capability plugin for Phlo"

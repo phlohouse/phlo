@@ -2,8 +2,6 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Share2Icon } from 'lucide-react'
-import type { DataProduct } from '@/lib/data/api/data-products'
-import type { ApiAsset } from '@/lib/data/api/assets'
 import { getDataProduct, productQuery } from '@/lib/data/api/data-products'
 import { formatInventoryCount } from '@/lib/data/assets-table'
 import { PageHeader } from '@/components/phlo/page'
@@ -12,6 +10,8 @@ import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { NewProduct } from '@/components/data-products/new-product'
 import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
+import type { ApiAsset } from '@/lib/data/api/assets'
+import type { DataProduct } from '@/lib/data/api/data-products'
 
 export const Route = createFileRoute('/_app/data-products/$productId')({
   loaderDeps: ({ search }) => ({ env: search.env }),

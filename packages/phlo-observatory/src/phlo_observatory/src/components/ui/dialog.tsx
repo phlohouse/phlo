@@ -1,8 +1,8 @@
 /** Provides accessible modal dialog layout primitives. */
-import * as React from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger

@@ -1,5 +1,4 @@
 /** The notebook's header: name, kernel, save and run, and the Share menu; and the path line below it. */
-import * as React from 'react'
 import {
   CalendarClockIcon,
   ChevronDownIcon,
@@ -17,9 +16,6 @@ import {
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react'
-import type { NotebookAccess } from '@/lib/data/api/notebooks'
-import type { KernelPhase } from '@/components/notebooks/use-kernel'
-import type { FileAction } from '@/components/notebooks/file-dialogs'
 import { KernelMenu } from '@/components/notebooks/kernel-menu'
 import { SaveStatus } from '@/components/notebooks/notebook-panels'
 import { Mono } from '@/components/phlo/status'
@@ -37,6 +33,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
+import type { FileAction } from '@/components/notebooks/file-dialogs'
+import type { KernelPhase } from '@/components/notebooks/use-kernel'
+import type { NotebookAccess } from '@/lib/data/api/notebooks'
 
 function fileName(path: string) {
   return path.split('/').at(-1) ?? path

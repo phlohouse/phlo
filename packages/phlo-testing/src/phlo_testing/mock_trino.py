@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
-from typing import Any, Iterator, Literal, Optional
+from typing import Any, Generator, Literal, Optional
 
 import duckdb
 import pandas as pd
@@ -230,7 +230,7 @@ class MockTrinoResource:
         self,
         schema: Optional[str] = None,
         branch: Optional[Literal["main", "dev"]] = None,
-    ) -> Iterator[MockConnection]:
+    ) -> Generator[MockConnection, None, None]:
         """Yield a MockConnection and close it afterwards; branch is ignored."""
         conn = self.get_connection(schema=schema, branch=branch)
         try:

@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, redirect_stdout
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -887,7 +887,7 @@ def run_diagnostics(*, verbose: bool = False) -> list[DiagnosticResult]:
 
 
 @contextmanager
-def _silence_stdout() -> Iterator[None]:
+def _silence_stdout() -> Generator[None, None, None]:
     """Silence every stdout channel while diagnostics run.
 
     Probes and plugin imports can emit output through three layers: the fd 1

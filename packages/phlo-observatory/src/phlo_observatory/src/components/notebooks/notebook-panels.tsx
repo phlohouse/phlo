@@ -7,14 +7,6 @@ import {
   Loader2Icon,
   PlayIcon,
 } from 'lucide-react'
-import { engineLabelFor, useQueryEngines } from './engine-label'
-import type { KernelVariable, NotebookSchedule } from '@/lib/data/api/notebooks'
-import type {
-  LineageAsset,
-  NotebookRun,
-  NotebookRuns,
-} from '@/lib/data/api/notebook-publish'
-import type { CellState, NotebookCell } from '@/lib/notebook'
 import {
   getNotebookLineage,
   getNotebookRuns,
@@ -24,6 +16,14 @@ import { Dot, Mono } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { engineLabelFor, useQueryEngines } from './engine-label'
+import type { CellState, NotebookCell } from '@/lib/notebook'
+import type {
+  LineageAsset,
+  NotebookRun,
+  NotebookRuns,
+} from '@/lib/data/api/notebook-publish'
+import type { KernelVariable, NotebookSchedule } from '@/lib/data/api/notebooks'
 
 export type HistoryEntry = {
   key: number

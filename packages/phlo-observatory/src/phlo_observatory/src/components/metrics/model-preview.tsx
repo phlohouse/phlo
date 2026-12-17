@@ -1,13 +1,13 @@
 /** Runs generated read-only metric SQL through the existing Query permission boundary. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import type { MetricModel } from '@/lib/data/api/metrics'
-import type { QuerySession } from '@/lib/data/api/query'
 import { getMetricPreviewSql } from '@/lib/data/api/metrics'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { ResultsGrid } from '@/components/query/result-views'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import type { QuerySession } from '@/lib/data/api/query'
+import type { MetricModel } from '@/lib/data/api/metrics'
 
 export function MetricModelPreview({
   model,

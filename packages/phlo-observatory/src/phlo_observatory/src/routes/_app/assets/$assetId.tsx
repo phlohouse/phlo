@@ -3,8 +3,6 @@ import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CodeIcon, PlusIcon } from 'lucide-react'
 import { z } from 'zod'
-import type { ApiAssetDetail } from '@/lib/data/api/assets'
-import type { Layer } from '@/lib/data/types'
 import {
   assetFreshness,
   assetLayer,
@@ -32,6 +30,8 @@ import { AccessTab } from '@/components/assets/access'
 import { BackfillDialog } from '@/components/assets/backfill-dialog'
 import { AddAuditDialog } from '@/components/assets/add-audit-dialog'
 import { cn } from '@/lib/utils'
+import type { Layer } from '@/lib/data/types'
+import type { ApiAssetDetail } from '@/lib/data/api/assets'
 
 export const Route = createFileRoute('/_app/assets/$assetId')({
   validateSearch: z.object({

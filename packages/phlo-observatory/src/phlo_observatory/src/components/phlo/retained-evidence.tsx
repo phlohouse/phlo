@@ -1,10 +1,6 @@
 /** Retained evidence can be archived or reconciled, never silently promoted. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import type {
-  CandidateEvidence,
-  SourceHandoff,
-} from '@/lib/data/api/candidate-evidence'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
@@ -15,6 +11,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type {
+  CandidateEvidence,
+  SourceHandoff,
+} from '@/lib/data/api/candidate-evidence'
 
 export function EvidenceStatus({
   evidence,

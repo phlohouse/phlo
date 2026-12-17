@@ -8,7 +8,7 @@ vi.mock('@tanstack/react-start', () => ({
   createServerFn: () => {
     let schema: z.ZodType
     const builder = {
-      inputValidator(value: z.ZodType) {
+      validator(value: z.ZodType) {
         schema = value
         return builder
       },

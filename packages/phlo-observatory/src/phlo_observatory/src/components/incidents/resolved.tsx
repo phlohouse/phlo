@@ -2,14 +2,6 @@
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { ExternalLinkIcon, GitBranchIcon } from 'lucide-react'
-import { incidentEvidence, incidentEvidenceValue } from './evidence'
-import { IncidentSignals } from './signals'
-import type {
-  IncidentFollowUp,
-  IncidentRecord,
-  IncidentTimelineEvent,
-  getIncidentDetail,
-} from '@/lib/data/api/incidents'
 import { shortIncidentId } from '@/lib/incident-id'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,6 +28,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { IncidentSignals } from './signals'
+import { incidentEvidence, incidentEvidenceValue } from './evidence'
+import type {
+  IncidentFollowUp,
+  IncidentRecord,
+  IncidentTimelineEvent,
+  getIncidentDetail,
+} from '@/lib/data/api/incidents'
 
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat(undefined, {

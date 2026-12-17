@@ -137,7 +137,7 @@ const schemaDecision = schemaDecisionInput.extend({
   created_at: z.string(),
 })
 export const getSchemaDecisions = createServerFn({ method: 'GET' })
-  .inputValidator(detailInput)
+  .validator(detailInput)
   .handler(({ data }) =>
     phloApi(
       `api/v1/incidents/${encodeURIComponent(data.id)}/schema-decisions?env=${data.env}`,
@@ -150,7 +150,7 @@ export const getSchemaDecisions = createServerFn({ method: 'GET' })
     ),
   )
 export const recordSchemaDecision = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     detailInput.extend({
       decision: schemaDecisionInput,
       idempotencyKey: z.string().min(1),
@@ -170,7 +170,7 @@ export const recordSchemaDecision = createServerFn({ method: 'POST' })
   )
 
 export const getIncidentList = createServerFn({ method: 'GET' })
-  .inputValidator(environmentSchema)
+  .validator(environmentSchema)
   .handler(async ({ data: env }) => {
     const [page, stats] = await Promise.all([
       phloApi(`api/v1/incidents?env=${env}&limit=500`, incidentPageSchema, {
@@ -186,7 +186,7 @@ export const getIncidentList = createServerFn({ method: 'GET' })
   })
 
 export const getIncidentDetail = createServerFn({ method: 'GET' })
-  .inputValidator(detailInput)
+  .validator(detailInput)
   .handler(async ({ data: { env, id } }) => {
     const encoded = encodeURIComponent(id)
     const [incident, timeline, followUps] = await Promise.all([
@@ -257,7 +257,7 @@ export const getIncidentDetail = createServerFn({ method: 'GET' })
   })
 
 export const createIncident = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       idempotency_key: z.string().min(1),
@@ -334,11 +334,11 @@ const updateInput = z.object({
 })
 
 export const updateIncident = createServerFn({ method: 'POST' })
-  .inputValidator(updateInput)
+  .validator(updateInput)
   .handler(({ data }) => patchIncident(data))
 
 export const setIncidentSubscription = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     detailInput.extend({
       subscribed: z.boolean(),
       idempotency_key: z.string().min(1),
@@ -359,7 +359,7 @@ export const setIncidentSubscription = createServerFn({ method: 'POST' })
   )
 
 export const createFollowUp = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     detailInput.extend({
       description: z.string().min(1).max(4000),
       due_at: z.string().datetime().nullable(),
@@ -381,7 +381,7 @@ export const createFollowUp = createServerFn({ method: 'POST' })
   )
 
 export const updateFollowUp = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     detailInput.extend({
       follow_up_id: z.string().min(1),
       completed: z.boolean(),
@@ -403,7 +403,7 @@ export const updateFollowUp = createServerFn({ method: 'POST' })
   )
 
 export const resolveIncident = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     detailInput.extend({
       version: z.number().int().nonnegative(),
       comment: z.string().trim().min(1).max(4000),

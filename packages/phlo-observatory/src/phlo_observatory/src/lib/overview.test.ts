@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import type { ApiRun } from '@/lib/data/api/pipelines'
 import { filterServices, runBuckets, runsInRange } from '@/routes/_app/index'
 import { HealthBar } from '@/components/phlo/status'
 import { numericColumns } from '@/components/query/result-views'
 import { assetLayer } from '@/lib/data/api/assets'
 import { AuditsTab, SnapshotsTab } from '@/components/assets/asset-tabs'
 import { observedRunState } from '@/routes/_app/pipelines/index'
+import type { ApiRun } from '@/lib/data/api/pipelines'
 
 const services = [
   {

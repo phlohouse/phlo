@@ -10,7 +10,7 @@ construction correct under async without touching process cwd.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -61,7 +61,7 @@ def project_env_files(project_root: Path | str | None = None) -> tuple[Path, ...
 
 
 @contextmanager
-def use_project_root(project_root: Path | str | None) -> Iterator[Path]:
+def use_project_root(project_root: Path | str | None) -> Generator[Path, None, None]:
     """Make a project root explicit while constructing nested settings."""
     root = resolve_project_root(project_root)
     token = _PROJECT_ROOT.set(root)

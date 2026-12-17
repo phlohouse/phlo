@@ -17,11 +17,6 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
-import type { QueryView } from '@/lib/data/api/query-view'
-import type { QueryTab, QueryTable } from '@/lib/query-workspace'
-import type { ErrorComponentProps } from '@tanstack/react-router'
-import type { QuerySession } from '@/lib/data/api/query'
-import type { IncidentRecord } from '@/lib/data/api/incidents'
 import { restoreQueryView } from '@/lib/data/api/query-view'
 import {
   cancelQuery,
@@ -88,6 +83,11 @@ import {
   restoreQueryWorkspace,
   storeQueryWorkspace,
 } from '@/lib/query-workspace'
+import type { IncidentRecord } from '@/lib/data/api/incidents'
+import type { QuerySession } from '@/lib/data/api/query'
+import type { ErrorComponentProps } from '@tanstack/react-router'
+import type { QueryTab, QueryTable } from '@/lib/query-workspace'
+import type { QueryView } from '@/lib/data/api/query-view'
 
 const appRoute = getRouteApi('/_app')
 

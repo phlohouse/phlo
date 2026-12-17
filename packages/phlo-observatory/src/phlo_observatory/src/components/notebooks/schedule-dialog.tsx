@@ -1,6 +1,5 @@
 /** Run the saved notebook on a cron schedule, as the person who sets it. */
 import * as React from 'react'
-import type { NotebookSchedule } from '@/lib/data/api/notebooks'
 import { CRON_PRESETS, describeCron } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import type { NotebookSchedule } from '@/lib/data/api/notebooks'
 
 export type ScheduleChange = {
   cron: string | null

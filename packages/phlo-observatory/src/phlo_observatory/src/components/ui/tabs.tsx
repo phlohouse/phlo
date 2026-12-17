@@ -1,7 +1,7 @@
 /** Provides accessible tab-list, trigger, and panel primitives. */
-import * as React from 'react'
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Tabs({
   className,

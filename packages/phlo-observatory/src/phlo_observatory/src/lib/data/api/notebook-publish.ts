@@ -65,7 +65,7 @@ export type LineageAsset = z.infer<typeof assetSchema>
 
 /** Sets or clears the cron schedule. Scheduled runs act as the person who set it. */
 export const setNotebookSchedule = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     pathInput.extend({
       cron: z.string().max(120).nullable(),
       run_env: environmentSchema,
@@ -95,7 +95,7 @@ export const setNotebookSchedule = createServerFn({ method: 'POST' })
   )
 
 export const getNotebookRuns = createServerFn({ method: 'GET' })
-  .inputValidator(pathInput)
+  .validator(pathInput)
   .handler(({ data }) =>
     phloApi(
       `/api/v1/notebooks/runs?env=${data.env}&path=${encodeURIComponent(data.path)}`,
@@ -106,7 +106,7 @@ export const getNotebookRuns = createServerFn({ method: 'GET' })
 
 /** Runs the saved notebook top to bottom in its own kernel; it keeps going if the page closes. */
 export const startNotebookRun = createServerFn({ method: 'POST' })
-  .inputValidator(pathInput)
+  .validator(pathInput)
   .handler(({ data }) =>
     outcome(
       () =>
@@ -120,7 +120,7 @@ export const startNotebookRun = createServerFn({ method: 'POST' })
   )
 
 export const getNotebookGit = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema }))
+  .validator(z.object({ env: environmentSchema }))
   .handler(({ data }) =>
     phloApi(`/api/v1/notebooks/git?env=${data.env}`, gitSchema, {
       env: data.env,
@@ -128,7 +128,7 @@ export const getNotebookGit = createServerFn({ method: 'GET' })
   )
 
 export const commitNotebookFiles = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       paths: z.array(z.string().min(1).max(600)).min(1).max(50),
@@ -154,7 +154,7 @@ export const commitNotebookFiles = createServerFn({ method: 'POST' })
 
 /** Previews, or with `apply` writes, a pipeline model made from a lakehouse SQL cell. */
 export const promoteNotebookCell = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     pathInput.extend({
       cell_id: z.string().min(1).max(64),
       model: z.string().regex(/^[a-z_][a-z0-9_]{0,63}$/),
@@ -187,7 +187,7 @@ function relationKey(name: string) {
 
 /** Pipeline assets that produce the tables a notebook reads, matched by their table relation. */
 export const getNotebookLineage = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       tables: z.array(z.string().min(1).max(400)).max(100),

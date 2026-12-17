@@ -29,10 +29,10 @@ import {
 } from '@codemirror/autocomplete'
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
+import { cn } from '@/lib/utils'
 import type { Completion } from '@codemirror/autocomplete'
 import type { SQLNamespace } from '@codemirror/lang-sql'
 import type { Extension } from '@codemirror/state'
-import { cn } from '@/lib/utils'
 
 type QueryCatalog = Array<{
   name: string

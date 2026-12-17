@@ -1,7 +1,6 @@
 /** The notebook's own Python packages, and what the running kernel can import. */
 import * as React from 'react'
 import { Loader2Icon, SearchIcon } from 'lucide-react'
-import type { KernelPackages } from '@/lib/data/api/notebooks'
 import { getKernelPackages } from '@/lib/data/api/notebooks'
 import { parsePackages } from '@/lib/notebook'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { KernelPackages } from '@/lib/data/api/notebooks'
 
 function Installed({ env, kernel }: { env: string; kernel: string | null }) {
   const [state, setState] = React.useState<

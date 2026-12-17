@@ -33,7 +33,7 @@ import hashlib
 import json
 import os
 import stat
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -1379,7 +1379,7 @@ def _observe_backend_readiness(
 
 
 @contextmanager
-def _overlay_environment(values: Mapping[str, str]) -> Iterator[None]:
+def _overlay_environment(values: Mapping[str, str]) -> Generator[None, None, None]:
     """Expose the project's effective environment to provider adapters, then restore."""
     saved = dict(os.environ)
     os.environ.update({key: value for key, value in values.items() if key not in saved})

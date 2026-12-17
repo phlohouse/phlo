@@ -26,7 +26,7 @@ export type CatalogObject = CatalogObjects['items'][number]
 const objectName = z.string().min(1).max(256)
 
 export const getCatalogObjects = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       schema: objectName.optional(),
@@ -138,7 +138,7 @@ async function catalogRead<T>(request: () => Promise<T>) {
 
 /** Columns with comments, the definition (DDL) and, for Iceberg tables, the row count. */
 export const getCatalogDetails = createServerFn({ method: 'GET' })
-  .inputValidator(tableInput)
+  .validator(tableInput)
   .handler(({ data }) =>
     catalogRead(() =>
       phloApi(
@@ -151,7 +151,7 @@ export const getCatalogDetails = createServerFn({ method: 'GET' })
 
 /** The first 50 rows, through the same read-only preview path as the query page. */
 export const getCatalogSample = createServerFn({ method: 'GET' })
-  .inputValidator(tableInput)
+  .validator(tableInput)
   .handler(({ data }) =>
     catalogRead(() =>
       phloApi(
@@ -164,9 +164,7 @@ export const getCatalogSample = createServerFn({ method: 'GET' })
 
 /** Schemas, tables, views and columns whose names contain `q`, across the whole catalog. */
 export const searchCatalog = createServerFn({ method: 'GET' })
-  .inputValidator(
-    z.object({ env: environmentSchema, q: z.string().min(2).max(64) }),
-  )
+  .validator(z.object({ env: environmentSchema, q: z.string().min(2).max(64) }))
   .handler(({ data }) =>
     catalogRead(() =>
       phloApi(

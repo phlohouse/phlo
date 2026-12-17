@@ -2,7 +2,6 @@
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { BellIcon, BellOffIcon, EllipsisIcon, LinkIcon } from 'lucide-react'
-import type { IncidentRecord } from '@/lib/data/api/incidents'
 import { getIncidentSubscription } from '@/lib/data/api/notifications'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,6 +21,7 @@ import {
   setIncidentSubscription,
   updateIncident,
 } from '@/lib/data/api/incidents'
+import type { IncidentRecord } from '@/lib/data/api/incidents'
 
 export function IncidentActions({
   env,

@@ -16,7 +16,7 @@ import json
 import sqlite3
 import threading
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
@@ -316,7 +316,7 @@ class _SqlRunEvidenceStore:
         return f"{self.table_prefix}{name}"
 
     @contextmanager
-    def _transaction(self) -> Iterator[tuple[Any, Any]]:
+    def _transaction(self) -> Generator[tuple[Any, Any], None, None]:
         self._ensure_schema()
         with self._lock:
             connection = self._connect()
@@ -334,7 +334,7 @@ class _SqlRunEvidenceStore:
                 self._close_connection(connection)
 
     @contextmanager
-    def _read_transaction(self) -> Iterator[tuple[Any, Any]]:
+    def _read_transaction(self) -> Generator[tuple[Any, Any], None, None]:
         """Open one consistent read snapshot for a report projection."""
         self._ensure_schema()
         with self._lock:

@@ -1,16 +1,16 @@
 /** Renders an installed source kind's declared fields and writes reviewed project files. */
 import * as React from 'react'
-import type {
-  SourceKind,
-  SourceKindField,
-  SourceWorkflowInput,
-} from '@/lib/data/api/sources'
 import {
   createSourceWorkflow,
   sourceWorkflowInputSchema,
 } from '@/lib/data/api/sources'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import type {
+  SourceKind,
+  SourceKindField,
+  SourceWorkflowInput,
+} from '@/lib/data/api/sources'
 
 type FieldValue = string | boolean | Array<string>
 

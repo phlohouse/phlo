@@ -12,14 +12,14 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
-import { navItems } from './nav-items'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
-import type { Env } from '@/lib/data/types'
 import { getAssetList } from '@/lib/data/api/assets'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
+import { navItems } from './nav-items'
+import type { Env } from '@/lib/data/types'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type Cmd = {
   id: string

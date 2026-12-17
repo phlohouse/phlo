@@ -5,7 +5,7 @@ import { phloApi } from './client'
 
 vi.mock('@tanstack/react-start', () => ({
   createServerFn: () => ({
-    inputValidator: () => ({ handler: (fn: unknown) => fn }),
+    validator: () => ({ handler: (fn: unknown) => fn }),
     handler: (fn: unknown) => fn,
   }),
 }))

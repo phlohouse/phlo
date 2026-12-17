@@ -1,7 +1,5 @@
 /** Review a draft collection against the actual selected-environment asset inventory. */
 import * as React from 'react'
-import type { ApiAsset } from '@/lib/data/api/assets'
-import type { DataProduct } from '@/lib/data/api/data-products'
 import {
   createDataProduct,
   productInputSchema,
@@ -9,6 +7,8 @@ import {
 } from '@/lib/data/api/data-products'
 import { Input } from '@/components/ui/input'
 import { ActionButton as Button } from '@/components/phlo/action-button'
+import type { DataProduct } from '@/lib/data/api/data-products'
+import type { ApiAsset } from '@/lib/data/api/assets'
 
 export function NewProduct({
   env,

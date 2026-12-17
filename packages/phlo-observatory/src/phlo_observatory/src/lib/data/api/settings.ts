@@ -257,7 +257,7 @@ const saveInputSchema = z.object({
 })
 
 export const saveSettings = createServerFn({ method: 'POST' })
-  .inputValidator(saveInputSchema)
+  .validator(saveInputSchema)
   .handler(async ({ data }) => {
     try {
       const current = await phloApi(

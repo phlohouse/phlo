@@ -1,11 +1,5 @@
 /** Collects and validates a new asset audit proposal. */
 import * as React from 'react'
-import type { Env } from '@/lib/data/types'
-import type {
-  AuditProposal,
-  AuditRule,
-  AuditTestResult,
-} from '@/lib/data/api/assets'
 import {
   createAuditProposal,
   getAuditProposal,
@@ -27,6 +21,12 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import type {
+  AuditProposal,
+  AuditRule,
+  AuditTestResult,
+} from '@/lib/data/api/assets'
+import type { Env } from '@/lib/data/types'
 
 type State =
   | { kind: 'idle' }

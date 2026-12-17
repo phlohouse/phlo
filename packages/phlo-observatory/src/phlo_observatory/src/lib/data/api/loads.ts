@@ -52,7 +52,7 @@ export const loadsSchema = z.object({
 export type LoadObservation = z.infer<typeof observationSchema>
 export type LoadsPage = z.infer<typeof loadsSchema>
 export const getLoads = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       after: z.string().optional(),

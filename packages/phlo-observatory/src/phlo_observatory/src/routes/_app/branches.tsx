@@ -3,8 +3,6 @@ import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { GitMergeIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { z } from 'zod'
-import type { Env } from '@/lib/data/types'
-import type { BranchAction, BranchCheck } from '@/lib/data/api/branches'
 import {
   createBranch,
   deleteBranch,
@@ -30,6 +28,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import type { BranchAction, BranchCheck } from '@/lib/data/api/branches'
+import type { Env } from '@/lib/data/types'
 
 const searchSchema = z.object({
   dialog: z.enum(['new-branch', 'merge']).optional(),

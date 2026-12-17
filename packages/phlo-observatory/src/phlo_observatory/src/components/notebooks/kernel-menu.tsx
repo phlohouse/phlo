@@ -7,8 +7,6 @@ import {
   RotateCcwIcon,
   SquareIcon,
 } from 'lucide-react'
-import type { KernelView } from '@/lib/data/api/notebooks'
-import type { KernelPhase } from '@/components/notebooks/use-kernel'
 import { controlKernel, listKernels } from '@/lib/data/api/notebooks'
 import { Dot } from '@/components/phlo/status'
 import { buttonVariants } from '@/components/ui/button'
@@ -21,6 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
+import type { KernelPhase } from '@/components/notebooks/use-kernel'
+import type { KernelView } from '@/lib/data/api/notebooks'
 
 const labels: Record<KernelPhase, string> = {
   disabled: 'Kernels off',

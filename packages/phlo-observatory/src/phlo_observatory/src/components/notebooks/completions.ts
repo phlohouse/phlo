@@ -1,15 +1,15 @@
 /** Editor completions: SQL from the lakehouse catalog, Python from the running kernel. */
 import { PostgreSQL, keywordCompletionSource } from '@codemirror/lang-sql'
+import { getCatalogObjects } from '@/lib/data/api/catalog'
+import { completePython } from '@/lib/data/api/notebooks'
+import { sqlReads } from '@/lib/notebook'
+import type { CatalogObject } from '@/lib/data/api/catalog'
 import type {
   Completion,
   CompletionContext,
   CompletionResult,
   CompletionSource,
 } from '@codemirror/autocomplete'
-import type { CatalogObject } from '@/lib/data/api/catalog'
-import { getCatalogObjects } from '@/lib/data/api/catalog'
-import { completePython } from '@/lib/data/api/notebooks'
-import { sqlReads } from '@/lib/notebook'
 
 const keywords = keywordCompletionSource(PostgreSQL, true)
 

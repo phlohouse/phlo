@@ -1,11 +1,11 @@
 /** Provides checkbox, radio, choice-card, and switch controls. */
-import * as React from 'react'
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox'
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import { Switch as SwitchPrimitive } from '@base-ui/react/switch'
 import { CheckIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Checkbox({
   className,

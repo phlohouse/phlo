@@ -1,8 +1,8 @@
 /** Provides an accessible typed single-value select control. */
-import * as React from 'react'
 import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 type Option<T extends string> = { value: T; label: React.ReactNode }
 

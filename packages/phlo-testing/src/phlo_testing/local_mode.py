@@ -16,7 +16,7 @@ import os
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Generator, Optional
 
 from phlo_testing.mock_dlt import MockDLTResource, mock_dlt_source
 from phlo_testing.mock_iceberg import MockIcebergCatalog
@@ -129,7 +129,7 @@ class LocalTestMode:
 @contextmanager
 def local_test_mode(
     fixture_dir: Optional[Path] = None,
-) -> Iterator["LocalTestMode"]:
+) -> Generator["LocalTestMode", None, None]:
     """Run a block inside local test mode.
 
     Example:

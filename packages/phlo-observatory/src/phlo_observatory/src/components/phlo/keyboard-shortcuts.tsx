@@ -2,7 +2,6 @@
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { KeyboardIcon } from 'lucide-react'
-import type { Env } from '@/lib/data/types'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/separator'
 import {
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { Env } from '@/lib/data/types'
 
 const destinations = {
   o: { to: '/', label: 'Overview' },

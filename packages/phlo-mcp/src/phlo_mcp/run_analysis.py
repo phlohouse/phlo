@@ -24,18 +24,10 @@ def summarize_run_logs(
         (entry.get("metadata") or {}).get("service") or "unknown" for entry in entries
     )
     trace_ids = sorted(
-        {
-            (entry.get("metadata") or {}).get("trace_id")
-            for entry in entries
-            if (entry.get("metadata") or {}).get("trace_id")
-        }
+        {value for entry in entries if (value := (entry.get("metadata") or {}).get("trace_id"))}
     )
     asset_keys = sorted(
-        {
-            (entry.get("metadata") or {}).get("asset_key")
-            for entry in entries
-            if (entry.get("metadata") or {}).get("asset_key")
-        }
+        {value for entry in entries if (value := (entry.get("metadata") or {}).get("asset_key"))}
     )
     messages = [
         {
@@ -65,9 +57,7 @@ def render_run_trace_tree(run_id: str, entries: list[dict[str, Any]], *, limit: 
         return "\n".join(lines)
 
     trace_ids = [
-        (entry.get("metadata") or {}).get("trace_id")
-        for entry in entries
-        if (entry.get("metadata") or {}).get("trace_id")
+        trace_id for entry in entries if (trace_id := (entry.get("metadata") or {}).get("trace_id"))
     ]
     unique_trace_ids = sorted(set(trace_ids))
     if unique_trace_ids:

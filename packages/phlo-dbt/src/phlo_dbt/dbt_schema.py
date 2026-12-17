@@ -35,19 +35,23 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pandera.api.pandas.model_config import BaseConfig as PanderaConfig
 from pandera.pandas import DataFrameModel, Field
 
 from phlo.logging import get_logger
 
 
+class _PhloSchemaConfig(PanderaConfig):
+    """Pandera configuration shared by generated dbt schemas."""
+
+    strict = False
+    coerce = True
+
+
 class PhloSchema(DataFrameModel):
     """Schema base with Phlo defaults: extra columns allowed and values coerced."""
 
-    class Config:
-        """Pandera configuration shared by generated dbt schemas."""
-
-        strict = False
-        coerce = True
+    Config = _PhloSchemaConfig
 
 
 logger = get_logger(__name__)

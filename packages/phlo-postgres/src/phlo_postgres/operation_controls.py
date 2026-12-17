@@ -8,7 +8,7 @@ after crashes. No unresolved claim is automatically expired.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -48,7 +48,7 @@ class PostgresOperationControls:
         self._schema_ready = False
 
     @contextmanager
-    def _transaction(self) -> Iterator[cursor]:
+    def _transaction(self) -> Generator[cursor, None, None]:
         conn = None
         try:
             conn = psycopg2.connect(self._db_url, connect_timeout=5)
@@ -78,7 +78,7 @@ class PostgresOperationControls:
             pass
 
     @contextmanager
-    def reclamation_guard(self, identities: list[tuple[str, str]]) -> Iterator[None]:
+    def reclamation_guard(self, identities: list[tuple[str, str]]) -> Generator[None, None, None]:
         """Hold the claim transaction lock while disposing only quiescent local payloads."""
         with self._transaction() as cur:
             for operation, target in identities:
@@ -342,7 +342,7 @@ class PostgresOperationControls:
             return OperationJournalEntry(**record)
 
     @contextmanager
-    def exclusion(self, operation: str, target: str) -> Iterator[None]:
+    def exclusion(self, operation: str, target: str) -> Generator[None, None, None]:
         """Non-blocking session advisory lock for a compound provider action.
 
         Durable idempotency/journal claims must additionally fence effects whose

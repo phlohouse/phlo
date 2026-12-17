@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Verifies the lineage graph's keyboard-reachable text alternative matches the drawn graph. */
-import * as React from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { LineageGraph, lineageRows } from './lineage-graph'
+import type * as React from 'react'
 import type { LineageColumn } from '@/lib/data/types'
 
 vi.mock('@tanstack/react-router', () => ({

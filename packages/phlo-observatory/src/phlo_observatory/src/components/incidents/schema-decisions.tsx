@@ -2,11 +2,6 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { GitBranchIcon, RefreshCwIcon } from 'lucide-react'
-import type {
-  BranchSchemaComparison,
-  getBranchDetail,
-  getBranchesPage,
-} from '@/lib/data/api/branches'
 import {
   getBranchSchemaDiff,
   getBranchDetail as loadBranchDetail,
@@ -21,6 +16,11 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import type {
+  BranchSchemaComparison,
+  getBranchDetail,
+  getBranchesPage,
+} from '@/lib/data/api/branches'
 
 type Detail = Awaited<ReturnType<typeof getBranchDetail>>
 type Refs = Awaited<ReturnType<typeof getBranchesPage>>

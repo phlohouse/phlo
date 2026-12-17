@@ -2,7 +2,6 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { ArrowRightIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react'
-import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 import {
   getStagingOverview,
   promoteStaging,
@@ -29,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
+import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 
 export const Route = createFileRoute('/_app/staging')({
   loaderDeps: ({ search }) => ({ env: search.env }),

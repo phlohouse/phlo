@@ -28,11 +28,11 @@ import {
 } from '@codemirror/autocomplete'
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
+import { phloHighlight, phloTheme } from '@/components/query/sql-editor'
+import { cn } from '@/lib/utils'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import type { StringStream } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
-import { phloHighlight, phloTheme } from '@/components/query/sql-editor'
-import { cn } from '@/lib/utils'
 
 const keywords = new Set(
   'and as assert async await break class continue def del elif else except finally for from global if import in is lambda match case nonlocal not or pass raise return try while with yield'.split(

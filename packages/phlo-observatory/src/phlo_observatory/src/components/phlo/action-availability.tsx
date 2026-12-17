@@ -1,10 +1,10 @@
 /** Shares deployment preflight and caches resource-specific checks per actor/environment. */
 import * as React from 'react'
+import { getActionAvailability } from '@/lib/data/api/action-availability'
 import type {
   ActionAvailability,
   ActionContext,
 } from '@/lib/data/api/action-availability'
-import { getActionAvailability } from '@/lib/data/api/action-availability'
 
 const unavailable = {
   allowed: false,

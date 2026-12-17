@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated, Any
@@ -68,7 +68,7 @@ class AuditChainVerification(WireModel):
 
 
 @contextmanager
-def _audit_store() -> Iterator[AuditStore]:
+def _audit_store() -> Generator[AuditStore, None, None]:
     dsn = get_process_settings().phlo_run_evidence_db_url
     if not dsn:
         raise BackendUnavailableError("Durable audit storage is unavailable.")

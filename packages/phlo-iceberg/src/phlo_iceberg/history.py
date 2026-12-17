@@ -26,7 +26,12 @@ from phlo.capabilities.history import (
     HistoryPolicy,
 )
 from phlo_iceberg.catalog import get_catalog
-from phlo_iceberg.schema_alignment import SchemaPolicy, prepare_arrow_write, validate_schema_policy
+from phlo_iceberg.schema_alignment import (
+    SchemaPolicy,
+    prepare_arrow_write,
+    validate_schema_policy,
+    without_commit_retries,
+)
 from phlo_iceberg.tables import (
     _current_snapshot_id,
     _finish_iceberg_commit,
@@ -272,7 +277,10 @@ def history_to_table(
         table = catalog.load_table(table_name)
         _check_additions(table, additions)
         transaction, aligned, additions = prepare_arrow_write(
-            table, source, table_name=table_name, schema_policy=schema_policy
+            without_commit_retries(table),
+            source,
+            table_name=table_name,
+            schema_policy=schema_policy,
         )
         # Fingerprint the staged schema, including IDs of new comparison fields.
         properties = _policy_properties(transaction.table_metadata.schema(), policy)

@@ -93,7 +93,7 @@ const validationSchema = z.object({
 })
 
 export const getSources = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({ env: environmentSchema, cursor: z.string().optional() }),
   )
   .handler(async ({ data }) => {
@@ -116,7 +116,7 @@ export const getSourceKinds = createServerFn({ method: 'GET' }).handler(
 )
 
 export const createSourceWorkflow = createServerFn({ method: 'POST' })
-  .inputValidator(sourceWorkflowInputSchema)
+  .validator(sourceWorkflowInputSchema)
   .handler(async ({ data }) => {
     const result = await phloApi(
       'api/v1/authoring/workflows',

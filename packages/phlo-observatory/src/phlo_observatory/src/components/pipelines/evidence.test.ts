@@ -1,5 +1,6 @@
 /** Tests scoped pipeline history, source correlations and maintenance windows. */
 import { expect, it } from 'vitest'
+import { collectRunPages } from '@/lib/data/api/pipelines'
 import {
   correlatedFailures,
   overlappingMaintenance,
@@ -8,7 +9,6 @@ import {
 } from './evidence'
 import { pipelineSearchSchema } from './bits'
 import type { ApiRun } from '@/lib/data/api/pipelines'
-import { collectRunPages } from '@/lib/data/api/pipelines'
 
 function run(id: string, job: string, minute = 0): ApiRun {
   return {

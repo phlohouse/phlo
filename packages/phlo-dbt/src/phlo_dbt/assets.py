@@ -187,7 +187,7 @@ def _run_dbt_model(
     partition_key = runtime.partition_key
     full_refresh = runtime.tags.get("phlo/full_refresh_asset") == asset_key
     nodes = manifest.get("nodes") or {}
-    node = {unique_id: nodes[unique_id]} if unique_id in nodes else {}
+    node = {unique_id: nodes[unique_id]} if unique_id is not None and unique_id in nodes else {}
     unchanged = (
         frozenset() if full_refresh else frozenset(unchanged_seeds(project_dir, target, node))
     )

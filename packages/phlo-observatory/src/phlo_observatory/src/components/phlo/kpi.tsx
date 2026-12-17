@@ -1,8 +1,8 @@
 /** Displays compact KPI cards and labelled statistics. */
-import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { Eyebrow } from './page'
 import { cn } from '@/lib/utils'
+import { Eyebrow } from './page'
+import type * as React from 'react'
 
 /** KPI card: eyebrow, big number with a short qualifier, and a line or bar under it. */
 export function KpiCard({

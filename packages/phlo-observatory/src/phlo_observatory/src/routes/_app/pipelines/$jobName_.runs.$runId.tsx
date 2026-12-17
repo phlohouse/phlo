@@ -1,5 +1,4 @@
 /** Opens a scoped run with its details, full-width logs, and guarded controls. */
-import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import {
   cancelRun,
@@ -19,6 +18,7 @@ import {
   RunLogsPanel,
   formatRunLogTimestamp,
 } from '@/components/pipelines/run-logs'
+import type * as React from 'react'
 
 export const Route = createFileRoute('/_app/pipelines/$jobName_/runs/$runId')({
   loaderDeps: ({ search }) => ({ env: search.env }),

@@ -194,9 +194,9 @@ def list(all: bool, format: str):
             for ref in sorted(refs, key=lambda x: x["name"]):
                 default_marker = "●" if ref["is_default"] else ""
                 table.add_row(
-                    ref["name"],
-                    ref["type"],
-                    ref["hash"],
+                    str(ref["name"]),
+                    str(ref["type"]),
+                    str(ref["hash"]),
                     default_marker,
                 )
 

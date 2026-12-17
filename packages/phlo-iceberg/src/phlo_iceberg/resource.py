@@ -2110,7 +2110,11 @@ class IcebergResource:
             "candidate_files": candidates,
             "retained_file_count": stats.get("file_count"),
             "retained_bytes": stats.get("total_size_bytes"),
-            "protected_snapshot_ids": sorted({current_snapshot_id, *refs.values()} - {None}),
+            "protected_snapshot_ids": sorted(
+                snapshot_id
+                for snapshot_id in {current_snapshot_id, *refs.values()}
+                if snapshot_id is not None
+            ),
             "table_snapshot_refs": refs,
             "table_snapshot_ref_evidence": "available" if refs_available else "unavailable",
             "catalog_ref_evidence": live.catalog_evidence,

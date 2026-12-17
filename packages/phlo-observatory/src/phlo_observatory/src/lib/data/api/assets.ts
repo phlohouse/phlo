@@ -371,7 +371,7 @@ export const previewFilterSchema = z.union([
 export type PreviewFilter = z.infer<typeof previewFilterSchema>
 
 export const getAssetPreview = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -387,7 +387,7 @@ export const getAssetPreview = createServerFn({ method: 'GET' })
   )
 
 export const rollbackAssetSnapshot = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       table_name: z.string().min(1),
@@ -526,7 +526,7 @@ export function assetListPosition(page: number, itemCount: number) {
 }
 
 export const getAssetList = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.union([
       environmentSchema,
       z.object({ env: environmentSchema, cursor: z.string().optional() }),
@@ -541,7 +541,7 @@ export const getAssetList = createServerFn({ method: 'GET' })
   })
 
 export const getAssetDetail = createServerFn({ method: 'GET' })
-  .inputValidator(assetRequest)
+  .validator(assetRequest)
   .handler(async ({ data: { env, id, tab } }) => {
     const asset = await phloApi(
       `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
@@ -659,7 +659,7 @@ export const getAssetDetail = createServerFn({ method: 'GET' })
   })
 
 export const startAssetExactRowCount = createServerFn({ method: 'POST' })
-  .inputValidator(assetRequest.pick({ env: true, id: true }))
+  .validator(assetRequest.pick({ env: true, id: true }))
   .handler(({ data }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(data.id)}/row-count?env=${data.env}`,
@@ -722,7 +722,7 @@ export type MaterializationEstimate = z.infer<
 export type MaterializationInput = z.infer<typeof materializationInputSchema>
 
 export const getMaterializationEstimate = createServerFn({ method: 'GET' })
-  .inputValidator(materializationInputSchema)
+  .validator(materializationInputSchema)
   .handler(({ data: { id, ...data } }) => {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(data))
@@ -735,7 +735,7 @@ export const getMaterializationEstimate = createServerFn({ method: 'GET' })
   })
 
 export const materializeAsset = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     materializationInputSchema.safeExtend({
       idempotency_key: z.string().uuid(),
       plan_hash: z.string().min(1),
@@ -773,7 +773,7 @@ export const materializeAsset = createServerFn({ method: 'POST' })
   })
 
 export const backfillAsset = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -805,7 +805,7 @@ export const backfillAsset = createServerFn({ method: 'POST' })
   )
 
 export const createAuditProposal = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -833,7 +833,7 @@ export const createAuditProposal = createServerFn({ method: 'POST' })
   )
 
 export const getAuditProposal = createServerFn({ method: 'GET' })
-  .inputValidator(auditProposalRequest)
+  .validator(auditProposalRequest)
   .handler(({ data }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}?env=${data.env}`,
@@ -843,7 +843,7 @@ export const getAuditProposal = createServerFn({ method: 'GET' })
   )
 
 export const testAuditProposal = createServerFn({ method: 'POST' })
-  .inputValidator(auditProposalRequest)
+  .validator(auditProposalRequest)
   .handler(({ data }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}/test?env=${data.env}`,
@@ -853,7 +853,7 @@ export const testAuditProposal = createServerFn({ method: 'POST' })
   )
 
 export const publishAuditProposal = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     auditProposalRequest.extend({
       expected_source_digest: z.string().regex(/^[a-f0-9]{64}$/),
       idempotency_key: z.string().uuid(),

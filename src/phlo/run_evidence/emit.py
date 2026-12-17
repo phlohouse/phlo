@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -31,7 +31,7 @@ _EVIDENCE_SCOPE: ContextVar[dict[str, Any] | None] = ContextVar(
 @contextmanager
 def evidence_scope(
     *, project_id: str | None, run_id: str | None, attempt: int | None = 1
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Make one run's correlation available to the capabilities it calls.
 
     An asset provider wraps the work it delegates (a table write, say) in this

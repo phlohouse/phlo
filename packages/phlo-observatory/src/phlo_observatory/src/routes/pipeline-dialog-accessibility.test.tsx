@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import * as React from 'react'
 import {
   cleanup,
   fireEvent,
@@ -11,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { Route } from './_app/pipelines/$jobName'
+import type * as React from 'react'
 
 const pipelineData = {
   job: {

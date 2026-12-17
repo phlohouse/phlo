@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /** Verifies the assets table keeps header and cell semantics through sorting, paging and empty states. */
-import * as React from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { Route } from './_app/assets/index'
+import type * as React from 'react'
 import type { ApiAsset } from '@/lib/data/api/assets'
 
 type Search = {

@@ -4,9 +4,6 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { SearchIcon } from 'lucide-react'
 import { z } from 'zod'
 import { useTable } from '@tanstack/react-table'
-import type { Env, Layer } from '@/lib/data/types'
-import type { ApiAsset } from '@/lib/data/api/assets'
-import type { SortingState } from '@tanstack/react-table'
 import {
   assetFreshness,
   assetListCursorForEnv,
@@ -30,6 +27,9 @@ import {
   formatInventoryBytes,
   formatInventoryCount,
 } from '@/lib/data/assets-table'
+import type { SortingState } from '@tanstack/react-table'
+import type { ApiAsset } from '@/lib/data/api/assets'
+import type { Env, Layer } from '@/lib/data/types'
 
 type Chip = 'all' | 'attention' | Layer
 

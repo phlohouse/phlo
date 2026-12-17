@@ -12,8 +12,6 @@ import {
   SearchIcon,
   Trash2Icon,
 } from 'lucide-react'
-import type { TreeNode } from '@/lib/notebook'
-import type { FileAction } from '@/components/notebooks/file-dialogs'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +23,8 @@ import { notebookTree } from '@/lib/notebook'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { FileAction } from '@/components/notebooks/file-dialogs'
+import type { TreeNode } from '@/lib/notebook'
 
 function Folder({
   node,

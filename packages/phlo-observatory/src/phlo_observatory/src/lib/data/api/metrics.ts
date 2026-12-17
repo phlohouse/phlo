@@ -59,7 +59,7 @@ export type MetricModel = z.infer<typeof modelSchema>
 export type MetricSource = z.infer<typeof sourceDetailSchema>
 
 export const getMetricsWorkspace = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       include_archived: z.boolean().optional(),
@@ -90,7 +90,7 @@ export const getMetricsWorkspace = createServerFn({ method: 'GET' })
   })
 
 export const getMetricSource = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(({ data: { env, id } }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
@@ -100,7 +100,7 @@ export const getMetricSource = createServerFn({ method: 'GET' })
   )
 
 export const getMetricModel = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(({ data: { env, id } }) =>
     phloApi(
       `api/v1/metric-models/${encodeURIComponent(id)}?env=${env}`,
@@ -110,7 +110,7 @@ export const getMetricModel = createServerFn({ method: 'GET' })
   )
 
 export const changeMetricLifecycle = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -127,7 +127,7 @@ export const changeMetricLifecycle = createServerFn({ method: 'POST' })
   )
 
 export const reclaimMetricDraft = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -157,7 +157,7 @@ export const reclaimMetricDraft = createServerFn({ method: 'POST' })
   )
 
 export const exportMetricDraft = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(({ data: { env, id } }) =>
     phloApi(
       `api/v1/metric-models/${encodeURIComponent(id)}/export?env=${env}`,
@@ -175,7 +175,7 @@ export const exportMetricDraft = createServerFn({ method: 'GET' })
   )
 
 export const saveMetricModel = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       definition: metricDefinitionSchema,
@@ -197,7 +197,7 @@ export const saveMetricModel = createServerFn({ method: 'POST' })
   )
 
 export const getMetricPreviewSql = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),

@@ -35,10 +35,6 @@ class CsvSourceAdapter:
         csv_path = Path(source.path)
         if not csv_path.exists():
             errors.append(f"CSV file not found: {csv_path}")
-        if source.query:
-            errors.append("source.query is not supported for csv source")
-        if source.table:
-            errors.append("source.table is not supported for csv source")
         return errors
 
     def read_chunks(

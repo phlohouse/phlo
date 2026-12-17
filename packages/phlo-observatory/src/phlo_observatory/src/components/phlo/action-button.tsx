@@ -1,9 +1,9 @@
 /** Applies Phlo availability policy without coupling the presentation button to APIs. */
 import * as React from 'react'
-import type { ActionContext } from '@/lib/data/api/action-availability'
 import { Button } from '@/components/ui/button'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { useGroupedActionReason } from '@/components/ui/action-group'
+import type { ActionContext } from '@/lib/data/api/action-availability'
 
 export function ActionButton({
   operation,

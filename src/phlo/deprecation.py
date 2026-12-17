@@ -92,7 +92,7 @@ def deprecated(
                 original_init(self, *args, **kwargs)
 
             # reason: wrapping a class constructor in place is the point of this helper
-            target.__init__ = __init__  # type: ignore[method-assign]
+            target.__init__ = __init__  # ty: ignore[invalid-assignment]
             return target
 
         @functools.wraps(target)

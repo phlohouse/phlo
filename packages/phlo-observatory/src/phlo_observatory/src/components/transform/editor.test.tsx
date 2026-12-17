@@ -14,11 +14,11 @@ import {
 } from '@tanstack/react-router'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { routeTree } from '@/routeTree.gen'
 import { TransformEditor } from './editor'
 import type { TransformModel } from '@/lib/data/api/transform'
 import type { TransformDraftSummary } from '@/lib/data/api/transform-editor'
 import type { ReactElement } from 'react'
-import { routeTree } from '@/routeTree.gen'
 
 function render(element: ReactElement) {
   const router = createRouter({

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 /** Exercises the real query route and its shared pending/error boundary. */
-import * as React from 'react'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Route } from './_app/query'
-import { Route as ShellRoute } from './_app'
-import type { QuerySession } from '@/lib/data/api/query'
-import type * as QueryApi from '@/lib/data/api/query'
 import { PhloApiError } from '@/lib/data/api/client'
 import { clearQueryWorkspaces } from '@/lib/query-workspace'
+import { Route } from './_app/query'
+import { Route as ShellRoute } from './_app'
+import type * as React from 'react'
+import type { QuerySession } from '@/lib/data/api/query'
+import type * as QueryApi from '@/lib/data/api/query'
 
 const submit = vi.hoisted(() => vi.fn())
 const state = {

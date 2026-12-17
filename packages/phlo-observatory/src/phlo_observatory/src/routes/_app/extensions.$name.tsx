@@ -6,7 +6,6 @@
  */
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
 import {
   getExtensionAssetSource,
   getInstalledExtensions,
@@ -16,6 +15,7 @@ import {
   loadBrowserExtensionModule,
 } from '@/components/phlo/extension-slots'
 import { PageHeader } from '@/components/phlo/page'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type LoaderData =
   | { kind: 'not_found'; name: string }

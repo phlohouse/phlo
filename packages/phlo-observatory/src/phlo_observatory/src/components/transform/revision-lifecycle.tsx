@@ -1,5 +1,4 @@
 /** Saved SQL stays reviewable when archived; source handoff never applies files. */
-import type { TransformDraft } from '@/lib/data/api/transform-editor'
 import {
   archiveTransformDraft,
   getTransformHandoff,
@@ -11,6 +10,7 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
+import type { TransformDraft } from '@/lib/data/api/transform-editor'
 
 export function RevisionLifecycle({
   env,

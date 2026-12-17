@@ -16,7 +16,6 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOT = REPO_ROOT / ".github" / "workflows"
-EXPECTED_UV_VERSION = "0.12.1"
 EXPECTED_RELX_VERSION = "v1.5.0"
 EXPECTED_RELX_REVISION = "5dc88dc73d728dd1560444baadf66d6115c1bec2"
 EXPECTED_ZIZMOR_VERSION = "1.31.0"
@@ -76,7 +75,11 @@ def test_workflow_actions_are_sha_pinned() -> None:
 
 
 def test_setup_uv_steps_pin_the_repository_uv_version() -> None:
-    """Every setup-uv step must request exactly the repository uv version."""
+    """Every setup-uv step must request the same exact uv version.
+
+    Renovate bumps every step together, so the pin lives in the workflows only.
+    """
+    versions: dict[str, set[str]] = {}
     for path in _workflow_paths():
         for step in _iter_steps(_parse_yaml(path)):
             uses = step.get("uses")
@@ -84,9 +87,11 @@ def test_setup_uv_steps_pin_the_repository_uv_version() -> None:
                 continue
             with_block = step.get("with")
             version = with_block.get("version") if isinstance(with_block, dict) else None
-            assert version == EXPECTED_UV_VERSION, (
-                f"{path.name}: setup-uv is not pinned to {EXPECTED_UV_VERSION}"
+            assert isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version), (
+                f"{path.name}: setup-uv must pin an exact uv version, not {version!r}"
             )
+            versions.setdefault(version, set()).add(path.name)
+    assert len(versions) == 1, f"setup-uv steps disagree on the uv version: {versions}"
 
 
 def test_release_workflow_pins_releasex_immutably() -> None:

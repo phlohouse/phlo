@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
@@ -76,7 +76,7 @@ def _resolve_project_path(path: str) -> Path:
 
 
 @contextmanager
-def _project_cwd() -> Iterator[None]:
+def _project_cwd() -> Generator[None, None, None]:
     """Enter the project root for code that resolves relative paths against it.
 
     os.chdir is process-global, so the lock serializes concurrent requests.

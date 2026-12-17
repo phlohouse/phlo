@@ -5,9 +5,9 @@ import {
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
 import { ThemeProvider, themeInitScript } from '@/lib/theme'
 import { TooltipProvider } from '@/components/ui/menu'
+import type { ReactNode } from 'react'
 import '@/styles.css'
 
 export const Route = createRootRoute({

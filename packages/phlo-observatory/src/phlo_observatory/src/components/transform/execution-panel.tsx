@@ -1,10 +1,5 @@
 /** Candidate execution preserves immutable source and real native run identity. */
 import * as React from 'react'
-import type {
-  TransformCompilation,
-  TransformDraft,
-  TransformExecution,
-} from '@/lib/data/api/transform-editor'
 import {
   archiveTransformExecution,
   executeTransformDraft,
@@ -24,6 +19,11 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
+import type {
+  TransformCompilation,
+  TransformDraft,
+  TransformExecution,
+} from '@/lib/data/api/transform-editor'
 
 type Props = {
   env: string

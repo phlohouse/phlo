@@ -1,8 +1,8 @@
 /** Provides toggle-group and segmented-choice controls. */
-import * as React from 'react'
 import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 /** Segmented control (the "seg" from the design): 24 h / 7 d / 30 d, List / Timeline… */
 function ToggleGroup({

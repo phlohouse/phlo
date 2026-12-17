@@ -2,10 +2,10 @@
 import * as React from 'react'
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { CircleCheckIcon, SearchXIcon, TriangleAlertIcon } from 'lucide-react'
-import type { ErrorComponentProps } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import type { ErrorComponentProps } from '@tanstack/react-router'
 
 /** Empty state: say what's fine, and when it was last checked. */
 export function EmptyState({

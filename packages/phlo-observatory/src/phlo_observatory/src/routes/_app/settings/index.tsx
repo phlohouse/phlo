@@ -15,9 +15,6 @@ import {
   SparklesIcon,
   SquareTerminalIcon,
 } from 'lucide-react'
-import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
-import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import {
   PhloApiError,
   environmentServices,
@@ -44,6 +41,9 @@ import { cn } from '@/lib/utils'
 import { PanelUnavailable } from '@/components/phlo/states'
 import { getReadiness } from '@/lib/data/api/readiness'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
+import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
+import type { ObservatoryServiceList } from '@/lib/data/api/client'
 
 export const Route = createFileRoute('/_app/settings/')({
   loaderDeps: ({ search }) => ({ env: search.env }),

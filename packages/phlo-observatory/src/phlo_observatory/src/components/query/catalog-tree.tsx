@@ -1,10 +1,10 @@
 /** Renders an expandable query catalog for opening table preview queries. */
 import * as React from 'react'
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from 'lucide-react'
-import type { SavedQuery } from '@/lib/data/api/query'
-import type { QueryTable } from '@/lib/query-workspace'
 import { queryTableName } from '@/lib/query-workspace'
 import { cn } from '@/lib/utils'
+import type { SavedQuery } from '@/lib/data/api/query'
+import type { QueryTable } from '@/lib/query-workspace'
 
 type Catalog = {
   name: string

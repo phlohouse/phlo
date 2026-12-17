@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /** Verifies the members and service-account tables keep header and cell semantics in populated and empty states. */
-import * as React from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import userEvent from '@testing-library/user-event'
+import { changeMemberRoles } from '@/lib/data/api/admin'
 import { Route } from './_app/settings/members'
+import type * as React from 'react'
 import type {
   AdminInvitation,
   AdminMember,
   AdminRoleCatalog,
   AdminServiceAccount,
 } from '@/lib/data/api/admin'
-import { changeMemberRoles } from '@/lib/data/api/admin'
 
 const state: {
   members: Array<AdminMember>

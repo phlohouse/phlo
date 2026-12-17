@@ -1,7 +1,7 @@
 /** Provides labelled form-field and help-text primitives. */
-import * as React from 'react'
 import { Field as FieldPrimitive } from '@base-ui/react/field'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 /** Label + control + help text, built on Base UI Field so labels and descriptions are wired up for screen readers. */
 function Field({

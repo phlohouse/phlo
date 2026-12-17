@@ -165,7 +165,12 @@ class IcebergReleaseStore:
         """
         import pyarrow as pa
         from pyiceberg.exceptions import CommitFailedException
+        from pyiceberg.table import TableProperties
 
+        # PyIceberg 0.12 would otherwise retry a conflict against the newer
+        # ledger. Only this in-memory Table changes, not the catalog table.
+        properties = {**version.metadata.properties, TableProperties.COMMIT_NUM_RETRIES: "0"}
+        version.metadata = version.metadata.model_copy(update={"properties": properties})
         arrow = pa.Table.from_pylist(rows, schema=version.schema().as_arrow())
         try:
             version.append(arrow)

@@ -91,11 +91,30 @@ class FileParser(Protocol):
     its output changes so files are parsed again.
     """
 
-    name: str
-    version: str
-    extensions: frozenset[str]
-    media_types: frozenset[str]
-    priority: int
+    @property
+    def name(self) -> str:
+        """The parser's catalogue name."""
+        ...
+
+    @property
+    def version(self) -> str:
+        """Changes whenever the parser's output changes."""
+        ...
+
+    @property
+    def extensions(self) -> frozenset[str]:
+        """File extensions this parser reads, such as ``.pdf``."""
+        ...
+
+    @property
+    def media_types(self) -> frozenset[str]:
+        """Media types this parser reads; ``text/*`` style wildcards allowed."""
+        ...
+
+    @property
+    def priority(self) -> int:
+        """Higher wins when several parsers match a file."""
+        ...
 
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
         """Parse one file."""

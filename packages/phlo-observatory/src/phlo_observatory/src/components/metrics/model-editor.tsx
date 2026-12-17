@@ -1,15 +1,15 @@
 /** Edits explicitly draft metric definitions against an observed source schema. */
 import * as React from 'react'
 import { PlusIcon, XIcon } from 'lucide-react'
+import { getMetricSource, saveMetricModel } from '@/lib/data/api/metrics'
+import { ActionButton as Button } from '@/components/phlo/action-button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type {
   MetricDefinition,
   MetricModel,
   MetricSource,
 } from '@/lib/data/api/metrics'
-import { getMetricSource, saveMetricModel } from '@/lib/data/api/metrics'
-import { ActionButton as Button } from '@/components/phlo/action-button'
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 
 export function metricColumnKind(
   value: string | null,

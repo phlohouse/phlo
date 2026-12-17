@@ -8,7 +8,7 @@ resolve. A store that cannot be attached is refused with a message naming it.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -269,7 +269,9 @@ class DuckDBEngine:
         return table_store_attachment(read_only=True).alias
 
     @contextmanager
-    def connect(self, *, read_only: bool | None = None) -> Iterator[duckdb.DuckDBPyConnection]:
+    def connect(
+        self, *, read_only: bool | None = None
+    ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
         attachment = table_store_attachment(
             read_only=self.read_only if read_only is None else read_only
         )

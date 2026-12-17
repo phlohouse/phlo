@@ -14,18 +14,18 @@ import {
   SearchIcon,
   TableIcon,
 } from 'lucide-react'
-import type {
-  CatalogHit,
-  CatalogObject,
-  CatalogObjects,
-} from '@/lib/data/api/catalog'
-import type { TableRef } from '@/components/notebooks/table-details'
 import { getCatalogObjects, searchCatalog } from '@/lib/data/api/catalog'
 import { TableDetailsDialog } from '@/components/notebooks/table-details'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import type { TableRef } from '@/components/notebooks/table-details'
+import type {
+  CatalogHit,
+  CatalogObject,
+  CatalogObjects,
+} from '@/lib/data/api/catalog'
 
 type Level = {
   state: 'loading' | 'ready' | 'error'

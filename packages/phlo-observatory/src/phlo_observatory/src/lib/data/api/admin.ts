@@ -33,7 +33,7 @@ const roleCatalogSchema = z.object({
 })
 export type AdminRoleCatalog = z.infer<typeof roleCatalogSchema>
 export const checkMyPermission = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       action: z.string().min(1).max(120),
       resourceType: z.string().min(1).max(120),
@@ -246,7 +246,7 @@ const roleChangeInput = actionInput.extend({
   operationId: z.string().uuid(),
 })
 export const changeMemberRoles = createServerFn({ method: 'POST' })
-  .inputValidator(roleChangeInput)
+  .validator(roleChangeInput)
   .handler(async ({ data }) => {
     const roles = normalizeRoles(data.roles)
     const values = {
@@ -291,7 +291,7 @@ const invitationInput = actionInput.extend({
   operationId: z.string().uuid(),
 })
 export const createInvitation = createServerFn({ method: 'POST' })
-  .inputValidator(invitationInput)
+  .validator(invitationInput)
   .handler(async ({ data }) => {
     const email = data.email.toLowerCase()
     const roles = normalizeRoles(data.roles)
@@ -324,7 +324,7 @@ const serviceCreateInput = actionInput.extend({
   operationId: z.string().uuid(),
 })
 export const createServiceAccount = createServerFn({ method: 'POST' })
-  .inputValidator(serviceCreateInput)
+  .validator(serviceCreateInput)
   .handler(async ({ data }) => {
     const roles = normalizeRoles(data.roles)
     try {
@@ -360,7 +360,7 @@ const serviceRevokeInput = actionInput.extend({
   operationId: z.string().uuid(),
 })
 export const revokeServiceAccount = createServerFn({ method: 'POST' })
-  .inputValidator(serviceRevokeInput)
+  .validator(serviceRevokeInput)
   .handler(async ({ data }) => {
     try {
       const signature = await sign({
@@ -405,7 +405,7 @@ function auditQuery(data: z.infer<typeof auditFilters>) {
 }
 
 export const getAuditLog = createServerFn({ method: 'GET' })
-  .inputValidator(auditFilters)
+  .validator(auditFilters)
   .handler(async ({ data }) => {
     const query = auditQuery(data)
     query.set('limit', '500')
@@ -418,7 +418,7 @@ export const getAuditLog = createServerFn({ method: 'GET' })
   })
 
 export const exportAuditLog = createServerFn({ method: 'GET' })
-  .inputValidator(auditFilters)
+  .validator(auditFilters)
   .handler(({ data }) => {
     const query = auditQuery(data)
     query.set('limit', '5000')

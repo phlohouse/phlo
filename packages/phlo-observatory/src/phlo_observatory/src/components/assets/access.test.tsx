@@ -4,14 +4,14 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
-import { AccessTab } from './access'
-import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
 import {
   columnAccess,
   isRestricted,
   restrictedLabel,
   restrictedReaders,
 } from '@/lib/table-access'
+import { AccessTab } from './access'
+import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
 
 afterEach(cleanup)
 

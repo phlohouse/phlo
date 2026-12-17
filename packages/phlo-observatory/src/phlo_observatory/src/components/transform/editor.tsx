@@ -2,16 +2,6 @@
 import * as React from 'react'
 import { useBlocker } from '@tanstack/react-router'
 import { MaximizeIcon, MinimizeIcon } from 'lucide-react'
-import { CandidateExecutionPanel } from './execution-panel'
-import { DraftComparison, RevisionHistory } from './revision-history'
-import { RevisionLifecycle } from './revision-lifecycle'
-import type { TransformModel } from '@/lib/data/api/transform'
-import type {
-  TransformCompilation,
-  TransformDraft,
-  TransformDraftSummary,
-  TransformSource,
-} from '@/lib/data/api/transform-editor'
 import {
   compileTransformDraft,
   getTransformDraft,
@@ -25,6 +15,16 @@ import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import { RevisionLifecycle } from './revision-lifecycle'
+import { DraftComparison, RevisionHistory } from './revision-history'
+import { CandidateExecutionPanel } from './execution-panel'
+import type {
+  TransformCompilation,
+  TransformDraft,
+  TransformDraftSummary,
+  TransformSource,
+} from '@/lib/data/api/transform-editor'
+import type { TransformModel } from '@/lib/data/api/transform'
 
 type Props = {
   env: string

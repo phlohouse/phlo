@@ -1,7 +1,6 @@
 /** Commit saved notebooks, and models promoted from them, to the project's git branch. */
 import * as React from 'react'
 import { GitBranchIcon, Loader2Icon } from 'lucide-react'
-import type { GitState } from '@/lib/data/api/notebook-publish'
 import {
   commitNotebookFiles,
   getNotebookGit,
@@ -19,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Mono } from '@/components/phlo/status'
+import type { GitState } from '@/lib/data/api/notebook-publish'
 
 function Note({
   children,

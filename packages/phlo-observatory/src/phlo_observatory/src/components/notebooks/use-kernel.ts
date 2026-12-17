@@ -1,6 +1,5 @@
 /** This notebook's kernel: start it (installing packages first), run cells in the background, poll, stop. */
 import * as React from 'react'
-import type { CellRun, KernelView } from '@/lib/data/api/notebooks'
 import {
   controlKernel,
   getCellRun,
@@ -8,6 +7,7 @@ import {
   startCellRun,
   startKernel,
 } from '@/lib/data/api/notebooks'
+import type { CellRun, KernelView } from '@/lib/data/api/notebooks'
 
 export type KernelPhase =
   'disabled' | 'off' | 'installing' | 'starting' | 'failed' | 'idle' | 'busy'

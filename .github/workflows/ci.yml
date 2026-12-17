@@ -32,7 +32,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: wheel-build
 
       - name: Validate workflow YAML
@@ -101,7 +101,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: installed-providers
 
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -144,7 +144,7 @@ jobs:
           filter: blob:none
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: ${{ needs.ci-config.outputs.python == 'true' && 'workspace-dev-3.12' || 'source-contract-tools' }}
       - name: Install Python workspace
         if: needs.ci-config.outputs.python == 'true'
@@ -226,7 +226,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: package-tests-${{ matrix.group }}-${{ matrix.python-version }}-${{ matrix.packages }}
 
       - name: Set up Python
@@ -253,8 +253,10 @@ jobs:
 
             echo "::group::${package}"
             set +e
+            # uv 0.13 syncs only the package's own groups with --package; the
+            # package tests rely on the workspace dev group (e.g. Airflow itself).
             COVERAGE_FILE="test-results/.coverage.${package}" \
-              uv run --python ${{ matrix.python-version }} --locked --package "${package}" --with-editable ./packages/phlo-testing --with pytest --with pytest-xdist --with pytest-timeout --with pytest-cov==7.1.0 \
+              uv run --python ${{ matrix.python-version }} --locked --package "${package}" --group dev --with-editable ./packages/phlo-testing --with pytest --with pytest-xdist --with pytest-timeout --with pytest-cov==7.1.0 \
               pytest -m "not integration" -n "${PYTEST_WORKERS}" --dist worksteal --timeout=300 --tb=short "${test_dir}" --junitxml="test-results/${package}.xml" --cov="${package//-/_}" --cov-report=
             exit_code=$?
             set -e
@@ -353,7 +355,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           enable-cache: false
       - name: Install locked coverage tools
         run: |

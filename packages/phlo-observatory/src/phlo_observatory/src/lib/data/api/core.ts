@@ -40,7 +40,7 @@ const incidentsPageSchema = z.object({
 })
 
 export const getEnvironments = createServerFn({ method: 'GET' })
-  .inputValidator(z.string())
+  .validator(z.string())
   .handler(async ({ data: selected }) => {
     const [discovery, me] = await Promise.all([
       phloApi(
@@ -87,7 +87,7 @@ export const getEnvironments = createServerFn({ method: 'GET' })
   })
 
 export const getShell = createServerFn({ method: 'GET' })
-  .inputValidator(environmentSchema)
+  .validator(environmentSchema)
   .handler(async ({ data: env }) => {
     const [
       overview,
@@ -211,9 +211,7 @@ const runsPageSchema = z.object({
 })
 
 export const getOverview = createServerFn({ method: 'GET' })
-  .inputValidator(
-    z.object({ env: environmentSchema, range: overviewRangeSchema }),
-  )
+  .validator(z.object({ env: environmentSchema, range: overviewRangeSchema }))
   .handler(async ({ data: { env, range } }) => {
     const [overview, sources, layers, runs, incidents] = await Promise.all([
       optionalRead(

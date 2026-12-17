@@ -97,9 +97,20 @@ def runtime_ref_from_tags(tags: Mapping[str, object]) -> str | None:
 class RuntimeContext(Protocol):
     """Orchestrator-agnostic runtime context."""
 
-    run_id: str | None
-    partition_key: str | None
-    tags: dict[str, str]
+    @property
+    def run_id(self) -> str | None:
+        """Return the orchestrator's run identifier, when there is a run."""
+        ...
+
+    @property
+    def partition_key(self) -> str | None:
+        """Return the active partition key, when the run is partitioned."""
+        ...
+
+    @property
+    def tags(self) -> dict[str, str]:
+        """Return the run's tags."""
+        ...
 
     @property
     def logger(self) -> Any:

@@ -14,7 +14,7 @@ import os
 import re
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -431,7 +431,7 @@ def _prune_empty(project: Path, folder: Path) -> None:
 
 
 @contextmanager
-def _exclusive(folder: Path) -> Iterator[None]:
+def _exclusive(folder: Path) -> Generator[None, None, None]:
     """Serialise check-and-replace in a folder across threads and API processes."""
     with _WRITE_LOCK:
         if _fcntl is None:

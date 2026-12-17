@@ -6,9 +6,9 @@ import {
   useInfiniteQuery,
 } from '@tanstack/react-query'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { Button } from '@/components/ui/button'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
-import { Button } from '@/components/ui/button'
 
 type RunEvents = NonNullable<
   Awaited<ReturnType<typeof getPipelineJob>>['events']

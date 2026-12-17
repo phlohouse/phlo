@@ -1,7 +1,6 @@
 /** Asset-preview adaptation of sadmann7/tablecn's command filter menu. */
 import * as React from 'react'
 import { CheckIcon, ListFilterIcon, PlusIcon, XIcon } from 'lucide-react'
-import type { AssetPreview, PreviewFilter } from '@/lib/data/api/assets'
 import { previewFilterSchema } from '@/lib/data/api/assets'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
+import type { AssetPreview, PreviewFilter } from '@/lib/data/api/assets'
 
 type PreviewColumn = AssetPreview['columns'][number]
 type ValueKind = 'text' | 'number' | 'boolean'

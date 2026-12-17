@@ -1,10 +1,10 @@
 /** Provides pipeline status indicators, health summaries, and view controls. */
-import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { z } from 'zod'
+import { cn } from '@/lib/utils'
+import type * as React from 'react'
 import type { Env, ScaleStatus } from '@/lib/data/types'
 import type { ApiRun } from '@/lib/data/api/pipelines'
-import { cn } from '@/lib/utils'
 
 export const pipelineSearchSchema = z.object({
   q: z.string().default(''),

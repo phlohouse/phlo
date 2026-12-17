@@ -3,12 +3,12 @@ import '@xyflow/react/dist/base.css'
 import * as React from 'react'
 import { ClientOnly } from '@tanstack/react-router'
 import { Handle, Position, ReactFlow } from '@xyflow/react'
-import type { BuiltInEdge, Edge, Node, NodeProps } from '@xyflow/react'
-import type { Commit, BranchGraph as Graph } from '@/lib/data/types'
 import { Tooltip } from '@/components/ui/menu'
 import { Skeleton } from '@/components/ui/separator'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import type { Commit, BranchGraph as Graph } from '@/lib/data/types'
+import type { BuiltInEdge, Edge, Node, NodeProps } from '@xyflow/react'
 
 type Props = {
   name: string

@@ -49,7 +49,7 @@ export type TransformModel = z.infer<typeof transformModelSchema>
 export type TransformWorkspace = z.infer<typeof transformWorkspaceSchema>
 
 export const getTransformWorkspace = createServerFn({ method: 'GET' })
-  .inputValidator(environmentSchema)
+  .validator(environmentSchema)
   .handler(async ({ data: env }) => {
     return phloApi(
       `api/v1/transform?env=${encodeURIComponent(env)}`,

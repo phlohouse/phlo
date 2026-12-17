@@ -1,7 +1,6 @@
 /** Collects and submits the details for a new branch. */
 import * as React from 'react'
 import { GitBranchIcon, InfoIcon } from 'lucide-react'
-import type { BranchRef } from '@/lib/data/api/branches'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import {
   Dialog,
@@ -15,6 +14,7 @@ import { Label } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Mono } from '@/components/phlo/status'
+import type { BranchRef } from '@/lib/data/api/branches'
 
 export function NewBranchDialog({
   open,

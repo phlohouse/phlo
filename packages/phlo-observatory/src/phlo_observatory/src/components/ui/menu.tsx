@@ -1,9 +1,9 @@
 /** Provides dropdown menu, popover, and tooltip primitives. */
-import * as React from 'react'
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 /* ---------- Dropdown menu ---------- */
 const DropdownMenu = MenuPrimitive.Root

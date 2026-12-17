@@ -2,11 +2,6 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { BellIcon, CheckIcon, ClockIcon, RefreshCwIcon } from 'lucide-react'
-import type {
-  NotificationItem,
-  NotificationPage,
-  NotificationView,
-} from '@/lib/data/api/notifications'
 import {
   getNotifications,
   markNotificationsRead,
@@ -19,6 +14,11 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import type {
+  NotificationItem,
+  NotificationPage,
+  NotificationView,
+} from '@/lib/data/api/notifications'
 
 const views: Array<{ value: NotificationView; label: string }> = [
   { value: 'for_you', label: 'For you' },

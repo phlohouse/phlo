@@ -1,6 +1,6 @@
 # Debian (glibc), matching the Dagster runtime, so native tools packages build
 # in run in both images.
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS phlo-runtime-base
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS phlo-runtime-base
 
 FROM phlo-runtime-base AS phlo-build-context
 
