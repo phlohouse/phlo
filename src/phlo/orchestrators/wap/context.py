@@ -81,20 +81,28 @@ def wap_location(wap: Any = None) -> str | None:
 def _orchestrator_code_location() -> str | None:
     """The active orchestrator's code location, from the capability discovery.
 
-    Uses the shared, cached capability discovery rather than discovering
-    orchestrators again: a fresh discovery changes the plugin registry, so the
-    next capability resolution would build new providers, and a run's catalogue
-    would no longer be the one promotion resolved.
+    In a process that has discovered capabilities (a run, a sensor), uses that
+    shared, cached discovery rather than discovering orchestrators again: a
+    fresh discovery changes the plugin registry, so the next capability
+    resolution would build new providers, and a run's catalogue would no
+    longer be the one promotion resolved. A process that has not (the CLI on
+    the host) discovers only the orchestrators: building every asset there
+    would need each engine installed on the host (a phlo-transform workspace
+    needs its engine binary, which only the stack's images carry).
     """
-    from phlo.application.discovery import discover_capabilities
+    from phlo.application.discovery import capabilities_discovered, discover_capabilities
     from phlo.orchestrators.selection import active_orchestrator_name
+    from phlo.plugins.discovery._plugin_loading import discover_plugins
     from phlo.plugins.discovery.registry import get_global_registry
 
     name = active_orchestrator_name()
     registry = get_global_registry()
     adapter = registry.get("orchestrator", name)
     if adapter is None:
-        discover_capabilities()
+        if capabilities_discovered():
+            discover_capabilities()
+        else:
+            discover_plugins(plugin_type="orchestrator", auto_register=True)
         adapter = registry.get("orchestrator", name)
     code_location = getattr(adapter, "code_location", None)
     return code_location() if callable(code_location) else None

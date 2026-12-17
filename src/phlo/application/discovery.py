@@ -107,6 +107,11 @@ def discover_capabilities(*, authentication: bool = True) -> None:
         _last_discovery = (_discovery_inputs(authentication), get_capability_registry().revision)
 
 
+def capabilities_discovered() -> bool:
+    """Whether this process has discovered capabilities (and so may hold resolved providers)."""
+    return _last_discovery is not None
+
+
 def _discover_capabilities(authentication: bool) -> None:
     logger.info("capability_discovery_started")
     if authentication:

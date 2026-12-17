@@ -762,3 +762,23 @@ def test_binary_capabilities_are_read_once_and_old_binaries_are_refused(
     old.chmod(old.stat().st_mode | stat.S_IEXEC)
     with pytest.raises(PhloCapabilitySetupError, match="does not report its capabilities"):
         binary_module.binary_capabilities(old, settings)
+
+
+def test_a_failed_run_says_why_its_models_failed() -> None:
+    payload = {
+        "status": "failed",
+        "models": [
+            {"model": "analytics.ok", "status": "passed"},
+            {
+                "model": "analytics.stg_events",
+                "status": "failed",
+                "failure": {"category": "sql", "message": "SYNTAX_ERROR: mismatched input '-'"},
+            },
+        ],
+        "tests": [{"test": "t", "status": "failed", "failure": "not a mapping"}],
+    }
+
+    assert assets_module._failure_detail(payload) == (
+        ": analytics.stg_events: SYNTAX_ERROR: mismatched input '-'"
+    )
+    assert assets_module._failure_detail({"status": "failed"}) == ""
