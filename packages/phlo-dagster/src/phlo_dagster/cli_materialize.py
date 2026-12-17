@@ -558,12 +558,15 @@ def _materialize_wap(
 ) -> None:
     from phlo.orchestrators.wap.context import select_wap_target
 
-    select_wap_target(environment)
     if not wap_config.dagster_url and not in_stack_network():
         # A launch binds the catalog and engine routes it sees, and the run and
         # its promotion check them from inside the stack: launch from there too.
+        # The target is checked there: checking it here discovers every asset
+        # provider on the host, and phlo-transform's needs its engine, which
+        # the stack's images carry but the host need not.
         _materialize_wap_in_stack(target, dry_run, output_json, environment)
         return
+    select_wap_target(environment)
     dagster_url = resolve_wap_dagster_url(wap_config)
     access_token = resolve_wap_access_token(
         wap_config, dagster_url, get_process_settings().phlo_dagster_access_token
