@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import phlo.telemetry as phlo_observe
-from phlo_dagster import telemetry as dagster_telemetry
+import phlo.telemetry as dagster_telemetry
 from phlo._correlation import ProjectIdentity
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 
@@ -49,10 +49,12 @@ def test_observation_carries_physical_run_and_wap_branch(
 ) -> None:
     captured: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.emit_observation",
+        "phlo.orchestrators.wap.promotion.emit_observation",
         lambda **kw: captured.append(kw),
     )
-    from phlo_dagster.wap_sensors import _emit_wap_observation
+    from phlo.orchestrators.wap.promotion import (
+        _emit_wap_observation,
+    )
 
     _emit_wap_observation(
         run=_run(),
@@ -76,10 +78,12 @@ def test_observation_carries_catalog_system(monkeypatch: pytest.MonkeyPatch) -> 
     binds the staging ref to its real owner instead of assuming Nessie."""
     captured: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.emit_observation",
+        "phlo.orchestrators.wap.promotion.emit_observation",
         lambda **kw: captured.append(kw),
     )
-    from phlo_dagster.wap_sensors import _emit_wap_observation
+    from phlo.orchestrators.wap.promotion import (
+        _emit_wap_observation,
+    )
 
     _emit_wap_observation(
         run=_run(catalog_system="polaris"),
@@ -98,10 +102,12 @@ def test_observation_carries_catalog_system(monkeypatch: pytest.MonkeyPatch) -> 
 def test_observation_survives_missing_tags(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: list[dict[str, Any]] = []
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.emit_observation",
+        "phlo.orchestrators.wap.promotion.emit_observation",
         lambda **kw: captured.append(kw),
     )
-    from phlo_dagster.wap_sensors import _emit_wap_observation
+    from phlo.orchestrators.wap.promotion import (
+        _emit_wap_observation,
+    )
 
     # No wap branch tag: downstream translation falls back to catalog_ref.
     run = _run()
@@ -125,7 +131,7 @@ def _patch_launch_deps(
             "h0" if ref == "main" or catalog.create_branch.called else None
         )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_project_identity",
+        "phlo.orchestrators.wap.launch.resolve_project_identity",
         lambda **kw: ProjectIdentity(project_id="proj"),
     )
     resolution = MagicMock()
@@ -133,7 +139,9 @@ def _patch_launch_deps(
     resolution.provider = catalog
     resolution.support.supports_refs = True
     resolution.support.supports_promote = True
-    monkeypatch.setattr("phlo_dagster.wap_launch.resolve_capability", lambda _name: resolution)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.resolve_capability", lambda _name: resolution
+    )
     # ``load_wap_config`` is imported lazily inside prepare_wap_launch from
     # phlo.infrastructure; patch it there.
     monkeypatch.setattr(
@@ -177,7 +185,9 @@ def test_wap_launch_emits_branch_create(monkeypatch: pytest.MonkeyPatch, tmp_pat
     catalog.create_branch.return_value = "h1"
     _patch_launch_deps(monkeypatch, catalog)
 
-    from phlo_dagster.wap_launch import prepare_wap_launch
+    from phlo.orchestrators.wap.launch import (
+        prepare_wap_launch,
+    )
 
     launch = prepare_wap_launch(logical_run_id="logical-9")
     assert launch.branch == "pipeline-run-logical-9"
@@ -222,7 +232,9 @@ def test_branch_launch_restamps_entity_with_catalog_system(
     catalog.create_branch.return_value = "h1"
     _patch_launch_deps(monkeypatch, catalog, system="polaris")
 
-    from phlo_dagster.wap_launch import prepare_wap_launch
+    from phlo.orchestrators.wap.launch import (
+        prepare_wap_launch,
+    )
 
     launch = prepare_wap_launch(logical_run_id="logical-9")
     assert entities["branch"] == "branch://polaris/pipeline-run-logical-9"
@@ -256,13 +268,17 @@ def test_snapshot_launch_names_catalog_system(
     resolution.provider = catalog
     resolution.support.supports_promote = True
     resolution.support.supports_snapshots = True
-    monkeypatch.setattr("phlo_dagster.wap_launch.resolve_capability", lambda _name: resolution)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.resolve_capability", lambda _name: resolution
+    )
     monkeypatch.setattr(
         "phlo.infrastructure.load_wap_config",
         lambda: MagicMock(strategy="snapshot"),
     )
 
-    from phlo_dagster.wap_launch import prepare_wap_launch
+    from phlo.orchestrators.wap.launch import (
+        prepare_wap_launch,
+    )
 
     launch = prepare_wap_launch(logical_run_id="logical-9")
     assert launch.strategy == "snapshot"
@@ -298,7 +314,9 @@ def test_wap_launch_branch_create_failure_records_failure(
     _patch_launch_deps(monkeypatch, catalog)
 
     from phlo.exceptions import PhloConfigError
-    from phlo_dagster.wap_launch import prepare_wap_launch
+    from phlo.orchestrators.wap.launch import (
+        prepare_wap_launch,
+    )
 
     with pytest.raises(PhloConfigError):
         prepare_wap_launch(logical_run_id="logical-x")

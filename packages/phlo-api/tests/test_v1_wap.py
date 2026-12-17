@@ -236,8 +236,8 @@ def test_explicit_env_and_read_scope_are_required(wap_api, monkeypatch):
 
 @pytest.mark.parametrize("strict", [None, False, True])
 def test_real_launch_report_writer_is_compatible(wap_api, strict):
-    from phlo_dagster.wap_context import WapContext
-    from phlo_dagster.wap_launch import WapLaunch, write_wap_report
+    from phlo.orchestrators.wap.context import WapContext
+    from phlo.orchestrators.wap.launch import WapLaunch, write_wap_report
     from phlo_api.api import v1
 
     client, runs, _, root, _ = wap_api

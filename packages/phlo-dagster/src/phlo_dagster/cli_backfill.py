@@ -75,13 +75,13 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
-from phlo_dagster.wap_launch import (
+from phlo.orchestrators.wap.launch import (
     WapLaunch,
     WapLaunchError,
     prepare_wap_launch,
-    submit_wap_launch,
     wap_lifecycle_lock,
 )
+from phlo_dagster.wap_launch import submit_wap_launch
 
 console = Console()
 logger = get_logger(__name__)
@@ -206,7 +206,7 @@ def backfill(
         raise click.UsageError("--environment requires WAP to be enabled.")
     saved_context = None
     if wap_config.enabled:
-        from phlo_dagster.wap_context import select_wap_target
+        from phlo.orchestrators.wap.context import select_wap_target
 
         saved_context = _load_backfill_state().get("wap_context") if resume else None
         if resume and partition_dates and not saved_context:
@@ -433,7 +433,7 @@ def _run_wap_backfill(
     successful: list[str] = []
     runs: list[dict[str, str]] = []
     in_flight_wap = dict(in_flight_wap or {})
-    from phlo_dagster.wap_context import resolve_wap_context
+    from phlo.orchestrators.wap.context import resolve_wap_context
 
     context = resolve_wap_context(environment)
     if expected_context and expected_context != context.to_dict():

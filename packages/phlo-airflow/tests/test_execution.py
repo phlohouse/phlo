@@ -106,12 +106,65 @@ def test_failed_blocking_check_fails_the_task():
         execution.run_asset(spec, {}, **_context())
 
 
-def test_wap_projects_are_refused_without_retry(monkeypatch):
+def test_wap_runs_without_a_verified_launch_are_refused_without_retry(monkeypatch):
+    """A run started outside ``phlo materialize`` has no sealed launch, so it writes nothing."""
     monkeypatch.setattr(
-        "phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=True)
+        "phlo.infrastructure.load_wap_config",
+        lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
     )
-    with pytest.raises(AirflowFailException, match="Write-Audit-Publish"):
-        execution.run_asset(_spec(lambda ctx: []), {}, **_context())
+    ran = []
+    with pytest.raises(AirflowFailException, match="WAP execution binding invalid"):
+        execution.run_asset(_spec(lambda ctx: ran.append(1) or []), {}, **_context())
+    assert ran == []
+
+
+def test_wap_runs_verify_their_batch_launch(monkeypatch):
+    """The batch ID is the physical run the launch registered; the location is configured."""
+    monkeypatch.setattr(
+        "phlo.infrastructure.load_wap_config",
+        lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
+    )
+    seen = []
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.verify_wap_execution",
+        lambda run, **kwargs: seen.append(run),
+    )
+    conf = {"tags": {"phlo/airflow_batch": "airflow-batch-1", "phlo/run_id": "airflow-1"}}
+    execution.run_asset(_spec(lambda ctx: []), {}, **_context(conf))
+    assert [(run.run_id, run.location) for run in seen] == [("airflow-batch-1", "phlo")]
+    assert seen[0].tags["phlo/run_id"] == "airflow-1"
+
+
+def test_staged_check_binds_the_candidate_it_audited(monkeypatch):
+    from contextlib import contextmanager
+
+    monkeypatch.setattr(
+        "phlo.infrastructure.load_wap_config",
+        lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
+    )
+
+    @contextmanager
+    def bind(run):
+        yield {"phlo/wap_candidate": {"hash": "abc"}}
+
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.bind_wap_audit", bind)
+    check = AssetCheckSpec(
+        name="fresh",
+        asset_key="orders",
+        blocking=False,
+        fn=lambda ctx: CheckResult(check_name="fresh", asset_key="orders", passed=True),
+    )
+    summary = execution.run_check(check, None, {}, **_context())
+    assert summary["checks"] == [
+        {
+            "asset": "orders",
+            "check": "fresh",
+            "passed": True,
+            "severity": "info",
+            "metadata": {},
+            "candidate": {"hash": "abc"},
+        }
+    ]
 
 
 def test_declared_check_task():

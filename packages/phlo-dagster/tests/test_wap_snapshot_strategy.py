@@ -20,8 +20,8 @@ import phlo.infrastructure
 from phlo.capabilities.interfaces import CandidateSnapshot
 from phlo.config_schema import WapConfig
 from phlo.wap_evidence import WapEvidence
-from phlo_dagster.wap_context import WapContext
-from phlo_dagster.wap_launch import (
+from phlo.orchestrators.wap.context import WapContext
+from phlo.orchestrators.wap.launch import (
     WapLaunch,
     WAP_ATTEMPT_TAG,
     WAP_BRANCH_TAG,
@@ -30,15 +30,17 @@ from phlo_dagster.wap_launch import (
     WAP_RUN_ID_TAG,
     prepare_wap_launch,
 )
-from phlo_dagster.wap_sensors import (
+from phlo.orchestrators.wap.promotion import (
     _advance_snapshot_promotion,
+    write_wap_report,
+)
+from phlo_dagster.wap_sensors import (
     wap_auto_promotion_sensor,
     wap_candidate_cleanup_sensor,
     wap_branch_cleanup_sensor,
     get_wap_definitions,
-    write_wap_report,
 )
-from phlo_dagster.wap_launch import (
+from phlo.orchestrators.wap.launch import (
     _write_launch_manifest as _write_immutable_launch_manifest,
 )
 
@@ -178,11 +180,11 @@ def test_snapshot_launch_creates_candidate_namespace_binding(monkeypatch, tmp_pa
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch)
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: "warehouse",
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=catalog,
             support=SimpleNamespace(
@@ -211,11 +213,11 @@ def test_snapshot_launch_rejects_branch_only_catalog(monkeypatch) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", "/tmp")
     _snapshot_strategy(monkeypatch)
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: "warehouse",
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=_BranchOnlyCatalog(),
             support=SimpleNamespace(
@@ -233,11 +235,11 @@ def test_snapshot_launch_cleanup_aborts_candidates(monkeypatch, tmp_path) -> Non
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch)
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: "warehouse",
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=catalog,
             support=SimpleNamespace(
@@ -260,13 +262,15 @@ def _promotion_sensor_env(monkeypatch, tmp_path, catalog, *, strategy="snapshot"
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch, strategy=strategy)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_snapshot_promotion_catalog", lambda: catalog
+        "phlo.orchestrators.wap.promotion._load_snapshot_promotion_catalog", lambda: catalog
     )
-    monkeypatch.setattr("phlo_dagster.wap_sensors._all_checks_passed", lambda *a: True)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._all_checks_passed", lambda *a: True)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._quality_evidence", lambda *a, **k: ("quality-id", {})
+        "phlo.orchestrators.wap.promotion._quality_evidence", lambda *a, **k: ("quality-id", {})
     )
-    monkeypatch.setattr("phlo_dagster.wap_sensors._reconcile_promoted_wap_run", lambda *a: True)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *a: True
+    )
     instance = MagicMock()
     return instance
 
@@ -306,7 +310,7 @@ def test_snapshot_promotion_quality_rejection_retains_candidates(monkeypatch, tm
     namespace = f"pipeline-run-{logical_run_id}"
     catalog = _PromotionCatalog()
     instance = _promotion_sensor_env(monkeypatch, tmp_path, catalog)
-    monkeypatch.setattr("phlo_dagster.wap_sensors._all_checks_passed", lambda *a: False)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._all_checks_passed", lambda *a: False)
     _write_snapshot_launch(logical_run_id, "run-snap-q", namespace)
     run = _snap_run("run-snap-q", logical_run_id, namespace)
     instance.get_runs.return_value = [run]
@@ -368,7 +372,7 @@ def test_snapshot_run_under_branch_strategy_is_blocked(monkeypatch, tmp_path) ->
     namespace = f"pipeline-run-{logical_run_id}"
     catalog = MagicMock()
     instance = _promotion_sensor_env(monkeypatch, tmp_path, catalog, strategy="branch")
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     _write_snapshot_launch(logical_run_id, "run-mixed", namespace)
     run = _snap_run("run-mixed", logical_run_id, namespace)
     instance.get_runs.return_value = [run]
@@ -543,7 +547,7 @@ def test_candidate_cleanup_sensor_aborts_stale_namespace(
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_snapshot_promotion_catalog", lambda: catalog
+        "phlo.orchestrators.wap.promotion._load_snapshot_promotion_catalog", lambda: catalog
     )
 
     context = MagicMock(instance=instance, cursor=None)
@@ -587,7 +591,7 @@ def test_candidate_cleanup_sensor_retains_active_run_candidates(monkeypatch, tmp
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_snapshot_promotion_catalog", lambda: catalog
+        "phlo.orchestrators.wap.promotion._load_snapshot_promotion_catalog", lambda: catalog
     )
 
     context = MagicMock(instance=instance, cursor=None)

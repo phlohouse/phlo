@@ -16,7 +16,7 @@ import pytest
 from phlo.config_schema import WapConfig
 from phlo.exceptions import PhloConfigError
 from phlo.wap_evidence import WapEvidence
-from phlo_dagster.wap_launch import (
+from phlo.orchestrators.wap.launch import (
     WAP_ATTEMPT_TAG,
     WAP_BRANCH_TAG,
     WAP_PROJECT_ID_TAG,
@@ -24,6 +24,8 @@ from phlo_dagster.wap_launch import (
     WAP_RUN_ID_TAG,
     WapLaunchError,
     prepare_wap_launch,
+)
+from phlo_dagster.wap_launch import (
     submit_wap_launch,
 )
 
@@ -61,11 +63,11 @@ def test_prepare_wap_launch_creates_deterministic_branch_tags_and_manifest(
     catalog = _Catalog()
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: "warehouse",
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=catalog,
             support=SimpleNamespace(supports_refs=True, supports_promote=True),
@@ -106,11 +108,11 @@ def test_prepare_wap_launch_creates_deterministic_branch_tags_and_manifest(
 def test_prepare_wap_launch_refuses_to_reuse_an_existing_branch(monkeypatch) -> None:
     catalog = _Catalog({"main": "main-hash", "pipeline-run-request-42": "old-hash"})
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: "warehouse",
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=catalog,
             support=SimpleNamespace(supports_refs=True, supports_promote=True),
@@ -126,11 +128,11 @@ def test_prepare_wap_launch_refuses_to_reuse_an_existing_branch(monkeypatch) -> 
 
 def test_prepare_wap_launch_requires_project_before_creating_a_branch(monkeypatch) -> None:
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.configured_project_id",
+        "phlo.orchestrators.wap.launch.configured_project_id",
         lambda: None,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: (_ for _ in ()).throw(AssertionError("must not resolve the catalog")),
     )
 
@@ -158,9 +160,9 @@ def test_submit_wap_launch_binds_only_acknowledged_runs(
     monkeypatch.setenv("PHLO_OPERATIONS_JOURNAL_DIR", str(tmp_path / "operations"))
     if outcome == "missing_journal":
         monkeypatch.delenv("PHLO_OPERATIONS_JOURNAL_DIR")
-    monkeypatch.setattr("phlo_dagster.wap_launch.configured_project_id", lambda: "warehouse")
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.configured_project_id", lambda: "warehouse")
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.resolve_capability",
+        "phlo.orchestrators.wap.launch.resolve_capability",
         lambda _: SimpleNamespace(
             provider=catalog, support=SimpleNamespace(supports_refs=True, supports_promote=True)
         ),

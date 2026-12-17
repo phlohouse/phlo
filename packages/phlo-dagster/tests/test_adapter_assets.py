@@ -193,7 +193,7 @@ def test_source_owned_candidate_executes_with_wap_enabled(
         "phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=True)
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_launch.verify_wap_execution",
+        "phlo.orchestrators.wap.launch.verify_wap_execution",
         lambda *args, **kwargs: pytest.fail("Candidate must not enter WAP promotion"),
     )
     spec = AssetSpec(
@@ -295,7 +295,7 @@ def test_caller_tags_cannot_exempt_ordinary_asset_from_wap(execution, monkeypatc
         verified.append(run.run_id)
         raise ValueError("Missing WAP manifest")
 
-    monkeypatch.setattr("phlo_dagster.wap_launch.verify_wap_execution", require_manifest)
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.verify_wap_execution", require_manifest)
     writes = []
     spec = AssetSpec(
         key="ordinary",

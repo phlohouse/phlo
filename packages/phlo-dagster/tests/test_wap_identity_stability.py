@@ -18,7 +18,7 @@ from phlo_nessie.resource import NessieResource
 from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_trino.resource import TrinoResource
 
-from phlo_dagster import wap_context
+from phlo.orchestrators.wap import context as wap_context
 
 NESSIE_FULL = "22b2a0dc6978954cd6d81b161b7a9af2ba3d9707bebfdb228cbe05b01264de56"
 NESSIE_NO_WRITERS = "68aca78a1ec0dcce5f84e527b3df506facb79b8a12c37c813cf069419e730ddd"

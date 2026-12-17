@@ -1306,3 +1306,14 @@ def integration_helper(module_name: str, attr: str) -> Any | None:
     if _sdk_module() is None or not _ensure_configured():
         return None
     return _import_optional(module_name, attr)
+
+
+def wap_branch_create(*, branch: str, base_branch: str | None = None, **kwargs: Any) -> Any:
+    """Emit ``wap.branch.create`` around WAP branch creation; a no-op scope without telemetry."""
+    helper = integration_helper("phlo_observe.integrations.wap", "wap_branch_create")
+    if helper is None:
+        return null_scope()
+    try:
+        return helper(branch=branch, base_branch=base_branch, **kwargs)
+    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
+        return null_scope()

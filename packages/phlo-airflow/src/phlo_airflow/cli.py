@@ -190,7 +190,12 @@ def materialize(
     if output_json:
         click.echo(
             json_envelope(
-                data={"selection": selection, "partitions": partitions, "runs": collector.finished},
+                data={
+                    "selection": selection,
+                    "partitions": partitions,
+                    "runs": collector.finished,
+                    "wap": collector.wap,
+                },
                 errors=collector.errors + [f"{run['dag_id']} {run.get('state')}" for run in failed],
                 warnings=collector.warnings,
                 reason_code="materialization_failed" if returncode else "materialization_completed",
@@ -254,6 +259,7 @@ class _RunEvents:
         self.finished: list[dict[str, Any]] = []
         self.errors: list[str] = []
         self.warnings: list[str] = []
+        self.wap: dict[str, Any] | None = None
 
     def on_event(self, record: dict[str, Any]) -> None:
         kind = record["event"]
@@ -263,6 +269,8 @@ class _RunEvents:
             self.errors.append(str(record.get("message")))
         elif kind == "warning":
             self.warnings.append(str(record.get("message")))
+        elif kind == "wap_staged":
+            self.wap = {k: v for k, v in record.items() if k != "event"}
         if not self.output_json:
             self._print(kind, record)
 
@@ -278,6 +286,10 @@ class _RunEvents:
                 click.echo(line)
         elif kind == "contracts_refreshed":
             click.echo(f"Refreshed {record['count']} schema contract(s)")
+        elif kind == "wap_staged":
+            click.echo(f"Staging on {record['branch']} (Write-Audit-Publish)")
+        elif kind == "wap_batch_finished":
+            click.echo(f"\n{record['message']}")
         elif kind in {"warning", "error"}:
             click.echo(f"{kind.capitalize()}: {record.get('message')}", err=True)
 

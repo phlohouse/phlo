@@ -14,7 +14,11 @@ from phlo.capabilities.support import CapabilitySupport
 from phlo.config.project import load_project_model, load_wap_config
 from phlo.wap_evidence import WapEvidence
 
-from phlo_dagster import adapter, wap_context, wap_launch, wap_sensors
+from phlo_dagster import adapter
+from phlo.orchestrators.wap import context as wap_context
+from phlo.orchestrators.wap import launch as wap_launch
+from phlo.orchestrators.wap import promotion as wap_sensors
+from phlo_dagster import wap_sensors as dagster_wap_sensors
 
 
 class Catalog:
@@ -146,11 +150,11 @@ def test_non_main_publication_and_acknowledged_recovery(environment, monkeypatch
     reconciled = iter([False, True])
     monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a: next(reconciled))
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "audited-rows"}
     assert environment.evidence.read_report("non-main")["merge_state"] == "merged"
     environment.catalog.refs["qa"] = "later-publication"
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.merges == [(launch.branch, "qa")]
     assert environment.catalog.deletes == [launch.branch]
     report = environment.evidence.read_report("non-main")
@@ -252,8 +256,8 @@ def test_drift_and_tampering_block_execution_promotion_and_retention(environment
     with pytest.raises(Exception):
         wap_launch.verify_wap_execution(run)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
-    wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "qa-0", launch.branch: "qa-0"}
     assert environment.catalog.merges == environment.catalog.deletes == []
 
@@ -264,14 +268,14 @@ def test_target_hash_drift_is_not_backend_outage(environment):
     launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
     context = sensor_context([run])
     environment.catalog.unavailable = True
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert (
         environment.evidence.read_report("target-drift")["failure_reason"]
         == "catalog_hash_unavailable"
     )
     environment.catalog.unavailable = False
     environment.catalog.refs["qa"] = "other-publisher"
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.evidence.read_report("target-drift")["failure_reason"] == "target_hash_drift"
     assert environment.catalog.merges == environment.catalog.deletes == []
 
@@ -287,7 +291,7 @@ def test_default_change_does_not_redirect_existing_launch(environment):
     )
     load_project_model.cache_clear()
     wap_launch.verify_wap_execution(run)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
     assert environment.catalog.merges == [(launch.branch, "qa")]
 
 
@@ -329,8 +333,8 @@ def test_legacy_main_manifest_is_not_auto_stamped_or_published(environment):
     with pytest.raises(Exception, match="legacy_launch_context_missing"):
         wap_launch.verify_wap_execution(run)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
-    wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     report = environment.evidence.read_report("legacy")
     assert report["status"] == "promotion_blocked"
     assert "legacy_launch_context_missing" in report["context_error"]
@@ -387,8 +391,8 @@ def test_canonical_tag_conflict_blocks_public_execution_and_sensors(environment,
         # rejection must not depend on the failed execution's status or ID.
         monkeypatch.setattr(instance, "get_runs", lambda **kwargs: [run])
         for sensor in (
-            wap_sensors.wap_auto_promotion_sensor,
-            wap_sensors.wap_branch_cleanup_sensor,
+            dagster_wap_sensors.wap_auto_promotion_sensor,
+            dagster_wap_sensors.wap_branch_cleanup_sensor,
         ):
             with dg.build_sensor_context(
                 instance=instance, repository_def=definitions.get_repository_def()
@@ -407,8 +411,8 @@ def test_foreign_run_failure_does_not_stop_supported_publication(environment):
     local_launch.record_launch_result(status="launched", dagster_run_id=local.run_id)
     environment.catalog.refs[local_launch.branch] = "local-rows"
     context = sensor_context([foreign, local])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
-    wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     assert environment.catalog.refs == {
         "main": "production-0",
         "qa": "local-rows",
@@ -432,10 +436,10 @@ def test_lost_publication_response_is_settled_from_the_pinned_target_hash(enviro
 
     monkeypatch.setattr(environment.catalog, "merge_branch", lose_response)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs["qa"] == "audited-rows"
     monkeypatch.setattr(environment.catalog, "merge_branch", publish)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     assert report["status"] == "promoted"
     # Published once: the recovery read the target instead of assigning again.
@@ -456,12 +460,12 @@ def test_publication_lost_before_assignment_is_retried_once(environment, monkeyp
 
     monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs["qa"] == "qa-0"
     report = environment.evidence.read_report(launch.logical_run_id)
     assert report["merge_state"] == "merge_started"
     monkeypatch.setattr(environment.catalog, "merge_branch", publish)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs["qa"] == "audited-rows"
     assert environment.evidence.read_report(launch.logical_run_id)["status"] == "promoted"
     assert environment.catalog.merges == [(launch.branch, "qa")]
@@ -480,10 +484,10 @@ def test_publication_intent_stays_unknown_when_the_target_moved_elsewhere(enviro
 
     monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     environment.catalog.refs["qa"] = "someone-else"
     monkeypatch.setattr(environment.catalog, "merge_branch", publish)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     assert report["failure_reason"] == "merge_outcome_unknown"
     assert environment.catalog.merges == []
@@ -502,7 +506,7 @@ def test_configured_main_still_works_with_new_binding(environment):
     launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
     wap_launch.verify_wap_execution(run)
     environment.catalog.refs[launch.branch] = "production-rows"
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
     assert environment.catalog.refs == {"main": "production-rows", "qa": "qa-0"}
 
 
@@ -544,8 +548,8 @@ def test_changed_source_is_not_deleted_after_pinned_publication(environment, mon
 
     monkeypatch.setattr(environment.catalog, "merge_branch", move_source)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
-    wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     assert environment.catalog.refs == {
         "main": "production-0",
         "qa": "audited-rows",
@@ -645,7 +649,7 @@ def test_candidate_bound_checks_gate_publication(environment, monkeypatch, scena
         with dg.build_sensor_context(
             instance=instance, repository_def=merged.get_repository_def()
         ) as context:
-            wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
+            dagster_wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     if reason:
         assert report["failure_reason"] == reason
@@ -689,7 +693,7 @@ def _tick(instance, definitions):
     with dg.build_sensor_context(
         instance=instance, repository_def=definitions.get_repository_def()
     ) as context:
-        wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
+        dagster_wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
 
 
 @pytest.mark.parametrize("decision", ["approved", "rejected", "changed_after_approval"])
@@ -793,7 +797,7 @@ def test_unknown_asset_policy_fails_closed(environment, monkeypatch):
     with dg.DagsterInstance.ephemeral() as instance:
         assert job.execute_in_process(instance=instance, tags=launch.tags).success
         with dg.build_sensor_context(instance=instance) as context:
-            wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
+            dagster_wap_sensors.wap_auto_promotion_sensor.evaluate_tick(context)
     report = environment.evidence.read_report(launch.logical_run_id)
     assert report["failure_reason"] == "approval_required"
     assert report["approval"]["required_by"] == ["approval_policy_unavailable"]
@@ -884,7 +888,7 @@ def test_publication_records_who_triggered_the_run_and_what_it_ran(recording):
     launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
     recording.catalog.refs[launch.branch] = "audited-rows"
 
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
 
     [meta] = recording.catalog.commit_meta
     assert meta.authors == ("local:ana", "schedule:nightly")
@@ -907,7 +911,7 @@ def test_unattributed_run_still_names_its_author_honestly(recording):
     launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
     recording.catalog.refs[launch.branch] = "audited-rows"
 
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
 
     assert recording.catalog.commit_meta[0].authors == ("unattributed",)
 
@@ -926,9 +930,9 @@ def test_lost_publication_on_a_recording_catalog_is_settled_not_repeated(recordi
 
     monkeypatch.setattr(recording.catalog, "merge_branch", lose_response)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     monkeypatch.setattr(recording.catalog, "merge_branch", publish)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
 
     report = recording.evidence.read_report(launch.logical_run_id)
     assert report["status"] == "promoted"

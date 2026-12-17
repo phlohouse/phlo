@@ -32,6 +32,19 @@ def _launch_wap_in_process(monkeypatch):
     monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)
 
 
+@pytest.fixture(autouse=True)
+def _wap_config_follows_the_package_export(monkeypatch):
+    """Shared WAP code reads ``phlo.infrastructure.config``; tests patch the package export."""
+    import phlo.infrastructure
+    from phlo.infrastructure import config
+
+    monkeypatch.setattr(
+        config,
+        "load_wap_config",
+        lambda *args, **kwargs: phlo.infrastructure.load_wap_config(*args, **kwargs),
+    )
+
+
 @pytest.fixture
 def synthetic_wap_context(monkeypatch):
     """Routing context for existing isolated CLI, telemetry and lifecycle fakes.
@@ -39,7 +52,9 @@ def synthetic_wap_context(monkeypatch):
     Real environment/backend/origin enforcement is exercised without this
     fixture in test_wap_environment.py.
     """
-    from phlo_dagster import wap_context, wap_launch, wap_sensors
+    from phlo.orchestrators.wap import context as wap_context
+    from phlo.orchestrators.wap import launch as wap_launch
+    from phlo.orchestrators.wap import promotion as wap_sensors
     import phlo.infrastructure
 
     context = wap_context.WapContext("test", "main", "phlo_dagster", "a" * 64)

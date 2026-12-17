@@ -85,7 +85,7 @@ from phlo.orchestrators.execution import (
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
-from phlo_dagster.wap_launch import bind_wap_audit
+from phlo.orchestrators.wap.launch import bind_wap_audit
 
 logger = get_logger(__name__)
 
@@ -774,7 +774,7 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
         or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
     )
     if staged:
-        from phlo_dagster.wap_launch import verify_wap_execution
+        from phlo.orchestrators.wap.launch import verify_wap_execution
 
         verify_wap_execution(context.run, capability_overrides=dict(spec.capability_overrides))
     elif not isolated:
