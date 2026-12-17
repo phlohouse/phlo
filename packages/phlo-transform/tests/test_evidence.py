@@ -26,10 +26,11 @@ def _invocation(returncode: int = 0) -> Invocation:
 def emitted(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     events: list[Any] = []
 
-    def capture(self, event, **kwargs):
+    def capture(self, event) -> None:
         events.append(event)
 
-    monkeypatch.setattr("phlo.hooks.emitters._ContextEmitterBase._emit_event", capture)
+    # Capture at the bus so events carry the correlation the emitter resolved.
+    monkeypatch.setattr("phlo.hooks.bus.HookBus.emit", capture)
     return events
 
 
@@ -145,3 +146,29 @@ def test_provider_declares_the_wap_transform_contribution() -> None:
     assert contribution.profile_id == "wap"
     assert [stage.stage_type for stage in contribution.stages] == ["transform"]
     assert [record.family for record in contribution.required_records] == ["artifact"]
+
+
+def test_events_carry_the_project_and_attempt_the_evidence_store_needs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    """The run-evidence recorder drops events without a project, so every event carries one."""
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    runtime = FakeRuntimeContext(
+        run_id="dagster-run-1",
+        tags={"phlo/project_id": "lakehouse", "phlo/attempt": "2"},
+    )
+
+    list(specs["orders"].run.fn(runtime))
+
+    assert emitted
+    for event in emitted:
+        assert event.correlation.project_id == "lakehouse"
+        assert event.correlation.run_id == "dagster-run-1"
+        assert event.correlation.attempt == 2

@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from phlo.capabilities import EvidenceProfileContributionSpec
-from phlo.capabilities.runtime import RuntimeContext
+from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.hooks import (
     HookCorrelation,
     LineageEventContext,
@@ -58,11 +58,18 @@ class RunEvents:
         self._workspace = workspace
         self._models = dict(models)
         self._keys = dict(keys)
-        run_id = runtime.run_id if runtime is not None else None
-        partition_key = runtime.partition_key if runtime is not None else None
+        routing = routing_from_context(runtime) if runtime is not None else None
+        run_id = routing.run_id if routing is not None else None
+        partition_key = routing.partition_key if routing is not None else None
+        # The run-evidence store only keeps events correlated to a project, so
+        # the project and attempt come from the same routing as ingestion.
+        project_id = None if routing is None or routing.project_error else routing.project_id
+        attempt = routing.attempt if routing is not None and routing.attempt else 1
         asset_key = next(iter(self._models)) if len(self._models) == 1 else None
         correlation = HookCorrelation(
             run_id=run_id,
+            project_id=project_id,
+            attempt=attempt,
             asset_key=asset_key,
             partition_key=partition_key,
             job_name=getattr(runtime, "job_name", None),
@@ -74,13 +81,18 @@ class RunEvents:
                 project_dir=str(workspace.root),
                 partition_key=partition_key,
                 asset_key=asset_key,
+                project_id=project_id,
                 run_id=run_id,
                 model_names=sorted(model.name for model in self._models.values()),
                 tags=tags,
                 correlation=correlation,
             )
         )
-        self._lineage = LineageEventEmitter(LineageEventContext(tags=tags, correlation=correlation))
+        self._lineage = LineageEventEmitter(
+            LineageEventContext(
+                project_id=project_id, run_id=run_id, tags=tags, correlation=correlation
+            )
+        )
 
     def relations(self) -> dict[str, str]:
         """Map each selected asset key to the relation the engine writes."""
