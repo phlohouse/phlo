@@ -5,3 +5,4 @@
 - phlo: the WAP launch manifest seals the partition key and which assets build it. The worker and promotion refuse a run of another partition, and each asset step refuses a partition other than the one sealed for it.
 - phlo-dagster: a WAP selection with partitioned assets and `--no-default-partition` is refused before a branch is created instead of launching without a partition.
 - phlo-dagster: watch sensors build the latest partition of partitioned `with_assets` instead of requesting a run without a partition.
+- phlo: a plugin cleanup failure during a registry clear is logged after the clear, so the log line can no longer re-enter the clear through the hook bus's first discovery.
