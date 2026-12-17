@@ -35,11 +35,17 @@ logger = get_logger(__name__)
 RELEASE_BASE_URL = "https://github.com/phlohouse/phlo-transform/releases/download"
 SOURCE_REPOSITORY = "https://github.com/phlohouse/phlo-transform"
 BINARY_NAME = "phlo-transform"
-# The engine revision this package is tested against. Service images compile it
-# in (PHLO_TRANSFORM_REF) and `phlo transform install` builds it. Its bundled
+# The engine revision this package is tested against. Service images copy its
+# published image (ENGINE_IMAGE) and `phlo transform install` builds it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
 ENGINE_REVISION = "1277d7b6dc59e82063a307cbd7b9df3bbb43bdaa"
+# The engine repository publishes each main commit's Linux binary as an image
+# (linux/amd64 and linux/arm64). Service images copy the engine from it by
+# digest instead of compiling Rust.
+ENGINE_IMAGE_REPOSITORY = "ghcr.io/phlohouse/phlo-transform-engine"
+ENGINE_IMAGE_DIGEST = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+ENGINE_IMAGE = f"{ENGINE_IMAGE_REPOSITORY}:{ENGINE_REVISION}@{ENGINE_IMAGE_DIGEST}"
 
 _TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -513,6 +519,7 @@ def install_binary(
 __all__ = [
     "BINARY_NAME",
     "BinaryCapabilities",
+    "ENGINE_IMAGE",
     "ENGINE_REVISION",
     "SOURCE_REPOSITORY",
     "RELEASE_BASE_URL",

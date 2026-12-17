@@ -17,7 +17,9 @@ phlo services init && phlo services start
 
 `--transform phlo-transform` adds the `phlo[transform]` extra, selects phlo-transform as the transformation provider in `phlo.yaml`, and writes an empty `phlo.toml` workspace with a `transforms/` folder for models.
 
-You do not install the engine yourself. When the project uses phlo-transform, the package adds a build stage to the Dagster and API images through their `phlo-runtime` [image extension point](write-a-plugin.md#extend-a-service-image), compiling the engine revision it is tested against (`PHLO_TRANSFORM_REF`; set it in `phlo.yaml` `env:` to build another). Those two images are then built locally rather than pulled. A project that does not use phlo-transform gets no stage at all and keeps the published images. The first build compiles the engine and takes 15 to 20 minutes; later builds reuse the cached layer.
+You do not install the engine yourself. When the project uses phlo-transform, the package extends the Dagster and API images through their `phlo-runtime` [image extension point](write-a-plugin.md#extend-a-service-image): they copy the engine revision it is tested against from its published image (`ghcr.io/phlohouse/phlo-transform-engine`, pinned by commit and digest, for linux/amd64 and linux/arm64). Those two images are then built locally rather than pulled, which takes a few minutes; nothing is compiled. A project that does not use phlo-transform gets no stage at all and keeps the published images.
+
+To run another engine commit, set `PHLO_TRANSFORM_REF` to its full SHA in `phlo.yaml` `env:`; the images then compile that commit, which takes 15 to 20 minutes the first time. An approved prebuilt binary in the build context (`PHLO_TRANSFORM_BINARY` with `PHLO_TRANSFORM_SHA256`) replaces both.
 
 The provider takes its target from the project's query engine through the `SessionQueryEngine` capability, so there is nothing to configure:
 

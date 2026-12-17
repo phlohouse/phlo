@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -83,7 +85,7 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     tmp_path, monkeypatch
 ) -> None:
     from phlo.plugins.compose.image_build import contributed_build_args, render_dockerfile
-    from phlo_transform.binary import ENGINE_REVISION
+    from phlo_transform.binary import ENGINE_IMAGE, ENGINE_REVISION
     from phlo_transform.image_build import image_build
 
     monkeypatch.chdir(tmp_path)
@@ -97,16 +99,23 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     contribution = image_build(tmp_path)
     assert contribution is not None
     assert contribution.extension_points == ("phlo-runtime",)
-    assert contributed_build_args([contribution])["PHLO_TRANSFORM_REF"] == (
-        f"${{PHLO_TRANSFORM_REF:-{ENGINE_REVISION}}}"
-    )
+    # Nothing is compiled by default; setting the argument compiles that commit.
+    assert contributed_build_args([contribution])["PHLO_TRANSFORM_REF"] == "${PHLO_TRANSFORM_REF:-}"
+    # The pinned engine image is addressed by revision and digest.
+    assert ENGINE_IMAGE.startswith(f"ghcr.io/phlohouse/phlo-transform-engine:{ENGINE_REVISION}@")
+    assert re.fullmatch(r".*@sha256:[0-9a-f]{64}", ENGINE_IMAGE)
     dockerfile = (
         Path(__file__).resolve().parents[2] / "phlo-dagster/src/phlo_dagster/Dockerfile"
     ).read_text()
     rendered = render_dockerfile(dockerfile, [contribution])
+    assert f"FROM {ENGINE_IMAGE} AS phlo-transform-prebuilt" in rendered
     assert "FROM phlo-runtime-base AS phlo-transform-build" in rendered
     assert rendered.index("AS phlo-transform-build") < rendered.index("AS runtime")
-    assert "COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/" in rendered
+    prebuilt = "COPY --from=phlo-transform-prebuilt /phlo-transform /usr/local/bin/phlo-transform"
+    compiled = "COPY --from=phlo-transform-build /opt/phlo-transform/bin/ /usr/local/bin/"
+    approved = "COPY --from=phlo-transform-approved /opt/phlo-transform-approved/ /usr/local/bin/"
+    # Later copies win: a compiled or approved engine replaces the pinned one.
+    assert rendered.index(prebuilt) < rendered.index(compiled) < rendered.index(approved)
     assert rendered.index("AS runtime") < rendered.index("RUN phlo-transform --version")
 
 

@@ -1,7 +1,7 @@
 """phlo-transform mode of the golden path (``run_golden_path.py --transform phlo-transform``).
 
 Proves a fresh ``phlo init --transform phlo-transform`` project end to end on
-either stack: the images compile the pinned engine revision in, dlt ingests the
+either stack: the images copy the pinned engine image in, dlt ingests the
 csv-batch events, Dagster materialises a Phlo Transform model through the real
 binary (Trino on Iceberg/Nessie, or DuckDB on DuckLake), the workspace tests
 run as asset checks, a re-run is skipped as unchanged, and the mart is read
@@ -11,6 +11,7 @@ back through the API's query endpoint.
 from __future__ import annotations
 
 import json
+import re
 import textwrap
 import time
 import urllib.request
@@ -138,7 +139,7 @@ def _init_project(run: GoldenPathRun) -> None:
     log_step(f"Step 2: Install phlo[{_stack(run)['extra']},transform] from this checkout")
     run.project_python = _setup_venv(run)
 
-    log_step("Step 3: Initialize services (the images compile the pinned engine in)")
+    log_step("Step 3: Initialize services (the images copy the pinned engine in)")
     if run.args.mode == "dev":
         command = ["services", "init", "--dev", "--phlo-source", str(run.phlo_source), "--force"]
     else:
@@ -148,25 +149,30 @@ def _init_project(run: GoldenPathRun) -> None:
     services = _compose(run.project_dir)
     absent = _stack(run)["absent"] & set(services)
     _expect(not absent, f"{stack} stack rendered services it does not run: {sorted(absent)}")
-    revision = ""
     for name in ENGINE_SERVICES:
         if name in services:
             _expect(
                 "image" not in services[name] and "build" in services[name],
                 f"{name} would pull its published image, which has no phlo-transform engine",
             )
-            # phlo-transform contributes the build: `${PHLO_TRANSFORM_REF:-<sha>}`.
+            # Copying the pinned engine image needs no compile: the argument is empty.
             arg = str(services[name]["build"].get("args", {}).get("PHLO_TRANSFORM_REF", ""))
-            revision = arg.removeprefix("${PHLO_TRANSFORM_REF:-").removesuffix("}")
-            _expect(len(revision) == 40, f"{name} builds PHLO_TRANSFORM_REF={arg!r}")
+            _expect(
+                arg == "${PHLO_TRANSFORM_REF:-}",
+                f"{name} would compile the engine (PHLO_TRANSFORM_REF={arg!r})",
+            )
+    revision = ""
     for dockerfile in (".phlo/dagster/Dockerfile", ".phlo/phlo-api/Dockerfile"):
         path = run.project_dir / dockerfile
         if path.is_file():
-            _expect(
-                "AS phlo-transform-build" in path.read_text(encoding="utf-8"),
-                f"{dockerfile} has no phlo-transform build stage",
+            match = re.search(
+                r"^FROM \S+:([0-9a-f]{40})@sha256:[0-9a-f]{64} AS phlo-transform-prebuilt$",
+                path.read_text(encoding="utf-8"),
+                re.MULTILINE,
             )
-    log_success(f"Images build phlo-transform {revision[:12]}")
+            _expect(match is not None, f"{dockerfile} does not copy the pinned engine image")
+            revision = match.group(1) if match else ""
+    log_success(f"Images copy phlo-transform {revision[:12]}")
     _write_workspace(run.project_dir)
     run.reload_env()
 
