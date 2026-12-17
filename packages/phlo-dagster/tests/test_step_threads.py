@@ -43,6 +43,25 @@ def _sleeper(name: str) -> dg.OpDefinition:
 
 _WIDE = [_sleeper(f"wide_{index}") for index in range(9)]
 
+# In one process, each step waits until all of them have started. Only steps
+# that truly run at once can pass the barrier; a fixed sleep instead made the
+# test depend on how quickly a loaded runner starts nine threads.
+_ALL_STARTED = threading.Barrier(len(_WIDE))
+_BARRIER_TIMEOUT_SECONDS = 30
+
+
+def _meeter(name: str) -> dg.OpDefinition:
+    @dg.op(name=name)
+    def _op() -> tuple[int, int, float, float]:
+        started = time.monotonic()
+        _ALL_STARTED.wait(timeout=_BARRIER_TIMEOUT_SECONDS)
+        return os.getpid(), threading.get_ident(), started, time.monotonic()
+
+    return _op
+
+
+_MEETING = [_meeter(op.name) for op in _WIDE]
+
 
 @dg.op
 def z_crash() -> None:
@@ -79,7 +98,7 @@ def chain_in_process() -> None:
 
 @dg.job(executor_def=_executor(workers=1))
 def wide_in_process() -> None:
-    for op in _WIDE:
+    for op in _MEETING:
         op()
 
 
