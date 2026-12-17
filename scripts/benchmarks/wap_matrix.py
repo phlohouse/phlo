@@ -472,8 +472,7 @@ def require_published(logical: str, report: dict[str, Any]) -> None:
     """A published run: promoted, with complete run evidence."""
     if report.get("status") != "promoted":
         raise MatrixError(
-            f"{logical} was not published: {report.get('status')} "
-            f"({report.get('failure_reason')})"
+            f"{logical} was not published: {report.get('status')} ({report.get('failure_reason')})"
         )
     if report.get("evidence_completeness") != "complete":
         raise MatrixError(
@@ -510,7 +509,9 @@ class Scenarios:
 
     def manual(self, outcome: Outcome) -> None:
         self._materialize(
-            ["dlt_events", "--partition", self.partition(10)], selecting="dlt_events", outcome=outcome
+            ["dlt_events", "--partition", self.partition(10)],
+            selecting="dlt_events",
+            outcome=outcome,
         )
         if self.lake.scalar("select count(*) from iceberg.raw.events") == 0:
             raise MatrixError("raw.events is empty on main after a published run")
@@ -581,8 +582,15 @@ class Scenarios:
     def approval(self, outcome: Outcome) -> None:
         before = set(self.lake.reports())
         held = self.lake.phlo(
-            ["materialize", "dlt_gated_orders", "--partition", self.partition(10), "--wait",
-             "--timeout", "600"],
+            [
+                "materialize",
+                "dlt_gated_orders",
+                "--partition",
+                self.partition(10),
+                "--wait",
+                "--timeout",
+                "600",
+            ],
             timeout=900,
             check=False,
         )
@@ -599,9 +607,11 @@ class Scenarios:
             raise MatrixError("raw.gated_orders reached main before approval")
         self.lake.phlo(["wap", "approve", logical], timeout=120)
         self.lake.wait_for(
-            lambda reports: [(logical, reports[logical])]
-            if reports.get(logical, {}).get("status") == "promoted"
-            else [],
+            lambda reports: (
+                [(logical, reports[logical])]
+                if reports.get(logical, {}).get("status") == "promoted"
+                else []
+            ),
             timeout=300,
             what=f"{logical} to publish after approval",
         )
@@ -688,33 +698,51 @@ class Scenarios:
         start, end = self.partition(5), self.partition(4)
         before = set(self.lake.reports())
         if self.lake.orchestrator == "airflow":
-            args = ["materialize", "--select", "+events_export,+region_names",
-                    "--partition-range", f"{start}..{end}", "--wait"]
+            args = [
+                "materialize",
+                "--select",
+                "+events_export,+region_names",
+                "--partition-range",
+                f"{start}..{end}",
+                "--wait",
+            ]
         else:
-            args = ["backfill", "--select", "+events_export,+region_names",
-                    "--start-date", start, "--end-date", end]
+            args = [
+                "backfill",
+                "--select",
+                "+events_export,+region_names",
+                "--start-date",
+                start,
+                "--end-date",
+                end,
+            ]
         self.lake.phlo(args, timeout=WAP_TIMEOUT * 3)
         runs = self.lake.wait_for(
-            lambda reports: [
-                (logical, report)
-                for logical, report in reports.items()
-                if logical not in before and "events_export" in _selection(report)
-            ]
-            if all(
-                report.get("status") in SETTLED
-                for logical, report in reports.items()
-                if logical not in before and "events_export" in _selection(report)
-            )
-            else [],
+            lambda reports: (
+                [
+                    (logical, report)
+                    for logical, report in reports.items()
+                    if logical not in before and "events_export" in _selection(report)
+                ]
+                if all(
+                    report.get("status") in SETTLED
+                    for logical, report in reports.items()
+                    if logical not in before and "events_export" in _selection(report)
+                )
+                else []
+            ),
             timeout=600,
             what="the backfill's runs to settle",
         )
         outcome.reports += [logical for logical, _ in runs]
         for logical, report in runs:
             require_published(logical, report)
-        published = {row[0] for row in self.lake.query(
-            "select distinct _phlo_partition_date from iceberg.raw.events"
-        )}
+        published = {
+            row[0]
+            for row in self.lake.query(
+                "select distinct _phlo_partition_date from iceberg.raw.events"
+            )
+        }
         if not {start, end} <= published:
             raise MatrixError(f"backfilled partitions missing on main: {sorted(published)}")
 
