@@ -468,6 +468,16 @@
       "verified": true,
       "core": false
     },
+    "snowflake": {
+      "type": "resource",
+      "package": "phlo-snowflake",
+      "description": "Snowflake as a query engine through the Snowflake SQL API; phlo-transform builds models in it",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-snowflake",
+      "tags": ["query-engine", "snowflake", "warehouse"],
+      "verified": true,
+      "core": false
+    },
     "files": {
       "type": "ingestion_providers",
       "package": "phlo-files",

@@ -175,6 +175,7 @@ class FakeStack:
         self.current: dict[str, dict] = {}
         self.calls: list[tuple] = []
         self.hashes = {"main": HASH}
+        self.published: dict[str, str] = {}
         self.pending: list[dict] = []
 
     def complete(self, table: str, partition: str) -> None:
@@ -227,6 +228,9 @@ class FakeStack:
 
     def ref_hash(self, ref):
         return self.hashes.get(ref)
+
+    def published_source(self, ref):
+        return self.published.get(ref, self.hashes.get(ref))
 
     def phlo(self, args, **_kwargs):
         self.calls.append(("phlo", tuple(args)))
@@ -350,6 +354,15 @@ def test_wap_publish_fails_when_main_is_not_the_candidate() -> None:
     stack.hashes["main"] = "c" * 16
     with pytest.raises(crash.CrashRecoveryError, match="not the published candidate"):
         _runner(stack).wap_publish_crash(crash.Outcome("x", "wap-publish", ["trino"]))
+
+
+def test_wap_publish_accepts_a_publication_commit_of_the_candidate() -> None:
+    stack = FakeStack(runs=[_publish_states()])
+    stack.hashes["main"] = "d" * 16
+    stack.published["main"] = HASH
+    outcome = crash.Outcome("x", "wap-publish", ["trino"])
+    _runner(stack).wap_publish_crash(outcome)
+    assert outcome.passed
 
 
 def _held() -> dict:
@@ -616,3 +629,43 @@ def test_publication_predicates() -> None:
     assert crash.promoted({"status": "promoted"})
     assert crash.awaiting_approval(_held())
     assert not crash.awaiting_approval({"status": "promoted"})
+
+
+@pytest.mark.parametrize(
+    ("meta", "expected"),
+    [
+        (
+            {
+                "hash": "m" * 16,
+                "parentCommitHashes": ["t" * 16, HASH],
+                "allProperties": {"phlo.published_source_hash": [HASH]},
+            },
+            HASH,
+        ),
+        ({"hash": "m" * 16, "parentCommitHashes": ["t" * 16]}, "m" * 16),
+        (
+            {
+                "hash": "m" * 16,
+                "parentCommitHashes": ["t" * 16, "x" * 16],
+                "allProperties": {"phlo.published_source_hash": [HASH]},
+            },
+            "m" * 16,
+        ),
+    ],
+)
+def test_published_source_reads_the_publication_commit(meta, expected) -> None:
+    stack = object.__new__(crash.Stack)
+    stack.ref_hash = lambda ref: "m" * 16
+    stack.nessie = lambda path: {"logEntries": [{"commitMeta": meta}]}
+    assert stack.published_source("main") == expected
+
+
+def test_published_source_falls_back_to_the_head_without_history() -> None:
+    stack = object.__new__(crash.Stack)
+    stack.ref_hash = lambda ref: "h" * 16
+
+    def unreachable(path):
+        raise OSError("down")
+
+    stack.nessie = unreachable
+    assert stack.published_source("main") == "h" * 16
