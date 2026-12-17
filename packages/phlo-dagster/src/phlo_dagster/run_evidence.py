@@ -374,7 +374,10 @@ def _normalize_event(
         "STEP_SUCCESS": "success",
         "STEP_FAILURE": "failed",
         "STEP_SKIPPED": "skipped",
-        "STEP_UP_FOR_RETRY": "retrying",
+        # A step waiting to be retried is still going: its retry ends it. (No
+        # "retrying" run status exists, so naming one broke reconciliation of
+        # every run that retried a step.)
+        "STEP_UP_FOR_RETRY": "running",
         "STEP_RESTARTED": "running",
     }.get(event_name)
     # SQLite storage IDs are independent per provider run. Keep payload/stage
@@ -462,7 +465,7 @@ def _normalize_event(
             attempt=attempt,
             status=stage_status or "unknown",
             started_at=observed_at,
-            finished_at=observed_at if stage_status not in {"running", "retrying"} else None,
+            finished_at=observed_at if stage_status != "running" else None,
             error=message if stage_status == "failed" else None,
             resource_ref=resource_ref,
         )

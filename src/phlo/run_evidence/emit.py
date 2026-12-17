@@ -19,6 +19,7 @@ from typing import Any
 
 from phlo.hooks.bus import get_hook_bus
 from phlo.hooks.events import HookCorrelation, RunEvidenceObservationEvent, normalize_attempt
+from phlo.hooks.step_try import step_try_identity
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -156,6 +157,7 @@ def emit_observation(
                 normalized_attempt,
                 observation_type,
                 *identity_parts,
+                *step_try_identity(),
             ),
             producer=producer,
             evidence_provider=evidence_provider,

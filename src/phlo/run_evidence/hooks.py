@@ -26,6 +26,7 @@ from phlo.hooks.events import (
     RunEvidenceObservationEvent,
     TransformEvent,
 )
+from phlo.hooks.step_try import step_try_identity
 from phlo.plugins.hooks import FailurePolicy, HookFilter, HookRegistration
 from phlo.run_evidence.models import (
     PipelineRun,
@@ -213,8 +214,10 @@ def _stage_for_event(event: HookEvent, *, project_id: str, run_id: str) -> RunSt
         if event.evidence_provider is None
         else (stage_type, provider, str(stage_key))
     )
+    # A retried step's stage is a new stage: a failed try's terminal status
+    # never blocks the retry's outcome from being recorded.
     stage_id = getattr(event, "stage_id", None) or _stable_id(
-        project_id, run_id, str(event.correlation.attempt), *identity
+        project_id, run_id, str(event.correlation.attempt), *identity, *step_try_identity()
     )
     status = getattr(event, "status", None) or "observed"
     if status in {"started", "start", "running"}:
@@ -267,6 +270,7 @@ def _quality_for_event(
             "quality",
             *((event.asset_key,) if event.asset_key else ()),
             event.check_name,
+            *step_try_identity(),
         ),
         check_id=event.check_name,
         attempt=event.correlation.attempt,

@@ -548,8 +548,10 @@ class VersionedCatalog(Protocol):
         """Resolve the current hash for a branch."""
         ...
 
-    def create_branch(self, name: str, from_ref: str = "main") -> str | None:
-        """Create a new branch from an existing reference."""
+    def create_branch(
+        self, name: str, from_ref: str = "main", *, from_hash: str | None = None
+    ) -> str | None:
+        """Create a new branch from an existing reference, at ``from_hash`` when given."""
         ...
 
     def merge_branch(

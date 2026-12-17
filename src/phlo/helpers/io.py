@@ -12,6 +12,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import FileTableRegistrar, QueryEngine
 from phlo.capabilities.resolver import resolve_capability
+from phlo.capabilities.runtime import routing_from_context
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.partitions import PartitionScope
 from phlo.helpers.sql import (
@@ -40,7 +41,14 @@ def resolve_query_engine(name: str | None = None, *, runtime: Any = None) -> Que
             message="Query engine provider must implement execute and preview",
             suggestions=["Register a provider implementing the QueryEngine protocol."],
         )
-    return resolution.provider
+    provider = resolution.provider
+    # Inside a run on a ref (a WAP audit branch), read that ref: an export or
+    # check reading the published target would see last run's data, not this
+    # run's. Engines without refs read as they are.
+    ref = routing_from_context(runtime).ref if runtime is not None else None
+    if ref and callable(getattr(provider, "for_ref", None)):
+        provider = provider.for_ref(ref)
+    return provider
 
 
 def announce_file_table(

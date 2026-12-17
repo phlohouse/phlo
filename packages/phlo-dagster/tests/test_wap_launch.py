@@ -44,9 +44,11 @@ class _Catalog:
     def list_branches(self) -> list[object]:
         return []
 
-    def create_branch(self, name: str, from_ref: str = "main") -> str:
+    def create_branch(
+        self, name: str, from_ref: str = "main", *, from_hash: str | None = None
+    ) -> str:
         self.created.append((name, from_ref))
-        self.branches[name] = self.branches[from_ref]
+        self.branches[name] = from_hash or self.branches[from_ref]
         return self.branches[name]
 
     def delete_branch(self, name: str) -> bool:

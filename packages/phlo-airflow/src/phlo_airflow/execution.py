@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
+from phlo.hooks.step_try import step_try_scope
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -259,13 +260,18 @@ def _step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
 
 def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
     ti = runtime.context.get("ti")
-    with phlo_observe.orchestrator_run_scope(
-        PRODUCER,
-        run_id=runtime.run_id,
-        job_name=runtime.dag_id,
-        asset_key=runtime.asset_key,
-        partition_key=runtime.partition_key,
-        retry_number=max(0, int(getattr(ti, "try_number", 1) or 1) - 1),
+    retry_number = max(0, int(getattr(ti, "try_number", 1) or 1) - 1)
+    with (
+        phlo_observe.orchestrator_run_scope(
+            PRODUCER,
+            run_id=runtime.run_id,
+            job_name=runtime.dag_id,
+            asset_key=runtime.asset_key,
+            partition_key=runtime.partition_key,
+            retry_number=retry_number,
+        ),
+        # A retried task reports its evidence again: not as a replay.
+        step_try_scope(retry_number),
     ):
         with phlo_observe.orchestrator_step(PRODUCER, name=task_id, airflow_task=task_id) as step:
             with capture_user_output():

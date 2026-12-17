@@ -18,6 +18,7 @@ from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.seeds import (
     loaded_seeds,
     record_seed_loads,
+    seed_record_key,
     report_unchanged_seed,
     unchanged_seeds,
 )
@@ -44,7 +45,7 @@ def run_dbt_group(
         and props.get("resource_type") in {"model", "seed", "snapshot"}
     }
     target = resolve_dbt_target_name(runtime)
-    unchanged = unchanged_seeds(project_dir, target, nodes)
+    unchanged = unchanged_seeds(project_dir, seed_record_key(runtime, target), nodes)
     for uid in sorted(unchanged):
         report_unchanged_seed(nodes[uid]["name"])
     selectors = [
@@ -96,7 +97,12 @@ def run_dbt_group(
         error=build.error,
         unchanged=frozenset(unchanged),
     )
-    record_seed_loads(project_dir, target, nodes, loaded_seeds(transformer.build_run_results))
+    record_seed_loads(
+        project_dir,
+        seed_record_key(runtime, target),
+        nodes,
+        loaded_seeds(transformer.build_run_results),
+    )
     return RunGroupResult(
         outcomes=outcomes,
         error=(build.error or "dbt invocation failed") if build.status != "success" else None,

@@ -21,7 +21,14 @@ from phlo_dagster.settings import get_process_settings
 
 __all__ = ["WapEvidence", "WapOutcome", "wait_for_wap_outcome"]
 
-_FAILED_RUN_STATUSES = frozenset({"FAILURE", "CANCELED", "CANCELLED", "ABORTED"})
+# The reason codes match what the WAP report records for the same run, so a
+# caller sees one code whichever it read first.
+_FAILED_RUN_STATUSES = {
+    "FAILURE": "dagster_run_failed",
+    "CANCELED": "dagster_run_canceled",
+    "CANCELLED": "dagster_run_canceled",
+    "ABORTED": "dagster_run_aborted",
+}
 
 
 def wait_for_wap_outcome(
@@ -44,7 +51,7 @@ def wait_for_wap_outcome(
         if status not in _FAILED_RUN_STATUSES:
             return None
         return RunEnded(
-            reason_code=f"dagster_run_{status.lower()}",
+            reason_code=_FAILED_RUN_STATUSES[status],
             message=f"The Dagster run ended {status}; nothing was published.",
         )
 

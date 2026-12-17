@@ -50,6 +50,8 @@ EVIDENCE_PROVIDER = "nessie"
 PUBLISH_BRANCH_PREFIX = "phlo-publish-"
 PUBLISHED_SOURCE_PROPERTY = "phlo.published_source_hash"
 REBASE_BRANCH_PREFIX = "phlo-rebase-"
+# The hash Nessie reports for a ref with no commits at all.
+NO_ANCESTOR_HASH = "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d"
 _BACKOFF_SCHEDULE = [0.5, 1.0]
 
 
@@ -341,8 +343,31 @@ class NessieResource:
                 timeout=10,
             )
 
-    def create_branch(self, name: str, from_ref: str = "main") -> str | None:
-        """Create a new branch from an existing reference.
+    def ensure_ref_history(self, ref: str) -> None:
+        """Give a ref that has no commits yet a first one.
+
+        A branch made from a ref with no history shares no common ancestor
+        with it, so Nessie cannot merge or rebase it back once the ref has
+        moved: on a brand-new lakehouse the first scheduled or watched runs
+        would block each other. The bootstrap commit (a namespace created and
+        dropped) gives every later branch a common ancestor.
+        """
+        if self.get_branch_hash(ref) != NO_ANCESTOR_HASH:
+            return
+        from phlo_nessie.hooks import _ensure_bootstrap_commit
+
+        try:
+            _ensure_bootstrap_commit(self.base_url, ref)
+        except Exception:
+            # Another launcher may be bootstrapping the same ref right now.
+            logger.warning("nessie_resource_bootstrap_commit_failed", ref=ref, exc_info=True)
+        if self.get_branch_hash(ref) == NO_ANCESTOR_HASH:
+            raise RuntimeError(f"Nessie ref {ref!r} still has no commits after bootstrapping it")
+
+    def create_branch(
+        self, name: str, from_ref: str = "main", *, from_hash: str | None = None
+    ) -> str | None:
+        """Create a new branch from an existing reference, at ``from_hash`` when given.
 
         Example:
             >>> nessie = NessieResource()
@@ -355,7 +380,7 @@ class NessieResource:
             branch_name=name,
             from_ref=from_ref,
         )
-        source_hash = self.get_branch_hash(from_ref)
+        source_hash = from_hash or self.get_branch_hash(from_ref)
         if not source_hash:
             logger.warning(
                 "nessie_resource_create_branch_source_missing",

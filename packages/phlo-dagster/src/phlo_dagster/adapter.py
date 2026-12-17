@@ -54,6 +54,7 @@ from typing import Any, Iterable, Mapping
 import dagster as dg
 
 import phlo.telemetry as phlo_observe
+from phlo.hooks.step_try import step_try_scope
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -959,7 +960,12 @@ def _execute_asset(
     # run row and a failed attempt must not pin a retried run to "failed".
     # Collect results inside the scope so the generator never suspends
     # with ambient correlation bound on the worker thread.
-    with phlo_observe.dagster_run_scope(context, asset_key=spec.key):
+    # A WAP run keeps its logical attempt across step retries, so a retry's
+    # evidence is told apart by its try instead (phlo.hooks.step_try).
+    with (
+        phlo_observe.dagster_run_scope(context, asset_key=spec.key),
+        step_try_scope(runtime._step_retry_number()),
+    ):
         try:
             with phlo_observe.dagster_step(context) as step_event:
                 # The project's own log lines and prints join the step, and a
