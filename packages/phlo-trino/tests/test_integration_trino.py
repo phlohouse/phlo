@@ -315,6 +315,72 @@ class TestTrinoResourceUnit:
             == 'DROP CATALOG IF EXISTS "iceberg_pipeline-run-1"'
         )
 
+    def test_rebind_published_views_points_views_at_the_target_catalog(self):
+        """Views published from a run stop naming the run catalog once rebound."""
+        from phlo_trino import TrinoResource
+
+        listing_cursor = MagicMock()
+        listing_cursor.fetchall.return_value = [("raw", "stg_events"), ("raw", "other_run")]
+        listing = MagicMock()
+        listing.cursor.return_value = listing_cursor
+        view_cursor = MagicMock()
+        view_cursor.fetchone.return_value = (
+            "CREATE VIEW iceberg.raw.stg_events COMMENT 'from iceberg_pipeline-run-1' "
+            "SECURITY INVOKER\n"
+            "WITH (\n   location = 's3://lake/warehouse/raw/stg_events_1'\n) AS\n"
+            'SELECT id FROM "iceberg_pipeline-run-1"."raw"."source_events"\n'
+            "JOIN iceberg_pipeline-run-1.raw.other USING (id) -- iceberg_pipeline-run-1\n"
+            'JOIN "iceberg_pipeline-run-12"."raw"."unrelated" USING (id)\n'
+            "WHERE source_ref <> 'iceberg_pipeline-run-1' /* iceberg_pipeline-run-1 */",
+        )
+        view_connection = MagicMock()
+        view_connection.cursor.return_value = view_cursor
+        # Listed because its definition shares the run catalog's prefix.
+        prefix_cursor = MagicMock()
+        prefix_cursor.fetchone.return_value = (
+            "CREATE VIEW iceberg.raw.other_run AS\n"
+            'SELECT id FROM "iceberg_pipeline-run-12"."raw"."source_events"',
+        )
+        prefix_connection = MagicMock()
+        prefix_connection.cursor.return_value = prefix_cursor
+
+        with (
+            patch("phlo_trino.resource.config") as mock_config,
+            patch(
+                "phlo_trino.resource.connect",
+                side_effect=[listing, view_connection, prefix_connection],
+            ) as connect,
+        ):
+            mock_config.trino_catalog = "iceberg"
+            mock_config.trino_host = "trino"
+            mock_config.trino_port = 8080
+            resource = TrinoResource()
+
+            assert resource.rebind_published_views("pipeline-run-1", "main") == ["raw.stg_events"]
+            with pytest.raises(ValueError, match="pipeline-run"):
+                resource.rebind_published_views("dev", "main")
+
+        assert listing_cursor.execute.call_args.args[1] == ["iceberg_pipeline-run-1"]
+        assert [call.kwargs["catalog"] for call in connect.call_args_list] == ["iceberg"] * 3
+        assert connect.call_args_list[1].kwargs["schema"] == "raw"
+        show, replace = (call.args[0] for call in view_cursor.execute.call_args_list)
+        assert show == 'SHOW CREATE VIEW "iceberg"."raw"."stg_events"'
+        assert replace == (
+            "CREATE OR REPLACE VIEW iceberg.raw.stg_events COMMENT 'from iceberg_pipeline-run-1' "
+            "SECURITY INVOKER\n"
+            "WITH (\n   location = 's3://lake/warehouse/raw/stg_events_1'\n) AS\n"
+            'SELECT id FROM "iceberg"."raw"."source_events"\n'
+            'JOIN "iceberg".raw.other USING (id) -- iceberg_pipeline-run-1\n'
+            'JOIN "iceberg_pipeline-run-12"."raw"."unrelated" USING (id)\n'
+            "WHERE source_ref <> 'iceberg_pipeline-run-1' /* iceberg_pipeline-run-1 */"
+        )
+        assert [call.args[0] for call in prefix_cursor.execute.call_args_list] == [
+            'SHOW CREATE VIEW "iceberg"."raw"."other_run"'
+        ]
+        listing.close.assert_called_once_with()
+        view_connection.close.assert_called_once_with()
+        prefix_connection.close.assert_called_once_with()
+
     def test_execute_with_mocked_connection(self):
         """Test execute method with mocked Trino connection."""
         from phlo_trino import TrinoResource

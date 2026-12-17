@@ -25,6 +25,7 @@ from phlo._correlation import ProjectIdentity, resolve_project_identity
 from phlo.capabilities.interfaces import (
     CommitMetadata,
     IndependentReviewRequired,
+    PublishedViewRebinder,
     RefQueryCatalogManager,
     SnapshotPromotionCatalog,
     VersionedCatalog,
@@ -491,6 +492,42 @@ def _cleanup_owned_wap_branch(
     except Exception:
         logger.warning("wap_branch_cleanup_failed", branch_name=branch_name, exc_info=True)
         return False
+
+
+def _rebind_published_views(
+    query_catalog_manager: Any,
+    logical_run_id: str,
+    branch_name: str,
+    target_ref: str,
+    prior_report: Mapping[str, Any] | None,
+    receipt: Mapping[str, Any],
+) -> bool:
+    """Point the views a merged run published at the target's catalog.
+
+    A view built in the run names the run's query catalog, which is dropped
+    with the run's branch, so the published view would stop working. Runs
+    once per publication, before cleanup; on failure the run stays pending
+    and the next pass retries it. Engines that do not name catalogs in view
+    definitions do not offer this, and nothing is needed.
+    """
+    if prior_report is not None and prior_report.get("views_rebound") is not None:
+        return True
+    if not isinstance(query_catalog_manager, PublishedViewRebinder):
+        return True
+    try:
+        rebound = query_catalog_manager.rebind_published_views(branch_name, target_ref)
+    except Exception:
+        logger.warning("wap_published_view_rebind_failed", run_id=logical_run_id, exc_info=True)
+        return False
+    if rebound:
+        logger.info("wap_published_views_rebound", run_id=logical_run_id, views=rebound)
+    return write_wap_report(
+        logical_run_id,
+        status="promotion_pending",
+        merge_state="merged",
+        views_rebound=rebound,
+        **receipt,
+    )
 
 
 def _release_run_query_catalog(
@@ -2749,6 +2786,18 @@ def _finish_branch_promotion(
         target_hash_after=target_hash_after,
     ):
         logger.warning("wap_promotion_merge_receipt_write_failed", run_id=run.run_id)
+        return (promoted, blocked)
+    receipt = {
+        "branch": branch_name,
+        "source_hash": source_hash,
+        "target_branch": target_ref,
+        "target_hash_before": target_hash_before,
+        "target_hash_after": target_hash_after,
+    }
+    if not _rebind_published_views(
+        query_catalog_manager, logical_run_id, branch_name, target_ref, prior_report, receipt
+    ):
+        logger.warning("wap_promotion_view_rebind_pending", run_id=run.run_id)
         return (promoted, blocked)
     source_deleted = bool(prior_report and prior_report.get("source_deleted"))
     if already_merged and not source_deleted:

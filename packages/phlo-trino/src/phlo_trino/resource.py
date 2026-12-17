@@ -62,6 +62,33 @@ logger = get_logger(__name__)
 _MAINTENANCE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CATALOG_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _OWNED_WAP_REF_PREFIX = "pipeline-run-"
+_CREATE_VIEW = re.compile(r"^\s*CREATE\s+VIEW\b", re.IGNORECASE)
+
+
+# String literals, comments and quoted identifiers, in the order Trino's lexer
+# tells them apart; anything between them is bare SQL.
+_SQL_OPAQUE_TOKEN = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/|\"(?:[^\"]|\"\")*\"", re.DOTALL)
+
+
+def _rename_catalog(sql: str, catalog: str, replacement: str) -> str:
+    """Replace ``catalog`` where ``sql`` uses it as an identifier.
+
+    String literals and comments are left as they are, so a view that only
+    mentions the catalog in text keeps that text.
+    """
+    bare = re.compile(rf"(?<![\w-]){re.escape(catalog)}(?![\w-])", re.IGNORECASE)
+    parts: list[str] = []
+    position = 0
+    for token in _SQL_OPAQUE_TOKEN.finditer(sql):
+        parts.append(bare.sub(replacement, sql[position : token.start()]))
+        text = token.group()
+        is_name = text.startswith('"') and text[1:-1].replace('""', '"').lower() == catalog.lower()
+        parts.append(replacement if is_name else text)
+        position = token.end()
+    parts.append(bare.sub(replacement, sql[position:]))
+    return "".join(parts)
+
+
 # Trino resolves this in catalog properties from its own environment.
 TRINO_S3_ENDPOINT = "${ENV:S3_ENDPOINT}"
 # Table formats with no catalog service, and the bundled catalog that reads each.
@@ -459,6 +486,72 @@ class TrinoResource:
                 cursor.execute(f"DROP CATALOG IF EXISTS {quoted_catalog}")
         finally:
             bootstrap.close()
+
+    def rebind_published_views(self, ref: str, target_ref: str) -> list[str]:
+        """Point views published from a WAP run's ref at the target's catalog.
+
+        A view built inside a run names the run's catalog
+        (``iceberg_pipeline-run-<id>``), which is dropped once the run is
+        published, so the view would stop working in the target. Each view in
+        the target catalog whose definition names the run catalog is replaced
+        by the same definition naming the target catalog. Idempotent: a view
+        already rebound no longer names the run catalog.
+        """
+        if not ref.startswith(_OWNED_WAP_REF_PREFIX):
+            raise ValueError("Only views published from pipeline-run refs can be rebound")
+        base_catalog = self.catalog or config.trino_catalog
+        source = f"{base_catalog}_{ref}"
+        target = base_catalog if target_ref == "main" else f"{base_catalog}_{target_ref}"
+        self._quote_catalog_identifier(source)
+        quoted_target = self._quote_catalog_identifier(target)
+
+        def session(schema: str) -> Any:
+            # The view's own schema is the session's, as when it was built, so
+            # any name it leaves unqualified resolves where it did before.
+            return connect(
+                host=self.host or config.trino_host,
+                port=self.port or config.trino_port,
+                user=self._signed_in_user(),
+                catalog=target,
+                schema=schema,
+                **get_trino_settings().trino_connect_args(),
+            )
+
+        listing = session("information_schema")
+        try:
+            cursor = listing.cursor()
+            cursor.execute(
+                "SELECT table_schema, table_name "
+                "FROM information_schema.views WHERE strpos(view_definition, ?) > 0",
+                [source],
+            )
+            views = [(str(schema), str(name)) for schema, name in cursor.fetchall()]
+        finally:
+            listing.close()
+        rebound: list[str] = []
+        for schema, name in views:
+            qualified = f"{quoted_target}.{quote_identifier(schema)}.{quote_identifier(name)}"
+            connection = session(schema)
+            try:
+                cursor = connection.cursor()
+                # SHOW CREATE VIEW keeps the view's comment, security mode and
+                # location, so only the catalog it reads changes.
+                cursor.execute(f"SHOW CREATE VIEW {qualified}")
+                (statement,) = cursor.fetchone()
+                replaced = _CREATE_VIEW.sub("CREATE OR REPLACE VIEW", str(statement), count=1)
+                if replaced == statement:
+                    raise ValueError(f"Unexpected SHOW CREATE VIEW output for {schema}.{name}")
+                rewritten = _rename_catalog(replaced, source, quoted_target)
+                if rewritten == replaced:
+                    # It only shares a prefix with the run catalog, or names it
+                    # in text alone: nothing to rebind.
+                    continue
+                cursor.execute(rewritten)
+                cursor.fetchall()
+            finally:
+                connection.close()
+            rebound.append(f"{schema}.{name}")
+        return rebound
 
     def get_connection(
         self, schema: str | None = None, session_properties: dict[str, str] | None = None

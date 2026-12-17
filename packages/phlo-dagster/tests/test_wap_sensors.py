@@ -1049,6 +1049,106 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
     assert payload["source_deleted"] is False
 
 
+class _ViewRebindingCatalogManager:
+    """Query catalog manager whose engine names run catalogs in view definitions."""
+
+    def __init__(self, failures: int = 0) -> None:
+        self.failures = failures
+        self.rebinds: list[tuple[str, str]] = []
+        self.dropped: list[str] = []
+
+    def provision_ref_query_catalog(self, ref: str) -> str:
+        return f"iceberg_{ref}"
+
+    def drop_ref_query_catalog(self, ref: str) -> None:
+        self.dropped.append(ref)
+
+    def rebind_published_views(self, ref: str, target_ref: str) -> list[str]:
+        self.rebinds.append((ref, target_ref))
+        if self.failures:
+            self.failures -= 1
+            raise RuntimeError("trino unavailable")
+        return ["raw.stg_events"]
+
+
+def test_published_views_are_rebound_to_main_before_the_run_catalog_is_dropped(
+    monkeypatch, tmp_path
+):
+    """Views built in a run read main after publication, retried until they do."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    run_id = "run-views"
+    branch = _wap_branch_name(run_id)
+    _write_launch_manifest(
+        run_id, run_id, branch, project_id="project-views", target_hash_before="target-before"
+    )
+    run = SimpleNamespace(
+        run_id=run_id,
+        tags={
+            "phlo/wap_branch": branch,
+            "phlo/run_id": run_id,
+            "phlo/ref": branch,
+            "phlo/project_id": "project-views",
+            "phlo/attempt": "1",
+        },
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [run]
+    instance.get_records_for_run.return_value = SimpleNamespace(records=[_FakeRecord(passed=True)])
+    merged = {"done": False}
+
+    def branch_hash(ref: str) -> str:
+        if ref == "main":
+            return "source" if merged["done"] else "target-before"
+        return "source"
+
+    def merge_branch(**_kwargs) -> bool:
+        merged["done"] = True
+        return True
+
+    catalog = MagicMock()
+    catalog.get_branch_hash.side_effect = branch_hash
+    catalog.merge_branch.side_effect = merge_branch
+    catalog.delete_branch.return_value = True
+    manager = _ViewRebindingCatalogManager(failures=1)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager", lambda: manager
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._quality_evidence",
+        lambda *_args, **_kwargs: ("quality-passed", {}),
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args, **_k: True
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None
+    )
+    report_path = tmp_path / ".phlo" / "wap-reports" / f"{run_id}.json"
+    context = MagicMock(instance=instance, cursor=None)
+
+    wap_auto_promotion_sensor._raw_fn(context)
+
+    # The merge landed but the views still read the run catalog: keep it.
+    catalog.merge_branch.assert_called_once()
+    assert manager.dropped == []
+    catalog.delete_branch.assert_not_called()
+    payload = json.loads(report_path.read_text())
+    assert payload["merge_state"] == "merged"
+    assert "views_rebound" not in payload
+
+    wap_auto_promotion_sensor._raw_fn(context)
+
+    catalog.merge_branch.assert_called_once()
+    assert manager.rebinds == [(branch, "main"), (branch, "main")]
+    assert manager.dropped == [branch]
+    catalog.delete_branch.assert_called_once_with(branch, expected_hash="source")
+    payload = json.loads(report_path.read_text())
+    assert payload["views_rebound"] == ["raw.stg_events"]
+    assert payload["source_deleted"] is True
+    assert payload["status"] == "promoted"
+
+
 def test_wap_cleanup_rejects_unowned_ref_without_calling_either_provider():
     catalog = MagicMock()
     query_catalog_manager = MagicMock()
