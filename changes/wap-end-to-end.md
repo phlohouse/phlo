@@ -11,3 +11,4 @@
 - phlo-airflow: a group DAG (a dbt project) builds only the selected assets, and a WAP task refuses assets its launch did not seal.
 - phlo-transform: WAP runs say why models failed; `phlo materialize` under WAP no longer needs the transform engine on the host.
 - phlo: phlo errors are shown without a traceback; WAP on a catalog without branches names the catalog and the fix.
+- phlo: inside a container, a service name that does not resolve (the service is restarting) is no longer rewritten to `localhost`; a code server or daemon started while Trino restarted kept pointing at itself, and WAP refused every promotion as configuration drift.

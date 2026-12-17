@@ -4,11 +4,20 @@ When phlo CLI commands run on the host machine, Docker-internal hostnames
 (``postgres``, ``minio``, ``trino``, etc.) are unreachable.  These helpers
 detect that situation and transparently fall back to ``localhost`` with the
 appropriate exposed port.
+
+Inside a container the same lookup failing means the service is down or
+restarting, not that the caller is on the host: those names are never
+rewritten there. A long-lived process (a code server, a sensor daemon)
+resolves its settings once, so a rewrite while, say, Trino restarts would
+point it at its own ``localhost`` for the rest of its life.
 """
 
 from __future__ import annotations
 
+import os
 import socket
+from functools import cache
+from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import structlog
@@ -18,6 +27,15 @@ from phlo.config.env import project_env_value
 logger = structlog.get_logger(__name__)
 
 _LOCALHOST = {"localhost", "127.0.0.1", "::1"}
+_CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
+
+
+@cache
+def inside_container() -> bool:
+    """Whether this process runs in a container (Docker, Podman or Kubernetes)."""
+    if os.environ.get("KUBERNETES_SERVICE_HOST"):
+        return True
+    return any(Path(marker).exists() for marker in _CONTAINER_MARKERS)
 
 
 def _port_from_env(port_env_var: str | None, default: int) -> int:
@@ -44,7 +62,7 @@ def resolve_host(host: str, port: int, *, port_env_var: str | None = None) -> tu
     hostname cannot be reached from the current environment. ``port_env_var``
     optionally supplies the host-exposed port.
     """
-    if host in _LOCALHOST:
+    if host in _LOCALHOST or inside_container():
         return host, port
 
     try:
@@ -76,7 +94,7 @@ def resolve_url(url: str, *, port_env_var: str | None = None) -> str:
 
     parsed = urlsplit(url)
     host = parsed.hostname
-    if not host or host in _LOCALHOST:
+    if not host or host in _LOCALHOST or inside_container():
         return url
 
     try:
