@@ -72,6 +72,8 @@ def emit_build_artifacts(
         status=status,
         producer="phlo-dbt",
         evidence_provider=EVIDENCE_PROVIDER,
+        # The artifacts belong to the transform stage dbt's own events opened.
+        tool="dbt",
         asset_key=asset_key,
         artifacts=artifacts,
         identity_parts=("artifacts", asset_key, *(item["checksum"] for item in artifacts)),

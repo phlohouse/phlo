@@ -337,6 +337,9 @@ class RunEvidenceObservationEvent(HookEvent):
     status: str
     run_status: str | None = None
     stage_id: str | None = None
+    # The tool of the stage this observation adds to, so it joins the stage
+    # the same tool's lifecycle events opened rather than conflicting with it.
+    tool: str | None = None
     resources: list[dict[str, Any]] = field(default_factory=list)
     catalog_change: dict[str, Any] | None = None
     artifacts: list[dict[str, Any]] = field(default_factory=list)

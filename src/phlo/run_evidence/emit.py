@@ -98,6 +98,7 @@ def emit_observation(
     run_status: str | None = None,
     producer: str,
     evidence_provider: str | None = None,
+    tool: str | None = None,
     stage_id: str | None = None,
     asset_key: str | None = None,
     resources: list[dict[str, Any]] | None = None,
@@ -112,6 +113,8 @@ def emit_observation(
 
     ``evidence_provider`` is the ``provider`` of the emitter's evidence profile
     contribution; the recorded stage carries it so the profile can match it.
+    ``tool`` names the tool whose stage the observation adds to (it must match
+    that stage's lifecycle events, whose stage records are immutable).
     """
     try:
         try:
@@ -156,6 +159,7 @@ def emit_observation(
             ),
             producer=producer,
             evidence_provider=evidence_provider,
+            tool=tool,
             observation_type=observation_type,
             status=status,
             run_status=run_status,
