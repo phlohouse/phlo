@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land"
 name = "phlo-fivetran"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.2.0"
 
@@ -27,9 +29,6 @@ fivetran = "phlo_fivetran.cli_plugin:FivetranCliPlugin"
 
 [project.entry-points."phlo.plugins.ingestion_providers"]
 fivetran = "phlo_fivetran.plugin:FivetranIngestionProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

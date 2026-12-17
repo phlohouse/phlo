@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=61",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -11,6 +11,8 @@ dependencies = [
 ]
 description = "The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, pipelines and runs"
 name = "phlo-monitor"
+license = "AGPL-3.0-or-later AND MIT"
+license-files = ["LICENSE", "NOTICE-rex-stack.txt"]
 requires-python = ">=3.12"
 version = "0.1.0"
 
@@ -20,9 +22,6 @@ name = "Phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 monitor = "phlo_monitor.cli_plugin:MonitorCliPlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

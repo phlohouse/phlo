@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -17,6 +17,8 @@ dependencies = [
 ]
 description = "DLT ingestion engine capability plugin for Phlo"
 name = "phlo-dlt"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.19.0"
 
@@ -35,9 +37,6 @@ dlt = "phlo_dlt.plugin:DLTIngestionProvider"
 
 [project.entry-points."phlo.project_templates"]
 dlt = "phlo_dlt.templates:templates"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

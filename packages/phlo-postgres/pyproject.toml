@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -13,6 +13,8 @@ dependencies = [
 ]
 description = "Postgres service plugin for Phlo"
 name = "phlo-postgres"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.19.0"
 
@@ -36,9 +38,6 @@ postgres-volume-setup = "phlo_postgres.plugin:PostgresVolumeSetupServicePlugin"
 
 [project.entry-points."phlo.upgrade_reloads"]
 postgres = "phlo_postgres.upgrade_reload:DATA_RELOADS"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

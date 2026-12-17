@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -21,15 +21,14 @@ dependencies = [
 ]
 description = "Testing utilities for Phlo"
 name = "phlo-testing"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]

@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "phlo-observe SDK integration and phlo-observer service for Phlo"
 name = "phlo-observe-plugin"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.3.0"
 
@@ -28,9 +30,6 @@ observe = "phlo_observe_plugin.hooks_plugin:ObserveHookPlugin"
 [project.entry-points."phlo.plugins.services"]
 phlo-observer = "phlo_observe_plugin.plugin:PhloObserverServicePlugin"
 phlo-observer-db-setup = "phlo_observe_plugin.plugin:PhloObserverDbSetupPlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dagster = ["phlo-dagster>=0.3.2"]

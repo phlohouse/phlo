@@ -9,6 +9,8 @@ dependencies = [
 ]
 description = "Example Observatory extension plugin"
 name = "phlo-observatory-example"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.12"
 version = "0.17.0"
@@ -19,9 +21,6 @@ name = "Phlo Team"
 
 [project.entry-points."phlo.plugins.observatory"]
 example = "phlo_observatory_example.observatory_plugin:ExampleObservatoryExtension"
-
-[project.license]
-text = "MIT"
 
 [tool.hatch.build.targets.sdist]
 include = ["src/phlo_observatory_example"]

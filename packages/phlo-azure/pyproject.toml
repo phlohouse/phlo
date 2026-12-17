@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -9,6 +9,8 @@ requires = [
 dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41", "azure-storage-blob>=12.31"]
 description = "Azure Storage as a Phlo project's object store"
 name = "phlo-azure"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.1.0"
 
@@ -21,9 +23,6 @@ azure = "phlo_azure.plugin:AzureResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 azure = "phlo_azure.plugin:AzureServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.readme]
 content-type = "text/plain"

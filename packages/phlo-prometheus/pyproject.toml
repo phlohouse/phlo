@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -9,6 +9,8 @@ requires = [
 dependencies = ["phlo>=0.20.0,<0.21"]
 description = "prometheus service plugin for Phlo"
 name = "phlo-prometheus"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -21,9 +23,6 @@ prometheus = "phlo_prometheus.monitoring:PrometheusResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 prometheus = "phlo_prometheus.plugin:PrometheusServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "superset service plugin for Phlo"
 name = "phlo-superset"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -24,9 +26,6 @@ superset = "phlo_superset.resource_provider:SupersetResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 superset = "phlo_superset.plugin:SupersetServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "postgrest service plugin for Phlo"
 name = "phlo-postgrest"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -24,9 +26,6 @@ postgrest = "phlo_postgrest.cli_plugin:PostgrestCliPlugin"
 
 [project.entry-points."phlo.plugins.services"]
 postgrest = "phlo_postgrest.plugin:PostgrestServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]

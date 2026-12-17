@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "Kafka ingestion service plugin for Phlo"
 name = "phlo-kafka"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.19.0"
 
@@ -33,9 +35,6 @@ kafka = "phlo_kafka.resource_provider:KafkaResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 kafka = "phlo_kafka.plugin:KafkaServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 consumer = ["confluent-kafka>=2.0"]

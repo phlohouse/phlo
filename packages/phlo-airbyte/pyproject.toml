@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets"
 name = "phlo-airbyte"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -27,9 +29,6 @@ airbyte = "phlo_airbyte.cli_plugin:AirbyteCliPlugin"
 
 [project.entry-points."phlo.plugins.ingestion_providers"]
 airbyte = "phlo_airbyte.plugin:AirbyteIngestionProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

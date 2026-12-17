@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -15,6 +15,8 @@ dependencies = [
 ]
 description = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store"
 name = "phlo-duckdb"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.2.0"
 
@@ -27,9 +29,6 @@ duckdb = "phlo_duckdb.cli_plugin:DuckDBCliPlugin"
 
 [project.entry-points."phlo.plugins.resources"]
 duckdb = "phlo_duckdb.plugin:DuckDBResourceProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dbt = ["dbt-duckdb>=1.12,<1.13"]

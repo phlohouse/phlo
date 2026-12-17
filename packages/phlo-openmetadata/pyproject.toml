@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "OpenMetadata integration for Phlo"
 name = "phlo-openmetadata"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -33,9 +35,6 @@ openmetadata = "phlo_openmetadata.plugin:OpenMetadataServicePlugin"
 
 [project.entry-points."phlo.upgrade_adoptions"]
 openmetadata = "phlo_openmetadata.upgrade_adoptions:DATA_ADOPTIONS"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]
