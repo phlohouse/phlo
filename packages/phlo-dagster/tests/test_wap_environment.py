@@ -932,10 +932,10 @@ def test_crash_before_publication_onto_an_earlier_publication_commit_retries(
 
     monkeypatch.setattr(recording.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert recording.evidence.read_report(launch.logical_run_id)["merge_state"] == "merge_started"
     monkeypatch.setattr(recording.catalog, "merge_branch", publish)
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
 
     report = recording.evidence.read_report(launch.logical_run_id)
     assert report["status"] == "promoted"
