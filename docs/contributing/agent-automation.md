@@ -15,8 +15,11 @@ Any tool that reads `AGENTS.md` and `.agents/skills/` can run them locally.
 
 ## Trust boundary
 
-The agent never holds a GitHub token. It works in a checkout without
-credentials and writes its result under `.artifacts/agent/`. After it
+The agent never holds a GitHub token, and cannot request a GitHub OIDC token
+either: its step blanks the request variables. It works in a checkout without
+credentials and writes its result under `.artifacts/agent/`. In review runs
+every script, config and action comes from a separate checkout of the default
+branch; the pull request checkout is only read. After it
 finishes, `scripts/agent_github.py` checks that result and makes the GitHub
 writes:
 
@@ -35,9 +38,12 @@ writes:
 
 ## Setup
 
-1. In the OpenCode console, create an API key in the workspace that has the Go
-   subscription, and save it as the repository secret `OPENCODE_API_KEY`.
-   Both workflows skip cleanly until it exists.
+1. In the OpenCode console, on the workspace that has the Go subscription,
+   set up GitHub Actions sign-in for `phlohouse/phlo` and copy the client ID it
+   shows. Save it as the repository variable `OPENCODE_CLIENT_ID`. Each job
+   exchanges its GitHub OIDC token for a short-lived OpenCode key
+   (`.github/actions/opencode-sign-in`), so no OpenCode key is stored. Both
+   workflows skip cleanly until the variable exists.
 2. For posts as `phlo-agent`, and for maintenance drafts (pushes made with the
    workflow token do not start CI), add the GitHub App's ID as the repository
    variable `PHLO_AGENT_APP_ID` and a private key as the secret

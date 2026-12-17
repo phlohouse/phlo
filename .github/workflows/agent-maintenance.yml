@@ -4,7 +4,9 @@ name: Agent maintenance
 # compatibility and repository health. The agent (opencode with
 # .github/agent/maintenance.json) works in a checkout without credentials and
 # writes .artifacts/agent/result.json; scripts/agent_github.py then opens at
-# most one draft pull request or issue. Skipped until OPENCODE_API_KEY is set.
+# most one draft pull request or issue. Skipped until the
+# OPENCODE_CLIENT_ID variable is set; the job signs in to OpenCode with its
+# GitHub OIDC token, so no OpenCode key is stored.
 
 on:
   schedule:
@@ -32,17 +34,18 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      id-token: write
       issues: write
     steps:
       - name: Check the agent is configured
         id: configured
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
         run: |
-          if [ -n "$OPENCODE_API_KEY" ]; then
+          if [ -n "$CLIENT_ID" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::OPENCODE_API_KEY is not set, so agent maintenance is skipped."
+            echo "::notice::OPENCODE_CLIENT_ID is not set, so agent maintenance is skipped."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -68,10 +71,18 @@ jobs:
         # zizmor: ignore[adhoc-packages] -- the opencode version is explicit.
         run: npm install --global opencode-ai@1.19.6
 
+      - uses: ./.github/actions/opencode-sign-in
+        if: steps.configured.outputs.enabled == 'true'
+        with:
+          client-id: ${{ vars.OPENCODE_CLIENT_ID }}
+
       - name: Run the agent
         if: steps.configured.outputs.enabled == 'true'
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          # The agent gets the OpenCode key exported by the sign-in step, but
+          # cannot mint further GitHub OIDC tokens.
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ""
+          ACTIONS_ID_TOKEN_REQUEST_URL: ""
           SCOPE: ${{ inputs.scope || 'all' }}
         run: |
           mkdir -p .artifacts/agent

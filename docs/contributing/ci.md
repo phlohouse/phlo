@@ -221,7 +221,7 @@ triage. Without it, the workflow uses `github.token` to record issues. Scheduled
 maintenance reads bot-authored issues directly, so remediation does not depend
 on webhook acceptance. Maintainers own escalation if the agent is unavailable.
 Verify a real signed delivery before claiming webhook triage. Agent maintenance runs
-only once the `OPENCODE_API_KEY` secret is set.
+only once the `OPENCODE_CLIENT_ID` variable is set.
 
 ## Artifact readiness and publication
 

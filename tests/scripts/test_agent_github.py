@@ -252,12 +252,42 @@ def test_the_agent_step_never_sees_a_github_token(name) -> None:
     (job,) = workflow["jobs"].values()
     steps = {step.get("name"): step for step in job["steps"]}
     run = steps["Run the agent"]
-    assert set(run["env"]) <= {"OPENCODE_API_KEY", "SCOPE"}
+    # OpenCode signs in with the job's OIDC token; the agent cannot mint another.
+    assert job["permissions"]["id-token"] == "write"
+    assert run["env"]["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] == ""
+    assert run["env"]["ACTIONS_ID_TOKEN_REQUEST_URL"] == ""
+    assert set(run["env"]) <= {
+        "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+        "ACTIONS_ID_TOKEN_REQUEST_URL",
+        "SCOPE",
+    }
     assert "github.token" not in run["run"] and "GITHUB_TOKEN" not in run["run"]
-    checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
-    assert checkout["with"]["persist-credentials"] is False
+    checkouts = [step for step in job["steps"] if "actions/checkout@" in step.get("uses", "")]
+    assert checkouts and all(step["with"]["persist-credentials"] is False for step in checkouts)
     names = [step.get("name") for step in job["steps"]]
-    assert names.index("Run the agent") < names.index("Mint the phlo-agent token")
+    sign_in = next(
+        index
+        for index, step in enumerate(job["steps"])
+        if "opencode-sign-in" in step.get("uses", "")
+    )
+    assert sign_in < names.index("Run the agent") < names.index("Mint the phlo-agent token")
+    assert "secrets.OPENCODE_API_KEY" not in (ROOT / ".github/workflows" / name).read_text()
+
+
+def test_review_executes_only_default_branch_code() -> None:
+    """A mention on a pull request checks out its head; nothing from it may run."""
+    workflow = yaml.safe_load((ROOT / ".github/workflows/agent-review.yml").read_text())
+    steps = workflow["jobs"]["review"]["steps"]
+    trusted, target = (step for step in steps if "actions/checkout@" in step.get("uses", ""))
+    assert trusted["with"]["path"] == ".trusted"
+    assert trusted["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+    assert target["with"]["path"] == "target"
+    local = [step["uses"] for step in steps if step.get("uses", "").startswith("./")]
+    assert local == ["./.trusted/.github/actions/opencode-sign-in"]
+    for step in steps:
+        command = step.get("run", "")
+        if "scripts/" in command or ".github/agent/" in command:
+            assert ".trusted/" in command, step.get("name")
 
 
 def test_agent_configs_deny_by_default_and_review_is_read_only() -> None:
