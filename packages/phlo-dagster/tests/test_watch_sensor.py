@@ -67,14 +67,44 @@ def test_no_watch_means_no_sensor():
     ]
 
 
-def test_wap_projects_do_not_get_watch_sensors(monkeypatch):
+def test_wap_watch_sensors_launch_one_wap_run_per_change(monkeypatch):
+    """Under WAP a change is launched as a prepared WAP run, never a bare RunRequest."""
     from types import SimpleNamespace
+
+    from phlo_dagster import wap_schedules
 
     monkeypatch.setattr(
         "phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=True)
     )
-    definitions = _definitions(WatchSpec(fn=lambda: "x"))
-    assert not definitions.sensors
+    launches = []
+
+    def launch(trigger, keys, partition):
+        launches.append((trigger, list(keys), partition))
+        return f"Launched WAP run {trigger.logical_run_id}"
+
+    monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)
+    changes = iter(["abc", None])
+    definitions = _definitions(
+        WatchSpec(fn=lambda: next(changes), with_assets=("files_docs_content",))
+    )
+    sensor = definitions.resolve_sensor_def("phlo_watch_files_docs")
+
+    launched = sensor.evaluate_tick(dg.build_sensor_context(definitions=definitions))
+    assert launched.run_requests == []
+    [(trigger, keys, partition)] = launches
+    assert (trigger.kind, trigger.name, trigger.occurrence) == (
+        "watch",
+        "phlo_watch_files_docs",
+        "abc",
+    )
+    assert keys == ["files_docs", "files_docs_content"]
+    assert partition is None
+    assert trigger.tags == {"phlo/sensor_name": "phlo_watch_files_docs", "phlo/trigger": "watch"}
+    assert "Launched WAP run" in (launched.skip_message or "")
+
+    idle = sensor.evaluate_tick(dg.build_sensor_context(definitions=definitions))
+    assert "No changes" in (idle.skip_message or "")
+    assert len(launches) == 1
 
 
 def test_sensor_names_are_safe():
