@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** Exercises the builder controls against real result rows. */
-import * as React from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ResultsChart, ResultsPivot } from './result-builder'
-import type { QueryResult } from '@/lib/data/api/query'
 import { restoreQueryView, savedQueryMetadata } from '@/lib/data/api/query-view'
+import { ResultsChart, ResultsPivot } from './result-builder'
+import type * as React from 'react'
+import type { QueryResult } from '@/lib/data/api/query'
 
 vi.mock('@/components/ui/chart', () => ({
   ChartContainer: ({

@@ -1,13 +1,13 @@
 /** Actual saved revisions and source comparisons preserve source/data branch distinctions. */
 import * as React from 'react'
+import {
+  compareTransformDraft,
+  getTransformDrafts,
+} from '@/lib/data/api/transform-editor'
 import type {
   TransformDraft,
   TransformDraftComparison,
   TransformDraftSummary,
-} from '@/lib/data/api/transform-editor'
-import {
-  compareTransformDraft,
-  getTransformDrafts,
 } from '@/lib/data/api/transform-editor'
 
 type HistoryProps = {

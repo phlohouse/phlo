@@ -17,12 +17,12 @@ with its owner in ``tests/cli/test_cli_authorization.py``.
 from __future__ import annotations
 
 import contextlib
-from typing import Iterator
+from typing import Generator
 from unittest.mock import MagicMock, patch
 
 
 @contextlib.contextmanager
-def reset_surface_adapter_singleton(adapter_cls) -> Iterator[None]:
+def reset_surface_adapter_singleton(adapter_cls) -> Generator[None, None, None]:
     """Clear an adapter singleton around a test that mutates wiring."""
     adapter_cls._instance = None
     try:
@@ -32,7 +32,9 @@ def reset_surface_adapter_singleton(adapter_cls) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def patched_enforcement(*, allowed: bool, reason_code: str | None = None) -> Iterator[None]:
+def patched_enforcement(
+    *, allowed: bool, reason_code: str | None = None
+) -> Generator[None, None, None]:
     """Route ``enforce()`` through a stubbed context with a fixed decision."""
     enter_stack = contextlib.ExitStack()
     mock_ctx = enter_stack.enter_context(patch("phlo.security.enforcement.EnforcementContext"))

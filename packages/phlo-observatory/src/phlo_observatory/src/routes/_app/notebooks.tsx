@@ -3,18 +3,6 @@ import * as React from 'react'
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { FilesIcon, PlusIcon } from 'lucide-react'
-import type {
-  CellRun,
-  KernelVariable,
-  KernelView,
-  NotebookDocument,
-  SavedOutput,
-} from '@/lib/data/api/notebooks'
-import type { CellState, NotebookCell } from '@/lib/notebook'
-import type { CellWork } from '@/components/notebooks/use-kernel'
-import type { FileAction } from '@/components/notebooks/file-dialogs'
-import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
-import type { QueryEngines } from '@/components/notebooks/engine-label'
 import {
   QueryEngineContext,
   engineLabelFor,
@@ -80,6 +68,18 @@ import {
 import { EmptyState, PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
+import type { QueryEngines } from '@/components/notebooks/engine-label'
+import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
+import type { FileAction } from '@/components/notebooks/file-dialogs'
+import type { CellWork } from '@/components/notebooks/use-kernel'
+import type { CellState, NotebookCell } from '@/lib/notebook'
+import type {
+  CellRun,
+  KernelVariable,
+  KernelView,
+  NotebookDocument,
+  SavedOutput,
+} from '@/lib/data/api/notebooks'
 
 export const Route = createFileRoute('/_app/notebooks')({
   validateSearch: z.object({

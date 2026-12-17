@@ -1,8 +1,8 @@
 /** Provides styled text input and textarea controls. */
-import * as React from 'react'
 import { Input as InputPrimitive } from '@base-ui/react/input'
 import { Field as FieldPrimitive } from '@base-ui/react/field'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Input({
   className,

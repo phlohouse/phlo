@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -50,7 +50,7 @@ def identity_group(ctx: click.Context, api_url: str, token: str | None) -> None:
 
 
 @contextmanager
-def _client(ctx: click.Context) -> Iterator[httpx.Client]:
+def _client(ctx: click.Context) -> Generator[httpx.Client, None, None]:
     with httpx.Client(
         base_url=ctx.obj["api_url"],
         headers={"Authorization": f"Bearer {ctx.obj['token']}"},

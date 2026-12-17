@@ -9,9 +9,6 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CsvDestination } from './csv-destination'
-import type { CsvUpload } from '@/lib/data/api/uploads'
-import type { UploadCandidate } from '@/lib/data/api/upload-candidate'
 import {
   getUploadCandidate,
   loadUploadCandidate,
@@ -19,6 +16,9 @@ import {
   prepareUploadDestination,
   previewUploadCandidate,
 } from '@/lib/data/api/upload-candidate'
+import { CsvDestination } from './csv-destination'
+import type { CsvUpload } from '@/lib/data/api/uploads'
+import type { UploadCandidate } from '@/lib/data/api/upload-candidate'
 
 vi.mock('@/lib/data/api/upload-candidate', () => ({
   getUploadCandidate: vi.fn(),

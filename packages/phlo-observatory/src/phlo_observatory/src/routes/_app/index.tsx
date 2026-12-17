@@ -10,10 +10,6 @@ import {
 import { ArrowRightIcon, CircleCheckIcon, RefreshCwIcon } from 'lucide-react'
 import { z } from 'zod'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { ApiRun } from '@/lib/data/api/pipelines'
-import type { Layer } from '@/lib/data/types'
-import type { ChartConfig } from '@/components/ui/chart'
 import { serviceHealthLabel, serviceHealthTone } from '@/lib/data/api/client'
 import { getOverview, overviewRangeSchema } from '@/lib/data/api/core'
 import { formatJobLabel } from '@/lib/utils'
@@ -38,6 +34,10 @@ import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/toggle-group'
 import { formatInventoryAge } from '@/lib/data/assets-table'
 import { PanelUnavailable } from '@/components/phlo/states'
+import type { ChartConfig } from '@/components/ui/chart'
+import type { Layer } from '@/lib/data/types'
+import type { ApiRun } from '@/lib/data/api/pipelines'
+import type { ObservatoryServiceList } from '@/lib/data/api/client'
 
 type Range = z.infer<typeof overviewRangeSchema>
 type Service = ObservatoryServiceList['items'][number]

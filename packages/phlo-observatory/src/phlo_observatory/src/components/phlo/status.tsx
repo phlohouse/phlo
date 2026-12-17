@@ -9,6 +9,8 @@ import {
   WrenchIcon,
   XIcon,
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
 import type {
   DayCode,
   IncidentKind,
@@ -18,8 +20,6 @@ import type {
   Severity,
   Tone,
 } from '@/lib/data/types'
-import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
 
 /* ---------- Tone helpers ---------- */
 export const toneDot: Record<Tone, string> = {

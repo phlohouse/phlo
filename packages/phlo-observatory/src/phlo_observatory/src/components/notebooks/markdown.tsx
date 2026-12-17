@@ -1,5 +1,5 @@
 /** Renders the small Markdown subset notebooks use, as React elements and never raw HTML. */
-import * as React from 'react'
+import type * as React from 'react'
 
 function inline(text: string, key: string): Array<React.ReactNode> {
   const parts: Array<React.ReactNode> = []

@@ -56,13 +56,13 @@ class _TTLCache(dict[str, Any]):
     def __setitem__(self, key: str, value: Any) -> None:
         if len(self) >= self._maxsize and key not in self:
             oldest_key = min(self._expires_at, key=self._expires_at.__getitem__)
-            self.pop(oldest_key, None)
+            self._evict(oldest_key)
         super().__setitem__(key, value)
         self._expires_at[key] = time.monotonic() + self._ttl
 
-    def pop(self, key: str, default: Any = None) -> Any:
+    def _evict(self, key: str) -> None:
         self._expires_at.pop(key, None)
-        return super().pop(key, default)
+        super().pop(key, None)
 
     def clear(self) -> None:
         self._expires_at.clear()

@@ -16,7 +16,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -217,7 +217,7 @@ def _apply_report_update(payload: dict[str, Any], updates: dict[str, Any]) -> di
 
 
 @contextlib.contextmanager
-def wap_lifecycle_lock(path: Path, *, blocking: bool = True) -> Iterator[None]:
+def wap_lifecycle_lock(path: Path, *, blocking: bool = True) -> Generator[None, None, None]:
     """Serialize read/transition/write across CLI and sensor processes."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix(".lock").open("a+b") as handle:
@@ -665,7 +665,7 @@ def prepare_wap_launch(*, logical_run_id: str, environment: str | None = None) -
 
 
 @contextlib.contextmanager
-def bind_wap_audit(run: Any) -> Iterator[dict[str, Any]]:
+def bind_wap_audit(run: Any) -> Generator[dict[str, Any], None, None]:
     """Bind a read-only check to a stable WAP branch, or do nothing in legacy mode.
 
     Query the run's candidate ref inside this scope and attach the returned

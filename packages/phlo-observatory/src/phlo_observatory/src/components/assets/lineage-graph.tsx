@@ -4,7 +4,10 @@ import * as React from 'react'
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { Controls, Handle, Position, ReactFlow } from '@xyflow/react'
 import { ChevronRightIcon } from 'lucide-react'
-import type { Edge, Node, NodeProps } from '@xyflow/react'
+import { LayerSwatch } from '@/components/phlo/status'
+import { Skeleton } from '@/components/ui/separator'
+import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import type {
   Env,
   Layer,
@@ -12,10 +15,7 @@ import type {
   LineageNode,
   LineageTone,
 } from '@/lib/data/types'
-import { LayerSwatch } from '@/components/phlo/status'
-import { Skeleton } from '@/components/ui/separator'
-import { useTheme } from '@/lib/theme'
-import { cn } from '@/lib/utils'
+import type { Edge, Node, NodeProps } from '@xyflow/react'
 
 type Props = {
   columns: Array<LineageColumn>

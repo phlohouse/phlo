@@ -2,10 +2,10 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { DownloadIcon } from 'lucide-react'
-import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 import { getLoads } from '@/lib/data/api/loads'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
 function statusLabel(status: string) {
   return status.replaceAll('_', ' ')

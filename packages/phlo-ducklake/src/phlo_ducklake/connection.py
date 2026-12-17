@@ -9,7 +9,7 @@ from inside the stack's containers.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -90,7 +90,7 @@ def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
 @contextmanager
 def lake_connection(
     settings: DuckLakeSettings | None = None, *, read_only: bool = False
-) -> Iterator[duckdb.DuckDBPyConnection]:
+) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Yield a connection with the lake attached; close it afterwards."""
     settings = settings or get_settings()
     if not read_only:

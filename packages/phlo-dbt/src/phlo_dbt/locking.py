@@ -7,13 +7,13 @@ daemon's runs and phlo-api can touch one dbt project at once.
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 
 @contextmanager
-def exclusive_lock(path: Path) -> Iterator[None]:
+def exclusive_lock(path: Path) -> Generator[None, None, None]:
     """Hold an exclusive lock in a ``.lock`` file beside ``path`` for the block."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_suffix(".lock"), "a+b") as handle:

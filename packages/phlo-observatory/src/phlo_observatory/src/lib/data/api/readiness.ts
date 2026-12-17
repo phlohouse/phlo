@@ -29,7 +29,7 @@ export const readinessSchema = z.object({
 })
 
 export const getReadiness = createServerFn({ method: 'GET' })
-  .inputValidator(environmentSchema)
+  .validator(environmentSchema)
   .handler(({ data: env }) =>
     phloApi(`/api/v1/readiness?env=${env}`, readinessSchema, {
       env,

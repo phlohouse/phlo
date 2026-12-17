@@ -153,7 +153,7 @@ function readRuns(env: z.infer<typeof environmentSchema>, jobId?: string) {
 }
 
 export const getPipelineList = createServerFn({ method: 'GET' })
-  .inputValidator(environmentSchema)
+  .validator(environmentSchema)
   .handler(async ({ data: env }) => {
     const [jobs, runs, maintenance] = await Promise.all([
       phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
@@ -172,7 +172,7 @@ export const getPipelineList = createServerFn({ method: 'GET' })
   })
 
 export const getPipelineJob = createServerFn({ method: 'GET' })
-  .inputValidator(jobRequest)
+  .validator(jobRequest)
   .handler(async ({ data: { env, id, run } }) => {
     const job = await phloApi(
       `api/v1/jobs/${encodeURIComponent(id)}?env=${env}`,
@@ -245,7 +245,7 @@ export const getPipelineJob = createServerFn({ method: 'GET' })
   })
 
 export const getRunLogPage = createServerFn({ method: 'GET' })
-  .inputValidator(runLogRequest)
+  .validator(runLogRequest)
   .handler(async ({ data }) => readRunLogPage(data))
 
 async function readRunLogPage({
@@ -292,7 +292,7 @@ const skippedActionSchema = z.object({
 })
 
 export const launchJob = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     operationRequest.extend({
       job_id: z.string().min(1),
       partition_key: z.string().min(1).max(256).optional(),
@@ -325,7 +325,7 @@ export const launchJob = createServerFn({ method: 'POST' })
   )
 
 export const changeSchedule = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     operationRequest.extend({
       schedule_id: z.string().min(1),
       action: z.enum(['pause', 'resume']),
@@ -355,7 +355,7 @@ export const changeSchedule = createServerFn({ method: 'POST' })
   )
 
 export const cancelRun = createServerFn({ method: 'POST' })
-  .inputValidator(operationRequest.extend({ run_id: z.string().min(1) }))
+  .validator(operationRequest.extend({ run_id: z.string().min(1) }))
   .handler(async ({ data: { env, run_id, idempotency_key } }) => {
     const response = await phloApi(
       `api/v1/runs/${encodeURIComponent(run_id)}/cancel?env=${env}`,
@@ -386,7 +386,7 @@ export const cancelRun = createServerFn({ method: 'POST' })
   })
 
 export const retryRun = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       run_id: z.string().min(1),

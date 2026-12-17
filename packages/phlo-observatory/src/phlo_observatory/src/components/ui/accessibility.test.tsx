@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { PageSkeleton } from '@/components/phlo/states'
 import {
   Dialog,
   DialogBody,
@@ -21,7 +22,6 @@ import {
   DialogTrigger,
 } from './dialog'
 import { Button } from './button'
-import { PageSkeleton } from '@/components/phlo/states'
 
 afterEach(cleanup)
 

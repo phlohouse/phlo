@@ -3,13 +3,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NewProduct } from './new-product'
-import type * as ProductsModule from '@/lib/data/api/data-products'
-import type { ApiAsset } from '@/lib/data/api/assets'
 import {
   createDataProduct,
   updateDataProduct,
 } from '@/lib/data/api/data-products'
+import { NewProduct } from './new-product'
+import type * as ProductsModule from '@/lib/data/api/data-products'
+import type { ApiAsset } from '@/lib/data/api/assets'
 
 vi.mock('@/lib/data/api/data-products', async (original) => ({
   ...(await original<typeof ProductsModule>()),

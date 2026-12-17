@@ -81,7 +81,7 @@ const historicalReviewSchema = z.object({
 })
 export type UploadCandidateReview = z.infer<typeof historicalReviewSchema>
 export const reviewUploadCandidate = createServerFn({ method: 'GET' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/review?env=${encodeURIComponent(env)}`,
@@ -90,7 +90,7 @@ export const reviewUploadCandidate = createServerFn({ method: 'GET' })
     ),
   )
 export const reconcileUploadCandidate = createServerFn({ method: 'POST' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/reconcile?env=${encodeURIComponent(env)}`,
@@ -99,7 +99,7 @@ export const reconcileUploadCandidate = createServerFn({ method: 'POST' })
     ),
   )
 export const getUploadHandoff = createServerFn({ method: 'GET' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/handoff?env=${encodeURIComponent(env)}`,
@@ -109,7 +109,7 @@ export const getUploadHandoff = createServerFn({ method: 'GET' })
   )
 
 export const prepareUploadDestination = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     identity.extend({
       expected_version: z.number().int().positive(),
       table: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
@@ -123,7 +123,7 @@ export const prepareUploadDestination = createServerFn({ method: 'POST' })
     ),
   )
 export const getUploadCandidate = createServerFn({ method: 'GET' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate?env=${encodeURIComponent(env)}`,
@@ -132,7 +132,7 @@ export const getUploadCandidate = createServerFn({ method: 'GET' })
     ),
   )
 export const planUploadCandidate = createServerFn({ method: 'POST' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/plan?env=${encodeURIComponent(env)}`,
@@ -141,7 +141,7 @@ export const planUploadCandidate = createServerFn({ method: 'POST' })
     ),
   )
 export const loadUploadCandidate = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     identity.extend({
       expected_version: z.number().int().positive(),
       recipe_digest: z.string(),
@@ -159,7 +159,7 @@ export const loadUploadCandidate = createServerFn({ method: 'POST' })
     ),
   )
 export const previewUploadCandidate = createServerFn({ method: 'GET' })
-  .inputValidator(identity)
+  .validator(identity)
   .handler(({ data: { env, upload_id } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/preview?env=${encodeURIComponent(env)}`,

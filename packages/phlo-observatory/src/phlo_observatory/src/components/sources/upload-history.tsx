@@ -1,8 +1,6 @@
 /** Private retained uploads stay discoverable after leaving the upload wizard. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import type { CsvUpload, CsvUploadSummary } from '@/lib/data/api/uploads'
-import type { UploadCandidateReview } from '@/lib/data/api/upload-candidate'
 import {
   getUploadHandoff,
   reconcileUploadCandidate,
@@ -18,6 +16,8 @@ import { ActionButton as Button } from '@/components/phlo/action-button'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Badge } from '@/components/ui/badge'
+import type { UploadCandidateReview } from '@/lib/data/api/upload-candidate'
+import type { CsvUpload, CsvUploadSummary } from '@/lib/data/api/uploads'
 
 export function UploadInventory({
   env,

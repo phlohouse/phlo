@@ -105,6 +105,12 @@
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["major", "minor", "patch"],
       "enabled": false
+    },
+    {
+      "description": "CI's Python matches the supported runtime (requires-python and the images); change it deliberately, not as a weekly bump.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["python"],
+      "enabled": false
     }
   ]
 }

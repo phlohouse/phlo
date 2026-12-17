@@ -1,11 +1,6 @@
 /** Renders the mobile top bar and route tab bar. */
 import { Link } from '@tanstack/react-router'
 import { MoreHorizontalIcon, SearchIcon } from 'lucide-react'
-import { navItems } from './nav-items'
-import { BrandMark, EnvSwitcher } from './sidebar'
-import { ThemeToggleButton } from './theme-switch'
-import { useCommandPalette } from './command-palette'
-import type { Env } from '@/lib/data/types'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
   DropdownMenu,
@@ -14,6 +9,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import { navItems } from './nav-items'
+import { BrandMark, EnvSwitcher } from './sidebar'
+import { ThemeToggleButton } from './theme-switch'
+import { useCommandPalette } from './command-palette'
+import type { Env } from '@/lib/data/types'
 
 /** Phone header: brand, environment, search, theme. Shown below the lg breakpoint. */
 export function MobileTopBar({ env }: { env: Env }) {

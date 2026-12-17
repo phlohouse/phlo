@@ -1,8 +1,8 @@
 /** Frames settings pages with workspace and environment subnavigation. */
-import * as React from 'react'
 import { Link, getRouteApi, useRouterState } from '@tanstack/react-router'
-import type { Env } from '@/lib/data/types'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
+import type { Env } from '@/lib/data/types'
 
 type NavItem = {
   label: string

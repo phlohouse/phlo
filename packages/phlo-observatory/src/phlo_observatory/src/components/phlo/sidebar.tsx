@@ -8,16 +8,6 @@ import {
   PuzzleIcon,
   SearchIcon,
 } from 'lucide-react'
-import { navItems } from './nav-items'
-import { Dot } from './status'
-import { ThemeSwitch } from './theme-switch'
-import { useCommandPalette } from './command-palette'
-import { KeyboardShortcuts } from './keyboard-shortcuts'
-import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
-import type { IncidentRecord } from '@/lib/data/api/incidents'
-import type { WorkspaceFeatures } from '@/lib/data/api/settings'
-import type { Env } from '@/lib/data/types'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
   environmentServices,
@@ -33,6 +23,16 @@ import {
 } from '@/components/ui/menu'
 import { Kbd } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { navItems } from './nav-items'
+import { Dot } from './status'
+import { ThemeSwitch } from './theme-switch'
+import { useCommandPalette } from './command-palette'
+import { KeyboardShortcuts } from './keyboard-shortcuts'
+import type { ObservatoryServiceList } from '@/lib/data/api/client'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
+import type { IncidentRecord } from '@/lib/data/api/incidents'
+import type { WorkspaceFeatures } from '@/lib/data/api/settings'
+import type { Env } from '@/lib/data/types'
 
 export function BrandMark({ className }: { className?: string }) {
   return (

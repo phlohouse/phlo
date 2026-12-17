@@ -1,8 +1,6 @@
 /** Turn a lakehouse SQL cell into a model of the project's transformation provider, previewing the files first. */
 import * as React from 'react'
 import { Loader2Icon } from 'lucide-react'
-import type { PromotePlan } from '@/lib/data/api/notebook-publish'
-import type { NotebookCell } from '@/lib/notebook'
 import { promoteNotebookCell } from '@/lib/data/api/notebook-publish'
 import { modelName } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
@@ -16,6 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { NotebookCell } from '@/lib/notebook'
+import type { PromotePlan } from '@/lib/data/api/notebook-publish'
 
 const MODEL = /^[a-z_][a-z0-9_]{0,63}$/
 

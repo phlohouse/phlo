@@ -55,7 +55,7 @@ export type ConnectEndpoint = z.infer<typeof endpointSchema>
 export type ConnectClient = z.infer<typeof clientSchema>
 
 export const getConnectPlan = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema }))
+  .validator(z.object({ env: environmentSchema }))
   .handler(({ data: { env } }) =>
     phloApi(`api/v1/connect?env=${env}`, planSchema, { env }),
   )

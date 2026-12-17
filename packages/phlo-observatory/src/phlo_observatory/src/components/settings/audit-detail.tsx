@@ -1,7 +1,7 @@
 /** Displays the signed details and payload of an audit record. */
-import type { AuditRecord, AuditSignature } from '@/lib/data/api/admin'
 import { Eyebrow } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
+import type { AuditRecord, AuditSignature } from '@/lib/data/api/admin'
 
 export function AuditDetail({
   record,

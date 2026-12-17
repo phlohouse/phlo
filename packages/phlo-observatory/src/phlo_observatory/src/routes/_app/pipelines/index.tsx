@@ -11,7 +11,6 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
-import type { ApiRun } from '@/lib/data/api/pipelines'
 import { CompactPipelines } from '@/components/pipelines/compact'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { Eyebrow, PageHeader } from '@/components/phlo/page'
@@ -34,6 +33,7 @@ import {
   pipelineGroupName,
   pipelineMatches,
 } from '@/components/pipelines/evidence'
+import type { ApiRun } from '@/lib/data/api/pipelines'
 
 export { observedRunState } from '@/components/pipelines/evidence'
 

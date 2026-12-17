@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import contextlib
 import warnings
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -116,7 +116,7 @@ def _catalog_system_for_ref() -> str:
 @contextmanager
 def _iceberg_commit_scope(
     table_name: str, ref: str, operation: str, **kwargs: Any
-) -> Iterator[Any]:
+) -> Generator[Any, None, None]:
     """Open an ``iceberg.commit`` observation scoped to the ambient run.
 
     ``snapshot_id_before`` is captured by the caller; ``snapshot_id_after`` is

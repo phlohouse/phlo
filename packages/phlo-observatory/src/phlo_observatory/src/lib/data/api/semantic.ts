@@ -58,13 +58,13 @@ export type SemanticMetric = z.infer<typeof metricSchema>
 export type SemanticResult = z.infer<typeof resultSchema>
 
 export const getSemanticCatalog = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema }))
+  .validator(z.object({ env: environmentSchema }))
   .handler(({ data: { env } }) =>
     phloApi(`api/v1/semantic?env=${env}`, catalogSchema, { env }),
   )
 
 export const runSemanticQuery = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       metrics: z.array(z.string()).max(50),

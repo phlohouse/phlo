@@ -7,7 +7,6 @@ import {
   PlayIcon,
   TableIcon,
 } from 'lucide-react'
-import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
 import { getCatalogDetails, getCatalogSample } from '@/lib/data/api/catalog'
 import { ResultsGrid } from '@/components/query/result-views'
 import { Button } from '@/components/ui/button'
@@ -22,6 +21,7 @@ import {
 import { Segmented } from '@/components/ui/toggle-group'
 import { Mono } from '@/components/phlo/status'
 import { cn } from '@/lib/utils'
+import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
 
 export type TableRef = { env: string; schema: string; table: string }
 

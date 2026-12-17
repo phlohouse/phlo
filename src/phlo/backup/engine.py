@@ -24,7 +24,7 @@ import os
 import re
 import secrets
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -112,7 +112,7 @@ def _versions() -> dict[str, str]:
 
 
 @contextmanager
-def _project_lock(project_dir: Path) -> Iterator[None]:
+def _project_lock(project_dir: Path) -> Generator[None, None, None]:
     lock_path = project_dir / _LOCK_NAME
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+") as handle:

@@ -38,7 +38,15 @@ See Also:
 
 from __future__ import annotations
 
+from pandera.api.pandas.model_config import BaseConfig
 from pandera.pandas import DataFrameModel
+
+
+class _PhloSchemaConfig(BaseConfig):
+    """Default Pandera model configuration for all derived Phlo schemas."""
+
+    strict = False  # Allow extra columns (DLT metadata)
+    coerce = True  # Auto-coerce types
 
 
 class PhloSchema(DataFrameModel):
@@ -68,8 +76,4 @@ class PhloSchema(DataFrameModel):
         ```
     """
 
-    class Config:
-        """Default Pandera model configuration for all derived Phlo schemas."""
-
-        strict = False  # Allow extra columns (DLT metadata)
-        coerce = True  # Auto-coerce types
+    Config = _PhloSchemaConfig

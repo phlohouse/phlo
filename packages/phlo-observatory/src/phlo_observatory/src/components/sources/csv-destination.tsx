@@ -1,11 +1,6 @@
 /** Reviewed source bytes flow into a separate candidate, preserving its base ref. */
 import * as React from 'react'
 import { CheckCircle2Icon } from 'lucide-react'
-import type { CsvUpload } from '@/lib/data/api/uploads'
-import type {
-  UploadCandidate,
-  UploadCandidatePreview,
-} from '@/lib/data/api/upload-candidate'
 import {
   getUploadCandidate,
   loadUploadCandidate,
@@ -16,6 +11,11 @@ import {
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { ActionGroup } from '@/components/ui/action-group'
+import type {
+  UploadCandidate,
+  UploadCandidatePreview,
+} from '@/lib/data/api/upload-candidate'
+import type { CsvUpload } from '@/lib/data/api/uploads'
 
 function isLoaded(receipt: UploadCandidate | null): boolean {
   return Boolean(

@@ -9,10 +9,24 @@ from typing import Literal
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyiceberg.io.pyarrow import schema_to_pyarrow
-from pyiceberg.table import Table, Transaction
+from pyiceberg.table import Table, TableProperties, Transaction
 
 SchemaPolicy = Literal["strict", "additive", "drop_extra"]
 SCHEMA_POLICIES = frozenset({"strict", "additive", "drop_extra"})
+
+
+def without_commit_retries(table: Table) -> Table:
+    """Make commits staged from ``table`` fail on a conflict instead of rebasing.
+
+    PyIceberg 0.12 retries a conflicting snapshot commit against the refreshed
+    table. Phlo writes are checked against the revision they read (history
+    comparison, merge keys, adoption, release ledger CAS), so a silent rebase
+    would publish data that was never checked. Only the in-memory metadata of
+    this ``Table`` changes; the catalog's table properties are untouched.
+    """
+    properties = {**table.metadata.properties, TableProperties.COMMIT_NUM_RETRIES: "0"}
+    table.metadata = table.metadata.model_copy(update={"properties": properties})
+    return table
 
 
 def validate_schema_policy(policy: str) -> None:
@@ -129,7 +143,7 @@ def prepare_arrow_write(
             f"Unexpected columns for {table_name}: {[field.name for field in extras]}; "
             "use schema_policy='additive' or explicitly opt into 'drop_extra'"
         )
-    transaction = table.transaction()
+    transaction = without_commit_retries(table).transaction()
     additions = pa.schema([])
     if extras and schema_policy == "additive":
         if any(not field.nullable for field in extras):

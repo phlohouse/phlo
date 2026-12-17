@@ -1,7 +1,7 @@
 /** Constructs the client router from the generated route tree. */
 import { createRouter } from '@tanstack/react-router'
-import { routeTree } from './routeTree.gen'
 import { NotFound, RouteError } from '@/components/phlo/states'
+import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
   return createRouter({

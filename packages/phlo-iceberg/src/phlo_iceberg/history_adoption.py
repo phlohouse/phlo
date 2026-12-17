@@ -28,6 +28,7 @@ from phlo_iceberg.history import (
     _policy_properties,
     _validate_value,
 )
+from phlo_iceberg.schema_alignment import without_commit_retries
 from phlo_iceberg.tables import _finish_iceberg_commit, _iceberg_commit_scope, _require_direct_write
 
 ADOPTION_PROPERTY = "phlo.history.adoption"
@@ -190,7 +191,7 @@ def _recover(table_name: str, ref: str, receipt: dict[str, Any]) -> dict[str, An
 def _commit_adoption(
     table: Table, report: dict[str, Any], *, operation_id: str, operator: str, reason: str
 ) -> dict[str, Any]:
-    transaction = table.transaction()
+    transaction = without_commit_retries(table).transaction()
     transaction._apply(
         (),
         (

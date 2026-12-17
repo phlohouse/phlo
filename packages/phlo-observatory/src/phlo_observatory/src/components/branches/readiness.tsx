@@ -1,7 +1,7 @@
 /** Keeps observed pre-merge checks visible outside the approval dialog. */
 import { CircleCheckIcon, CircleDashedIcon, CircleXIcon } from 'lucide-react'
-import type { BranchCheck } from '@/lib/data/api/branches'
 import { ActionButton as Button } from '@/components/phlo/action-button'
+import type { BranchCheck } from '@/lib/data/api/branches'
 
 export function BranchReadiness({
   checks,

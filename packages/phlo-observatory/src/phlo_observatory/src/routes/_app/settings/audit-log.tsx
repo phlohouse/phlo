@@ -10,7 +10,6 @@ import {
   XIcon,
 } from 'lucide-react'
 import { z } from 'zod'
-import type { AuditRecord } from '@/lib/data/api/admin'
 import { getAuditLog } from '@/lib/data/api/admin'
 import { auditLogCsv, signatureEvidence } from '@/lib/audit-log'
 import { PageHeader } from '@/components/phlo/page'
@@ -25,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
+import type { AuditRecord } from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/settings/audit-log')({
   validateSearch: z.object({

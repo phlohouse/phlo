@@ -8,11 +8,11 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NotificationsButton } from './inbox'
 import {
   getNotifications,
   markNotificationsRead,
 } from '@/lib/data/api/notifications'
+import { NotificationsButton } from './inbox'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({

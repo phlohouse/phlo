@@ -1,6 +1,6 @@
 /** Provides consistently styled semantic table primitives. */
-import * as React from 'react'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (

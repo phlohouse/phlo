@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 import httpx
 
@@ -11,7 +11,7 @@ _client: httpx.AsyncClient | None = None
 
 
 @asynccontextmanager
-async def lifespan_client() -> AsyncIterator[None]:
+async def lifespan_client() -> AsyncGenerator[None, None]:
     """Open and close the backend connection pool with the application."""
     global _client
     async with httpx.AsyncClient() as client:
@@ -23,7 +23,7 @@ async def lifespan_client() -> AsyncIterator[None]:
 
 
 @asynccontextmanager
-async def backend_client() -> AsyncIterator[httpx.AsyncClient]:
+async def backend_client() -> AsyncGenerator[httpx.AsyncClient, None]:
     """Borrow the shared client, or create one for standalone helper calls."""
     if _client is not None:
         yield _client

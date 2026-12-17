@@ -2,10 +2,10 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { ExternalLinkIcon, PlayIcon } from 'lucide-react'
-import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 
 export function incidentFailureSql(
   relation: string,

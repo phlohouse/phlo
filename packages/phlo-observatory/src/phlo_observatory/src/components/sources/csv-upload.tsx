@@ -1,7 +1,6 @@
 /** Retained-file inspection followed by a reviewed, separate candidate load. */
 import * as React from 'react'
 import { CheckCircle2Icon, FileSpreadsheetIcon, UploadIcon } from 'lucide-react'
-import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 import {
   getCsvUpload,
   retainCsvUpload,
@@ -15,6 +14,7 @@ import {
   HistoricalUploadReview,
   UploadRetention,
 } from '@/components/sources/upload-history'
+import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 export function CsvUploadReview({
   env,

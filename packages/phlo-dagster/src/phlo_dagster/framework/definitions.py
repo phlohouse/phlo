@@ -190,9 +190,11 @@ def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:
     others = [
         s
         for s in sensors
-        if s is not cron_sensor and isinstance(s, dg.AutomationConditionSensorDefinition)
+        if s is not cron_sensor
+        and isinstance(s, dg.AutomationConditionSensorDefinition)
+        and s.asset_selection is not None
     ]
-    if cron_sensor is None or not others:
+    if cron_sensor is None or cron_sensor.asset_selection is None or not others:
         return sensors
     graph = dg.Definitions(assets=merged.assets).resolve_asset_graph()
     claimed = set().union(*(s.asset_selection.resolve(graph, allow_missing=True) for s in others))

@@ -509,7 +509,11 @@ class AirflowReadModel:
             counts: dict[str, int] = {}
             for event in scanned:
                 name = event.get("name")
-                if name in names and counts.get(name, 0) < limit_per_asset:
+                if (
+                    isinstance(name, str)
+                    and name in names
+                    and counts.get(name, 0) < limit_per_asset
+                ):
                     counts[name] = counts.get(name, 0) + 1
                     events.append(event)
         runs = await self._runs_for_events(events)

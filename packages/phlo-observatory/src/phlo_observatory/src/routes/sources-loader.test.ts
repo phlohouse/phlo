@@ -1,10 +1,10 @@
 /** Reclaimed upload links recover to scoped retained history without hiding other failures. */
 import { afterEach, expect, it, vi } from 'vitest'
 import { isRedirect } from '@tanstack/react-router'
+import { PhloApiError } from '@/lib/data/api/client'
 import { Route } from './_app/sources'
 import type * as SourcesApi from '@/lib/data/api/sources'
 import type * as ClientApi from '@/lib/data/api/client'
-import { PhloApiError } from '@/lib/data/api/client'
 
 const api = vi.hoisted(() => ({ sources: vi.fn(), upload: vi.fn() }))
 vi.mock('@/lib/data/api/sources', async (original) => ({
@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-start', () => ({
   createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => {
     const chain = {
-      inputValidator: (_schema: unknown) => chain,
+      validator: (_schema: unknown) => chain,
       handler: (handler: (input: { data: unknown }) => unknown) => handler,
     }
     return chain

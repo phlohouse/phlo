@@ -9,9 +9,9 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getLoads } from '@/lib/data/api/loads'
 import { LoadsInventory } from './loads'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
-import { getLoads } from '@/lib/data/api/loads'
 
 vi.mock('@/lib/data/api/loads', () => ({ getLoads: vi.fn() }))
 

@@ -6,7 +6,7 @@ service snapshots can observe the catalog without the API naming Nessie.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from time import monotonic
 
@@ -16,7 +16,7 @@ from phlo.config.env import project_env_value
 
 
 @asynccontextmanager
-async def _http_client() -> AsyncIterator[httpx.AsyncClient]:
+async def _http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
     async with httpx.AsyncClient() as client:
         yield client
 

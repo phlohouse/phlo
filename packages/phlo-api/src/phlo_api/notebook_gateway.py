@@ -58,7 +58,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -866,7 +866,7 @@ def _channels_handler(host: KernelHost, authorized: Callable[[Any], bool]) -> An
                 return
             await super().get(*args, **kwargs)
 
-        def open(self, kernel_id: str) -> None:  # type: ignore[override]  # reason: tornado passes path groups
+        def _open_kernel(self, kernel_id: str) -> None:
             try:
                 kernel = host.get(kernel_id)
                 if kernel.state != "ready":
@@ -884,6 +884,10 @@ def _channels_handler(host: KernelHost, authorized: Callable[[Any], bool]) -> An
 
         async def _pump(self, channel: str, receive: Callable[..., Any]) -> None:
             await _pump_channel(self, channel, receive, tornado.websocket.WebSocketClosedError)
+
+        # Tornado declares open as an assignable attribute and passes the URL's
+        # path groups (here the kernel id) to it.
+        open: Callable[..., Awaitable[None] | None] = _open_kernel
 
         def on_message(self, message: str | bytes) -> None:
             request = _shell_request(message)
@@ -909,8 +913,11 @@ def make_app(host: KernelHost, token: str) -> Any:
     import tornado.web
 
     class Health(tornado.web.RequestHandler):
-        def get(self) -> None:
+        def _ok(self, *_args: Any, **_kwargs: Any) -> None:
             self.finish({"status": "ok"})
+
+        # Tornado declares the verb handlers as assignable attributes.
+        get: Callable[..., Awaitable[None] | None] = _ok
 
     authorized = _authorizer(token)
     rest = _kernel_handlers(host, _base_handler(authorized))

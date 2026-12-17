@@ -1,8 +1,8 @@
 /** Base UI command-menu primitives adapted from sadmann7/tablecn. */
-import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import { SearchIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Command({
   className,

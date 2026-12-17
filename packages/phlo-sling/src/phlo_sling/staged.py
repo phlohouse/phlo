@@ -10,7 +10,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 from datetime import date, datetime
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -33,7 +33,7 @@ from phlo_sling.registry import ReplicationConfig
 
 
 @contextmanager
-def private_staging_dir() -> Iterator[Path]:
+def private_staging_dir() -> Generator[Path, None, None]:
     """A temporary directory that only this process can read, removed on exit."""
     path = Path(tempfile.mkdtemp(prefix="phlo-sling-stage-"))
     path.chmod(0o700)

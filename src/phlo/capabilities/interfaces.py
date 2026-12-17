@@ -15,10 +15,15 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Any, Literal, NoReturn, Protocol, runtime_checkable
 
 from phlo.capabilities.history import HistoryPolicy
 from phlo.capabilities.inventory import ObjectInventory
+
+
+def _unsupported(provider: object, operation: str) -> NoReturn:
+    """Fail an optional protocol operation that ``provider`` does not offer."""
+    raise NotImplementedError(f"{type(provider).__name__} does not support {operation}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -351,7 +356,7 @@ class TableStore(Protocol):
         override_ref: str | None = None,
     ) -> dict[str, int]:
         """Overwrite a table with staged parquet data."""
-        raise NotImplementedError
+        _unsupported(self, "overwrite_parquet")
 
     def delete_rows(
         self,
@@ -361,7 +366,7 @@ class TableStore(Protocol):
         override_ref: str | None = None,
     ) -> dict[str, int]:
         """Delete rows matching a predicate expression."""
-        raise NotImplementedError
+        _unsupported(self, "delete_rows")
 
     def compact(
         self,
@@ -370,7 +375,7 @@ class TableStore(Protocol):
         override_ref: str | None = None,
     ) -> dict[str, Any]:
         """Compact small files in a table."""
-        raise NotImplementedError
+        _unsupported(self, "compact")
 
     def list_snapshots(
         self,
@@ -379,7 +384,7 @@ class TableStore(Protocol):
         limit: int = 10,
     ) -> list[dict[str, Any]]:
         """List recent table snapshots for time-travel queries."""
-        raise NotImplementedError
+        _unsupported(self, "list_snapshots")
 
     def rollback_to_snapshot(
         self,
@@ -388,7 +393,7 @@ class TableStore(Protocol):
         snapshot_id: int | str,
     ) -> dict[str, Any]:
         """Roll back a table to a previous snapshot."""
-        raise NotImplementedError
+        _unsupported(self, "rollback_to_snapshot")
 
     def vacuum(
         self,
@@ -397,7 +402,7 @@ class TableStore(Protocol):
         retain_hours: int = 168,
     ) -> dict[str, Any]:
         """Remove orphan files older than the retention period."""
-        raise NotImplementedError
+        _unsupported(self, "vacuum")
 
 
 @runtime_checkable
@@ -506,7 +511,7 @@ class SchemaPolicyTableStore(TableStore, Protocol):
         schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
     ) -> dict[str, int]:
         """Validate and overwrite if the provider supports replacement."""
-        raise NotImplementedError
+        _unsupported(self, "overwrite_parquet")
 
 
 class IndependentReviewRequired(PermissionError):
@@ -1593,23 +1598,23 @@ class AuthenticationProvider(Protocol):
 
     def start_login(self) -> BrowserLoginStart:
         """Start a browser-based login flow (optional)."""
-        raise NotImplementedError
+        _unsupported(self, "start_login")
 
     def finish_login(self, request_context: RequestContext) -> AuthResult:
         """Finish a browser-based login flow (optional)."""
-        raise NotImplementedError
+        _unsupported(self, "finish_login")
 
     def logout(self, request_context: RequestContext) -> LogoutResult:
         """Log out the current user (optional)."""
-        raise NotImplementedError
+        _unsupported(self, "logout")
 
     def exchange_token(self, token: str) -> AuthenticatedSession | None:
         """Exchange one token type for another (optional)."""
-        raise NotImplementedError
+        _unsupported(self, "exchange_token")
 
     def authenticate_proxy_identity(self, request_context: RequestContext) -> AuthResult:
         """Authenticate reverse-proxy asserted identity (optional)."""
-        raise NotImplementedError
+        _unsupported(self, "authenticate_proxy_identity")
 
 
 @runtime_checkable

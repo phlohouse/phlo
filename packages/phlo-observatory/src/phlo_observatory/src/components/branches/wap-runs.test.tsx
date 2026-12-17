@@ -1,9 +1,9 @@
 /** Verifies WAP observations distinguish run status from verified publication evidence. */
-import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { WapObservations } from './wap-runs'
 import { wapPageSchema } from '@/lib/data/api/branches'
+import { WapObservations } from './wap-runs'
+import type * as React from 'react'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({

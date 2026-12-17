@@ -9,10 +9,10 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ActionAvailabilityProvider } from './action-availability'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { getActionAvailability } from '@/lib/data/api/action-availability'
 import { ActionGroup } from '@/components/ui/action-group'
+import { ActionAvailabilityProvider } from './action-availability'
 
 vi.mock('@/lib/data/api/action-availability', () => ({
   getActionAvailability: vi.fn(),

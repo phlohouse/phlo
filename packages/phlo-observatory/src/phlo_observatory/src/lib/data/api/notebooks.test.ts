@@ -5,7 +5,7 @@ import { PhloApiError, phloApi } from './client'
 
 vi.mock('@tanstack/react-start', () => ({
   createServerFn: () => ({
-    inputValidator: () => ({ handler: (fn: unknown) => fn }),
+    validator: () => ({ handler: (fn: unknown) => fn }),
   }),
 }))
 vi.mock('./client', async () => {

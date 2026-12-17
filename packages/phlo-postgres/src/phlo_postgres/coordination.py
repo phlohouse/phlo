@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from phlo.capabilities import CoordinationLockSpec, OperationControlStoreSpec
@@ -18,7 +18,7 @@ class PostgresCoordinationLock:
     """
 
     @contextmanager
-    def lock(self, key: str) -> Iterator[None]:
+    def lock(self, key: str) -> Generator[None, None, None]:
         """Hold the named lock for the duration of the block."""
         from phlo_postgres.resource import PostgresResource
 

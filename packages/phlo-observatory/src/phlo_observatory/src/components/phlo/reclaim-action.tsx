@@ -1,6 +1,5 @@
 /** Reclamation requires explicit identity confirmation and never bypasses server safety checks. */
 import * as React from 'react'
-import { ActionButton } from './action-button'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ActionButton } from './action-button'
 
 export function ReclaimAction({
   identity,

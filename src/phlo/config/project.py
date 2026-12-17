@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -54,7 +54,7 @@ _read_older_format_in_memory = False
 
 
 @contextmanager
-def read_older_format_in_memory() -> Iterator[None]:
+def read_older_format_in_memory() -> Generator[None, None, None]:
     """Read an older phlo.yaml format as its migrated form inside this block.
 
     Only ``phlo upgrade`` uses this: its plan reviews generated files against

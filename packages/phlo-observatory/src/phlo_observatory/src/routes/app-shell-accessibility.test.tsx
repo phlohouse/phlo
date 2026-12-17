@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import * as React from 'react'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { Route } from './_app'
 import { ThemeProvider } from '@/lib/theme'
+import { Route } from './_app'
+import type * as React from 'react'
 
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({

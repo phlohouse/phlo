@@ -2,17 +2,17 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRightIcon, XIcon } from 'lucide-react'
+import { getRunLogPage } from '@/lib/data/api/pipelines'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn, formatJobLabel } from '@/lib/utils'
+import { runBadge, runColor, runDuration } from './bits'
 import {
   averageRunDuration,
   observedRunSteps,
   recentPipelineRuns,
 } from './compact-evidence'
-import { runBadge, runColor, runDuration } from './bits'
 import type { ApiRun, getPipelineList } from '@/lib/data/api/pipelines'
-import { getRunLogPage } from '@/lib/data/api/pipelines'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { cn, formatJobLabel } from '@/lib/utils'
 
 type Data = Awaited<ReturnType<typeof getPipelineList>>
 type Job = Data['jobs'][number]
@@ -220,7 +220,9 @@ function RunInspector({
   const { job, run } = selection
   const { page, error, pending, more } = useRunDiagnostics(env, selection)
   const steps = observedRunSteps(page?.items ?? [])
-  const failures = (page?.items ?? []).filter((event) => event.error !== null)
+  const failures = (page?.items ?? []).flatMap((event) =>
+    event.error === null ? [] : [{ ...event, error: event.error }],
+  )
   return (
     <aside
       aria-label={`Run diagnostics for ${job.id}`}
@@ -243,7 +245,7 @@ function RunInspector({
               key={index}
               className="m-0 mb-3 overflow-auto rounded-lg border border-bad bg-bad-soft p-3 font-mono text-xs whitespace-pre-wrap break-words text-bad-text"
             >
-              {formatError(event.error!)}
+              {formatError(event.error)}
             </pre>
           ))}
         </div>

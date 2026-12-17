@@ -3,9 +3,9 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from '@tanstack/react-start/server'
+import { withServerFunctionBodyLimit } from '@/lib/request-body-limit'
 import type { RequestHandler } from '@tanstack/react-start/server'
 import type { Register } from '@tanstack/react-router'
-import { withServerFunctionBodyLimit } from '@/lib/request-body-limit'
 
 const handleRequest = createStartHandler(defaultStreamHandler)
 

@@ -27,7 +27,7 @@ import json
 import os
 import stat
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -67,7 +67,7 @@ class PostgresNonceStore:
         self._connection_or_pool = connection_or_pool
 
     @contextmanager
-    def _connection(self) -> Iterator[Any]:
+    def _connection(self) -> Generator[Any, None, None]:
         resource = self._connection_or_pool
         if hasattr(resource, "connection"):
             with resource.connection() as connection:

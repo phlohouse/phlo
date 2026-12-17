@@ -69,7 +69,7 @@ const reportSchema = z.object({
 })
 
 export const getRunReport = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       project: z.string().min(1),
       run: z.string().min(1),

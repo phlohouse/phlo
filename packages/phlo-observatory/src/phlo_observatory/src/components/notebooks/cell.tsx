@@ -11,15 +11,6 @@ import {
   WorkflowIcon,
 } from 'lucide-react'
 import {
-  onSelectedEngine,
-  useEngineLabel,
-  useQueryEngines,
-} from './engine-label'
-import type { CompletionSource } from '@codemirror/autocomplete'
-import type { QueryResult } from '@/lib/data/api/query'
-import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
-import type { CellState, EngineChoice, NotebookCell } from '@/lib/notebook'
-import {
   RESULT_NAME,
   cellLabel,
   engineChange,
@@ -47,6 +38,15 @@ import {
 import { Segmented } from '@/components/ui/toggle-group'
 import { Dot } from '@/components/phlo/status'
 import { cn } from '@/lib/utils'
+import {
+  onSelectedEngine,
+  useEngineLabel,
+  useQueryEngines,
+} from './engine-label'
+import type { CellState, EngineChoice, NotebookCell } from '@/lib/notebook'
+import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
+import type { QueryResult } from '@/lib/data/api/query'
+import type { CompletionSource } from '@codemirror/autocomplete'
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',

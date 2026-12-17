@@ -40,7 +40,7 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -285,7 +285,7 @@ def live_project(
     init_options: Sequence[str] = (),
     configure: Callable[[dict[str, Any]], None] | None = None,
     packages: Sequence[str] = (),
-) -> Iterator[LiveProject]:
+) -> Generator[LiveProject, None, None]:
     """Create a fresh project, hand it to the test, then stop it and delete it.
 
     ``dev`` mounts the source tree these tests run from into the Dagster

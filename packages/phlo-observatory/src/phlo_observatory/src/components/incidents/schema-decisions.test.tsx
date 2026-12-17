@@ -8,7 +8,6 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SchemaDecisions } from './schema-decisions'
 import {
   getBranchDetail,
   getBranchSchemaDiff,
@@ -18,6 +17,7 @@ import {
   getSchemaDecisions,
   recordSchemaDecision,
 } from '@/lib/data/api/incidents'
+import { SchemaDecisions } from './schema-decisions'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => (
@@ -91,8 +91,25 @@ beforeEach(() => {
       },
     ],
   })
-  vi.mocked(getSchemaDecisions).mockResolvedValue({ items: [] } as never)
-  vi.mocked(recordSchemaDecision).mockResolvedValue({} as never)
+  vi.mocked(getSchemaDecisions).mockResolvedValue({
+    env: 'sandbox',
+    incident_id: 'incident-1',
+    items: [],
+  })
+  vi.mocked(recordSchemaDecision).mockResolvedValue({
+    id: 'decision-1',
+    env: 'sandbox',
+    incident_id: 'incident-1',
+    source_ref: 'sandbox-fix',
+    target_ref: 'main',
+    source_hash: 'sourcehash',
+    target_hash: 'targethash',
+    table_key: 'bronze.telemetry',
+    columns: { do_sat_pct: 'source' },
+    justification: 'Reviewed actual source field',
+    actor: 'reviewer',
+    created_at: '2026-10-02T12:00:00Z',
+  })
 })
 
 describe('observed schema choices', () => {

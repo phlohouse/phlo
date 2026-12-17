@@ -1,11 +1,11 @@
 /** Generic fail-open host for Observatory extension UI slots and settings panels. */
 import * as React from 'react'
 import { getRouteApi } from '@tanstack/react-router'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
 import {
   getExtensionAssetSource,
   proxyExtensionApi,
 } from '@/lib/data/api/extensions'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type LoadedModule = Record<string, unknown>
 

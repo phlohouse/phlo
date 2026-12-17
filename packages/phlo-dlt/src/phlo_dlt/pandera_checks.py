@@ -163,7 +163,7 @@ class PanderaContractValidationError(NonRetryableError, RuntimeError):
         RuntimeError.__init__(self, message)
 
 
-def _nullable_series_for_schema_column(column: Any, size: int) -> pd.Series[Any]:
+def _nullable_series_for_schema_column(column: Any, size: int) -> pd.Series:
     """Create a null-filled Series using the closest pandas dtype for a schema column."""
     column_dtype = getattr(column, "dtype", None)
     if isinstance(column_dtype, _pandas_datetime_engine()):

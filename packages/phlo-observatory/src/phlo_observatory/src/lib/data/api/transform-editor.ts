@@ -62,7 +62,7 @@ export type TransformDraft = z.infer<typeof draftSchema>
 export type TransformCompilation = z.infer<typeof compilationSchema>
 
 export const getTransformSource = createServerFn({ method: 'GET' })
-  .inputValidator(modelInput)
+  .validator(modelInput)
   .handler(({ data: { env, model } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/source?env=${env}`,
@@ -71,7 +71,7 @@ export const getTransformSource = createServerFn({ method: 'GET' })
     ),
   )
 export const saveTransformDraft = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     modelInput.extend({
       sql: z
         .string()
@@ -91,7 +91,7 @@ export const saveTransformDraft = createServerFn({ method: 'POST' })
     ),
   )
 export const getTransformDraft = createServerFn({ method: 'GET' })
-  .inputValidator(draftIdentity)
+  .validator(draftIdentity)
   .handler(({ data: { env, model, draft_id, revision } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}?env=${env}`,
@@ -100,7 +100,7 @@ export const getTransformDraft = createServerFn({ method: 'GET' })
     ),
   )
 export const compileTransformDraft = createServerFn({ method: 'POST' })
-  .inputValidator(draftIdentity)
+  .validator(draftIdentity)
   .handler(({ data: { env, model, draft_id, revision } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/compile?env=${env}`,
@@ -131,7 +131,7 @@ const executionSchema = archiveMetadataSchema.extend({
 })
 export type TransformExecution = z.infer<typeof executionSchema>
 export const executeTransformDraft = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     draftIdentity.extend({
       revision_digest: z.string().regex(/^[a-f0-9]{64}$/),
       base_hash: z.string().regex(/^[a-fA-F0-9]{8,128}$/),
@@ -168,9 +168,7 @@ export const executeTransformDraft = createServerFn({ method: 'POST' })
     },
   )
 export const getTransformExecutions = createServerFn({ method: 'GET' })
-  .inputValidator(
-    draftIdentity.extend({ include_archived: z.boolean().optional() }),
-  )
+  .validator(draftIdentity.extend({ include_archived: z.boolean().optional() }))
   .handler(({ data: { env, model, draft_id, revision, include_archived } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/executions?env=${env}${include_archived ? '&include_archived=true' : ''}`,
@@ -207,9 +205,7 @@ const comparisonSchema = z.object({
 })
 export type TransformDraftComparison = z.infer<typeof comparisonSchema>
 export const getTransformDrafts = createServerFn({ method: 'GET' })
-  .inputValidator(
-    modelInput.extend({ include_archived: z.boolean().optional() }),
-  )
+  .validator(modelInput.extend({ include_archived: z.boolean().optional() }))
   .handler(({ data: { env, model, include_archived } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts?env=${env}${include_archived ? '&include_archived=true' : ''}`,
@@ -223,7 +219,7 @@ export const getTransformDrafts = createServerFn({ method: 'GET' })
     ),
   )
 export const compareTransformDraft = createServerFn({ method: 'GET' })
-  .inputValidator(draftIdentity)
+  .validator(draftIdentity)
   .handler(({ data: { env, model, draft_id, revision } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/compare?env=${env}`,
@@ -242,7 +238,7 @@ const reclaimInput = z.object({
   expected_revision_digest: z.string().regex(/^[a-f0-9]{64}$/),
 })
 export const reclaimTransformDraft = createServerFn({ method: 'POST' })
-  .inputValidator(draftIdentity.extend(reclaimInput.shape))
+  .validator(draftIdentity.extend(reclaimInput.shape))
   .handler(({ data: { env, model, draft_id, revision, ...body } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/reclaim?env=${env}`,
@@ -251,7 +247,7 @@ export const reclaimTransformDraft = createServerFn({ method: 'POST' })
     ),
   )
 export const archiveTransformDraft = createServerFn({ method: 'POST' })
-  .inputValidator(draftIdentity.extend(archiveInput.shape))
+  .validator(draftIdentity.extend(archiveInput.shape))
   .handler(({ data: { env, model, draft_id, revision, ...body } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/archive?env=${env}`,
@@ -260,7 +256,7 @@ export const archiveTransformDraft = createServerFn({ method: 'POST' })
     ),
   )
 export const getTransformHandoff = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     draftIdentity.extend({ execution_id: z.string().uuid().optional() }),
   )
   .handler(({ data: { env, model, draft_id, revision, execution_id } }) =>
@@ -274,7 +270,7 @@ const executionIdentity = draftIdentity.extend({
   execution_id: z.string().uuid(),
 })
 export const reclaimTransformExecution = createServerFn({ method: 'POST' })
-  .inputValidator(executionIdentity.extend(reclaimInput.shape))
+  .validator(executionIdentity.extend(reclaimInput.shape))
   .handler(
     ({ data: { env, model, draft_id, revision, execution_id, ...body } }) =>
       phloApi(
@@ -284,7 +280,7 @@ export const reclaimTransformExecution = createServerFn({ method: 'POST' })
       ),
   )
 export const archiveTransformExecution = createServerFn({ method: 'POST' })
-  .inputValidator(executionIdentity.extend(archiveInput.shape))
+  .validator(executionIdentity.extend(archiveInput.shape))
   .handler(
     ({ data: { env, model, draft_id, revision, execution_id, ...body } }) =>
       phloApi(
@@ -294,7 +290,7 @@ export const archiveTransformExecution = createServerFn({ method: 'POST' })
       ),
   )
 export const reconcileTransformExecution = createServerFn({ method: 'POST' })
-  .inputValidator(executionIdentity)
+  .validator(executionIdentity)
   .handler(({ data: { env, model, draft_id, revision, execution_id } }) =>
     phloApi(
       `api/v1/transform/models/${encodeURIComponent(model)}/drafts/${draft_id}/${revision}/executions/${execution_id}/reconcile?env=${env}`,

@@ -62,11 +62,12 @@ dev = [
     "phlo-trino>=0.1.0",
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",
-    "dagster-postgres>=0.29,<0.30",
+    "dagster-postgres>=0.29.30,<0.30",
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
     "fastapi>=0.142.0,<0.169",
-    # dagster-postgres breaks on SQLAlchemy 2.1 (see the Dagster Dockerfile).
+    # SQLAlchemy 2.1 maps postgresql:// to psycopg 3; dagster-postgres 0.29.30+
+    # pins its URLs to psycopg2, so older releases break here (see the Dagster Dockerfile).
     "sqlalchemy>=2.1,<2.2",
     "libcst>=1.5.0",
     "pandas>=2.3.3",
@@ -614,16 +615,16 @@ root = ["./src"]
 [tool.ty.rules]
 invalid-argument-type = "error"
 invalid-assignment = "error"
-invalid-method-override = "error"
+incompatible-method-override = "error"
 invalid-raise = "error"
-invalid-return-type = "error"
+invalid-explicit-return = "error"
 invalid-type-form = "error"
 missing-argument = "error"
 no-matching-overload = "error"
 possibly-missing-submodule = "error"
 too-many-positional-arguments = "error"
 unknown-argument = "error"
-unresolved-attribute = "error"
+missing-attribute = "error"
 unsupported-operator = "error"
 
 [tool.ty.src]

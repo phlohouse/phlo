@@ -7,7 +7,7 @@ import base64
 import json
 import re
 import ssl
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, cast
@@ -75,7 +75,7 @@ def _preview_tls() -> ssl.SSLContext:
 
 
 @asynccontextmanager
-async def backend_client() -> AsyncIterator[httpx.AsyncClient]:
+async def backend_client() -> AsyncGenerator[httpx.AsyncClient, None]:
     # A separate client prevents preview CA/auth changes from altering ingestion reads.
     # Recreate trust for each query so a mounted CA bundle can be renewed without restart.
     async with httpx.AsyncClient(verify=_preview_tls(), follow_redirects=False) as client:

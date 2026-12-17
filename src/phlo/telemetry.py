@@ -48,7 +48,7 @@ import logging
 import os
 import sys
 import threading
-from collections.abc import Container, Iterator, Mapping
+from collections.abc import Container, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -162,7 +162,7 @@ def enabled() -> bool:
 
 
 @contextmanager
-def _hidden_env(name: str) -> Iterator[None]:
+def _hidden_env(name: str) -> Generator[None, None, None]:
     """Unset one environment variable for the block, restoring it verbatim.
 
     Used to keep a Phlo-only drain name (``pretty``) out of the SDK's
@@ -435,7 +435,7 @@ class _NullEvent:
 
 
 @contextmanager
-def _null_scope() -> Iterator[_NullEvent]:
+def _null_scope() -> Generator[_NullEvent, None, None]:
     yield _NullEvent()
 
 

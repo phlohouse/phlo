@@ -2,7 +2,6 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { RefreshCwIcon, ShieldCheckIcon } from 'lucide-react'
-import type { Env } from '@/lib/data/types'
 import { decideWapApproval, getWapRuns } from '@/lib/data/api/branches'
 import { Button } from '@/components/ui/button'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -19,6 +18,7 @@ import {
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
+import type { Env } from '@/lib/data/types'
 
 type WapPage = Awaited<ReturnType<typeof getWapRuns>>
 type WapRun = WapPage['items'][number]

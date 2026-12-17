@@ -1,7 +1,6 @@
 /** Collects and submits the fields required to create an incident. */
 import * as React from 'react'
 import { FileWarningIcon, XIcon } from 'lucide-react'
-import type { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { CheckLine, ChoiceItem, RadioGroup } from '@/components/ui/checkbox'
 import {
@@ -16,6 +15,7 @@ import { Field, FieldLabel, Label } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
 import { severitySchema } from '@/lib/data/api/incidents'
+import type { z } from 'zod'
 
 const kinds = [
   'freshness',

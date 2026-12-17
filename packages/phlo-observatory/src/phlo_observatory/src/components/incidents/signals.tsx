@@ -1,6 +1,9 @@
 /** Shows recorded incident measurements beside the live investigation. */
 import { Link } from '@tanstack/react-router'
 import { ExternalLinkIcon, GitBranchIcon } from 'lucide-react'
+import { Stat } from '@/components/phlo/kpi'
+import { KeyValues } from '@/components/phlo/page'
+import { Badge } from '@/components/ui/badge'
 import { AuditRows, incidentFailureSql } from './audit-rows'
 import {
   evidenceObject,
@@ -8,9 +11,6 @@ import {
   incidentEvidenceNumber,
 } from './evidence'
 import type { getIncidentDetail } from '@/lib/data/api/incidents'
-import { Stat } from '@/components/phlo/kpi'
-import { KeyValues } from '@/components/phlo/page'
-import { Badge } from '@/components/ui/badge'
 
 type Detail = Awaited<ReturnType<typeof getIncidentDetail>>
 

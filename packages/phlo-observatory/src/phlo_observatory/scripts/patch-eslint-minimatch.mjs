@@ -1,5 +1,5 @@
-// Remove once these plugins support minimatch 11. Keep matching on its bounded
-// matcher rather than restoring the removed regular-expression compiler.
+// Remove once eslint-plugin-jsx-a11y supports minimatch 11 (eslint-plugin-import-x
+// does since 4.20).
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const patches = [
@@ -8,21 +8,6 @@ const patches = [
     'var _minimatch = _interopRequireDefault(require("minimatch"));',
     'var _minimatch = { default: require("minimatch").minimatch };',
   ]),
-  [
-    'eslint-plugin-import-x/lib/rules/no-internal-modules.js',
-    "import { makeRe } from 'minimatch';",
-    "import { Minimatch } from 'minimatch';",
-  ],
-  [
-    'eslint-plugin-import-x/lib/rules/no-internal-modules.js',
-    '.map(p => makeRe(p))',
-    '.map(p => new Minimatch(p))',
-  ],
-  [
-    'eslint-plugin-import-x/lib/rules/no-internal-modules.js',
-    're.test(importPath)',
-    're.match(importPath)',
-  ],
 ]
 
 for (const [path, before, after] of patches) {

@@ -7,7 +7,6 @@ import {
   PlusIcon,
   XIcon,
 } from 'lucide-react'
-import type { IncidentRecord } from '@/lib/data/api/incidents'
 import { shortIncidentId } from '@/lib/incident-id'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import type { IncidentRecord } from '@/lib/data/api/incidents'
 
 export type FilterKey = 'kind' | 'owner' | 'status' | 'severity' | 'layer'
 export type Filters = Partial<Record<FilterKey, string>>

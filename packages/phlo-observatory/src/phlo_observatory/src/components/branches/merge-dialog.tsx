@@ -1,11 +1,6 @@
 /** Presents merge evidence and collects approval for a branch merge. */
 import * as React from 'react'
 import { CircleCheckIcon, ClockIcon, GitMergeIcon } from 'lucide-react'
-import type {
-  BranchAction,
-  BranchCheck,
-  BranchRef,
-} from '@/lib/data/api/branches'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
@@ -19,6 +14,11 @@ import {
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
+import type {
+  BranchAction,
+  BranchCheck,
+  BranchRef,
+} from '@/lib/data/api/branches'
 
 function ChecksSummary({ checks }: { checks?: Array<BranchCheck> }) {
   const passed = checks?.every((check) => check.status === 'passed')

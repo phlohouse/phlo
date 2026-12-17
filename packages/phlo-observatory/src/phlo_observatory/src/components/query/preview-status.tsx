@@ -1,10 +1,10 @@
 /** Summarizes connection evidence without claiming deployment attestation. */
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
-import type { z } from 'zod'
-import type { readinessSchema } from '@/lib/data/api/readiness'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { z } from 'zod'
+import type { readinessSchema } from '@/lib/data/api/readiness'
 
 type PreviewCheck = z.infer<
   typeof readinessSchema

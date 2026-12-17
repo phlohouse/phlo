@@ -21,7 +21,7 @@ export const actionAvailabilitySchema = z.object({
 })
 export type ActionAvailability = z.infer<typeof actionAvailabilitySchema>
 export const getActionAvailability = createServerFn({ method: 'GET' })
-  .inputValidator(contextSchema.extend({ env: environmentSchema }))
+  .validator(contextSchema.extend({ env: environmentSchema }))
   .handler(({ data }) => {
     const params = new URLSearchParams()
     for (const [key, value] of Object.entries(data))

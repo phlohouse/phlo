@@ -11,7 +11,7 @@ import re
 import struct
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, Iterator, Literal
+from typing import Any, Generator, Literal
 
 import psycopg2
 from fastapi import APIRouter, HTTPException, Request
@@ -150,7 +150,7 @@ def _sources() -> dict[str, tuple[str, dict[tuple[str, str], tuple[Environment, 
 
 
 @contextmanager
-def _transaction() -> Iterator[Any]:
+def _transaction() -> Generator[Any, None, None]:
     dsn = get_core_process_settings().phlo_run_evidence_db_url
     if not dsn:
         raise BackendUnavailableError("Query usage storage is unavailable.")

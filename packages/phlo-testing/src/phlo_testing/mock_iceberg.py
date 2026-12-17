@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional, Sequence, Union
+from typing import Any, Generator, Optional, Sequence, Union
 
 import duckdb
 import pandas as pd
@@ -371,7 +371,7 @@ class MockIcebergCatalog:
         return identifier in self._tables
 
     @contextmanager
-    def transaction(self) -> Iterator[None]:
+    def transaction(self) -> Generator[None, None, None]:
         """Context manager for transactions (no-op in this mock)."""
         try:
             yield

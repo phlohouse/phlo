@@ -238,7 +238,7 @@ async function readNotebook(env: string, path: string) {
 
 /** Loads the notebook list, the open notebook with its saved outputs, and the kernels. */
 export const getNotebookWorkspace = createServerFn({ method: 'GET' })
-  .inputValidator(envInput.extend({ path: notebookPathSchema.optional() }))
+  .validator(envInput.extend({ path: notebookPathSchema.optional() }))
   .handler(async ({ data }) => {
     const env = data.env
     const [list, kernels] = await Promise.all([
@@ -254,7 +254,7 @@ export const getNotebookWorkspace = createServerFn({ method: 'GET' })
 
 /** Saves cells and packages. A changed file on disk comes back as a conflict, never an overwrite. */
 export const saveNotebook = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     pathInput.extend({
       cells: z.array(cellSchema).max(500),
       packages: z.array(z.string().max(200)).max(50).default([]),
@@ -323,7 +323,7 @@ async function currentDigest(env: string, path: string, known?: string) {
 
 /** Renames or moves a notebook; saved outputs and run history follow it. */
 export const moveNotebook = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     pathInput.extend({
       to: notebookPathSchema,
       /** The version the page has open; left out for a notebook that is not open */
@@ -351,7 +351,7 @@ export const moveNotebook = createServerFn({ method: 'POST' })
 
 /** Copies the saved notebook (cells and packages, not its schedule) to a new path. */
 export const duplicateNotebook = createServerFn({ method: 'POST' })
-  .inputValidator(pathInput.extend({ to: notebookPathSchema }))
+  .validator(pathInput.extend({ to: notebookPathSchema }))
   .handler(({ data }) =>
     outcome(async () => {
       const source = await phloApi(
@@ -376,7 +376,7 @@ export const duplicateNotebook = createServerFn({ method: 'POST' })
   )
 
 export const deleteNotebook = createServerFn({ method: 'POST' })
-  .inputValidator(pathInput.extend({ digest: digestSchema.optional() }))
+  .validator(pathInput.extend({ digest: digestSchema.optional() }))
   .handler(({ data }) =>
     outcome(async () => {
       const digest = await currentDigest(data.env, data.path, data.digest)
@@ -417,7 +417,7 @@ async function kernelCall<T>(
 }
 
 export const startKernel = createServerFn({ method: 'POST' })
-  .inputValidator(pathInput)
+  .validator(pathInput)
   .handler(({ data }) =>
     kernelCall(() =>
       phloApi(`/api/v1/notebooks/kernels?env=${data.env}`, kernelSchema, {
@@ -431,7 +431,7 @@ export const startKernel = createServerFn({ method: 'POST' })
 
 /** Starts a cell in the background; poll `getCellRun` for its output. */
 export const startCellRun = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     kernelInput.extend({
       kind: z.enum(['python', 'duckdb', 'sql']),
       source: z.string().max(256 * 1024),
@@ -463,7 +463,7 @@ export const startCellRun = createServerFn({ method: 'POST' })
   )
 
 export const getCellRun = createServerFn({ method: 'GET' })
-  .inputValidator(kernelInput.extend({ run: z.string().min(1).max(64) }))
+  .validator(kernelInput.extend({ run: z.string().min(1).max(64) }))
   .handler(({ data }) =>
     kernelCall(() =>
       phloApi(
@@ -475,7 +475,7 @@ export const getCellRun = createServerFn({ method: 'GET' })
   )
 
 export const getKernelVariables = createServerFn({ method: 'GET' })
-  .inputValidator(kernelInput)
+  .validator(kernelInput)
   .handler(({ data }) =>
     kernelCall(() =>
       phloApi(
@@ -487,7 +487,7 @@ export const getKernelVariables = createServerFn({ method: 'GET' })
   )
 
 export const getKernelPackages = createServerFn({ method: 'GET' })
-  .inputValidator(kernelInput)
+  .validator(kernelInput)
   .handler(({ data }) =>
     kernelCall(() =>
       phloApi(
@@ -500,7 +500,7 @@ export const getKernelPackages = createServerFn({ method: 'GET' })
 
 /** Python completions from the live kernel; empty while it runs a cell. */
 export const completePython = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     kernelInput.extend({
       code: z.string().max(256 * 1024),
       cursor: z.number().int().min(0),
@@ -522,7 +522,7 @@ export const completePython = createServerFn({ method: 'POST' })
   )
 
 export const controlKernel = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     kernelInput.extend({ action: z.enum(['interrupt', 'restart', 'stop']) }),
   )
   .handler(({ data }) =>
@@ -551,7 +551,7 @@ export const controlKernel = createServerFn({ method: 'POST' })
 
 /** The caller's running kernels in this environment, across notebooks. */
 export const listKernels = createServerFn({ method: 'GET' })
-  .inputValidator(envInput)
+  .validator(envInput)
   .handler(({ data }) =>
     kernelCall(() =>
       phloApi(
@@ -564,7 +564,7 @@ export const listKernels = createServerFn({ method: 'GET' })
 
 /** One kernel's state, used while it installs packages and starts. */
 export const getKernel = createServerFn({ method: 'GET' })
-  .inputValidator(kernelInput)
+  .validator(kernelInput)
   .handler(({ data }) =>
     kernelCall(async () => {
       const items = await phloApi(

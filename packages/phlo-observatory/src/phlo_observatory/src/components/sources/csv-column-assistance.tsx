@@ -1,7 +1,7 @@
 /** Full-file evidence supports explicit date and qualifier choices, never silent coercion. */
 import { AlertTriangleIcon } from 'lucide-react'
-import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 import { Button } from '@/components/ui/button'
+import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 type ColumnProfile = NonNullable<CsvUpload['column_assistance']>[number]
 type AssistanceProps = {

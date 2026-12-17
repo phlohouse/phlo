@@ -18,8 +18,17 @@ class FakeSchemaField:
         self.nullable = nullable
 
 
+class FakeTableMetadata:
+    def __init__(self, properties: dict[str, str] | None = None):
+        self.properties = properties or {}
+
+    def model_copy(self, *, update: dict) -> "FakeTableMetadata":
+        return FakeTableMetadata(update["properties"])
+
+
 class FakeIcebergTable:
     def __init__(self, arrow_schema: pa.Schema):
+        self.metadata = FakeTableMetadata()
         self._schema = MagicMock()
         self._schema.fields = [
             FakeSchemaField(field.name, field.type, nullable=field.nullable)

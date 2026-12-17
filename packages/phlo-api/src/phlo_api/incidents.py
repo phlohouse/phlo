@@ -8,7 +8,7 @@ import hashlib
 import json
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
-from typing import Annotated, Any, Iterator, Literal
+from typing import Annotated, Any, Generator, Literal
 from uuid import uuid4
 
 import psycopg2
@@ -249,7 +249,7 @@ def _connection():
 
 
 @contextmanager
-def _transaction() -> Iterator[Any]:
+def _transaction() -> Generator[Any, None, None]:
     connection = _connection()
     try:
         yield connection

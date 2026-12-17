@@ -8,8 +8,8 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuditRows, incidentFailureSql } from './audit-rows'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
+import { AuditRows, incidentFailureSql } from './audit-rows'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => (

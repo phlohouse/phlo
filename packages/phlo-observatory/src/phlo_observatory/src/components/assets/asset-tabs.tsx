@@ -2,17 +2,6 @@
 import { Link } from '@tanstack/react-router'
 import { CodeIcon, DatabaseIcon } from 'lucide-react'
 import * as React from 'react'
-import type { ReactNode } from 'react'
-import type {
-  ApiAssetDetail,
-  AssetChecks,
-  AssetPreview,
-  AssetSchemaHistory,
-  AssetSnapshots,
-  PreviewFilter,
-} from '@/lib/data/api/assets'
-import type { QuerySession } from '@/lib/data/api/query'
-import type { Env, LineageColumn } from '@/lib/data/types'
 import {
   getAssetDetail,
   getAssetPreview,
@@ -40,6 +29,17 @@ import {
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { DataTableCommandFilterMenu } from '@/components/assets/asset-data-filter'
+import type { Env, LineageColumn } from '@/lib/data/types'
+import type { QuerySession } from '@/lib/data/api/query'
+import type {
+  ApiAssetDetail,
+  AssetChecks,
+  AssetPreview,
+  AssetSchemaHistory,
+  AssetSnapshots,
+  PreviewFilter,
+} from '@/lib/data/api/assets'
+import type { ReactNode } from 'react'
 
 const pad = 'px-4 py-5 lg:px-7'
 

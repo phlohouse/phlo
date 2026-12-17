@@ -1,10 +1,10 @@
 /** Confirms pipeline operations and preserves idempotent retries. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import type { Env } from '@/lib/data/types'
-import type { ActionContext } from '@/lib/data/api/action-availability'
 import { retryRun } from '@/lib/data/api/pipelines'
 import { ActionButton as Button } from '@/components/phlo/action-button'
+import type { Env } from '@/lib/data/types'
+import type { ActionContext } from '@/lib/data/api/action-availability'
 
 type ActionState =
   | { kind: 'idle' | 'pending' | 'accepted' }

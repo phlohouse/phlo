@@ -62,7 +62,7 @@ const historySchema = z.object({
 })
 
 export const getQueryHistory = createServerFn({ method: 'GET' })
-  .inputValidator(inputSchema)
+  .validator(inputSchema)
   .handler(({ data }) =>
     phloApi(`/api/v1/queries/history?env=${data.env}&limit=50`, historySchema, {
       env: data.env,
@@ -212,11 +212,11 @@ export const getQuerySession = createServerFn({ method: 'GET' })
   )
 
 export const getQueryIncidentTargets = createServerFn({ method: 'GET' })
-  .inputValidator(inputSchema)
+  .validator(inputSchema)
   .handler(({ data }) => getIncidentList({ data: data.env }))
 
 export const pinQueryToIncident = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     sessionInputSchema.extend({
       incident_id: z.string().min(1),
       version: z.number().int().positive(),

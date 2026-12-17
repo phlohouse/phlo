@@ -56,7 +56,7 @@ export const getInstalledExtensions = createServerFn({ method: 'GET' }).handler(
 )
 
 export const getExtensionAssetSource = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       name: z.string().min(1),
       assetPath: z.string().min(1),
@@ -71,7 +71,7 @@ export const getExtensionAssetSource = createServerFn({ method: 'GET' })
   )
 
 export const proxyExtensionApi = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       path: z
         .string()

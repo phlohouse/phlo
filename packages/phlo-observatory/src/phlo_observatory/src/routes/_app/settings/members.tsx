@@ -2,12 +2,6 @@
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
-import type {
-  AdminMember,
-  AdminRole,
-  AdminRoleCatalog,
-  AdminServiceAccount,
-} from '@/lib/data/api/admin'
 import {
   changeMemberRoles,
   checkMyPermission,
@@ -36,6 +30,12 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import type {
+  AdminMember,
+  AdminRole,
+  AdminRoleCatalog,
+  AdminServiceAccount,
+} from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/settings/members')({
   loader: () => getAdminIdentity(),

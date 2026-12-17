@@ -1,13 +1,13 @@
 /** Explore the project's semantic layer: pick metrics, group by dimensions, run. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import type { SemanticCatalog, SemanticResult } from '@/lib/data/api/semantic'
 import { runSemanticQuery } from '@/lib/data/api/semantic'
 import { ResultsGrid } from '@/components/query/result-views'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import type { SemanticCatalog, SemanticResult } from '@/lib/data/api/semantic'
 
 const GRAINS = ['', 'day', 'week', 'month', 'quarter', 'year'] as const
 

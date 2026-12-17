@@ -1,7 +1,5 @@
 /** Shows who sees a table's columns and rows masked, filtered or raw under access_policies. */
 import * as React from 'react'
-import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
-import type { ColumnAccess } from '@/lib/table-access'
 import {
   appliesToLabel,
   columnAccess,
@@ -14,6 +12,8 @@ import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import type { ColumnAccess } from '@/lib/table-access'
+import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
 
 const pad = 'px-4 py-5 lg:px-7'
 

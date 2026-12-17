@@ -63,7 +63,7 @@ export const productInputSchema = z
   })
   .strict()
 export const getDataProducts = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       include_archived: z.boolean().optional(),
@@ -81,7 +81,7 @@ export const getDataProducts = createServerFn({ method: 'GET' })
     return { ...products, assets }
   })
 export const getDataProduct = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, product_id: z.string() }))
+  .validator(z.object({ env: environmentSchema, product_id: z.string() }))
   .handler(async ({ data }) => {
     const [product, assets] = await Promise.all([
       phloApi(
@@ -94,7 +94,7 @@ export const getDataProduct = createServerFn({ method: 'GET' })
     return { product, assets }
   })
 export const createDataProduct = createServerFn({ method: 'POST' })
-  .inputValidator(productInputSchema)
+  .validator(productInputSchema)
   .handler(({ data: { env, ...data } }) =>
     phloApi(
       `api/v1/data-products?env=${encodeURIComponent(env)}`,
@@ -103,7 +103,7 @@ export const createDataProduct = createServerFn({ method: 'POST' })
     ),
   )
 export const updateDataProduct = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     productInputSchema.extend({
       expected_version: z.number().int().positive(),
     }),
@@ -117,7 +117,7 @@ export const updateDataProduct = createServerFn({ method: 'POST' })
   )
 
 export const changeProductLifecycle = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -134,7 +134,7 @@ export const changeProductLifecycle = createServerFn({ method: 'POST' })
   )
 
 export const reclaimProductDraft = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       id: z.string().min(1),
@@ -162,7 +162,7 @@ export const reclaimProductDraft = createServerFn({ method: 'POST' })
   )
 
 export const exportProductDraft = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(({ data: { env, id } }) =>
     phloApi(
       `api/v1/data-products/${encodeURIComponent(id)}/export?env=${env}`,

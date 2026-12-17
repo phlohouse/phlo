@@ -3,10 +3,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createSourceWorkflow } from '@/lib/data/api/sources'
 import { SourceKindForm } from './source-kind-form'
 import type * as SourcesModule from '@/lib/data/api/sources'
 import type { SourceKind } from '@/lib/data/api/sources'
-import { createSourceWorkflow } from '@/lib/data/api/sources'
 
 vi.mock('@/lib/data/api/sources', async (original) => ({
   ...(await original<typeof SourcesModule>()),

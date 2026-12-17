@@ -26,7 +26,7 @@ export type NotificationItem = z.infer<typeof itemSchema>
 export type NotificationPage = z.infer<typeof pageSchema>
 export type NotificationView = z.infer<typeof viewSchema>
 export const getNotifications = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       view: viewSchema.default('for_you'),
@@ -42,7 +42,7 @@ export const getNotifications = createServerFn({ method: 'GET' })
     ),
   )
 export const markNotificationsRead = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       eventIds: z.array(z.string().min(1).max(128)).min(1).max(100),
@@ -61,7 +61,7 @@ export const markNotificationsRead = createServerFn({ method: 'POST' })
     ),
   )
 export const getIncidentSubscription = createServerFn({ method: 'GET' })
-  .inputValidator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(({ data }) =>
     phloApi(
       `/api/v1/incidents/${encodeURIComponent(data.id)}/subscriptions?env=${data.env}`,

@@ -1,8 +1,8 @@
 /** Provides semantic badge variants for compact status labels. */
-import * as React from 'react'
 import { cva } from 'class-variance-authority'
-import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
+import type { VariantProps } from 'class-variance-authority'
 
 /** Status pill. Colour is a signal: red = broken, amber = waiting on a person, green = healthy. */
 const badgeVariants = cva(

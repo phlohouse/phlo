@@ -3,11 +3,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CsvUploadReview } from './csv-upload'
-import { UploadInventory } from './upload-history'
-import type * as UploadModule from '@/lib/data/api/uploads'
-import type { CsvUpload } from '@/lib/data/api/uploads'
-import type * as CandidateModule from '@/lib/data/api/upload-candidate'
 import {
   archiveCsvUpload,
   reclaimCsvUpload,
@@ -17,6 +12,11 @@ import {
   getUploadHandoff,
   reviewUploadCandidate,
 } from '@/lib/data/api/upload-candidate'
+import { CsvUploadReview } from './csv-upload'
+import { UploadInventory } from './upload-history'
+import type * as UploadModule from '@/lib/data/api/uploads'
+import type { CsvUpload } from '@/lib/data/api/uploads'
+import type * as CandidateModule from '@/lib/data/api/upload-candidate'
 
 vi.mock('@/lib/data/api/uploads', async (original) => ({
   ...(await original<typeof UploadModule>()),

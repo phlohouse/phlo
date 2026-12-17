@@ -1,10 +1,10 @@
 /** Verifies run navigation and environment scoping using the real router. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from '@tanstack/react-router'
-import type * as CoreApi from '@/lib/data/api/core'
-import type * as PipelinesApi from '@/lib/data/api/pipelines'
 import { routeTree } from '@/routeTree.gen'
 import { getPipelineJob } from '@/lib/data/api/pipelines'
+import type * as CoreApi from '@/lib/data/api/core'
+import type * as PipelinesApi from '@/lib/data/api/pipelines'
 
 vi.mock('@/lib/data/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof CoreApi>()),

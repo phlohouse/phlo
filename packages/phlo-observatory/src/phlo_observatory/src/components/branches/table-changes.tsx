@@ -1,13 +1,13 @@
 /** Expands real table changes into schema differences pinned to observed branch heads. */
 import * as React from 'react'
 import { ChevronDownIcon } from 'lucide-react'
+import { getBranchSchemaDiff } from '@/lib/data/api/branches'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import type {
   BranchDiff,
   BranchSchemaComparison,
 } from '@/lib/data/api/branches'
-import { getBranchSchemaDiff } from '@/lib/data/api/branches'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 
 function TableChange({
   env,

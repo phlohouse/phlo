@@ -14,9 +14,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { QueryResult } from '@/lib/data/api/query'
-import type { QueryView } from '@/lib/data/api/query-view'
-import type { ResultAggregation } from '@/lib/query-results'
 import { restoreQueryView } from '@/lib/data/api/query-view'
 import {
   aggregateQueryResult,
@@ -30,6 +27,9 @@ import {
 } from '@/components/ui/chart'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
+import type { ResultAggregation } from '@/lib/query-results'
+import type { QueryView } from '@/lib/data/api/query-view'
+import type { QueryResult } from '@/lib/data/api/query'
 
 const colors = ['var(--primary)', '#57c5d5', '#aeb4bf', '#dbab50', '#b298e7']
 const operations = [

@@ -104,7 +104,7 @@ const uploadSummarySchema = uploadSchema.omit({
 export type CsvUploadSummary = z.infer<typeof uploadSummarySchema>
 export type UploadColumn = z.infer<typeof uploadColumnSchema>
 export const listCsvUploads = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       include_archived: z.boolean().optional(),
@@ -122,7 +122,7 @@ export const listCsvUploads = createServerFn({ method: 'GET' })
     ),
   )
 export const archiveCsvUpload = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       upload_id: z.string().regex(/^[a-f0-9]{32}$/),
@@ -138,7 +138,7 @@ export const archiveCsvUpload = createServerFn({ method: 'POST' })
     ),
   )
 export const reclaimCsvUpload = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       upload_id: z.string().regex(/^[a-f0-9]{32}$/),
@@ -204,7 +204,7 @@ export function csvUploadInput(data: FormData) {
   return { env, file }
 }
 export const retainCsvUpload = createServerFn({ method: 'POST' })
-  .inputValidator(csvUploadInput)
+  .validator(csvUploadInput)
   .handler(async ({ data }) =>
     phloApi(
       `api/v1/uploads/csv?env=${encodeURIComponent(data.env)}`,
@@ -221,7 +221,7 @@ export const retainCsvUpload = createServerFn({ method: 'POST' })
     ),
   )
 export const getCsvUpload = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       upload_id: z.string().regex(/^[a-f0-9]{32}$/),
@@ -236,7 +236,7 @@ export const getCsvUpload = createServerFn({ method: 'GET' })
   )
 // Preserve reclaimed status across server-function error serialization for navigation.
 export const getCsvUploadForNavigation = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       env: environmentSchema,
       upload_id: z.string().regex(/^[a-f0-9]{32}$/),
@@ -251,7 +251,7 @@ export const getCsvUploadForNavigation = createServerFn({ method: 'GET' })
     }
   })
 export const reviewCsvUpload = createServerFn({ method: 'POST' })
-  .inputValidator(uploadReviewInputSchema)
+  .validator(uploadReviewInputSchema)
   .handler(({ data: { env, upload_id, ...body } }) =>
     phloApi(
       `api/v1/uploads/csv/${upload_id}/columns?env=${encodeURIComponent(env)}`,

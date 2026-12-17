@@ -30,11 +30,11 @@ import re
 import shutil
 import tempfile
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal
 from uuid import uuid4
 
 _fcntl: Any = None
@@ -278,8 +278,7 @@ def normalize_packages(packages: list[str]) -> list[str]:
 
 
 def _lock_nb(descriptor: int) -> None:
-    module = cast(Any, _fcntl)
-    module.flock(descriptor, module.LOCK_EX | module.LOCK_NB)
+    _fcntl.flock(descriptor, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
 
 
 def _clean(text: str) -> str:
@@ -298,7 +297,7 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 @contextmanager
-def _flock(path: Path, *, wait: float = 10.0) -> Iterator[None]:
+def _flock(path: Path, *, wait: float = 10.0) -> Generator[None, None, None]:
     """Hold an exclusive lock on ``path`` across processes, waiting up to ``wait`` seconds."""
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -317,7 +316,7 @@ def _flock(path: Path, *, wait: float = 10.0) -> Iterator[None]:
 
 
 @asynccontextmanager
-async def _aflock(path: Path, *, wait: float = 10.0) -> AsyncIterator[None]:
+async def _aflock(path: Path, *, wait: float = 10.0) -> AsyncGenerator[None, None]:
     """``_flock`` for coroutines: waits without blocking the event loop."""
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -654,7 +653,7 @@ class KernelRegistry:
     # -- running code ------------------------------------------------------------
 
     @asynccontextmanager
-    async def _client(self, record: KernelRecord) -> AsyncIterator[HostChannel]:
+    async def _client(self, record: KernelRecord) -> AsyncGenerator[HostChannel, None]:
         url, headers = self._gateway()
         channel = HostChannel(url, record.id, headers)
         await channel.open()
@@ -665,7 +664,7 @@ class KernelRegistry:
             await channel.close()
 
     @contextmanager
-    def busy(self, record: KernelRecord) -> Iterator[None]:
+    def busy(self, record: KernelRecord) -> Generator[None, None, None]:
         if record.state != "ready":
             raise KernelNotReady(record.message or "The kernel is still starting.")
         descriptor = _try_lock(self._folder(record.id) / "busy.lock")

@@ -1,7 +1,6 @@
 /** Shows the Phlo Transform workspace declared by the active transform provider. */
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
-import type { TransformModel } from '@/lib/data/api/transform'
 import { TransformEditor } from '@/components/transform/editor'
 import { transformSearchSchema } from '@/components/transform/search'
 import { getTransformWorkspace } from '@/lib/data/api/transform'
@@ -10,6 +9,7 @@ import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
 import { Stat } from '@/components/phlo/kpi'
 import { Badge } from '@/components/ui/badge'
+import type { TransformModel } from '@/lib/data/api/transform'
 
 export const Route = createFileRoute('/_app/transform')({
   validateSearch: transformSearchSchema,

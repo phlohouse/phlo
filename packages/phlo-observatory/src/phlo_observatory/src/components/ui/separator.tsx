@@ -1,7 +1,7 @@
 /** Provides separator, loading skeleton, and keyboard-key primitives. */
-import * as React from 'react'
 import { Separator as SeparatorPrimitive } from '@base-ui/react/separator'
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 function Separator({
   className,
