@@ -609,7 +609,8 @@ def _definition_metadata(node: dict[str, Any]) -> dict[str, str]:
     for entry in node.get("metadataEntries", []):
         if isinstance(entry, dict) and isinstance(entry.get("label"), str):
             text = entry.get("text", entry.get("jsonString"))
-            if isinstance(text, str) and text:
+            # A JSON entry declared as None (``owner=None``) arrives as the text "null".
+            if isinstance(text, str) and text and not ("text" not in entry and text == "null"):
                 values[entry["label"]] = text
     for tag in node.get("tags", []):
         if (

@@ -800,6 +800,21 @@ def test_job_metadata_uses_definitions_not_repository_names(api):
     assert job["domain"] is None and job["source"] is None and job["owners"] == []
 
 
+def test_job_owner_declared_as_none_is_no_owner(api):
+    client, _, monkeypatch = api
+    original = v1_jobs.graphql_request
+
+    async def metadata(url, query, variables=None):
+        result = await original(url, query, variables)
+        if "V1AssetJobs" in query:
+            for node in result["data"]["repositoryOrError"]["assetNodes"]:
+                node.update(metadataEntries=[{"label": "owner", "jsonString": "null"}])
+        return result
+
+    monkeypatch.setattr(v1_jobs, "graphql_request", metadata)
+    assert client.get("/api/v1/jobs?env=prod").json()["items"][0]["owners"] == []
+
+
 @pytest.mark.parametrize(("extra_job", "status"), [("other", 200), ("orders", 502)])
 def test_job_asset_bound_applies_per_job_not_per_repository(api, extra_job, status):
     client, _, monkeypatch = api

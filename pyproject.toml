@@ -110,6 +110,7 @@ dependencies = [
     "packaging>=24.0",
     "minio>=7.2.20",
     "sqlglot>=30.2.1,<31",
+    "phlo-monitor>=0.1.0",
 ]
 description = "Lakehouse platform"
 license = "AGPL-3.0-or-later"
@@ -634,6 +635,9 @@ unsupported-operator = "error"
 exclude = ["**/testing/**"]
 
 [tool.uv.sources.phlo]
+workspace = true
+
+[tool.uv.sources.phlo-monitor]
 workspace = true
 
 [tool.uv.sources.phlo-airbyte]

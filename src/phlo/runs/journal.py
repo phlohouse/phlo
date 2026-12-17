@@ -299,6 +299,9 @@ _DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
 
 
+_RECEIPT_EVENTS = frozenset({"phlo.observation"})
+
+
 def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
     """Fold one event into a run's times, assets and counts; return its asset."""
     moment = event_time(event)
@@ -310,7 +313,10 @@ def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
         summary.ended_at = ended
     correlation = event.get("correlation") or {}
     asset = correlation.get("asset_key")
-    if asset and asset not in summary.assets:
+    # Stage receipts (a table store's publish observation) are keyed by the
+    # table they wrote, not by an asset of the run.
+    receipt = event.get("event") in _RECEIPT_EVENTS
+    if asset and not receipt and asset not in summary.assets:
         summary.assets.append(str(asset))
     if correlation.get("partition_key") and summary.partition is None:
         summary.partition = str(correlation["partition_key"])

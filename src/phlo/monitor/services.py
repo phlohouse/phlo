@@ -1,0 +1,351 @@
+"""The project's services, sampled from the container runtime.
+
+Each sample reads every container of the project (stopped ones too) and,
+when the runtime has the :class:`~phlo.infrastructure.container_usage.ContainerUsage`
+capability, what each running container uses of the machine. Two samples
+in a row turn the runtime's running totals into rates and show what
+changed: a service that went down, came back, turned unhealthy, restarted
+or ran out of memory.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from time import monotonic
+
+from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
+from phlo.infrastructure.container_usage import (
+    ContainerUsage,
+    ContainerUsageSample,
+    RuntimeCapacity,
+)
+from phlo.monitor.text import parse_time
+
+HISTORY = 60
+# CPU above this share of one core for a few samples in a row, after being
+# below the calm level, is a spike. One busy sample is just a query or a run.
+_SPIKE_PERCENT = 90.0
+_CALM_PERCENT = 50.0
+_SPIKE_SAMPLES = 3
+SORT_KEYS = ("cpu", "memory", "network", "disk", "name")
+
+
+@dataclass
+class ServiceRow:
+    """One service as the monitor shows it."""
+
+    service: str
+    container: str
+    state: str
+    health: str | None = None
+    restarts: int = 0
+    exit_code: int | None = None
+    out_of_memory: bool = False
+    started_at: str = ""
+    finished_at: str = ""
+    ports: tuple[str, ...] = ()
+    cpu: float | None = None
+    memory: int | None = None
+    memory_limit: int | None = None
+    net_in_rate: float | None = None
+    net_out_rate: float | None = None
+    disk_read_rate: float | None = None
+    disk_write_rate: float | None = None
+    cpu_history: deque[float] = field(default_factory=lambda: deque(maxlen=HISTORY))
+    memory_history: deque[float] = field(default_factory=lambda: deque(maxlen=HISTORY))
+
+    @property
+    def status(self) -> str:
+        """``up``, ``starting``, ``unhealthy``, ``done`` (a one-shot that finished) or ``down``."""
+        if self.state == "running":
+            if self.health == "unhealthy":
+                return "unhealthy"
+            if self.health == "starting":
+                return "starting"
+            return "up"
+        if self.state in {"restarting", "created"}:
+            return "starting"
+        if self.state == "exited" and self.exit_code == 0 and not self.out_of_memory:
+            return "done"
+        return "down"
+
+    @property
+    def network_rate(self) -> float | None:
+        """Bytes a second in and out."""
+        if self.net_in_rate is None or self.net_out_rate is None:
+            return None
+        return self.net_in_rate + self.net_out_rate
+
+    @property
+    def disk_rate(self) -> float | None:
+        """Bytes a second read and written."""
+        if self.disk_read_rate is None or self.disk_write_rate is None:
+            return None
+        return self.disk_read_rate + self.disk_write_rate
+
+    @property
+    def trouble(self) -> bool:
+        """Whether the service needs someone to look at it."""
+        return self.status in {"down", "unhealthy"}
+
+    def sort_value(self, key: str) -> float | str:
+        """The number (or name) a ranking by ``key`` uses."""
+        if key == "name":
+            return self.service
+        value = {
+            "cpu": self.cpu,
+            "memory": self.memory,
+            "network": self.network_rate,
+            "disk": self.disk_rate,
+        }[key]
+        return -(value or 0.0)
+
+
+@dataclass(frozen=True)
+class ServiceChange:
+    """Something a service did between two samples."""
+
+    at: datetime
+    service: str
+    kind: str
+    message: str
+    severity: str = "info"
+
+
+@dataclass
+class ServiceSnapshot:
+    """One sample of every service."""
+
+    at: datetime
+    rows: list[ServiceRow]
+    changes: list[ServiceChange]
+    available: bool = True
+    note: str = ""
+    usage_available: bool = True
+
+    @property
+    def cpu_total(self) -> float:
+        """CPU of every service, as a share of one core."""
+        return sum(row.cpu or 0.0 for row in self.rows)
+
+    @property
+    def memory_total(self) -> int:
+        """Memory every service uses."""
+        return sum(row.memory or 0 for row in self.rows)
+
+    @property
+    def network_total(self) -> float:
+        """Bytes a second every service sends and receives."""
+        return sum(row.network_rate or 0.0 for row in self.rows)
+
+    @property
+    def disk_total(self) -> float:
+        """Bytes a second every service reads and writes."""
+        return sum(row.disk_rate or 0.0 for row in self.rows)
+
+
+class ServiceMonitor:
+    """Samples a project's services and remembers enough to show change."""
+
+    def __init__(
+        self,
+        runtime: ContainerActivity,
+        project_name: str,
+        *,
+        available: Callable[[], tuple[bool, str | None]] | None = None,
+        capacity: Callable[[], RuntimeCapacity | None] | None = None,
+        clock: Callable[[], float] = monotonic,
+    ) -> None:
+        self._runtime = runtime
+        self._project = project_name
+        self._available = available
+        self._capacity = capacity
+        self.capacity: RuntimeCapacity | None = None
+        self._clock = clock
+        self._rows: dict[str, ServiceRow] = {}
+        self._totals: dict[str, tuple[float, tuple[int, int, int, int]]] = {}
+        self.cpu_history: deque[float] = deque(maxlen=HISTORY)
+        self.memory_history: deque[float] = deque(maxlen=HISTORY)
+        self.network_history: deque[float] = deque(maxlen=HISTORY)
+        self.disk_history: deque[float] = deque(maxlen=HISTORY)
+        self._sampled = False
+
+    def sample(self, now: datetime | None = None) -> ServiceSnapshot:
+        """Read the runtime once."""
+        now = now or datetime.now(UTC)
+        details = self._runtime.project_container_details(self._project)
+        if not details and self._available is not None:
+            ok, reason = self._available()
+            if not ok:
+                return ServiceSnapshot(
+                    at=now,
+                    rows=[],
+                    changes=[],
+                    available=False,
+                    note=reason or "The container runtime did not answer.",
+                )
+        if self.capacity is None and self._capacity is not None:
+            self.capacity = self._capacity()
+        running = [detail.name for detail in details if detail.status == "running"]
+        usage: list[ContainerUsageSample] | None = None
+        usage_available = isinstance(self._runtime, ContainerUsage)
+        if usage_available and running:
+            usage = self._runtime.container_usage(running)  # type: ignore[attr-defined]
+        changes: list[ServiceChange] = []
+        rows = self._fold(details, {s.container: s for s in usage or []}, now, changes)
+        snapshot = ServiceSnapshot(
+            at=now,
+            rows=rows,
+            changes=changes if self._sampled else [],
+            usage_available=usage_available,
+            note="" if usage_available else "This container runtime cannot report usage.",
+        )
+        self.cpu_history.append(snapshot.cpu_total)
+        self.memory_history.append(float(snapshot.memory_total))
+        self.network_history.append(snapshot.network_total)
+        self.disk_history.append(snapshot.disk_total)
+        self._sampled = True
+        return snapshot
+
+    def _fold(
+        self,
+        details: Iterable[ContainerDetail],
+        usage: dict[str, ContainerUsageSample],
+        now: datetime,
+        changes: list[ServiceChange],
+    ) -> list[ServiceRow]:
+        moment = self._clock()
+        seen: dict[str, ServiceRow] = {}
+        for detail in _newest_per_service(details):
+            row = self._rows.get(detail.service) or ServiceRow(
+                service=detail.service, container=detail.name, state=detail.status
+            )
+            before = (
+                (row.status, row.restarts, row.out_of_memory)
+                if detail.service in self._rows
+                else None
+            )
+            row.container = detail.name
+            row.state = detail.status
+            row.health = detail.health
+            row.restarts = detail.restart_count
+            row.exit_code = detail.exit_code
+            row.out_of_memory = detail.out_of_memory
+            row.started_at = detail.started_at
+            row.finished_at = detail.finished_at
+            row.ports = detail.ports
+            row.memory_limit = detail.memory_limit
+            sample = usage.get(detail.name)
+            self._apply_usage(row, sample, moment)
+            if before is not None:
+                changes.extend(_changed(row, before, now))
+            seen[detail.service] = row
+        for name in self._rows.keys() - seen.keys():
+            changes.append(
+                ServiceChange(now, name, "removed", f"{name} was removed", severity="warning")
+            )
+        self._rows = seen
+        return list(seen.values())
+
+    def _apply_usage(
+        self, row: ServiceRow, sample: ContainerUsageSample | None, moment: float
+    ) -> None:
+        if sample is None:
+            row.cpu = None if row.state != "running" else row.cpu
+            row.net_in_rate = row.net_out_rate = row.disk_read_rate = row.disk_write_rate = None
+            if row.state != "running":
+                row.memory = None
+                self._totals.pop(row.container, None)
+            return
+        row.cpu = sample.cpu_percent
+        row.memory = sample.memory_bytes
+        if sample.memory_limit_bytes and not row.memory_limit:
+            row.memory_limit = sample.memory_limit_bytes
+        totals = (
+            sample.net_rx_bytes,
+            sample.net_tx_bytes,
+            sample.disk_read_bytes,
+            sample.disk_write_bytes,
+        )
+        last = self._totals.get(row.container)
+        if (
+            last is not None
+            and moment > last[0]
+            and all(now >= before for now, before in zip(totals, last[1], strict=True))
+        ):
+            elapsed = moment - last[0]
+            rates = [(now - before) / elapsed for now, before in zip(totals, last[1], strict=True)]
+            row.net_in_rate, row.net_out_rate, row.disk_read_rate, row.disk_write_rate = rates
+        self._totals[row.container] = (moment, totals)
+        row.cpu_history.append(sample.cpu_percent)
+        row.memory_history.append(float(sample.memory_bytes))
+
+
+def _newest_per_service(details: Iterable[ContainerDetail]) -> list[ContainerDetail]:
+    """One container per service: a running one, else the one that started last."""
+    chosen: dict[str, ContainerDetail] = {}
+    for detail in details:
+        current = chosen.get(detail.service)
+        if current is None or (detail.status == "running", detail.started_at) > (
+            current.status == "running",
+            current.started_at,
+        ):
+            chosen[detail.service] = detail
+    return sorted(chosen.values(), key=lambda detail: detail.service)
+
+
+def _changed(
+    row: ServiceRow, before: tuple[str, int, bool], now: datetime
+) -> list[ServiceChange]:
+    status, restarts, out_of_memory = before
+    name = row.service
+    found: list[ServiceChange] = []
+    if row.out_of_memory and not out_of_memory:
+        found.append(ServiceChange(now, name, "oom", f"{name} ran out of memory", "error"))
+    if row.status != status:
+        if row.status == "down":
+            code = f" (exit {row.exit_code})" if row.exit_code not in (None, 0) else ""
+            found.append(ServiceChange(now, name, "down", f"{name} went down{code}", "error"))
+        elif row.status == "unhealthy":
+            found.append(ServiceChange(now, name, "unhealthy", f"{name} is unhealthy", "warning"))
+        elif row.status == "up" and status in {"down", "unhealthy", "starting"}:
+            found.append(ServiceChange(now, name, "up", f"{name} is up", "ok"))
+        elif row.status == "done":
+            found.append(ServiceChange(now, name, "done", f"{name} finished", "info"))
+    if row.restarts > restarts:
+        found.append(
+            ServiceChange(
+                now, name, "restarted", f"{name} restarted ({row.restarts} so far)", "warning"
+            )
+        )
+    if row.cpu is not None and _sustained_spike(list(row.cpu_history)):
+        found.append(
+            ServiceChange(
+                now, name, "spike", f"{name} CPU has stayed at {row.cpu:.0f}%", "warning"
+            )
+        )
+    return found
+
+
+def _sustained_spike(history: list[float]) -> bool:
+    """True on the sample where CPU has been high for long enough, once per episode."""
+    if len(history) < _SPIKE_SAMPLES + 1:
+        return False
+    recent, before = history[-_SPIKE_SAMPLES:], history[-_SPIKE_SAMPLES - 1]
+    if any(value < _SPIKE_PERCENT for value in recent):
+        return False
+    # The sample before the high run was not high, so this is its first report;
+    # a calm level is needed between episodes so a busy service is not repeated.
+    earlier = [value for value in history[:-_SPIKE_SAMPLES] if value >= _SPIKE_PERCENT or value < _CALM_PERCENT]
+    return before < _SPIKE_PERCENT and (not earlier or earlier[-1] < _CALM_PERCENT)
+
+
+def uptime(row: ServiceRow, now: datetime | None = None) -> float | None:
+    """Seconds since the service's container started, when it runs."""
+    started = parse_time(row.started_at)
+    if row.state != "running" or started is None:
+        return None
+    return ((now or datetime.now(UTC)) - started).total_seconds()

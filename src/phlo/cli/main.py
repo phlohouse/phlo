@@ -94,6 +94,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.operations:operations_group",
         "Guarded plan-first operations (table maintenance).",
     ),
+    "monitor": (
+        "phlo.cli.commands.monitor:monitor_cmd",
+        "Watch services, assets, pipelines and runs live.",
+    ),
     "plugin": ("phlo.cli.commands.plugin:plugin_group", "Manage Phlo plugins."),
     "restore": (
         "phlo.cli.commands.backup:restore_cmd",
