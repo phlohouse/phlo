@@ -411,6 +411,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-snowflake`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-superset`
 
 - Target profile: `optional`; target status: `supported`.

@@ -4,7 +4,7 @@ This guide adds a native [Phlo Transform](https://github.com/phlohouse/phlo-tran
 
 Phlo Transform is a workspace-native SQL compiler and engine. Unlike dbt, it infers dependencies from SQL relations, stores content-addressed state per model, and treats planning, tests, lineage, and promotion as engine primitives. A dbt project remains useful as a migration source: the engine ships a one-way translator and reports every resource as `CLEAN`, `REVIEW`, or `UNSUPPORTED`.
 
-phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. It can also build into ClickHouse. dbt stays the default.
+phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. It can also build into ClickHouse and Snowflake. dbt stays the default.
 
 ## Start a project on phlo-transform
 
@@ -23,6 +23,7 @@ The provider takes its target from the project's query engine through the `Sessi
 
 - On Trino, models build in the engine's catalog. A non-main runtime ref gets its own catalog first. The Trino password, when there is one, is passed to the engine in its environment, never on the command line.
 - On DuckLake, the engine opens an in-memory DuckDB, attaches the project's lake and builds the models into it. The engine bundles DuckDB 2.0, which must match the DuckDB the project resolves, because DuckLake catalogs refuse readers of another format version.
+- On Snowflake (the `phlo-snowflake` query engine), models build in the account's database (`SNOWFLAKE_DATABASE` is the catalog). Account, warehouse, role and the credential reach the engine in its environment. Snowflake stores the tables in upper case, so `analytics.orders` is reachable unquoted from Snowflake worksheets.
 - On ClickHouse, models build in the database named by each model's schema (`default_schema` in `phlo.toml`; leave `default_catalog` unset, because ClickHouse has no catalogs). The password travels in the engine's environment.
 - Any other engine whose session names a dialect the engine binary ships an adapter for works the same way: its endpoint, user, password and named options reach the engine as `PHLO_<DIALECT>_*` variables.
 

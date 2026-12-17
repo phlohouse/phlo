@@ -1,5 +1,5 @@
 {
-  "package_count": 49,
+  "package_count": 50,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -405,6 +405,15 @@
       "scope": "optional",
       "status": "supported",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Snowflake as a Phlo query engine, through the Snowflake SQL API",
+      "name": "phlo-snowflake",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",
