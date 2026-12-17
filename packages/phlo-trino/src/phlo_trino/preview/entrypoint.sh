@@ -54,7 +54,7 @@ build_rules() {
             return 1
         fi
         {
-            head -n -1 "$source_dir/access-control.json"
+            sed '$d' "$source_dir/access-control.json"
             printf '  ,"tables": '
             cat "$templates/table-rules.json"
             printf '}\n'
