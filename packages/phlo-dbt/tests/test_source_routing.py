@@ -63,3 +63,39 @@ def test_the_macro_only_reroutes_sources_on_the_lakehouse_catalog():
     assert "builtins.source(source_name, table_name)" in MACRO
     assert "var('phlo_lakehouse_catalog', none)" in MACRO
     assert "relation.database == lakehouse and target.database != lakehouse" in MACRO
+
+
+def test_built_relations_are_the_runs_output_tables(tmp_path):
+    import json
+
+    from phlo_dbt.evidence import built_relations
+
+    (tmp_path / "run_results.json").write_text(
+        json.dumps(
+            {
+                "results": [
+                    {
+                        "unique_id": "model.p.stg_events",
+                        "status": "success",
+                        "relation_name": '"iceberg_pipeline-run-x"."raw"."stg_events"',
+                    },
+                    {
+                        "unique_id": "seed.p.codes",
+                        "status": "success",
+                        "relation_name": "raw.codes",
+                    },
+                    {"unique_id": "model.p.broken", "status": "error", "relation_name": "raw.b"},
+                    {"unique_id": "test.p.not_null", "status": "pass", "relation_name": None},
+                ]
+            }
+        )
+    )
+
+    resources = built_relations(tmp_path, "project")
+
+    assert [(r["table_name"], r["catalog"]) for r in resources] == [
+        ("raw.stg_events", "iceberg_pipeline-run-x"),
+        ("raw.codes", None),
+    ]
+    assert resources[0]["resource_identity"]["resource_id"] == "raw.stg_events"
+    assert built_relations(tmp_path / "missing", "project") == []

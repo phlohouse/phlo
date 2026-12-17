@@ -208,3 +208,24 @@ def test_events_declare_the_transform_provider_and_record_the_run_report(
     }
     (artifact,) = store.list_artifacts("lakehouse", "dagster-run-1")
     assert artifact["artifact_kind"] == "transform_run_report"
+
+
+def test_built_relations_are_the_runs_output_tables():
+    from phlo_transform.evidence import _built_relations
+
+    report = {
+        "models": [
+            {
+                "model": "analytics.stg_events",
+                "status": "passed",
+                "target": '"iceberg_pipeline-run-x".analytics.stg_events',
+            },
+            {"model": "analytics.broken", "status": "failed", "target": "iceberg.analytics.b"},
+        ]
+    }
+
+    resources = _built_relations(report, "project")
+
+    assert [(r["table_name"], r["catalog"]) for r in resources] == [
+        ("analytics.stg_events", "iceberg_pipeline-run-x")
+    ]

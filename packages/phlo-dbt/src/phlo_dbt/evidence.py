@@ -10,7 +10,9 @@ stage and the ``artifact`` record the contribution requires.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+from typing import Any
 
 from phlo.logging import get_logger
 from phlo.run_evidence import emit_observation
@@ -26,6 +28,51 @@ def _sha256(path: Path) -> str | None:
         return hashlib.sha256(path.read_bytes()).hexdigest()
     except OSError:
         return None
+
+
+_BUILT_KINDS = ("model.", "seed.", "snapshot.")
+_BUILT_STATUSES = {"success", "pass"}
+
+
+def built_relations(artifact_path: Path, project_id: str) -> list[dict[str, Any]]:
+    """The relations the build wrote, as output resources of the run.
+
+    A run that only built dbt models wrote tables all the same; without these
+    the run would have no resource evidence. A relation is named without its
+    catalog (``schema.table``), so its identity is the same on a run's branch
+    and on the published target.
+    """
+    try:
+        results = json.loads((artifact_path / "run_results.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    resources = []
+    for result in results.get("results") or ():
+        unique_id = str(result.get("unique_id") or "")
+        relation = result.get("relation_name")
+        if (
+            not unique_id.startswith(_BUILT_KINDS)
+            or str(result.get("status")) not in _BUILT_STATUSES
+            or not isinstance(relation, str)
+        ):
+            continue
+        parts = [part.strip('"`') for part in relation.split(".")]
+        name = ".".join(parts[-2:])
+        resources.append(
+            {
+                "resource_kind": "dbt_relation",
+                "role": "output",
+                "table_name": name,
+                "catalog": parts[0] if len(parts) == 3 else None,
+                "resource_identity": {
+                    "resource_type": "table",
+                    "resource_id": name,
+                    "tenant": project_id,
+                    "attributes": {"dbt_unique_id": unique_id},
+                },
+            }
+        )
+    return resources
 
 
 def emit_build_artifacts(
@@ -76,5 +123,6 @@ def emit_build_artifacts(
         tool="dbt",
         asset_key=asset_key,
         artifacts=artifacts,
+        resources=built_relations(artifact_path, project_id),
         identity_parts=("artifacts", asset_key, *(item["checksum"] for item in artifacts)),
     )
