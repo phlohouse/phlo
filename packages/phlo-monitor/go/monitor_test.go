@@ -199,3 +199,16 @@ func TestTabsShowAsSpaces(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestReturningToAViewSortsAfresh(t *testing.T) {
+	m, _ := fedModel(t, 170, 50)
+	m.introAt = time.Now().Add(-time.Minute)
+	m.key("4")
+	// While another view shows, the quietest service becomes the busiest.
+	m.take(mustDecode(t, strings.Replace(servicesLine, `"cpu":5,`, `"cpu":90,`, 1)))
+	m.step(5 * time.Second)
+	m.key("1")
+	if got := m.rows[0].svc.Service; got != "dagster" {
+		t.Errorf("the busiest service is %s, want dagster first", got)
+	}
+}

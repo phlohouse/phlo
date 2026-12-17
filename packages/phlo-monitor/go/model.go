@@ -909,7 +909,9 @@ func (m *model) switchTo(v view) {
 	m.view = v
 	m.filter, m.filtering = "", false
 	m.cursor, m.top, m.topY, m.selY = 0, 0, 0, 0
-	m.rebuild(false)
+	// The order kept from the last visit may be minutes old: sort afresh
+	// rather than let rows climb past each other one reading at a time.
+	m.rebuild(true)
 	m.wantTree()
 }
 
