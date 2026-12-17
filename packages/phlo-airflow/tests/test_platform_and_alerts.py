@@ -1,0 +1,143 @@
+"""Platform DAGs, alert delivery and the asset state kept in Airflow Variables."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from phlo.capabilities.specs import AssetSpec, RunSpec
+
+from phlo_airflow import alerting, platform
+
+NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
+
+
+@pytest.fixture
+def variables(monkeypatch):
+    """airflow.sdk.Variable backed by a dict, as tasks see it."""
+    import airflow.sdk
+
+    store: dict = {}
+
+    class Variable:
+        @staticmethod
+        def get(key, default=None, deserialize_json=False):
+            return store.get(key, default)
+
+        @staticmethod
+        def set(key, value, serialize_json=False):
+            store[key] = value
+
+    monkeypatch.setattr(airflow.sdk, "Variable", Variable)
+    return store
+
+
+def _fresh(key: str, hours: tuple[int, int] | None) -> AssetSpec:
+    return AssetSpec(
+        key=key, group="g", description=None, run=RunSpec(fn=lambda *_: [], freshness_hours=hours)
+    )
+
+
+def test_freshness_alerts_only_for_assets_past_their_fail_window():
+    assets = [_fresh("old", (1, 2)), _fresh("new", (1, 2)), _fresh("never", (1, 2))]
+    assets.append(_fresh("unwatched", None))
+    last = {"old": NOW - timedelta(hours=3), "new": NOW - timedelta(hours=1)}
+    events, stale = platform.freshness_events(assets, NOW, last.get)
+    assert stale == {"old", "never"}
+    assert {event.subject for event in events} == {"old", "never"}
+    assert all(event.kind == "check_failed" for event in events)
+    assert "never" in next(e for e in events if e.subject == "never").message
+
+
+def test_send_alerts_sends_each_stale_spell_once(monkeypatch, variables):
+    import phlo.alerts
+
+    sent: list = []
+    monkeypatch.setattr(phlo.alerts, "collect_source_events", lambda state: ([], {"seen": 1}))
+    monkeypatch.setattr(phlo.alerts, "notify", lambda events: sent.append(events) or len(events))
+    monkeypatch.setattr(alerting, "last_materialized", lambda key: None)
+    assets = [_fresh("orders", (1, 2))]
+    assert platform.send_alerts(assets) == 1
+    assert platform.send_alerts(assets) == 0
+    assert len(sent) == 1
+    assert variables[platform._SOURCE_STATE_VARIABLE] == {"seen": 1}
+    assert variables[platform._STALE_SENT_VARIABLE] == ["orders"]
+
+
+def test_retention_fails_the_task_when_a_table_failed(monkeypatch):
+    import phlo.retention
+
+    report = SimpleNamespace(rows=3, outcomes=[1], failed=False, to_dict=lambda: {"rows": 3})
+    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: ["policy"])
+    monkeypatch.setattr(phlo.retention, "run_retention", lambda policies: report)
+    assert platform.enforce_retention() == {"rows": 3}
+    report.failed = True
+    with pytest.raises(RuntimeError, match="could not process"):
+        platform.enforce_retention()
+
+
+def test_platform_dags_follow_the_project_settings(monkeypatch):
+    import phlo.alerts
+    import phlo.retention
+
+    monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: False)
+    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: [])
+    assert platform.platform_dags([]) == []
+    monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: True)
+    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: ["policy"])
+    dags = platform.platform_dags([])
+    assert [dag.dag_id for dag in dags] == [platform.ALERTS_DAG, platform.RETENTION_DAG]
+    assert [task.task_id for task in dags[0].tasks] == ["send_alerts"]
+    assert [task.task_id for task in dags[1].tasks] == ["enforce_retention"]
+
+
+def test_failed_run_and_check_alerts():
+    context = {
+        "dag": SimpleNamespace(dag_id="phlo_orders"),
+        "ti": SimpleNamespace(task_id="materialize"),
+        "run_id": "manual__1",
+        "exception": "boom",
+    }
+    run = alerting.run_failed_event(context)
+    assert (run.kind, run.subject, run.run_id) == ("run_failed", "phlo_orders", "manual__1")
+    assert run.message.startswith("boom")
+    check = alerting.run_failed_event({**context, "ti": SimpleNamespace(task_id="check__rows")})
+    assert check.kind == "check_failed"
+    assert check.title.endswith("/ rows")
+
+
+def test_alerts_are_sent_only_when_enabled_and_never_raise(monkeypatch):
+    import phlo.alerts
+
+    sent: list = []
+    monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: False)
+    monkeypatch.setattr(phlo.alerts, "notify", lambda events: sent.extend(events))
+    alerting.check_failed("orders", "rows", "r1", "too few rows")
+    assert sent == []
+    monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: True)
+    alerting.task_failed({"dag": SimpleNamespace(dag_id="phlo_orders"), "run_id": "r1"})
+    alerting.check_failed("orders", "rows", "r1", "too few rows")
+    assert [event.kind for event in sent] == ["run_failed", "check_failed"]
+    assert sent[1].severity == "warning"
+
+    def broken(events):
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(phlo.alerts, "notify", broken)
+    alerting.check_failed("orders", "rows", "r1", "too few rows")
+
+
+def test_materialized_state_round_trips(variables):
+    assert alerting.last_materialized("shop/orders") is None
+    alerting.record_materialized("shop/orders", NOW)
+    assert alerting.last_materialized("shop/orders") == NOW
+    variables[alerting._variable_key(alerting._MATERIALIZED_PREFIX, "shop/orders")] = "bad"
+    assert alerting.last_materialized("shop/orders") is None
+
+
+def test_watch_reports_each_change_once(variables):
+    assert alerting.watch_changed("orders", lambda: None) is False
+    assert alerting.watch_changed("orders", lambda: "v1") is True
+    assert alerting.watch_changed("orders", lambda: "v1") is False
+    assert alerting.watch_changed("orders", lambda: "v2") is True
