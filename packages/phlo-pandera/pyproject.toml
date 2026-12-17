@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -16,6 +16,8 @@ dependencies = [
 ]
 description = "Quality checks and schema utilities for Phlo"
 name = "phlo-pandera"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.18.0"
 
@@ -31,9 +33,6 @@ pandera = "phlo_pandera.observatory_plugin:PanderaObservatoryExtension"
 
 [project.entry-points."phlo.plugins.quality_providers"]
 pandera = "phlo_pandera.plugin:PanderaQualityProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

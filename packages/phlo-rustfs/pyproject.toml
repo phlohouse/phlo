@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -9,6 +9,8 @@ requires = [
 dependencies = ["phlo>=0.20.0,<0.21"]
 description = "RustFS service plugin for Phlo"
 name = "phlo-rustfs"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -22,9 +24,6 @@ rustfs = "phlo_rustfs.plugin:RustfsResourceProvider"
 [project.entry-points."phlo.plugins.services"]
 rustfs = "phlo_rustfs.plugin:RustfsServicePlugin"
 rustfs-setup = "phlo_rustfs.plugin:RustfsSetupServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

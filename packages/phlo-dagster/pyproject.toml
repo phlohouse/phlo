@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -20,6 +20,8 @@ dependencies = [
 ]
 description = "Dagster service plugin for Phlo"
 name = "phlo-dagster"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.20.0"
 
@@ -49,9 +51,6 @@ dagster-daemon = "phlo_dagster.plugin:DagsterDaemonServicePlugin"
 
 [project.entry-points."phlo.upgrade_migrations"]
 dagster = "phlo_dagster.upgrade_migrations:UPGRADE_MIGRATIONS"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 alerting = ["phlo-alerting>=0.1.0"]

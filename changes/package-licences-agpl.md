@@ -1,0 +1,2 @@
+### Changed
+- all packages: every phlo-* package is now licensed AGPL-3.0-or-later, like phlo itself, and ships a copy of the licence in its wheel. Earlier releases of the packages said MIT (phlo-catalog-plugin: Apache-2.0) because their metadata was never updated when phlo moved to the AGPL; those releases keep their licence. phlo-monitor and phlo-observatory also carry the MIT notices of the third-party code they bundle (`AGPL-3.0-or-later AND MIT`).

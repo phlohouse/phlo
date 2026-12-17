@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -25,6 +25,8 @@ dependencies = [
 ]
 description = "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change"
 name = "phlo-files"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.2.0"
 
@@ -40,9 +42,6 @@ files = "phlo_files.plugin:FilesAssetProvider"
 
 [project.entry-points."phlo.plugins.ingestion_providers"]
 files = "phlo_files.plugin:FilesIngestionProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 az = ["dlt[az]>=1.18.2"]

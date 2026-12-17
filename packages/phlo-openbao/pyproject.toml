@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine"
 name = "phlo-openbao"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.2.0"
 
@@ -24,9 +26,6 @@ openbao = "phlo_openbao.plugin:OpenBaoResourceProvider"
 
 [project.entry-points."phlo.secret_backends"]
 openbao = "phlo_openbao.backend:secret_backend_spec"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

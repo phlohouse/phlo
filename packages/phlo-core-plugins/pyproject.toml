@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -14,6 +14,8 @@ dependencies = [
 ]
 description = "Core plugin package for Phlo"
 name = "phlo-core-plugins"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -32,9 +34,6 @@ export_destinations = "phlo_core.exports.provider:ExportDestinationsProvider"
 
 [project.entry-points."phlo.plugins.sources"]
 rest_api = "phlo_core.sources.rest_api:RestAPIPlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

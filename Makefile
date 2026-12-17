@@ -9,6 +9,7 @@ TY_CHECK_SCOPE := src/phlo $(wildcard packages/*/src)
 CHECK_CMD := scripts/run-parallel \
 	"support manifest" "python3 scripts/validate_support_manifest.py" \
 	"version drift" "python3 scripts/check_version_drift.py" \
+	"package licences" "python3 scripts/check_package_licences.py" \
 	"example locks" "$(MAKE) check-example-locks" \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
 	"ADR index" "python3 scripts/check_adr_index.py" \

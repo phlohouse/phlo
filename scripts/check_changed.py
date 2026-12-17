@@ -21,6 +21,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
             for script in (
                 "validate_support_manifest",
                 "check_version_drift",
+                "check_package_licences",
                 "check_ci_package_groups",
             )
         )

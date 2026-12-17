@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -13,6 +13,8 @@ dependencies = [
 ]
 description = "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo"
 name = "phlo-catalog-plugin"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.2.0"
 
@@ -34,9 +36,6 @@ catalog = "phlo_catalog_plugin.observatory_plugin:CatalogObservatoryExtension"
 
 [project.entry-points."phlo.plugins.services"]
 catalog = "phlo_catalog_plugin.plugin:PhloCatalogServicePlugin"
-
-[project.license]
-text = "Apache-2.0"
 
 [project.optional-dependencies]
 dev = [

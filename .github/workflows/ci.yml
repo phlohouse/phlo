@@ -60,6 +60,9 @@ jobs:
       - name: Validate v1 support boundary
         run: python3 scripts/validate_support_manifest.py
 
+      - name: Check package licences
+        run: python3 scripts/check_package_licences.py
+
       - name: Lint workflows with actionlint
         run: make actionlint
 

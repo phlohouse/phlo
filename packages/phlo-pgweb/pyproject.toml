@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -9,6 +9,8 @@ requires = [
 dependencies = ["phlo>=0.20.0,<0.21"]
 description = "pgweb service plugin for Phlo"
 name = "phlo-pgweb"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.17.0"
 
@@ -18,9 +20,6 @@ name = "Phlo Team"
 
 [project.entry-points."phlo.plugins.services"]
 pgweb = "phlo_pgweb.plugin:PgwebServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

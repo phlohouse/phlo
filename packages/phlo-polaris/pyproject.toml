@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -12,6 +12,8 @@ dependencies = [
 ]
 description = "Apache Polaris catalog service plugin for Phlo"
 name = "phlo-polaris"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.19.0"
 
@@ -30,9 +32,6 @@ polaris = "phlo_polaris.resource_provider:PolarisResourceProvider"
 
 [project.entry-points."phlo.plugins.services"]
 polaris = "phlo_polaris.plugin:PolarisServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

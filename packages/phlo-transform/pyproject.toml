@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -9,6 +9,8 @@ requires = [
 dependencies = ["phlo>=0.20.0,<0.21"]
 description = "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine"
 name = "phlo-transform"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.3.0"
 
@@ -30,9 +32,6 @@ transform = "phlo_transform.cli_plugin:TransformCliPlugin"
 
 [project.entry-points."phlo.plugins.transformation_providers"]
 transform = "phlo_transform.plugin:TransformProvider"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 dev = [

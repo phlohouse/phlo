@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=45",
+    "setuptools>=77",
     "wheel",
 ]
 
@@ -13,6 +13,8 @@ dependencies = [
 ]
 description = "Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs"
 name = "phlo-airflow"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 version = "0.1.0"
 
@@ -33,9 +35,6 @@ airflow-events = "phlo_airflow.event_source:AirflowEventSourceProvider"
 airflow = "phlo_airflow.plugin:AirflowServicePlugin"
 airflow-scheduler = "phlo_airflow.plugin:AirflowSchedulerServicePlugin"
 airflow-dag-processor = "phlo_airflow.plugin:AirflowDagProcessorServicePlugin"
-
-[project.license]
-text = "MIT"
 
 [project.optional-dependencies]
 # Airflow itself: where DAGs are parsed and tasks run. The Observatory API reads
