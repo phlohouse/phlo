@@ -699,7 +699,18 @@ class Scenarios:
         source_hash = report.get("source_hash")
         stack.restart(*outcome.killed)
         outcome.after_crash = classify(stack.observe(table, partition), 0, partition, rows)
-        final = stack.wait_report(logical, promoted, what="promotion after the crash")
+        try:
+            final = stack.wait_report(logical, promoted, what="promotion after the crash")
+        except CrashRecoveryError:
+            import subprocess as _sp
+            for svc in ("dagster-code", "dagster-daemon"):
+                out = _sp.run(["docker", "logs", stack.container(svc)], capture_output=True, text=True)
+                lines = [l for l in (out.stdout + out.stderr).splitlines() if "wap" in l.lower() or "nessie" in l.lower() or "Traceback" in l or "Error" in l]
+                print(f"DEBUG {svc} logs:\n" + "\n".join(lines[-150:]), flush=True)
+            print("DEBUG report", json.dumps(stack.report(logical), default=str)[:3000], flush=True)
+            print("DEBUG refs", json.dumps(stack.nessie("/api/v2/trees"), default=str)[:3000], flush=True)
+            print("DEBUG main history", json.dumps(stack.nessie("/api/v2/trees/main/history?max-records=4"), default=str)[:4000], flush=True)
+            raise
         require_complete(stack.observe(table, partition), partition, rows)
         if source_hash and final.get("source_hash") != source_hash:
             raise CrashRecoveryError(
