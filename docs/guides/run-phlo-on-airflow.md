@@ -78,9 +78,22 @@ globals().update(phlo_dags("/opt/projects/shop"))
 
 Workers must also reach the services by the names the stack uses inside its network. The Iceberg catalogue hands out file locations on the object store's in-stack address (for example `http://minio:9000`), so a worker that only sees the published loopback ports can run dbt models through Trino but fails when it reads or writes Iceberg files itself, as dlt ingestion does. Run the workers on the stack's Docker network, or point those names at the services in your own DNS.
 
+## Write-Audit-Publish and approvals
+
+With `wap.enabled: true`, `phlo materialize` stages the whole selection on one staging ref, so each asset reads what its upstream just staged:
+
+```text
+$ phlo materialize --select raw_orders+
+Staging on pipeline-run-airflow-3f0c... (Write-Audit-Publish)
+...
+Staged; phlo publishes once the runs succeeded and blocking checks passed.
+```
+
+The `phlo_platform_wap` DAG publishes the batch a minute or so later, once every run succeeded and no blocking check failed. Assets declared with `approve=True` wait for `phlo wap approve`, as on Dagster. `phlo_platform_wap_cleanup` removes old staging refs hourly. Schedules and `watch=` are off under WAP, and a DAG run started from Airflow's UI refuses to write: start WAP runs with `phlo materialize`.
+
+The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo materialize`, the tasks and the WAP DAGs all read and write. On your own Airflow, give the workers the same project folder (a shared volume), not a copy.
+
 ## Limits
 
-- Write-Audit-Publish: with `wap.enabled: true` assets are refused rather than published unstaged, and no schedules are created. Use Dagster for WAP projects for now.
-- `approve=` holds are refused for the same reason.
 - The Observatory's run pages (launch, retry, cancel, backfill, run history) still talk to Dagster.
 - Until phlo-airflow is released, the Airflow image is built locally from the package.

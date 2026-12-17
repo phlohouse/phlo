@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
-from phlo.run_evidence.models import EvidenceCompleteness, RunStatus
+from phlo.run_evidence.models import EvidenceCompleteness, RunStatus, canonical_merge_outcome
 
 
 class InvalidRunEvidence(ValueError):
@@ -129,7 +129,11 @@ class StoredQualityResult(StoredRecord):
 class StoredCatalogChange(StoredRecord):
     family: Literal["catalog_change"] = "catalog_change"
     catalog_change_id: str = Field(min_length=1)
-    merge_outcome: Literal["merged", "failed", "conflict", "skipped", "cancelled"] | None = None
+    # Rows written before outcomes were mapped carry the publisher's detailed text.
+    merge_outcome: Annotated[
+        Literal["merged", "failed", "conflict", "skipped", "cancelled"] | None,
+        BeforeValidator(lambda value: canonical_merge_outcome(value) if value else None),
+    ] = None
 
     @property
     def record_id(self) -> str:

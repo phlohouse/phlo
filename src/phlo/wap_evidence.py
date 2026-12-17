@@ -186,9 +186,12 @@ class WapEvidence:
                 "cleanup_complete",
             }:
                 continue
+            # A merged batch whose branch is already gone still owes its
+            # reconciliation and promoted report, so only unmerged cleanups end here.
             if (
                 report.get("cleanup_state") == "cleanup_complete"
                 and report.get("status") != "promoted"
+                and report.get("merge_state") != "merged"
             ):
                 continue
             if report.get("status") == "promoted" and report.get("delivery_complete") is True:

@@ -18,8 +18,8 @@ from unittest.mock import ANY, MagicMock, patch
 import dagster as dg
 import pytest
 
-from phlo_dagster.wap_context import WapContext
-from phlo_dagster.wap_sensors import (
+from phlo.orchestrators.wap.context import WapContext
+from phlo.orchestrators.wap.promotion import (
     _all_checks_passed,
     _cleanup_owned_wap_branch,
     _quality_check_records,
@@ -27,11 +27,14 @@ from phlo_dagster.wap_sensors import (
     _project_identity_for_run,
     _migrate_launch_hashes,
     _wap_branch_name,
-    wap_auto_promotion_sensor,
-    wap_branch_cleanup_sensor,
     write_wap_report,
 )
-from phlo_dagster.wap_launch import (
+from phlo_dagster.wap_sensors import (
+    DagsterWapRunStore,
+    wap_auto_promotion_sensor,
+    wap_branch_cleanup_sensor,
+)
+from phlo.orchestrators.wap.launch import (
     _write_launch_manifest as _write_immutable_launch_manifest,
 )
 from phlo.wap_evidence import WapEvidence
@@ -312,7 +315,9 @@ def test_report_owner_rejects_late_writes_without_erasing_receipts(
 )
 def test_report_write_failure_preserves_existing_evidence(monkeypatch, tmp_path, caplog, damage):
     from pathlib import Path
-    from phlo_dagster.wap_launch import WapLaunch
+    from phlo.orchestrators.wap.launch import (
+        WapLaunch,
+    )
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     launch = WapLaunch(
@@ -464,7 +469,7 @@ def test_all_checks_passed_no_events():
     """No check events means nothing failed — returns True."""
     instance = MagicMock()
     instance.get_records_for_run.return_value = MagicMock(records=[])
-    assert _all_checks_passed(instance, "run-1") is True
+    assert _all_checks_passed(DagsterWapRunStore(instance), "run-1") is True
 
 
 def test_all_checks_passed_one_fails():
@@ -476,7 +481,7 @@ def test_all_checks_passed_one_fails():
             _FakeRecord(passed=False),
         ]
     )
-    assert _all_checks_passed(instance, "run-1") is False
+    assert _all_checks_passed(DagsterWapRunStore(instance), "run-1") is False
 
 
 def test_all_checks_passed_warn_failure_is_not_gating():
@@ -488,7 +493,7 @@ def test_all_checks_passed_warn_failure_is_not_gating():
             _FakeRecord(passed=False, severity="WARN"),
         ]
     )
-    assert _all_checks_passed(instance, "run-1") is True
+    assert _all_checks_passed(DagsterWapRunStore(instance), "run-1") is True
 
 
 # ---------------------------------------------------------------------------
@@ -624,7 +629,9 @@ class TestNessieResourceBranchOps:
 
 def test_get_wap_definitions_only_registers_post_run_sensors():
     """Ordinary runs cannot acquire a WAP branch after they have started."""
-    from phlo_dagster.wap_sensors import get_wap_definitions
+    from phlo_dagster.wap_sensors import (
+        get_wap_definitions,
+    )
 
     defs = get_wap_definitions()
     sensors = list(defs.sensors or [])
@@ -644,7 +651,9 @@ def test_wap_auto_promotion_sensor_uses_updated_after_filter():
     context.instance = instance
     context.cursor = None
 
-    with patch("phlo_dagster.wap_sensors._load_versioned_catalog", return_value=MagicMock()):
+    with patch(
+        "phlo.orchestrators.wap.promotion._load_versioned_catalog", return_value=MagicMock()
+    ):
         wap_auto_promotion_sensor._raw_fn(context)
 
     filters = instance.get_runs.call_args.kwargs["filters"]
@@ -737,20 +746,20 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
     monkeypatch.setattr("phlo.run_evidence.emit.get_hook_bus", lambda: bus)
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     query_catalog_manager = MagicMock()
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     reconciler = MagicMock()
     reconciler_class = MagicMock(return_value=reconciler)
-    monkeypatch.setattr("phlo_dagster.wap_sensors.RunReconciler", reconciler_class)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.RunReconciler", reconciler_class)
 
     if checkpoint_failure == "merge_receipt":
 
@@ -759,11 +768,11 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
                 return False
             return write_wap_report(logical_run_id, **updates)
 
-        monkeypatch.setattr("phlo_dagster.wap_sensors.write_wap_report", fail_merge_receipt)
+        monkeypatch.setattr("phlo.orchestrators.wap.promotion.write_wap_report", fail_merge_receipt)
     elif checkpoint_failure in {"cleanup", "aged_pending"}:
         catalog.delete_branch.side_effect = [False, True]
     elif checkpoint_failure == "observation":
-        from phlo_dagster import wap_sensors
+        from phlo.orchestrators.wap import promotion as wap_sensors
 
         emit = wap_sensors._emit_wap_observation
         failed = False
@@ -881,9 +890,9 @@ def test_wap_terminal_run_is_reported_and_not_promoted(
     instance.get_runs.return_value = [run]
     catalog = MagicMock()
     query_catalog_manager = MagicMock()
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     context = MagicMock(instance=instance, cursor=None)
@@ -920,16 +929,18 @@ def test_wap_quality_rejection_retains_owned_query_catalog_and_branch(monkeypatc
     instance.get_records_for_run.return_value = SimpleNamespace(records=[_FakeRecord(passed=False)])
     catalog = MagicMock()
     query_catalog_manager = MagicMock()
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._quality_evidence",
+        "phlo.orchestrators.wap.promotion._quality_evidence",
         lambda *_args, **_kwargs: ("quality-rejected", {}),
     )
-    monkeypatch.setattr("phlo_dagster.wap_sensors._emit_wap_observation", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None
+    )
     context = MagicMock(instance=instance, cursor=None)
 
     wap_auto_promotion_sensor._raw_fn(context)
@@ -960,7 +971,7 @@ def test_wap_promotion_rejects_mutated_ref_tag(monkeypatch, tmp_path):
     instance = MagicMock()
     instance.get_runs.return_value = [run]
     catalog = MagicMock()
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     context = MagicMock(instance=instance, cursor=None)
 
     wap_auto_promotion_sensor._raw_fn(context)
@@ -1004,17 +1015,21 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
     catalog.merge_branch.return_value = True
     query_catalog_manager = MagicMock()
     query_catalog_manager.drop_ref_query_catalog.side_effect = RuntimeError("catalog unavailable")
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._quality_evidence",
+        "phlo.orchestrators.wap.promotion._quality_evidence",
         lambda *_args, **_kwargs: ("quality-passed", {}),
     )
-    monkeypatch.setattr("phlo_dagster.wap_sensors._reconcile_promoted_wap_run", lambda *_args: True)
-    monkeypatch.setattr("phlo_dagster.wap_sensors._emit_wap_observation", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args: True
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None
+    )
     context = MagicMock(instance=instance, cursor=None)
 
     wap_auto_promotion_sensor._raw_fn(context)
@@ -1067,7 +1082,7 @@ def test_wap_quality_evidence_ignores_forged_report_ids_when_checks_unavailable(
     instance.get_records_for_run.side_effect = RuntimeError("event log unavailable")
 
     quality_id, metadata = _quality_evidence(
-        run_id, instance, project_id="project-quality", attempt=1
+        run_id, DagsterWapRunStore(instance), project_id="project-quality", attempt=1
     )
 
     assert quality_id is None
@@ -1097,13 +1112,13 @@ def test_wap_quality_evidence_ignores_non_mapping_reports(monkeypatch, tmp_path,
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
-        run_id, instance, project_id="project-quality", attempt=1
+        run_id, DagsterWapRunStore(instance), project_id="project-quality", attempt=1
     )
 
     results = store.list_quality_results("project-quality", run_id, attempt=1)
@@ -1120,7 +1135,7 @@ def test_wap_quality_evidence_rejects_report_with_wrong_run_id(monkeypatch, tmp_
     instance = MagicMock()
 
     quality_id, metadata = _quality_evidence(
-        run_id, instance, project_id="project-quality", attempt=1
+        run_id, DagsterWapRunStore(instance), project_id="project-quality", attempt=1
     )
 
     assert quality_id is None
@@ -1148,14 +1163,14 @@ def test_wap_quality_evidence_persists_decision_without_a_preexisting_report(mon
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         dagster_run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="project-quality",
         attempt=1,
         evidence_run_id=logical_run_id,
@@ -1215,12 +1230,12 @@ def test_wap_merge_failure_preserves_successful_dagster_run_status(
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
     monkeypatch.setattr("phlo.run_evidence.emit.get_hook_bus", lambda: bus)
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(timezone.utc))
 
     wap_auto_promotion_sensor._raw_fn(context)
@@ -1263,7 +1278,7 @@ def test_wap_project_identity_requires_authoritative_agreement(
     monkeypatch, tags, configured, expected_project, expected_error
 ):
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.configured_project_id",
+        "phlo.orchestrators.wap.promotion.configured_project_id",
         lambda: configured,
     )
     run = SimpleNamespace(run_id="run-project", tags=tags)
@@ -1304,13 +1319,13 @@ def test_wap_cleanup_uses_authoritative_terminated_run_status(monkeypatch, tmp_p
     catalog.delete_branch.return_value = True
     query_catalog_manager = MagicMock()
     observations: list[dict[str, Any]] = []
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._emit_wap_observation",
+        "phlo.orchestrators.wap.promotion._emit_wap_observation",
         lambda **kwargs: observations.append(kwargs),
     )
     context = MagicMock(instance=instance)
@@ -1340,13 +1355,13 @@ def test_wap_cleanup_records_uncorrelated_gap_without_authoritative_status(monke
     catalog.list_branches.return_value = [branch]
     catalog.delete_branch.return_value = True
     gaps: list[dict[str, object]] = []
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._record_uncorrelated_gap",
+        "phlo.orchestrators.wap.promotion._record_uncorrelated_gap",
         lambda *args, **kwargs: gaps.append(kwargs),
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._emit_wap_observation",
+        "phlo.orchestrators.wap.promotion._emit_wap_observation",
         lambda **kwargs: pytest.fail("unknown cleanup must not emit correlated evidence"),
     )
     context = MagicMock(instance=instance)
@@ -1396,12 +1411,12 @@ def _cleanup_run(
 
 
 def _patch_cleanup_sensor(monkeypatch, catalog, query_catalog_manager, instance):
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
-    monkeypatch.setattr("phlo_dagster.wap_sensors._emit_wap_observation", lambda **_k: None)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_k: None)
     return MagicMock(instance=instance)
 
 
@@ -1449,13 +1464,13 @@ def test_wap_cleanup_retains_branch_while_exact_tagged_run_is_active(monkeypatch
     catalog.list_branches.return_value = [branch]
     query_catalog_manager = MagicMock()
     gaps: list[dict[str, object]] = []
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._record_uncorrelated_gap",
+        "phlo.orchestrators.wap.promotion._record_uncorrelated_gap",
         lambda *a, **kw: gaps.append(kw),
     )
     context = MagicMock(instance=instance)
@@ -1493,13 +1508,13 @@ def test_wap_cleanup_retains_prefixed_branch_when_run_lacks_exact_wap_branch_tag
     catalog.list_branches.return_value = [branch]
     query_catalog_manager = MagicMock()
     gaps: list[dict[str, object]] = []
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._record_uncorrelated_gap",
+        "phlo.orchestrators.wap.promotion._record_uncorrelated_gap",
         lambda *a, **kw: gaps.append(kw),
     )
     context = MagicMock(instance=instance)
@@ -1543,13 +1558,13 @@ def test_wap_cleanup_retains_branch_and_records_gap(
     catalog.list_branches.return_value = [branch]
     query_catalog_manager = MagicMock()
     gaps: list[dict[str, object]] = []
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._load_ref_query_catalog_manager",
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
         lambda: query_catalog_manager,
     )
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._record_uncorrelated_gap",
+        "phlo.orchestrators.wap.promotion._record_uncorrelated_gap",
         lambda *a, **kw: gaps.append(kw),
     )
     context = MagicMock(instance=instance)
@@ -1616,14 +1631,14 @@ def test_quality_evidence_uses_decision_correct_aggregate(
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="project-quality",
         attempt=2,
     )
@@ -1652,14 +1667,14 @@ def test_persist_aggregate_quality_decision_allows_empty_checks(monkeypatch, tmp
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="p",
         attempt=1,
         evidence_run_id=run_id,
@@ -1696,23 +1711,26 @@ def test_persist_aggregate_quality_decision_reflects_failures(monkeypatch, tmp_p
     instance = MagicMock()
     instance.get_records_for_run.return_value = MagicMock(records=records)
 
-    from phlo_dagster.wap_sensors import _quality_check_records, _quality_evidence
+    from phlo.orchestrators.wap.promotion import (
+        _quality_check_records,
+        _quality_evidence,
+    )
 
-    checks = _quality_check_records(instance, run_id)
+    checks = _quality_check_records(DagsterWapRunStore(instance), run_id)
     assert checks is not None
     assert len(checks) == 2
 
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="p",
         attempt=1,
         evidence_run_id=run_id,
@@ -1752,9 +1770,12 @@ def test_persist_aggregate_quality_decision_warn_only_passes_with_warnings(
     instance = MagicMock()
     instance.get_records_for_run.return_value = MagicMock(records=records)
 
-    from phlo_dagster.wap_sensors import _quality_check_records, _quality_evidence
+    from phlo.orchestrators.wap.promotion import (
+        _quality_check_records,
+        _quality_evidence,
+    )
 
-    checks = _quality_check_records(instance, run_id)
+    checks = _quality_check_records(DagsterWapRunStore(instance), run_id)
     assert checks is not None
     assert checks[1]["severity"] == "warn"
     assert checks[1]["blocking"] is False
@@ -1762,14 +1783,14 @@ def test_persist_aggregate_quality_decision_warn_only_passes_with_warnings(
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="p",
         attempt=1,
         evidence_run_id=run_id,
@@ -1812,19 +1833,21 @@ def test_persist_aggregate_quality_decision_mixed_severity_rejects(monkeypatch, 
     instance = MagicMock()
     instance.get_records_for_run.return_value = MagicMock(records=records)
 
-    from phlo_dagster.wap_sensors import _quality_evidence
+    from phlo.orchestrators.wap.promotion import (
+        _quality_evidence,
+    )
 
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
     bus.register_provider(CoreRunEvidenceHookProvider(store), plugin_name="test")
-    monkeypatch.setattr("phlo_dagster.wap_sensors.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.get_hook_bus", lambda: bus)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors.default_run_evidence_store", lambda: nullcontext(store)
+        "phlo.orchestrators.wap.promotion.default_run_evidence_store", lambda: nullcontext(store)
     )
 
     quality_id, metadata = _quality_evidence(
         run_id,
-        instance,
+        DagsterWapRunStore(instance),
         project_id="p",
         attempt=1,
         evidence_run_id=run_id,
@@ -1854,7 +1877,7 @@ def test_all_checks_passed_dagster_severity_enum_is_normalized():
             _FakeRecord(passed=False, severity=dg.AssetCheckSeverity.WARN),
         ]
     )
-    assert _all_checks_passed(instance, "run-1") is True
+    assert _all_checks_passed(DagsterWapRunStore(instance), "run-1") is True
 
 
 def test_quality_check_records_normalizes_severity_enum():
@@ -1867,7 +1890,7 @@ def test_quality_check_records_normalizes_severity_enum():
             _FakeRecord(passed=False, severity=dg.AssetCheckSeverity.WARN),
         ]
     )
-    checks = _quality_check_records(instance, "run-1")
+    checks = _quality_check_records(DagsterWapRunStore(instance), "run-1")
     assert checks[0]["severity"] == "warn"
 
 
@@ -1912,10 +1935,12 @@ def test_wap_unacknowledged_merge_retains_branch_without_replay(monkeypatch, tmp
         target_hash if ref == "main" else "source-head"
     )
     manager = MagicMock()
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_versioned_catalog", lambda: catalog)
-    monkeypatch.setattr("phlo_dagster.wap_sensors._load_ref_query_catalog_manager", lambda: manager)
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
-        "phlo_dagster.wap_sensors._quality_evidence", lambda *a, **k: ("quality-id", {})
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager", lambda: manager
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._quality_evidence", lambda *a, **k: ("quality-id", {})
     )
     context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(timezone.utc))
 
@@ -1977,18 +2002,35 @@ def _transform_contribution(contribution_id: str, provider: str):
 
 
 def test_wap_transform_slot_follows_the_active_transformation_provider(monkeypatch) -> None:
-    from phlo_dagster import wap_sensors
+    from phlo.orchestrators.wap.promotion import wap_required_contributions
 
     contributions = [
         _transform_contribution("dbt.transform", "dbt"),
         _transform_contribution("phlo-transform.transform", "transform"),
     ]
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
-    required = wap_sensors._wap_required_contributions(contributions)
+    required = wap_required_contributions("dagster", contributions)
     assert "phlo-transform.transform" in required
     assert "dbt.transform" not in required
 
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "dbt")
-    required = wap_sensors._wap_required_contributions(contributions)
+    required = wap_required_contributions("dagster", contributions)
+    assert "dbt.transform" in required
+    assert "phlo-transform.transform" not in required
+
+
+def test_wap_transform_slot_defaults_to_dbt_when_no_provider_is_selected(
+    monkeypatch, tmp_path
+) -> None:
+    """A project with no selection is a dbt project, so only dbt's slot is required."""
+    from phlo.orchestrators.wap.promotion import wap_required_contributions
+
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
+    monkeypatch.chdir(tmp_path)
+    contributions = [
+        _transform_contribution("dbt.transform", "dbt"),
+        _transform_contribution("phlo-transform.transform", "transform"),
+    ]
+    required = wap_required_contributions("dagster", contributions)
     assert "dbt.transform" in required
     assert "phlo-transform.transform" not in required

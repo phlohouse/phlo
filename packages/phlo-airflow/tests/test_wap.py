@@ -1,0 +1,319 @@
+"""Write-Audit-Publish on Airflow: batches, the run store promotion reads, and wiring."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from phlo.capabilities.specs import AssetSpec, RunSpec
+
+from phlo_airflow import platform, runs, wap
+
+NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
+TAGS = {"phlo/run_id": "airflow-abc", "phlo/wap_branch": "pipeline-run-airflow-abc"}
+
+
+class FakeAirflow:
+    """Run states and task results as the Task SDK would return them."""
+
+    def __init__(self):
+        self.states: dict = {}
+        self.summaries: dict = {}
+        self.tasks: dict = {}
+
+    def dag_run_state(self, dag_id, run_id):
+        return self.states.get((dag_id, run_id))
+
+    def task_states(self, dag_id, run_id):
+        return self.tasks.get((dag_id, run_id), {})
+
+    def task_summaries(self, dag_id, run_id):
+        return self.summaries.get((dag_id, run_id), [])
+
+
+def _report(**fields):
+    return {
+        "run_id": "airflow-abc",
+        "orchestrator": "airflow",
+        "dagster_run_id": "airflow-batch-abc",
+        "launch_tags": TAGS,
+        "created_at": (NOW - timedelta(minutes=10)).isoformat(),
+        "airflow_batch_assets": ["a", "b"],
+        **fields,
+    }
+
+
+@pytest.fixture
+def store(monkeypatch):
+    reports: list = []
+    written: list = []
+    monkeypatch.setattr(
+        "phlo.infrastructure.load_wap_config",
+        lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
+    )
+    monkeypatch.setattr(wap, "_reports", lambda: list(reports))
+    monkeypatch.setattr(wap, "write_wap_report", lambda lid, **f: written.append(f) or True)
+    airflow = FakeAirflow()
+    return SimpleNamespace(
+        store=wap.AirflowWapRunStore(api=airflow, now=NOW),
+        reports=reports,
+        airflow=airflow,
+        written=written,
+    )
+
+
+RUNS = [["phlo_a", "r1"], ["phlo_b", "r2"]]
+
+
+def test_batch_is_unfinished_until_its_recorded_runs_finish(store):
+    store.reports.append(_report(airflow_batch_runs=RUNS))
+    store.airflow.states = {("phlo_a", "r1"): "success", ("phlo_b", "r2"): "running"}
+    assert list(store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))) == []
+
+    store.airflow.states[("phlo_b", "r2")] = "success"
+    (view,) = store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))
+    assert (view.run_id, view.status, view.location) == ("airflow-batch-abc", "success", "phlo")
+    assert view.tags["phlo/run_id"] == "airflow-abc"
+    assert view.tags[wap.BATCH_TAG] == "airflow-batch-abc"
+    assert view.asset_selection == ["a", "b"]
+    # The first sighting of the finished batch is recorded once.
+    assert store.written == [{"airflow_batch_terminal_at": NOW.isoformat()}]
+
+
+def test_batches_seen_finished_before_the_cursor_are_not_rescanned(store):
+    store.reports.append(
+        _report(
+            airflow_batch_runs=RUNS,
+            airflow_batch_terminal_at=(NOW - timedelta(hours=2)).isoformat(),
+        )
+    )
+    store.airflow.states = {("phlo_a", "r1"): "success", ("phlo_b", "r2"): "success"}
+    assert list(store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))) == []
+    assert [v.status for v in store.store.terminal_runs_by_id(["airflow-batch-abc"])] == ["success"]
+
+
+def test_one_failed_run_fails_the_batch(store):
+    store.reports.append(_report(airflow_batch_runs=RUNS))
+    store.airflow.states = {("phlo_a", "r1"): "success", ("phlo_b", "r2"): "failed"}
+    (view,) = store.store.terminal_runs_by_id(["airflow-batch-abc"])
+    assert view.status == "failure"
+
+
+def test_unknown_run_state_keeps_the_batch_open(store):
+    store.reports.append(_report(airflow_batch_runs=RUNS))
+    store.airflow.states = {("phlo_a", "r1"): "success"}
+    assert list(store.store.terminal_runs_by_id(["airflow-batch-abc"])) == []
+
+
+def test_abandoned_batch_fails_after_its_deadline_and_never_publishes(store):
+    store.reports.append(_report(airflow_batch_deadline=(NOW + timedelta(minutes=5)).isoformat()))
+    assert list(store.store.terminal_runs_by_id(["airflow-batch-abc"])) == []
+    store.reports[0] = _report(airflow_batch_deadline=(NOW - timedelta(minutes=5)).isoformat())
+    (view,) = store.store.terminal_runs_by_id(["airflow-batch-abc"])
+    assert view.status == "failure"
+
+
+def test_check_records_come_from_task_summaries(store):
+    store.reports.append(_report(airflow_batch_runs=[["phlo_a", "r1"]]))
+    store.airflow.summaries[("phlo_a", "r1")] = [
+        ("materialize", {"checks": [{"passed": True, "severity": "info"}]}),
+        ("check_fresh", '{"checks": [{"passed": false, "severity": "warn"}]}'),
+        ("check_nn", {"checks": [{"passed": False, "candidate": {"hash": "h"}}]}),
+    ]
+    records = store.store.check_records("airflow-batch-abc")
+    assert [(r["passed"], r["severity"], r["blocking"]) for r in records] == [
+        (True, "error", True),
+        (False, "warn", False),
+        (False, "error", True),
+    ]
+    assert records[2]["candidate"] == {"hash": "h"}
+    assert store.store.check_records("airflow-batch-other") is None
+
+
+def test_runs_with_logical_id(store):
+    store.reports.append(_report(airflow_batch_runs=RUNS))
+    store.reports.append(_report(run_id="other", dagster_run_id="airflow-batch-other"))
+    views = list(store.store.runs_with_logical_id("airflow-abc"))
+    assert [view.run_id for view in views] == ["airflow-batch-abc"]
+
+
+def test_evidence_source_reports_missing_then_the_outcome(store):
+    source = store.store.evidence_source(project_id="demo")
+    missing = source.observe_run("demo", "airflow-batch-abc")
+    assert missing.lookup_outcome.value == "absent"
+    store.reports.append(_report(airflow_batch_runs=[["phlo_a", "r1"]]))
+    store.airflow.states = {("phlo_a", "r1"): "success"}
+    store.airflow.tasks = {("phlo_a", "r1"): {"materialize": "success", "check_x": "failed"}}
+    seen = source.observe_run("demo", "airflow-batch-abc")
+    assert (seen.status, seen.provider, seen.run_id) == ("success", "airflow", "airflow-abc")
+    assert [event.event_type for event in seen.events] == ["run.terminal"]
+    assert seen.events[0].payload["status"] == "success"
+    assert sorted((s.asset, s.metrics["task_id"], str(s.status)) for s in seen.stages) == [
+        ("a", "check_x", "failed"),
+        ("a", "materialize", "success"),
+    ]
+    assert {s.stage_type for s in seen.stages} == {"airflow_task"}
+    with pytest.raises(ValueError, match="another project"):
+        source.observe_run("other", "airflow-batch-abc")
+
+
+def test_reports_are_the_airflow_batches(monkeypatch, tmp_path):
+    from phlo.orchestrators.wap import launch
+
+    reports = {
+        "airflow-1": {"orchestrator": "airflow", "dagster_run_id": "airflow-batch-1"},
+        "dagster-1": {"dagster_run_id": "d-1"},
+    }
+    evidence = SimpleNamespace(directory=tmp_path, read_report=lambda lid: reports.get(lid))
+    for name in reports:
+        (tmp_path / f"{name}.json").write_text("{}")
+    monkeypatch.setattr(launch, "_evidence", lambda: evidence)
+    assert wap._reports() == [reports["airflow-1"]]
+
+
+def test_approval_assets_are_the_ones_declared_approve():
+    from phlo.wap_approval import approval_tags
+
+    held = AssetSpec(
+        key="payouts", group=None, description=None, tags=approval_tags(True), run=None
+    )
+    free = AssetSpec(key="orders", group=None, description=None, run=None)
+    assert wap.approval_assets([held, free]) == frozenset({"payouts"})
+
+
+def test_start_batch_registers_the_batch_before_anything_runs(monkeypatch):
+    recorded: dict = {}
+    reports: list = []
+
+    class Launch:
+        logical_run_id = ""
+        branch = "pipeline-run-x"
+        strategy = "branch"
+        tags = {"phlo/run_id": "x"}
+
+        def record_launch_result(self, **fields):
+            recorded.update(fields)
+            return True
+
+    def prepare(*, logical_run_id, environment=None):
+        launch = Launch()
+        launch.logical_run_id = logical_run_id
+        return launch
+
+    monkeypatch.setattr(wap, "prepare_wap_launch", prepare)
+    monkeypatch.setattr(
+        wap, "write_wap_report", lambda lid, **fields: reports.append(fields) or True
+    )
+    batch = wap.start_batch(["orders"])
+    assert recorded == {"status": "launched", "dagster_run_id": batch.batch_id}
+    assert batch.batch_id.startswith(wap.BATCH_PREFIX)
+    assert batch.tags[wap.BATCH_TAG] == batch.batch_id
+    (first,) = reports
+    assert first["orchestrator"] == "airflow"
+    assert first["airflow_batch_assets"] == ["orders"]
+    assert "airflow_batch_deadline" in first
+
+    wap.finish_batch(batch, [("phlo_orders", "r1"), ("phlo_never", None)])
+    assert reports[-1] == {"airflow_batch_runs": [["phlo_orders", "r1"]]}
+
+
+def test_unrecorded_launch_runs_nothing(monkeypatch):
+    launch = SimpleNamespace(branch="pipeline-run-x", record_launch_result=lambda **fields: False)
+    monkeypatch.setattr(wap, "prepare_wap_launch", lambda **kwargs: launch)
+    monkeypatch.setattr(wap, "write_wap_report", lambda lid, **fields: True)
+    with pytest.raises(RuntimeError, match="nothing ran"):
+        wap.start_batch(["orders"])
+
+
+def test_materialize_stages_every_run_on_one_batch(monkeypatch):
+    asset = AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: []))
+    monkeypatch.setattr(runs, "_load", lambda: ([asset], {"orders": "phlo_orders"}))
+    batch = SimpleNamespace(
+        batch_id="airflow-batch-1",
+        tags={"phlo/run_id": "airflow-1", wap.BATCH_TAG: "airflow-batch-1"},
+        launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
+    )
+    finished: list = []
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", lambda keys: batch)
+    monkeypatch.setattr(wap, "finish_batch", lambda b, ran: finished.append(list(ran)))
+    monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
+    triggered: list = []
+
+    def trigger(run, tags):
+        triggered.append(tags)
+        run.run_id = "r1"
+
+    def wait(run, timeout, emit):
+        run.state = "success"
+
+    monkeypatch.setattr(runs, "_trigger", trigger)
+    monkeypatch.setattr(runs, "_wait", wait)
+    events: list = []
+    code = runs.materialize(
+        "orders",
+        [None],
+        tags={"team": "x"},
+        keep_going=False,
+        timeout=1,
+        emit=events.append,
+        refresh_contracts=False,
+    )
+    assert code == 0
+    assert triggered == [{"team": "x", **batch.tags}]
+    assert finished == [[("phlo_orders", "r1")]]
+    assert [e["event"] for e in events] == [
+        "plan",
+        "wap_staged",
+        "started",
+        "finished",
+        "wap_batch_finished",
+    ]
+
+
+def test_wap_projects_get_promotion_and_cleanup_dags(monkeypatch):
+    monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: False)
+    monkeypatch.setattr("phlo.retention.collect_policies", lambda: [])
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    dags = {dag.dag_id: dag for dag in platform.platform_dags([])}
+    assert set(dags) == {platform.WAP_DAG, platform.WAP_CLEANUP_DAG}
+    assert [t.task_id for t in dags[platform.WAP_DAG].tasks] == ["promote"]
+    monkeypatch.setattr(wap, "wap_enabled", lambda: False)
+    assert platform.platform_dags([]) == []
+
+
+def test_promotion_tick_keeps_its_cursor(monkeypatch):
+    stored: dict = {"phlo_wap_promotion_cursor": "2026-12-17T11:00:00+00:00"}
+    calls: list = []
+
+    class Variable:
+        @staticmethod
+        def get(key, default=None):
+            return stored.get(key, default)
+
+        @staticmethod
+        def set(key, value):
+            stored[key] = value
+
+    monkeypatch.setattr("airflow.sdk.Variable", Variable)
+    monkeypatch.setattr(wap, "AirflowWapRunStore", lambda: "store")
+
+    def promote(store, *, cursor, approval_policy):
+        calls.append((store, cursor))
+        return "2026-12-17T12:00:00+00:00"
+
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion.promote_wap_runs", promote)
+    assert platform.promote_wap([]) == "2026-12-17T12:00:00+00:00"
+    assert calls == [("store", "2026-12-17T11:00:00+00:00")]
+    assert stored["phlo_wap_promotion_cursor"] == "2026-12-17T12:00:00+00:00"
+
+
+def test_adapter_contributes_the_airflow_terminal_evidence():
+    from phlo_airflow.adapter import AirflowOrchestratorAdapter
+
+    (spec,) = AirflowOrchestratorAdapter().get_evidence_profile_contributions()
+    contribution = spec.provider
+    assert (spec.name, contribution.provider) == ("airflow.terminal", "airflow")
+    assert contribution.requires_terminal_event
+    assert [record.family for record in contribution.required_records] == ["resource"]

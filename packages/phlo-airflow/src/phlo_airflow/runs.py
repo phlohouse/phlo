@@ -262,8 +262,80 @@ def materialize(
             ],
         }
     )
+    try:
+        batch = _start_wap_batch(keys, emit)
+    except Exception as exc:  # noqa: BLE001  # reason: reported as the run's error; nothing ran
+        emit({"event": "error", "message": f"Write-Audit-Publish launch failed: {exc}"})
+        return 1
+    run_tags = {**tags, **batch.tags} if batch is not None else tags
+    failed = 0
+    try:
+        failed = _run_all(
+            runs,
+            run_tags,
+            keep_going=keep_going,
+            timeout=timeout,
+            emit=emit,
+            before_each=(lambda: _extend_wap_deadline(batch, timeout)) if batch else None,
+        )
+    finally:
+        if batch is not None:
+            _finish_wap_batch(batch, runs, emit)
+    return 1 if failed else 0
+
+
+def _start_wap_batch(keys: Sequence[str], emit: Any) -> Any:
+    """Stage the selection on one Write-Audit-Publish ref, when the project uses WAP."""
+    from phlo_airflow import wap
+
+    if not wap.wap_enabled():
+        return None
+    batch = wap.start_batch(keys)
+    emit(
+        {
+            "event": "wap_staged",
+            "batch_id": batch.batch_id,
+            "logical_run_id": batch.launch.logical_run_id,
+            "branch": batch.launch.branch,
+            "strategy": batch.launch.strategy,
+        }
+    )
+    return batch
+
+
+def _extend_wap_deadline(batch: Any, timeout: float) -> None:
+    from phlo_airflow import wap
+
+    wap.extend_deadline(batch, timeout)
+
+
+def _finish_wap_batch(batch: Any, runs: Sequence[PlannedRun], emit: Any) -> None:
+    from phlo_airflow import wap
+
+    wap.finish_batch(batch, [(run.dag_id, run.run_id) for run in runs])
+    emit(
+        {
+            "event": "wap_batch_finished",
+            "batch_id": batch.batch_id,
+            "branch": batch.launch.branch,
+            "message": "Staged; phlo publishes once the runs succeeded and blocking checks passed.",
+        }
+    )
+
+
+def _run_all(
+    runs: Sequence[PlannedRun],
+    tags: dict[str, str],
+    *,
+    keep_going: bool,
+    timeout: float,
+    emit: Any,
+    before_each: Any = None,
+) -> int:
     failed = 0
     for run in runs:
+        if before_each is not None:
+            before_each()
         _trigger(run, tags)
         emit(
             {
@@ -291,7 +363,7 @@ def materialize(
             failed += 1
             if not keep_going:
                 break
-    return 1 if failed else 0
+    return failed
 
 
 def status(emit: Any) -> int:

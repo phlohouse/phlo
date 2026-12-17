@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
+from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
@@ -73,28 +74,43 @@ def _blocking_checks(spec: AssetSpec) -> set[str]:
     return {check.name for check in spec.checks if check.blocking}
 
 
-def _refuse_unsupported_runs(spec: AssetSpec, runtime: AirflowRuntime) -> None:
-    """Apply phlo's run rules; WAP runs are refused until Airflow can stage them."""
+def _staged(runtime: AirflowRuntime) -> bool:
+    """Whether this run writes to a Write-Audit-Publish staging ref."""
     from phlo.infrastructure import load_wap_config
 
-    isolated = verify_isolated_write(spec, runtime.tags)
-    staged = not isolated and bool(
+    return bool(
         load_wap_config().enabled
         or runtime.tags.get("phlo/wap_branch")
         or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
     )
-    if staged:
-        raise PhloConfigError(
-            message=(
-                f"{spec.key} would run as a Write-Audit-Publish candidate, which the Airflow "
-                "orchestrator does not stage yet, so it was not run."
-            ),
-            suggestions=[
-                "Set wap.enabled: false in phlo.yaml to run on Airflow",
-                "Or run this project on the Dagster orchestrator, which stages WAP candidates",
-            ],
+
+
+def _wap_run(runtime: AirflowRuntime) -> Any:
+    """The WAP launch's view of this task: its batch (physical run), tags and location."""
+    from phlo_airflow import wap
+
+    return SimpleNamespace(
+        run_id=runtime.tags.get(wap.BATCH_TAG, ""),
+        tags=dict(runtime.tags),
+        location=wap.configured_location(),
+    )
+
+
+def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
+    """Apply phlo's run rules before the asset writes anything.
+
+    A WAP run must belong to a verified launch (``phlo materialize`` prepares
+    it); outside WAP, an ``approve=True`` asset is refused because its write
+    would publish directly.
+    """
+    isolated = verify_isolated_write(spec, runtime.tags)
+    if not isolated and _staged(runtime):
+        from phlo.orchestrators.wap.launch import verify_wap_execution
+
+        verify_wap_execution(
+            _wap_run(runtime), capability_overrides=dict(spec.capability_overrides)
         )
-    if not isolated:
+    elif not isolated:
         refuse_unapproved_publish(spec)
 
 
@@ -226,7 +242,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
     setup_logging(force=True)
     runtime = _runtime(spec, resources, context)
     try:
-        _refuse_unsupported_runs(spec, runtime)
+        _gate_run(spec, runtime)
     except PhloConfigError as refused:
         raise _fail_without_retry(str(refused)) from refused
 
@@ -268,7 +284,7 @@ def run_group(
     )
     try:
         for spec in members:
-            _refuse_unsupported_runs(spec, runtime)
+            _gate_run(spec, runtime)
     except PhloConfigError as refused:
         raise _fail_without_retry(str(refused)) from refused
     selected = frozenset(spec.key for spec in members)
@@ -320,7 +336,15 @@ def run_check(
     )
 
     def execute() -> dict[str, Any]:
-        result = check_fn(runtime)
+        candidate: dict[str, Any] = {}
+        if _staged(runtime):
+            from phlo.orchestrators.wap.launch import bind_wap_audit
+
+            # Reads the candidate the check saw; fails if it changed meanwhile.
+            with bind_wap_audit(_wap_run(runtime)) as candidate:
+                result = check_fn(runtime)
+        else:
+            result = check_fn(runtime)
         severity = (
             result.severity or check.severity or ("info" if result.passed else "error")
         ).lower()
@@ -332,13 +356,16 @@ def run_check(
             passed=result.passed,
             severity=severity,
         )
-        summary = {
+        entry: dict[str, Any] = {
             "asset": check.asset_key,
             "check": result.check_name or check.name,
             "passed": result.passed,
             "severity": severity,
             "metadata": _json_safe(dict(result.metadata)),
         }
+        if candidate.get("phlo/wap_candidate"):
+            entry["candidate"] = candidate["phlo/wap_candidate"]
+        summary = {**entry, "checks": [entry]}
         if not result.passed:
             message = f"Check {check.name} on {check.asset_key} did not pass"
             if check.blocking and severity not in {"warn", "warning", "info"}:

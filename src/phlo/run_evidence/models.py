@@ -243,6 +243,29 @@ class RunQualityResult:
         _validate_resource_ref(self.resource_ref, self.project_id)
 
 
+MERGE_OUTCOMES = frozenset({"merged", "failed", "conflict", "skipped", "cancelled"})
+_MERGE_OUTCOME_ALIASES = {"promoted": "merged", "canceled": "cancelled"}
+
+
+def canonical_merge_outcome(value: str | None) -> str | None:
+    """Map a publisher's detailed outcome onto the stored merge-outcome vocabulary.
+
+    Publishers record why nothing merged (``rejected_quality``,
+    ``skipped_quality_evidence_unavailable``) and that text is kept in the store
+    for reports. Readers that need the merge result use this mapping; outcomes
+    that are not about a merge (``deleted``) map to None.
+    """
+    if value is None:
+        return None
+    text = value.strip().lower()
+    text = _MERGE_OUTCOME_ALIASES.get(text, text)
+    if text in MERGE_OUTCOMES:
+        return text
+    if text.startswith(("skipped_", "rejected_")):
+        return "skipped"
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class RunCatalogChange:
     """Catalog/WAP change associated with a run."""
