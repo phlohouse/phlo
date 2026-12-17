@@ -34,8 +34,8 @@ const (
 	mNet
 	mDisk
 	nMetrics
-	runsTile  = nMetrics
-	nTiles = nMetrics + 1
+	runsTile = nMetrics
+	nTiles   = nMetrics + 1
 )
 
 var metricNames = []string{"cpu", "memory", "network", "disk"}
