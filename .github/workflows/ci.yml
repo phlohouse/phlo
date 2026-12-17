@@ -253,8 +253,10 @@ jobs:
 
             echo "::group::${package}"
             set +e
+            # uv 0.13 syncs only the package's own groups with --package; the
+            # package tests rely on the workspace dev group (e.g. Airflow itself).
             COVERAGE_FILE="test-results/.coverage.${package}" \
-              uv run --python ${{ matrix.python-version }} --locked --package "${package}" --with-editable ./packages/phlo-testing --with pytest --with pytest-xdist --with pytest-timeout --with pytest-cov==7.1.0 \
+              uv run --python ${{ matrix.python-version }} --locked --package "${package}" --group dev --with-editable ./packages/phlo-testing --with pytest --with pytest-xdist --with pytest-timeout --with pytest-cov==7.1.0 \
               pytest -m "not integration" -n "${PYTEST_WORKERS}" --dist worksteal --timeout=300 --tb=short "${test_dir}" --junitxml="test-results/${package}.xml" --cov="${package//-/_}" --cov-report=
             exit_code=$?
             set -e

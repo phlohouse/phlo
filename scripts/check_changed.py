@@ -39,6 +39,10 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
                         "--locked",
                         "--package",
                         package,
+                        # uv 0.13 syncs only the package's own groups with --package;
+                        # package tests rely on the workspace dev group.
+                        "--group",
+                        "dev",
                         "--with-editable",
                         "./packages/phlo-testing",
                         "--with",
