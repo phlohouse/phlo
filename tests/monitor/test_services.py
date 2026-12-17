@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from itertools import count
+from typing import Any
 
 import pytest
 
@@ -13,9 +14,9 @@ from tests.monitor.fakes import FakeRuntime, StateOnlyRuntime, detail
 NOW = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
 
 
-def _monitor(runtime: FakeRuntime, **kwargs: object) -> ServiceMonitor:
+def _monitor(runtime: Any, **kwargs: Any) -> ServiceMonitor:
     ticks = count(start=100, step=2)
-    return ServiceMonitor(runtime, "fresh", clock=lambda: float(next(ticks)), **kwargs)  # type: ignore[arg-type]
+    return ServiceMonitor(runtime, "fresh", clock=lambda: float(next(ticks)), **kwargs)
 
 
 def test_usage_becomes_rates_after_two_samples() -> None:
@@ -52,10 +53,14 @@ def test_usage_becomes_rates_after_two_samples() -> None:
     ],
 )
 def test_status_reads_state_health_and_exit(changes: dict, status: str) -> None:
-    row = ServiceRow(service="x", container="x", state=str(changes.get("status", "running")))
-    row.health = changes.get("health")  # type: ignore[assignment]
-    row.exit_code = changes.get("exit_code")  # type: ignore[assignment]
-    row.out_of_memory = bool(changes.get("out_of_memory"))
+    row = ServiceRow(
+        service="x",
+        container="x",
+        state=str(changes.get("status", "running")),
+        health=changes.get("health"),
+        exit_code=changes.get("exit_code"),
+        out_of_memory=bool(changes.get("out_of_memory")),
+    )
     assert row.status == status
 
 

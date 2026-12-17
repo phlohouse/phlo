@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample, RuntimeCapacity
 
 
-def detail(service: str, **changes: object) -> ContainerDetail:
+def detail(service: str, **changes: Any) -> ContainerDetail:
     base = ContainerDetail(
         service=service,
         name=f"fresh-{service}-1",
@@ -25,7 +26,7 @@ def detail(service: str, **changes: object) -> ContainerDetail:
         health=None,
         ports=(),
     )
-    return replace(base, **changes)  # type: ignore[arg-type]
+    return replace(base, **changes)
 
 
 class FakeRuntime:
@@ -70,8 +71,20 @@ class FakeRuntime:
         return []
 
 
-class StateOnlyRuntime(FakeRuntime):
+class StateOnlyRuntime:
     """A runtime with container state but no usage."""
 
-    container_usage = None  # type: ignore[assignment]
-    runtime_capacity = None  # type: ignore[assignment]
+    def __init__(self, details: list[ContainerDetail]) -> None:
+        self.details = details
+
+    def project_container_details(self, project_name: str) -> list[ContainerDetail]:
+        return list(self.details)
+
+    def project_events(self, *args: object, **kwargs: object) -> list[object]:
+        return []
+
+    def container_output(self, *args: object, **kwargs: object) -> list[object]:
+        return []
+
+    def watch_events_command(self) -> list[str]:
+        return []

@@ -73,7 +73,7 @@ class RunsSource:
         from phlo.runs import services as run_services
 
         tree = build_run_tree(run_id, run_services.run_events(self.root, run_id))
-        return render_tree(tree, style=_ansi, verbose=verbose)
+        return render_tree(tree, style=click.style, verbose=verbose)
 
     def why_lines(self, run_id: str) -> list[str]:
         """Why the run failed, as ``phlo why`` prints it."""
@@ -84,8 +84,4 @@ class RunsSource:
         summary = journal.resolve_run(self.root, run_id)
         if summary is None:
             return [f"No run {run_id} in the journal."]
-        return render_answer(explain(self.root, summary, None), style=_ansi)
-
-
-def _ansi(text: str, **styles: object) -> str:
-    return click.style(text, **styles)  # type: ignore[arg-type]
+        return render_answer(explain(self.root, summary, None), style=click.style)

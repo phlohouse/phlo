@@ -24,6 +24,7 @@ class FakeApi:
         self.calls: list[tuple[Any, ...]] = []
         self.fail: ApiError | None = None
         self.partitions: list[str] = []
+        self.freshness: dict[str, str] = {}
 
     def _read(self, name: str, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self.calls.append((name,))
@@ -32,7 +33,7 @@ class FakeApi:
         return value
 
     def assets(self) -> list[dict[str, Any]]:
-        return self._read(
+        assets = self._read(
             "assets",
             [
                 {
@@ -47,6 +48,13 @@ class FakeApi:
                 {"id": "daily", "freshness_status": "stale", "dependencies": [["dlt_events"]]},
             ],
         )
+        return [
+            {
+                **asset,
+                "freshness_status": self.freshness.get(asset["id"], asset["freshness_status"]),
+            }
+            for asset in assets
+        ]
 
     def jobs(self) -> list[dict[str, Any]]:
         return self._read(
@@ -203,12 +211,7 @@ def test_an_asset_going_stale_is_an_event(tmp_path: Path) -> None:
     api = FakeApi()
     feed, out = _feed(tmp_path, api=api)
     feed.lakehouse()
-    original = api.assets
-
-    def stale() -> list[dict[str, Any]]:
-        return [{**asset, "freshness_status": "stale"} for asset in original()]
-
-    api.assets = stale  # type: ignore[method-assign]
+    api.freshness["dlt_events"] = "stale"
     feed.lakehouse()
     assert [(e["who"], e["text"]) for e in _kinds(out, "event")] == [("dlt_events", "went stale")]
 

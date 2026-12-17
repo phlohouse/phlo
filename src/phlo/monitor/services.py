@@ -191,9 +191,10 @@ class ServiceMonitor:
             self.capacity = self._capacity()
         running = [detail.name for detail in details if detail.status == "running"]
         usage: list[ContainerUsageSample] | None = None
-        usage_available = isinstance(self._runtime, ContainerUsage)
-        if usage_available and running:
-            usage = self._runtime.container_usage(running)  # type: ignore[attr-defined]
+        runtime = self._runtime
+        usage_available = isinstance(runtime, ContainerUsage)
+        if isinstance(runtime, ContainerUsage) and running:
+            usage = runtime.container_usage(running)
         changes: list[ServiceChange] = []
         rows = self._fold(details, {s.container: s for s in usage or []}, now, changes)
         snapshot = ServiceSnapshot(
