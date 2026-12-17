@@ -104,7 +104,11 @@ def start_batch(
     tags = {_KIND_TAG[kind]: name, TRIGGER_TAG: kind}
     moment = _moment(context)
     partition_keys = {
-        str(index): scheduled_partition_key(partitions.get(keys[0]), moment)
+        # A run's partitioned assets share one partitioning; its first key
+        # may be an unpartitioned asset in the same run.
+        str(index): scheduled_partition_key(
+            next(partitions[key] for key in keys if partitions.get(key) is not None), moment
+        )
         for index, (_, keys, partitioned) in enumerate(runs)
         if partitioned
     }

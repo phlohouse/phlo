@@ -12,6 +12,7 @@ from threading import Event
 
 import pytest
 
+from phlo.hooks.bus import HOOK_FAMILY
 from phlo.plugins import (
     PluginMetadata,
     QualityCheckPlugin,
@@ -477,7 +478,10 @@ def test_registry_clear_continues_when_cleanup_fails(clean_registry) -> None:
     clean_registry.clear()
 
     assert events == ["cleanup:failing", "cleanup:healthy"]
-    assert len(clean_registry) == 0
+    # The failure is logged after the clear, and a first log line may let the
+    # hook bus discover hook plugins: only what was registered before is gone.
+    remaining = {family for family, names in clean_registry.list_all_plugins().items() if names}
+    assert remaining <= {HOOK_FAMILY}
 
 
 def test_registry_clear_deduplicates_cleanup_for_shared_plugin_instance(clean_registry) -> None:

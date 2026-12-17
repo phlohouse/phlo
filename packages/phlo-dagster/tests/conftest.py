@@ -93,7 +93,7 @@ def _wap_selection_is_the_named_asset(monkeypatch):
     from phlo_dagster.wap_selection import WapSelection
 
     async def resolve(*, selection, **_kwargs):
-        return WapSelection(keys=(selection,), partitioned=True)
+        return WapSelection(keys=(selection,), partitioned_keys=(selection,))
 
     for module in ("phlo_dagster.cli_materialize", "phlo_dagster.cli_backfill"):
         monkeypatch.setattr(f"{module}.resolve_wap_selection", resolve)

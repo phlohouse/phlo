@@ -41,13 +41,13 @@ phlo materialize --select "*"
 phlo materialize --select "+event_summary"
 ```
 
-`+event_summary` selects `event_summary` and its upstream assets. Comma-separated terms combine, as in `--select "dlt_orders,dlt_customers"`. The `--dry-run` option prints the Dagster command without launching a run. With WAP, the selection is resolved to asset keys before the branch is created, and every selected asset must share one partitioning (or none is partitioned).
+`+event_summary` selects `event_summary` and its upstream assets. Comma-separated terms combine, as in `--select "dlt_orders,dlt_customers"`. The `--dry-run` option prints the Dagster command without launching a run. With WAP, the selection is resolved to asset keys before the branch is created. Unpartitioned assets can sit in the same selection as partitioned ones and are rebuilt whole in the same run; the partitioned assets must share one partitioning.
 
 ## Backfills
 
 `phlo backfill` runs a partitioned asset across `--start-date` and `--end-date`, an explicit comma-separated `--partitions` list, or a saved run resumed with `--resume`. It launches one Dagster materialisation per partition and accepts `--parallel`, `--delay`, `--dry-run`, and `--json`.
 
-`phlo backfill --select "group:orders" --start-date ... --end-date ...` backfills a selection: each partition is one run of every selected asset. WAP backfills serialise partitions through promotion because each branch is based on the current catalog snapshot, and each partition's whole selection publishes as one commit. `phlo backfill --resume` continues after an interrupted run.
+`phlo backfill --select "group:orders" --start-date ... --end-date ...` backfills a selection: each partition is one run of every selected asset, and unpartitioned assets in the selection are rebuilt in each partition's run. WAP backfills serialise partitions through promotion because each branch is based on the current catalog snapshot, and each partition's whole selection publishes as one commit. `phlo backfill --resume` continues after an interrupted run.
 
 ## Schedules and sensors
 

@@ -226,7 +226,8 @@ def test_unrecorded_launch_runs_nothing(monkeypatch):
         wap.start_batch(["orders"])
 
 
-def test_materialize_stages_every_run_on_one_batch(monkeypatch):
+def test_materialize_stages_every_run_on_one_batch(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     asset = AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: []))
     monkeypatch.setattr(runs, "_load", lambda: ([asset], {"orders": "phlo_orders"}))
     batch = SimpleNamespace(
@@ -236,7 +237,7 @@ def test_materialize_stages_every_run_on_one_batch(monkeypatch):
     )
     finished: list = []
     monkeypatch.setattr(wap, "wap_enabled", lambda: True)
-    monkeypatch.setattr(wap, "start_batch", lambda keys: batch)
+    monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
     monkeypatch.setattr(wap, "finish_batch", lambda b, ran: finished.append(list(ran)))
     monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
     triggered: list = []
@@ -290,6 +291,8 @@ def test_materialize_wait_follows_the_batch_until_it_settles(
 ):
     from phlo.wap_evidence import WapEvidence
 
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
     asset = AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: []))
     monkeypatch.setattr(runs, "_load", lambda: ([asset], {"orders": "phlo_orders"}))
     batch = SimpleNamespace(
@@ -298,7 +301,7 @@ def test_materialize_wait_follows_the_batch_until_it_settles(
         launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
     )
     monkeypatch.setattr(wap, "wap_enabled", lambda: True)
-    monkeypatch.setattr(wap, "start_batch", lambda keys: batch)
+    monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
     monkeypatch.setattr(wap, "finish_batch", lambda b, ran: None)
     monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
     monkeypatch.setattr(runs, "_trigger", lambda run, tags: setattr(run, "run_id", "r1"))
@@ -385,3 +388,51 @@ def test_batch_tags_name_the_schedule_and_never_override_launch_tags(store):
     (view,) = store.store.terminal_runs(updated_after=NOW - timedelta(hours=1))
     assert view.tags["phlo/schedule_name"] == "phlo_wap_cron_x"
     assert view.tags["phlo/run_id"] == "airflow-abc"
+
+
+def test_a_manual_batch_waits_in_line_behind_an_open_run_of_its_assets(monkeypatch, tmp_path):
+    import json
+    from datetime import UTC, datetime
+
+    from phlo.orchestrators.wap import serial
+    from phlo.wap_evidence import WapEvidence
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    evidence = WapEvidence(tmp_path)
+    evidence.directory.mkdir(parents=True)
+    report = evidence.report_path("airflow-scheduled")
+    report.write_text(
+        json.dumps(
+            {
+                "status": "launched",
+                "created_at": datetime.now(UTC).isoformat(),
+                "airflow_batch_assets": ["orders"],
+            }
+        )
+    )
+    started: list = []
+
+    def start(keys, **kwargs):
+        started.append(kwargs["logical_run_id"])
+        return SimpleNamespace(
+            batch_id="airflow-batch-1",
+            launch=SimpleNamespace(
+                logical_run_id=kwargs["logical_run_id"], branch="b", strategy="branch"
+            ),
+        )
+
+    def settle(seconds):
+        assert started == []  # nothing is staged while the scheduled run is open
+        report.write_text(report.read_text().replace('"launched"', '"promoted"'))
+
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", start)
+    monkeypatch.setattr(serial, "_sleep", settle)
+    events: list = []
+
+    batch = runs._start_wap_batch(["orders"], events.append, timeout=60)
+
+    assert [e["event"] for e in events] == ["wap_waiting", "wap_staged"]
+    assert events[0]["waiting_for"] == ["airflow-scheduled"]
+    assert started == [batch.launch.logical_run_id]
+    assert serial.WapLaunchQueue(tmp_path).queued() == []
