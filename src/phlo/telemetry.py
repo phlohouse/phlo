@@ -1055,7 +1055,9 @@ def _dagster_console_loggers(context: Any) -> list[logging.Logger]:
     streams = {sys.stderr, sys.stdout, sys.__stderr__, sys.__stdout__}
 
     def _collect(candidate: Any) -> None:
-        if not isinstance(candidate, logging.Logger) or candidate.name != "dagster":
+        # type(), not isinstance(): isinstance reads ``__class__``, which lazy
+        # proxies swept up by gc (Airflow's operators) resolve by importing.
+        if not issubclass(type(candidate), logging.Logger) or candidate.name != "dagster":
             return
         if id(candidate) in seen:
             return
