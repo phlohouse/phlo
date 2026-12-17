@@ -368,6 +368,8 @@ def test_run_transform_selection_and_docs_artifacts(monkeypatch, tmp_path, full_
         str(tmp_path),
         "--target",
         "dev",
+        "--vars",
+        '{"partition_date_str": "2026-03-08", "phlo_lakehouse_catalog": "iceberg"}',
         "--select",
         "orders",
         "customers",
@@ -378,7 +380,6 @@ def test_run_transform_selection_and_docs_artifacts(monkeypatch, tmp_path, full_
     ]
     if full_refresh is True:
         expected.append("--full-refresh")
-    expected.extend(["--vars", '{"partition_date_str": "2026-03-08"}'])
     artifact_args = ["--target-path", str(artifact_path), "--log-path", str(artifact_path / "logs")]
     assert calls == [
         expected + artifact_args,

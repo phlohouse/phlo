@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import socket
 
+from phlo.config import network
 from phlo.config.env import (
     load_project_env,
     parse_project_config_env,
@@ -12,6 +13,13 @@ from phlo.config.env import (
     project_env_value,
 )
 from phlo.config.network import resolve_host, resolve_url
+
+# The root conftest makes every test run as on the host; keep the real check.
+_inside_container = network.inside_container
+
+
+def _on_host(monkeypatch) -> None:
+    monkeypatch.setattr(network, "inside_container", lambda: False)
 
 
 def test_project_env_files_load_with_local_and_os_precedence(tmp_path, monkeypatch) -> None:
@@ -54,6 +62,7 @@ def test_resolve_url_uses_project_env_port_for_unresolvable_service(tmp_path, mo
         raise socket.gaierror()
 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", raise_unresolvable)
+    _on_host(monkeypatch)
 
     assert resolve_url("http://trino:8080/v1/info", port_env_var="TRINO_PORT") == (
         "http://localhost:18080/v1/info"
@@ -71,11 +80,44 @@ def test_resolve_url_falls_back_when_project_env_port_is_invalid(tmp_path, monke
         raise socket.gaierror()
 
     monkeypatch.setattr("phlo.config.network.socket.gethostbyname", raise_unresolvable)
+    _on_host(monkeypatch)
 
     assert resolve_url("http://trino:8080/v1/info", port_env_var="TRINO_PORT") == (
         "http://localhost:8080/v1/info"
     )
     assert resolve_host("trino", 8080, port_env_var="TRINO_PORT") == ("localhost", 8080)
+
+
+def test_service_names_are_never_rewritten_inside_a_container(monkeypatch) -> None:
+    """A restarting service is down, not on the host: a long-lived process
+    (code server, daemon) must keep its name, or it points at itself for good."""
+
+    def raise_unresolvable(_host: str) -> str:
+        raise socket.gaierror()
+
+    monkeypatch.setattr("phlo.config.network.socket.gethostbyname", raise_unresolvable)
+    monkeypatch.setattr(network, "inside_container", lambda: True)
+
+    assert resolve_host("trino", 8080, port_env_var="TRINO_PORT") == ("trino", 8080)
+    assert resolve_url("https://nessie:19120/api/v2") == "https://nessie:19120/api/v2"
+
+
+def test_inside_container_reads_runtime_markers(tmp_path, monkeypatch) -> None:
+    marker = tmp_path / ".dockerenv"
+    monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
+    monkeypatch.setattr(network, "_CONTAINER_MARKERS", (str(marker),))
+    _inside_container.cache_clear()
+    try:
+        assert _inside_container() is False
+        _inside_container.cache_clear()
+        marker.touch()
+        assert _inside_container() is True
+        _inside_container.cache_clear()
+        marker.unlink()
+        monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+        assert _inside_container() is True
+    finally:
+        _inside_container.cache_clear()
 
 
 def test_project_env_parser_only_strips_balanced_quotes(tmp_path) -> None:

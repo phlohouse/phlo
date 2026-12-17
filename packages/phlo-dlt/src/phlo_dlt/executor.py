@@ -55,6 +55,7 @@ Example:
 
 from __future__ import annotations
 
+import inspect
 import time
 from contextlib import suppress
 from copy import deepcopy
@@ -413,7 +414,11 @@ class DltIngester(BaseIngester):
     def _create_source(self, partition_key: str | None, routing: RuntimeRouting) -> Any:
         """Prepare legacy or stateless bounded extraction before any records are read."""
         if self.interval_column is None:
-            source = self.dlt_source_func(partition_date=partition_key)
+            source = (
+                self.dlt_source_func(partition_date=partition_key)
+                if partition_key or _takes_partition_date(self.dlt_source_func)
+                else self.dlt_source_func()
+            )
         else:
             interval = routing.data_interval
             if interval is None:
@@ -1190,3 +1195,18 @@ class DltIngester(BaseIngester):
                     payload={"error": safe_error, "elapsed_seconds": total_elapsed},
                 )
             raise
+
+
+def _takes_partition_date(func: Callable[..., Any]) -> bool:
+    """Whether an unpartitioned source function still declares ``partition_date``.
+
+    Partitioned sources always receive it. An unpartitioned one (a reference
+    table) may leave it out, since there is no partition to pass.
+    """
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return True
+    return "partition_date" in parameters or any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
+    )

@@ -61,8 +61,10 @@ def test_a_cron_tick_launches_one_batch_with_the_schedule_as_author(launches):
     )
     orders, events = result["confs"]["0"], result["confs"]["1"]
     assert orders == {
-        "tags": {**started["tags"], "phlo/run_id": "launch", wap.BATCH_TAG: "airflow-batch-1"}
+        "tags": {**started["tags"], "phlo/run_id": "launch", wap.BATCH_TAG: "airflow-batch-1"},
+        "assets": ["orders"],
     }
+    assert events["assets"] == ["events"]
     # The partitioned run builds the newest complete day at the tick.
     assert events["partition"] == "2026-12-16"
     assert result["run_ids"] == {

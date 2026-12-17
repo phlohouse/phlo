@@ -42,7 +42,7 @@ class WapOutcome:
     ``reason_code`` is ``published`` for a published run, otherwise the WAP
     report's failure reason (``asset_checks_failed``, ``approval_required``,
     ``target_hash_drift``, ...), the orchestrator's reason for a run that
-    failed (``dagster_run_failure``, ``airflow_run_failed``, ...), or
+    failed (``dagster_run_failed``, ``airflow_run_failed``, ...), or
     ``wait_timeout``. ``commit_hash`` is the target's hash after publication.
     """
 

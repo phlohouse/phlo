@@ -664,9 +664,16 @@ def prepare_wap_launch(
     if resolution is None or not (
         resolution.support.supports_refs and resolution.support.supports_promote
     ):
+        active = f" (the active catalog, {resolution.name}, has none)" if resolution else ""
         raise PhloConfigError(
-            message="WAP materialization requires a catalog with refs and promotion support.",
-            suggestions=["Configure a versioned catalog such as phlo-nessie before enabling wap."],
+            message=(
+                "WAP materialization requires a catalog with refs and promotion support"
+                f"{active}. Nothing was written."
+            ),
+            suggestions=[
+                "Configure a versioned catalog such as phlo-nessie before enabling wap.",
+                "Or set wap.enabled: false in phlo.yaml to write to the catalog directly.",
+            ],
         )
 
     catalog: Any = resolution.provider
@@ -685,13 +692,22 @@ def prepare_wap_launch(
         )
 
     catalog_system = str(getattr(resolution, "name", "") or "") or None
+    ensure_history = getattr(catalog, "ensure_ref_history", None)
+    if callable(ensure_history):
+        # A branch of a ref without commits could never be rebased onto it.
+        ensure_history(context.target_ref)
     target_hash_before = catalog.get_branch_hash(context.target_ref)
     if not target_hash_before:
         raise PhloConfigError(
             message="Configured WAP target ref is missing or unavailable; no fallback"
         )
     with phlo_observe.wap_branch_create(branch=branch, base_branch=context.target_ref) as branch_op:
-        if catalog.create_branch(branch, from_ref=context.target_ref) is None:
+        # Branch at the hash recorded as the launch base, not whatever the
+        # target is by now: rebase and drift checks compare against it.
+        if (
+            catalog.create_branch(branch, from_ref=context.target_ref, from_hash=target_hash_before)
+            is None
+        ):
             raise PhloConfigError(
                 message=f"Could not create WAP branch {branch!r} from {context.target_ref!r}.",
                 suggestions=["Confirm the configured catalog can create branches from the target."],

@@ -207,6 +207,11 @@ def reset_test_env(monkeypatch):
     settings = sys.modules.get("phlo.plugins.observatory_settings")
     if settings is not None:
         settings._reset_memory_service()
+    # Tests run as on the host: service names that do not resolve fall back
+    # to localhost there, even when the suite itself runs in a container.
+    from phlo.config import network
+
+    monkeypatch.setattr(network, "inside_container", lambda: False)
     # Disable DLT telemetry
     monkeypatch.setenv("DLT__RUNTIME__DLTHUB_TELEMETRY", "False")
     monkeypatch.setenv("DLT_TELEMETRY_DISABLED", "1")

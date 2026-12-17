@@ -94,6 +94,26 @@ A selection may mix partitioned and unpartitioned assets, as most pipelines do: 
 
 The resolved asset keys are sealed in the launch manifest, together with the partition key and which of the assets build it (`partitioning`). Dagster runs them as one run in dependency order on the one `pipeline-run-*` branch, so downstream assets read their upstreams' new output from the branch, not from the target. The worker refuses a run whose asset selection differs from the sealed one, as promotion does, so a run carrying copied tags cannot build other assets. Both also refuse a run of another partition, and each asset step checks its own partition: a sealed partitioned asset must build the sealed partition and every other asset must build unpartitioned, so a definition whose partitioning changed between launch and run is never published. Every selected asset's checks gate the branch, and the branch publishes as one commit whose `phlo.asset_selection` property lists the keys. Consumers never see a mix of new upstream and old downstream tables. `phlo backfill` does the same per partition: each partition's run also rebuilds the selection's unpartitioned assets, so every publication pairs the new partition with exports and reference tables built from it.
 
+## What reads the run's branch
+
+Everything a WAP run builds reads its upstreams from the run's `pipeline-run-*` branch, so a downstream asset sees the rows the same run just wrote and not the published target:
+
+- **dbt.** phlo runs dbt against the run's catalog and adds a managed `source()` override (`macros/phlo/route_sources.sql`, written by phlo; do not edit it) that sends a source whose `database` names the lakehouse catalog (`database: iceberg`, as most projects declare it) to the run's catalog. A project with its own `source` macro keeps it, and must route sources itself. Seeds load into every WAP run that selects them, even when an earlier, unpublished run loaded the same seed file.
+- **Exports and helpers.** `query_scalar`, `read_table` and the other `phlo.helpers.io` readers given the asset's `runtime` query the run's ref.
+- **phlo-transform.** Models resolve sources and other models in the run's catalog.
+
+An export built in a WAP run is written but held until the run is published: its set becomes `current.json`, and its `deliver_to` destinations receive it, only when promotion publishes the run (the report's `export_releases`). A run that fails its checks, is rejected or is discarded never changes what consumers read or receive.
+
+## Retries and reruns
+
+A step that fails and is retried by the orchestrator (`max_retries=`) stays in the same WAP run: the retry writes to the same branch, its evidence is recorded as another try of the step, and the run publishes once the retry succeeds. On Airflow a DAG run builds only the assets its launch names, so selecting one model of a dbt project builds only that model, and a task refuses an asset its launch did not seal.
+
+If reconciling a published run's evidence keeps failing (a store that stays unreachable), the run settles after five promotion ticks with its evidence recorded as incomplete, rather than holding `--wait` and later runs of its assets in the queue indefinitely.
+
+The first run on a brand-new lakehouse gives the empty target branch a first commit before it branches, so later runs share history with it and can be rebased onto it.
+
+WAP needs a catalog with branches. On a catalog without them (DuckLake), a WAP launch is refused before anything is written, with the fix in the error; set `wap.enabled: false` there.
+
 ## Scheduled and watched runs
 
 WAP runs do not need a person. An asset's `cron` and `watch` keep working with `wap.enabled`; each trigger prepares the WAP launch itself (staging ref, sealed launch manifest, operation journal claim, routing tags) and submits it through the same GraphQL path as `phlo materialize`:
@@ -111,7 +131,7 @@ The tick or sensor log says which logical run it launched. A launch's logical ru
 phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800 --json
 ```
 
-The command then follows the run until it is published, blocked or failed. It exits zero only when the run was published, and prints the target ref and the publication commit hash (`data.publication.commit_hash` in `--json`, with `reason_code` `materialization_published`). Otherwise it exits non-zero and the reason code is the report's failure reason, for example `asset_checks_failed`, `approval_required`, `approval_rejected`, `target_hash_drift` or `dagster_run_failure`, or `wait_timeout` after `--timeout` seconds (an hour by default). A blocked run may still be published later, for example once a person approves it; the wait ends so the caller can act. Without WAP, `phlo materialize` already returns once the run ended, so `--wait` changes nothing. On Airflow, `--wait` follows the batch the same way, bounded by `--timeout`, and a failed Airflow run ends it with `airflow_run_failed`.
+The command then follows the run until it is published, blocked or failed. It exits zero only when the run was published, and prints the target ref and the publication commit hash (`data.publication.commit_hash` in `--json`, with `reason_code` `materialization_published`). Otherwise it exits non-zero and the reason code is the report's failure reason, for example `asset_checks_failed`, `approval_required`, `approval_rejected`, `target_hash_drift` or `dagster_run_failed`, or `wait_timeout` after `--timeout` seconds (an hour by default). A blocked run may still be published later, for example once a person approves it; the wait ends so the caller can act. Without WAP, `phlo materialize` already returns once the run ended, so `--wait` changes nothing. On Airflow, `--wait` follows the batch the same way, bounded by `--timeout`, and a failed Airflow run ends it with `airflow_run_failed`.
 
 `phlo backfill` always waits for each partition to be published before it starts the next; `--timeout` bounds each partition's wait (default `PHLO_WAP_BACKFILL_TIMEOUT_SECONDS`, an hour).
 

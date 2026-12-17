@@ -279,3 +279,43 @@ def test_missing_provider_stage_is_named_and_a_provided_one_satisfies() -> None:
     decision = RunReconciler(store, _Source()).reconcile("project", "run", profile)
     assert decision.missing_evidence == ()
     assert decision.evidence_completeness.value == "complete"
+
+
+def test_a_retried_step_records_its_outcome_next_to_the_failed_try() -> None:
+    from phlo.hooks.step_try import step_try_scope
+
+    store = SQLiteRunEvidenceStore(":memory:")
+    recorder = CoreRunEvidenceHookProvider(store)
+    context = IngestionEventContext(
+        asset_key="raw",
+        table_name="raw",
+        group_name="raw",
+        project_id="project",
+        run_id="run",
+        evidence_provider="ingestor",
+    )
+    emitter = IngestionEventEmitter(context, hook_bus=_bus(recorder))
+    # A WAP run keeps logical attempt 1 while the orchestrator retries a step.
+    emitter.emit_start()
+    emitter.emit_end(status="failed", error="source timed out")
+    with step_try_scope(1):
+        emitter.emit_start()
+        emitter.emit_end(status="success")
+
+    assert sorted(stage["status"] for stage in _stages(store)) == ["failed", "success"]
+
+
+def test_a_first_try_keeps_its_identity() -> None:
+    from phlo.hooks.step_try import step_try_scope
+
+    events = []
+    bus = type("Bus", (), {"emit": lambda self, event: events.append(event)})()
+    context = IngestionEventContext(
+        asset_key="raw", table_name="raw", group_name="raw", project_id="project", run_id="run"
+    )
+    IngestionEventEmitter(context, hook_bus=bus).emit_start()
+    with step_try_scope(0):
+        IngestionEventEmitter(context, hook_bus=bus).emit_start()
+    with step_try_scope(2):
+        IngestionEventEmitter(context, hook_bus=bus).emit_start()
+    assert events[0].event_id == events[1].event_id != events[2].event_id

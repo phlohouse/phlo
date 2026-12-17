@@ -173,3 +173,28 @@ def test_a_manual_launch_gives_up_after_its_timeout_and_leaves_the_queue(queue):
     ):
         pytest.fail("prepared despite the open run")
     assert queue.queued() == []
+
+
+def test_only_one_process_holds_a_launch_claim(queue):
+    queue.enqueue("cron-1", ["events"], now=NOW)
+    with queue.claim("cron-1", now=NOW) as first, queue.claim("cron-1", now=NOW) as second:
+        assert (first, second) == (True, False)
+    with queue.claim("cron-1", now=NOW) as again:
+        assert again is True
+
+
+def test_a_claim_left_by_a_dead_launcher_is_taken_over(queue):
+    from phlo.orchestrators.wap.serial import CLAIM_STALE_AFTER
+
+    queue.enqueue("cron-1", ["events"], now=NOW)
+    with queue.claim("cron-1", now=NOW) as held:
+        assert held
+        later = NOW + CLAIM_STALE_AFTER + timedelta(seconds=1)
+        with queue.claim("cron-1", now=later) as taken:
+            assert taken is True
+
+
+def test_a_claim_file_is_not_read_as_a_queued_launch(queue):
+    queue.enqueue("cron-1", ["events"], now=NOW)
+    with queue.claim("cron-1", now=NOW):
+        assert [launch.logical_run_id for launch in queue.queued()] == ["cron-1"]

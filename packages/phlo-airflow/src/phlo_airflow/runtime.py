@@ -31,6 +31,8 @@ from phlo.orchestrators.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
 # Keys of a DAG run's conf that phlo reads.
 CONF_PARTITION = "partition"
 CONF_TAGS = "tags"
+# The assets a run builds, when it runs only some of a group DAG's assets.
+CONF_ASSETS = "assets"
 
 
 def _conf(context: Mapping[str, Any]) -> dict[str, Any]:
@@ -102,6 +104,18 @@ class AirflowRuntime(RuntimeContext):
     @property
     def conf(self) -> dict[str, Any]:
         return _conf(self.context)
+
+    @property
+    def requested_assets(self) -> frozenset[str] | None:
+        """The assets this DAG run was asked to build, or None for all of the DAG's assets."""
+        requested = self.conf.get(CONF_ASSETS)
+        if requested is None:
+            return None
+        if not isinstance(requested, list) or not all(
+            isinstance(key, str) and key.strip() for key in requested
+        ):
+            raise ValueError(f"DAG run conf {CONF_ASSETS!r} must be a list of asset keys")
+        return frozenset(requested)
 
     @property
     def partition_key(self) -> str | None:

@@ -224,3 +224,32 @@ def test_ticks_while_a_launch_waits_join_it(launcher):
     assert [q.logical_run_id for q in WapLaunchQueue(launcher.root).queued()] == [
         waiting.logical_run_id
     ]
+
+
+def test_a_launch_another_evaluation_is_preparing_is_not_launched_again(launcher):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    # A watch sensor and the queued-launch sensor found the same launch ready
+    # at once: the one without the claim leaves it alone.
+    trigger = wap_schedules.WapTrigger("watch", "phlo_watch_inbox", "change-1")
+    queue = WapLaunchQueue(launcher.root)
+    queue.enqueue(trigger.logical_run_id, ["inbox"], {"kind": "watch"})
+    with queue.claim(trigger.logical_run_id):
+        message = wap_schedules.launch_unattended_wap(trigger, ["inbox"], None)
+
+    assert "being launched by another evaluation" in message
+    assert launcher.calls == {}
+
+
+def test_the_queued_launch_sensor_leaves_a_person_s_launch_to_their_command(launcher, monkeypatch):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    # phlo materialize waiting in line holds a queue entry with no trigger.
+    WapLaunchQueue(launcher.root).enqueue("manual-1", ["events"], joinable=False)
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+
+    result = wap_schedules.build_wap_queued_launch_sensor().evaluate_tick(dg.build_sensor_context())
+
+    assert result.skip_message == "No queued WAP launch is ready."
+    assert launcher.calls == {}
+    assert [item.logical_run_id for item in WapLaunchQueue(launcher.root).queued()] == ["manual-1"]

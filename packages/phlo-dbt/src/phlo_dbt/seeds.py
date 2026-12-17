@@ -6,6 +6,12 @@ checksum, config and relation) is recorded per dbt target in
 ``target/.phlo/seed-loads.json``. A later run with the same fingerprint skips the
 load and still runs the seed's tests. A full refresh of the seed always reloads
 it, and so does a missing or unreadable record.
+
+Loads are recorded per ref as well: a seed loaded on one branch is not on
+another. A write-audit-publish run builds on a branch of its own that nothing
+else reads until it is published, so it always loads its seeds and records
+nothing; skipping there would build models against a seed that exists only on
+an earlier run's unpublished branch.
 """
 
 from __future__ import annotations
@@ -62,12 +68,32 @@ def _read(project_dir: Path) -> dict[str, dict[str, str]]:
     }
 
 
+def seed_record_key(runtime: Any, target: str) -> str | None:
+    """Where seed loads of this run are recorded, or None when they are not.
+
+    The dbt target on the main ref, the target and ref on another long-lived
+    ref, and None on a run's own WAP branch.
+    """
+    from phlo.capabilities.runtime import routing_from_context
+
+    from phlo_dbt.runtime_config import OWNED_WAP_REF_PREFIX
+
+    ref = routing_from_context(runtime).ref if runtime is not None else None
+    if not ref or ref == "main":
+        return target
+    if ref.startswith(OWNED_WAP_REF_PREFIX):
+        return None
+    return f"{target}@{ref}"
+
+
 def unchanged_seeds(
     project_dir: Path,
-    target: str,
+    target: str | None,
     nodes: Mapping[str, Mapping[str, Any]],
 ) -> set[str]:
     """Return the seed unique ids whose last recorded load matches the manifest."""
+    if target is None:
+        return set()
     loads = _read(project_dir).get(target, {})
     return {
         uid
@@ -80,11 +106,13 @@ def unchanged_seeds(
 
 def record_seed_loads(
     project_dir: Path,
-    target: str,
+    target: str | None,
     nodes: Mapping[str, Mapping[str, Any]],
     loaded: Iterable[str],
 ) -> None:
     """Record the fingerprints of seeds that just loaded successfully."""
+    if target is None:
+        return
     fingerprints = {
         uid: fingerprint
         for uid in loaded

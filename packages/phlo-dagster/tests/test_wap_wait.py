@@ -80,7 +80,7 @@ def test_a_blocked_or_rejected_run_says_why(monkeypatch, tmp_path, report, reaso
 def test_a_failed_run_ends_the_wait_before_promotion_records_it(monkeypatch, tmp_path):
     outcome = _wait(monkeypatch, tmp_path, [{"status": "launched"}], ["FAILURE"])
     assert not outcome.published
-    assert outcome.reason_code == "dagster_run_failure"
+    assert outcome.reason_code == "dagster_run_failed"
 
 
 def test_running_out_of_time_is_reported_not_raised(monkeypatch, tmp_path):

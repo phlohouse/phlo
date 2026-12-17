@@ -334,6 +334,20 @@ def adapter_invocation(
     return args, environment
 
 
+def _failure_detail(payload: dict[str, Any]) -> str:
+    """Why the engine's failed models failed, so a run's error says it, not just a status."""
+    reasons = []
+    for entry in (*(payload.get("models") or ()), *(payload.get("tests") or ())):
+        if not isinstance(entry, dict):
+            continue
+        failure = entry.get("failure")
+        message = failure.get("message") if isinstance(failure, dict) else None
+        if isinstance(message, str) and message.strip():
+            name = entry.get("model") or entry.get("test") or entry.get("name") or "?"
+            reasons.append(f"{name}: {message.strip()[:500]}")
+    return ": " + "; ".join(reasons[:5]) if reasons else ""
+
+
 def adapter_args(
     runtime: RuntimeContext | None,
     settings: TransformSettings,
@@ -488,6 +502,7 @@ def _run_models(
     status = payload.get("status")
     error = (
         f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
+        + _failure_detail(payload)
         if not invocation.ok or status != "passed"
         else None
     )

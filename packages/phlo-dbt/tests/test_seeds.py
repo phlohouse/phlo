@@ -20,6 +20,7 @@ from phlo_dbt.seeds import (
     loaded_seeds,
     record_seed_loads,
     seed_fingerprint,
+    seed_record_key,
     unchanged_seeds,
 )
 from phlo_dbt.translator import DbtSpecTranslator
@@ -231,3 +232,21 @@ def test_seeds_are_unpartitioned_and_models_stay_daily(seed_project) -> None:
     assert by_key["orders"].partitions is not None
     assert by_key["orders"].partitions.kind == "daily"
     assert "countries" in by_key["orders"].deps
+
+
+@pytest.mark.parametrize(
+    ("ref", "key"),
+    [(None, "dev"), ("main", "dev"), ("qa", "dev@qa"), ("pipeline-run-abc", None)],
+)
+def test_seed_loads_are_recorded_per_ref_and_never_on_a_run_s_own_branch(ref, key) -> None:
+    runtime = SimpleNamespace(tags={"phlo/ref": ref} if ref else {}, resources={})
+    assert seed_record_key(runtime, "dev") == key
+
+
+def test_a_wap_run_always_loads_its_seeds(tmp_path: Path) -> None:
+    # A seed loaded by an earlier run that was never published exists only
+    # on that run's branch; the next run must load it on its own.
+    nodes = {"seed.p.countries": _seed()}
+    record_seed_loads(tmp_path, None, nodes, {"seed.p.countries"})
+    assert not (tmp_path / SEED_LOADS_FILE).exists()
+    assert unchanged_seeds(tmp_path, None, nodes) == set()

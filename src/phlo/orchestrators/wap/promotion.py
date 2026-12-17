@@ -113,6 +113,9 @@ def _asset_key_text(key: Any) -> str:
 
 WAP_BRANCH_PREFIX = "pipeline-"
 OWNED_WAP_BRANCH_PREFIX = "pipeline-run-"
+# Sensor ticks a published run retries reconciling its evidence before it
+# settles with evidence "unknown" (see _finish_branch_promotion).
+RECONCILIATION_ATTEMPTS = 5
 WAP_TAG_KEY = WAP_BRANCH_TAG
 DEFAULT_RETENTION_HOURS = 24
 # Who launched a run, recorded by the orchestrators' launchers.
@@ -1375,8 +1378,26 @@ def _finalize_wap_promotion(
     # run, the report says the outcome is unknown rather than blocking.
     if not _reconcile_promoted_wap_run(run, instance, report=True):
         write_wap_report(logical_run_id, evidence_completeness="unknown")
+    _release_exports(logical_run_id)
     instance.mark_promoted(run.run_id)
     return write_wap_report(logical_run_id, delivery_complete=True)
+
+
+def _release_exports(logical_run_id: str) -> None:
+    """Make the run's export sets current and deliver them, now its data is published.
+
+    Each export's outcome is recorded in the report (``export_releases``); a
+    failed delivery does not hold back the data already published.
+    """
+    from phlo.exports import release_wap_exports
+
+    try:
+        released = release_wap_exports(logical_run_id, _project_root())
+    except Exception as exc:  # the publication itself already happened
+        logger.warning("wap_export_release_failed", logical_run_id=logical_run_id, exc_info=True)
+        released = {"*": f"release failed: {exc}"}
+    if released:
+        write_wap_report(logical_run_id, export_releases=released)
 
 
 def promote_wap_runs(
@@ -2842,8 +2863,19 @@ def _finish_branch_promotion(
         logger.warning("wap_promotion_cleanup_receipt_write_failed", run_id=run.run_id)
         return (promoted, blocked)
     if not _reconcile_promoted_wap_run(run, instance):
-        logger.warning("wap_promotion_reconciliation_pending", run_id=run.run_id)
-        return (promoted, blocked)
+        # The data is already published. A store that is briefly unreachable
+        # is worth a few more ticks; reconciliation that keeps failing must not
+        # leave the run unsettled for good (its --wait, and every later run of
+        # its assets queued behind it, would wait on it), so after
+        # RECONCILIATION_ATTEMPTS the run settles with its evidence "unknown".
+        failures = int((prior_report or {}).get("reconciliation_failures") or 0) + 1
+        write_wap_report(logical_run_id, reconciliation_failures=failures)
+        if failures < RECONCILIATION_ATTEMPTS:
+            logger.warning("wap_promotion_reconciliation_pending", run_id=run.run_id)
+            return (promoted, blocked)
+        logger.warning(
+            "wap_promotion_reconciliation_abandoned", run_id=run.run_id, attempts=failures
+        )
     if _finalize_wap_promotion(
         run,
         instance,

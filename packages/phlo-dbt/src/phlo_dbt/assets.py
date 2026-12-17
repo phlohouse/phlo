@@ -43,6 +43,7 @@ from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.seeds import (
     loaded_seeds,
     record_seed_loads,
+    seed_record_key,
     report_unchanged_seed,
     unchanged_seeds,
 )
@@ -189,7 +190,9 @@ def _run_dbt_model(
     nodes = manifest.get("nodes") or {}
     node = {unique_id: nodes[unique_id]} if unique_id is not None and unique_id in nodes else {}
     unchanged = (
-        frozenset() if full_refresh else frozenset(unchanged_seeds(project_dir, target, node))
+        frozenset()
+        if full_refresh
+        else frozenset(unchanged_seeds(project_dir, seed_record_key(runtime, target), node))
     )
     if unchanged:
         report_unchanged_seed(model_name)
@@ -224,7 +227,12 @@ def _run_dbt_model(
             "full_refresh": full_refresh,
         },
     )
-    record_seed_loads(project_dir, target, node, loaded_seeds(transformer.build_run_results))
+    record_seed_loads(
+        project_dir,
+        seed_record_key(runtime, target),
+        node,
+        loaded_seeds(transformer.build_run_results),
+    )
 
     outcomes = dbt_asset_outcomes(
         run_results=transformer.build_run_results,

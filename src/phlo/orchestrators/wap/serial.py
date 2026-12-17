@@ -57,6 +57,9 @@ SETTLED_STATES = frozenset(
 # run whose report was never settled (its orchestrator lost it) cannot stop
 # its assets' schedules for good. Runs that record their own deadline use it.
 STALE_AFTER = timedelta(hours=6)
+# Preparing and submitting a launch takes seconds; a claim this old was left
+# by a process that died while launching.
+CLAIM_STALE_AFTER = timedelta(minutes=10)
 _QUEUE_DIRECTORY = Path(".phlo") / "wap-queue"
 
 
@@ -148,6 +151,45 @@ class WapLaunchQueue:
             Path(temporary).unlink(missing_ok=True)
             raise
         return self._from_record(record)
+
+    @contextmanager
+    def claim(self, logical_run_id: str, *, now: datetime | None = None) -> Generator[bool]:
+        """Hold the right to launch a queued launch; yields False when another process has it.
+
+        A trigger that queued a launch and the queued-launch sensor can both
+        find it ready at the same moment; only the one holding the claim
+        prepares it, so a launch is never prepared twice. A claim older than
+        ``CLAIM_STALE_AFTER`` belonged to a process that died mid-launch and is
+        taken over.
+        """
+        self.directory.mkdir(parents=True, exist_ok=True)
+        path = self.directory / f"{self._path(logical_run_id).stem}.claim"
+        moment = now or datetime.now(UTC)
+        claimed = self._try_claim(path, moment)
+        if not claimed:
+            try:
+                held_since = datetime.fromisoformat(path.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                held_since = None
+            if held_since is None or held_since + CLAIM_STALE_AFTER <= moment:
+                logger.warning("wap_queued_launch_claim_taken_over", logical_run_id=logical_run_id)
+                path.unlink(missing_ok=True)
+                claimed = self._try_claim(path, moment)
+        try:
+            yield claimed
+        finally:
+            if claimed:
+                path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _try_claim(path: Path, moment: datetime) -> bool:
+        try:
+            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            return False
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(moment.isoformat())
+        return True
 
     def dequeue(self, logical_run_id: str) -> None:
         """Remove a launch from the queue once it started or gave up."""

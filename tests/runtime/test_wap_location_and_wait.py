@@ -54,6 +54,38 @@ def test_a_registered_orchestrator_is_read_without_discovering_again(monkeypatch
     assert context._orchestrator_code_location() == "airflow"
 
 
+@pytest.mark.parametrize("discovered", [False, True])
+def test_an_unregistered_orchestrator_is_discovered_without_building_assets_on_the_host(
+    monkeypatch, discovered
+):
+    """The host CLI has not built assets; building them needs every engine installed there."""
+    from phlo.application import discovery
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    adapter = SimpleNamespace(code_location=lambda: "dagster")
+    found: dict[str, object] = {}
+    registry = get_global_registry()
+    monkeypatch.setattr(registry, "get", lambda kind, name: found.get(name))
+    monkeypatch.setattr("phlo.orchestrators.selection.active_orchestrator_name", lambda: "dagster")
+    monkeypatch.setattr(discovery, "_last_discovery", ((), 0) if discovered else None)
+    calls: list[str] = []
+
+    def everything(**kwargs):
+        calls.append("capabilities")
+        found["dagster"] = adapter
+
+    def orchestrators(plugin_type=None, auto_register=True, **kwargs):
+        calls.append(plugin_type)
+        found["dagster"] = adapter
+        return {}
+
+    monkeypatch.setattr(discovery, "discover_capabilities", everything)
+    monkeypatch.setattr("phlo.plugins.discovery._plugin_loading.discover_plugins", orchestrators)
+
+    assert context._orchestrator_code_location() == "dagster"
+    assert calls == (["capabilities"] if discovered else ["orchestrator"])
+
+
 def test_no_known_location_refuses_the_launch(monkeypatch):
 
     monkeypatch.setattr(context, "load_wap_config", lambda: _wap(None))

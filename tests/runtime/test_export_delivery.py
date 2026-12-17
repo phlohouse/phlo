@@ -452,3 +452,61 @@ def test_a_relative_destination_is_relative_to_the_project(tmp_path, monkeypatch
     assert spec.metadata["phlo/export_destination"] == str(
         (project_root / ".phlo/exports/survey").resolve()
     )
+
+
+def execute_in_wap_run(logical_run_id: str = "cron-abc"):
+    spec = get_capability_registry().list("asset")[0]
+    runtime = SimpleNamespace(
+        routing=RuntimeRouting(run_id=logical_run_id, ref=f"pipeline-run-{logical_run_id}"),
+        run_id="dagster-run",
+        resources={},
+        tags={"phlo/wap_binding": "binding"},
+        partition_key=None,
+    )
+    return list(spec.run.fn(runtime))[0]
+
+
+def test_an_export_in_a_wap_run_is_held_until_the_run_is_published(project):
+    from phlo.exports import release_wap_exports
+
+    configure(project, {"acme": "mem://acme"})
+    destination = RecordingDestination("mem")
+    install(("mem", destination))
+    declare(project, [], ["acme"])
+
+    result = execute_in_wap_run()
+
+    # Unaudited data neither becomes current nor leaves the stack.
+    assert not (project / "exports" / "survey" / "current.json").exists()
+    assert destination.deliveries == []
+    assert "phlo/export_deliveries" not in result.metadata
+    assert Path(result.metadata["phlo/export_held_until_published"]).is_file()
+    assert release_wap_exports("another-run", project) == {}
+
+    assert release_wap_exports("cron-abc", project) == {"survey": "released"}
+    _, manifest_path = resolve_current_export(project / "exports" / "survey")
+    assert manifest_path.is_file()
+    assert len(destination.deliveries) == 1
+
+    # Promotion may run more than once: a released set is never delivered twice.
+    assert release_wap_exports("cron-abc", project) == {"survey": "released"}
+    assert len(destination.deliveries) == 1
+
+
+def test_a_held_export_whose_delivery_fails_is_retried_on_the_next_release(project):
+    from phlo.exports import release_wap_exports
+
+    configure(project, {"acme": "mem://acme"})
+    destination = RecordingDestination("mem", fail=True)
+    install(("mem", destination))
+    declare(project, [], ["acme"])
+    execute_in_wap_run()
+
+    outcome = release_wap_exports("cron-abc", project)
+
+    assert outcome["survey"].startswith("delivery failed")
+    # The data was published, so the set is current even though delivery failed.
+    assert (project / "exports" / "survey" / "current.json").is_file()
+    destination.fail = False
+    assert release_wap_exports("cron-abc", project) == {"survey": "released"}
+    assert len(destination.deliveries) == 1

@@ -191,8 +191,42 @@ class RunEvents:
                     },
                 }
             ],
+            resources=_built_relations(report, self._project_id),
             identity_parts=("run_report", key, checksum),
         )
+
+
+def _built_relations(report: Mapping[str, Any], project_id: str) -> list[dict[str, Any]]:
+    """The relations the engine wrote, as output resources of the run.
+
+    A run that only built transform models wrote tables all the same; without
+    these it would have no resource evidence. A relation is named without its
+    catalog, so its identity is the same on a run's branch and on the target.
+    """
+    resources = []
+    for model in report.get("models") or ():
+        if not isinstance(model, Mapping) or model.get("status") != "passed":
+            continue
+        target = model.get("target")
+        if not isinstance(target, str) or not target:
+            continue
+        parts = [part.strip('"') for part in target.split(".")]
+        name = ".".join(parts[-2:])
+        resources.append(
+            {
+                "resource_kind": "transform_relation",
+                "role": "output",
+                "table_name": name,
+                "catalog": parts[0] if len(parts) == 3 else None,
+                "resource_identity": {
+                    "resource_type": "table",
+                    "resource_id": name,
+                    "tenant": project_id,
+                    "attributes": {"model": str(model.get("model") or name)},
+                },
+            }
+        )
+    return resources
 
 
 __all__ = ["CONTRIBUTION_ID", "PROVIDER", "RunEvents", "evidence_profile_contributions"]

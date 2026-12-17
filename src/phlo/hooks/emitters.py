@@ -29,6 +29,7 @@ from phlo.hooks.events import (
     TransformEvent,
     normalize_attempt,
 )
+from phlo.hooks.step_try import step_try_identity
 from phlo.logging import get_bound_correlation_context
 
 
@@ -119,7 +120,8 @@ class _ContextEmitterBase:
                 "event_type": event.event_type,
                 "context": context,
                 "correlation": correlation,
-                "identity_parts": identity_parts,
+                # A retried step reports again; its events are not replays.
+                "identity_parts": (*identity_parts, *step_try_identity()),
             },
             sort_keys=True,
             default=str,

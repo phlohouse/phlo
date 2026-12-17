@@ -65,6 +65,8 @@ from phlo_dbt.lineage_import import (
 )
 from phlo_dbt.translator import DbtSpecTranslator
 from phlo_dbt.runtime_config import ensure_dbt_profile
+from phlo_dbt.settings import get_settings as get_dbt_settings
+from phlo_dbt.source_routing import LAKEHOUSE_CATALOG_VAR, ensure_source_routing
 
 
 def _parse_dbt_summary(stdout: str) -> dict[str, int]:
@@ -223,6 +225,7 @@ def ensure_compiled(
     profiles_path = Path(profiles_dir) if profiles_dir is not None else dbt_project_path
     manifest_path = dbt_project_path / "target" / "manifest.json"
     profile_path = ensure_dbt_profile(profiles_path, project_dir=dbt_project_path)
+    ensure_source_routing(dbt_project_path)
 
     if _manifest_current(dbt_project_path, manifest_path, profile_path):
         return True
@@ -462,6 +465,10 @@ class DbtTransformer(BaseTransformer):
     def _build_args(self, parameters: dict[str, Any], partition_key: str | None) -> list[str]:
         """Build the dbt selection arguments and log partition execution."""
         build_args = ["build", "--profiles-dir", str(self.profiles_dir), "--target", self.target]
+        dbt_vars: dict[str, str] = {LAKEHOUSE_CATALOG_VAR: get_dbt_settings().dbt_query_catalog}
+        if partition_key:
+            dbt_vars["partition_date_str"] = partition_key
+        build_args.extend(["--vars", json.dumps(dbt_vars, sort_keys=True)])
         for parameter, flag in (("select", "--select"), ("exclude", "--exclude")):
             if parameters.get(parameter):
                 build_args.append(flag)
@@ -471,7 +478,6 @@ class DbtTransformer(BaseTransformer):
         if parameters.get("full_refresh") is True:
             build_args.append("--full-refresh")
         if partition_key:
-            build_args.extend(["--vars", f'{{"partition_date_str": "{partition_key}"}}'])
             log_event(
                 self.logger, "info", "dbt_partition_execution_started", partition_key=partition_key
             )
@@ -504,6 +510,10 @@ class DbtTransformer(BaseTransformer):
             project_dir=self.project_dir,
         )
 
+        # On a branch (a WAP run) sources pinned to the lakehouse catalog must
+        # read the branch, or models are built from the published tables.
+        ref = routing_from_context(self.context).ref if self.context is not None else None
+        ensure_source_routing(self.project_dir, required=bool(ref and ref != "main"))
         build_args = self._build_args(parameters, partition_key)
 
         # Model names for event context are approximated from --select; the

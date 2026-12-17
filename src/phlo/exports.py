@@ -5,6 +5,14 @@ before atomic current-pointer replacement, and published runs are never
 overwritten by Phlo. Consumers resolve one manifest for the whole set.
 ``deliver_to`` then sends the published set to named destinations from
 ``phlo.yaml`` (see :mod:`phlo.export_delivery`).
+
+Inside a write-audit-publish run an export reads the run's audit branch, so
+its set is only as good as that run's audits. It commits its run directory
+but does not become current or leave the stack until the run is published:
+the set waits under ``.phlo/wap-exports/<logical run>/`` and promotion
+releases it (``release_wap_exports``). A run that fails its checks, is
+rejected or never publishes leaves the previous set current and delivers
+nothing.
 """
 
 from __future__ import annotations
@@ -28,6 +36,9 @@ from phlo.helpers.artifacts import (
     manifest_from_paths,
     verify_manifest_checksums,
 )
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +125,8 @@ def _publish(
     context: ExportContext,
     outputs: Mapping[str, Path],
     candidate: Path,
+    *,
+    make_current: bool = True,
 ) -> tuple[ArtifactManifest, Path]:
     """Copy declared files, commit an immutable run, then replace current."""
     candidate.mkdir()
@@ -164,12 +177,113 @@ def _publish(
                 f"Export run {context.run_id!r} already has different content"
             ) from exc
 
-    pointer = candidate.parent / "current.json"
+    if make_current:
+        _make_current(root, manifest_path)
+    return manifest, manifest_path
+
+
+def _make_current(root: Path, manifest_path: Path) -> None:
+    """Point ``current.json`` at a committed run's manifest, atomically."""
+    pointer = root / f".current-{hashlib.sha256(str(manifest_path).encode()).hexdigest()[:16]}"
     pointer.write_text(
         json.dumps({"manifest": str(manifest_path.relative_to(root))}), encoding="utf-8"
     )
     pointer.replace(root / "current.json")
-    return manifest, manifest_path
+
+
+_WAP_EXPORTS = Path(".phlo") / "wap-exports"
+_WAP_BINDING_TAG = "phlo/wap_binding"
+
+
+def _wap_run_id(runtime: RuntimeContext) -> str | None:
+    """The logical WAP run this export runs in, or None outside write-audit-publish."""
+    tags = getattr(runtime, "tags", None) or {}
+    if not tags.get(_WAP_BINDING_TAG):
+        return None
+    return routing_from_context(runtime).run_id
+
+
+def _project_root() -> Path:
+    from phlo.config.process import get_process_settings
+
+    return Path(get_process_settings().get("PHLO_PROJECT_PATH", "."))
+
+
+def _hold_for_publication(
+    logical_run_id: str, name: str, root: Path, manifest_path: Path, deliver_to: tuple[str, ...]
+) -> Path:
+    """Record a committed set that becomes current once its WAP run is published."""
+    directory = _project_root() / _WAP_EXPORTS / hashlib.sha256(logical_run_id.encode()).hexdigest()
+    directory.mkdir(parents=True, exist_ok=True)
+    record = directory / f"{name}.json"
+    temporary = directory / f".{name}.json.tmp"
+    temporary.write_text(
+        json.dumps(
+            {
+                "logical_run_id": logical_run_id,
+                "name": name,
+                "root": str(root.resolve()),
+                "manifest": str(manifest_path.resolve()),
+                "deliver_to": list(deliver_to),
+            },
+            sort_keys=True,
+        ),
+        encoding="utf-8",
+    )
+    temporary.replace(record)
+    return record
+
+
+def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -> dict[str, Any]:
+    """Make a published WAP run's export sets current and deliver them.
+
+    Called by promotion once the run's data is on the target. Idempotent: a
+    released set is not released again. Returns, per export, ``released`` or
+    the delivery failure; a set whose delivery failed is still current (its
+    data was published) and is retried on the next call.
+    """
+    directory = (
+        (project_root or _project_root())
+        / _WAP_EXPORTS
+        / hashlib.sha256(logical_run_id.encode()).hexdigest()
+    )
+    outcome: dict[str, Any] = {}
+    if not directory.is_dir():
+        return outcome
+    for record_path in sorted(directory.glob("*.json")):
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            outcome[record_path.stem] = "unreadable"
+            continue
+        if record.get("logical_run_id") != logical_run_id:
+            continue
+        name = str(record["name"])
+        if record.get("released"):
+            outcome[name] = "released"
+            continue
+        root = Path(record["root"])
+        manifest_path = Path(record["manifest"])
+        _make_current(root, manifest_path)
+        names = tuple(record.get("deliver_to") or ())
+        if names:
+            from phlo.export_delivery import ExportDeliveryFailed, build_delivery, deliver
+
+            try:
+                record["deliveries"] = deliver(
+                    build_delivery(_read_manifest(manifest_path), manifest_path),
+                    _resolve_delivery_targets(names),
+                )
+            except ExportDeliveryFailed as exc:
+                record["deliveries"] = exc.results
+                outcome[name] = f"delivery failed: {exc}"
+                logger.warning("wap_export_delivery_failed", export=name, error=str(exc))
+                record_path.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+                continue
+        record["released"] = True
+        record_path.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+        outcome[name] = "released"
+    return outcome
 
 
 def _resolve_delivery_targets(names: tuple[str, ...]) -> list[Any]:
@@ -241,14 +355,21 @@ def export(
                 unknown = context.upstream_versions.keys() - set(dependencies)
                 if unknown:
                     raise ValueError(f"Undeclared export upstream versions: {sorted(unknown)}")
-                manifest, manifest_path = _publish(root, context, paths, Path(attempt) / "set")
+                wap_run_id = _wap_run_id(runtime)
+                manifest, manifest_path = _publish(
+                    root, context, paths, Path(attempt) / "set", make_current=wap_run_id is None
+                )
             metadata: dict[str, object] = {
                 "phlo/export_manifest": asdict(manifest),
                 "phlo/export_manifest_path": str(manifest_path),
                 "phlo/export_current_path": str(root / "current.json"),
                 "phlo/export_run_id": routing.run_id,
             }
-            if targets:
+            if wap_run_id is not None:
+                # Audited data only leaves the stack once the run is published.
+                held = _hold_for_publication(wap_run_id, name, root, manifest_path, destinations)
+                metadata["phlo/export_held_until_published"] = str(held)
+            elif targets:
                 from phlo.export_delivery import build_delivery, deliver
 
                 metadata["phlo/export_deliveries"] = deliver(

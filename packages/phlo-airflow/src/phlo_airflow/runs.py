@@ -140,7 +140,8 @@ def plan_runs(
 
 
 def _conf(run: PlannedRun, tags: dict[str, str]) -> dict[str, Any]:
-    conf: dict[str, Any] = {"tags": {"phlo/trigger": "cli", **tags}}
+    # A group DAG runs only the selected assets of its group.
+    conf: dict[str, Any] = {"tags": {"phlo/trigger": "cli", **tags}, "assets": list(run.assets)}
     if run.partition:
         conf["partition"] = run.partition
     return conf

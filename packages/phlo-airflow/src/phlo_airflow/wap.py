@@ -92,7 +92,9 @@ def start_batch(
     is how long the batch's runs may take before it counts as abandoned.
     """
     logical_run_id = logical_run_id or f"airflow-{uuid.uuid4().hex[:20]}"
-    launch = prepare_wap_launch(logical_run_id=logical_run_id, environment=environment)
+    launch = prepare_wap_launch(
+        logical_run_id=logical_run_id, environment=environment, asset_selection=assets
+    )
     batch_id = f"{BATCH_PREFIX}{logical_run_id.removeprefix('airflow-')}"
     deadline = datetime.now(UTC) + timedelta(seconds=run_timeout or 0) + ABANDONED_AFTER
     recorded = write_wap_report(

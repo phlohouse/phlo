@@ -699,12 +699,18 @@ def _create_project_structure(
 def main():
     """Main entry point for CLI."""
     from phlo.config.project_secrets import ProjectSecretsError
+    from phlo.exceptions import PhloError
 
     try:
         cli()
     except ProjectSecretsError as exc:
         # Raised below a command (for example while Compose is prepared) when
         # the project's secrets cannot be read; say why instead of a traceback.
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except PhloError as exc:
+        # A phlo error already says what is wrong and what to do (for example
+        # WAP enabled on a catalogue without branches): show that, not a traceback.
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)
 

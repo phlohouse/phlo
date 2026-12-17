@@ -137,8 +137,9 @@ def start_batch(
     _remember(watched_asset, occurrence)
     confs: dict[str, Any] = {}
     run_ids: dict[str, str] = {}
-    for index, (dag_id, _, _) in enumerate(runs):
-        conf: dict[str, Any] = {"tags": batch.tags}
+    for index, (dag_id, keys, _) in enumerate(runs):
+        # A group DAG builds only the batch's assets of its group.
+        conf: dict[str, Any] = {"tags": batch.tags, "assets": list(keys)}
         if partition_keys.get(str(index)):
             conf["partition"] = partition_keys[str(index)]
         confs[str(index)] = conf

@@ -39,8 +39,8 @@ class Catalog:
             raise ConnectionError("disposable backend unavailable")
         return self.refs.get(name)
 
-    def create_branch(self, name, from_ref="main"):
-        self.refs[name] = self.refs[from_ref]
+    def create_branch(self, name, from_ref="main", *, from_hash=None):
+        self.refs[name] = from_hash or self.refs[from_ref]
         return self.refs[name]
 
     def list_branches(self):

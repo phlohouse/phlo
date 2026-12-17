@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
+from phlo.hooks.step_try import step_try_scope
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -87,12 +88,19 @@ def _staged(runtime: AirflowRuntime) -> bool:
 
 def _wap_run(runtime: AirflowRuntime) -> Any:
     """The WAP launch's view of this task: its batch (physical run), tags and location."""
+    from phlo.orchestrators.wap.launch import _evidence
+
     from phlo_airflow import wap
 
+    # A batch's runs build the assets its launch sealed (an immutable report
+    # field): the batch is the run that launch checks.
+    logical_run_id = runtime.tags.get(wap.WAP_RUN_ID_TAG, "")
+    report = (_evidence().read_report(logical_run_id) or {}) if logical_run_id else {}
     return SimpleNamespace(
         run_id=runtime.tags.get(wap.BATCH_TAG, ""),
         tags=dict(runtime.tags),
         location=wap.configured_location(),
+        asset_selection=report.get("asset_selection"),
     )
 
 
@@ -107,9 +115,14 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
     if not isolated and _staged(runtime):
         from phlo.orchestrators.wap.launch import verify_wap_execution
 
-        verify_wap_execution(
+        binding = verify_wap_execution(
             _wap_run(runtime), capability_overrides=dict(spec.capability_overrides)
         )
+        sealed = binding.get("asset_selection")
+        if sealed is not None and spec.key not in sealed:
+            raise PhloConfigError(
+                message=f"WAP run refused: {spec.key} is not one of the assets its launch sealed"
+            )
     elif not isolated:
         refuse_unapproved_publish(spec)
 
@@ -259,13 +272,18 @@ def _step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
 
 def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
     ti = runtime.context.get("ti")
-    with phlo_observe.orchestrator_run_scope(
-        PRODUCER,
-        run_id=runtime.run_id,
-        job_name=runtime.dag_id,
-        asset_key=runtime.asset_key,
-        partition_key=runtime.partition_key,
-        retry_number=max(0, int(getattr(ti, "try_number", 1) or 1) - 1),
+    retry_number = max(0, int(getattr(ti, "try_number", 1) or 1) - 1)
+    with (
+        phlo_observe.orchestrator_run_scope(
+            PRODUCER,
+            run_id=runtime.run_id,
+            job_name=runtime.dag_id,
+            asset_key=runtime.asset_key,
+            partition_key=runtime.partition_key,
+            retry_number=retry_number,
+        ),
+        # A retried task reports its evidence again: not as a replay.
+        step_try_scope(retry_number),
     ):
         with phlo_observe.orchestrator_step(PRODUCER, name=task_id, airflow_task=task_id) as step:
             with capture_user_output():
@@ -316,6 +334,21 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
     return _step(runtime, "materialize", execute)
 
 
+def _requested_members(members: list[AssetSpec], runtime: AirflowRuntime) -> list[AssetSpec]:
+    """The group's assets this DAG run builds: those its conf names, else all of them.
+
+    ``phlo materialize`` and WAP batches name them, so a selection of some of a
+    group's assets (one dbt model of a project) builds only those.
+    """
+    requested = runtime.requested_assets
+    if requested is None:
+        return members
+    unknown = requested - {spec.key for spec in members}
+    if unknown:
+        raise PhloConfigError(message=f"This DAG does not build {', '.join(sorted(unknown))}")
+    return [spec for spec in members if spec.key in requested]
+
+
 def run_group(
     group: RunGroupSpec,
     members: list[AssetSpec],
@@ -335,9 +368,10 @@ def run_group(
         group_execution=True,
     )
     try:
+        members = _requested_members(members, runtime)
         for spec in members:
             _gate_run(spec, runtime)
-    except PhloConfigError as refused:
+    except (PhloConfigError, ValueError) as refused:
         raise _fail_without_retry(str(refused)) from refused
     selected = frozenset(spec.key for spec in members)
 
@@ -388,6 +422,11 @@ def run_check(
         asset_capability_overrides=dict(spec.capability_overrides) if spec else {},
         runtime_resources=dict(resources),
     )
+    requested = runtime.requested_assets
+    if requested is not None and check.asset_key not in requested:
+        from airflow.sdk.exceptions import AirflowSkipException
+
+        raise AirflowSkipException(f"{check.asset_key} was not built in this run")
 
     def execute() -> dict[str, Any]:
         candidate: dict[str, Any] = {}

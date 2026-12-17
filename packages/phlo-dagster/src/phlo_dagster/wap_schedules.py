@@ -125,10 +125,21 @@ def launch_unattended_wap(
             f"WAP run {logical_run_id} waits for earlier runs of its assets to settle: "
             + ", ".join(blockers)
         )
-    try:
-        return _submit_unattended_wap(config, trigger, asset_keys, partition_key, partitioned_keys)
-    finally:
-        queue.dequeue(logical_run_id)
+    # The trigger that queued this launch and the queued-launch sensor may
+    # both find it ready now; only the one holding the claim launches it.
+    with queue.claim(logical_run_id) as claimed:
+        if not claimed:
+            return f"WAP run {logical_run_id} is being launched by another evaluation."
+        existing = WapEvidence(_project_root()).read_report(logical_run_id)
+        if existing is not None:
+            queue.dequeue(logical_run_id)
+            return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
+        try:
+            return _submit_unattended_wap(
+                config, trigger, asset_keys, partition_key, partitioned_keys
+            )
+        finally:
+            queue.dequeue(logical_run_id)
 
 
 def _submit_unattended_wap(
@@ -291,9 +302,13 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
     queue.drop_stale()
     messages = []
     for queued in queue.queued():
+        launch = queued.launch
+        if not queued.joinable or "kind" not in launch:
+            # A launch a person is waiting on (phlo materialize, a backfill
+            # partition): their command launches it, not this sensor.
+            continue
         if queue.blockers(queued.logical_run_id):
             continue
-        launch = queued.launch
         trigger = WapTrigger(str(launch["kind"]), str(launch["name"]), str(launch["occurrence"]))
         if trigger.logical_run_id != queued.logical_run_id:
             logger.warning("wap_queued_launch_invalid", logical_run_id=queued.logical_run_id)
