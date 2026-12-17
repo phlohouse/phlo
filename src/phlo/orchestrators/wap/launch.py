@@ -664,9 +664,16 @@ def prepare_wap_launch(
     if resolution is None or not (
         resolution.support.supports_refs and resolution.support.supports_promote
     ):
+        active = f" (the active catalog, {resolution.name}, has none)" if resolution else ""
         raise PhloConfigError(
-            message="WAP materialization requires a catalog with refs and promotion support.",
-            suggestions=["Configure a versioned catalog such as phlo-nessie before enabling wap."],
+            message=(
+                "WAP materialization requires a catalog with refs and promotion support"
+                f"{active}. Nothing was written."
+            ),
+            suggestions=[
+                "Configure a versioned catalog such as phlo-nessie before enabling wap.",
+                "Or set wap.enabled: false in phlo.yaml to write to the catalog directly.",
+            ],
         )
 
     catalog: Any = resolution.provider
