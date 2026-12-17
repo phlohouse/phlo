@@ -46,7 +46,7 @@ def _call(project: LiveProject, tool: str | None, arguments: dict[str, Any] | No
             if tool is None:
                 return [item.name for item in (await client.list_tools()).tools]
             result = await client.call_tool(tool, arguments or {})
-            assert not result.isError, result.content
+            assert not result.is_error, result.content
             return json.loads(result.content[0].text)
 
     return asyncio.run(session())

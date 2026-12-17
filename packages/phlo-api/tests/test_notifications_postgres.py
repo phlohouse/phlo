@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from starlette.requests import Request
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 from phlo_api import incidents, notifications
 
 

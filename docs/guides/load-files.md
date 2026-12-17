@@ -73,6 +73,7 @@ Credentials are always `${NAME}` references to project secrets, set with `phlo s
 )
 def partner(): ...
 
+
 # S3 or any S3-compatible store
 @phlo.ingest.files(
     name="landing",
@@ -84,6 +85,7 @@ def partner(): ...
     },
 )
 def landing(): ...
+
 
 # An email mailbox: each message is a file, attachments are its children
 @phlo.ingest.files(
@@ -113,10 +115,10 @@ Mailboxes are opened read-only: phlo never marks a message read, moves or delete
     location="inbox",
     include=["**/*.pdf", "**/*.xlsx"],  # globs on the path or the file name
     exclude=["tmp/*"],
-    parsers={"*.txt": "log"},          # override the parser for some files
+    parsers={"*.txt": "log"},  # override the parser for some files
     max_file_bytes=200 * 1024 * 1024,  # larger files are catalogued, not read
-    watch=300,                         # check every 5 minutes; False to turn it off
-    cron="0 6 * * *",                  # run on a schedule as well
+    watch=300,  # check every 5 minutes; False to turn it off
+    cron="0 6 * * *",  # run on a schedule as well
 )
 def documents(file, metadata):
     # Optional: return extra metadata for each file, such as a customer from the path.
@@ -162,7 +164,9 @@ class PlateReaderParser:
         return Parsed(
             metadata={"instrument": header},
             parts=(
-                Part("record", "wells", position, record=dict(zip(("well", "value"), row.split(","))))
+                Part(
+                    "record", "wells", position, record=dict(zip(("well", "value"), row.split(",")))
+                )
                 for position, row in enumerate(wells, start=1)
             ),
         )

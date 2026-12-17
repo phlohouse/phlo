@@ -33,11 +33,11 @@ class EventsSchema(pa.DataFrameModel):
 
 
 @phlo.ingest.dlt(
-    table_name="events",          # lands as raw.events; asset key dlt_events
-    unique_key="id",              # merge key for re-runs
+    table_name="events",  # lands as raw.events; asset key dlt_events
+    unique_key="id",  # merge key for re-runs
     validation_schema=EventsSchema,
     group="csv",
-    freshness_hours=(1, 24),      # warn after 1h, error after 24h
+    freshness_hours=(1, 24),  # warn after 1h, error after 24h
 )
 def csv_events(partition_date: str) -> object:
     rows = pd.read_csv("data/events.csv").to_dict(orient="records")

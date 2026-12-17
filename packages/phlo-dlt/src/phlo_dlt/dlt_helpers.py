@@ -552,7 +552,7 @@ def _run_pipeline(pipeline: Any, dlt_source: Any) -> LoadInfo:
         if contract_violation(exc) is not None:
             # A rejected package would otherwise be retried, and the next
             # run's new data ignored, until someone cleared the pipeline.
-            pipeline.drop_pending_packages(with_partial_loads=True)
+            pipeline.abort_packages()
         raise
 
 

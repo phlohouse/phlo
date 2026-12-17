@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.run_analysis import (
@@ -17,7 +17,7 @@ from phlo_mcp.run_analysis import (
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
 
 
-def _register_trace_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: FastMCP) -> None:
+def _register_trace_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
     def get_trace_spans(
@@ -113,7 +113,7 @@ def _trace_filter_payload(**filters: Any) -> dict[str, Any]:
 
 
 def _register_materialization_tools(
-    client: PhloApiClient, tracer: CanonicalTracer, mcp: FastMCP
+    client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer
 ) -> None:
     def _inspect_materialization_payload(
         asset_key_path: str,

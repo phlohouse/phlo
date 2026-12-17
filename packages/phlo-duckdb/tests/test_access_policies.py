@@ -219,7 +219,8 @@ def test_query_page_catalog_and_plans_work_with_policies(lake: EngineAttachment)
             QUERY.validate("SELECT * FROM sales.customers", "lake"), scope="lake", budget=budget
         )
     )
-    assert "region='EU'" in str(plan["rows"])
+    # DuckDB 2 spaces the filter out ("region = 'EU'"); earlier releases did not.
+    assert "region='EU'" in str(plan["rows"]).replace(" ", "")
 
 
 def test_allow_lists_are_refused_because_duckdb_has_no_users() -> None:

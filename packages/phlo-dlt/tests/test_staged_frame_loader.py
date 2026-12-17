@@ -6,6 +6,7 @@ each check, and one check's in-place edits must not leak into the next.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator
 from contextlib import nullcontext
 from pathlib import Path
@@ -95,7 +96,11 @@ def test_check_mutation_does_not_leak_into_next_check(
         # In-place cell writes hit the shared block unless the loader isolates it.
         frame.iloc[:, 0] = -1
         frame.loc[frame.index[0], "value"] = -2
-        frame.drop(frame.index, inplace=True)
+        # pandas 3.1 deprecates inplace=, but user checks written before it still
+        # shrink the frame this way, so keep covering it.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            frame.drop(frame.index, inplace=True)
         return None
 
     def _original_rows_check(frame: pd.DataFrame) -> str | None:

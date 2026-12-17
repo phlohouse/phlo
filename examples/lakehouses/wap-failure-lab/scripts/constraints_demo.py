@@ -44,9 +44,9 @@ from phlo_pandera import clear_quality_checks, get_quality_checks
 from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
 from phlo_postgres.settings_store import PostgresSettingsStore
 from phlo_trino.resource import TrinoResource
+from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
-from testcontainers.postgres import PostgresContainer
 
 
 def ready(url: str, *, trino: bool = False) -> None:

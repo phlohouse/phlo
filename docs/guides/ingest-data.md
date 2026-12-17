@@ -116,35 +116,35 @@ from pandera.pandas import DataFrameModel
 
 
 class ExhibitVersionSchema(DataFrameModel):
-	exhibit_id: str
-	version_id: str
-	description: str
+    exhibit_id: str
+    version_id: str
+    description: str
 
 
 @phlo.ingest.dlt(
-	table_name="exhibit_versions",
-	unique_key="exhibit_id",
-	group="museum",
-	validation_schema=ExhibitVersionSchema,
-	merge_strategy="history",
-	merge_config={
-		"entity_key": "exhibit_id",
-		"version_key": "version_id",
-		"payload_columns": ["description"],
-	},
+    table_name="exhibit_versions",
+    unique_key="exhibit_id",
+    group="museum",
+    validation_schema=ExhibitVersionSchema,
+    merge_strategy="history",
+    merge_config={
+        "entity_key": "exhibit_id",
+        "version_key": "version_id",
+        "payload_columns": ["description"],
+    },
 )
 def exhibit_versions(partition_date: str):
-	return dlt.resource(
-		[
-			{
-				"exhibit_id": "E-42",
-				"version_id": "V-1",
-				"description": "Bronze compass",
-			}
-		],
-		name="exhibit_versions",
-		write_disposition="append",
-	)
+    return dlt.resource(
+        [
+            {
+                "exhibit_id": "E-42",
+                "version_id": "V-1",
+                "description": "Bronze compass",
+            }
+        ],
+        name="exhibit_versions",
+        write_disposition="append",
+    )
 ```
 
 Materialise the same partition twice. The first run inserts one version. The second inserts zero rows and reports `rows_skipped=1`, despite new arrival metadata. Supply V-2 with a changed description to retain both versions. A later V-1 with a different description fails without changing the committed rows, schema, or policy properties.
@@ -169,8 +169,7 @@ Set `on_schema_change` on `@phlo.ingest.dlt` when you want to choose, per source
     validation_schema=Watering,
     on_schema_change="freeze",
 )
-def watering(partition_date: str):
-    ...
+def watering(partition_date: str): ...
 ```
 
 - `evolve` adds new columns as nullable columns. Earlier rows read null.
@@ -189,11 +188,10 @@ Set `pii` on `@phlo.ingest.dlt` to keep raw personal data out of the lakehouse. 
     table_name="customers",
     unique_key="customer_id",
     group="raw",
-    validation_schema=Customer,   # describes the stored shape, so it omits dropped columns
+    validation_schema=Customer,  # describes the stored shape, so it omits dropped columns
     pii={"email": "hash", "phone": "drop", "city": "redact"},
 )
-def customers(partition_date: str):
-    ...
+def customers(partition_date: str): ...
 ```
 
 - `hash` stores a keyed HMAC-SHA256 hex digest. The same input gives the same digest in every run and every table of the project, so the column still joins, but the value cannot be recovered or guessed without the key. Values are hashed exactly as given: `Ada@x.com` and `ada@x.com` differ, so normalise in the source if you need them to match.

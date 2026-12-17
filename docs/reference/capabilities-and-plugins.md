@@ -87,15 +87,18 @@ Package `service.yaml` beside the module and include it in the wheel. The helper
 from phlo.capabilities import AssetSpec
 from phlo.plugins import AssetProviderPlugin, PluginMetadata
 
+
 class WidgetAssets(AssetProviderPlugin):
     metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_assets(self):
-        return [AssetSpec(
-            key="widget/orders",
-            group="widget",
-            description="Orders imported by Widget",
-        )]
+        return [
+            AssetSpec(
+                key="widget/orders",
+                group="widget",
+                description="Orders imported by Widget",
+            )
+        ]
 ```
 
 ```toml
@@ -108,6 +111,7 @@ widget = "acme_widget.plugin:WidgetAssets"
 ```python
 from phlo.capabilities import ObjectStoreSpec, ResourceSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
+
 
 class WidgetResources(ResourceProviderPlugin):
     metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
@@ -132,19 +136,23 @@ Discovery calls the provider methods and registers each returned specification. 
 from phlo.plugins import HookPlugin, PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookRegistration
 
+
 def report(event):
     print(event.event_type)
+
 
 class WidgetHooks(HookPlugin):
     metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
 
     def get_hooks(self):
-        return [HookRegistration(
-            hook_name="widget.report",
-            handler=report,
-            priority=100,
-            failure_policy=FailurePolicy.LOG,
-        )]
+        return [
+            HookRegistration(
+                hook_name="widget.report",
+                handler=report,
+                priority=100,
+                failure_policy=FailurePolicy.LOG,
+            )
+        ]
 ```
 
 ```toml

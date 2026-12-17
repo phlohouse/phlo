@@ -25,9 +25,7 @@ from phlo_iceberg.history_adoption import validate_history_adoption
 
 policy = HistoryPolicy("entity_id", "version_id", ("payload",))
 report = validate_history_adoption("raw.events", policy, ref="migration")
-Path("history-validation.json").write_text(
-	json.dumps(report, indent=2), encoding="utf-8"
-)
+Path("history-validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 print(report["compatible"], report["rows_scanned"], report["issues"])
 ```
 
@@ -47,17 +45,15 @@ After reviewing the report and the legacy comparison contract, run the explicit 
 from phlo_iceberg.history_adoption import adopt_history_table
 
 receipt = adopt_history_table(
-	"raw.events",
-	policy,
-	ref="migration",
-	expected_metadata_location=report["metadata_location"],
-	operation_id="events-history-adoption-2026-10-19",
-	operator="data-platform",
-	reason="Replace the legacy append-only writer after contract review",
+    "raw.events",
+    policy,
+    ref="migration",
+    expected_metadata_location=report["metadata_location"],
+    operation_id="events-history-adoption-2026-10-19",
+    operator="data-platform",
+    reason="Replace the legacy append-only writer after contract review",
 )
-Path("history-adoption.json").write_text(
-	json.dumps(receipt, indent=2), encoding="utf-8"
-)
+Path("history-adoption.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
 ```
 
 Adoption reloads the reviewed revision and repeats the complete validation. A report is not permission to stamp metadata. A changed metadata location requires another dry run and review. The transaction asserts the table UUID, current schema ID, and original snapshot head, including an absent head for an empty table. A definite commit conflict fails without retrying against unreviewed data.

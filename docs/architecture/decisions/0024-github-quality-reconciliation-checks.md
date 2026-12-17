@@ -30,6 +30,8 @@ A new `ReconciliationCheck` class that compares row counts between staging and f
 
 ```python
 import phlo
+
+
 @phlo.quality.pandera(
     table="gold.fct_daily_github_metrics",
     checks=[
@@ -53,6 +55,8 @@ A check that validates computed aggregates match their source:
 
 ```python
 import phlo
+
+
 @phlo.quality.pandera(
     table="gold.fct_daily_github_metrics",
     checks=[

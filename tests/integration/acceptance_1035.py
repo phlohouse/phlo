@@ -17,8 +17,8 @@ import docker
 import httpx
 import pytest
 import uvicorn
+from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
-from testcontainers.postgres import PostgresContainer
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = Path("/tmp/phlo-1035-state.json")

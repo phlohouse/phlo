@@ -35,16 +35,16 @@ OTLPMetricExporter = cast(
 ).OTLPMetricExporter
 OTLPLogExporter = cast(
     Any,
-    importlib.import_module("opentelemetry.exporter.otlp.proto.grpc._log_exporter"),
+    importlib.import_module("opentelemetry.exporter.otlp.proto.grpc.log_exporter"),
 ).OTLPLogExporter
 OTLPSpanExporter = cast(
     Any,
     importlib.import_module("opentelemetry.exporter.otlp.proto.grpc.trace_exporter"),
 ).OTLPSpanExporter
-LoggerProvider = cast(Any, importlib.import_module("opentelemetry.sdk._logs")).LoggerProvider
+LoggerProvider = cast(Any, importlib.import_module("opentelemetry.sdk.logs")).LoggerProvider
 BatchLogRecordProcessor = cast(
     Any,
-    importlib.import_module("opentelemetry.sdk._logs.export"),
+    importlib.import_module("opentelemetry.sdk.logs.export"),
 ).BatchLogRecordProcessor
 MeterProvider = cast(
     Any,

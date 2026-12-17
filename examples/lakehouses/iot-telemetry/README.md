@@ -120,23 +120,23 @@ from datetime import datetime, timezone
 import phlo
 
 promise = phlo.SLA(
-	freshness_hours=2,
-	freshness_column="event_time",
-	freshness_reference_time=datetime(2026, 8, 20, 6, tzinfo=timezone.utc),
+    freshness_hours=2,
+    freshness_column="event_time",
+    freshness_reference_time=datetime(2026, 8, 20, 6, tzinfo=timezone.utc),
 )
 
 
 @phlo.contract(table="raw.telemetry_readings", owner="fleet-operations", sla=promise)
 @phlo.quality.pandera(
-	table="raw.telemetry_readings",
-	asset_key="dlt_telemetry_readings",
-	checks=[],
-	sla=promise,
-	backend="trino",
-	full_table=True,
+    table="raw.telemetry_readings",
+    asset_key="dlt_telemetry_readings",
+    checks=[],
+    sla=promise,
+    backend="trino",
+    full_table=True,
 )
 def telemetry_event_freshness():
-	"""Require a recent event before consumers use fleet health."""
+    """Require a recent event before consumers use fleet health."""
 ```
 
 The explicit SLA creates a blocking freshness check without duplicating its

@@ -2190,7 +2190,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo secrets recipients add`
 
-Let another age key (a teammate's or a server's age1...
+Let another age key (a teammate's or a server's age1... key) decrypt the secrets.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 

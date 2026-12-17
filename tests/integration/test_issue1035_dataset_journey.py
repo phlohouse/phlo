@@ -26,7 +26,7 @@ from phlo_pandera import RangeCheck
 from phlo_pandera.decorator import clear_quality_checks, get_quality_checks, phlo_pandera
 from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
 from phlo_postgres.settings_store import PostgresSettingsStore
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo.dataset.models import TransitionRequest, candidate_dataset_id
 from phlo.dataset.policy import DatasetPolicy, EvidenceCondition, PolicyRule

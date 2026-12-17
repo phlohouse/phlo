@@ -69,6 +69,7 @@ from importlib import resources
 from phlo.plugins import PluginMetadata
 from phlo.plugins.observatory import ObservatoryExtensionPlugin
 
+
 class AcmeExtension(ObservatoryExtensionPlugin):
     metadata = PluginMetadata(name="acme", version="1.0.0", plugin_api=">=1.0,<2")
 
@@ -86,11 +87,13 @@ class AcmeExtension(ObservatoryExtensionPlugin):
             "scope": "extension",
         },
         "ui": {
-            "routes": [{
-                "path": "/extensions/acme",
-                "module": "/acme.js",
-                "export": "registerRoutes",
-            }]
+            "routes": [
+                {
+                    "path": "/extensions/acme",
+                    "module": "/acme.js",
+                    "export": "registerRoutes",
+                }
+            ]
         },
     }
 

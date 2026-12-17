@@ -165,6 +165,7 @@ Phlo can hold a WAP run after its checks pass until a person approves the exact 
 @phlo_ingestion(table_name="orders", unique_key="id", group="sales", approve=True)
 def orders(): ...
 
+
 @phlo.publish(table="marts.orders", approve=True)
 def orders_mart(): ...
 ```

@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from phlo.run_evidence.models import PipelineRun, RunEvent
 from phlo.run_evidence.store import PostgresRunEvidenceStore
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo_api.observatory_api.run_report import router
 

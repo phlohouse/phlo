@@ -55,9 +55,9 @@ def test_deletes_old_rows_and_vacuums_them_away(warehouse: Path) -> None:
         "rows_deleted": 1
     }
     path = str(warehouse / "raw" / "events")
-    assert DeltaTable(path).to_pyarrow_table().column("id").to_pylist() == [2]
+    assert DeltaTable(path).to_pyarrow_table(engine="datafusion").column("id").to_pylist() == [2]
     # The old row is still readable by time travel until history is expired.
-    assert DeltaTable(path, version=0).to_pyarrow_table().num_rows == 2
+    assert DeltaTable(path, version=0).to_pyarrow_table(engine="datafusion").num_rows == 2
 
     planned = store.expire_history(table_name="raw.events", older_than_hours=0, dry_run=True)
     assert planned["status"] == "planned"
@@ -65,10 +65,10 @@ def test_deletes_old_rows_and_vacuums_them_away(warehouse: Path) -> None:
     done = store.expire_history(table_name="raw.events", older_than_hours=0, dry_run=False)
     assert done["status"] == "succeeded"
     with pytest.raises(Exception):  # noqa: B017  # reason: delta-rs raises its own I/O error type
-        DeltaTable(path, version=0).to_pyarrow_table()
+        DeltaTable(path, version=0).to_pyarrow_table(engine="datafusion")
     # Running again is harmless; the surviving row is untouched.
     store.expire_history(table_name="raw.events", older_than_hours=0, dry_run=False)
-    assert DeltaTable(path).to_pyarrow_table().column("id").to_pylist() == [2]
+    assert DeltaTable(path).to_pyarrow_table(engine="datafusion").column("id").to_pylist() == [2]
 
 
 def test_no_history_to_expire_is_a_noop(warehouse: Path) -> None:

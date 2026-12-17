@@ -32,8 +32,8 @@ from phlo_iceberg.settings import get_settings as iceberg_settings
 from phlo_postgres.settings_store import PostgresSettingsStore
 from pyiceberg.schema import Schema
 from pyiceberg.types import IntegerType, LongType, NestedField, StringType
+from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
-from testcontainers.postgres import PostgresContainer
 
 from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
 from phlo.identity.authority import IdentityAuthority

@@ -204,11 +204,14 @@ def logs_cmd(
                 service_names=selected_services,
                 returncode=result.returncode,
             )
-            exc = click.ClickException(
+            # Click 8.5 types exit_code as a class attribute, so carry compose's
+            # code on a one-off subclass rather than on the instance.
+            failure = type(
+                "ComposeLogsFailed", (click.ClickException,), {"exit_code": result.returncode}
+            )
+            raise failure(
                 f"container compose failed with code {result.returncode}: {' '.join(cmd)}"
             )
-            exc.exit_code = result.returncode
-            raise exc
         logger.info(
             "services_logs_completed",
             project_name=project_name,

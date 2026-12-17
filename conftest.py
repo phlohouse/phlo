@@ -264,7 +264,7 @@ def minio_service():
     """Spin up a MinIO container for integration tests."""
     try:
         import docker
-        from testcontainers.minio import MinioContainer
+        from testcontainers.community.minio import MinioContainer
 
         # Try to verify docker access early
         client = docker.from_env()

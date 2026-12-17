@@ -8,9 +8,9 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "opentelemetry-api>=1.36.0",
-    "opentelemetry-sdk>=1.36.0",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.36.0",
+    "opentelemetry-api>=1.46.0",
+    "opentelemetry-sdk>=1.46.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46.0",
 ]
 description = "OpenTelemetry traces and metrics for Phlo"
 name = "phlo-otel"
@@ -40,6 +40,10 @@ text = "OpenTelemetry instrumentation for Phlo hook events."
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+# Ruff 0.17 widened its default rules; keep the set this package is held to.
+select = ["E4", "E7", "E9", "F"]
 
 [tool.setuptools.package-dir]
 "" = "src"

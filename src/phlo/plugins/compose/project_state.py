@@ -48,13 +48,13 @@ def mounts_project(config: dict[str, Any]) -> bool:
                 len(parts) > 2 and "ro" in parts[2].split(",")
             ):
                 return True
-        elif isinstance(volume, dict):
-            if (
-                volume.get("type", "bind") == "bind"
-                and str(volume.get("source")) in _PROJECT_SOURCES
-                and not volume.get("read_only")
-            ):
-                return True
+        elif (
+            isinstance(volume, dict)
+            and volume.get("type", "bind") == "bind"
+            and str(volume.get("source")) in _PROJECT_SOURCES
+            and not volume.get("read_only")
+        ):
+            return True
     return False
 
 

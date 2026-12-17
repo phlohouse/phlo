@@ -46,6 +46,7 @@ This package is **fully auto-configured**:
 import phlo
 from phlo.quality import NullCheck, UniqueCheck
 
+
 @phlo.quality.pandera(
     table="bronze.users",
     checks=[
@@ -62,10 +63,11 @@ def validate_users():
 ```python
 import phlo
 
+
 @phlo.ingest.dlt(
     name="api_data",
     source="rest_api",  # Uses rest_api connector
-    destination="bronze.api_data"
+    destination="bronze.api_data",
 )
 def ingest_api():
     return {"client": {"base_url": "https://api.example.com"}}

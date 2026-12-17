@@ -240,7 +240,7 @@ class DuckLakeResource:
                 rows_deleted = 0
                 if mode == "overwrite":
                     rows_deleted = int(
-                        conn.execute(f"SELECT count(*) FROM {qualified}").fetchone()[0]
+                        conn.execute(f"SELECT count(*) FROM {qualified}").fetchall()[0][0]
                     )
                     conn.execute(f"DELETE FROM {qualified}")
                 if mode == "merge":
@@ -249,7 +249,7 @@ class DuckLakeResource:
                         conn.execute(
                             f"SELECT count(*) FROM {qualified} t "
                             f"WHERE t.{key} IN (SELECT s.{key} FROM staged s)"
-                        ).fetchone()[0]
+                        ).fetchall()[0][0]
                     )
                     if rows_deleted:
                         conn.execute(
@@ -328,7 +328,7 @@ class DuckLakeResource:
         check_ref(override_ref)
         qualified = self._name(table_name).qualified(self.catalog_name)
         with self.connect() as conn:
-            deleted = conn.execute(f"DELETE FROM {qualified} WHERE {predicate}").fetchone()
+            deleted = _first_row(conn.execute(f"DELETE FROM {qualified} WHERE {predicate}"))
         return {"rows_deleted": int(deleted[0]) if deleted else 0}
 
     # -- Readback ----------------------------------------------------------
@@ -372,9 +372,11 @@ class DuckLakeResource:
             schema = self._table_schema(conn, name)
             if schema is None or column not in schema.names:
                 return None
-            row = conn.execute(
-                f"SELECT max({quote_identifier(column)}) FROM {name.qualified(self.catalog_name)}"
-            ).fetchone()
+            row = _first_row(
+                conn.execute(
+                    f"SELECT max({quote_identifier(column)}) FROM {name.qualified(self.catalog_name)}"
+                )
+            )
         return row[0] if row else None
 
     # -- History -----------------------------------------------------------
@@ -428,9 +430,9 @@ class DuckLakeResource:
         check_ref(override_ref)
         name = self._name(table_name)
         with self.connect(read_only=True) as conn:
-            row = conn.execute(
-                f"SELECT count(*) FROM {name.qualified(self.catalog_name)}"
-            ).fetchone()
+            row = _first_row(
+                conn.execute(f"SELECT count(*) FROM {name.qualified(self.catalog_name)}")
+            )
         return int(row[0]) if row else 0
 
     def export_table(
@@ -447,13 +449,16 @@ class DuckLakeResource:
             partition_spec = _table_partition_spec(conn, self.catalog_name, name)
             # One snapshot for the count and every file, so they agree.
             conn.execute("BEGIN")
-            row = conn.execute(
-                f"SELECT count(*) FROM {name.qualified(self.catalog_name)}"
-            ).fetchone()
+            row = _first_row(
+                conn.execute(f"SELECT count(*) FROM {name.qualified(self.catalog_name)}")
+            )
             rows = int(row[0]) if row else 0
-            result = conn.execute(f"SELECT * FROM {name.qualified(self.catalog_name)}")
-            # DuckDB 1.5 renamed fetch_record_batch to to_arrow_reader.
-            open_reader = getattr(result, "to_arrow_reader", None) or result.fetch_record_batch
+            # A relation streams into Arrow; a DB-API result would copy every row.
+            relation = conn.sql(f"SELECT * FROM {name.qualified(self.catalog_name)}")
+            if relation is None:
+                raise PhloConfigError(message=f"Table {name} returned no relation to export")
+            # DuckDB 1.5 renamed fetch_arrow_reader to to_arrow_reader.
+            open_reader = getattr(relation, "to_arrow_reader", None) or relation.fetch_arrow_reader
             reader = open_reader(EXPORT_BATCH_ROWS)
             files: list[Path] = []
             for index, batch in enumerate(_batches(reader)):
@@ -492,7 +497,7 @@ class DuckLakeResource:
         )
         qualified = name.qualified(self.catalog_name)
         with self.connect() as conn:
-            existing = conn.execute(f"SELECT count(*) FROM {qualified}").fetchone()
+            existing = _first_row(conn.execute(f"SELECT count(*) FROM {qualified}"))
             if existing and existing[0] and not replace:
                 raise PhloConfigError(
                     message=f"Table {name} already has {existing[0]} rows",
@@ -501,13 +506,15 @@ class DuckLakeResource:
             columns = ", ".join(quote_identifier(field.name) for field in export.schema)
             conn.execute("BEGIN")
             try:
-                deleted = conn.execute(f"DELETE FROM {qualified}").fetchone() if replace else None
+                deleted = _first_row(conn.execute(f"DELETE FROM {qualified}")) if replace else None
                 inserted = 0
                 for path in export.files:
-                    result = conn.execute(
-                        f"INSERT INTO {qualified} ({columns}) SELECT {columns} "
-                        f"FROM read_parquet({_literal(str(path))})"
-                    ).fetchone()
+                    result = _first_row(
+                        conn.execute(
+                            f"INSERT INTO {qualified} ({columns}) SELECT {columns} "
+                            f"FROM read_parquet({_literal(str(path))})"
+                        )
+                    )
                     inserted += int(result[0]) if result else 0
                 conn.execute("COMMIT")
             except Exception:
@@ -635,9 +642,11 @@ class DuckLakeResource:
         name = self._name(table_name)
         with self.connect(read_only=True) as conn:
             predicate = self._older_than(conn, name, column, cutoff)
-            row = conn.execute(
-                f"SELECT count(*) FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
-            ).fetchone()
+            row = _first_row(
+                conn.execute(
+                    f"SELECT count(*) FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+                )
+            )
         return int(row[0]) if row else 0
 
     def delete_rows_older_than(
@@ -647,9 +656,9 @@ class DuckLakeResource:
         name = self._name(table_name)
         with self.connect() as conn:
             predicate = self._older_than(conn, name, column, cutoff)
-            row = conn.execute(
-                f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
-            ).fetchone()
+            row = _first_row(
+                conn.execute(f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}")
+            )
         return {"rows_deleted": int(row[0]) if row else 0}
 
     def expire_history(
@@ -675,6 +684,17 @@ class DuckLakeResource:
             "snapshots_expired": count,
             "detail": detail,
         }
+
+
+def _first_row(result: Any) -> tuple[Any, ...] | None:
+    """Return a result's first row, reading the result to the end.
+
+    DuckDB 2 keeps a partly read ``execute()`` result open and refuses other work on
+    the connection until it is finished, so a one-row lookup must not stop at
+    ``fetchone()``.
+    """
+    rows = result.fetchall()
+    return rows[0] if rows else None
 
 
 def _literal(value: str) -> str:
@@ -709,10 +729,10 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
         raise PhloConfigError(message=f"deduplication_order_by column {order_by!r} is not staged")
     conn = duckdb.connect()
     try:
-        staged = table  # noqa: F841  # reason: scanned by DuckDB
-        row = conn.execute(
-            f"SELECT count(*) - count(DISTINCT {quote_identifier(key)}) FROM staged"
-        ).fetchone()
+        conn.register("staged", table)
+        row = _first_row(
+            conn.execute(f"SELECT count(*) - count(DISTINCT {quote_identifier(key)}) FROM staged")
+        )
         dupes = row[0] if row else 0
         if not dupes:
             return table
@@ -724,13 +744,12 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
         order = quote_identifier(order_by) if order_by else "phlo_row_number"
         direction = "ASC" if method == "first" else "DESC"
         return arrow_table(
-            conn.execute(
-                f"SELECT * EXCLUDE (phlo_row_number) FROM ("
-                f"SELECT *, row_number() OVER () AS phlo_row_number FROM staged) "
-                f"QUALIFY row_number() OVER (PARTITION BY {quote_identifier(key)} "
-                f"ORDER BY {order} {direction}, phlo_row_number {direction}) = 1 "
-                f"ORDER BY phlo_row_number"
-            )
+            conn,
+            f"SELECT * EXCLUDE (phlo_row_number) FROM ("
+            f"SELECT *, row_number() OVER () AS phlo_row_number FROM staged) "
+            f"QUALIFY row_number() OVER (PARTITION BY {quote_identifier(key)} "
+            f"ORDER BY {order} {direction}, phlo_row_number {direction}) = 1 "
+            f"ORDER BY phlo_row_number",
         )
     finally:
         conn.close()
@@ -783,13 +802,15 @@ def _table_partition_spec(conn: Any, catalog: str, name: TableName) -> list[tupl
 
 def _table_snapshots(conn: Any, catalog: str, name: TableName) -> list[dict[str, Any]]:
     metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
-    table_id = conn.execute(
-        f"SELECT t.table_id FROM {metadata}.ducklake_table t "
-        f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
-        "WHERE s.schema_name = ? AND t.table_name = ? "
-        "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
-        [name.namespace, name.table],
-    ).fetchone()
+    table_id = _first_row(
+        conn.execute(
+            f"SELECT t.table_id FROM {metadata}.ducklake_table t "
+            f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
+            "WHERE s.schema_name = ? AND t.table_name = ? "
+            "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
+            [name.namespace, name.table],
+        )
+    )
     if table_id is None:
         return []
     wanted = {str(name), str(table_id[0])}

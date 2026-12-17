@@ -20,6 +20,7 @@ uv add phlo-testing
 import pytest
 from phlo_testing.fixtures import mock_iceberg_catalog, mock_nessie_client
 
+
 def test_my_ingestion(mock_iceberg_catalog):
     # Test with mocked catalog
     pass

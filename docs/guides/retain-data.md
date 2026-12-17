@@ -20,8 +20,7 @@ Add `retention` to the ingestion decorator:
     validation_schema=Events,
     retention={"column": "event_ts", "keep": "400d", "snapshots": "30d"},
 )
-def events(partition_date: str):
-    ...
+def events(partition_date: str): ...
 ```
 
 - `column` is the date or timestamp column rows are aged by.

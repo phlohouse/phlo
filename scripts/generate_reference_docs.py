@@ -63,9 +63,23 @@ def cell(value: object) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
+def _parameter_default(parameter: Any, context: Any) -> object:
+    """Return the default a command receives for ``parameter``.
+
+    Click 8.5 leaves an unset flag's default as a sentinel; the command still
+    receives the flag's off value, so document that instead.
+    """
+    default = parameter.default
+    if getattr(parameter, "is_flag", False) and getattr(default, "name", None) == "UNSET":
+        return parameter.get_default(context)
+    return default
+
+
 def cli_docs(root: Path) -> tuple[dict[str, object], str]:
     prepare_imports(root)
     try:
+        import click
+
         from phlo.cli.commands.commands import describe_commands
         from phlo.cli.main import cli
     except Exception as exc:
@@ -89,10 +103,12 @@ def cli_docs(root: Path) -> tuple[dict[str, object], str]:
     visit(cli, ["phlo"], "phlo")
     for command in commands:
         command["package"] = owners[command["command"]]
-        for parameter, actual in zip(
-            command["parameters"], concrete[command["command"]].params, strict=True
-        ):
-            parameter.update(default=safe(actual.default), envvar=safe(actual.envvar))
+        concrete_command = concrete[command["command"]]
+        context = click.Context(concrete_command)
+        for parameter, actual in zip(command["parameters"], concrete_command.params, strict=True):
+            parameter.update(
+                default=safe(_parameter_default(actual, context)), envvar=safe(actual.envvar)
+            )
     commands.sort(key=lambda item: item["command"])
     data: dict[str, object] = {
         "schema_version": 1,

@@ -246,6 +246,7 @@ SQL or dataframe code:
 from phlo import grain, range_between, reconcile_aggregate
 from phlo.quality import rules
 
+
 @rules(
     table="gold.summary",
     asset_key="revenue",

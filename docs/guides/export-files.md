@@ -22,26 +22,24 @@ from phlo.exports import ExportContext
 
 
 @phlo.export(
-	name="monthly_sky_survey",
-	destination=".phlo/exports",
-	outputs={"catalog": "catalog.csv", "summary": "summary.json"},
-	max_retries=2,
+    name="monthly_sky_survey",
+    destination=".phlo/exports",
+    outputs={"catalog": "catalog.csv", "summary": "summary.json"},
+    max_retries=2,
 )
 def export_sky_survey(context: ExportContext) -> None:
-	stars = [
-		{"name": "Sirius", "ra": 101.287},
-		{"name": "Vega", "ra": 279.235},
-	]
-	with (context.staging_dir / "catalog.csv").open(
-		"w", encoding="utf-8", newline=""
-	) as handle:
-		writer = csv.DictWriter(handle, fieldnames=["name", "ra"])
-		writer.writeheader()
-		writer.writerows(stars)
-	(context.staging_dir / "summary.json").write_text(
-		json.dumps({"count": len(stars), "run_id": context.run_id}),
-		encoding="utf-8",
-	)
+    stars = [
+        {"name": "Sirius", "ra": 101.287},
+        {"name": "Vega", "ra": 279.235},
+    ]
+    with (context.staging_dir / "catalog.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["name", "ra"])
+        writer.writeheader()
+        writer.writerows(stars)
+    (context.staging_dir / "summary.json").write_text(
+        json.dumps({"count": len(stars), "run_id": context.run_id}),
+        encoding="utf-8",
+    )
 ```
 
 The example uses fixed observations and needs no database. For a real source, declare its asset key in `depends_on` and select data using `context.runtime.routing` and `context.runtime.resources`. Record available snapshot or version references in `context.upstream_versions` under the declared dependency key at the time you read the data. Leave unavailable versions absent. Phlo does not infer versions from a later "latest" lookup.
@@ -74,9 +72,9 @@ from phlo.helpers.artifacts import verify_manifest_checksums
 
 definitions = discover_user_workflows("workflows", clear_registries=True)
 assets = [
-	asset for asset in definitions.assets
-	if isinstance(asset, dg.AssetsDefinition)
-	and dg.AssetKey("monthly_sky_survey") in asset.keys
+    asset
+    for asset in definitions.assets
+    if isinstance(asset, dg.AssetsDefinition) and dg.AssetKey("monthly_sky_survey") in asset.keys
 ]
 result = dg.materialize(assets)
 assert result.success
@@ -85,8 +83,8 @@ manifest = resolve_export_manifest(".phlo/exports", "monthly_sky_survey")
 assert all(verify_manifest_checksums(manifest).values())
 print("Published", manifest.metadata["run_id"])
 for artifact in manifest.artifacts:
-	print(artifact.metadata["name"], artifact.size_bytes, artifact.checksum)
-	print(Path(artifact.uri).read_text(encoding="utf-8"))
+    print(artifact.metadata["name"], artifact.size_bytes, artifact.checksum)
+    print(Path(artifact.uri).read_text(encoding="utf-8"))
 ```
 
 The output includes `Published`, the run ID, both artifact names, SHA-256 checksums, and their file contents. The summary has `count` equal to `2`.

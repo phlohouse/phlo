@@ -7,7 +7,9 @@ dependency, and decorators-2026-05 codemod check/write behavior.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -50,7 +52,7 @@ def _write_spec(path: Path, *, dry_run: bool = False) -> None:
 def test_migrate_validate_passes_for_dry_run_csv() -> None:
     """Validate command accepts minimal dry-run CSV spec."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _write_csv(Path("customers.csv"))
         _write_spec(Path("migrations/customers.yaml"), dry_run=True)
 
@@ -62,7 +64,7 @@ def test_migrate_validate_passes_for_dry_run_csv() -> None:
 
 def test_migrate_validate_bad_yaml_is_clean_error() -> None:
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         spec_path = Path("migrations/bad.yaml")
         spec_path.parent.mkdir(parents=True, exist_ok=True)
         spec_path.write_text("name: [unterminated\n", encoding="utf-8")
@@ -87,7 +89,7 @@ def test_migrate_validate_uses_dry_run_override(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(migrate_commands, "MigrationExecutor", lambda: FakeExecutor())
 
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _write_csv(Path("customers.csv"))
         _write_spec(Path("migrations/customers.yaml"), dry_run=False)
 
@@ -100,7 +102,7 @@ def test_migrate_validate_uses_dry_run_override(monkeypatch: pytest.MonkeyPatch)
 def test_migrate_run_dry_run_writes_history() -> None:
     """Run command executes dry-run migration and records history."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         _write_csv(Path("customers.csv"))
         _write_spec(Path("migrations/customers.yaml"), dry_run=True)
 
@@ -126,7 +128,7 @@ def test_migrate_run_dry_run_writes_history() -> None:
 def test_migrate_list_reads_default_directories() -> None:
     """List command returns migration YAML files from default directories."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         Path("migrations").mkdir(parents=True, exist_ok=True)
         Path("workflows/migrations").mkdir(parents=True, exist_ok=True)
         Path("migrations/a.yaml").write_text("name: a\n", encoding="utf-8")
@@ -142,7 +144,7 @@ def test_migrate_list_reads_default_directories() -> None:
 def test_migrate_status_reads_history_table() -> None:
     """Status command renders recent migration history."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         Path(".phlo/migrations").mkdir(parents=True, exist_ok=True)
         Path(".phlo/migrations/history.jsonl").write_text(
             "\n".join(
@@ -177,7 +179,7 @@ def test_migrate_status_reads_history_table() -> None:
 def test_migrate_decorators_2026_05_check_reports_needed_changes() -> None:
     """Decorators 2026-05 check mode should report legacy provider-coupled API usage."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         workflow_path = Path("workflows/events.py")
         workflow_path.parent.mkdir(parents=True, exist_ok=True)
         workflow_path.write_text(
@@ -206,7 +208,7 @@ def test_migrate_decorators_2026_05_check_reports_needed_changes() -> None:
 def test_migrate_decorators_2026_05_write_updates_files() -> None:
     """Decorators 2026-05 write mode should update legacy imports and decorator calls."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         workflow_path = Path("events.py")
         workflow_path.write_text(
             "\n".join(
@@ -233,7 +235,7 @@ def test_migrate_decorators_2026_05_write_updates_files() -> None:
 def test_migrate_decorators_2026_05_check_passes_when_no_changes_needed() -> None:
     """Decorators 2026-05 check mode should pass when files already use the neutral API."""
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         workflow_path = Path("events.py")
         workflow_path.write_text(
             "\n".join(
@@ -260,7 +262,7 @@ def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     runner = CliRunner()
-    with runner.isolated_filesystem():
+    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         workflow_path = Path("events.py")
         workflow_path.write_text(
             'from phlo_dlt import phlo_ingestion\n\n@phlo_ingestion(table_name="events")\ndef events():\n    pass\n',

@@ -168,7 +168,7 @@ def test_persistent_location_reload_restart_launch_and_pooled_daemon(tmp_path, m
     with ExitStack() as stack:
         dsn = os.environ.get("PHLO_TEST_POSTGRES_DSN")
         if not dsn:
-            from testcontainers.postgres import PostgresContainer
+            from testcontainers.community.postgres import PostgresContainer
 
             postgres = stack.enter_context(
                 PostgresContainer("postgres:18-alpine", password="test").with_kwargs(
