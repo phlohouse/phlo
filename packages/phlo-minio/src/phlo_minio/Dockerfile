@@ -1,4 +1,4 @@
-FROM golang:1.26.12-alpine@sha256:426fae1bef2c468880e78a07e6d4ebf66488d516850a135b8fa2e8abdf45f3dd AS build
+FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS build
 
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 WORKDIR /src
@@ -65,7 +65,7 @@ COPY --from=build /out/ /out/
 COPY --from=build /licenses/ /licenses/
 COPY --from=build /sources/ /sources/
 
-FROM alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS runtime
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/phlohouse/phlo" \
     org.opencontainers.image.licenses="AGPL-3.0-or-later" \

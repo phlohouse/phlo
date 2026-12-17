@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "pandera[pandas]>=0.26.1",
     "pyarrow>=26.0.0,<27",
-    "pyiceberg[pyiceberg-core,s3fs]>=0.11.0,<0.12",
+    "pyiceberg[pyiceberg-core,s3fs]>=0.12,<0.13",
 ]
 description = "Iceberg table-store capability plugin for Phlo"
 name = "phlo-iceberg"

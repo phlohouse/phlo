@@ -25,7 +25,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           enable-cache: true
           cache-suffix: workspace-dev-3.12
 
@@ -108,14 +108,14 @@ jobs:
 
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           enable-cache: true
           cache-suffix: installed-providers
 
       - name: Set up Python 3.12
         uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Install focused Python test dependency
         shell: pwsh

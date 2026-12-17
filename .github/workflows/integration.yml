@@ -82,7 +82,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: workspace-dev-3.12
       - name: Install Python 3.12
         run: uv python install 3.12
@@ -140,7 +140,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: workspace-dev-3.12
       - name: Install Python 3.12
         run: uv python install 3.12
@@ -168,7 +168,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
         env:
           POSTGRES_DB: phlo_ci
           POSTGRES_USER: phlo_ci
@@ -209,7 +209,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.12.1"
+          version: "0.13.17"
           cache-suffix: workspace-dev-3.12
       - name: Install Python 3.12
         run: uv python install 3.12

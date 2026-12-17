@@ -32,7 +32,7 @@ duckdb = "phlo_duckdb.plugin:DuckDBResourceProvider"
 text = "MIT"
 
 [project.optional-dependencies]
-dbt = ["dbt-duckdb>=1.9,<1.12"]
+dbt = ["dbt-duckdb>=1.12,<1.13"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
