@@ -201,14 +201,33 @@ PY
     echo "Mounted Phlo project installed"
 fi
 
-# Development stacks mount the complete repository. Make every source package
-# importable even when the pinned runtime image runs as the unprivileged user
-# and therefore cannot perform a system-wide editable install.
+# Development stacks mount the complete repository. Make the mounted source of
+# each installed package importable even when the pinned runtime image runs as
+# the unprivileged user and therefore cannot perform a system-wide editable
+# install. Only installed packages: a package the project does not use would
+# otherwise load its plugins (and warn that they are not configured) in every
+# task, which neither a real install nor the Dagster stack does.
 if [ "$PHLO_DEV_MODE" = "true" ] && [ -d /opt/phlo-dev ]; then
+    installed_packages="$("$dev_python" - <<'PY' 2>/dev/null || true
+import importlib.metadata
+
+for dist in importlib.metadata.distributions():
+    name = (dist.metadata["Name"] or "").lower().replace("_", "-")
+    if name.startswith("phlo-"):
+        print(name)
+PY
+)"
     for source_dir in /opt/phlo-dev/src /opt/phlo-dev/packages/*/src; do
-        if [ -d "$source_dir" ]; then
-            export PYTHONPATH="$source_dir${PYTHONPATH:+:$PYTHONPATH}"
+        if [ ! -d "$source_dir" ]; then
+            continue
         fi
+        if [ "$source_dir" != /opt/phlo-dev/src ]; then
+            package="$(basename "$(dirname "$source_dir")")"
+            if ! grep -qx "$package" <<< "$installed_packages"; then
+                continue
+            fi
+        fi
+        export PYTHONPATH="$source_dir${PYTHONPATH:+:$PYTHONPATH}"
     done
 fi
 
