@@ -48,7 +48,7 @@ writes:
    shows. Save it as the repository variable (or secret) `OPENCODE_CLIENT_ID`. Each job
    exchanges its GitHub OIDC token for a short-lived OpenCode key
    (`.github/actions/opencode-sign-in`), so no OpenCode key is stored. Both
-   workflows skip cleanly until the variable exists.
+   workflows skip cleanly until the variable or secret exists.
 2. For posts as `phlo-agent`, and for maintenance drafts (pushes made with the
    workflow token do not start CI), add the GitHub App's ID as the repository
    variable `PHLO_AGENT_APP_ID` and a private key as the secret

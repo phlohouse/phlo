@@ -299,6 +299,17 @@ def test_the_agent_step_never_sees_a_github_token(name, agent_job, publish_job) 
     assert "secrets.OPENCODE_API_KEY" not in text
 
 
+@pytest.mark.parametrize("name", ["agent-review.yml", "agent-maintenance.yml"])
+def test_the_client_id_may_be_a_variable_or_a_secret(name) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+    steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+    expected = "${{ vars.OPENCODE_CLIENT_ID || secrets.OPENCODE_CLIENT_ID }}"
+    configured = next(step for step in steps if step.get("id") == "configured")
+    sign_in = next(step for step in steps if "opencode-sign-in" in step.get("uses", ""))
+    assert configured["env"]["CLIENT_ID"] == expected
+    assert sign_in["with"]["client-id"] == expected
+
+
 def test_maintenance_agent_job_cannot_write_and_publish_runs_only_trusted_code() -> None:
     """The agent may rewrite anything in its checkout, so nothing from it runs with a token."""
     jobs = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())["jobs"]
