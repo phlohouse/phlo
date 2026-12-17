@@ -842,7 +842,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
         _settings(second_gold_reviewer=False, require_merge_reason=True)
         catalog.merge_branch.side_effect = None
         catalog.merge_branch.return_value = True
-        monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *_args: True)
+        monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *_args, **_k: True)
         monkeypatch.setattr(
             wap_sensors,
             "_finalize_wap_promotion",

@@ -204,10 +204,9 @@ def _required_closure(
     """Return the root contributions and everything they declare they need.
 
     A contribution that no root reaches is discovered but adds no requirement:
-    an installed provider the project does not use (a second transformation
-    engine, say) must not demand evidence the run will never produce.
-    Dependencies that are not registered stay named so the dependency check
-    reports them.
+    an installed provider the run did not use must not demand evidence the run
+    will never produce. Dependencies that are not registered stay named so the
+    dependency check reports them.
     """
     selected: dict[str, EvidenceProfileContribution] = {}
     pending = list(required)
@@ -221,32 +220,48 @@ def _required_closure(
     return selected
 
 
-def stage_contribution_ids(
+def run_contribution_ids(
     profile_id: str,
     profile_version: str,
-    stage_type: str,
-    provider: str | None,
     contributions: Iterable[EvidenceProfileContribution],
+    *,
+    required_providers: Iterable[str],
+    used_providers: Iterable[str] | None,
 ) -> tuple[str, ...]:
-    """Return the contributions that fill one stage slot of a profile.
+    """Return the contributions one run's evidence must satisfy.
 
-    With a selected ``provider`` the slot is that provider's contribution, and
-    a ``<provider>.<stage>`` placeholder when it has none, so the profile is
-    reported unavailable rather than silently healthy. Without a selection
-    every discovered contribution for the stage is required (fail closed), and
-    a bare ``<stage>`` placeholder stands in when there is none.
+    A run is held to the contributions of the providers it used, and no others:
+    an ingestion-only run cannot produce transform evidence. Every provider
+    contributes under its own name (``EvidenceProfileContribution.provider``),
+    so nothing here names one.
+
+    ``required_providers`` are providers the run used by construction (the
+    orchestrator that observed it, the catalogue that published it). One
+    without a contribution is named as a ``<provider>.<profile>`` placeholder,
+    so the profile is unavailable rather than silently healthy.
+    ``used_providers`` are the providers the run's assets declared or its
+    stored evidence shows; those add their contributions when installed.
+    ``None`` means the run's providers could not be read, which fails closed:
+    every discovered contribution for the profile is required.
     """
-    matching = sorted(
-        contribution.contribution_id
+    matching = [
+        contribution
         for contribution in contributions
-        if contribution.profile_id == profile_id
-        and contribution.profile_version == profile_version
-        and any(stage.stage_type == stage_type for stage in contribution.stages)
-        and (provider is None or contribution.provider == provider)
-    )
-    if matching:
-        return tuple(matching)
-    return (f"{provider}.{stage_type}",) if provider else (stage_type,)
+        if contribution.profile_id == profile_id and contribution.profile_version == profile_version
+    ]
+
+    def ids_for(provider: str) -> list[str]:
+        return sorted(c.contribution_id for c in matching if c.provider == provider)
+
+    selected: set[str] = set()
+    for provider in required_providers:
+        selected.update(ids_for(provider) or [f"{provider}.{profile_id}"])
+    if used_providers is None:
+        selected.update(c.contribution_id for c in matching)
+    else:
+        for provider in used_providers:
+            selected.update(ids_for(provider))
+    return tuple(sorted(selected))
 
 
 def _validate_contribution_dependencies(

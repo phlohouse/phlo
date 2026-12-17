@@ -40,6 +40,12 @@ The alerting package consumes hook events through `AlertingHookPlugin`. The line
 
 The bus discovers core telemetry and run-evidence providers lazily, then discovers installed plugin providers through the hook entry point group. Install the package that owns the integration before expecting its handler to be registered.
 
+## Run evidence providers
+
+A package that contributes to an evidence profile (for example the WAP profile) sets `evidence_provider` on the hook events and observations it emits, using the provider name of its own contribution. The run-evidence recorder files each stage under that provider. Events without one are kept under `hook` and satisfy no contribution.
+
+Its asset decorator also declares the provider on the assets it builds with `phlo.run_evidence.declared.evidence_providers_tag(...)`, which adds a `phlo/evidence.<provider>: declared` tag. WAP promotion requires the contributions of the providers a run's assets declared or its evidence shows, plus the orchestrator's and the publishing catalogue's ([ADR 0125](../architecture/decisions/0125-wap-evidence-follows-the-run.md)). Code that writes on behalf of a run, such as a table store, reports to it inside `phlo.run_evidence.evidence_scope(...)`.
+
 ## Class reference
 
 See [Plugin API](plugin-api.md) for the plugin entry points, service definitions, and extension interfaces.

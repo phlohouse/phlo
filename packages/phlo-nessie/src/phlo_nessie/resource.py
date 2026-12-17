@@ -44,6 +44,9 @@ _MAX_RETRIES = 3
 # scratch branch at the pinned target hash, then fast-forwards the target to
 # that merge commit. The branch prefix is not the WAP-owned prefix, so branch
 # sweeps never mistake it for a run's branch.
+# The provider named by this package's evidence profile contribution; WAP
+# publication through this catalogue is evidence for it.
+EVIDENCE_PROVIDER = "nessie"
 PUBLISH_BRANCH_PREFIX = "phlo-publish-"
 PUBLISHED_SOURCE_PROPERTY = "phlo.published_source_hash"
 _BACKOFF_SCHEDULE = [0.5, 1.0]
@@ -72,6 +75,8 @@ class NessieResource:
 
     Uses exponential backoff retry on connection errors and 5xx responses.
     """
+
+    evidence_provider = EVIDENCE_PROVIDER
 
     def __init__(self, base_url: str | None = None):
         """Initialize a Nessie client.

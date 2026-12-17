@@ -181,7 +181,8 @@ def test_real_ingestion_quality_core_publication_restart_and_report(
             assert blocked.status.value == "blocked"
             assert service().record(candidate).current_state == "review"
             failed_report = build_run_report(evidence_store, project, "failed-quality", 1)
-            assert failed_report.quality and not failed_report.quality[0].passed
+            # The staged contract passes; the range check is the one that fails.
+            assert [q for q in failed_report.quality if not q.passed]
             assert failed_report.outputs
 
             # Recover by replacing the real table, then run the same producers.
@@ -459,8 +460,10 @@ def test_real_dagster_producers_publication_terminal_and_restart(
                 assert not iceberg_catalog.table_exists(table_id)
                 quality_run_id = launch("failed-quality", dg.DagsterRunStatus.FAILURE)
                 failed = reports["failed-quality"]
-                assert failed.outputs and failed.quality and not failed.quality[0].passed
-                assert failed.quality[0].blocking and failed.quality[0].failed_count == 1
+                # The staged contract passes; the range check is the one that fails.
+                (failed_check,) = [q for q in failed.quality if not q.passed]
+                assert failed.outputs and failed_check.blocking and failed_check.failed_count == 1
+                assert len(failed.outputs) == 1, repr(failed.outputs)
                 assert failed.outputs[0].record_count == 1
                 assert transition(candidate, "promote", "blocked").status.value == "blocked"
                 assert service().record(candidate).current_state == "review"

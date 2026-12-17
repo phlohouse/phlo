@@ -209,6 +209,22 @@ def test_strict_domain_quality_failure_preserves_main_through_wap_and_evidence(
         resource["resource_kind"] == "quality_check" and resource["metadata"]["status"] == "failed"
         for resource in resources
     )
+    # Both checks reach the run's evidence before the run fails; the Pandera
+    # contract under the Pandera provider, the domain check undeclared.
+    quality = {
+        result["check_id"]: bool(result["passed"])
+        for result in evidence_store.list_quality_results(
+            "project-domain-quality", "run-domain-quality-failure"
+        )
+    }
+    assert quality == {"pandera_contract": True, "quality_<lambda>": False}
+    stage_providers = {
+        (stage["stage_type"], stage["provider"])
+        for stage in evidence_store.list_stages(
+            "project-domain-quality", "run-domain-quality-failure"
+        )
+    }
+    assert {("ingest", "dlt"), ("check", "pandera"), ("check", "hook")} <= stage_providers
 
 
 def test_blessed_decorator_persists_runtime_correlation(monkeypatch, tmp_path) -> None:
@@ -655,6 +671,9 @@ def test_dlt_ingestion_asset_has_provider_neutral_metadata() -> None:
 
     assert asset.tags["provider"] == "dlt"
     assert asset.tags["asset_type"] == "ingestion"
+    # A validated table is evidence for dlt and for its Pandera contract.
+    assert asset.tags["phlo/evidence.dlt"] == "declared"
+    assert asset.tags["phlo/evidence.pandera"] == "declared"
     assert asset.metadata["provider"] == "dlt"
     assert asset.metadata["asset_type"] == "ingestion"
     assert asset.metadata["table_name"] == "events"

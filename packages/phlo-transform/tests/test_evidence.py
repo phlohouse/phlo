@@ -167,8 +167,44 @@ def test_events_carry_the_project_and_attempt_the_evidence_store_needs(
 
     list(specs["orders"].run.fn(runtime))
 
-    assert emitted
-    for event in emitted:
+    # Log records reach the bus too when an earlier test bridged logging into it.
+    evidence = [event for event in emitted if event.event_type != "log.record"]
+    assert evidence
+    for event in evidence:
         assert event.correlation.project_id == "lakehouse"
         assert event.correlation.run_id == "dagster-run-1"
         assert event.correlation.attempt == 2
+
+
+def test_events_declare_the_transform_provider_and_record_the_run_report(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+) -> None:
+    """The WAP profile matches stages by provider and needs one transform artifact."""
+    from phlo.run_evidence import SQLiteRunEvidenceStore
+    from phlo.run_evidence.declared import declared_evidence_providers
+    from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
+
+    store = SQLiteRunEvidenceStore(":memory:")
+    recorder = CoreRunEvidenceHookProvider(store)
+    monkeypatch.setattr(
+        "phlo.hooks.bus.HookBus.emit", lambda self, event: recorder._handle_event(event)
+    )
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    runtime = FakeRuntimeContext(run_id="dagster-run-1", tags={"phlo/project_id": "lakehouse"})
+
+    list(specs["orders"].run.fn(runtime))
+
+    assert declared_evidence_providers(specs["orders"].tags) == {"transform"}
+    stages = store.list_stages("lakehouse", "dagster-run-1")
+    assert {(stage["stage_type"], stage["provider"]) for stage in stages} >= {
+        ("transform", "transform"),
+        ("lineage", "transform"),
+    }
+    (artifact,) = store.list_artifacts("lakehouse", "dagster-run-1")
+    assert artifact["artifact_kind"] == "transform_run_report"

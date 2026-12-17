@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,7 +44,14 @@ from phlo.orchestrators.wap.launch import (
     write_wap_report,
 )
 from phlo.plugins.observatory_settings import StorageUnavailableError, get_operational_settings
+from phlo.run_evidence.declared import union_declared_providers
 from phlo.run_evidence.emit import emit_observation
+from phlo.run_evidence.hooks import UNDECLARED_EVIDENCE_PROVIDER
+from phlo.run_evidence.profiles import (
+    compose_evidence_profile,
+    discover_evidence_contributions,
+    run_contribution_ids,
+)
 from phlo.run_evidence.reconciliation import RequiredEvidenceProfile, RunReconciler
 from phlo.run_evidence.store import default_run_evidence_store
 from phlo.wap_approval import (
@@ -107,53 +115,71 @@ DEFAULT_RETENTION_HOURS = 24
 # Who launched a run, recorded by the orchestrators' launchers.
 PHLO_LAUNCHED_BY_TAG = "phlo/launched_by"
 
-# The ADR-frozen blessed contribution set for the WAP profile. Provider
-# contributors register declaratively (Plan 008); until all are present,
-# composition reports unavailable and the promoted run is not marked reconciled.
-# The transform slot is filled by the project's transformation provider
-# (ADR 0126), so dbt and phlo-transform projects both compose a full profile.
-WAP_REQUIRED_CONTRIBUTIONS = (
-    "dlt.ingest",
-    "pandera.check",
-    "iceberg.snapshot",
-    "nessie.catalog",
-)
-WAP_TRANSFORM_STAGE = "transform"
+WAP_PROFILE_ID = "wap"
+WAP_PROFILE_VERSION = "1"
 
 
-def wap_required_contributions(
-    orchestrator: str, contributions: Sequence[Any] | None = None
-) -> tuple[str, ...]:
-    """The WAP profile's contributions: the data stages, the active transformation
-    provider's slot, and the orchestrator's terminal evidence."""
-    from phlo.config.transformation import DEFAULT_PROVIDER, active_transformation_provider
-    from phlo.run_evidence.profiles import (
-        discover_evidence_contributions,
-        stage_contribution_ids,
-    )
+@dataclass(frozen=True)
+class EvidenceContext:
+    """What one promotion tick knows about the providers a run used.
 
-    if contributions is None:
-        contributions = discover_evidence_contributions()
-    provider = active_transformation_provider() or DEFAULT_PROVIDER
-    transform = stage_contribution_ids("wap", "1", WAP_TRANSFORM_STAGE, provider, contributions)
-    return (*WAP_REQUIRED_CONTRIBUTIONS, *transform, f"{orchestrator}.terminal")
-
-
-def _wap_evidence_profile(orchestrator: str = "dagster"):
-    """Lazily resolve the composed WAP evidence profile through core.
-
-    Returns the composed profile (possibly unavailable) instead of a static,
-    provider-owned requirement set. ``orchestrator`` names the evidence source
-    that observed the run; it contributes the terminal requirements.
+    ``asset_tags`` maps each asset key the orchestrator defines to its tags,
+    where assets declare the evidence providers that report for them; None
+    means the definitions could not be read, which holds the run to every
+    installed contribution (fail closed). ``catalog_provider`` is the
+    evidence provider of the catalogue that publishes WAP runs, if it has one.
     """
-    from phlo.run_evidence.profiles import (
-        compose_evidence_profile,
-        discover_evidence_contributions,
-    )
 
-    contributions = discover_evidence_contributions()
-    return compose_evidence_profile(
-        "wap", "1", wap_required_contributions(orchestrator, contributions), contributions
+    asset_tags: Mapping[str, Mapping[str, str]] | None = None
+    catalog_provider: str | None = None
+
+
+_EVIDENCE_CONTEXT: ContextVar[EvidenceContext | None] = ContextVar(
+    "phlo_wap_evidence_context", default=None
+)
+
+
+def _evidence_context() -> EvidenceContext:
+    """The current tick's evidence context; outside a tick, nothing is known."""
+    return _EVIDENCE_CONTEXT.get() or EvidenceContext()
+
+
+def _catalog_evidence_provider(catalog: Any) -> str | None:
+    """The evidence provider a catalogue names for its publications, if any."""
+    provider = getattr(catalog, "evidence_provider", None)
+    return provider if isinstance(provider, str) and provider.strip() else None
+
+
+def _declared_providers(run: Any, asset_tags: Mapping[str, Mapping[str, str]] | None):
+    """Providers the run's assets declare; None when the definitions were unreadable."""
+    if asset_tags is None:
+        return None
+    selection = getattr(run, "asset_selection", None)
+    # A run without an explicit selection may materialize any asset.
+    keys = [_asset_key_text(key) for key in selection] if selection else list(asset_tags)
+    return union_declared_providers(asset_tags.get(key) for key in keys)
+
+
+def wap_run_contributions(
+    orchestrator: str,
+    *,
+    catalog_provider: str | None,
+    used_providers: Iterable[str] | None,
+    contributions: Iterable[Any],
+) -> tuple[str, ...]:
+    """The WAP contributions one run's evidence must satisfy.
+
+    The orchestrator that observed the run and the catalogue that published
+    it always apply; the other providers apply when the run used them (its
+    assets declared them or its evidence shows them). Nothing here names a
+    provider: each contributes under its own name.
+    """
+    return run_contribution_ids(
+        WAP_PROFILE_ID,
+        WAP_PROFILE_VERSION,
+        contributions,
+        required_providers=(orchestrator, *((catalog_provider,) if catalog_provider else ())),
+        used_providers=used_providers,
     )
 
 
@@ -779,38 +805,96 @@ def _publication_target(run: Any) -> str:
     return verified.binding["context"]["target_ref"]
 
 
-def _reconcile_promoted_wap_run(run: Any, instance: Any) -> bool:
-    """Persist the orchestrator's authoritative history under the WAP logical identity."""
+def _reconcile_promoted_wap_run(run: Any, instance: Any, *, report: bool = False) -> bool:
+    """Persist the orchestrator's authoritative history under the WAP logical identity.
+
+    The run is reconciled against the WAP profile of the providers it used.
+    With ``report`` the outcome (complete, or what is missing) goes into its
+    WAP report; that is the final reconciliation, after the publication itself
+    became evidence. Returns False only when reconciliation could not run.
+    """
     dagster_run_id = getattr(run, "run_id", None)
     project_id = _project_id_for_run(run)
+    logical_run_id = _logical_run_id(run)
     if not dagster_run_id or not project_id:
         return False
+    context = _evidence_context()
     try:
         source = instance.evidence_source(project_id=project_id)
-        orchestrator = str(getattr(source, "name", "") or "dagster")
-        composed = _wap_evidence_profile(orchestrator)
-        if not composed.available:
-            logger.warning(
-                "wap_promoted_run_evidence_profile_unavailable",
-                dagster_run_id=dagster_run_id,
-                missing=composed.missing_contribution_ids,
-            )
-            # Fall back to a minimal profile when provider contributions
-            # are not registered; the observed provider still has to match.
-            profile = RequiredEvidenceProfile(profile_id="wap", version="1", provider=orchestrator)
-        else:
-            profile = composed.profile
+        orchestrator = str(getattr(source, "name", "") or "")
+        if not orchestrator:
+            raise ValueError("the evidence source does not name its orchestrator")
         with default_run_evidence_store() as store:
-            RunReconciler(store, source).reconcile(project_id, dagster_run_id, profile)
-        return True
+            declared = _declared_providers(run, context.asset_tags)
+            used = None
+            if declared is not None:
+                observed = {
+                    str(stage["provider"])
+                    for stage in store.list_stages(project_id, logical_run_id)
+                    if stage.get("provider")
+                    and stage["provider"] not in {UNDECLARED_EVIDENCE_PROVIDER, orchestrator}
+                }
+                used = declared | observed
+            contributions = discover_evidence_contributions()
+            composed = compose_evidence_profile(
+                WAP_PROFILE_ID,
+                WAP_PROFILE_VERSION,
+                wap_run_contributions(
+                    orchestrator,
+                    catalog_provider=context.catalog_provider,
+                    used_providers=used,
+                    contributions=contributions,
+                ),
+                contributions,
+            )
+            if composed.available:
+                profile = composed.profile
+            else:
+                logger.warning(
+                    "wap_promoted_run_evidence_profile_unavailable",
+                    dagster_run_id=dagster_run_id,
+                    missing=composed.missing_contribution_ids,
+                )
+                # Without a full profile the observed provider still has to
+                # match; the report below says the profile was unavailable.
+                profile = RequiredEvidenceProfile(
+                    profile_id=WAP_PROFILE_ID, version=WAP_PROFILE_VERSION, provider=orchestrator
+                )
+            decision = RunReconciler(store, source).reconcile(project_id, dagster_run_id, profile)
     except Exception:
         logger.warning(
             "wap_promoted_run_reconciliation_failed",
             dagster_run_id=dagster_run_id,
-            logical_run_id=_logical_run_id(run),
+            logical_run_id=logical_run_id,
             exc_info=True,
         )
         return False
+    if not report:
+        return True
+    reconciled = getattr(decision.evidence_completeness, "value", decision.evidence_completeness)
+    completeness = str(reconciled) if composed.available else "incomplete"
+    missing = [
+        *(f"contribution:{item}" for item in composed.missing_contribution_ids),
+        *(str(item) for item in decision.missing_evidence),
+    ]
+    if completeness != "complete":
+        logger.warning(
+            "wap_promoted_run_evidence_incomplete",
+            logical_run_id=logical_run_id,
+            evidence_completeness=completeness,
+            missing_evidence=missing,
+        )
+    write_wap_report(
+        logical_run_id,
+        evidence_completeness=completeness,
+        missing_evidence=missing,
+        evidence_profile={
+            "contributions": list(composed.required_contribution_ids),
+            "digest": composed.digest,
+            "available": composed.available,
+        },
+    )
+    return True
 
 
 def _emit_wap_observation(
@@ -855,6 +939,8 @@ def _emit_wap_observation(
         status=status,
         run_status=run_status,
         producer="phlo-dagster-nessie",
+        # The publication is the catalogue's publish stage.
+        evidence_provider=_evidence_context().catalog_provider,
         catalog_change={
             "operation": operation,
             "catalog_ref": catalog_ref,
@@ -1226,12 +1312,22 @@ def _finalize_wap_promotion(
         merge_outcome="deleted" if source_deleted else "failed",
         metadata={"target_ref": target_catalog_ref},
     )
+    # Reconcile again now the publication itself is evidence, so the
+    # catalogue's publish stage and catalog change count. The pre-publication
+    # reconciliation already proved the store reachable; if this one cannot
+    # run, the report says the outcome is unknown rather than blocking.
+    if not _reconcile_promoted_wap_run(run, instance, report=True):
+        write_wap_report(logical_run_id, evidence_completeness="unknown")
     instance.mark_promoted(run.run_id)
     return write_wap_report(logical_run_id, delivery_complete=True)
 
 
 def promote_wap_runs(
-    instance: WapRunStore, *, cursor: str | None, approval_policy: _ApprovalPolicy
+    instance: WapRunStore,
+    *,
+    cursor: str | None,
+    approval_policy: _ApprovalPolicy,
+    asset_tags: Mapping[str, Mapping[str, str]] | None = None,
 ) -> str | None:
     """Publish pipeline branches whose runs succeeded with all checks passing.
 
@@ -1252,6 +1348,34 @@ def promote_wap_runs(
     query_catalog_manager = (
         None if configured_strategy == WAP_STRATEGY_SNAPSHOT else _load_ref_query_catalog_manager()
     )
+    token = _EVIDENCE_CONTEXT.set(
+        EvidenceContext(
+            asset_tags=asset_tags,
+            catalog_provider=_catalog_evidence_provider(catalog),
+        )
+    )
+    try:
+        return _promote_runs(
+            instance,
+            cursor=cursor,
+            approval_policy=approval_policy,
+            configured_strategy=configured_strategy,
+            catalog=catalog,
+            query_catalog_manager=query_catalog_manager,
+        )
+    finally:
+        _EVIDENCE_CONTEXT.reset(token)
+
+
+def _promote_runs(
+    instance: WapRunStore,
+    *,
+    cursor: str | None,
+    approval_policy: _ApprovalPolicy,
+    configured_strategy: str,
+    catalog: Any,
+    query_catalog_manager: Any,
+) -> str | None:
 
     evaluation_time = datetime.now(UTC)
     cursor_ts = None

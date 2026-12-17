@@ -70,6 +70,7 @@ from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
 from phlo.wap_approval import approval_tags
+from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
@@ -79,7 +80,9 @@ from phlo_dlt.dlt_helpers import (
     get_catalog_system_from_context,
     get_write_branch_from_context,
 )
+from phlo_dlt.evidence import EVIDENCE_PROVIDER
 from phlo_dlt.executor import DomainQualityValidationError, validate_runtime_options
+from phlo_dlt.pandera_checks import EVIDENCE_PROVIDER as PANDERA_EVIDENCE_PROVIDER
 from phlo_dlt.pandera_checks import (
     PANDERA_CONTRACT_CHECK_NAME,
     PanderaContractValidationError,
@@ -771,7 +774,20 @@ def phlo_ingestion(
             group=group,
             description=func.__doc__ or f"Ingests {table_config.table_name} data to table_store",
             kinds={"dlt", "table_store"},
-            tags={"provider": "dlt", "asset_type": "ingestion", "source": "dlt", **approval},
+            tags={
+                "provider": "dlt",
+                "asset_type": "ingestion",
+                "source": "dlt",
+                **approval,
+                # dlt always reports ingestion; a validated table also reports
+                # its Pandera contract result.
+                **evidence_providers_tag(
+                    EVIDENCE_PROVIDER,
+                    PANDERA_EVIDENCE_PROVIDER
+                    if validate and table_config.validation_schema is not None
+                    else None,
+                ),
+            },
             metadata={
                 "provider": "dlt",
                 "asset_type": "ingestion",

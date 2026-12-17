@@ -121,6 +121,7 @@ def promote_wap(assets: list[AssetSpec]) -> str | None:
         wap.AirflowWapRunStore(),
         cursor=cursor,
         approval_policy=promotion.approval_policy(wap.approval_assets(assets)),
+        asset_tags={spec.key: dict(spec.tags or {}) for spec in assets},
     )
     if next_cursor and next_cursor != cursor:
         Variable.set(_WAP_CURSOR_VARIABLE, next_cursor)

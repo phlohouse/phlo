@@ -299,13 +299,13 @@ def test_promotion_tick_keeps_its_cursor(monkeypatch):
     monkeypatch.setattr("airflow.sdk.Variable", Variable)
     monkeypatch.setattr(wap, "AirflowWapRunStore", lambda: "store")
 
-    def promote(store, *, cursor, approval_policy):
-        calls.append((store, cursor))
+    def promote(store, *, cursor, approval_policy, asset_tags):
+        calls.append((store, cursor, asset_tags))
         return "2026-12-17T12:00:00+00:00"
 
     monkeypatch.setattr("phlo.orchestrators.wap.promotion.promote_wap_runs", promote)
     assert platform.promote_wap([]) == "2026-12-17T12:00:00+00:00"
-    assert calls == [("store", "2026-12-17T11:00:00+00:00")]
+    assert calls == [("store", "2026-12-17T11:00:00+00:00", {})]
     assert stored["phlo_wap_promotion_cursor"] == "2026-12-17T12:00:00+00:00"
 
 

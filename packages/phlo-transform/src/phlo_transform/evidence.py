@@ -3,12 +3,16 @@
 A transform run reports itself through the same provider-neutral hook events
 as dbt: ``transform.start`` and ``transform.end`` around the engine invocation,
 with the built relations, and ``lineage.edges`` from each model's upstream
-assets. The run-evidence store, catalogues and lineage sinks then see
-phlo-transform tables without knowing which engine built them.
+assets. Each carries this package's evidence provider, and the engine's run
+report is recorded as the transform stage's artifact. The run-evidence store,
+catalogues and lineage sinks then see phlo-transform tables without knowing
+which engine built them.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -21,6 +25,7 @@ from phlo.hooks import (
     TransformEventContext,
     TransformEventEmitter,
 )
+from phlo.run_evidence import emit_observation
 
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 
@@ -74,6 +79,10 @@ class RunEvents:
             partition_key=partition_key,
             job_name=getattr(runtime, "job_name", None),
         )
+        self._project_id = project_id
+        self._run_id = run_id
+        self._attempt = attempt
+        self._asset_key = asset_key
         tags = {"tool": TOOL}
         self._transform = TransformEventEmitter(
             TransformEventContext(
@@ -86,11 +95,16 @@ class RunEvents:
                 model_names=sorted(model.name for model in self._models.values()),
                 tags=tags,
                 correlation=correlation,
+                evidence_provider=PROVIDER,
             )
         )
         self._lineage = LineageEventEmitter(
             LineageEventContext(
-                project_id=project_id, run_id=run_id, tags=tags, correlation=correlation
+                project_id=project_id,
+                run_id=run_id,
+                tags=tags,
+                correlation=correlation,
+                evidence_provider=PROVIDER,
             )
         )
 
@@ -130,6 +144,8 @@ class RunEvents:
                 "transform_counts": report.get("counts") or {},
             },
         )
+        if payload:
+            self._record_run_report(payload, error=error)
         if error:
             return
         edges = self.edges()
@@ -141,5 +157,42 @@ class RunEvents:
                 operation_id=f"transform:{report.get('run_id') or 'run'}",
             )
 
+    def _record_run_report(self, report: Mapping[str, Any], *, error: str | None) -> None:
+        """Record the engine's run report as the transform stage's artifact."""
+        if not self._project_id or not self._run_id:
+            return
+        content = json.dumps(report, sort_keys=True, default=str).encode("utf-8")
+        checksum = hashlib.sha256(content).hexdigest()
+        engine_run = str(report.get("run_id") or checksum[:16])
+        key = self._asset_key or "run"
+        emit_observation(
+            project_id=self._project_id,
+            run_id=self._run_id,
+            attempt=self._attempt,
+            observation_type="transform",
+            status="failed" if error else "success",
+            producer=TOOL,
+            evidence_provider=PROVIDER,
+            # The artifact belongs to the transform stage the engine's own
+            # events opened, so it names the same tool.
+            tool=TOOL,
+            asset_key=self._asset_key,
+            artifacts=[
+                {
+                    "artifact_id": f"{self._attempt}:{TOOL}:{key}:{engine_run}",
+                    "artifact_kind": "transform_run_report",
+                    "content_type": "application/json",
+                    "checksum": checksum,
+                    "resource_identity": {
+                        "resource_type": "transform_run_report",
+                        "resource_id": f"{key}:{engine_run}",
+                        "tenant": self._project_id,
+                        "attributes": {},
+                    },
+                }
+            ],
+            identity_parts=("run_report", key, checksum),
+        )
 
-__all__ = ["CONTRIBUTION_ID", "RunEvents", "evidence_profile_contributions"]
+
+__all__ = ["CONTRIBUTION_ID", "PROVIDER", "RunEvents", "evidence_profile_contributions"]

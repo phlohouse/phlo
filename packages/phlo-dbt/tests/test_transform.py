@@ -655,6 +655,68 @@ def test_run_transform_emits_runtime_correlation(
     assert telemetry_events[0].correlation.partition_key == "2026-03-08"
 
 
+def test_run_transform_records_evidence_for_the_logical_run_and_project(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Without a project the evidence recorder dropped every dbt event (WAP gap)."""
+    from phlo.capabilities.runtime import RuntimeRouting
+    from phlo.hooks.events import LineageEvent, RunEvidenceObservationEvent
+    from phlo_dbt.evidence import EVIDENCE_PROVIDER
+
+    bus = SimpleNamespace(events=[])
+    bus.emit = bus.events.append
+    monkeypatch.setattr("phlo.hooks.emitters.get_hook_bus", lambda: bus)
+    monkeypatch.setattr("phlo.run_evidence.emit.get_hook_bus", lambda: bus)
+    manifest = {
+        "nodes": {
+            "model.p.orders": {
+                "resource_type": "model",
+                "name": "orders",
+                "depends_on": {"nodes": ["model.p.raw"]},
+            },
+            "model.p.raw": {"resource_type": "model", "name": "raw", "depends_on": {"nodes": []}},
+        },
+        "sources": {},
+    }
+
+    def fake_run_command(args: list[str], env: dict[str, str] | None = None):
+        target = Path(args[args.index("--target-path") + 1])
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "manifest.json").write_text(json.dumps(manifest))
+        (target / "run_results.json").write_text(json.dumps({"results": []}))
+        return subprocess.CompletedProcess(["dbt", *args], 0, "PASS=1 TOTAL=1", "")
+
+    transformer = DbtTransformer(
+        context=SimpleNamespace(
+            run_id="physical-run",
+            asset_key="orders",
+            routing=RuntimeRouting(run_id="logical-run", project_id="shop", attempt=2),
+        ),
+        logger=get_logger("test_dbt_transformer_evidence"),
+        project_dir=tmp_path,
+        profiles_dir=tmp_path,
+    )
+    monkeypatch.setattr(transformer, "_run_command", fake_run_command)
+
+    assert transformer.run_transform(parameters={"generate_docs": False}).status == "success"
+
+    transform = [event for event in bus.events if isinstance(event, TransformEvent)]
+    assert {(e.correlation.project_id, e.correlation.run_id) for e in transform} == {
+        ("shop", "logical-run")
+    }
+    assert {e.evidence_provider for e in transform} == {EVIDENCE_PROVIDER}
+    assert all(e.correlation.attempt == 2 for e in transform)
+    (artifacts,) = [e for e in bus.events if isinstance(e, RunEvidenceObservationEvent)]
+    assert artifacts.evidence_provider == EVIDENCE_PROVIDER
+    assert {a["artifact_kind"] for a in artifacts.artifacts} == {
+        "dbt_manifest",
+        "dbt_run_results",
+    }
+    lineage = [event for event in bus.events if isinstance(event, LineageEvent)]
+    assert all(e.evidence_provider == EVIDENCE_PROVIDER for e in lineage)
+    assert all(e.correlation.project_id == "shop" for e in lineage)
+
+
 def test_run_transform_falls_back_when_run_results_missing(tmp_path: Path) -> None:
     """Verifies summary parsing fallback when run_results.json is absent."""
     transformer = DbtTransformer(

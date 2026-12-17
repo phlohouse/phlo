@@ -112,7 +112,7 @@ wap:
     for module in (wap_launch, wap_context, wap_sensors):
         monkeypatch.setattr(module, "resolve_capability", resolve)
     monkeypatch.setattr(wap_sensors, "_quality_evidence", lambda *a, **k: ("quality-id", {}))
-    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a: True)
+    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a, **_k: True)
     observations = []
     monkeypatch.setattr(wap_sensors, "_emit_wap_observation", lambda **kw: observations.append(kw))
     return SimpleNamespace(
@@ -148,7 +148,9 @@ def test_non_main_publication_and_acknowledged_recovery(environment, monkeypatch
     wap_launch.verify_wap_execution(run)
     environment.catalog.refs[launch.branch] = "audited-rows"
     reconciled = iter([False, True])
-    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a: next(reconciled))
+    monkeypatch.setattr(
+        wap_sensors, "_reconcile_promoted_wap_run", lambda *a, **_k: next(reconciled)
+    )
     context = sensor_context([run])
     dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "audited-rows"}
@@ -260,6 +262,22 @@ def test_drift_and_tampering_block_execution_promotion_and_retention(environment
     dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "qa-0", launch.branch: "qa-0"}
     assert environment.catalog.merges == environment.catalog.deletes == []
+
+
+def test_drift_report_names_the_setting_that_changed(environment):
+    """An operator sees which launch fact drifted, not just that one did."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id="named-drift")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.base_url = "http://other-backend:19120"
+
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+
+    report = environment.evidence.read_report("named-drift")
+    assert report["failure_reason"] == "wap_launch_context_invalid"
+    assert report["context_error"] == (
+        "WAP launch context configuration drift in backend_id; retain branch and review"
+    )
 
 
 def test_target_hash_drift_is_not_backend_outage(environment):

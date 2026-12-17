@@ -42,6 +42,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.runtime import routing_from_context
 from phlo.logging import get_logger, log_event
 from phlo.operations.transformation import BaseTransformer, TransformationResult
 from phlo.hooks.emitters import (
@@ -55,6 +56,7 @@ from phlo.hooks.emitters import (
 from phlo.hooks.events import HookCorrelation
 from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.discovery import get_dbt_project_dir
+from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
 from phlo_dbt.locking import exclusive_lock
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
@@ -507,7 +509,16 @@ class DbtTransformer(BaseTransformer):
         # Model names for event context are approximated from --select; the
         # resolved dbt selection is not known before the build runs.
         model_names = select_args if select_args else ["all"]
-        run_id = getattr(self.context, "run_id", None)
+        # Evidence is kept per project and logical run (WAP launches share one
+        # logical id across physical runs), so both come from routing.
+        routing = routing_from_context(self.context) if self.context is not None else None
+        physical_run_id = getattr(self.context, "run_id", None)
+        evidence_run_id = (routing.run_id if routing is not None else None) or physical_run_id
+        project_id = (
+            routing.project_id if routing is not None and not routing.project_error else None
+        )
+        attempt = (routing.attempt if routing is not None else None) or 1
+        run_id = physical_run_id
         asset_key = getattr(self.context, "asset_key", None)
         resolved_asset_key = None
         if asset_key is not None:
@@ -528,7 +539,9 @@ class DbtTransformer(BaseTransformer):
                 ["--target-path", str(artifact_path), "--log-path", str(artifact_path / "logs")]
             )
         correlation = HookCorrelation(
-            run_id=run_id,
+            run_id=evidence_run_id,
+            project_id=project_id,
+            attempt=attempt,
             asset_key=resolved_asset_key,
             partition_key=partition_key,
             job_name=getattr(self.context, "job_name", None),
@@ -541,10 +554,12 @@ class DbtTransformer(BaseTransformer):
                 target=self.target,
                 partition_key=partition_key,
                 asset_key=resolved_asset_key,
-                run_id=run_id,
+                project_id=project_id,
+                run_id=evidence_run_id,
                 model_names=model_names,
                 tags={"tool": "dbt"},
                 correlation=correlation,
+                evidence_provider=EVIDENCE_PROVIDER,
             )
         )
         telemetry = TelemetryEventEmitter(
@@ -555,7 +570,11 @@ class DbtTransformer(BaseTransformer):
         )
         lineage = LineageEventEmitter(
             LineageEventContext(
-                tags={"tool": "dbt", "target": self.target}, correlation=correlation
+                project_id=project_id,
+                run_id=evidence_run_id,
+                tags={"tool": "dbt", "target": self.target},
+                correlation=correlation,
+                evidence_provider=EVIDENCE_PROVIDER,
             )
         )
 
@@ -579,6 +598,14 @@ class DbtTransformer(BaseTransformer):
                 # dagster_run_scope (job_id, partition_key, asset_key).
                 if self.build_run_results:
                     dbt_telemetry.emit_dbt_run_results(self.build_run_results)
+                emit_build_artifacts(
+                    project_id=project_id,
+                    run_id=evidence_run_id,
+                    attempt=attempt,
+                    asset_key=resolved_asset_key,
+                    artifact_path=artifact_path,
+                    status="success" if result.returncode == 0 else "failed",
+                )
 
                 if result.returncode != 0:
                     raise RuntimeError(

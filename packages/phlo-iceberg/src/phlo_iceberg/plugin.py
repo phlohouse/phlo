@@ -71,12 +71,14 @@ class IcebergResourceProvider(ResourceProviderPlugin):
         from phlo.run_evidence.profiles import EvidenceProfileContribution
         from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
 
+        from phlo_iceberg.evidence import EVIDENCE_PROVIDER
+
         contribution = EvidenceProfileContribution(
             contribution_id="iceberg.snapshot",
-            provider="iceberg",
+            provider=EVIDENCE_PROVIDER,
             profile_id="wap",
             profile_version="1",
-            stages=(RequiredEvidenceStage(stage_type="publish", provider="iceberg"),),
+            stages=(RequiredEvidenceStage(stage_type="publish", provider=EVIDENCE_PROVIDER),),
             required_records=(RequiredEvidenceRecord(family="resource", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="iceberg.snapshot", provider=contribution)]

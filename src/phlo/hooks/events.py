@@ -122,6 +122,10 @@ class HookEvent:
     timestamp: datetime = field(default_factory=_utc_now)
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation = field(default_factory=HookCorrelation)
+    # The run-evidence provider this event is evidence for: the ``provider`` of
+    # the emitting package's evidence profile contribution. The recorder stores
+    # stages under it so provider-scoped profile requirements can match them.
+    evidence_provider: str | None = None
 
 
 @dataclass(kw_only=True)
@@ -333,6 +337,9 @@ class RunEvidenceObservationEvent(HookEvent):
     status: str
     run_status: str | None = None
     stage_id: str | None = None
+    # The tool of the stage this observation adds to, so it joins the stage
+    # the same tool's lifecycle events opened rather than conflicting with it.
+    tool: str | None = None
     resources: list[dict[str, Any]] = field(default_factory=list)
     catalog_change: dict[str, Any] | None = None
     artifacts: list[dict[str, Any]] = field(default_factory=list)

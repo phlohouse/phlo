@@ -201,12 +201,14 @@ class DbtAssetProvider(AssetProviderPlugin):
         from phlo.run_evidence.profiles import EvidenceProfileContribution
         from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
 
+        from phlo_dbt.evidence import EVIDENCE_PROVIDER
+
         contribution = EvidenceProfileContribution(
             contribution_id="dbt.transform",
-            provider="dbt",
+            provider=EVIDENCE_PROVIDER,
             profile_id="wap",
             profile_version="1",
-            stages=(RequiredEvidenceStage(stage_type="transform", provider="dbt"),),
+            stages=(RequiredEvidenceStage(stage_type="transform", provider=EVIDENCE_PROVIDER),),
             required_records=(RequiredEvidenceRecord(family="artifact", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="dbt.transform", provider=contribution)]

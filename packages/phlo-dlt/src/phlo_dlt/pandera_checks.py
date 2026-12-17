@@ -49,6 +49,10 @@ _PANDERA_INSTALL_HINT = (
     "(for example, pip install phlo-pandera or pip install pandera)"
 )
 
+# Pandera contract results are evidence for the Pandera quality provider's run
+# evidence contribution, whichever ingestion provider ran them.
+EVIDENCE_PROVIDER = "pandera"
+
 
 def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | None:
     """Detect string-typed contract fields defeated by DLT's ISO-8601 staging.
@@ -402,7 +406,7 @@ def pandera_contract_asset_check_result(
 
     """
     metadata: dict[str, Any] = {
-        "source": "pandera",
+        "source": EVIDENCE_PROVIDER,
         "blocking": blocking,
         "partition_key": partition_key,
         "failed_count": evaluation.failed_count,
@@ -423,4 +427,5 @@ def pandera_contract_asset_check_result(
         metadata=metadata,
         severity=None if evaluation.passed else ("error" if blocking else "warn"),
         asset_key=asset_key,
+        evidence_provider=EVIDENCE_PROVIDER,
     )
