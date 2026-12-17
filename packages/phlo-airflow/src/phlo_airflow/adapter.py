@@ -13,6 +13,7 @@ from typing import Any
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
+    EvidenceProfileContributionSpec,
     OrchestratorLauncherSpec,
     ResourceSpec,
 )
@@ -44,6 +45,21 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_airflow.loader import project_paths
 
         load_workflow_specs(project_paths()[1])
+
+    def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
+        """A published batch needs its terminal event and the resources it wrote."""
+        from phlo.run_evidence.profiles import EvidenceProfileContribution
+        from phlo.run_evidence.reconciliation import RequiredEvidenceRecord
+
+        contribution = EvidenceProfileContribution(
+            contribution_id="airflow.terminal",
+            provider="airflow",
+            profile_id="wap",
+            profile_version="1",
+            required_records=(RequiredEvidenceRecord(family="resource", minimum=1),),
+            requires_terminal_event=True,
+        )
+        return [EvidenceProfileContributionSpec(name="airflow.terminal", provider=contribution)]
 
     def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
         """No launcher yet: Observatory run buttons fail closed with "no orchestrator"."""

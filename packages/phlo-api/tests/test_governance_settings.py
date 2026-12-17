@@ -34,7 +34,8 @@ from phlo_api.api import (
 )
 from phlo_iceberg import tables
 from phlo_iceberg.resource import IcebergResource
-from phlo_dagster import wap_sensors
+from phlo.orchestrators.wap import promotion as wap_sensors
+from phlo_dagster import wap_sensors as dagster_wap_sensors
 from phlo_nessie.resource import NessieResource
 from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_trino import cli as trino_cli
@@ -773,10 +774,10 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
 ):
     _settings(second_gold_reviewer=not race)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    import phlo.infrastructure
+    from phlo.infrastructure import config as infrastructure_config
 
     monkeypatch.setattr(
-        phlo.infrastructure,
+        infrastructure_config,
         "load_wap_config",
         lambda: SimpleNamespace(enabled=True, strategy=strategy, require_approval=False),
     )
@@ -817,7 +818,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
     wap_sensors.write_wap_report(
         "one", strategy=strategy, branch=branch, launch_target_hash_before="head"
     )
-    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     report = wap_sensors._evidence().read_report("one")
     assert report["status"] == "promotion_blocked"
     assert report["failure_reason"] == "independent_gold_review_required"
@@ -832,10 +833,10 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
         SimpleNamespace(name=branch, created_at=datetime.now(UTC) - timedelta(days=3))
     ]
     monkeypatch.setattr(wap_sensors, "_load_versioned_catalog", lambda: catalog)
-    wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(context)
     catalog.delete_branch.assert_not_called()
     monkeypatch.setattr(wap_sensors, "_load_snapshot_promotion_catalog", lambda: catalog)
-    wap_sensors.wap_candidate_cleanup_sensor._raw_fn(context)
+    dagster_wap_sensors.wap_candidate_cleanup_sensor._raw_fn(context)
     catalog.abort_candidates.assert_not_called()
     if strategy == "branch":
         _settings(second_gold_reviewer=False, require_merge_reason=True)
@@ -847,7 +848,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
             "_finalize_wap_promotion",
             lambda *_args, **_kwargs: wap_sensors.write_wap_report("one", status="promoted"),
         )
-        wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+        dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
         catalog.merge_branch.assert_called_with(
             source=branch,
             target="main",

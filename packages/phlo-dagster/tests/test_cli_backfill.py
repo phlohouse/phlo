@@ -50,7 +50,9 @@ async def _ready(*_args, **_kwargs) -> None:
 @pytest.mark.parametrize("locking", ["native", "windows"])
 def test_backfill_rejects_a_second_checkpoint_owner(monkeypatch, tmp_path, locking):
     from phlo_dagster import cli_backfill
-    from phlo_dagster.wap_launch import wap_lifecycle_lock
+    from phlo.orchestrators.wap.launch import (
+        wap_lifecycle_lock,
+    )
 
     state_file = tmp_path / "state.json"
     monkeypatch.setattr(cli_backfill, "BACKFILL_STATE_FILE", state_file)
@@ -60,7 +62,7 @@ def test_backfill_rejects_a_second_checkpoint_owner(monkeypatch, tmp_path, locki
             raise OSError(errno.EACCES, "lock already held")
 
         monkeypatch.setitem(sys.modules, "msvcrt", SimpleNamespace(locking=lock, LK_NBLCK=2))
-        monkeypatch.setattr("phlo_dagster.wap_launch.os", SimpleNamespace(name="nt"))
+        monkeypatch.setattr("phlo.orchestrators.wap.launch.os", SimpleNamespace(name="nt"))
     with wap_lifecycle_lock(state_file) if locking == "native" else nullcontext():
         result = CliRunner().invoke(backfill, ["orders", "--partitions", "2024-01-01"])
     assert result.exit_code == 1
@@ -660,7 +662,9 @@ def test_wap_backfill_recovers_lost_acknowledgement_without_relaunch(
     from phlo.wap_evidence import WapEvidence
     from phlo_dagster import cli_backfill
     from phlo_dagster.operations import MaterializationNotSubmitted
-    from phlo_dagster.wap_launch import WapLaunch
+    from phlo.orchestrators.wap.launch import (
+        WapLaunch,
+    )
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_PROJECT", "warehouse")

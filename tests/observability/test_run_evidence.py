@@ -2406,6 +2406,69 @@ def test_wap_rejection_is_failed_terminal_publish_evidence() -> None:
     assert store.list_events("project", "run")[0]["event_type"] == "run_evidence.observation"
 
 
+@pytest.mark.parametrize(
+    ("outcome", "merged"),
+    [
+        ("promoted", "merged"),
+        ("rejected_quality", "skipped"),
+        ("skipped_quality_evidence_unavailable", "skipped"),
+        ("deleted", None),
+    ],
+)
+def test_reconciliation_reads_catalog_changes_with_publisher_outcomes(outcome, merged) -> None:
+    from phlo.run_evidence.reconciliation import (
+        RequiredEvidenceProfile,
+        RunObservation,
+        RunReconciler,
+    )
+    from phlo.run_evidence.stored import StoredCatalogChange
+
+    store = SQLiteRunEvidenceStore(":memory:")
+    timestamp = datetime.now(UTC)
+    CoreRunEvidenceHookProvider(store)._handle_event(
+        RunEvidenceObservationEvent(
+            event_type="run_evidence.observation",
+            event_id=f"wap-{outcome}",
+            observation_type="publish",
+            status="success",
+            producer="phlo-wap",
+            timestamp=timestamp,
+            catalog_change={
+                "operation": "promotion",
+                "catalog_ref": "main",
+                "merge_outcome": outcome,
+                "resource_identity": {
+                    "resource_type": "catalog",
+                    "resource_id": "main",
+                    "tenant": "project",
+                },
+            },
+            correlation=HookCorrelation(project_id="project", run_id="run", attempt=1),
+        )
+    )
+
+    class Source:
+        name = "airflow"
+
+        def observe_run(self, project_id, run_id):
+            return RunObservation(
+                project_id=project_id,
+                run_id=run_id,
+                provider="airflow",
+                status="success",
+                started_at=timestamp,
+                finished_at=timestamp,
+                source="airflow",
+            )
+
+    profile = RequiredEvidenceProfile(profile_id="wap", version="1", provider="airflow")
+    decision = RunReconciler(store, Source()).reconcile("project", "run", profile)
+    assert decision.status == "success"
+    row = store.list_catalog_changes("project", "run", attempt=1)[0]
+    assert row["merge_outcome"] == outcome
+    assert StoredCatalogChange.model_validate(row).merge_outcome == merged
+
+
 def test_terminal_only_observation_does_not_fabricate_stage_start() -> None:
     store = SQLiteRunEvidenceStore(":memory:")
     timestamp = datetime(2026, 7, 14, 12, 0, tzinfo=UTC)

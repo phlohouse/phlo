@@ -772,7 +772,9 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
         "load_wap_config",
         lambda: WapConfig(enabled=True),
     )
-    monkeypatch.setattr("phlo_dagster.wap_context.select_wap_target", lambda environment: None)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.context.select_wap_target", lambda environment: None
+    )
     monkeypatch.setattr(cli_materialize, "get_project_name", lambda: "shop")
     monkeypatch.setattr(cli_materialize, "find_dagster_container", lambda project: "shop-dagster-1")
     monkeypatch.setattr(cli_materialize, "wait_for_dagster_runtime", lambda *a, **k: None)

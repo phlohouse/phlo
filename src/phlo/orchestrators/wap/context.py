@@ -15,7 +15,7 @@ from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.capabilities.runtime import capability_overrides_from_tags
 from phlo.config.project import get_default_environment, get_environment_targets
 from phlo.config_schema import EnvironmentTarget
-from phlo.infrastructure import load_wap_config
+from phlo.infrastructure.config import load_wap_config
 from phlo.wap_identity import canonical_endpoint
 
 WAP_BINDING_TAG = "phlo/wap_binding"
@@ -95,6 +95,10 @@ def resolve_wap_context(
 
 
 def run_location(run: Any) -> str | None:
+    """The code location a run executes in: its own ``location``, else Dagster's job origin."""
+    location = getattr(run, "location", None)
+    if isinstance(location, str) and location:
+        return location
     origin = getattr(run, "remote_job_origin", None)
     repository = getattr(origin, "repository_origin", None)
     location = getattr(getattr(repository, "code_location_origin", None), "location_name", None)

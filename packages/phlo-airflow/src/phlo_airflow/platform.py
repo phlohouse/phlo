@@ -7,7 +7,12 @@ exists only when the project opts in, exactly as there:
   what installed alert sources report (held approvals, service health) and a
   ``check_failed`` alert for each asset past its ``freshness`` window;
 * ``phlo_platform_retention`` (with any ``retention`` policy): daily, deletes
-  rows past each table's window through the table store that can.
+  rows past each table's window through the table store that can;
+* ``phlo_platform_wap`` (with ``wap.enabled``): every minute, publishes staged
+  ``phlo materialize`` batches whose runs succeeded and whose blocking checks
+  passed, holding ``approve=`` assets for a person;
+* ``phlo_platform_wap_cleanup`` (with ``wap.enabled``): hourly, removes staging
+  branches and candidate snapshots past retention.
 """
 
 from __future__ import annotations
@@ -29,6 +34,9 @@ ALERTS_DAG = naming.platform_dag_id("alerts")
 RETENTION_DAG = naming.platform_dag_id("retention")
 # Daily, off the hour so it does not queue behind midnight ingestion runs.
 RETENTION_CRON = "17 3 * * *"
+WAP_DAG = naming.platform_dag_id("wap")
+WAP_CLEANUP_DAG = naming.platform_dag_id("wap_cleanup")
+_WAP_CURSOR_VARIABLE = "phlo_wap_promotion_cursor"
 _SOURCE_STATE_VARIABLE = "phlo_alert_source_state"
 _STALE_SENT_VARIABLE = "phlo_alert_stale_sent"
 
@@ -101,6 +109,37 @@ def enforce_retention() -> dict[str, Any]:
     return json.loads(json.dumps(result, default=str))
 
 
+def promote_wap(assets: list[AssetSpec]) -> str | None:
+    """One promotion tick; the cursor advances only after the scan finished."""
+    from airflow.sdk import Variable
+    from phlo.orchestrators.wap import promotion
+
+    from phlo_airflow import wap
+
+    cursor = Variable.get(_WAP_CURSOR_VARIABLE, default=None)
+    next_cursor = promotion.promote_wap_runs(
+        wap.AirflowWapRunStore(),
+        cursor=cursor,
+        approval_policy=promotion.approval_policy(wap.approval_assets(assets)),
+    )
+    if next_cursor and next_cursor != cursor:
+        Variable.set(_WAP_CURSOR_VARIABLE, next_cursor)
+    return next_cursor
+
+
+def clean_wap_refs() -> dict[str, str | None]:
+    """Remove staging branches and candidate snapshots past retention."""
+    from phlo.orchestrators.wap import promotion
+
+    from phlo_airflow import wap
+
+    store = wap.AirflowWapRunStore()
+    return {
+        "branches": promotion.cleanup_wap_branches(store),
+        "candidates": promotion.cleanup_wap_candidates(store),
+    }
+
+
 def _platform_dag(dag_id: str, schedule: Any, description: str) -> Any:
     from airflow.sdk import DAG
 
@@ -128,6 +167,8 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
     from phlo.alerts import alerts_enabled
     from phlo.retention import collect_policies
 
+    from phlo_airflow import wap
+
     dags: list[Any] = []
     if alerts_enabled():
         dag = _platform_dag(
@@ -148,5 +189,24 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
             "Deletes rows past each table's retention window.",
         )
         PythonOperator(task_id="enforce_retention", python_callable=enforce_retention, dag=dag)
+        dags.append(dag)
+    if wap.wap_enabled():
+        dag = _platform_dag(
+            WAP_DAG,
+            timedelta(minutes=1),
+            "Publishes staged Write-Audit-Publish batches whose checks passed.",
+        )
+        PythonOperator(
+            task_id="promote",
+            python_callable=functools.partial(promote_wap, assets),
+            dag=dag,
+        )
+        dags.append(dag)
+        dag = _platform_dag(
+            WAP_CLEANUP_DAG,
+            timedelta(hours=1),
+            "Removes Write-Audit-Publish staging refs past retention.",
+        )
+        PythonOperator(task_id="clean_staging_refs", python_callable=clean_wap_refs, dag=dag)
         dags.append(dag)
     return dags

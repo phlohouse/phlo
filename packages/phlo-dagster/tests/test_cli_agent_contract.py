@@ -7,7 +7,6 @@ import pytest
 from click.testing import CliRunner
 
 from phlo_dagster import cli_backfill, cli_materialize, cli_status
-from phlo_dagster import wap_launch
 
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
@@ -98,7 +97,7 @@ def test_materialize_wap_json_is_submitted_not_completed(monkeypatch):
     async def launch(**kwargs):
         return SimpleNamespace(accepted=True, run_id="run-123")
 
-    monkeypatch.setattr(wap_launch, "launch_materialize", launch)
+    monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
     monkeypatch.setattr(cli_materialize, "wait_for_dagster_http", _ready)
     result = CliRunner().invoke(cli_materialize.materialize, ["orders", "--json"])
     assert result.exit_code == 0, result.output
@@ -168,7 +167,7 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
     async def launch(**kwargs):
         return SimpleNamespace(accepted=True, run_id=run_id)
 
-    monkeypatch.setattr(wap_launch, "launch_materialize", launch)
+    monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
     monkeypatch.setattr(cli_materialize, "wait_for_dagster_http", _ready)
     result = CliRunner().invoke(cli_materialize.materialize, ["orders", "--json"])
     assert result.exit_code != 0

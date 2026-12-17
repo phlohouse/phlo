@@ -172,7 +172,7 @@ def test_wap_sensors_follow_project_policy_changed_after_definitions_load(
         "wap_candidate_cleanup_sensor",
     }
 
-    from phlo_dagster import wap_sensors
+    from phlo.orchestrators.wap import promotion as wap_sensors
 
     context = MagicMock(cursor=None)
     for sensor in sensors.values():
@@ -191,11 +191,11 @@ def test_wap_sensors_follow_project_policy_changed_after_definitions_load(
 
 def test_snapshot_catalog_serves_wap_sensors_enabled_after_load(monkeypatch, tmp_path) -> None:
     """A snapshot-only catalog loaded with WAP disabled still registers sensors (#1261)."""
-    from phlo_dagster import wap_sensors
 
     from phlo.capabilities.resolver import ResolutionResult
     from phlo.capabilities.support import CapabilitySupport
     from phlo.infrastructure import clear_config_cache
+    from phlo.orchestrators.wap import promotion as wap_sensors
 
     class _SnapshotCatalog:
         def create_candidate(self, *, table_name, run_id): ...

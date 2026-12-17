@@ -251,3 +251,15 @@ assert not list(pathlib.Path(sys.argv[1]).iterdir())
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_merged_run_awaiting_reconciliation_stays_pending_after_cleanup(records):
+    store, _, _, report, persist = records
+    report.update(
+        status="promotion_pending",
+        merge_state="merged",
+        cleanup_state="cleanup_complete",
+        source_deleted=True,
+    )
+    persist()
+    assert store.pending_publication_run_ids() == ["physical-9"]

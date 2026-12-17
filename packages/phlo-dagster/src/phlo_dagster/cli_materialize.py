@@ -87,7 +87,8 @@ from phlo_dagster.wap_endpoint import (
     resolve_wap_access_token,
     resolve_wap_dagster_url,
 )
-from phlo_dagster.wap_launch import WapLaunchError, prepare_wap_launch, submit_wap_launch
+from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
+from phlo_dagster.wap_launch import submit_wap_launch
 
 
 def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
@@ -405,7 +406,7 @@ def _materialize_wap(
     output_json: bool,
     environment: str | None = None,
 ) -> None:
-    from phlo_dagster.wap_context import select_wap_target
+    from phlo.orchestrators.wap.context import select_wap_target
 
     select_wap_target(environment)
     if not wap_config.dagster_url and not in_stack_network():

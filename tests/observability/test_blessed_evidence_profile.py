@@ -92,7 +92,18 @@ def test_blessed_profile_resolves_from_the_capability_registry() -> None:
     composed = resolve_composed_evidence_profile("wap", "1", BLESSED_ROOT)
     assert composed.available is True
     assert composed.missing_contribution_ids == ()
-    assert composed.discovered_contribution_ids == tuple(sorted(BLESSED_ROOT))
+    # Every installed orchestrator contributes; the profile only requires the run's own.
+    assert set(BLESSED_ROOT) <= set(composed.discovered_contribution_ids)
     stage_types = {stage.stage_type for stage in composed.profile.stages}
     assert stage_types == {"ingest", "transform", "check", "publish", "lineage"}
+    assert composed.profile.run_terminal_event_types == ("run.terminal",)
+
+
+def test_wap_profile_requires_the_observing_orchestrators_terminal_evidence() -> None:
+    from phlo.orchestrators.wap.promotion import wap_required_contributions
+
+    assert wap_required_contributions("dagster") == BLESSED_ROOT
+    composed = resolve_composed_evidence_profile("wap", "1", wap_required_contributions("airflow"))
+    assert composed.available is True
+    assert "dagster.terminal" not in composed.required_contribution_ids
     assert composed.profile.run_terminal_event_types == ("run.terminal",)
