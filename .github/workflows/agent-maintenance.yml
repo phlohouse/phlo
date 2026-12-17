@@ -51,7 +51,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+          # History without old file contents: the repository is ~2 GB of blobs.
           fetch-depth: 0
+          filter: blob:none
 
       - uses: ./.github/actions/python-workspace
         if: steps.configured.outputs.enabled == 'true'
