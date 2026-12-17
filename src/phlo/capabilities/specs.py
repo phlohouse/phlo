@@ -748,6 +748,9 @@ class CheckResult:
     passed: bool
     severity: CheckSeverity | str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # The run-evidence provider whose profile contribution this check is
+    # evidence for, when the check comes from one (a Pandera contract, say).
+    evidence_provider: str | None = None
 
 
 RunResult = MaterializeResult | CheckResult

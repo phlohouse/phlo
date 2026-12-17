@@ -332,15 +332,18 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
     def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
         """Declare this provider's blessed run-evidence contribution."""
         from phlo.run_evidence.profiles import EvidenceProfileContribution
-        from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
+        from phlo.run_evidence.reconciliation import RequiredEvidenceRecord
 
+        # The orchestrator vouches for how the run ended; lineage is reported
+        # by the providers that know it (dlt, dbt), never by Dagster, so a
+        # Dagster lineage stage could never be satisfied.
         contribution = EvidenceProfileContribution(
             contribution_id="dagster.terminal",
             provider="dagster",
             profile_id="wap",
             profile_version="1",
-            stages=(RequiredEvidenceStage(stage_type="lineage", provider="dagster"),),
             required_records=(RequiredEvidenceRecord(family="resource", minimum=1),),
+            requires_terminal_event=True,
         )
         return [EvidenceProfileContributionSpec(name="dagster.terminal", provider=contribution)]
 

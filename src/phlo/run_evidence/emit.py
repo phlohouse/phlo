@@ -63,6 +63,7 @@ def emit_observation(
     status: str,
     run_status: str | None = None,
     producer: str,
+    evidence_provider: str | None = None,
     stage_id: str | None = None,
     asset_key: str | None = None,
     resources: list[dict[str, Any]] | None = None,
@@ -73,7 +74,11 @@ def emit_observation(
     event_id: str | None = None,
     identity_parts: tuple[object, ...] = (),
 ) -> None:
-    """Emit one stable, correlated observation after provider work completes."""
+    """Emit one stable, correlated observation after provider work completes.
+
+    ``evidence_provider`` is the ``provider`` of the emitter's evidence profile
+    contribution; the recorded stage carries it so the profile can match it.
+    """
     try:
         try:
             normalized_attempt = normalize_attempt(attempt)
@@ -116,6 +121,7 @@ def emit_observation(
                 *identity_parts,
             ),
             producer=producer,
+            evidence_provider=evidence_provider,
             observation_type=observation_type,
             status=status,
             run_status=run_status,

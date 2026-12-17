@@ -15,6 +15,11 @@ from urllib.parse import urlsplit, urlunsplit
 from phlo.capabilities.interfaces import TableStateObserver, TableStore
 from phlo.run_evidence.redaction import canonical_json, redact_payload
 
+# The provider named by this package's evidence profile contribution. Every
+# event the dlt executor emits carries it, so the recorded stages satisfy the
+# profile's ``ingest`` requirement for ``dlt``.
+EVIDENCE_PROVIDER = "dlt"
+
 
 def _hash(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()

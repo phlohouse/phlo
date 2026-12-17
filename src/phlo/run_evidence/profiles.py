@@ -155,8 +155,9 @@ def compose_evidence_profile(
             available=False,
         )
 
-    _validate_contribution_dependencies(by_id)
-    stages, records, run_fields, requires_terminal = _collect_profile_requirements(by_id)
+    selected = _required_closure(required, by_id)
+    _validate_contribution_dependencies(selected)
+    stages, records, run_fields, requires_terminal = _collect_profile_requirements(selected)
 
     profile = RequiredEvidenceProfile(
         profile_id=profile_id,
@@ -194,6 +195,73 @@ def _matching_contributions(
         ):
             by_id[contribution.contribution_id] = contribution
     return by_id
+
+
+def _required_closure(
+    required: tuple[str, ...],
+    by_id: dict[str, EvidenceProfileContribution],
+) -> dict[str, EvidenceProfileContribution]:
+    """Return the root contributions and everything they declare they need.
+
+    A contribution that no root reaches is discovered but adds no requirement:
+    an installed provider the run did not use must not demand evidence the run
+    will never produce. Dependencies that are not registered stay named so the
+    dependency check reports them.
+    """
+    selected: dict[str, EvidenceProfileContribution] = {}
+    pending = list(required)
+    while pending:
+        contribution_id = pending.pop()
+        if contribution_id in selected or contribution_id not in by_id:
+            continue
+        contribution = by_id[contribution_id]
+        selected[contribution_id] = contribution
+        pending.extend(contribution.requires_contributions)
+    return selected
+
+
+def run_contribution_ids(
+    profile_id: str,
+    profile_version: str,
+    contributions: Iterable[EvidenceProfileContribution],
+    *,
+    required_providers: Iterable[str],
+    used_providers: Iterable[str] | None,
+) -> tuple[str, ...]:
+    """Return the contributions one run's evidence must satisfy.
+
+    A run is held to the contributions of the providers it used, and no others:
+    an ingestion-only run cannot produce transform evidence. Every provider
+    contributes under its own name (``EvidenceProfileContribution.provider``),
+    so nothing here names one.
+
+    ``required_providers`` are providers the run used by construction (the
+    orchestrator that observed it, the catalogue that published it). One
+    without a contribution is named as a ``<provider>.<profile>`` placeholder,
+    so the profile is unavailable rather than silently healthy.
+    ``used_providers`` are the providers the run's assets declared or its
+    stored evidence shows; those add their contributions when installed.
+    ``None`` means the run's providers could not be read, which fails closed:
+    every discovered contribution for the profile is required.
+    """
+    matching = [
+        contribution
+        for contribution in contributions
+        if contribution.profile_id == profile_id and contribution.profile_version == profile_version
+    ]
+
+    def ids_for(provider: str) -> list[str]:
+        return sorted(c.contribution_id for c in matching if c.provider == provider)
+
+    selected: set[str] = set()
+    for provider in required_providers:
+        selected.update(ids_for(provider) or [f"{provider}.{profile_id}"])
+    if used_providers is None:
+        selected.update(c.contribution_id for c in matching)
+    else:
+        for provider in used_providers:
+            selected.update(ids_for(provider))
+    return tuple(sorted(selected))
 
 
 def _validate_contribution_dependencies(
@@ -268,6 +336,13 @@ def resolve_composed_evidence_profile(
     Reports an unavailable profile (never an empty healthy one) when a
     required selection has no contributions.
     """
+    return compose_evidence_profile(
+        profile_id, profile_version, required_contribution_ids, discover_evidence_contributions()
+    )
+
+
+def discover_evidence_contributions() -> list[EvidenceProfileContribution]:
+    """Return every evidence profile contribution the installed providers register."""
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.resolver import resolve_capability
 
@@ -284,6 +359,4 @@ def resolve_composed_evidence_profile(
             contribution = provider.contribution
             if isinstance(contribution, EvidenceProfileContribution):
                 contributions.append(contribution)
-    return compose_evidence_profile(
-        profile_id, profile_version, required_contribution_ids, contributions
-    )
+    return contributions

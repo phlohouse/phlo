@@ -149,12 +149,14 @@ class PanderaQualityProvider(QualityProviderPlugin):
         from phlo.run_evidence.profiles import EvidenceProfileContribution
         from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
 
+        from phlo_pandera.evidence import EVIDENCE_PROVIDER
+
         contribution = EvidenceProfileContribution(
             contribution_id="pandera.check",
-            provider="pandera",
+            provider=EVIDENCE_PROVIDER,
             profile_id="wap",
             profile_version="1",
-            stages=(RequiredEvidenceStage(stage_type="check", provider="pandera"),),
+            stages=(RequiredEvidenceStage(stage_type="check", provider=EVIDENCE_PROVIDER),),
             required_records=(RequiredEvidenceRecord(family="quality_result", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="pandera.check", provider=contribution)]

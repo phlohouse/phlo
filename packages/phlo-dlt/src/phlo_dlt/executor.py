@@ -76,6 +76,8 @@ from phlo.hooks import (
     IngestionEventEmitter,
     LineageEventContext,
     LineageEventEmitter,
+    QualityResultEventContext,
+    QualityResultEventEmitter,
     TelemetryEventContext,
     TelemetryEventEmitter,
 )
@@ -99,6 +101,7 @@ from phlo_dlt.dlt_helpers import (
     validate_merge_config,
 )
 from phlo_dlt.evidence import (
+    EVIDENCE_PROVIDER,
     dlt_execution_identity,
     dlt_observed_metrics,
     normalize_source_identity,
@@ -274,6 +277,40 @@ def _resource_identity(
 _STAGE_PLAN = ("extract", "validate", "write")
 
 
+def _emit_check_evidence(context: IngestionEventContext, checks: Sequence[CheckResult]) -> None:
+    """Record each check result as run evidence, under the provider that produced it.
+
+    The orchestrator records the checks for the asset; this records them for
+    the run, so a quality provider's contribution (a Pandera contract) sees
+    its stage. Checks without a provider are recorded as undeclared evidence.
+    """
+    if not checks or not context.run_id or context.run_id == "unknown":
+        return
+    for check in checks:
+        emitter = QualityResultEventEmitter(
+            QualityResultEventContext(
+                asset_key=check.asset_key or context.asset_key,
+                project_id=context.project_id,
+                run_id=context.run_id,
+                partition_key=context.partition_key,
+                tags={"source": "dlt"},
+                correlation=context.correlation,
+                producer="phlo-dlt",
+                evidence_provider=check.evidence_provider,
+            )
+        )
+        severity = check.severity
+        emit_lifecycle_safely(
+            emitter,
+            "emit_result",
+            check_name=check.check_name,
+            passed=check.passed,
+            severity=getattr(severity, "value", severity),
+            check_type=str(check.metadata.get("source") or "check"),
+            metadata=dict(check.metadata),
+        )
+
+
 def _ingestion_attempt(raw_attempt: Any) -> int | None:
     """Keep invalid attempt correlation out of durable ingestion evidence."""
     try:
@@ -400,6 +437,7 @@ class DltIngester(BaseIngester):
                 observation_type="ingest",
                 status="no_data",
                 producer="phlo-dlt",
+                evidence_provider=EVIDENCE_PROVIDER,
                 resources=[
                     {
                         "resource_kind": "external_source",
@@ -443,6 +481,7 @@ class DltIngester(BaseIngester):
             if self.validate and schema is not None
             else ()
         )
+        _emit_check_evidence(context, checks)
         return DltIngestionResult(
             status="no_data",
             rows_inserted=0,
@@ -452,7 +491,10 @@ class DltIngester(BaseIngester):
         )
 
     def _validate_staged_contract(
-        self, parquet_paths: list[Path], partition_key: str | None
+        self,
+        parquet_paths: list[Path],
+        partition_key: str | None,
+        event_context: IngestionEventContext | None = None,
     ) -> tuple[CheckResult, ...]:
         """Validate staged schemas and domain rules before publication."""
         checks: list[CheckResult] = []
@@ -531,6 +573,8 @@ class DltIngester(BaseIngester):
                     violation=outcome.violation,
                 )
         results = tuple(checks)
+        if event_context is not None:
+            _emit_check_evidence(event_context, results)
         # An inability to evaluate is fatal even in warning mode, as before.
         if evaluation is not None and (
             evaluation_error is not None or (self.strict_validation and not evaluation.passed)
@@ -643,6 +687,7 @@ class DltIngester(BaseIngester):
                     project_id=project_id,
                     run_id=run_id,
                     producer="phlo-dlt",
+                    evidence_provider=EVIDENCE_PROVIDER,
                     correlation=HookCorrelation(
                         project_id=project_id, run_id=run_id, attempt=attempt
                     ),
@@ -701,6 +746,7 @@ class DltIngester(BaseIngester):
         # Emission Setup
         event_context = IngestionEventContext(
             producer="phlo-dlt",
+            evidence_provider=EVIDENCE_PROVIDER,
             asset_key=self.table_config.ingestion_asset_key,
             table_name=self.table_config.full_table_name,
             group_name=group_name,
@@ -885,7 +931,9 @@ class DltIngester(BaseIngester):
             ]
 
             with phlo_observe.stage("validate"):
-                check_results = self._validate_staged_contract(parquet_paths, partition_key)
+                check_results = self._validate_staged_contract(
+                    parquet_paths, partition_key, event_context
+                )
             dropped_source_columns = self._source_column_coverage(parquet_paths)
 
             output_resource: dict[str, Any] = {
@@ -986,6 +1034,7 @@ class DltIngester(BaseIngester):
                     observation_type="ingest",
                     status="success",
                     producer="phlo-dlt",
+                    evidence_provider=EVIDENCE_PROVIDER,
                     resources=evidence_resources,
                     artifacts=[
                         {
@@ -1065,6 +1114,7 @@ class DltIngester(BaseIngester):
                     observation_type="ingest",
                     status="failed",
                     producer="phlo-dlt",
+                    evidence_provider=EVIDENCE_PROVIDER,
                     resources=evidence_resources,
                     metrics=failure_metrics,
                     error=safe_error,

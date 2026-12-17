@@ -17,6 +17,9 @@ from phlo.run_evidence.redaction import payload_checksum, safe_error_summary
 
 logger = get_logger(__name__)
 
+# The provider named by this package's evidence profile contribution.
+EVIDENCE_PROVIDER = "iceberg"
+
 
 def table_state(catalog: Any, table_name: str) -> dict[str, Any]:
     """Read current Iceberg state and distinguish absent from unavailable."""
@@ -117,9 +120,12 @@ def emit_mutation(
             project_id=context["project_id"],
             run_id=context["run_id"],
             attempt=context.get("attempt", 1),
-            observation_type="iceberg",
+            # A table mutation is the write half of publication; the catalogue
+            # merge that exposes it is the catalogue provider's publish stage.
+            observation_type="publish",
             status=effective_status,
             producer="phlo-iceberg",
+            evidence_provider=EVIDENCE_PROVIDER,
             resources=[
                 {
                     "resource_kind": "iceberg_table",
