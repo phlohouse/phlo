@@ -65,10 +65,28 @@ _OWNED_WAP_REF_PREFIX = "pipeline-run-"
 _CREATE_VIEW = re.compile(r"^\s*CREATE\s+VIEW\b", re.IGNORECASE)
 
 
-def _catalog_name_pattern(catalog: str) -> re.Pattern[str]:
-    """Match ``catalog`` as a whole SQL identifier, quoted or bare."""
-    escaped = re.escape(catalog)
-    return re.compile(rf'"{escaped}"|(?<![\w"-]){escaped}(?![\w"-])', re.IGNORECASE)
+# String literals, comments and quoted identifiers, in the order Trino's lexer
+# tells them apart; anything between them is bare SQL.
+_SQL_OPAQUE_TOKEN = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/|\"(?:[^\"]|\"\")*\"", re.DOTALL)
+
+
+def _rename_catalog(sql: str, catalog: str, replacement: str) -> str:
+    """Replace ``catalog`` where ``sql`` uses it as an identifier.
+
+    String literals and comments are left as they are, so a view that only
+    mentions the catalog in text keeps that text.
+    """
+    bare = re.compile(rf"(?<![\w-]){re.escape(catalog)}(?![\w-])", re.IGNORECASE)
+    parts: list[str] = []
+    position = 0
+    for token in _SQL_OPAQUE_TOKEN.finditer(sql):
+        parts.append(bare.sub(replacement, sql[position : token.start()]))
+        text = token.group()
+        is_name = text.startswith('"') and text[1:-1].replace('""', '"').lower() == catalog.lower()
+        parts.append(replacement if is_name else text)
+        position = token.end()
+    parts.append(bare.sub(replacement, sql[position:]))
+    return "".join(parts)
 
 
 # Trino resolves this in catalog properties from its own environment.
@@ -486,7 +504,6 @@ class TrinoResource:
         target = base_catalog if target_ref == "main" else f"{base_catalog}_{target_ref}"
         self._quote_catalog_identifier(source)
         quoted_target = self._quote_catalog_identifier(target)
-        names = _catalog_name_pattern(source)
 
         def session(schema: str) -> Any:
             # The view's own schema is the session's, as when it was built, so
@@ -524,7 +541,12 @@ class TrinoResource:
                 replaced = _CREATE_VIEW.sub("CREATE OR REPLACE VIEW", str(statement), count=1)
                 if replaced == statement:
                     raise ValueError(f"Unexpected SHOW CREATE VIEW output for {schema}.{name}")
-                cursor.execute(names.sub(quoted_target, replaced))
+                rewritten = _rename_catalog(replaced, source, quoted_target)
+                if rewritten == replaced:
+                    # It only shares a prefix with the run catalog, or names it
+                    # in text alone: nothing to rebind.
+                    continue
+                cursor.execute(rewritten)
                 cursor.fetchall()
             finally:
                 connection.close()
