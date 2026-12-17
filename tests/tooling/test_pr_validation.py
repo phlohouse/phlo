@@ -1,7 +1,6 @@
 """Pre-merge gates must cover every lane and cannot accept skipped work."""
 
 import importlib.util
-import itertools
 import json
 import os
 import subprocess
@@ -180,8 +179,7 @@ def test_merge_queue_executes_full_selection(tmp_path) -> None:
         "interfaces",
     }
     assert all(
-        selection[lane]
-        for lane in ("python", "frontend", "writer", "integration", "docs", "plugin", "mutation")
+        selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )
     assert summary.read_text().strip()
 
@@ -314,10 +312,9 @@ def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> Non
     assert build["permissions"] == {"contents": "read"}
 
 
-@pytest.mark.parametrize("selected", list(itertools.product([False, True], repeat=3)))
-@pytest.mark.parametrize("lane", ["frontend", "node-apps"])
+@pytest.mark.parametrize("frontend", [False, True])
 @pytest.mark.parametrize("result", ["success", "failure", "skipped", "cancelled", ""])
-def test_node_gate_requires_exactly_selected_consumers(tmp_path, selected, lane, result):
+def test_node_gate_requires_exactly_selected_consumers(tmp_path, frontend, result):
     jobs = workflow("ci.yml")["jobs"]
     aggregate = jobs["ci-status"]
     assert aggregate["if"] == "always()"
@@ -330,44 +327,24 @@ def test_node_gate_requires_exactly_selected_consumers(tmp_path, selected, lane,
         SELECT_GROUPS="[]",
         GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
     )
-    frontend, writer, plugin = selected
     assert jobs["frontend"]["if"] == "needs.ci-config.outputs.frontend == 'true'"
-    assert jobs["node-apps"]["if"] == (
-        "needs.ci-config.outputs.writer == 'true' || needs.ci-config.outputs.plugin == 'true'"
-    )
-    assert {"frontend", "node-apps"} <= set(aggregate["needs"])
+    assert "frontend" in aggregate["needs"]
     assert step["env"]["FRONTEND"] == "${{ needs.frontend.result }}"
-    assert step["env"]["NODE_APPS"] == "${{ needs.node-apps.result }}"
-    expected = {"frontend": frontend, "node-apps": writer or plugin}
-    env.update(
-        SELECT_FRONTEND=str(frontend).lower(),
-        SELECT_WRITER=str(writer).lower(),
-        SELECT_PLUGIN=str(plugin).lower(),
-        FRONTEND="success" if frontend else "skipped",
-        NODE_APPS="success" if expected["node-apps"] else "skipped",
-    )
-    env[lane.upper().replace("-", "_")] = result
+    env.update(SELECT_FRONTEND=str(frontend).lower(), FRONTEND=result)
     actual = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
-    assert (actual.returncode == 0) == (result == ("success" if expected[lane] else "skipped"))
+    assert (actual.returncode == 0) == (result == ("success" if frontend else "skipped"))
 
 
 def test_independent_jobs_preserve_named_checks_and_single_setup():
     jobs = workflow("ci.yml")["jobs"]
     quality = jobs["python-quality"]
-    for job in (quality, jobs["frontend"], jobs["node-apps"]):
+    for job in (quality, jobs["frontend"]):
         assert sum("actions/checkout@" in step.get("uses", "") for step in job["steps"]) == 1
         assert not any(step.get("continue-on-error") for step in job["steps"])
     for name, checks in {
         "frontend": {
             "Run tests",
             "Smoke the built Node app against the controlled authenticated API",
-        },
-        "node-apps": {
-            "Type check writer",
-            "Run writer tests",
-            "Build writer",
-            "Run plugin behavior tests",
-            "Upload plugin results",
         },
     }.items():
         assert checks <= {step.get("name") for step in jobs[name]["steps"]}
@@ -382,7 +359,7 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
         "Lint with ruff",
         "Type check with ty",
     } <= quality_names
-    assert "pre-commit" not in jobs and "phlo-github-writer" not in jobs
+    assert "pre-commit" not in jobs and "node-apps" not in jobs
     assert "plugin" not in workflow("pr.yml")["jobs"]
 
 
@@ -454,11 +431,8 @@ def test_ci_status_rejects_missing_required_python_lanes(tmp_path, lane, result)
         SELECT_PYTHON="true",
         SELECT_GROUPS="[]",
         SELECT_FRONTEND="false",
-        SELECT_WRITER="false",
-        SELECT_PLUGIN="false",
         PYTHON_PACKAGE_TESTS="skipped",
         FRONTEND="skipped",
-        NODE_APPS="skipped",
         GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
     )
     env[lane] = result
@@ -557,8 +531,7 @@ def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
         "interfaces",
     }
     assert not any(
-        selection[lane]
-        for lane in ("python", "frontend", "writer", "integration", "docs", "plugin", "mutation")
+        selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )
     package_tests = nightly["package-tests"]
     assert package_tests["uses"] == "./.github/workflows/ci.yml"
@@ -641,8 +614,7 @@ def test_a_reused_queue_entry_reruns_only_the_cheap_lanes(tmp_path) -> None:
     selection = json.loads(values["selection"])
     assert selection["groups"] == []
     assert not any(
-        selection[lane]
-        for lane in ("python", "frontend", "writer", "integration", "docs", "plugin", "mutation")
+        selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )
     reuse = next(step for step in changes["steps"] if step.get("id") == "reuse")
     assert reuse["if"] == "github.event_name == 'merge_group'"

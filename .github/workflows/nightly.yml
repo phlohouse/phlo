@@ -176,8 +176,8 @@ jobs:
           set -euo pipefail
           # PRs run these groups only when a dependency manifest changes.
           selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD | jq -c '
-            {groups, python: false, frontend: false, writer: false, integration: false,
-             docs: false, plugin: false, mutation: false,
+            {groups, python: false, frontend: false, integration: false,
+             docs: false, mutation: false,
              reasons: {packages: "nightly isolated package dependency check"}}')"
           test "$(jq '.groups | length' <<< "$selection")" -gt 0
           echo "selection=$selection" >> "$GITHUB_OUTPUT"

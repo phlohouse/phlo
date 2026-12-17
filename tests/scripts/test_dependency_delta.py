@@ -121,35 +121,6 @@ def test_all_current_product_locks_are_readable() -> None:
     assert len(delta.inventory(sha)) >= 15
 
 
-def test_renamed_product_lock_uses_its_previous_path(monkeypatch) -> None:
-    lock = json.dumps(
-        {
-            "lockfileVersion": 3,
-            "packages": {
-                "node_modules/example": {
-                    "version": "1.0.0",
-                    "resolved": "https://registry.npmjs.org/example/-/example-1.0.0.tgz",
-                }
-            },
-        }
-    ).encode()
-
-    def git_show(command, *, capture_output, check):
-        del capture_output
-        if command[1] == "ls-tree":
-            return subprocess.CompletedProcess(
-                command, 0, stdout=b"apps/phlo-agent/package-lock.json\0"
-            )
-        if command[-1].endswith(":apps/phlo-agent/package-lock.json"):
-            return subprocess.CompletedProcess(command, 0, stdout=lock)
-        return subprocess.CompletedProcess(command, 128, stdout=b"")
-
-    monkeypatch.setattr(delta.subprocess, "run", git_show)
-    assert delta.inventory("a" * 40) == {
-        "apps/phlo-github-writer/package-lock.json": {("npm", "example", "1.0.0")}
-    }
-
-
 @pytest.mark.parametrize("response", [{"results": []}, {"results": [{"next_page_token": "x"}]}])
 def test_incomplete_scanner_response_is_not_clean(monkeypatch, response) -> None:
     import io
@@ -339,7 +310,7 @@ def osv(severity: str | None, fixed: bool, name: str = "example") -> dict:
         ("uv.lock", "MODERATE", True, False),
         ("uv.lock", "HIGH", False, False),
         ("examples/lakehouses/customer360/uv.lock", "CRITICAL", True, False),
-        ("apps/phlo-github-writer/package-lock.json", "CRITICAL", True, False),
+        ("examples/lakehouses/customer360/package-lock.json", "CRITICAL", True, False),
     ],
 )
 def test_release_blocks_only_fixable_severe_findings_in_shipped_locks(

@@ -50,7 +50,7 @@ uv run --locked python scripts/observatory_demo.py \
   --run-disposable \
   --native-binary /absolute/path/to/phlo-transform \
   --native-sha256 SHA256_FROM_YOUR_VERIFIED_BUILD \
-  --report "$PWD/.amp/in/artifacts/mission-control-demo.json"
+  --report "$PWD/.artifacts/mission-control-demo.json"
 ```
 
 The driver builds this checkout's wheels and API/Dagster images. It generates

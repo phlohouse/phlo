@@ -78,7 +78,7 @@ jobs:
               --argjson run_id "$GITHUB_RUN_ID" '{tree: $tree, head: $head, run_id: $run_id}' \
               > "$RUNNER_TEMP/validated-tree.json"
           elif [ "$REUSED" = true ]; then
-            selection='{"groups":[],"python":false,"frontend":false,"writer":false,"integration":false,"docs":false,"plugin":false,"mutation":false,"reasons":{"reused":"the PR run passed every configured job on this exact tree"}}'
+            selection='{"groups":[],"python":false,"frontend":false,"integration":false,"docs":false,"mutation":false,"reasons":{"reused":"the PR run passed every configured job on this exact tree"}}'
           else
             selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
           fi

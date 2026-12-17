@@ -228,9 +228,9 @@ this example's existing services or require its generated fixtures.
 ```bash
 make setup
 uv run --locked python examples/lakehouses/wap-failure-lab/scripts/constraints_demo.py \
-  --output .amp/in/artifacts/constraints-after.json
+  --output .artifacts/constraints-after.json
 jq '{feature_available, publication_blocker, publication_warning, main_total, candidate_total_after_recovery}' \
-  .amp/in/artifacts/constraints-after.json
+  .artifacts/constraints-after.json
 ```
 
 The script defines `raw.orders`, `raw.customers`, and `gold.summary` as real

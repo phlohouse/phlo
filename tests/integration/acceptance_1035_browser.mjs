@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-const dir = resolve(".amp/in/artifacts/1035-real-browser");
+const dir = resolve(".artifacts/1035-real-browser");
 mkdirSync(dir, { recursive: true });
 const state = JSON.parse(readFileSync("/tmp/phlo-1035-state.json", "utf8"));
 const session = "real1035";

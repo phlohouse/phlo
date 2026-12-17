@@ -8,7 +8,7 @@ import { startApiFixture } from './api-fixture.mjs'
 
 const session = `smoke-${process.pid}`
 const artifactDir = resolve(
-  process.env.SMOKE_ARTIFACT_DIR ?? '../../../../.amp/in/artifacts/998-browser',
+  process.env.SMOKE_ARTIFACT_DIR ?? '../../../../.artifacts/998-browser',
 )
 mkdirSync(artifactDir, { recursive: true })
 const fixture = await startApiFixture()

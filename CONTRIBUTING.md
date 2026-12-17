@@ -7,12 +7,13 @@ issue before opening a pull request.
 
 Install Python 3.12, `uv`, and Node.js 24 or later. Clone the repository, then
 run `make setup` from its root. This creates the Python environment and installs
-the locked Observatory and Phlo GitHub writer dependencies. Run `make check`
+the locked Observatory dependencies. The dev container in `.devcontainer/`
+brings those tools plus Docker and runs `make setup` for you. Run `make check`
 for the local baseline. Use the [verification matrix](docs/contributing/verification-matrix.md)
 to select additional checks for the surfaces you changed.
 
 For Python-only work, `make install` installs the locked Python environment.
-For JavaScript work, `make setup-js` installs both applications. After bootstrap,
+For JavaScript work, `make setup-js` installs the Observatory dependencies. After bootstrap,
 `make check-changed BASE=origin/main` selects native checks from committed,
 staged, unstaged and untracked changes, including reverse package dependencies.
 Preview its commands with `python3 scripts/check_changed.py --dry-run`.
