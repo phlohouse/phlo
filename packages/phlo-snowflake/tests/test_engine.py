@@ -73,7 +73,7 @@ def test_statements_run_with_the_token_and_convert_values() -> None:
         ),
         _Response(200, {"data": [["2", None, None, None, "false", None]]}),
     )
-    client = SnowflakeClient(_settings(), session=api)  # type: ignore[arg-type]
+    client = SnowflakeClient(_settings(), session=api)
 
     result = client.execute("select 1")
 
@@ -101,12 +101,12 @@ def test_statements_run_with_the_token_and_convert_values() -> None:
 
 def test_failures_keep_snowflake_codes() -> None:
     api = _FakeApi(_Response(422, {"code": "002003", "message": "Object does not exist"}))
-    client = SnowflakeClient(_settings(), session=api)  # type: ignore[arg-type]
+    client = SnowflakeClient(_settings(), session=api)
     with pytest.raises(SnowflakeError, match="002003") as error:
         client.execute("select * from missing")
     assert error.value.code == "002003"
 
-    denied = SnowflakeClient(_settings(), session=_FakeApi(_Response(401, {"message": "bad"})))  # type: ignore[arg-type]
+    denied = SnowflakeClient(_settings(), session=_FakeApi(_Response(401, {"message": "bad"})))
     with pytest.raises(SnowflakeError) as auth:
         denied.execute("select 1")
     assert auth.value.code == "AUTH"
@@ -149,7 +149,7 @@ def test_key_pair_jwts_carry_the_public_key_fingerprint() -> None:
     api = _FakeApi(_Response(200, {"resultSetMetaData": {"rowType": []}, "data": []}))
     client = SnowflakeClient(
         _settings(snowflake_token="", snowflake_private_key=pem, snowflake_account="myorg-acct.eu"),
-        session=api,  # type: ignore[arg-type]
+        session=api,
     )
     client.execute("select 1")
     headers = api.requests[0]["headers"]
@@ -197,7 +197,7 @@ def test_previews_quote_names_the_way_snowflake_stores_them() -> None:
         )
     )
     engine = SnowflakeQueryEngine(settings=_settings())
-    engine._client = SnowflakeClient(engine.settings, session=api)  # type: ignore[arg-type]
+    engine._client = SnowflakeClient(engine.settings, session=api)
 
     page = engine.preview("shop__orders", limit=2, schema="analytics")
 

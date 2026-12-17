@@ -17,7 +17,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 import requests
 from phlo.exceptions import PhloConfigError
@@ -27,6 +27,14 @@ from phlo_snowflake.settings import SnowflakeSettings
 _JWT_LIFETIME = timedelta(hours=1)
 _JWT_REFRESH = timedelta(minutes=5)
 _RETRYABLE = {408, 429, 500, 502, 503, 504}
+
+
+class HttpSession(Protocol):
+    """The part of ``requests.Session`` the client uses (tests pass a fake)."""
+
+    def request(self, method: str, url: str, **kwargs: Any) -> Any:
+        """Send one request and return its response."""
+        ...
 
 
 class SnowflakeError(RuntimeError):
@@ -177,7 +185,7 @@ def _convert(value: str | None, column: dict[str, Any]) -> Any:
 class SnowflakeClient:
     """Runs statements through the Snowflake SQL API."""
 
-    def __init__(self, settings: SnowflakeSettings, session: requests.Session | None = None):
+    def __init__(self, settings: SnowflakeSettings, session: HttpSession | None = None):
         self.settings = settings
         self._auth = _Auth(settings)
         self._http = session or requests.Session()
