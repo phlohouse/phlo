@@ -4825,7 +4825,7 @@ dependencies = [
 
 [package.optional-dependencies]
 airflow = [
-    { name = "phlo-airflow" },
+    { name = "phlo-airflow", extra = ["runtime"] },
 ]
 azure = [
     { name = "phlo-azure" },
@@ -4959,7 +4959,7 @@ dev = [
     { name = "pandas" },
     { name = "pandera" },
     { name = "phlo-airbyte" },
-    { name = "phlo-airflow" },
+    { name = "phlo-airflow", extra = ["runtime"] },
     { name = "phlo-alerting" },
     { name = "phlo-alloy" },
     { name = "phlo-api", extra = ["notebook-host", "notebooks"] },
@@ -5039,7 +5039,7 @@ requires-dist = [
     { name = "packaging", specifier = ">=24.0" },
     { name = "pandas", marker = "extra == 'runtime'", specifier = ">=2.3.3" },
     { name = "pandera", marker = "extra == 'runtime'", specifier = ">=0.26.1" },
-    { name = "phlo-airflow", marker = "extra == 'airflow'", editable = "packages/phlo-airflow" },
+    { name = "phlo-airflow", extras = ["runtime"], marker = "extra == 'airflow'", editable = "packages/phlo-airflow" },
     { name = "phlo-alerting", marker = "extra == 'defaults'", editable = "packages/phlo-alerting" },
     { name = "phlo-alerting", marker = "extra == 'ducklake'", editable = "packages/phlo-alerting" },
     { name = "phlo-alerting", marker = "extra == 'ducklake-core'", editable = "packages/phlo-alerting" },
@@ -5139,7 +5139,7 @@ dev = [
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pandera", specifier = ">=0.26.1" },
     { name = "phlo-airbyte", editable = "packages/phlo-airbyte" },
-    { name = "phlo-airflow", editable = "packages/phlo-airflow" },
+    { name = "phlo-airflow", extras = ["runtime"], editable = "packages/phlo-airflow" },
     { name = "phlo-alerting", editable = "packages/phlo-alerting" },
     { name = "phlo-alloy", editable = "packages/phlo-alloy" },
     { name = "phlo-api", extras = ["notebook-host", "notebooks"], editable = "packages/phlo-api" },
@@ -5232,8 +5232,7 @@ name = "phlo-airflow"
 version = "0.1.0"
 source = { editable = "packages/phlo-airflow" }
 dependencies = [
-    { name = "apache-airflow" },
-    { name = "apache-airflow-providers-postgres" },
+    { name = "httpx" },
     { name = "phlo" },
     { name = "pyyaml" },
 ]
@@ -5243,17 +5242,22 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+runtime = [
+    { name = "apache-airflow" },
+    { name = "apache-airflow-providers-postgres" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "apache-airflow", specifier = ">=3.4.1,<3.5" },
-    { name = "apache-airflow-providers-postgres", specifier = ">=6.0" },
+    { name = "apache-airflow", marker = "extra == 'runtime'", specifier = ">=3.4.1,<3.5" },
+    { name = "apache-airflow-providers-postgres", marker = "extra == 'runtime'", specifier = ">=6.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "phlo", editable = "." },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["runtime", "dev"]
 
 [[package]]
 name = "phlo-alerting"
@@ -5324,6 +5328,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+airflow = [
+    { name = "phlo-airflow" },
+]
 azure = [
     { name = "phlo-azure" },
 ]
@@ -5421,6 +5428,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'notebook-host'", specifier = ">=3.9" },
     { name = "pandas", marker = "extra == 'notebook-host'", specifier = ">=2.2" },
     { name = "phlo", editable = "." },
+    { name = "phlo-airflow", marker = "extra == 'airflow'", editable = "packages/phlo-airflow" },
     { name = "phlo-azure", marker = "extra == 'azure'", editable = "packages/phlo-azure" },
     { name = "phlo-clickhouse", marker = "extra == 'clickhouse'", editable = "packages/phlo-clickhouse" },
     { name = "phlo-clickstack", marker = "extra == 'clickstack'", editable = "packages/phlo-clickstack" },
@@ -5455,7 +5463,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"]
+provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"]
 
 [[package]]
 name = "phlo-azure"

@@ -118,7 +118,13 @@ def _metadata_fields(
             StringType(),
             "Partition date used for ingestion (YYYY-MM-DD)",
         ),
-        (add_phlo_metadata, 105, "_phlo_run_id", StringType(), "Dagster run ID for traceability"),
+        (
+            add_phlo_metadata,
+            105,
+            "_phlo_run_id",
+            StringType(),
+            "Orchestrator run ID for traceability",
+        ),
     )
     return [
         NestedField(field_id=field_id, name=name, field_type=field_type, required=True, doc=doc)

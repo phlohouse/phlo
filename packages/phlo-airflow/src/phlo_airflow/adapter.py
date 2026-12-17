@@ -17,6 +17,7 @@ from phlo.capabilities.specs import (
     OrchestratorLauncherSpec,
     ResourceSpec,
 )
+from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 
 SCHEDULER_SERVICE = "airflow-scheduler"
@@ -37,6 +38,14 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
     def exec_service_name(self) -> str | None:
         """The scheduler runs tasks (LocalExecutor), so it holds the project's runtime."""
         return SCHEDULER_SERVICE
+
+    def run_ref_tag_services(self) -> frozenset[str]:
+        """Runs keep the ``phlo/ref`` tag they were launched with in their conf.
+
+        A run launched without one reads the default environment's ref, as the
+        Dagster daemon stamps it.
+        """
+        return frozenset({"airflow", SCHEDULER_SERVICE})
 
     def load_user_workflows(self) -> None:
         """Import the project's workflow modules so their decorators register specs."""
@@ -62,8 +71,18 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
         return [EvidenceProfileContributionSpec(name="airflow.terminal", provider=contribution)]
 
     def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
-        """No launcher yet: Observatory run buttons fail closed with "no orchestrator"."""
+        """None: the Observatory launches through the read model (ADR 0127)."""
         return []
+
+    def get_orchestrator_read_models(self) -> list[OrchestratorReadModelSpec]:
+        """What the Observatory reads and drives: Airflow's REST API v2 (ADR 0127)."""
+        from phlo_airflow.read_model import AirflowReadModel
+
+        return [
+            OrchestratorReadModelSpec(
+                name="airflow", provider=AirflowReadModel(), metadata={"service_id": "airflow"}
+            )
+        ]
 
     def build_definitions(
         self,

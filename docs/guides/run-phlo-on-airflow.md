@@ -64,6 +64,19 @@ phlo_dlt_refunds failed (tasks: materialize)
 
 `phlo logs` shows Airflow runs like Dagster ones: what is running, what failed and why, and each run's steps.
 
+## Watch and run it from the Observatory
+
+The Observatory works the same on Airflow: assets, pipelines (one per DAG), runs with their steps and task logs, schedules, partitions and quality-check history, and the Materialize, Backfill, Retry, Cancel and schedule pause/resume buttons. phlo-api reads Airflow's REST API (`AIRFLOW_API_URL`, default `http://airflow:8080`) and the asset descriptions phlo stores in Airflow, so it needs no access to your workflow code.
+
+A few things follow from how Airflow runs work:
+
+- A run always runs every asset of its DAG, so selecting part of a run group is refused, as is rebuilding downstream assets that live in other DAGs.
+- Cancel marks the run failed with a "Cancelled by phlo" note, and the Observatory shows it as cancelled. Retry reruns only the failed tasks.
+- A Write-Audit-Publish batch is retried with a new `phlo materialize`, not Retry.
+- History lasts as long as Airflow keeps its runs and logs.
+
+On your own Airflow with an auth manager other than the simple one, give phlo-api an account with `AIRFLOW_API_USERNAME` and `AIRFLOW_API_PASSWORD`.
+
 ## Use the Airflow you already run
 
 Install phlo, phlo-airflow and the project where your Airflow parses DAGs and runs tasks, then add one DAG file:
@@ -95,5 +108,4 @@ The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo
 
 ## Limits
 
-- The Observatory's run pages (launch, retry, cancel, backfill, run history) still talk to Dagster.
 - Until phlo-airflow is released, the Airflow image is built locally from the package.

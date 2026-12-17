@@ -216,7 +216,7 @@ function PipelinePage() {
                         storageKey={`phlo:launch:${env}:${job.id}:${partitionKey.trim()}`}
                         confirmation={`I confirm a new run of ${job.id} in ${env}${partitionKey.trim() ? ` for partition ${partitionKey.trim()}` : ''}.`}
                         actionLabel="Launch run"
-                        acceptedMessage="Dagster accepted the launch. Opening the run…"
+                        acceptedMessage="The orchestrator accepted the launch. Opening the run…"
                         execute={async (idempotencyKey) => {
                           const result = await launchJob({
                             data: {
@@ -250,7 +250,7 @@ function PipelinePage() {
                                 ? `Pause ${schedule.id}`
                                 : `Resume ${schedule.id}`
                             }
-                            acceptedMessage={`Dagster accepted the schedule ${schedule.status === 'RUNNING' ? 'pause' : 'resume'}.`}
+                            acceptedMessage={`The orchestrator accepted the schedule ${schedule.status === 'RUNNING' ? 'pause' : 'resume'}.`}
                             execute={async (idempotencyKey) => {
                               await changeSchedule({
                                 data: {

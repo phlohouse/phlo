@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from phlo.capabilities.catalog import CapabilityFamily, CapabilityFamilyDefinition
+from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
     AccessPolicyEnforcerSpec,
     AlertDestinationSpec,
@@ -286,6 +287,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=OrchestratorLauncherSpec,
         key=lambda spec: spec.name,
         provider_method="get_orchestrator_launchers",
+    ),
+    "orchestrator_read_model": CapabilityFamilyDefinition(
+        name="orchestrator_read_model",
+        spec_type=OrchestratorReadModelSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_orchestrator_read_models",
     ),
     "coordination_lock": CapabilityFamilyDefinition(
         name="coordination_lock",

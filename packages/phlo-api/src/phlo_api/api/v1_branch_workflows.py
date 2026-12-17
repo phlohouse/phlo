@@ -19,6 +19,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import Field
 
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
+from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
 from phlo.capabilities.authentication import AuthPrincipal
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.env import project_env_value
@@ -34,6 +35,8 @@ from phlo_api.api.operation_controls import (
 from phlo_api.api.v1 import _target, _targets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.observatory_api.http_client import backend_client
+from phlo_api.orchestrator_reads import active_read_model, require_feature
+from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.branch_schema_comparison import read_schema_comparison
 from phlo_api.branch_schema_resolution import (
     PreparedSchemaResolutions,
@@ -634,6 +637,60 @@ def _check_job_names(env: Environment) -> dict[str, str]:
         raise BackendUnavailableError("Branch pre-merge check jobs are not configured.") from exc
 
 
+def _check_verdict(
+    *, check_name: BranchCheckName, run_id: str, status: str, evidence_matches: bool
+) -> BranchCheck:
+    if not evidence_matches:
+        return BranchCheck(
+            name=check_name,
+            status="failed",
+            run_id=run_id,
+            message="Check run evidence did not match the selected branch head.",
+        )
+    return BranchCheck(
+        name=check_name,
+        status="passed" if status == "SUCCESS" else "failed",
+        run_id=run_id,
+        message=None if status == "SUCCESS" else f"Check run ended with {status}.",
+    )
+
+
+async def _run_read_model_check(
+    model: Any,
+    *,
+    target: EnvironmentTarget,
+    check_name: BranchCheckName,
+    job_name: str,
+    tags: dict[str, str],
+    timeout_seconds: int,
+) -> BranchCheck:
+    """Launch a branch check job through the orchestrator read model and wait for it."""
+    require_feature(model, FEATURE_LAUNCH, "launching branch checks")
+    run = await orchestrator_call(model.launch(job_name, tags=tags))
+    run_id = run.run_id
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        current = await orchestrator_call(model.get_run(run_id))
+        if current is None:
+            raise BackendUnavailableError("Branch check run is unavailable.")
+        if current.status in {"SUCCESS", "FAILURE", "CANCELED"}:
+            return _check_verdict(
+                check_name=check_name,
+                run_id=run_id,
+                status=current.status,
+                evidence_matches=current.run_id == run_id
+                and current.location == target.dagster_location
+                and all(current.tags.get(key) == value for key, value in tags.items()),
+            )
+        await asyncio.sleep(_CHECK_POLL_SECONDS)
+    return BranchCheck(
+        name=check_name,
+        status="unavailable",
+        run_id=run_id,
+        message="Check run did not reach a terminal state before the deadline.",
+    )
+
+
 async def _run_check_job(
     *,
     env: Environment,
@@ -646,9 +703,7 @@ async def _run_check_job(
 ) -> BranchCheck:
     from phlo_api.api import v1_jobs
 
-    repositories = v1_jobs._repositories(
-        await v1_jobs._graphql(v1_jobs.JOBS_QUERY), target.dagster_location
-    )
+    repositories = v1_jobs._repositories(await v1_jobs._jobs_inventory(), target.dagster_location)
     jobs = v1_jobs._jobs(repositories, env, {})
     matches = [job for job in jobs if job.id == job_name]
     if len(matches) != 1:
@@ -657,6 +712,24 @@ async def _run_check_job(
             status="failed",
             run_id=None,
             message="Configured check job was not found.",
+        )
+    tags = {
+        "environment": env,
+        "phlo/ref": branch.name,
+        "phlo/branch_hash": branch.hash,
+        "phlo/branch_check": check_name,
+        "phlo/operation": "v1_branch_check",
+        **(additional_tags or {}),
+    }
+    model = active_read_model()
+    if model is not None:
+        return await _run_read_model_check(
+            model,
+            target=target,
+            check_name=check_name,
+            job_name=job_name,
+            tags=tags,
+            timeout_seconds=timeout_seconds,
         )
     repository = v1_jobs._repository(repositories, matches[0].repository_name)
     result = await v1_jobs._graphql(

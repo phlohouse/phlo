@@ -161,3 +161,26 @@ def test_dags_note_the_run_result():
     ]
     assert dag.on_success_callback in (run_end.run_succeeded, [run_end.run_succeeded])
     assert dag.on_failure_callback in (run_end.run_failed, [run_end.run_failed])
+
+
+def test_asset_dags_store_the_descriptor_the_observatory_reads():
+    in_band = AssetCheckSpec(name="contract", asset_key="orders")
+    as_task = AssetCheckSpec(name="not_empty", asset_key="orders", fn=lambda ctx: None)
+    dag = build_dags(
+        assets=[_asset("orders", cron="0 2 * * *")], checks=[in_band, as_task], resources=[]
+    )[naming.asset_dag_id("orders")]
+    assert naming.ASSET_TAG in dag.tags
+    [outlet] = dag.get_task(naming.MATERIALIZE_TASK).outlets
+    declared = outlet.extra["phlo"]
+    assert declared["key"] == "orders"
+    assert declared["dag_id"] == naming.asset_dag_id("orders")
+    assert declared["cron"] == "0 2 * * *"
+    assert declared["checks"] == [
+        {"name": "contract", "description": None, "blocking": True, "task": None},
+        {
+            "name": "not_empty",
+            "description": None,
+            "blocking": True,
+            "task": naming.check_task_id("not_empty"),
+        },
+    ]

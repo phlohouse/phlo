@@ -239,7 +239,7 @@ function StagingOverview({
             footer="Tests, contracts and audits"
           />
           <KpiCard
-            label="Dagster jobs"
+            label="Orchestrator jobs"
             value={candidate.jobs.staging.length}
             qualifier="in staging"
             footer={`${candidate.jobs.prod.length} in prod`}
@@ -283,14 +283,14 @@ function StagingOverview({
                   {candidate.staging_hash}
                 </Mono>
               </Evidence>
-              <Evidence label="Dagster locations">
+              <Evidence label="Code locations">
                 prod: <Mono>{candidate.dagster_location}</Mono>
                 <br />
                 staging: <Mono>{candidate.staging_location}</Mono>
               </Evidence>
               <Evidence label="Scope">
-                Promotion advances Git/code/config and reloads prod Dagster.
-                Nessie data is not promoted.
+                Promotion advances Git/code/config and reloads the prod
+                orchestrator. Nessie data is not promoted.
               </Evidence>
             </dl>
           </Card>
@@ -386,14 +386,15 @@ function StagingOverview({
               )}
               {!candidate.check_configuration_ready ? (
                 <p className="mb-0 mt-2 text-xs text-muted-foreground">
-                  Add the three executable check jobs to the staging Dagster
-                  location and set PHLO_PROMOTION_DAGSTER_CHECK_JOBS in
-                  tests,contracts,audits order before running checks.
+                  Add the three executable check jobs to the staging
+                  orchestrator location and set
+                  PHLO_PROMOTION_DAGSTER_CHECK_JOBS in tests,contracts,audits
+                  order before running checks.
                 </p>
               ) : null}
             </Card>
             <Inventory
-              title={`Dagster job inventory (${candidate.jobs.prod.length} prod / ${candidate.jobs.staging.length} staging)`}
+              title={`Orchestrator job inventory (${candidate.jobs.prod.length} prod / ${candidate.jobs.staging.length} staging)`}
               items={jobInventory}
               empty="No jobs were returned."
             />
@@ -551,7 +552,7 @@ function ConfirmDialog({
             </DialogTitle>
             <DialogDescription className="break-all">
               {promote
-                ? `Advance ${candidate.prod_ref} to staging Git revision and reload prod Dagster. Nessie data stays unchanged.`
+                ? `Advance ${candidate.prod_ref} to staging Git revision and reload the prod orchestrator. Nessie data stays unchanged.`
                 : `Move ${candidate.staging_ref} from ${candidate.staging_hash} to prod hash ${candidate.prod_hash}. Staging-only data changes may be lost.`}
             </DialogDescription>
           </DialogHeader>

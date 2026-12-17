@@ -36,8 +36,15 @@ def _context(conf=None, *, run_after=None, try_number=1):
         "dag": SimpleNamespace(dag_id="phlo_orders"),
         "run_id": "manual__1",
         "dag_run": SimpleNamespace(conf=conf or {}, run_after=run_after),
-        "ti": SimpleNamespace(try_number=try_number),
+        "ti": SimpleNamespace(try_number=try_number, xcom_push=_XComs()),
     }
+
+
+class _XComs(dict):
+    """Records what a task pushes as XComs."""
+
+    def __call__(self, *, key, value):
+        self[key] = value
 
 
 def test_scheduled_run_takes_the_newest_complete_day():
@@ -102,8 +109,13 @@ def test_failed_blocking_check_fails_the_task():
         ),
         checks=[AssetCheckSpec(name="nn", asset_key="orders", blocking=True)],
     )
+    context = _context()
     with pytest.raises(execution.AssetRunFailed, match="blocking check nn"):
-        execution.run_asset(spec, {}, **_context())
+        execution.run_asset(spec, {}, **context)
+    # Kept before the task fails, so the Observatory sees the failed check.
+    assert context["ti"].xcom_push["phlo_checks__orders"] == [
+        {"check": "nn", "passed": False, "severity": "error"}
+    ]
 
 
 def test_wap_runs_without_a_verified_launch_are_refused_without_retry(monkeypatch):

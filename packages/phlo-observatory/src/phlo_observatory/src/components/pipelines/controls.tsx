@@ -174,7 +174,7 @@ export function RetryControl({
       ) : null}
       {state.kind === 'accepted' ? (
         <p role="status" className="m-0 text-sm">
-          Dagster accepted a retry. Completion is not yet known.{' '}
+          The orchestrator accepted a retry. Completion is not yet known.{' '}
           <Link
             to="/pipelines/$jobName/runs/$runId"
             params={{ jobName: jobId, runId: state.runId }}

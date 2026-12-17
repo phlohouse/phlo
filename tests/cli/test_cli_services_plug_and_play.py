@@ -44,6 +44,22 @@ def test_generated_single_api_stack_turns_actions_on() -> None:
     assert result["PHLO_V1_ACTIONS_REF_TAG_CONTRACT"] == "1"
 
 
+def test_the_ref_tag_contract_follows_the_active_orchestrator(monkeypatch) -> None:
+    """Verify the orchestrator, not a service name in phlo, declares the ref/tag contract."""
+    import phlo.orchestrators.selection as selection
+
+    class Airflowish:
+        def run_ref_tag_services(self) -> frozenset[str]:
+            return frozenset({"airflow", "airflow-scheduler"})
+
+    monkeypatch.setattr(selection, "get_active_orchestrator", lambda name=None: Airflowish())
+    stack = [API, _service("airflow"), _service("airflow-scheduler")]
+    assert apply_action_defaults(stack, {})["PHLO_V1_ACTIONS_REF_TAG_CONTRACT"] == "1"
+    assert "PHLO_V1_ACTIONS_REF_TAG_CONTRACT" not in apply_action_defaults(
+        [API, DAGSTER, DAEMON], {}
+    )
+
+
 def test_more_api_workers_keep_the_single_process_assertion_off() -> None:
     """Verify a raised WEB_CONCURRENCY or shared controls are never overridden."""
     workers = apply_action_defaults([API, DAGSTER, DAEMON], {"WEB_CONCURRENCY": "4"})

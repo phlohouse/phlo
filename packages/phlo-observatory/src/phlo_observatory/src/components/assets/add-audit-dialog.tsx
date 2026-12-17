@@ -541,8 +541,8 @@ function AuditProposalReview({
         </a>
       ) : null}
       <p className="m-0 text-xs text-muted-foreground">
-        Installation requires reviewed merge and Dagster code-location reload.
-        This dialog has not observed an installed check or a scheduled
+        Installation requires reviewed merge and an orchestrator code-location
+        reload. This dialog has not observed an installed check or a scheduled
         execution.
       </p>
       {operationError ? (
