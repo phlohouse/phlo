@@ -418,3 +418,47 @@ def test_tls_endpoints_come_from_the_object_store_role(tmp_path) -> None:
     # ...and fails closed, naming what is missing, with TLS on.
     with pytest.raises(ServiceRoleError, match="rustfs does not declare 'tls_endpoint'"):
         _render(apply_tls(services, True), tmp_path, discovery)
+
+
+def test_every_object_store_client_switches_to_the_tls_endpoint() -> None:
+    """A service given the object store's plain endpoint must get its TLS one with TLS on.
+
+    MinIO serves only TLS once it is on, so a variable left on the plain endpoint
+    makes that service (or a catalog it creates, issue 1601) fail to read the lake.
+    """
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    missing = []
+    for service in ServiceDiscovery().discover().values():
+        environment = (service.compose or {}).get("environment") or {}
+        if not isinstance(environment, dict):
+            continue
+        overlay = ((service.tls or {}).get("compose") or {}).get("environment") or {}
+        for key, value in environment.items():
+            if "{{object_store.endpoint}}" in str(
+                value
+            ) and "{{object_store.tls_endpoint}}" not in str(overlay.get(key, "")):
+                missing.append(f"{service.name}.{key}")
+    assert missing == []
+
+
+@pytest.mark.parametrize("orchestrator", ["dagster", "airflow"])
+def test_orchestrator_and_trino_reach_the_store_at_the_same_endpoint(
+    tmp_path, orchestrator
+) -> None:
+    """Catalogs created from the orchestrator must match Trino's own (issue 1601)."""
+    discovery = ServiceDiscovery()
+    names = [
+        definition.name
+        for definition in discovery.discover().values()
+        if definition.name == orchestrator or definition.name.startswith(f"{orchestrator}-")
+    ]
+    _discovery, services = _services(*CORE, *names)
+    compose = _render(apply_tls(services, True), tmp_path, discovery)["services"]
+
+    trino = compose["trino"]["environment"]["S3_ENDPOINT"]
+    assert trino.startswith("https://")
+    for name in names:
+        environment = compose[name].get("environment") or {}
+        if "S3_ENDPOINT" in environment:
+            assert environment["S3_ENDPOINT"] == trino, name

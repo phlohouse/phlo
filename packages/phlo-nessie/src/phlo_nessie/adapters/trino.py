@@ -45,7 +45,6 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
 
     """
     store = object_store_addressing()
-    s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
 
     props: dict[str, str] = {
         "connector.name": "iceberg",
@@ -80,7 +79,9 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
         props.update(
             {
                 "fs.native-s3.enabled": "true",
-                "s3.endpoint": s3_endpoint,
+                # Resolved by Trino from its own environment, so the endpoint
+                # (https with TLS on) is the one the Trino service is given.
+                "s3.endpoint": "${ENV:S3_ENDPOINT}",
                 "s3.path-style-access": "true" if store.path_style else "false",
                 "s3.region": store.region,
             }
