@@ -29,6 +29,9 @@ PROVIDER_ALIASES = {
     "transform": "transform",
 }
 KNOWN_PROVIDERS = ("dbt", "transform")
+#: The provider a project with no selection runs: ``phlo init`` makes dbt
+#: projects without one, and every other provider's init records its choice.
+DEFAULT_PROVIDER = "dbt"
 
 
 def normalise_provider(name: str) -> str:

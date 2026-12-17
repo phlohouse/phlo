@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -108,20 +108,35 @@ DEFAULT_RETENTION_HOURS = 24
 PHLO_LAUNCHED_BY_TAG = "phlo/launched_by"
 
 # The ADR-frozen blessed contribution set for the WAP profile. Provider
-# contributors register declaratively (Plan 008); until all six are present,
+# contributors register declaratively (Plan 008); until all are present,
 # composition reports unavailable and the promoted run is not marked reconciled.
+# The transform slot is filled by the project's transformation provider
+# (ADR 0126), so dbt and phlo-transform projects both compose a full profile.
 WAP_REQUIRED_CONTRIBUTIONS = (
     "dlt.ingest",
-    "dbt.transform",
     "pandera.check",
     "iceberg.snapshot",
     "nessie.catalog",
 )
+WAP_TRANSFORM_STAGE = "transform"
 
 
-def wap_required_contributions(orchestrator: str) -> tuple[str, ...]:
-    """The WAP profile's contributions: the data stages plus the orchestrator's terminal evidence."""
-    return (*WAP_REQUIRED_CONTRIBUTIONS, f"{orchestrator}.terminal")
+def wap_required_contributions(
+    orchestrator: str, contributions: Sequence[Any] | None = None
+) -> tuple[str, ...]:
+    """The WAP profile's contributions: the data stages, the active transformation
+    provider's slot, and the orchestrator's terminal evidence."""
+    from phlo.config.transformation import DEFAULT_PROVIDER, active_transformation_provider
+    from phlo.run_evidence.profiles import (
+        discover_evidence_contributions,
+        stage_contribution_ids,
+    )
+
+    if contributions is None:
+        contributions = discover_evidence_contributions()
+    provider = active_transformation_provider() or DEFAULT_PROVIDER
+    transform = stage_contribution_ids("wap", "1", WAP_TRANSFORM_STAGE, provider, contributions)
+    return (*WAP_REQUIRED_CONTRIBUTIONS, *transform, f"{orchestrator}.terminal")
 
 
 def _wap_evidence_profile(orchestrator: str = "dagster"):
@@ -131,9 +146,15 @@ def _wap_evidence_profile(orchestrator: str = "dagster"):
     provider-owned requirement set. ``orchestrator`` names the evidence source
     that observed the run; it contributes the terminal requirements.
     """
-    from phlo.run_evidence.profiles import resolve_composed_evidence_profile
+    from phlo.run_evidence.profiles import (
+        compose_evidence_profile,
+        discover_evidence_contributions,
+    )
 
-    return resolve_composed_evidence_profile("wap", "1", wap_required_contributions(orchestrator))
+    contributions = discover_evidence_contributions()
+    return compose_evidence_profile(
+        "wap", "1", wap_required_contributions(orchestrator, contributions), contributions
+    )
 
 
 def _branch_hash(catalog: VersionedCatalog, branch: str) -> str | None:

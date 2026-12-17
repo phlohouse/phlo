@@ -39,6 +39,7 @@ from phlo.logging import get_logger
 from phlo.transform import get_transform_assets
 from phlo.wap_approval import model_approval
 
+from phlo_transform.evidence import RunEvents
 from phlo_transform.binary import binary_capabilities, require_feature, run_json
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, load_workspace
@@ -457,15 +458,22 @@ def _run_models(
         args.extend(["--partition-key", _partition_date(partition_key)])
     adapter, environment = adapter_invocation(runtime, settings, binary=workspace.binary)
     args.extend(["--jobs", str(settings.jobs), *adapter])
-    payload, invocation = run_json(
-        workspace.binary,
-        args,
-        settings=settings,
-        root=workspace.root,
-        environment=environment,
-    )
+    events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
+    events.start()
+    try:
+        payload, invocation = run_json(
+            workspace.binary,
+            args,
+            settings=settings,
+            root=workspace.root,
+            environment=environment,
+        )
+    except Exception as exc:
+        events.finish(error=str(exc), payload=None)
+        raise
     if payload is None:
         detail = (invocation.stderr or invocation.stdout).strip().splitlines()
+        events.finish(error="phlo-transform produced no run report", payload=None)
         raise PhloCapabilitySetupError(
             capability="transform",
             required=True,
@@ -476,16 +484,18 @@ def _run_models(
         )
 
     status = payload.get("status")
+    error = (
+        f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
+        if not invocation.ok or status != "passed"
+        else None
+    )
+    events.finish(error=error, payload=payload)
     return RunGroupResult(
         outcomes={
             key: _model_results(workspace, model, key, settings, payload)
             for key, model in models.items()
         },
-        error=(
-            f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
-            if not invocation.ok or status != "passed"
-            else None
-        ),
+        error=error,
     )
 
 

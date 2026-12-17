@@ -1,0 +1,174 @@
+"""Transform runs report lifecycle, relations and lineage like any other engine."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from phlo.helpers.testing import FakeRuntimeContext
+from phlo.hooks.events import LineageEvent, TransformEvent
+from phlo_transform import assets as assets_module
+from phlo_transform.assets import build_workspace_asset_specs
+from phlo_transform.binary import Invocation
+from phlo_transform.evidence import CONTRIBUTION_ID, evidence_profile_contributions
+from phlo_transform.plugin import TransformAssetProvider
+from phlo_transform.settings import TransformSettings
+
+
+def _invocation(returncode: int = 0) -> Invocation:
+    return Invocation(command=("phlo-transform",), returncode=returncode, stdout="{}", stderr="")
+
+
+@pytest.fixture
+def emitted(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    events: list[Any] = []
+
+    def capture(self, event) -> None:
+        events.append(event)
+
+    # Capture at the bus so events carry the correlation the emitter resolved.
+    monkeypatch.setattr("phlo.hooks.bus.HookBus.emit", capture)
+    return events
+
+
+def _payload(status: str = "passed") -> dict[str, Any]:
+    return {
+        "run_id": "run-7",
+        "plan_id": "plan-7",
+        "status": status,
+        "counts": {"passed": 1},
+        "models": [{"model": "analytics.orders", "status": status}],
+        "tests": [],
+    }
+
+
+def test_run_reports_transform_lifecycle_relations_and_lineage(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    list(specs["orders"].run.fn(FakeRuntimeContext(run_id="dagster-run-1")))
+
+    transforms = [event for event in emitted if isinstance(event, TransformEvent)]
+    assert [event.event_type for event in transforms] == ["transform.start", "transform.end"]
+    end = transforms[-1]
+    assert end.tool == "phlo-transform"
+    assert end.status == "success"
+    assert end.model_names == ["analytics.orders"]
+    assert end.metrics["relations"] == {"orders": "analytics.orders"}
+    assert end.metrics["transform_run_id"] == "run-7"
+    lineage = [event for event in emitted if isinstance(event, LineageEvent)]
+    assert len(lineage) == 1
+    assert lineage[0].edges == [("stg_orders", "orders")]
+
+
+def test_source_assets_become_lineage_edges(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    bound = replace(fake_workspace, source_assets={"raw.orders": "dlt_orders"})
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: bound)
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    list(specs["stg_orders"].run.fn(FakeRuntimeContext()))
+
+    lineage = [event for event in emitted if isinstance(event, LineageEvent)]
+    assert lineage[0].edges == [("dlt_orders", "stg_orders")]
+
+
+def test_failed_run_reports_failure_and_no_lineage(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    monkeypatch.setattr(
+        assets_module,
+        "run_json",
+        lambda *args, **kwargs: (_payload("failed"), _invocation(1)),
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    list(specs["orders"].run.fn(FakeRuntimeContext()))
+
+    end = [event for event in emitted if isinstance(event, TransformEvent)][-1]
+    assert end.status == "failure"
+    assert "status failed" in (end.error or "")
+    assert not [event for event in emitted if isinstance(event, LineageEvent)]
+
+
+def test_engine_crash_still_ends_the_transform(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    def crash(*args, **kwargs):
+        raise OSError("binary vanished")
+
+    monkeypatch.setattr(assets_module, "run_json", crash)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    with pytest.raises(OSError):
+        list(specs["orders"].run.fn(FakeRuntimeContext()))
+
+    end = [event for event in emitted if isinstance(event, TransformEvent)][-1]
+    assert (end.event_type, end.status, end.error) == (
+        "transform.end",
+        "failure",
+        "binary vanished",
+    )
+
+
+def test_provider_declares_the_wap_transform_contribution() -> None:
+    specs = TransformAssetProvider().get_evidence_profile_contributions()
+    assert [spec.name for spec in specs] == [CONTRIBUTION_ID]
+    contribution = evidence_profile_contributions()[0].provider
+    assert contribution.provider == "transform"
+    assert contribution.profile_id == "wap"
+    assert [stage.stage_type for stage in contribution.stages] == ["transform"]
+    assert [record.family for record in contribution.required_records] == ["artifact"]
+
+
+def test_events_carry_the_project_and_attempt_the_evidence_store_needs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    """The run-evidence recorder drops events without a project, so every event carries one."""
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    runtime = FakeRuntimeContext(
+        run_id="dagster-run-1",
+        tags={"phlo/project_id": "lakehouse", "phlo/attempt": "2"},
+    )
+
+    list(specs["orders"].run.fn(runtime))
+
+    assert emitted
+    for event in emitted:
+        assert event.correlation.project_id == "lakehouse"
+        assert event.correlation.run_id == "dagster-run-1"
+        assert event.correlation.attempt == 2

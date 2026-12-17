@@ -99,10 +99,21 @@ def test_blessed_profile_resolves_from_the_capability_registry() -> None:
     assert composed.profile.run_terminal_event_types == ("run.terminal",)
 
 
+def test_phlo_transform_fills_the_transform_slot_from_the_registry() -> None:
+    """A phlo-transform project composes a full WAP profile without dbt's slot."""
+    root = tuple(
+        "phlo-transform.transform" if item == "dbt.transform" else item for item in BLESSED_ROOT
+    )
+    composed = resolve_composed_evidence_profile("wap", "1", root)
+    assert composed.available is True
+    transform = [stage for stage in composed.profile.stages if stage.stage_type == "transform"]
+    assert [stage.provider for stage in transform] == ["transform"]
+
+
 def test_wap_profile_requires_the_observing_orchestrators_terminal_evidence() -> None:
     from phlo.orchestrators.wap.promotion import wap_required_contributions
 
-    assert wap_required_contributions("dagster") == BLESSED_ROOT
+    assert set(wap_required_contributions("dagster")) == set(BLESSED_ROOT)
     composed = resolve_composed_evidence_profile("wap", "1", wap_required_contributions("airflow"))
     assert composed.available is True
     assert "dagster.terminal" not in composed.required_contribution_ids

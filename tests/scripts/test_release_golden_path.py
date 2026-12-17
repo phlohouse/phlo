@@ -1441,9 +1441,9 @@ def test_operator_installs_the_core_and_its_dependencies_not_every_published_plu
     config = _config(tmp_path)
     distributions = tmp_path / "distributions"
     distributions.mkdir()
-    requires = {"phlo-api": ["phlo-lineage>=0.1", "phlo-transform; extra == 'transform'"]}
+    requires = {"phlo-api": ["phlo-lineage>=0.1", "phlo-sling; extra == 'sling'"]}
     artifacts = []
-    for name in ("phlo", "phlo-api", "phlo-lineage", "phlo-transform", "phlo-kafka"):
+    for name in ("phlo", "phlo-api", "phlo-lineage", "phlo-sling", "phlo-kafka"):
         normalized = name.replace("-", "_")
         wheel = distributions / f"{normalized}-1.0.0-py3-none-any.whl"
         lines = [f"Name: {name}", "Version: 1.0.0"]
@@ -1463,7 +1463,7 @@ def test_operator_installs_the_core_and_its_dependencies_not_every_published_plu
     names = [artifact["name"] for artifact in release_golden_path.operator_wheels(config)]
 
     # The core's unconditional dependency comes along; the extra-only
-    # phlo-transform and the optional phlo-kafka are published, not installed.
+    # phlo-sling and the optional phlo-kafka are published, not installed.
     assert names == ["phlo", "phlo-api", "phlo-lineage"]
 
 

@@ -348,3 +348,48 @@ def test_workflow_wizard_escapes_caller_values_in_generated_python(tmp_path: Pat
     assert executable_calls == [], "caller values must be emitted as inert data"
     compile(generated, "generated_sling.py", "exec")
     assert not marker.exists()
+
+
+def test_workflow_wizard_uses_a_contribution_scaffold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.capabilities import WorkflowScaffold, WorkflowScaffoldContext
+
+    seen: list[WorkflowScaffoldContext] = []
+
+    def scaffold(context: WorkflowScaffoldContext) -> WorkflowScaffold:
+        seen.append(context)
+        return WorkflowScaffold(
+            files=[WorkflowFilePreview(path="transforms/staging/orders_clean.sql", content="x")],
+            planned_models=["staging.orders_clean"],
+        )
+
+    monkeypatch.setattr(wizard, "_workflow_scaffolders", lambda: {"engine.model": scaffold})
+    proposal = wizard.build_workflow_proposal(
+        tmp_path,
+        wizard.ObservatoryWorkflowProposalRequest(
+            workflow_name="orders",
+            domain="sales",
+            graph=wizard.ObservatoryWorkflowGraph(
+                nodes=[
+                    wizard.ObservatoryWorkflowGraphNode(
+                        id="source",
+                        contribution_id="sling.replication-source",
+                        stage="source",
+                        values={"table_name": "orders", "unique_key": "order_id"},
+                    ),
+                    wizard.ObservatoryWorkflowGraphNode(
+                        id="transform",
+                        contribution_id="engine.model",
+                        stage="transform",
+                        values={"model_name": "orders_clean"},
+                    ),
+                ]
+            ),
+        ),
+        issuer_subject="operator",
+    )
+
+    assert "transforms/staging/orders_clean.sql" in {item["path"] for item in proposal["files"]}
+    assert seen[0].table_name == "orders"
+    assert seen[0].values == {"model_name": "orders_clean"}

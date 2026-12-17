@@ -155,8 +155,9 @@ def compose_evidence_profile(
             available=False,
         )
 
-    _validate_contribution_dependencies(by_id)
-    stages, records, run_fields, requires_terminal = _collect_profile_requirements(by_id)
+    selected = _required_closure(required, by_id)
+    _validate_contribution_dependencies(selected)
+    stages, records, run_fields, requires_terminal = _collect_profile_requirements(selected)
 
     profile = RequiredEvidenceProfile(
         profile_id=profile_id,
@@ -194,6 +195,58 @@ def _matching_contributions(
         ):
             by_id[contribution.contribution_id] = contribution
     return by_id
+
+
+def _required_closure(
+    required: tuple[str, ...],
+    by_id: dict[str, EvidenceProfileContribution],
+) -> dict[str, EvidenceProfileContribution]:
+    """Return the root contributions and everything they declare they need.
+
+    A contribution that no root reaches is discovered but adds no requirement:
+    an installed provider the project does not use (a second transformation
+    engine, say) must not demand evidence the run will never produce.
+    Dependencies that are not registered stay named so the dependency check
+    reports them.
+    """
+    selected: dict[str, EvidenceProfileContribution] = {}
+    pending = list(required)
+    while pending:
+        contribution_id = pending.pop()
+        if contribution_id in selected or contribution_id not in by_id:
+            continue
+        contribution = by_id[contribution_id]
+        selected[contribution_id] = contribution
+        pending.extend(contribution.requires_contributions)
+    return selected
+
+
+def stage_contribution_ids(
+    profile_id: str,
+    profile_version: str,
+    stage_type: str,
+    provider: str | None,
+    contributions: Iterable[EvidenceProfileContribution],
+) -> tuple[str, ...]:
+    """Return the contributions that fill one stage slot of a profile.
+
+    With a selected ``provider`` the slot is that provider's contribution, and
+    a ``<provider>.<stage>`` placeholder when it has none, so the profile is
+    reported unavailable rather than silently healthy. Without a selection
+    every discovered contribution for the stage is required (fail closed), and
+    a bare ``<stage>`` placeholder stands in when there is none.
+    """
+    matching = sorted(
+        contribution.contribution_id
+        for contribution in contributions
+        if contribution.profile_id == profile_id
+        and contribution.profile_version == profile_version
+        and any(stage.stage_type == stage_type for stage in contribution.stages)
+        and (provider is None or contribution.provider == provider)
+    )
+    if matching:
+        return tuple(matching)
+    return (f"{provider}.{stage_type}",) if provider else (stage_type,)
 
 
 def _validate_contribution_dependencies(
@@ -268,6 +321,13 @@ def resolve_composed_evidence_profile(
     Reports an unavailable profile (never an empty healthy one) when a
     required selection has no contributions.
     """
+    return compose_evidence_profile(
+        profile_id, profile_version, required_contribution_ids, discover_evidence_contributions()
+    )
+
+
+def discover_evidence_contributions() -> list[EvidenceProfileContribution]:
+    """Return every evidence profile contribution the installed providers register."""
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.resolver import resolve_capability
 
@@ -284,6 +344,4 @@ def resolve_composed_evidence_profile(
             contribution = provider.contribution
             if isinstance(contribution, EvidenceProfileContribution):
                 contributions.append(contribution)
-    return compose_evidence_profile(
-        profile_id, profile_version, required_contribution_ids, contributions
-    )
+    return contributions

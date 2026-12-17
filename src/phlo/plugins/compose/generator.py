@@ -33,6 +33,7 @@ from phlo.plugins.compose.image_build import (
     image_build_contributions,
 )
 from phlo.plugins.compose.limits import ContainerLimits, apply_container_limits
+from phlo.plugins.compose.project_state import apply_state_label, project_state_paths
 from phlo.plugins.compose.secret_env import (
     PROJECT_SECRETS_NAME,
     PROJECT_SECRETS_PATH,
@@ -253,6 +254,7 @@ class ComposeGenerator:
         self.discovery = discovery
         # What installed packages add to extensible images; set per generation.
         self.image_contributions: tuple[ImageBuildContribution, ...] = ()
+        self.project_state: list[str] = []
         self.host_identity = host_identity
         self.limits = ContainerLimits()
 
@@ -278,6 +280,7 @@ class ComposeGenerator:
         """
         self.limits = container_limits or ContainerLimits()
         self.image_contributions = image_build_contributions(output_dir.parent)
+        self.project_state = project_state_paths(output_dir.parent)
         if deployment_profile == "production" and (dev_mode or service_dev_mode):
             raise ValueError(
                 "production deployment profile cannot use dev_mode or service_dev_mode"
@@ -530,6 +533,7 @@ class ComposeGenerator:
         if service.phlo_dev:
             self._apply_project_env_files(config, output_dir)
         self._apply_compose_extras(config, service)
+        apply_state_label(config, self.project_state)
         self._apply_host_identity(config, service)
         self._apply_dependencies(config, service)
         self._apply_conditional_environment(config, service.compose, env_values or {})

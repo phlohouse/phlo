@@ -2,11 +2,12 @@ name: phlo-transform stack
 
 # Runs phlo-transform end to end from a fresh `phlo init --transform
 # phlo-transform` project on both supported stacks: the Dagster and API images
-# compile the pinned engine revision in, dlt ingests the csv-batch events, a
-# Phlo Transform model is materialised through the real binary (Trino on
-# Iceberg/Nessie, DuckDB on DuckLake), its workspace tests run as asset checks
-# and the mart is read back through the API. Every image is built from this
-# checkout; compiling the engine takes most of the run. Nightly calls it; it
+# copy the pinned engine image in, dlt ingests the csv-batch events, Phlo
+# Transform models are materialised through the real binary (Trino on
+# Iceberg/Nessie, DuckDB on DuckLake), its workspace tests run as asset checks,
+# a daily-partitioned model builds one day per run, a backup restores the
+# tables with the engine's state, and the marts are read back through the API.
+# It is the golden path gate evidence for phlo-transform in blessed core. Nightly calls it; it
 # also runs on demand and on pull requests that change the adapter, the image
 # build that carries the engine, or the lane itself.
 
@@ -21,6 +22,8 @@ on:
       - src/phlo/plugins/compose/image_build.py
       - src/phlo/plugins/base/image_build.py
       - scripts/golden_path_transform.py
+      - src/phlo/backup/**
+      - src/phlo/run_evidence/**
       - .github/workflows/transform-stack.yml
 
 permissions:

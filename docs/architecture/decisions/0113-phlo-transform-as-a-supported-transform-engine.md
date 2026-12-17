@@ -5,6 +5,7 @@
 Accepted (2026-12-10).
 
 - Decision owner: Phlo project maintainers
+- Amended by [ADR 0121](0121-packages-extend-service-images.md) (images) and [ADR 0126](0126-phlo-transform-in-blessed-core.md): phlo-transform is now blessed core, with partitions, full refresh, ClickHouse and Snowflake targets and a prebuilt engine image.
 - Builds on the capability model of [ADR 0033](0033-hook-based-capability-plugins.md) and the engine attachment contract used by the DuckLake stack ([ADR 0089](0089-local-stack-ducklake-duckdb.md)).
 
 ## Context
