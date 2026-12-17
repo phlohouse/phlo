@@ -311,7 +311,9 @@ def test_maintenance_agent_job_cannot_write_and_publish_runs_only_trusted_code()
             assert step["env"]["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] == ""
     publish = jobs["publish"]
     assert publish["needs"] == "agent" and "id-token" not in publish["permissions"]
-    paths = [step["with"]["path"] for step in publish["steps"] if "checkout@" in step.get("uses", "")]
+    paths = [
+        step["with"]["path"] for step in publish["steps"] if "checkout@" in step.get("uses", "")
+    ]
     assert paths == [".trusted", "work"]
     commands = [step["run"] for step in publish["steps"] if "run" in step]
     assert any("python3 .trusted/scripts/agent_github.py" in command for command in commands)
