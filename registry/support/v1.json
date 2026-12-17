@@ -29,6 +29,7 @@
       {"name": "phlo-ducklake", "version": "0.2.0"},
       {"name": "phlo-files", "version": "0.2.0"},
       {"name": "phlo-fivetran", "version": "0.2.0"},
+      {"name": "phlo-snowflake", "version": "0.1.0"},
       {"name": "phlo-openbao", "version": "0.2.0"},
       {"name": "phlo-grafana", "version": "0.19.0"},
       {"name": "phlo-hasura", "version": "0.18.0"},
@@ -189,6 +190,7 @@
         "service:airflow-scheduler",
         "service:airflow-dag-processor",
         "package:phlo-fivetran",
+        "package:phlo-snowflake",
         "package:phlo-alloy",
         "package:phlo-grafana",
         "package:phlo-kafka",
@@ -484,6 +486,17 @@
       "evidence": [
         "packages/phlo-fivetran/pyproject.toml",
         "packages/phlo-fivetran/tests"
+      ]
+    },
+    {
+      "name": "phlo-snowflake",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Snowflake as a query engine and phlo-transform target through the Snowflake SQL API, with a programmatic access token or key-pair authentication. Tested against the fakesnow emulator of the SQL API; it has not yet been run against a real Snowflake account.",
+      "evidence": [
+        "packages/phlo-snowflake/pyproject.toml",
+        "packages/phlo-snowflake/tests"
       ]
     },
     {

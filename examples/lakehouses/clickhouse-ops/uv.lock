@@ -2805,6 +2805,7 @@ requires-dist = [
     { name = "phlo-postgres", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-postgres" },
     { name = "phlo-postgres", marker = "extra == 'lakehouse-core'", editable = "../../../packages/phlo-postgres" },
     { name = "phlo-s3", marker = "extra == 's3'", editable = "../../../packages/phlo-s3" },
+    { name = "phlo-snowflake", marker = "extra == 'snowflake'", editable = "../../../packages/phlo-snowflake" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
     { name = "phlo-trino", marker = "extra == 'core-services'", editable = "../../../packages/phlo-trino" },
     { name = "phlo-trino", marker = "extra == 'defaults'", editable = "../../../packages/phlo-trino" },
@@ -2818,7 +2819,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.13.5" }]
@@ -2880,6 +2881,7 @@ dev = [
     { name = "phlo-rustfs", editable = "../../../packages/phlo-rustfs" },
     { name = "phlo-s3", editable = "../../../packages/phlo-s3" },
     { name = "phlo-sling", editable = "../../../packages/phlo-sling" },
+    { name = "phlo-snowflake", editable = "../../../packages/phlo-snowflake" },
     { name = "phlo-superset", editable = "../../../packages/phlo-superset" },
     { name = "phlo-testing", editable = "../../../packages/phlo-testing" },
     { name = "phlo-traefik", editable = "../../../packages/phlo-traefik" },
@@ -2976,6 +2978,7 @@ requires-dist = [
     { name = "phlo-rustfs", marker = "extra == 'rustfs'", editable = "../../../packages/phlo-rustfs" },
     { name = "phlo-s3", marker = "extra == 's3'", editable = "../../../packages/phlo-s3" },
     { name = "phlo-sling", marker = "extra == 'sling'", editable = "../../../packages/phlo-sling" },
+    { name = "phlo-snowflake", marker = "extra == 'snowflake'", editable = "../../../packages/phlo-snowflake" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
@@ -2987,7 +2990,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "transform", "trino"]
+provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "snowflake", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"
