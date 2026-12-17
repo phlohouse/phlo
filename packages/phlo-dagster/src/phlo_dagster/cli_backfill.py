@@ -131,6 +131,8 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
     for name in ("parallel", "delay"):
         if options.get(name) not in (None, 1, 0.0):
             command.extend([f"--{name}", str(options[name])])
+    if options.get("timeout") is not None:
+        command.extend(["--timeout", f"{options['timeout']:g}"])
     for flag, name in (("--resume", "resume"), ("--dry-run", "dry_run"), ("--json", "output_json")):
         if options.get(name):
             command.append(flag)
@@ -186,6 +188,11 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.option("--environment", help="Configured WAP environment, otherwise default_environment.")
+@click.option(
+    "--timeout",
+    type=click.FloatRange(min=1),
+    help="With WAP, seconds to wait for each partition to be published (default 3600)",
+)
 @_serialize_backfill
 def backfill(
     asset_name: str | None,
@@ -199,6 +206,7 @@ def backfill(
     output_json: bool = False,
     environment: str | None = None,
     select: str | None = None,
+    timeout: float | None = None,
 ):
     """Run asset materialization across a date range with parallel execution.
 
@@ -311,6 +319,7 @@ def backfill(
                 output_json=output_json,
                 environment=environment,
                 expected_context=saved_context,
+                timeout_seconds=timeout,
             )
         except click.ClickException as exc:
             if not output_json:
@@ -460,6 +469,7 @@ def _run_wap_backfill(
     output_json: bool = False,
     environment: str | None = None,
     expected_context: dict[str, str] | None = None,
+    timeout_seconds: float | None = None,
 ) -> None:
     """Run each WAP partition through promotion before creating the next branch.
 
@@ -576,6 +586,7 @@ def _run_wap_backfill(
                 dagster_run_id=dagster_run_id,
                 dagster_url=dagster_url,
                 access_token=access_token,
+                timeout_seconds=timeout_seconds,
             )
         except WapLifecycleTerminalError:
             in_flight_wap.pop(partition_date, None)
@@ -668,11 +679,19 @@ def _recover_wap_partition(
 
 
 def _wait_for_wap_lifecycle(
-    *, logical_run_id: str, dagster_run_id: str, dagster_url: str, access_token: str | None
+    *,
+    logical_run_id: str,
+    dagster_run_id: str,
+    dagster_url: str,
+    access_token: str | None,
+    timeout_seconds: float | None = None,
 ) -> None:
-    """Wait for both Dagster completion and the WAP promotion receipt."""
+    """Wait for both Dagster completion and the WAP promotion receipt.
+
+    ``timeout_seconds`` (``--timeout``) overrides PHLO_WAP_BACKFILL_TIMEOUT_SECONDS.
+    """
     settings = WapBackfillSettings()
-    timeout_seconds = settings.timeout_seconds
+    timeout_seconds = timeout_seconds or settings.timeout_seconds
     poll_seconds = settings.poll_seconds
     deadline = time.monotonic() + timeout_seconds
     max_poll_failures = 5
@@ -708,6 +727,11 @@ def _wait_for_wap_lifecycle(
         report_status = report.get("status") if report else None
         if report_status == "promoted":
             return
+        if report_status in {"failed", "cancelled", "launch_rejected"}:
+            reason = report.get("failure_reason", report_status) if report else report_status
+            raise WapLifecycleTerminalError(
+                f"WAP backfill run was not published for logical run {logical_run_id}: {reason}"
+            )
         if report_status in {"promotion_failed", "promotion_blocked", "launch_ambiguous"}:
             reason = report.get("failure_reason", report_status) if report else report_status
             raise click.ClickException(

@@ -1193,3 +1193,50 @@ def test_host_wap_backfill_runs_its_launcher_inside_the_stack(monkeypatch):
             "--json",
         ]
     ]
+
+
+def test_backfill_timeout_bounds_each_partition_wait_and_is_forwarded(monkeypatch):
+    import time as real_time
+
+    from phlo_dagster import cli_backfill
+
+    assert cli_backfill._in_stack_backfill_args(
+        asset_name="dlt_orders", partitions="2026-12-13", timeout=120.0
+    ) == ["phlo", "backfill", "dlt_orders", "--partitions", "2026-12-13", "--timeout", "120"]
+
+    async def running(**_kwargs):
+        return "STARTED"
+
+    monkeypatch.setattr(cli_backfill, "get_run_status", running)
+    monkeypatch.setattr(cli_backfill.WapEvidence, "read_report", lambda *_a: {"status": "launched"})
+    monkeypatch.setattr(cli_backfill, "_sleep", lambda _s: real_time.sleep(0.2))
+    with pytest.raises(click.ClickException, match="Timed out"):
+        cli_backfill._wait_for_wap_lifecycle(
+            logical_run_id="logical",
+            dagster_run_id="run",
+            dagster_url="http://dagster",
+            access_token=None,
+            timeout_seconds=0.5,
+        )
+
+
+@pytest.mark.parametrize("status", ["failed", "cancelled", "launch_rejected"])
+def test_backfill_stops_waiting_on_an_unpublishable_run(monkeypatch, status):
+    from phlo_dagster import cli_backfill
+
+    async def done(**_kwargs):
+        return "SUCCESS"
+
+    monkeypatch.setattr(cli_backfill, "get_run_status", done)
+    monkeypatch.setattr(
+        cli_backfill.WapEvidence,
+        "read_report",
+        lambda *_a: {"status": status, "failure_reason": "dagster_run_failure"},
+    )
+    with pytest.raises(cli_backfill.WapLifecycleTerminalError, match="dagster_run_failure"):
+        cli_backfill._wait_for_wap_lifecycle(
+            logical_run_id="logical",
+            dagster_run_id="run",
+            dagster_url="http://dagster",
+            access_token=None,
+        )

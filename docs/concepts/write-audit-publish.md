@@ -101,6 +101,18 @@ WAP runs do not need a person. An asset's `cron` and `watch` keep working with `
 
 The tick or sensor log says which logical run it launched. A launch's logical run ID derives from its trigger (the schedule and tick time, or the sensor and change key), so a retried tick or a change seen twice finds the existing report and never launches a second run. The publication commit names `schedule:<name>` or `sensor:<name>` as its author and records `phlo.trigger` (`cron` or `watch`). Under WAP no automation condition is left on cron assets, so no automation sensor can start a run that skips the launch. A failed preparation or submission fails the tick and retains the staging ref and report, as for a CLI launch. Assets with `isolated_write` still launch only from `phlo materialize`.
 
+## Wait for publication
+
+`phlo materialize` returns once Dagster accepts a WAP run; the promotion sensor publishes it on a later tick. Scripts, CI jobs and external schedulers that need the data on the target pass `--wait`:
+
+```bash
+phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800 --json
+```
+
+The command then follows the run until it is published, blocked or failed. It exits zero only when the run was published, and prints the target ref and the publication commit hash (`data.publication.commit_hash` in `--json`, with `reason_code` `materialization_published`). Otherwise it exits non-zero and the reason code is the report's failure reason, for example `asset_checks_failed`, `approval_required`, `approval_rejected`, `target_hash_drift` or `dagster_run_failure`, or `wait_timeout` after `--timeout` seconds (an hour by default). A blocked run may still be published later, for example once a person approves it; the wait ends so the caller can act. Without WAP, `phlo materialize` already returns once the run ended, so `--wait` changes nothing.
+
+`phlo backfill` always waits for each partition to be published before it starts the next; `--timeout` bounds each partition's wait (default `PHLO_WAP_BACKFILL_TIMEOUT_SECONDS`, an hour).
+
 ## Select a WAP publication environment
 
 Branch-based WAP uses the selected environment's `nessie_ref` as both the base of its run-specific `pipeline-run-*` audit branch and the publication target. It does not implement cross-environment promotion.
