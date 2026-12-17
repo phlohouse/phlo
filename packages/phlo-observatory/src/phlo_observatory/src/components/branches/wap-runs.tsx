@@ -249,8 +249,8 @@ export function WapObservations({
       ) : null}
       {data.scan_limited ? (
         <p role="status" className="mb-4 text-sm text-warn-ink">
-          Showing matches within the {data.scan_limit} most recent Dagster runs.
-          Older WAP runs and uncorrelated branches may not appear.
+          Showing matches within the {data.scan_limit} most recent orchestrator
+          runs. Older WAP runs and uncorrelated branches may not appear.
         </p>
       ) : null}
       {data.items.length === 0 ? (
@@ -260,8 +260,9 @@ export function WapObservations({
           </h3>
           <p className="m-0 max-w-2xl text-sm text-muted-foreground">
             No matching launches were found in {data.scanned_runs} available
-            Dagster runs. References without verified environment identity are
-            not included. This does not prove that no temporary branches exist.
+            orchestrator runs. References without verified environment identity
+            are not included. This does not prove that no temporary branches
+            exist.
           </p>
         </div>
       ) : (
@@ -360,7 +361,7 @@ export function WapObservations({
                 </Link>
                 <Mono
                   className="mt-1 block break-all text-xs text-muted-foreground"
-                  title={`Dagster run ${run.run_id}`}
+                  title={`Run ${run.run_id}`}
                 >
                   {run.run_id}
                 </Mono>
@@ -370,7 +371,7 @@ export function WapObservations({
         </div>
       )}
       <p className="mt-4 mb-0 max-w-3xl text-xs text-muted-foreground">
-        Observations matched by Dagster code location and WAP launch tags.
+        Observations matched by orchestrator code location and WAP launch tags.
         Lifecycle reports require a matching digest-verified launch manifest.
         Promotion and cleanup stay with the WAP workflow; runs held for approval
         publish once someone approves them.

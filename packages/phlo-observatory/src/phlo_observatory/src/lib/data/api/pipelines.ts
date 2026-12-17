@@ -319,7 +319,7 @@ export const launchJob = createServerFn({ method: 'POST' })
         },
       )
       if (response.status !== 'accepted' || !('run_id' in response.result))
-        throw new Error('Dagster did not accept the job launch.')
+        throw new Error('The orchestrator did not accept the job launch.')
       return { run_id: response.result.run_id }
     },
   )
@@ -347,7 +347,9 @@ export const changeSchedule = createServerFn({ method: 'POST' })
         { env, body: { idempotency_key, expected_status, confirmed: true } },
       )
       if (response.status !== 'accepted')
-        throw new Error(`Dagster did not accept the schedule ${action}.`)
+        throw new Error(
+          `The orchestrator did not accept the schedule ${action}.`,
+        )
       return { status: response.result.schedule_status }
     },
   )
@@ -379,7 +381,7 @@ export const cancelRun = createServerFn({ method: 'POST' })
       !('accepted' in response.result) ||
       !response.result.accepted
     )
-      throw new Error('Dagster did not accept the cancellation.')
+      throw new Error('The orchestrator did not accept the cancellation.')
     return { accepted: true }
   })
 
@@ -419,6 +421,6 @@ export const retryRun = createServerFn({ method: 'POST' })
       !response.result.accepted ||
       !response.result.run_id
     )
-      throw new Error('Dagster did not accept the retry.')
+      throw new Error('The orchestrator did not accept the retry.')
     return { run_id: response.result.run_id }
   })

@@ -26,7 +26,7 @@ Many teams that could use phlo already run Apache Airflow and will not run a sec
 
 - A team on Airflow runs the same workflow code; DAGs appear in their Airflow UI with phlo's tags, lineage and retries.
 - `apache-airflow` 3.4 needs FastAPI 0.142 or later, so the workspace moved to FastAPI 0.168; phlo-api's route table now reads lazily included routers.
-- The package is preview: the Observatory's run pages (launch, retry, cancel, backfill, run history) still use Dagster's API. WAP staging and approval holds came later ([ADR 0124](0124-write-audit-publish-on-airflow.md)).
+- The package is preview: the Observatory's run pages (launch, retry, cancel, backfill, run history) still used Dagster's API until [ADR 0127](0127-observatory-on-any-orchestrator.md). WAP staging and approval holds came later ([ADR 0124](0124-write-audit-publish-on-airflow.md)).
 - The image is built locally until phlo-airflow is published with the next release.
 
 ## Alternatives considered

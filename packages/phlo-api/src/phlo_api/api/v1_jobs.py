@@ -21,6 +21,22 @@ from phlo_api.api import operation_controls
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.observatory_api import run_action_contract
+from phlo_api.orchestrator_reads import (
+    REPOSITORY_NAME,
+    active_read_model,
+    require_feature,
+    run_row,
+    tag_list,
+)
+from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
+from phlo_api.orchestrator_reads import call as orchestrator_call
+from phlo.capabilities.orchestrator_reads import (
+    FEATURE_CANCEL,
+    FEATURE_LAUNCH,
+    FEATURE_RETRY,
+    FEATURE_RUN_LOGS,
+    FEATURE_SCHEDULE_TOGGLE,
+)
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, ProviderActionResult, RunStatus, WireModel
@@ -347,6 +363,57 @@ async def _graphql(query: str, variables: dict[str, Any] | None = None) -> dict[
     return result
 
 
+async def _jobs_inventory() -> dict[str, Any]:
+    """Jobs and schedules per repository, from the orchestrator's read model when it has one."""
+    model = active_read_model()
+    if model is None:
+        return await _graphql(JOBS_QUERY)
+    locations = await orchestrator_call(model.locations())
+    jobs = await orchestrator_call(model.list_jobs())
+    schedules = await orchestrator_call(model.list_schedules())
+    nodes = [
+        {
+            "name": REPOSITORY_NAME,
+            "location": {"name": location},
+            "pipelines": [
+                {
+                    "name": job.job_id,
+                    "description": job.description,
+                    "tags": tag_list(job.tags),
+                    "owners": [{"team": owner} for owner in job.owners],
+                    "metadataEntries": [],
+                }
+                for job in jobs
+            ],
+            "schedules": [
+                {
+                    "id": schedule.schedule_id,
+                    "name": schedule.schedule_id,
+                    "pipelineName": schedule.job_id,
+                    "scheduleState": {
+                        "id": schedule.schedule_id,
+                        "status": "RUNNING" if schedule.running else "STOPPED",
+                    },
+                }
+                for schedule in schedules
+            ],
+        }
+        for location in sorted(locations)
+    ]
+    return {"data": {"repositoriesOrError": {"__typename": "RepositoryConnection", "nodes": nodes}}}
+
+
+async def _recent_runs_result(limit: int) -> dict[str, Any]:
+    """The newest runs as a run-list result, from the orchestrator's read model when it has one."""
+    model = active_read_model()
+    if model is None:
+        return await _graphql(RUNS_QUERY, {"limit": limit})
+    page = await orchestrator_call(model.list_runs(limit=limit))
+    return {
+        "data": {"runsOrError": {"__typename": "Runs", "results": [run_row(r) for r in page.runs]}}
+    }
+
+
 def _field(result: dict[str, Any], name: str, typename: str) -> dict[str, Any]:
     data = result.get("data")
     value = data.get(name) if isinstance(data, dict) else None
@@ -480,11 +547,25 @@ async def _run_page(
         filters["pipelineName"] = job_id
     if status is not None:
         filters["statuses"] = [status]
-    value = _field(
-        await _graphql(RUNS_QUERY, {"limit": limit, "cursor": cursor, "filter": filters}),
-        "runsOrError",
-        "Runs",
-    )
+    model = active_read_model()
+    following: str | None = None
+    if model is not None:
+        page = await orchestrator_call(
+            model.list_runs(
+                limit=limit,
+                cursor=cursor,
+                job_id=job_id,
+                statuses=[status] if status is not None else None,
+            )
+        )
+        value: dict[str, Any] = {"results": [run_row(run) for run in page.runs]}
+        following = page.next_cursor
+    else:
+        value = _field(
+            await _graphql(RUNS_QUERY, {"limit": limit, "cursor": cursor, "filter": filters}),
+            "runsOrError",
+            "Runs",
+        )
     rows = value.get("results")
     if not isinstance(rows, list) or len(rows) > limit:
         raise BadGatewayError("Dagster returned an invalid run list.")
@@ -501,7 +582,9 @@ async def _run_page(
         for run in items
         if (job_id is None or run.job_id == job_id) and (status is None or run.status == status)
     ]
-    next_cursor = rows[-1]["runId"] if len(rows) == limit else None
+    next_cursor = (
+        following if model is not None else rows[-1]["runId"] if len(rows) == limit else None
+    )
     if next_cursor == cursor and next_cursor is not None:
         raise BadGatewayError("Dagster run cursor did not advance.")
     return items, next_cursor
@@ -588,7 +671,7 @@ async def _job_data(
     request: Request, env: Environment, allowed: frozenset[str]
 ) -> tuple[Any, list[dict[str, Any]], dict[tuple[str, str], list[list[str]]]]:
     target = _target(request, env, allowed_query=allowed)
-    repositories = _repositories(await _graphql(JOBS_QUERY), target.dagster_location)
+    repositories = _repositories(await _jobs_inventory(), target.dagster_location)
     assets: dict[tuple[str, str], list[list[str]]] = {}
     for repository in repositories:
         pipelines = repository.get("pipelines")
@@ -623,6 +706,15 @@ async def _job_data(
 
 
 async def _repository_asset_nodes(location: str, repository: str) -> list[dict[str, Any]]:
+    model = active_read_model()
+    if model is not None:
+        nodes, _ = await read_model_asset_nodes(model, limit_per_asset=0)
+        return [
+            node
+            for node in nodes
+            if node["repository"]["name"] == repository
+            and node["repository"]["location"]["name"] == location
+        ]
     result = await _graphql(
         ASSET_JOBS_QUERY,
         {"repositorySelector": {"repositoryLocationName": location, "repositoryName": repository}},
@@ -783,10 +875,14 @@ async def _run_detail(
         env,
         allowed_query=frozenset({"env", "limit", "after_cursor"}),
     )
-    result = await _graphql(
-        RUN_QUERY,
-        {"runId": run_id, "eventLimit": event_limit, "afterCursor": after_cursor},
-    )
+    model = active_read_model()
+    if model is not None:
+        result = await _read_model_run(model, run_id, event_limit, after_cursor)
+    else:
+        result = await _graphql(
+            RUN_QUERY,
+            {"runId": run_id, "eventLimit": event_limit, "afterCursor": after_cursor},
+        )
     data = result.get("data")
     value = data.get("runOrError") if isinstance(data, dict) else None
     if isinstance(value, dict) and value.get("__typename") == "RunNotFoundError":
@@ -797,6 +893,65 @@ async def _run_detail(
     if run is None:
         raise NotFoundError("Run was not found.")
     return run, value
+
+
+async def _read_model_run(
+    model: Any, run_id: str, event_limit: int, after_cursor: str | None
+) -> dict[str, Any]:
+    """A run and a page of its timeline as a run result, from the orchestrator's read model."""
+    run = await orchestrator_call(model.get_run(run_id))
+    if run is None:
+        return {"data": {"runOrError": {"__typename": "RunNotFoundError"}}}
+    events = await orchestrator_call(model.run_events(run_id))
+    try:
+        offset = int(after_cursor) if after_cursor else 0
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid run event cursor.") from exc
+    selected = events[offset : offset + event_limit]
+    has_more = offset + event_limit < len(events)
+    return {
+        "data": {
+            "runOrError": {
+                **run_row(run),
+                "eventConnection": {
+                    "events": [
+                        {
+                            "__typename": "MessageEvent",
+                            "eventType": event.event_type,
+                            "message": event.message,
+                            "timestamp": str(int(event.timestamp.timestamp() * 1000)),
+                            "stepKey": event.step_key,
+                            "level": event.level,
+                            "error": {"message": event.error} if event.error else None,
+                        }
+                        for event in selected
+                    ],
+                    "cursor": str(offset + len(selected)) if has_more else "",
+                    "hasMore": has_more,
+                },
+            }
+        }
+    }
+
+
+async def _read_model_captured_logs(model: Any, run_id: str) -> list[CapturedRunLogs]:
+    """Each step's output, from the orchestrator's read model."""
+    require_feature(model, FEATURE_RUN_LOGS, "run logs")
+    logs = await orchestrator_call(model.run_logs(run_id))
+    captured = []
+    for item in logs[:20]:
+        text, truncated = _bounded_log_text(item.text)
+        captured.append(
+            CapturedRunLogs(
+                file_key=item.step_key,
+                step_keys=[item.step_key],
+                stdout=text,
+                stderr=None,
+                available=item.available and text is not None,
+                truncated=truncated or item.truncated,
+            )
+        )
+    return captured
 
 
 @router.get("/runs/{run_id}", response_model=Run)
@@ -963,12 +1118,18 @@ async def v1_run_logs(
     for event in items:
         if event.event_type == "LOGS_CAPTURED" and event.captured_file_key:
             capture_events.setdefault(event.captured_file_key, event.captured_step_keys)
-    captured = await asyncio.gather(
-        *(
-            _captured_logs(run.run_id, file_key, step_keys)
-            for file_key, step_keys in list(capture_events.items())[:20]
+    model = active_read_model()
+    if model is not None:
+        captured = await _read_model_captured_logs(model, run.run_id)
+    else:
+        captured = list(
+            await asyncio.gather(
+                *(
+                    _captured_logs(run.run_id, file_key, step_keys)
+                    for file_key, step_keys in list(capture_events.items())[:20]
+                )
+            )
         )
-    )
     return RunLogs(
         env=env,
         run_id=run.run_id,
@@ -1185,7 +1346,31 @@ async def v1_job_launch(
         _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
         matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
         if len(matches) != 1:
-            raise NotFoundError("Job was not found in the selected environment.")
+            raise operation_controls.MutationDeferred(
+                status_code=404, detail="Job was not found in the selected environment."
+            )
+        model = active_read_model()
+        if model is not None:
+            require_feature(model, FEATURE_LAUNCH, "launching runs")
+            if payload.run_config:
+                raise operation_controls.MutationDeferred(
+                    status_code=422,
+                    detail="Run configuration is not supported by this orchestrator.",
+                )
+            launched = await orchestrator_call(
+                model.launch(
+                    job_id,
+                    assets=[tuple(key) for key in matches[0].selected_assets],
+                    partition=payload.partition_key,
+                    tags={
+                        "environment": env,
+                        "phlo/ref": target.nessie_ref,
+                        "phlo/operation": "v1_job_launch",
+                        "phlo/idempotency_key": payload.idempotency_key,
+                    },
+                )
+            )
+            return {"status": "accepted", "run_id": launched.run_id, "run_status": launched.status}
         repo = _repository(repositories, matches[0].repository_name)
         result = await _graphql(
             LAUNCH_JOB_MUTATION,
@@ -1277,16 +1462,32 @@ async def v1_schedule_action(
                 if isinstance(schedule, dict) and schedule.get("name") == schedule_id:
                     matches.append((repo, schedule))
         if len(matches) != 1:
-            raise NotFoundError("Schedule was not found in the selected environment.")
+            raise operation_controls.MutationDeferred(
+                status_code=404, detail="Schedule was not found in the selected environment."
+            )
         repo, schedule = matches[0]
         state = schedule.get("scheduleState")
         current = state.get("status") if isinstance(state, dict) else None
         if current != payload.expected_status:
-            raise ConflictError("Schedule state changed; refresh before retrying the action.")
+            raise operation_controls.MutationDeferred(
+                status_code=409,
+                detail="Schedule state changed; refresh before retrying the action.",
+            )
         if (action == "pause" and current == "STOPPED") or (
             action == "resume" and current == "RUNNING"
         ):
             return {"status": "accepted", "schedule_status": current, "changed": False}
+        model = active_read_model()
+        if model is not None:
+            require_feature(model, FEATURE_SCHEDULE_TOGGLE, "starting and stopping schedules")
+            changed = await orchestrator_call(
+                model.set_schedule_running(str(schedule.get("id")), action == "resume")
+            )
+            return {
+                "status": "accepted",
+                "schedule_status": "RUNNING" if changed.running else "STOPPED",
+                "changed": True,
+            }
         query = SCHEDULE_STOP_MUTATION if action == "pause" else SCHEDULE_START_MUTATION
         if action == "pause":
             result = await _graphql(query, {"scheduleId": schedule.get("id")})
@@ -1361,12 +1562,31 @@ async def _run_action(
     async def execute() -> dict[str, Any]:
         run, _ = await _run_detail(request, env, run_id, 1)
         if run.status != payload.expected_status:
-            raise ConflictError("Run state changed; refresh before retrying the action.")
+            raise operation_controls.MutationDeferred(
+                status_code=409, detail="Run state changed; refresh before retrying the action."
+            )
         expected = "STARTED" if action == "cancel" else "FAILURE"
         if run.status != expected:
-            raise ConflictError(f"Run {action} is not valid for its current status.")
+            raise operation_controls.MutationDeferred(
+                status_code=409, detail=f"Run {action} is not valid for its current status."
+            )
         if payload.dry_run:
             return {"status": "skipped", "message": f"Run {action} validated; no action was sent."}
+        model = active_read_model()
+        if model is not None:
+            require_feature(model, FEATURE_RETRY if action == "retry" else FEATURE_CANCEL, action)
+            if action == "retry":
+                acted = await orchestrator_call(
+                    model.retry(run_id, tags={"environment": env, "phlo/ref": target.nessie_ref})
+                )
+            else:
+                acted = await orchestrator_call(model.cancel(run_id, reason=payload.reason))
+            return {
+                "accepted": True,
+                "run_id": acted.run_id,
+                "status": acted.status,
+                "message": "Run retry started." if action == "retry" else "Run cancelled.",
+            }
         from phlo_api.observatory_api.orchestrator_operations import resolve_orchestrator_operations
 
         provider = resolve_orchestrator_operations()
@@ -1486,7 +1706,7 @@ async def preflight_incident_pause(
     auth = require_scope(request, "lakehouse:operate")
     _require_single_replica_actions()
     target = _target(request, env, allowed_query=frozenset({"env"}))
-    repositories = _repositories(await _graphql(JOBS_QUERY), target.dagster_location)
+    repositories = _repositories(await _jobs_inventory(), target.dagster_location)
     nodes = await _asset_nodes(request, env)
     graph, aliases = _incident_asset_graph(nodes, target.dagster_location)
     if not asset_ids or any(asset_id not in aliases for asset_id in asset_ids):

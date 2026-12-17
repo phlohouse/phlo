@@ -848,7 +848,7 @@ function PoliciesTab({
 
       <SettingsCard
         title="Alerts"
-        description="Uses configured alert providers. Digests run through the Dagster sensor in UTC; owner and consumer delivery require configured recipients."
+        description="Uses configured alert providers. Digests run on the orchestrator's alert schedule in UTC; owner and consumer delivery require configured recipients."
       >
         <TextRow
           label="Chat channel"
@@ -882,7 +882,7 @@ function PoliciesTab({
 
       <SettingsCard
         title="Table maintenance"
-        description="Evaluated nightly at 02:00 UTC by the bound Dagster policy sensor. Retention and orphan cleanup produce protected plans."
+        description="Evaluated nightly at 02:00 UTC by the orchestrator's bound policy schedule. Retention and orphan cleanup produce protected plans."
       >
         <NumberRow
           label="Target file size"
@@ -1133,7 +1133,8 @@ function EnvironmentBindingCard({
       <div className="grid gap-4 sm:grid-cols-2">
         <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <SlidersHorizontalIcon className="size-3.5" /> Dagster code location
+            <SlidersHorizontalIcon className="size-3.5" /> Orchestrator code
+            location
           </dt>
           <dd className="m-0 break-all font-mono text-sm font-medium">
             {binding.dagsterLocation ?? 'Not reported by the API'}

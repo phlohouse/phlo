@@ -34,7 +34,7 @@ from phlo.orchestrators.execution import (
 )
 from phlo.runs.capture import capture_user_output, user_error_location
 
-from phlo_airflow import alerting
+from phlo_airflow import alerting, descriptor, naming
 from phlo_airflow.runtime import AirflowRuntime
 
 logger = get_logger(__name__)
@@ -180,6 +180,7 @@ def _report(
                     "metadata": _json_safe(dict(result.metadata)),
                 }
             )
+    _record_checks(runtime, asset_key, summary["checks"])
     if failures:
         raise AssetRunFailed(f"{asset_key}: " + "; ".join(failures))
     if not summary["materializations"]:
@@ -194,6 +195,56 @@ def _report(
             {"asset": asset_key, "partition": runtime.partition_key, "metadata": {}}
         )
     return summary
+
+
+def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[str, Any]]) -> None:
+    """Keep the asset's in-band check results as an XCom of this task.
+
+    Pushed before a blocking failure fails the task, so readers (the
+    Observatory API) see failed checks too: Airflow records no asset event then.
+    """
+    task_instance = runtime.context.get("ti")
+    if task_instance is None or not checks:
+        return
+    task_instance.xcom_push(
+        key=naming.check_results_xcom_key(asset_key),
+        value=[
+            {
+                "check": entry["check"],
+                "passed": entry["passed"],
+                "severity": entry["severity"],
+            }
+            for entry in checks
+        ],
+    )
+
+
+def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
+    """Put each write's metadata, partition and ref on the asset event Airflow records.
+
+    Readers (the Observatory API) get them from Airflow's asset events, the way
+    Dagster's materialization events carry them.
+    """
+    outlet_events = runtime.context.get("outlet_events")
+    if outlet_events is None:
+        return
+    from airflow.sdk import Asset
+
+    from phlo.capabilities.runtime import runtime_ref_from_tags
+
+    ref = runtime_ref_from_tags(runtime.tags)
+    for write in summary.get("materializations") or []:
+        key = write.get("asset")
+        if not isinstance(key, str) or not key:
+            continue
+        event = outlet_events[Asset(name=key, uri=naming.asset_uri(key))]
+        event.extra.update(
+            descriptor.write_extra(
+                metadata=write.get("metadata") or {},
+                partition=write.get("partition"),
+                ref=ref,
+            )
+        )
 
 
 def _step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
@@ -258,6 +309,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
             )
             raise _fail_without_retry(str(refused)) from refused.__cause__
         summary = _report(spec, runtime, results, asset_key=spec.key)
+        _record_writes(runtime, summary)
         alerting.record_materialized(spec.key)
         return summary
 
@@ -309,6 +361,8 @@ def run_group(
             failures.append(result.error)
         if failures:
             raise AssetRunFailed("; ".join(failures))
+        for summary in summaries:
+            _record_writes(runtime, summary)
         for spec in members:
             alerting.record_materialized(spec.key)
         return {"group": group.name, "assets": summaries}

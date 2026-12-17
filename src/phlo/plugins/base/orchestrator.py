@@ -44,6 +44,24 @@ class OrchestratorAdapterPlugin(Plugin, ABC):
         """
         return None
 
+    def code_location(self) -> str:
+        """The code location this orchestrator serves the project's assets from.
+
+        ``phlo services init`` writes it as an environment's ``dagster_location``
+        and the Observatory scopes runs to environments by it. Defaults to the
+        adapter's name.
+        """
+        return self.metadata.name
+
+    def run_ref_tag_services(self) -> frozenset[str]:
+        """The generated services that together keep each run's ``phlo/ref`` tag.
+
+        When a stack runs all of them, ``phlo services init`` asserts the
+        environment-pinned ref/tag contract that Observatory's asset, job and
+        branch actions require. Empty (the default) asserts nothing.
+        """
+        return frozenset()
+
     def load_user_workflows(self) -> None:
         """Import the project's workflow modules so their decorators register specs.
 

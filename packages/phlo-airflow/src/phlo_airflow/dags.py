@@ -31,7 +31,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.grouping import group_asset_specs
 
-from phlo_airflow import alerting, execution, naming, run_end
+from phlo_airflow import alerting, descriptor, execution, naming, run_end
 
 logger = get_logger(__name__)
 
@@ -84,10 +84,23 @@ def _dag(dag_id: str, *, schedule: Any, description: str | None, tags: Iterable[
     )
 
 
-def _outlets(keys: Iterable[str]) -> list[Any]:
+def _outlets(specs: Iterable[AssetSpec], dag_id: str, checks: list[AssetCheckSpec]) -> list[Any]:
+    """Each asset's Airflow ``Asset``, carrying the spec's descriptor for readers."""
     from airflow.sdk import Asset
 
-    return [Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in keys]
+    return [
+        Asset(
+            name=spec.key,
+            uri=naming.asset_uri(spec.key),
+            group="phlo",
+            extra=descriptor.asset_descriptor(
+                spec,
+                dag_id=dag_id,
+                checks=[check for check in checks if check.asset_key == spec.key],
+            ),
+        )
+        for spec in specs
+    ]
 
 
 def _check_tasks(
@@ -127,12 +140,12 @@ def _asset_dag(
         naming.asset_dag_id(spec.key),
         schedule=_schedule(spec, wap_enabled=wap_enabled),
         description=spec.description,
-        tags=[spec.group or "", *sorted(spec.kinds)],
+        tags=[naming.ASSET_TAG, spec.group or "", *sorted(spec.kinds)],
     )
     materialize = PythonOperator(
-        task_id="materialize",
+        task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_asset, spec, resources),
-        outlets=_outlets([spec.key]),
+        outlets=_outlets([spec], dag.dag_id, checks),
         dag=dag,
         on_failure_callback=alerting.task_failed,
         doc_md=spec.description,
@@ -157,12 +170,12 @@ def _group_dag(
         naming.group_dag_id(group.name, keys),
         schedule=None,
         description=f"Runs {', '.join(keys)} together ({group.name}).",
-        tags=[first.group or "", *sorted(first.kinds)],
+        tags=[naming.ASSET_TAG, first.group or "", *sorted(first.kinds)],
     )
     materialize = PythonOperator(
-        task_id="materialize",
+        task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_group, group, members, resources),
-        outlets=_outlets(keys),
+        outlets=_outlets(members, dag.dag_id, checks),
         dag=dag,
         on_failure_callback=alerting.task_failed,
     )

@@ -143,14 +143,14 @@ async def _orchestration_readiness(location: str) -> ReadinessCheck:
             else "Configured code location is not loaded.",
             remediation=""
             if loaded
-            else "Load the configured Dagster code location, then check again.",
+            else "Load the configured orchestrator code location, then check again.",
         )
     except (BackendUnavailableError, BadGatewayError, TimeoutError):
         orchestration = ReadinessCheck(
             state="unavailable",
             reason_code="backend_unavailable",
-            message="Dagster is unavailable.",
-            remediation="Check the Dagster service and its configured endpoint, then check again.",
+            message="The orchestrator is unavailable.",
+            remediation="Check the orchestrator service and its configured endpoint, then check again.",
         )
     return orchestration
 

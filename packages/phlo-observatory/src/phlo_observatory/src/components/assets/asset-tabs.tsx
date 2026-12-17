@@ -248,7 +248,7 @@ function freshnessEvidenceLabel(asset: ApiAssetDetail) {
   if (asset.freshness_source === 'iceberg_snapshot')
     return 'Selected-ref Iceberg snapshot'
   if (asset.freshness_source === 'dagster_materialization')
-    return 'Accepted Dagster materialization'
+    return 'Accepted orchestrator materialization'
   return 'Not observed'
 }
 

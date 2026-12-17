@@ -27,6 +27,18 @@ from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
 from phlo_api.api.operation_controls import shared_operation_controls
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.orchestrator_reads import active_read_model
+from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
+from phlo_api.orchestrator_reads import call as orchestrator_call
+from phlo_api.orchestrator_reads import check_execution as orchestrator_check_execution
+from phlo_api.orchestrator_reads import require_feature as require_orchestrator_feature
+from phlo_api.orchestrator_reads import run_row as orchestrator_run_row
+from phlo.capabilities.orchestrator_reads import (
+    FEATURE_BACKFILL,
+    FEATURE_CHECK_HISTORY,
+    FEATURE_LAUNCH,
+    FEATURE_PARTITIONS,
+)
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.observatory_api.v1_preview import (
     PreviewLimitExceeded,
@@ -1364,6 +1376,15 @@ async def _asset_nodes(
     """Read repository-bound definitions, never globally preferred duplicate keys."""
     target = _target(request, env, allowed_query=allowed_query)
     location = target.dagster_location
+    model = active_read_model()
+    if model is not None:
+        nodes, locations = await read_model_asset_nodes(model)
+        if location not in locations:
+            raise BackendUnavailableError("The selected code location is unavailable.")
+        keys = [tuple(_key_path(node.get("assetKey"))) for node in nodes]
+        if len(keys) != len(set(keys)):
+            raise BackendUnavailableError("Asset keys are ambiguous within the orchestrator.")
+        return nodes
     result = await _graphql(ASSET_QUERY)
     data = result.get("data") if isinstance(result, dict) else None
     repositories = data.get("repositoriesOrError") if isinstance(data, dict) else None
@@ -1738,7 +1759,7 @@ async def v1_materialization_estimate(
             job_snapshot_id=plan["job_snapshot_id"],
             selected_assets=plan["selected_assets"],
             partition_keys=[run["partition_key"] for run in plan["runs"] if run["partition_key"]],
-            workload_status="Run count, partitions and asset selection verified with Dagster. No future workload or cost estimates are supported.",
+            workload_status="Run count, partitions and asset selection verified with the orchestrator. No future workload or cost estimates are supported.",
         )
     assets = await _assets(request, env, allowed_query=allowed)
     if not any(asset.id == asset_id for asset in assets):
@@ -2409,6 +2430,9 @@ _OPERATION_PARTITION_QUERY = """query AssetOperationPartition($selector: Pipelin
 async def _scoped_operation_node(
     asset_id: str, repository_location: str, repository_name: str, *, limit: int = 501
 ) -> dict[str, Any]:
+    model = active_read_model()
+    if model is not None:
+        return await _read_model_operation_node(model, asset_id, repository_location, limit)
     repository = _response_field(
         await _graphql(
             _OPERATION_NODE_QUERY,
@@ -2444,6 +2468,80 @@ async def _scoped_operation_node(
     ):
         raise NotFoundError("Asset was not found in this repository.")
     return node
+
+
+async def _read_model_operation_node(
+    model: Any, asset_id: str, repository_location: str, limit: int
+) -> dict[str, Any]:
+    """The action view of one asset from the orchestrator's read model."""
+    nodes, _ = await read_model_asset_nodes(model, limit_per_asset=0)
+    matches = [
+        node
+        for node in nodes
+        if node["assetKey"]["path"] == asset_id.split("/")
+        and _repository_location(node) == repository_location
+    ]
+    if len(matches) != 1:
+        raise NotFoundError("Asset has no unique definition in this repository.")
+    node = dict(matches[0])
+    if node.get("isPartitioned"):
+        require_orchestrator_feature(model, FEATURE_PARTITIONS, "partitioned assets")
+        keys = await orchestrator_call(model.list_partitions(tuple(node["assetKey"]["path"])))
+        node["partitionKeyConnection"] = {
+            "results": keys[:limit],
+            "cursor": keys[min(limit, len(keys)) - 1] if keys else "",
+            "hasMore": len(keys) > limit,
+        }
+    else:
+        node["partitionKeyConnection"] = None
+    node["opVersion"] = None
+    return node
+
+
+async def _read_model_launch(model: Any, asset_id: str, request: dict[str, Any]) -> dict[str, Any]:
+    """Start (or validate) one materialization run through the orchestrator's read model."""
+    from phlo_api.api.operation_controls import MutationDeferred
+
+    require_orchestrator_feature(model, FEATURE_LAUNCH, "launching runs")
+    if request.get("run_config"):
+        raise MutationDeferred(
+            status_code=422, detail="Run configuration is not supported by this orchestrator."
+        )
+    job_name = request.get("job_name")
+    if not isinstance(job_name, str) or not job_name:
+        raise MutationDeferred(status_code=422, detail="Name the job that runs this asset.")
+    partition = request.get("partition_key")
+    base = {
+        "operation": "materialize_asset",
+        "asset_key_path": asset_id,
+        "partition_key": partition,
+        "dry_run": bool(request.get("dry_run")),
+    }
+    if request.get("dry_run"):
+        return {
+            **base,
+            "accepted": True,
+            "run_id": None,
+            "status": "DRY_RUN",
+            "message": "Materialization request is valid.",
+        }
+    selection = request.get("asset_selection") or [asset_id]
+    tags = {str(k): str(v) for k, v in (request.get("tags") or {}).items() if v is not None}
+    run = await orchestrator_call(
+        model.launch(
+            job_name,
+            assets=[tuple(item.split("/")) for item in selection],
+            partition=partition,
+            tags=tags,
+        )
+    )
+    return {
+        **base,
+        "accepted": True,
+        "run_id": run.run_id,
+        "status": run.status,
+        "message": f"Started {job_name}.",
+    }
 
 
 def _plan_hash(plan: dict[str, Any]) -> str:
@@ -2669,10 +2767,14 @@ async def _materialization_plan(
         request, env, asset_id, payload, target, repository, allowed_query=allowed_query
     )
     job_name = payload.job_name
+    model = active_read_model()
     if job_name is None:
-        # Dagster's native materialization uses a discovered implicit job, subset by asset keys.
+        # Dagster's native materialization uses a discovered implicit job, subset by asset keys;
+        # an orchestrator read model names the one job that runs every selected asset.
         common = set(jobs).intersection(*(set(node.get("jobNames", [])) for node in nodes))
-        implicit = sorted(name for name in common if name.startswith("__ASSET_JOB"))
+        implicit = sorted(
+            name for name in common if model is not None or name.startswith("__ASSET_JOB")
+        )
         if len(implicit) != 1:
             raise HTTPException(
                 status_code=422,
@@ -2684,16 +2786,30 @@ async def _materialization_plan(
         "repositoryName": repository,
         "repositoryLocationName": target.dagster_location,
     }
-    job = _response_field(
-        await _graphql(_OPERATION_JOB_QUERY, {"selector": selector}), "pipelineOrError"
-    )
+    if model is not None:
+        require_orchestrator_feature(model, FEATURE_LAUNCH, "launching runs")
+        # The orchestrator's job has no separate revision: the plan's selection,
+        # ref and partitions bind the estimate to the launch.
+        job = {
+            "__typename": "Pipeline",
+            "pipelineSnapshotId": job_name,
+            "hasLaunchExecutionPermission": True,
+        }
+    else:
+        job = _response_field(
+            await _graphql(_OPERATION_JOB_QUERY, {"selector": selector}), "pipelineOrError"
+        )
     if job.get("__typename") != "Pipeline" or not isinstance(job.get("pipelineSnapshotId"), str):
         raise BadGatewayError("Dagster returned no job revision.")
     if job.get("hasLaunchExecutionPermission") is not True:
         raise HTTPException(status_code=403, detail="Dagster denies launching this job.")
     root = next(node for node in nodes if node["assetKey"]["path"] == asset_id.split("/"))
     keys = _materialization_partition_keys(root, nodes, payload)
-    runs = await _materialization_runs(selector, selected, keys)
+    runs = (
+        [{"partition_key": key, "run_config": {}} for key in keys]
+        if model is not None
+        else await _materialization_runs(selector, selected, keys)
+    )
     return {
         "write_ref": ref.name,
         "ref_hash": ref.hash,
@@ -2731,6 +2847,7 @@ async def v1_asset_materialize(
     env: Environment = Query(),
 ) -> AssetActionResponse:
     from phlo_api.api.operation_controls import (
+        MutationDeferred,
         audit_operation,
         enforce_rate_limit,
         replay_or_execute_async,
@@ -2746,7 +2863,16 @@ async def v1_asset_materialize(
         raise NotFoundError("Job was not found for this asset.")
     enforce_rate_limit(auth["subject"], "materialize_asset")
     require_idempotency_key(payload.idempotency_key)
-    provider = resolve_orchestrator_operations()
+    model = active_read_model()
+    provider = resolve_orchestrator_operations() if model is None else None
+
+    async def launch(request: dict[str, Any]) -> dict[str, Any]:
+        if model is not None:
+            return await _read_model_launch(model, asset_id, request)
+        if provider is None:
+            raise BackendUnavailableError("The orchestrator is unavailable.")
+        return _action_result(await provider.materialize_asset(asset_id, request))
+
     write_ref = payload.write_ref or target.nessie_ref
     if payload.mode is None and (
         payload.write_ref is not None
@@ -2774,7 +2900,8 @@ async def v1_asset_materialize(
         if payload.mode is not None:
             plan = await _materialization_plan(request, env, asset_id, payload)
             if payload.plan_hash != _plan_hash(plan):
-                raise HTTPException(
+                # Refused before any run starts: the caller may refresh and retry.
+                raise MutationDeferred(
                     status_code=409,
                     detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
                 )
@@ -2783,30 +2910,25 @@ async def v1_asset_materialize(
                 child_key = hashlib.sha256(
                     f"{auth['subject']}:{payload.idempotency_key}:{index}".encode()
                 ).hexdigest()
-                result = _action_result(
-                    await provider.materialize_asset(
-                        asset_id,
-                        {
-                            "job_name": plan["job_name"],
-                            "dry_run": payload.dry_run,
-                            "partition_key": run["partition_key"],
-                            "run_config": run["run_config"],
-                            "asset_selection": plan["selected_assets"],
-                            "repository_location_name": plan["location"],
-                            "repository_name": plan["repository"],
-                            "idempotency_key": child_key,
-                            "tags": {
-                                **tags,
-                                "phlo/materialize_mode": payload.mode,
-                                "phlo/full_refresh_asset": asset_id
-                                if payload.mode == "full"
-                                else "",
-                                "phlo/plan": payload.plan_hash,
-                                "phlo/ref_hash": plan["ref_hash"],
-                                "phlo/job_snapshot_id": plan["job_snapshot_id"],
-                            },
+                result = await launch(
+                    {
+                        "job_name": plan["job_name"],
+                        "dry_run": payload.dry_run,
+                        "partition_key": run["partition_key"],
+                        "run_config": run["run_config"],
+                        "asset_selection": plan["selected_assets"],
+                        "repository_location_name": plan["location"],
+                        "repository_name": plan["repository"],
+                        "idempotency_key": child_key,
+                        "tags": {
+                            **tags,
+                            "phlo/materialize_mode": payload.mode,
+                            "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
+                            "phlo/plan": payload.plan_hash,
+                            "phlo/ref_hash": plan["ref_hash"],
+                            "phlo/job_snapshot_id": plan["job_snapshot_id"],
                         },
-                    )
+                    },
                 )
                 results.append(result)
                 if result.get("accepted") is not True:
@@ -2820,8 +2942,7 @@ async def v1_asset_materialize(
                 "plan_hash": payload.plan_hash,
                 "dry_run": payload.dry_run,
             }
-        result = await provider.materialize_asset(
-            asset_id,
+        return await launch(
             {
                 **payload.model_dump(),
                 "repository_location_name": target.dagster_location,
@@ -2829,7 +2950,6 @@ async def v1_asset_materialize(
                 "tags": tags,
             },
         )
-        return _action_result(result)
 
     intent = payload.model_dump(exclude={"idempotency_key"})
     intent_digest = hashlib.sha256(
@@ -2891,12 +3011,16 @@ async def v1_asset_backfill(
             status_code=422,
             detail="Partition keys are only accepted for explicit backfill selection.",
         )
-    await _validate_backfill_partition_set(
-        payload.partition_set_name,
-        payload.job_name,
-        target.dagster_location,
-        repository_name,
-    )
+    model = active_read_model()
+    if model is None:
+        await _validate_backfill_partition_set(
+            payload.partition_set_name,
+            payload.job_name,
+            target.dagster_location,
+            repository_name,
+        )
+    else:
+        require_orchestrator_feature(model, FEATURE_BACKFILL, "backfills")
     partition_keys = (
         [await _latest_asset_partition(asset_id, target.dagster_location, repository_name)]
         if payload.selection == "latest"
@@ -2904,7 +3028,7 @@ async def v1_asset_backfill(
     )
     enforce_rate_limit(auth["subject"], "backfill_asset")
     require_idempotency_key(payload.idempotency_key)
-    provider = resolve_orchestrator_operations()
+    provider = resolve_orchestrator_operations() if model is None else None
     tags = {
         "environment": env,
         "phlo/ref": target.nessie_ref,
@@ -2913,6 +3037,18 @@ async def v1_asset_backfill(
     }
 
     async def execute() -> dict[str, Any]:
+        if model is not None:
+            return await _read_model_backfill(
+                model,
+                asset_id,
+                payload.job_name,
+                partition_keys,
+                all_partitions=payload.selection == "all",
+                dry_run=payload.dry_run,
+                tags=tags,
+            )
+        if provider is None:
+            raise BackendUnavailableError("The orchestrator is unavailable.")
         result = await provider.backfill_asset(
             asset_id,
             {
@@ -2965,6 +3101,54 @@ async def v1_asset_backfill(
     )
 
 
+async def _read_model_backfill(
+    model: Any,
+    asset_id: str,
+    job_name: str,
+    partitions: list[str],
+    *,
+    all_partitions: bool,
+    dry_run: bool,
+    tags: dict[str, str],
+) -> dict[str, Any]:
+    """One run per partition, oldest first; the orchestrator runs them one at a time."""
+    if all_partitions:
+        partitions = await orchestrator_call(model.list_partitions(tuple(asset_id.split("/"))))
+    keys = sorted(dict.fromkeys(partitions))
+    if not keys:
+        raise HTTPException(status_code=422, detail="No partitions were selected.")
+    if len(keys) > 500:
+        raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
+    base = {"operation": "backfill_asset", "asset_key_path": asset_id, "dry_run": dry_run}
+    if dry_run:
+        return {
+            **base,
+            "accepted": True,
+            "status": "DRY_RUN",
+            "message": "Backfill request is valid.",
+            "details": {"partitions": keys, "partition_count": len(keys)},
+        }
+    run_ids = []
+    for key in keys:
+        run = await orchestrator_call(
+            model.launch(
+                job_name,
+                assets=[tuple(asset_id.split("/"))],
+                partition=key,
+                tags={**tags, "phlo/backfill": "true"},
+            )
+        )
+        run_ids.append(run.run_id)
+    return {
+        **base,
+        "accepted": True,
+        "run_id": run_ids[0],
+        "status": "SUBMITTED",
+        "message": f"Started {len(run_ids)} runs, one per partition.",
+        "details": {"partitions": keys, "partition_count": len(keys), "run_ids": run_ids},
+    }
+
+
 @router.get("/transform", response_model=TransformWorkspaceView)
 async def v1_transform(request: Request, env: Environment = Query()) -> TransformWorkspaceView:
     target = _target(request, env)
@@ -3006,8 +3190,8 @@ async def v1_transform(request: Request, env: Environment = Query()) -> Transfor
             env=env,
             status="unavailable",
             reason=(
-                "No transformation assets are registered in this Dagster code location. "
-                "Run `phlo transform status`, select a provider, and restart Dagster."
+                "No transformation assets are registered in this environment's code location. "
+                "Run `phlo transform status`, select a provider, and restart the orchestrator."
             ),
         )
     workspace = next(iter(workspaces)) if len(workspaces) == 1 else ", ".join(sorted(workspaces))
@@ -3067,11 +3251,24 @@ async def v1_asset_runs(
         raise NotFoundError("Asset was not found.")
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     dagster_cursor = _decode_asset_run_cursor(cursor, env, asset_id)
-    result = await _graphql(ASSET_RUNS_QUERY, {"limit": limit, "cursor": dagster_cursor})
-    feed = _response_field(result, "runsFeedOrError")
-    rows = feed.get("results")
-    next_dagster_cursor = feed.get("cursor")
-    has_more = feed.get("hasMore")
+    model = active_read_model()
+    if model is not None:
+        jobs = matches[0].job_names
+        page = await orchestrator_call(
+            model.list_runs(
+                limit=limit, cursor=dagster_cursor, job_id=jobs[0] if len(jobs) == 1 else None
+            )
+        )
+        rows = [orchestrator_run_row(run) for run in page.runs]
+        has_more = page.next_cursor is not None
+        next_dagster_cursor = page.next_cursor or ""
+        feed = {"__typename": "RunsFeedConnection"}
+    else:
+        result = await _graphql(ASSET_RUNS_QUERY, {"limit": limit, "cursor": dagster_cursor})
+        feed = _response_field(result, "runsFeedOrError")
+        rows = feed.get("results")
+        next_dagster_cursor = feed.get("cursor")
+        has_more = feed.get("hasMore")
     if (
         feed.get("__typename") != "RunsFeedConnection"
         or not isinstance(rows, list)
@@ -3307,6 +3504,10 @@ async def _asset_check_inventory(
 ) -> list[dict[str, Any]]:
     if not repository_name:
         raise BackendUnavailableError("Dagster asset-check repository identity is unavailable.")
+    model = active_read_model()
+    if model is not None:
+        nodes, _ = await read_model_asset_nodes(model, limit_per_asset=0)
+        return [node for node in nodes if _repository_location(node) == repository_location]
     result = await _graphql(
         ASSET_CHECKS_QUERY,
         {
@@ -3475,15 +3676,32 @@ async def _asset_check_execution_groups(
     limit: int,
 ) -> tuple[dict[str, list[CheckExecution]], dict[str, int], set[str]]:
     semaphore = asyncio.Semaphore(8)
+    model = active_read_model()
+    if model is not None:
+        require_orchestrator_feature(model, FEATURE_CHECK_HISTORY, "asset check history")
 
     async def executions_for_check(
         check_name: str,
     ) -> tuple[str, int, list[CheckExecution], bool]:
         async with semaphore:
-            result = await _graphql(
-                ASSET_CHECK_EXECUTIONS_QUERY,
-                {"assetKey": {"path": key}, "checkName": check_name, "limit": limit},
-            )
+            if model is not None:
+                found = await orchestrator_call(
+                    model.list_check_executions(tuple(key), limit=limit * 4)
+                )
+                result: dict[str, Any] = {
+                    "data": {
+                        "assetCheckExecutions": [
+                            orchestrator_check_execution(item)
+                            for item in found
+                            if item.check_name == check_name
+                        ][:limit]
+                    }
+                }
+            else:
+                result = await _graphql(
+                    ASSET_CHECK_EXECUTIONS_QUERY,
+                    {"assetKey": {"path": key}, "checkName": check_name, "limit": limit},
+                )
         data = result.get("data")
         rows = data.get("assetCheckExecutions") if isinstance(data, dict) else None
         if result.get("errors") or not isinstance(rows, list) or len(rows) > limit:

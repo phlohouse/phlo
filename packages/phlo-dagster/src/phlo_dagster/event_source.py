@@ -146,6 +146,12 @@ class DagsterEventSourceProvider(ResourceProviderPlugin):
         return []
 
     def get_event_sources(self) -> list[EventSourceSpec]:
+        from phlo.orchestrators.selection import active_orchestrator_name
+
+        # Only while Dagster runs the project: a workspace with another
+        # orchestrator installed beside it must not wait on Dagster.
+        if active_orchestrator_name() != "dagster":
+            return []
         return [
             EventSourceSpec(
                 name="dagster",

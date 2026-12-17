@@ -16,6 +16,8 @@ WATCH_DAG_PREFIX = "phlo_watch_"
 PLATFORM_DAG_PREFIX = "phlo_platform_"
 ASSET_URI_SCHEME = "phlo"
 TAG = "phlo"
+# Marks the DAGs that run assets (not watch or platform DAGs), for readers.
+ASSET_TAG = "phlo-asset"
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
 
@@ -48,6 +50,14 @@ def platform_dag_id(name: str) -> str:
 def asset_uri(asset_key: str) -> str:
     """The Airflow asset URI for a phlo asset, so Airflow draws the lineage."""
     return f"{ASSET_URI_SCHEME}://asset/{asset_key}"
+
+
+MATERIALIZE_TASK = "materialize"
+
+
+def check_results_xcom_key(asset_key: str) -> str:
+    """The XCom of the materialize task that holds one asset's in-band check results."""
+    return f"phlo_checks__{_safe(asset_key)}"
 
 
 def check_task_id(check_name: str) -> str:

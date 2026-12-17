@@ -178,7 +178,7 @@ function TransformPage() {
             }
           >
             {data.reason ??
-              'Install a dbt project or phlo-transform workspace, select a provider, and restart Dagster.'}
+              'Install a dbt project or phlo-transform workspace, select a provider, and restart the orchestrator.'}
           </EmptyState>
         </PageBody>
       </>

@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query, Request
 from pydantic import AwareDatetime
 
+from phlo.capabilities.orchestrator_reads import FEATURE_PARTITIONS
 from phlo.capabilities.runtime import configured_project_id
 from phlo_api.api import v1_assets as assets
 from phlo_api.api.v1 import _run_on_ref, _target
@@ -25,6 +26,8 @@ from phlo_api.errors import (
     ConflictError,
     NotFoundError,
 )
+from phlo_api.orchestrator_reads import active_read_model, require_feature
+from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.run_evidence import get_run_evidence_store
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -257,6 +260,46 @@ _PARTITIONS_QUERY = """query V1AssetPartitions($selector: RepositorySelector!, $
 }"""
 
 
+async def _read_model_partitions(
+    model: Any,
+    *,
+    env: Environment,
+    asset_id: str,
+    key: list[str],
+    scope: list[str],
+    limit: int,
+    cursor: str | None,
+) -> AssetPartitionPage:
+    """Page the asset's partition keys, newest first, from the orchestrator read model."""
+    require_feature(model, FEATURE_PARTITIONS, "listing partitions")
+    assets_by_key = {asset.key: asset for asset in await orchestrator_call(model.list_assets())}
+    definition = assets_by_key.get(tuple(key))
+    if definition is None:
+        raise BackendUnavailableError("Asset has no unique definition in this code location.")
+    if definition.partition_kind is None:
+        return AssetPartitionPage(
+            env=env,
+            asset_id=asset_id,
+            partitioned=False,
+            partition_type=None,
+            items=[],
+            next_cursor=None,
+        )
+    keys = await orchestrator_call(model.list_partitions(tuple(key)))
+    if cursor is not None and not cursor.isdigit():
+        raise BadInputError("Cursor is malformed or was issued for another scope.")
+    start = int(cursor) if cursor is not None else 0
+    following = start + limit
+    return AssetPartitionPage(
+        env=env,
+        asset_id=asset_id,
+        partitioned=True,
+        partition_type="TIME_WINDOW",
+        items=[AssetPartition(partition_key=item) for item in keys[start:following]],
+        next_cursor=encode_cursor(scope, str(following)) if following < len(keys) else None,
+    )
+
+
 @router.get("/assets/{asset_id:path}/partitions", response_model=AssetPartitionPage)
 async def v1_asset_partitions(
     request: Request,
@@ -274,6 +317,17 @@ async def v1_asset_partitions(
     dagster_cursor = decode_cursor(cursor, scope) if cursor is not None else None
     if not isinstance(dagster_cursor, str | None):
         raise BadInputError("Cursor is malformed or was issued for another scope.")
+    model = active_read_model()
+    if model is not None:
+        return await _read_model_partitions(
+            model,
+            env=env,
+            asset_id=asset_id,
+            key=asset.key,
+            scope=scope,
+            limit=limit,
+            cursor=dagster_cursor,
+        )
     if not asset.repository_name:
         raise BackendUnavailableError("Dagster asset repository identity is unavailable.")
     repository = assets._response_field(

@@ -392,7 +392,7 @@ function LoadingFields({
           <OptionCard
             value="backfill"
             title="Backfill a time range"
-            hint="Reloads available time-window partitions using their Dagster configuration."
+            hint="Reloads available time-window partitions using their orchestrator configuration."
           />
           <OptionCard
             value="full"
@@ -592,8 +592,8 @@ function OperationResult({
   return (
     <div role="status" className="flex flex-col gap-2 text-sm">
       {result.accepted
-        ? 'Dagster accepted the planned runs.'
-        : 'Dagster did not accept every planned run. Check the launched runs before starting another operation.'}{' '}
+        ? 'The orchestrator accepted the planned runs.'
+        : 'The orchestrator did not accept every planned run. Check the launched runs before starting another operation.'}{' '}
       Acceptance is not completion.
       {result.run_ids.map((run) => (
         <Link
@@ -629,7 +629,7 @@ function OperationFooter({
   return (
     <DialogFooter className="flex-wrap">
       <span className="w-full text-[13px] text-muted-foreground sm:w-auto">
-        Runs in Dagster with a pinned plan
+        Runs in the orchestrator with a pinned plan
       </span>
       <Button
         type="button"

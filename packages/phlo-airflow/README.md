@@ -32,6 +32,11 @@ globals().update(phlo_dags("/opt/projects/shop"))
 
 ## Limits
 
+<<<<<<< HEAD
+Preview. The Observatory works on Airflow with a few limits. See the
+=======
 Preview. The Observatory's run pages still need Dagster. See the
+>>>>>>> origin/main
 [guide](../../docs/guides/run-phlo-on-airflow.md) and
-[ADR 0123](../../docs/architecture/decisions/0123-airflow-as-a-second-orchestrator.md).
+[ADR 0123](../../docs/architecture/decisions/0123-airflow-as-a-second-orchestrator.md) and
+[ADR 0127](../../docs/architecture/decisions/0127-observatory-on-any-orchestrator.md).

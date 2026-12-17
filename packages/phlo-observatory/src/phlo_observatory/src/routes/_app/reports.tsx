@@ -53,8 +53,8 @@ function ReportsPage() {
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
         <p className="text-sm text-muted-foreground">
           One durable project, logical run and attempt. The environment selector
-          does not remap this producer-recorded identity. A Dagster run ID is
-          not assumed to be a logical run ID.
+          does not remap this producer-recorded identity. An orchestrator run ID
+          is not assumed to be a logical run ID.
         </p>
         <form
           className="mb-6 flex flex-wrap items-end gap-3"
