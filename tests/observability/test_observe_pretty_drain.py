@@ -389,7 +389,7 @@ def test_console_logger_sweep_ignores_objects_that_import_on_class_access() -> N
 
     class LazyProxy:
         @property
-        def __class__(self):  # type: ignore[override]
+        def __class__(self):
             raise ModuleNotFoundError("No module named 'cloudpickle'")
 
     proxy = LazyProxy()
