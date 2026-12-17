@@ -1021,6 +1021,21 @@ class RefQueryCatalogManager(Protocol):
 
 
 @runtime_checkable
+class PublishedViewRebinder(Protocol):
+    """Point views published from a runtime ref at the ref they were published to.
+
+    An engine whose view definitions name the catalog they were built in
+    (Trino stores the run catalog, ``iceberg_pipeline-run-<id>``) publishes
+    views that read a catalog which goes away with the run. After a WAP merge
+    the engine rewrites them to name the target's catalog instead.
+    """
+
+    def rebind_published_views(self, ref: str, target_ref: str) -> list[str]:
+        """Rewrite views in ``target_ref`` that read ``ref``'s query catalog; return their names."""
+        ...
+
+
+@runtime_checkable
 class MaintenanceExecutor(Protocol):
     """Provider-neutral executor for scoped table maintenance operations."""
 
