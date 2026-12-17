@@ -1283,7 +1283,7 @@
           "alias": "airbyte_api_url",
           "annotation": "<class 'str'>",
           "default": "https://api.airbyte.com/v1",
-          "description": "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, <airbyte url>/api/public/v1 for a self-managed Airbyte",
+          "description": "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte",
           "environment_names": [
             "AIRBYTE_API_URL"
           ],

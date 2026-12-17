@@ -56,7 +56,7 @@ def _run(*args: str):
 def test_help_lists_the_commands(args: tuple[str, ...]) -> None:
     result = _run(*args)
     assert result.exit_code == 0
-    assert "phlo airbyte sync <id>" in result.output
+    assert "phlo airbyte sync ID" in result.output
 
 
 def test_unknown_command_exits_2() -> None:

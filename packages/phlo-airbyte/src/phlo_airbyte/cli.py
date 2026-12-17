@@ -18,7 +18,7 @@ def airbyte_group(ctx: click.Context, airbyte_args: tuple[str, ...]) -> None:
     \b
     phlo airbyte status            reach and sign in to Airbyte
     phlo airbyte connections       list connections (id, name, status)
-    phlo airbyte sync <id>         run one sync and wait for it
+    phlo airbyte sync ID           run one sync and wait for it
     """
     args = list(airbyte_args)
     if not args or args[0] in {"-h", "--help", "help"}:

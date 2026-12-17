@@ -214,7 +214,7 @@ Source: `packages/phlo-airbyte/src/phlo_airbyte/settings.py`
 
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |
-| `airbyte_api_url` | `["AIRBYTE_API_URL"]` | `<class 'str'>` | false | `https://api.airbyte.com/v1` | Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, <airbyte url>/api/public/v1 for a self-managed Airbyte |
+| `airbyte_api_url` | `["AIRBYTE_API_URL"]` | `<class 'str'>` | false | `https://api.airbyte.com/v1` | Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte |
 | `airbyte_poll_interval_seconds` | `["AIRBYTE_POLL_INTERVAL_SECONDS"]` | `<class 'int'>` | false | `10` | Seconds between sync job status polls |
 | `airbyte_request_timeout_seconds` | `["AIRBYTE_REQUEST_TIMEOUT_SECONDS"]` | `<class 'int'>` | false | `60` | Seconds before one Airbyte API request times out |
 | `airbyte_workspace_id` | `["AIRBYTE_WORKSPACE_ID"]` | `str \| None` | false | `none` | Airbyte workspace id that `phlo airbyte connections` lists |
