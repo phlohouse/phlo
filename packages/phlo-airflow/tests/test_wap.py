@@ -196,7 +196,10 @@ def test_start_batch_registers_the_batch_before_anything_runs(monkeypatch):
             recorded.update(fields)
             return True
 
-    def prepare(*, logical_run_id, environment=None):
+    sealed = []
+
+    def prepare(*, logical_run_id, environment=None, asset_selection=None):
+        sealed.append(asset_selection)
         launch = Launch()
         launch.logical_run_id = logical_run_id
         return launch
@@ -212,6 +215,7 @@ def test_start_batch_registers_the_batch_before_anything_runs(monkeypatch):
     (first,) = reports
     assert first["orchestrator"] == "airflow"
     assert first["airflow_batch_assets"] == ["orders"]
+    assert sealed == [["orders"]]
     assert "airflow_batch_deadline" in first
 
     wap.finish_batch(batch, [("phlo_orders", "r1"), ("phlo_never", None)])

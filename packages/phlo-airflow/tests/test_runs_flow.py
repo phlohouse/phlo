@@ -81,6 +81,7 @@ def test_conf_carries_the_cli_trigger_tags_and_partition():
     run = runs.PlannedRun(dag_id="phlo_orders", assets=["orders"], partition="2026-12-01")
     assert runs._conf(run, {"a": "b"}) == {
         "tags": {"phlo/trigger": "cli", "a": "b"},
+        "assets": ["orders"],
         "partition": "2026-12-01",
     }
     run.partition = None

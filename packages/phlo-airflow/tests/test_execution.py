@@ -139,7 +139,7 @@ def test_wap_runs_verify_their_batch_launch(monkeypatch):
     seen = []
     monkeypatch.setattr(
         "phlo.orchestrators.wap.launch.verify_wap_execution",
-        lambda run, **kwargs: seen.append(run),
+        lambda run, **kwargs: seen.append(run) or {},
     )
     conf = {"tags": {"phlo/airflow_batch": "airflow-batch-1", "phlo/run_id": "airflow-1"}}
     execution.run_asset(_spec(lambda ctx: []), {}, **_context(conf))
@@ -204,3 +204,70 @@ def test_failure_detail_reads_nested_provider_error() -> None:
     assert _failure_detail({"error": "top"}) == "top"
     assert _failure_detail({"status": "failure"}) is None
     assert _failure_detail(None) is None
+
+
+def _group_members(seen: list[frozenset[str]]):
+    from phlo.capabilities.specs import RunGroupResult, RunGroupSpec
+
+    def build(runtime, selected):
+        seen.append(selected)
+        return RunGroupResult(outcomes={key: [MaterializeResult()] for key in selected})
+
+    group = RunGroupSpec(name="dbt", fn=build)
+    members = [
+        AssetSpec(key=key, group=None, description=None, run=RunSpec(fn=None, group=group))
+        for key in ("stg_events", "region_names", "events_incremental")
+    ]
+    return group, members
+
+
+def test_a_group_dag_run_builds_only_the_assets_it_was_asked_for():
+    seen: list[frozenset[str]] = []
+    group, members = _group_members(seen)
+
+    execution.run_group(group, members, {}, **_context({"assets": ["stg_events"]}))
+    execution.run_group(group, members, {}, **_context())
+
+    assert seen == [
+        frozenset({"stg_events"}),
+        frozenset({"stg_events", "region_names", "events_incremental"}),
+    ]
+
+
+def test_a_group_dag_run_refuses_assets_of_another_dag():
+    seen: list[frozenset[str]] = []
+    group, members = _group_members(seen)
+    with pytest.raises(AirflowFailException, match="does not build orders"):
+        execution.run_group(group, members, {}, **_context({"assets": ["orders"]}))
+    assert seen == []
+
+
+def test_a_check_of_an_asset_not_built_in_the_run_is_skipped():
+    from airflow.sdk.exceptions import AirflowSkipException
+
+    ran = []
+    check = AssetCheckSpec(
+        name="fresh",
+        asset_key="events_incremental",
+        blocking=True,
+        fn=lambda ctx: ran.append(1),
+    )
+    with pytest.raises(AirflowSkipException):
+        execution.run_check(check, None, {}, **_context({"assets": ["stg_events"]}))
+    assert ran == []
+
+
+def test_a_wap_run_refuses_an_asset_its_launch_did_not_seal(monkeypatch):
+    monkeypatch.setattr(
+        "phlo.infrastructure.load_wap_config",
+        lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.verify_wap_execution",
+        lambda run, **kwargs: {"asset_selection": ["customers"]},
+    )
+    ran = []
+    conf = {"tags": {"phlo/airflow_batch": "airflow-batch-1", "phlo/run_id": "airflow-1"}}
+    with pytest.raises(AirflowFailException, match="not one of the assets its launch sealed"):
+        execution.run_asset(_spec(lambda ctx: ran.append(1) or []), {}, **_context(conf))
+    assert ran == []
