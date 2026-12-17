@@ -13,6 +13,7 @@ import re
 DAG_PREFIX = "phlo_"
 GROUP_DAG_PREFIX = "phlo_group_"
 WATCH_DAG_PREFIX = "phlo_watch_"
+WAP_CRON_DAG_PREFIX = "phlo_wap_cron_"
 PLATFORM_DAG_PREFIX = "phlo_platform_"
 ASSET_URI_SCHEME = "phlo"
 TAG = "phlo"
@@ -40,6 +41,11 @@ def group_dag_id(group_name: str, asset_keys: list[str]) -> str:
 def watch_dag_id(asset_key: str) -> str:
     """The DAG that polls a watched asset's source and starts its run on change."""
     return f"{WATCH_DAG_PREFIX}{_safe(asset_key)}"
+
+
+def wap_cron_dag_id(cron: str) -> str:
+    """The DAG that launches one cron's assets as Write-Audit-Publish batches."""
+    return f"{WAP_CRON_DAG_PREFIX}{hashlib.sha256(cron.encode()).hexdigest()[:10]}"
 
 
 def platform_dag_id(name: str) -> str:

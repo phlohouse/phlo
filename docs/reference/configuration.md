@@ -176,7 +176,7 @@ For API authorisation, `services.phlo-api.authorization` takes precedence over `
 | `enabled` | `bool` | `false` | Route materialize and backfill launches through WAP. |
 | `strategy` | `Literal["branch", "snapshot"]` | `"branch"` | WAP staging strategy. |
 | `job_name` | `str` | `"__ASSET_JOB"` | Dagster asset job. |
-| `repository_location_name` | `str \| None` | `"phlo_dagster.framework.definitions"` | Dagster code location. |
+| `repository_location_name` | `str \| None` | The active orchestrator's code location | Code location WAP launches bind to (`phlo_dagster.framework.definitions` on Dagster, `airflow` on Airflow). |
 | `repository_name` | `str \| None` | `"__repository__"` | Dagster repository. |
 | `dagster_url` | `str \| None` | `None` | Remote Dagster GraphQL endpoint. |
 

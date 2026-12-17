@@ -247,8 +247,14 @@ def materialize(
     timeout: float,
     emit: Any,
     refresh_contracts: bool = True,
+    wait: bool = False,
+    launched_by: str | None = None,
 ) -> int:
-    """Start and await the selected runs; 0 when all succeeded."""
+    """Start and await the selected runs; 0 when all succeeded.
+
+    With ``wait`` on a WAP project, 0 only once the batch was published:
+    the wait follows its report for up to ``timeout`` seconds after the runs.
+    """
     assets, dag_ids = _load()
     keys = resolve_selection(selection, assets)
     if refresh_contracts:
@@ -263,7 +269,7 @@ def materialize(
         }
     )
     try:
-        batch = _start_wap_batch(keys, emit)
+        batch = _start_wap_batch(keys, emit, launched_by=launched_by)
     except Exception as exc:  # noqa: BLE001  # reason: reported as the run's error; nothing ran
         emit({"event": "error", "message": f"Write-Audit-Publish launch failed: {exc}"})
         return 1
@@ -281,16 +287,45 @@ def materialize(
     finally:
         if batch is not None:
             _finish_wap_batch(batch, runs, emit)
+    if batch is not None and wait:
+        return _wait_for_publication(batch, failed=bool(failed), timeout=timeout, emit=emit)
     return 1 if failed else 0
 
 
-def _start_wap_batch(keys: Sequence[str], emit: Any) -> Any:
+def _wait_for_publication(batch: Any, *, failed: bool, timeout: float, emit: Any) -> int:
+    """Follow the batch's WAP report until it is published, blocked or failed."""
+    from phlo.orchestrators.wap.wait import RunEnded, wait_for_wap_outcome
+
+    ended = (
+        RunEnded(
+            reason_code="airflow_run_failed",
+            message="An Airflow run of the batch did not succeed; nothing was published.",
+        )
+        if failed
+        else None
+    )
+    outcome = wait_for_wap_outcome(
+        logical_run_id=batch.launch.logical_run_id,
+        run_id=batch.batch_id,
+        timeout_seconds=timeout,
+        # Failed runs never publish; the report still says why if promotion got there first.
+        run_ended=lambda: ended,
+    )
+    emit({"event": "wap_outcome", **outcome.to_dict()})
+    return 0 if outcome.published else 1
+
+
+def _start_wap_batch(keys: Sequence[str], emit: Any, *, launched_by: str | None = None) -> Any:
     """Stage the selection on one Write-Audit-Publish ref, when the project uses WAP."""
     from phlo_airflow import wap
 
     if not wap.wap_enabled():
         return None
-    batch = wap.start_batch(keys)
+    batch = (
+        wap.start_batch(keys, tags={"phlo/launched_by": launched_by})
+        if launched_by
+        else wap.start_batch(keys)
+    )
     emit(
         {
             "event": "wap_staged",
@@ -412,6 +447,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     run.add_argument("--keep-going", action="store_true")
     run.add_argument("--timeout", type=float, default=6 * 3600)
     run.add_argument("--no-contract-refresh", action="store_true")
+    run.add_argument("--wait", action="store_true")
+    run.add_argument("--launched-by")
     commands.add_parser("status")
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:
@@ -426,6 +463,8 @@ def main(argv: Iterable[str] | None = None) -> int:
             timeout=args.timeout,
             emit=_emit,
             refresh_contracts=not args.no_contract_refresh,
+            wait=args.wait,
+            launched_by=args.launched_by,
         )
     except SelectionError as exc:
         _emit({"event": "error", "message": str(exc)})

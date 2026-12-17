@@ -153,7 +153,10 @@ class WapConfig(BaseModel):
     )
     repository_location_name: str | None = Field(
         default="phlo_dagster.framework.definitions",
-        description="Dagster code-location selector for generated WAP launches.",
+        description=(
+            "Code location WAP launches bind to. Left unset, the active orchestrator's "
+            "own code location (this default on Dagster, airflow on Airflow)."
+        ),
     )
     repository_name: str | None = Field(
         default="__repository__",

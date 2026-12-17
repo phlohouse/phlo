@@ -123,15 +123,34 @@ def last_materialized(asset_key: str) -> datetime | None:
 
 def watch_changed(asset_key: str, poll: Callable[[], str | None]) -> bool:
     """Ask a watched source for its change key; True when it differs from the last one."""
+    return watch_change(asset_key, poll) is not None
+
+
+def watch_change(
+    asset_key: str, poll: Callable[[], str | None], *, remember: bool = True
+) -> str | None:
+    """The watched source's new change key, or ``None`` when nothing changed.
+
+    With ``remember`` the key is recorded at once; otherwise the caller records
+    it with :func:`remember_watch_change` once it acted on the change, so a
+    change whose launch failed is seen again on the next poll.
+    """
     from airflow.sdk import Variable
 
     change = poll()
     if change is None:
-        return False
-    key = _variable_key(_WATCH_PREFIX, asset_key)
-    previous = Variable.get(key, default=None)
+        return None
+    previous = Variable.get(_variable_key(_WATCH_PREFIX, asset_key), default=None)
     if previous == change:
-        return False
-    Variable.set(key, change)
+        return None
+    if remember:
+        remember_watch_change(asset_key, change)
+    return change
+
+
+def remember_watch_change(asset_key: str, change: str) -> None:
+    """Record ``change`` as the watched source's last seen change key."""
+    from airflow.sdk import Variable
+
+    Variable.set(_variable_key(_WATCH_PREFIX, asset_key), change)
     logger.info("airflow_watch_change", asset_key=asset_key, change=change)
-    return True

@@ -102,7 +102,16 @@ Staging on pipeline-run-airflow-3f0c... (Write-Audit-Publish)
 Staged; phlo publishes once the runs succeeded and blocking checks passed.
 ```
 
-The `phlo_platform_wap` DAG publishes the batch a minute or so later, once every run succeeded and no blocking check failed. Assets declared with `approve=True` wait for `phlo wap approve`, as on Dagster. `phlo_platform_wap_cleanup` removes old staging refs hourly. Schedules and `watch=` are off under WAP, and a DAG run started from Airflow's UI refuses to write: start WAP runs with `phlo materialize`.
+The `phlo_platform_wap` DAG publishes the batch a minute or so later, once every run succeeded and no blocking check failed. Assets declared with `approve=True` wait for `phlo wap approve`, as on Dagster. `phlo_platform_wap_cleanup` removes old staging refs hourly. A DAG run started from Airflow's UI refuses to write: it has no prepared launch.
+
+Schedules and `watch=` keep running under WAP through batch DAGs that prepare the launch themselves:
+
+- Assets sharing a `cron` form one `phlo_wap_cron_<hash>` DAG. Each tick runs `start_batch` (prepares the staging ref), then each asset's DAG in dependency order, then `finish_batch`, so the tick is one batch published as one commit. Partitioned assets build the newest complete day at the tick.
+- A watched asset's `phlo_watch_<key>` DAG starts the same kind of batch for the asset and its `with_assets` when the source reports a new change key.
+
+A batch's logical run ID derives from its trigger (the DAG and tick, or the DAG and change key), so a cleared or repeated trigger starts nothing. The publication commit names `schedule:phlo_wap_cron_<hash>` or `sensor:phlo_watch_<key>` as its author. Assets with `isolated_write` still run only from `phlo materialize`.
+
+`phlo materialize --wait` waits after the runs until the batch is published, and exits zero only then. It prints the publication commit hash (`data.publication` in `--json`); otherwise the reason code is the report's failure reason (for example `asset_checks_failed` or `approval_required`), `airflow_run_failed`, or `wait_timeout` after `--timeout` seconds.
 
 The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo materialize`, the tasks and the WAP DAGs all read and write. On your own Airflow, give the workers the same project folder (a shared volume), not a copy.
 
