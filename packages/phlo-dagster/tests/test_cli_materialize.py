@@ -365,6 +365,81 @@ def test_enabled_wap_refuses_an_unknown_selection_before_creating_a_branch(monke
     assert "--wap" not in CliRunner().invoke(materialize, ["--help"]).output
 
 
+@pytest.mark.parametrize("output_json", [True, False])
+def test_wap_wait_exits_zero_only_once_published(monkeypatch, output_json) -> None:
+    from phlo_dagster.wap_wait import WapOutcome
+
+    _capture_launch(monkeypatch, keys=("dlt_orders",), partitioned=True)
+    waited = {}
+
+    def wait(**kwargs):
+        waited.update(kwargs)
+        return WapOutcome(True, "promoted", "published", "request-42", "run-1", "main", "abc123")
+
+    monkeypatch.setattr("phlo_dagster.cli_materialize.wait_for_wap_outcome", wait)
+    args = ["dlt_orders", "--wait", "--timeout", "120"]
+    result = CliRunner().invoke(materialize, [*args, "--json"] if output_json else args)
+
+    assert result.exit_code == 0, result.output
+    assert waited["run_id"] == "run-1" and waited["timeout_seconds"] == 120
+    if output_json:
+        payload = json.loads(result.output)
+        assert payload["reason_code"] == "materialization_published"
+        assert payload["data"]["publication"]["commit_hash"] == "abc123"
+    else:
+        assert "Published dlt_orders to main at abc123" in result.output
+
+
+@pytest.mark.parametrize("output_json", [True, False])
+def test_wap_wait_exits_non_zero_with_the_reason(monkeypatch, output_json) -> None:
+    from phlo_dagster.wap_wait import WapOutcome
+
+    _capture_launch(monkeypatch, keys=("dlt_orders",), partitioned=True)
+    monkeypatch.setattr(
+        "phlo_dagster.cli_materialize.wait_for_wap_outcome",
+        lambda **_k: WapOutcome(
+            False, "promotion_blocked", "approval_required", "request-42", "run-1", "main"
+        ),
+    )
+    args = ["dlt_orders", "--wait"]
+    result = CliRunner().invoke(materialize, [*args, "--json"] if output_json else args)
+
+    assert result.exit_code == 1
+    if output_json:
+        payload = json.loads(result.output)
+        assert payload["status"] == "error"
+        assert payload["reason_code"] == "approval_required"
+        assert payload["data"]["publication"]["published"] is False
+    else:
+        assert "approval_required" in result.output
+
+
+def test_timeout_needs_wait() -> None:
+    result = CliRunner().invoke(materialize, ["dlt_orders", "--timeout", "60"])
+    assert result.exit_code != 0
+    assert "--timeout applies to --wait" in result.output
+
+
+def test_in_stack_wap_command_forwards_wait_and_timeout() -> None:
+    from phlo_dagster.cli_materialize import WapTarget, wap_in_stack_command
+
+    class Backend:
+        name = "docker"
+
+        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+            return command
+
+    command = wap_in_stack_command(
+        Backend(),
+        "dagster",
+        WapTarget("dlt_orders", partition="2026-12-15", wait=True, timeout=90),
+        dry_run=False,
+        output_json=False,
+        environment=None,
+    )
+    assert command[-3:] == ["--wait", "--timeout", "90"]
+
+
 def test_in_stack_wap_command_forwards_the_selection_and_explicit_partition_only() -> None:
     from phlo_dagster.cli_materialize import WapTarget, wap_in_stack_command
 

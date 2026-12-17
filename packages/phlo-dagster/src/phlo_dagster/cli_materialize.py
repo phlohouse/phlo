@@ -91,6 +91,7 @@ from phlo_dagster.wap_endpoint import (
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
+from phlo_dagster.wap_wait import WapOutcome, wait_for_wap_outcome
 
 
 def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
@@ -248,6 +249,17 @@ def wait_for_dagster_runtime(
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.option("--environment", help="Configured WAP environment, otherwise default_environment.")
+@click.option(
+    "--wait",
+    is_flag=True,
+    help="With WAP, return only once the run is published, blocked or failed; "
+    "exit non-zero unless it was published",
+)
+@click.option(
+    "--timeout",
+    type=click.FloatRange(min=1),
+    help="With --wait, give up after this many seconds (default 3600)",
+)
 def materialize(
     asset_name: str | None,
     partition: Optional[str],
@@ -259,6 +271,8 @@ def materialize(
     environment: str | None = None,
     partition_range: str | None = None,
     keep_going: bool = False,
+    wait: bool = False,
+    timeout: float | None = None,
 ) -> None:
     """Materialize Dagster assets via the configured container backend.
 
@@ -269,11 +283,18 @@ def materialize(
     does not exist until the day ends), so ad-hoc runs never execute
     partitioned assets unpartitioned; pass --no-default-partition to opt out.
 
+    With WAP, the command returns once Dagster accepts the run; ``wait``
+    returns once it is published, blocked or failed (exit zero only when
+    published). Without WAP the command already returns when the run ended
+    and its data is on the target, so ``wait`` changes nothing.
+
     Raises: SystemExit on command failure or when the container backend is
     not found.
     """
     if not asset_name and not select:
         raise click.UsageError("Provide ASSET_NAME or --select.")
+    if timeout is not None and not wait:
+        raise click.UsageError("--timeout applies to --wait.")
     partitions = parse_partitions(partition, partition_range)
     if keep_going and len(partitions) < 2:
         raise click.UsageError("--keep-going needs several partitions.")
@@ -298,6 +319,8 @@ def materialize(
                 is_select=bool(select),
                 partition=partition,
                 partition_is_default=partition_is_default,
+                wait=wait,
+                timeout=timeout,
             ),
             dry_run,
             output_json,
@@ -414,12 +437,16 @@ class WapTarget:
     ``selection`` is an asset name or, with ``is_select``, a ``--select``
     expression; ``partition_is_default`` marks a partition the CLI chose
     (the latest complete day), dropped when no selected asset is partitioned.
+    ``wait`` follows the run until it is published, blocked or failed, for at
+    most ``timeout`` seconds (an hour by default).
     """
 
     selection: str
     is_select: bool = False
     partition: str | None = None
     partition_is_default: bool = False
+    wait: bool = False
+    timeout: float | None = None
 
 
 def _resolve_wap_target(
@@ -550,32 +577,88 @@ def _materialize_wap(
             raise click.exceptions.Exit(1) from exc
         raise click.ClickException(str(exc)) from exc
 
-    if output_json:
-        click.echo(
-            json_envelope(
-                data={
-                    "selection": target.selection,
-                    "asset_name": target.selection,
-                    "assets": list(resolved.keys),
-                    "partition": partition,
-                    "logical_run_id": logical_run_id,
-                    "run_id": run_id,
-                    "branch": wap_launch.branch,
-                },
-                status="submitted",
-                reason_code="materialization_submitted",
-            )
-        )
-        return
+    launched = {
+        "selection": target.selection,
+        "asset_name": target.selection,
+        "assets": list(resolved.keys),
+        "partition": partition,
+        "logical_run_id": logical_run_id,
+        "run_id": run_id,
+        "branch": wap_launch.branch,
+    }
     what = (
         target.selection
         if resolved.keys == (target.selection,)
         else f"{target.selection} ({len(resolved.keys)} assets: {', '.join(resolved.keys)})"
     )
-    click.echo(
-        f"Launched WAP materialization for {what} on {wap_launch.branch} "
-        f"(logical run {logical_run_id}, Dagster run {run_id})"
+    if not target.wait:
+        if output_json:
+            click.echo(
+                json_envelope(
+                    data=launched, status="submitted", reason_code="materialization_submitted"
+                )
+            )
+            return
+        click.echo(
+            f"Launched WAP materialization for {what} on {wap_launch.branch} "
+            f"(logical run {logical_run_id}, Dagster run {run_id})"
+        )
+        return
+    if not output_json:
+        click.echo(
+            f"Launched WAP materialization for {what} on {wap_launch.branch} "
+            f"(logical run {logical_run_id}, Dagster run {run_id}); waiting for publication..."
+        )
+    outcome = wait_for_wap_outcome(
+        logical_run_id=logical_run_id,
+        run_id=run_id,
+        dagster_url=dagster_url,
+        access_token=access_token,
+        timeout_seconds=target.timeout or DEFAULT_WAIT_TIMEOUT_SECONDS,
     )
+    _report_wap_outcome(outcome, launched, what, output_json)
+
+
+DEFAULT_WAIT_TIMEOUT_SECONDS = 3600.0
+
+
+def _report_wap_outcome(
+    outcome: WapOutcome, launched: dict[str, Any], what: str, output_json: bool
+) -> None:
+    """Say how a waited-on WAP run ended; exit non-zero unless it was published."""
+    if output_json:
+        click.echo(
+            json_envelope(
+                data={**launched, "publication": outcome.to_dict()},
+                status="success" if outcome.published else "error",
+                reason_code="materialization_published"
+                if outcome.published
+                else outcome.reason_code,
+                errors=()
+                if outcome.published
+                else [f"Not published: {outcome.reason_code}"]
+                + ([outcome.message] if outcome.message else []),
+            )
+        )
+        if not outcome.published:
+            raise click.exceptions.Exit(1)
+        return
+    if outcome.published:
+        click.echo(
+            f"Published {what} to {outcome.target_ref or 'the target'}"
+            + (f" at {outcome.commit_hash}" if outcome.commit_hash else "")
+        )
+        return
+    details = [f"Reason: {outcome.reason_code} (run status {outcome.status})"]
+    if outcome.message:
+        details.append(outcome.message)
+    # A run held for approval needs a decision, anything else its record.
+    next_step = (
+        "phlo wap pending"
+        if outcome.reason_code.startswith("approval_")
+        else f"phlo logs --run {outcome.run_id[:8]}"
+    )
+    raise command_failed_error("WAP publication", exit_code=1, details=details, run=next_step)
 
 
 def _materialize_container(
@@ -851,6 +934,10 @@ def wap_in_stack_command(
         command.append("--no-default-partition")
     if environment:
         command.extend(["--environment", environment])
+    if target.wait:
+        command.append("--wait")
+    if target.timeout is not None:
+        command.extend(["--timeout", f"{target.timeout:g}"])
     if dry_run:
         command.append("--dry-run")
     if output_json:

@@ -1157,6 +1157,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "With WAP, seconds to wait for each partition to be published (default 3600)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },
@@ -6302,6 +6318,38 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With WAP, return only once the run is published, blocked or failed; exit non-zero unless it was published",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait",
+          "nargs": 1,
+          "options": [
+            "--wait"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "With --wait, give up after this many seconds (default 3600)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },

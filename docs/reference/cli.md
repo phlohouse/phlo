@@ -253,6 +253,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 | `select` | option | `--select` | `text` | false | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `environment` | option | `--environment` | `text` | false | `Sentinel.UNSET` | none |
+| `timeout` | option | `--timeout` | `float range` | false | `Sentinel.UNSET` | none |
 
 ## `phlo backup`
 
@@ -1396,6 +1397,8 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `environment` | option | `--environment` | `text` | false | `Sentinel.UNSET` | none |
+| `wait` | option | `--wait` | `boolean` | false | `false` | flag |
+| `timeout` | option | `--timeout` | `float range` | false | `Sentinel.UNSET` | none |
 
 ## `phlo mcp`
 

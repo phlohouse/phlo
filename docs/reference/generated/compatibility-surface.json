@@ -936,6 +936,21 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },
@@ -4164,6 +4179,36 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait",
+          "nargs": 1,
+          "options": [
+            "--wait"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },
