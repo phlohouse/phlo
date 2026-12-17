@@ -209,7 +209,10 @@ def _backup(tmp_path: Path, running: list[str]) -> tuple[FakeStack, Any]:
 def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_parts) -> None:
     stack, result = _backup(tmp_path, ["dagster", "minio", "postgres"])
 
-    assert [c for c in stack.calls if c[0] != "run"] == [("stop", ("dagster", "minio")), ("start", ("dagster", "minio"))]
+    assert [c for c in stack.calls if c[0] != "run"] == [
+        ("stop", ("dagster", "minio")),
+        ("start", ("dagster", "minio")),
+    ]
     assert result.path == tmp_path.resolve() / ".phlo" / "backups" / result.backup_id
     manifest = json.loads((result.path / "manifest.json").read_text())
     assert manifest["reason"] == "test"
@@ -222,7 +225,10 @@ def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_p
 def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
     stack, _result = _backup(tmp_path, [])
 
-    assert [c for c in stack.calls if c[0] != "run"] == [("up", ("postgres",)), ("stop", ("postgres",))]
+    assert [c for c in stack.calls if c[0] != "run"] == [
+        ("up", ("postgres",)),
+        ("stop", ("postgres",)),
+    ]
 
 
 def test_create_restarts_writers_and_leaves_no_set_when_a_part_fails(
@@ -852,7 +858,9 @@ def test_create_refuses_before_stopping_when_the_disk_is_too_small(
     assert result.path.is_dir()
 
 
-def test_create_measures_every_copied_volume_and_postgres(tmp_path, fake_parts, monkeypatch) -> None:
+def test_create_measures_every_copied_volume_and_postgres(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
     project = _project(tmp_path)
     stack = FakeStack(project, running=["postgres"], model=_model(project))
     measured: list[list[str]] = []
