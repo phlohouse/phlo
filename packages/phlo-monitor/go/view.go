@@ -320,7 +320,7 @@ func (m *model) drawKPI(c *canvas, r rect) {
 			label = fg(p.metric[i]).strong()
 		}
 		c.text(x0+2, r.y, kpiNames[i], label)
-		if i == tRuns {
+		if i == runsTile {
 			m.drawRunsTile(c, x0+2, r.y+1, x1-x0-4)
 			continue
 		}
@@ -690,7 +690,7 @@ func (m *model) drawList(c *canvas, r rect) {
 	if m.filter != "" {
 		note = "“" + m.filter + "” · " + note
 	}
-	titleCol := p.metric[tRuns]
+	titleCol := p.metric[runsTile]
 	if m.view == servicesView && m.sortBy[servicesView] < nMetrics {
 		titleCol = p.metric[m.sortBy[servicesView]]
 	}

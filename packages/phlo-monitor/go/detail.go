@@ -314,7 +314,7 @@ func (m *model) pipelineDetail(c *canvas, r rect, pl *pipeline) {
 	sort.Float64s(durations)
 	fails := failures(pl)
 	f := &figures{c: c, x: in.x + 1, y: in.y, end: in.x + in.w}
-	f.put("RUNS", fmt.Sprint(len(pl.Runs)), p.metric[tRuns].mix(p.bg, 0.3), p.fg)
+	f.put("RUNS", fmt.Sprint(len(pl.Runs)), p.metric[runsTile].mix(p.bg, 0.3), p.fg)
 	fc := p.fg
 	if fails > 0 {
 		fc = p.red
@@ -402,7 +402,7 @@ func (m *model) runChart(c *canvas, r rect, runs []pipelineRun) {
 		c.set(x, y, '─', fg(p.line))
 	}
 	label := fmt.Sprintf(" TIME · LAST %d %s ", n, plural(n, "RUN", "RUNS"))
-	c.text(px+(pw-runewidth.StringWidth(label))/2, y, label, fg(p.metric[tRuns]))
+	c.text(px+(pw-runewidth.StringWidth(label))/2, y, label, fg(p.metric[runsTile]))
 	c.right(px+pw-1, y, " latest ", fg(p.faint))
 }
 

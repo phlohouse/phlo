@@ -34,7 +34,7 @@ const (
 	mNet
 	mDisk
 	nMetrics
-	tRuns  = nMetrics
+	runsTile  = nMetrics
 	nTiles = nMetrics + 1
 )
 
