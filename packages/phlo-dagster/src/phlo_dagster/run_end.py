@@ -28,6 +28,8 @@ from dagster._core.executor.base import Executor
 from phlo import telemetry
 
 RUN_EVENT = "pipeline.run"
+# How long the run's last events may take to reach the journal before its result.
+JOURNAL_FLUSH_SECONDS = 5.0
 _PARTITION_TAG = "dagster/partition"
 
 
@@ -43,7 +45,15 @@ def note_run_end(
     job: str | None = None,
     partition: str | None = None,
 ) -> None:
-    """Write the run's result to the run journal (never raises)."""
+    """Write the run's result to the run journal (never raises).
+
+    The run's own events (its steps, their logs) are handed to the journal
+    first. They are delivered in batches on a background thread, so without
+    this a short run's steps could still be queued when its result is written,
+    and were lost whenever the process ended before its exit flush finished:
+    the run then read as having recorded no steps.
+    """
+    telemetry.flush(JOURNAL_FLUSH_SECONDS)
     ended = datetime.now(UTC)
     correlation = {
         key: value

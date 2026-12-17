@@ -120,3 +120,18 @@ def _reconstructable(name: str) -> ReconstructableJob:
     """The job loaded by file path, so step subprocesses find it from any directory."""
     function = {"in_process_job": "_in_process", "multiprocess_job": "_multiprocess"}[name]
     return ReconstructableJob.for_file(__file__, function)
+
+
+def test_the_runs_own_events_reach_the_journal_before_its_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A short run's steps are delivered before its result, not left to the exit flush."""
+    calls: list[str] = []
+    monkeypatch.setattr(run_end.telemetry, "flush", lambda *_args: calls.append("flush"))
+    monkeypatch.setattr(
+        run_end.telemetry, "write_to_journal", lambda records: calls.append(records[0]["event"])
+    )
+
+    run_end.note_run_end("run-1", failed=True, started=run_end.datetime.now(run_end.UTC))
+
+    assert calls == ["flush", run_end.RUN_EVENT]
