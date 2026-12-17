@@ -63,3 +63,40 @@ def test_family_prefixes_do_not_match_longer_names() -> None:
     assert legacy_routes.legacy_family_for_path("/api/configs") is None
     assert legacy_routes.legacy_family_for_path("/api/v1/config") is None
     assert legacy_routes.legacy_family_for_path("/health") is None
+
+
+def test_moving_routes_leaves_the_shared_routers_whole() -> None:
+    """Routers are module objects other apps include too; only the app changes."""
+    from fastapi import APIRouter, FastAPI
+
+    legacy = APIRouter()
+    mixed = APIRouter()
+
+    @legacy.get("/runs/{run_id}")
+    def legacy_run(run_id: str) -> dict[str, str]:
+        return {"run": run_id}
+
+    @mixed.get("/api/loki/labels")
+    def legacy_labels() -> list[str]:
+        return []
+
+    @mixed.get("/health/extra")
+    def kept() -> dict[str, bool]:
+        return {"ok": True}
+
+    built = FastAPI()
+    built.include_router(legacy, prefix="/api/loki")
+    built.include_router(mixed)
+    legacy_routes.move_to_v1(built)
+
+    assert len(legacy.routes) == 1
+    assert len(mixed.routes) == 2
+    client = TestClient(built)
+    assert client.get("/api/v1/logs/runs/r1").json() == {"run": "r1"}
+    assert client.get("/api/loki/runs/r1").status_code == 404
+    assert client.get("/api/loki/labels").status_code == 404
+    assert client.get("/health/extra").json() == {"ok": True}
+
+    other = FastAPI()
+    other.include_router(legacy, prefix="/elsewhere")
+    assert TestClient(other).get("/elsewhere/runs/r2").json() == {"run": "r2"}

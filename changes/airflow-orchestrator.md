@@ -14,3 +14,4 @@
 - phlo: discovery fails when a provider the project uses cannot set up (for example a dbt project whose manifest cannot be built) instead of quietly leaving its assets out.
 - phlo-dbt: dbt runs from the interpreter's environment, so a scheduler started without its virtual environment on PATH still finds it; a failed parse is logged with dbt's output.
 - phlo-observatory: Vite 8.4 (fixes a critical advisory in 8.3.5).
+- phlo-api: moving the unversioned routes to /api/v1 no longer empties the routers it unmounts them from, so a router included in another app (or a test) keeps its routes.

@@ -18,10 +18,10 @@ from typing import Any
 
 from dataclasses import dataclass
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
-from phlo_api.route_table import app_routes
+from phlo_api.route_table import app_routes, flat_routes
 
 __all__ = [
     "LEGACY_FAMILIES",
@@ -69,8 +69,12 @@ def legacy_family_for_path(path: str) -> LegacyFamily | None:
     return None
 
 
-def _serve_at(app: FastAPI, route: APIRoute, path: str, methods: set[str]) -> None:
-    app.router.add_api_route(
+def _route_copy(
+    app: FastAPI, route: APIRoute, path: str, methods: set[str], name: str | None
+) -> APIRoute:
+    """The same endpoint and contract served at ``path``, as a new route object."""
+    scratch = APIRouter(dependency_overrides_provider=app)
+    scratch.add_api_route(
         path,
         route.endpoint,
         response_model=route.response_model,
@@ -85,9 +89,40 @@ def _serve_at(app: FastAPI, route: APIRoute, path: str, methods: set[str]) -> No
         response_model_exclude_none=route.response_model_exclude_none,
         include_in_schema=route.include_in_schema,
         response_class=route.response_class,
-        name=f"v1_{route.name}",
+        name=name,
         openapi_extra=route.openapi_extra,
     )
+    copied = scratch.routes[-1]
+    if not isinstance(copied, APIRoute):
+        raise TypeError(f"expected an API route for {path}")
+    return copied
+
+
+def _unmount(app: FastAPI, moved: set[int]) -> None:
+    """Drop moved routes from the application only.
+
+    Routers are module objects that other applications (and tests) include
+    too, so they are never edited. An included router that keeps some routes
+    is replaced by copies of those routes at their full paths.
+    """
+    rebuilt: list[Any] = []
+    for top in app.router.routes:
+        entries = flat_routes([top], owner=app.router)
+        if not any(id(entry.route) in moved for entry in entries):
+            rebuilt.append(top)
+            continue
+        for entry in entries:
+            if id(entry.route) in moved:
+                continue
+            if isinstance(entry.route, APIRoute):
+                rebuilt.append(
+                    _route_copy(app, entry.route, entry.path, entry.methods, entry.route.name)
+                )
+            elif entry.prefix:
+                raise RuntimeError(f"cannot move legacy routes next to {entry.path}")
+            else:
+                rebuilt.append(entry.route)
+    app.router.routes[:] = rebuilt
 
 
 def move_to_v1(app: FastAPI) -> list[str]:
@@ -100,26 +135,21 @@ def move_to_v1(app: FastAPI) -> list[str]:
     routes = [entry for entry in app_routes(app) if isinstance(entry.route, APIRoute)]
     served = {(method, entry.path) for entry in routes for method in entry.methods}
     added: list[str] = []
-    moved: dict[int, tuple[Any, list[APIRoute]]] = {}
+    moved: set[int] = set()
     for entry in routes:
-        full_path, route, owner = entry.path, entry.route, entry.owner
+        full_path, route = entry.path, entry.route
         family = legacy_family_for_path(full_path)
         if family is None:
             continue
-        moved.setdefault(id(owner), (owner, []))[1].append(route)
+        moved.add(id(route))
         path = family.successor + full_path[len(family.prefix) :]
         for method in sorted(route.methods):
             MOVED_ROUTES[f"{method} {full_path}"] = f"{method} {path}"
         methods = {method for method in route.methods if (method, path) not in served}
         if methods:
-            _serve_at(app, route, path, methods)
+            app.router.routes.append(_route_copy(app, route, path, methods, f"v1_{route.name}"))
             served.update((method, path) for method in methods)
             added.extend(f"{method} {path}" for method in sorted(methods))
-    for owner, owned in moved.values():
-        owner.routes[:] = [route for route in owner.routes if route not in owned]
-        # Lazily included routers cache their routes by version.
-        mark_changed = getattr(owner, "_mark_routes_changed", None)
-        if callable(mark_changed):
-            mark_changed()
+    _unmount(app, moved)
     app.openapi_schema = None
     return added
