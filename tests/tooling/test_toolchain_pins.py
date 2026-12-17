@@ -16,8 +16,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOT = REPO_ROOT / ".github" / "workflows"
-EXPECTED_RELX_VERSION = "v1.5.0"
-EXPECTED_RELX_REVISION = "5dc88dc73d728dd1560444baadf66d6115c1bec2"
+EXPECTED_RELX_VERSION = "v1.7.0"
+EXPECTED_RELX_REVISION = "ed839990ffab68ce22fdcaf2531ddfdb5a195246"
 EXPECTED_ZIZMOR_VERSION = "1.31.0"
 
 _SHA_REF = re.compile(r"@[0-9a-f]{40}$")
