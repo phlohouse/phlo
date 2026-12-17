@@ -6,6 +6,7 @@ Accepted (2026-12-17).
 
 - Decision owner: Phlo project maintainers
 - Amends [ADR 0048](0048-blessed-run-evidence-composition.md) (blessed run-evidence composition) and builds on [ADR 0124](0124-write-audit-publish-on-airflow.md) (Write-Audit-Publish on Airflow).
+- Replaces the WAP transform slot of [ADR 0126](0126-phlo-transform-in-blessed-core.md): the transform contribution follows the engine a run used, not the project's selected transformation provider.
 
 ## Context
 
@@ -19,8 +20,8 @@ ADR 0048 composes the WAP evidence profile from a fixed root of six contribution
 
 ## Decision
 
-1. **Emitters declare their evidence provider.** Hook events and observations carry `evidence_provider`, the provider name of the emitting package's own profile contribution (`dlt`, `pandera`, `iceberg`, `nessie`, `dbt`). The recorder files a stage under that provider; events that declare none stay under `hook` and satisfy no contribution. No core code names a provider.
-2. **Assets declare the providers they use.** An asset decorator adds one tag per provider, `phlo/evidence.<provider>: declared`, for the evidence its runs will produce (for example dlt, plus Pandera when it validates).
+1. **Emitters declare their evidence provider.** Hook events and observations carry `evidence_provider`, the provider name of the emitting package's own profile contribution (`dlt`, `pandera`, `iceberg`, `nessie`, `dbt`, `transform`). An observation that adds records to a stage another event opened (dbt's or phlo-transform's artifacts) names the same `tool`, because stage records are immutable. The recorder files a stage under that provider; events that declare none stay under `hook` and satisfy no contribution. No core code names a provider.
+2. **Assets declare the providers they use.** An asset decorator adds one tag per provider, `phlo/evidence.<provider>: declared`, for the evidence its runs will produce (for example dlt, plus Pandera when it validates; dbt and phlo-transform models declare their engine).
 3. **The WAP profile is composed per run.** Promotion requires the contribution of the orchestrator that observed the run and of the catalogue that published it, plus the contributions of every provider the run's assets declared or its stored evidence shows. When the orchestrator cannot read its asset definitions, every discovered contribution is required. A required provider without a contribution leaves the profile unavailable, so the run is incomplete (fail closed).
 4. **The orchestrator proves the end of the run with its terminal event**, not a lineage stage.
 5. **Table stores record writes in the calling run.** Work inside `evidence_scope(project_id, run_id, attempt)` reports to that run without passing a context through every store API.
