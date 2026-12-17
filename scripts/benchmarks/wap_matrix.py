@@ -752,12 +752,24 @@ class Scenarios:
             raise MatrixError(f"backfilled partitions missing on main: {sorted(published)}")
 
     def nothing_left_unsettled(self, outcome: Outcome) -> None:
-        """Every run the matrix started has settled; none waits for ever."""
-        unsettled = {
-            logical: report.get("status")
-            for logical, report in self.lake.reports().items()
-            if report.get("status") not in SETTLED
-        }
+        """Every run settles; none waits for ever.
+
+        A cron tick or watched change may have launched a run just before this
+        check, so runs still going get time to settle first.
+        """
+
+        def unsettled_now() -> dict[str, Any]:
+            return {
+                logical: report.get("status")
+                for logical, report in self.lake.reports().items()
+                if report.get("status") not in SETTLED
+            }
+
+        deadline = time.monotonic() + WAP_TIMEOUT
+        unsettled = unsettled_now()
+        while unsettled and time.monotonic() < deadline:
+            time.sleep(15)
+            unsettled = unsettled_now()
         if unsettled:
             raise MatrixError(f"runs left unsettled: {unsettled}")
         queue = self.lake.project_dir / ".phlo" / "wap-queue"

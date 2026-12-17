@@ -66,10 +66,10 @@ jobs:
         env:
           ONLY: ${{ inputs.only || '' }}
           ORCHESTRATOR: ${{ matrix.orchestrator }}
-          SECURE: ${{ matrix.secure && '--secure' || '' }}
+          SECURE: ${{ matrix.secure && 'yes' || '' }}
         run: >-
           uv run --locked python scripts/benchmarks/wap_matrix.py
-          --orchestrator "$ORCHESTRATOR" $SECURE
+          --orchestrator "$ORCHESTRATOR" ${SECURE:+--secure}
           ${ONLY:+--only "$ONLY"}
           --project-dir "$RUNNER_TEMP/wapmatrix"
           --output "$RUNNER_TEMP/wap-matrix/result.json"
