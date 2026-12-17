@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 
 from phlo.capabilities import WorkflowScaffoldContext
 from phlo_transform.plugin import TransformProvider
@@ -41,27 +42,27 @@ def test_scaffold_keeps_the_newest_row_per_key_and_tests_the_key() -> None:
     assert result.planned_models == ["staging.orders_clean"]
 
     # Plain SQL the stack's engines share; SQLite stands in for them here.
-    connection = sqlite3.connect(":memory:")
-    connection.execute("attach ':memory:' as raw")
-    connection.execute("attach ':memory:' as staging")
-    connection.execute(
-        "create table raw.orders (order_id integer, amount integer, _loaded_at text)"
-    )
-    connection.executemany(
-        "insert into raw.orders values (?, ?, ?)",
-        [(1, 10, "2025-01-01"), (1, 12, "2025-01-02"), (2, 5, "2025-01-01")],
-    )
-    model = files["transforms/staging/orders_clean.sql"]
-    connection.execute(f"create table staging.orders_clean as {model}")
-    assert _run("select order_id, amount from staging.orders_clean order by 1", connection) == [
-        (1, 12),
-        (2, 5),
-    ]
-    for path in (
-        "tests/orders_clean_order_id_not_null.sql",
-        "tests/orders_clean_order_id_unique.sql",
-    ):
-        assert _run(files[path], connection) == []
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.execute("attach ':memory:' as raw")
+        connection.execute("attach ':memory:' as staging")
+        connection.execute(
+            "create table raw.orders (order_id integer, amount integer, _loaded_at text)"
+        )
+        connection.executemany(
+            "insert into raw.orders values (?, ?, ?)",
+            [(1, 10, "2025-01-01"), (1, 12, "2025-01-02"), (2, 5, "2025-01-01")],
+        )
+        model = files["transforms/staging/orders_clean.sql"]
+        connection.execute(f"create table staging.orders_clean as {model}")
+        assert _run("select order_id, amount from staging.orders_clean order by 1", connection) == [
+            (1, 12),
+            (2, 5),
+        ]
+        for path in (
+            "tests/orders_clean_order_id_not_null.sql",
+            "tests/orders_clean_order_id_unique.sql",
+        ):
+            assert _run(files[path], connection) == []
 
 
 def test_scaffold_without_order_removes_duplicates_and_cleans_names() -> None:
