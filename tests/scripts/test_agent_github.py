@@ -129,6 +129,14 @@ class FakeGitHub:
         return [(method, path, body) for method, path, body in self.calls if method != "GET"]
 
 
+def test_review_output_drops_copied_markers(tmp_path) -> None:
+    (tmp_path / "comment.md").write_text(f"{agent.REVIEW_MARKER}\nNo findings.\n")
+    assert agent.read_review_output(tmp_path) == ("No findings.", {})
+    (tmp_path / "comment.md").write_text(f"{agent.REPLY_MARKER}\n")
+    with pytest.raises(agent.AgentOutputError, match="empty"):
+        agent.read_review_output(tmp_path)
+
+
 def test_a_review_edits_its_own_comment_instead_of_adding_another(tmp_path, monkeypatch) -> None:
     (tmp_path / "comment.md").write_text("Found one problem.")
     own = {
@@ -297,6 +305,17 @@ def test_the_agent_step_never_sees_a_github_token(name, agent_job, publish_job) 
     if publish_job == agent_job:
         assert names.index("Run the agent") < names.index("Mint the phlo-agent token")
     assert "secrets.OPENCODE_API_KEY" not in text
+
+
+@pytest.mark.parametrize("name", ["agent-review.yml", "agent-maintenance.yml"])
+def test_the_client_id_may_be_a_variable_or_a_secret(name) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+    steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+    expected = "${{ vars.OPENCODE_CLIENT_ID || secrets.OPENCODE_CLIENT_ID }}"
+    configured = next(step for step in steps if step.get("id") == "configured")
+    sign_in = next(step for step in steps if "opencode-sign-in" in step.get("uses", ""))
+    assert configured["env"]["CLIENT_ID"] == expected
+    assert sign_in["with"]["client-id"] == expected
 
 
 def test_maintenance_agent_job_cannot_write_and_publish_runs_only_trusted_code() -> None:

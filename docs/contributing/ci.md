@@ -214,14 +214,14 @@ fixes, compatibility decisions, and failed checks remain issue-only escalations.
 Neither Phlo agent nor Renovate owns the scanner verdict or approves its own
 risk exception.
 
-Existing signed webhook intake ignores bot senders. Configure a human-owned,
-least-privilege `PHLO_DEPENDENCY_TRIAGE_TOKEN` with repository Issues write,
-Pull requests write, Actions read and Contents read to enable immediate webhook
-triage. Without it, the workflow uses `github.token` to record issues. Scheduled
-maintenance reads bot-authored issues directly, so remediation does not depend
-on webhook acceptance. Maintainers own escalation if the agent is unavailable.
-Verify a real signed delivery before claiming webhook triage. Agent maintenance runs
-only once the `OPENCODE_CLIENT_ID` variable is set.
+Issues created with `github.token` start no workflow. To have the agent triage
+security issues as soon as they open (`agent-review.yml`), configure a
+human-owned, least-privilege `PHLO_DEPENDENCY_TRIAGE_TOKEN` with repository
+Issues write, Pull requests write, Actions read and Contents read. Without it,
+scheduled maintenance still reads the issues directly, so remediation does not
+depend on immediate triage. Maintainers own escalation if the agent is
+unavailable. The agent workflows run only once `OPENCODE_CLIENT_ID` is set as
+a repository variable or secret.
 
 ## Artifact readiness and publication
 

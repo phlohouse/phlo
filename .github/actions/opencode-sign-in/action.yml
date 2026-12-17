@@ -4,7 +4,7 @@ description: >-
   export it as OPENCODE_API_KEY. The job needs `id-token: write`.
 inputs:
   client-id:
-    description: OpenCode service account client ID (repository variable OPENCODE_CLIENT_ID)
+    description: OpenCode service account client ID (repository variable or secret OPENCODE_CLIENT_ID)
     required: true
 runs:
   using: composite

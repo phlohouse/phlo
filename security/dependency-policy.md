@@ -72,13 +72,11 @@ advisory/package PRs before creating or updating deduplicated security issues.
 PR comments preserve all consumer paths; ordinary version bumps do not count as
 advisory remediation. Unavailable scans create maintainer-owned escalation
 issues. Scheduled maintenance reads this backlog directly and does not depend on
-issue webhook delivery or a human sender. Configure `PHLO_DEPENDENCY_TRIAGE_TOKEN`
-with Issues write, Pull requests write, Actions read and Contents read and a human
-sender to reach existing signed issue webhook intake; its bot filter
-rejects the fallback `github.token` sender. Without this credential, issues are
-still eligible for the next scheduled maintenance pass. Maintainers own
-escalation if that agent is unavailable. Verify live webhook delivery before
-claiming immediate webhook triage. No competing updater or shared setting is
+immediate triage. Issues created with the fallback `github.token` start no
+workflow; configure `PHLO_DEPENDENCY_TRIAGE_TOKEN` (human-owned, with Issues
+write, Pull requests write, Actions read and Contents read) so that new issues
+also start agent triage in `agent-review.yml`. Maintainers own escalation if
+that agent is unavailable. No competing updater or shared setting is
 introduced. Renovate remains the preferred updater, and the agent may produce a bounded
 remediation PR only from resolver output it has verified.
 

@@ -4,7 +4,7 @@ name: Agent review
 # from maintainers. The agent (opencode with .github/agent/review.json) can only
 # read the checkout and write .artifacts/agent/; scripts/agent_github.py does
 # every GitHub write after it finishes. Skipped until the
-# OPENCODE_CLIENT_ID variable is set; the job signs in to OpenCode with its
+# OPENCODE_CLIENT_ID variable (or secret) is set; the job signs in to OpenCode with its
 # GitHub OIDC token, so no OpenCode key is stored.
 
 on:
@@ -52,12 +52,12 @@ jobs:
       - name: Check the agent is configured
         id: configured
         env:
-          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
+          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID || secrets.OPENCODE_CLIENT_ID }}
         run: |
           if [ -n "$CLIENT_ID" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::OPENCODE_CLIENT_ID is not set, so the agent review is skipped."
+            echo "::notice::OPENCODE_CLIENT_ID is not set as a repository variable or secret, so the agent review is skipped."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -102,7 +102,7 @@ jobs:
       - uses: ./.trusted/.github/actions/opencode-sign-in
         if: steps.context.outputs.ready == 'true'
         with:
-          client-id: ${{ vars.OPENCODE_CLIENT_ID }}
+          client-id: ${{ vars.OPENCODE_CLIENT_ID || secrets.OPENCODE_CLIENT_ID }}
 
       - name: Run the agent
         if: steps.context.outputs.ready == 'true'
