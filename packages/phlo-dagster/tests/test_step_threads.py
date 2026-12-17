@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import _thread
 import os
 import threading
 import time
@@ -54,6 +55,19 @@ def survivor() -> None:
     time.sleep(0.2)
 
 
+@dg.op
+def cancels_then_blocks() -> None:
+    time.sleep(0.3)  # let the other step start
+    _thread.interrupt_main()  # what cancelling a run does to the run's process
+    time.sleep(20)  # a call that does not return until it is done
+
+
+@dg.op
+def spins() -> None:
+    while True:
+        pass
+
+
 def _executor(**config: int) -> dg.ExecutorDefinition:
     return step_threads.step_thread_executor.configured(config)
 
@@ -83,6 +97,16 @@ def crashing_batch() -> None:
     survivor.alias("survivor_3")()
     survivor.alias("survivor_4")()
     survivor.alias("survivor_5")()
+
+
+@dg.job(executor_def=_executor(workers=1))
+def cancelled_mid_step() -> None:
+    cancels_then_blocks()
+    spins()
+
+
+def _cancelled_mid_step() -> dg.JobDefinition:
+    return cancelled_mid_step
 
 
 def _chain_in_process() -> dg.JobDefinition:
@@ -180,6 +204,27 @@ def test_a_worker_process_that_dies_fails_its_unfinished_steps() -> None:
         "survivor_4",
         "survivor_5",
     }
+
+
+def test_a_cancelled_run_stops_its_steps_on_threads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(step_threads, "INTERRUPT_GRACE_SECONDS", 1.0)
+    started = time.monotonic()
+
+    result = _Run("_cancelled_mid_step")
+
+    # Ends with the grace, not when the blocked step's call returns.
+    assert time.monotonic() - started < 15
+    assert not result.success
+    failures = {
+        event.step_key: event.step_failure_data
+        for event in result.all_events
+        if event.event_type == DagsterEventType.STEP_FAILURE
+    }
+    assert set(failures) == {"cancels_then_blocks", "spins"}
+    assert {failure.error_source.value for failure in failures.values()} == {"INTERRUPT"}
+    # Python code stops at once; only the blocked call needs the grace.
+    assert "still running" not in failures["spins"].error.message
+    assert "still running" in failures["cancels_then_blocks"].error.message
 
 
 @pytest.mark.parametrize(

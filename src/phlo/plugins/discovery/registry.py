@@ -94,7 +94,7 @@ class PluginRegistry:
             self._all_plugins.clear()
             self._version += 1
             cleaned = 0
-            cleanup_failures = 0
+            failures: list[tuple[str, BaseException]] = []
             cleaned_plugin_ids: set[int] = set()
             for plugin_key, plugin in plugins:
                 if id(plugin) in cleaned_plugin_ids:
@@ -103,16 +103,20 @@ class PluginRegistry:
                 try:
                     plugin.cleanup()
                     cleaned += 1
-                except Exception:
-                    cleanup_failures += 1
-                    logger.warning("plugin_cleanup_failed", plugin_key=plugin_key, exc_info=True)
-            logger.debug(
-                "plugin_registry_cleared",
-                previous_total=len(plugins),
-                unique_plugins=len(cleaned_plugin_ids),
-                cleaned_plugins=cleaned,
-                cleanup_failures=cleanup_failures,
-            )
+                except Exception as error:
+                    failures.append((plugin_key, error))
+        # Log once the registry is cleared and unlocked: a log line can reach
+        # the hook bus, whose first emit discovers hook plugins into this
+        # registry, and must not re-enter the clear it reports on.
+        for plugin_key, error in failures:
+            logger.warning("plugin_cleanup_failed", plugin_key=plugin_key, exc_info=error)
+        logger.debug(
+            "plugin_registry_cleared",
+            previous_total=len(plugins),
+            unique_plugins=len(cleaned_plugin_ids),
+            cleaned_plugins=cleaned,
+            cleanup_failures=len(failures),
+        )
 
     @property
     def version(self) -> int:

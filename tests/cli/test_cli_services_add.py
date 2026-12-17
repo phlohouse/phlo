@@ -322,6 +322,7 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     assert result.exit_code == 0, result.output
     assert commands == [
         ["compose", "up", "-d", "kafka"],
+        ["compose", "ps", "--services", "--status", "running"],
         ["compose", "restart", "dagster-code", "dagster"],
     ]
 
@@ -374,7 +375,10 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
     )
 
     assert result.exit_code == 0, result.output
-    assert commands == [["compose", "up", "-d", "pgweb"]]
+    assert commands == [
+        ["compose", "up", "-d", "pgweb"],
+        ["compose", "ps", "--services", "--status", "running"],
+    ]
     assert "oauth2-proxy was added but not started until it is configured" in result.output
     assert (
         "OAUTH2_PROXY_OIDC_ISSUER_URL in .phlo/overrides/.env (or phlo.yaml env:)" in result.output
@@ -422,3 +426,28 @@ def test_adding_an_external_service_says_how_phlo_yaml_selects_it(capsys) -> Non
     assert "s3 runs outside the stack" in out
     assert "'object_store:' with 'provider: s3'" in out
     assert "trino" not in out
+
+
+def test_adding_a_service_applies_its_settings_to_running_services(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Adding the observer points Dagster at it, so running Dagster is recreated."""
+    from phlo.cli.commands.services import add as add_module
+
+    commands: list[list[str]] = []
+
+    def fake_compose(cmd, **_kwargs):
+        commands.append(list(cmd))
+        stdout = "dagster\ndagster-daemon\nphlo-observer\n" if "ps" in cmd else ""
+        return subprocess.CompletedProcess(cmd, 0, stdout, "")
+
+    monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
+    monkeypatch.setattr(add_module, "run_compose", fake_compose)
+
+    add_module._refresh_running_services(
+        phlo_dir=tmp_path, project_name="lake", started=["phlo-observer"]
+    )
+
+    # Compose recreates only the services whose configuration changed.
+    assert commands[-1] == ["compose", "up", "-d", "--no-deps", "dagster", "dagster-daemon"]

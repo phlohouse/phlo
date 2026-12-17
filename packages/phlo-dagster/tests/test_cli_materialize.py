@@ -284,7 +284,8 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
     async def resolve(*, selection, **kwargs):
         captured["selection"] = selection
         captured["resolve"] = kwargs
-        return WapSelection(keys=keys, partitioned=partitioned)
+        partitioned_keys = keys if partitioned is True else tuple(partitioned or ())
+        return WapSelection(keys=keys, partitioned_keys=partitioned_keys)
 
     class Launch:
         context = None
@@ -300,6 +301,7 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
 
     def prepare(**kwargs):
         captured["sealed"] = tuple(kwargs["asset_selection"])
+        captured["partitioning"] = kwargs.get("partitioning")
         return Launch(kwargs["asset_selection"])
 
     async def launch(**kwargs):
@@ -333,6 +335,38 @@ def test_enabled_wap_materializes_a_selection_as_one_run(monkeypatch) -> None:
     payload = json.loads(result.output)
     assert payload["data"]["assets"] == list(keys)
     assert payload["data"]["selection"] == "group:orders"
+
+
+def test_enabled_wap_runs_unpartitioned_assets_with_a_partition_in_one_run(monkeypatch) -> None:
+    """Seeds and exports around daily marts launch, seal and publish as one run."""
+    from phlo.orchestrators.wap.context import WapPartitioning
+
+    keys = ("dlt_orders", "fct_orders", "orders_export", "seed_regions")
+    captured = _capture_launch(monkeypatch, keys=keys, partitioned=("dlt_orders", "fct_orders"))
+
+    result = CliRunner().invoke(
+        materialize, ["--select", "group:orders", "--partition", "2026-12-15", "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert captured["sealed"] == keys
+    assert captured["partitioning"] == WapPartitioning("2026-12-15", ("dlt_orders", "fct_orders"))
+    assert captured["launch"]["asset_selection"] == list(keys)
+    assert captured["launch"]["partition_key"] == "2026-12-15"
+    payload = json.loads(result.output)
+    assert payload["data"]["partitioned_assets"] == ["dlt_orders", "fct_orders"]
+
+
+def test_enabled_wap_refuses_partitioned_assets_without_a_partition(monkeypatch) -> None:
+    captured = _capture_launch(
+        monkeypatch, keys=("dlt_orders", "seed_regions"), partitioned=("dlt_orders",)
+    )
+
+    result = CliRunner().invoke(materialize, ["--select", "group:orders", "--no-default-partition"])
+
+    assert result.exit_code != 0
+    assert "pass --partition" in result.output
+    assert "sealed" not in captured
 
 
 def test_enabled_wap_drops_the_default_partition_for_unpartitioned_assets(monkeypatch) -> None:
@@ -995,6 +1029,33 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
     assert cmd[1] == "shop-dagster-1"
     assert json.loads(cmd[2])["PHLO_LAUNCHED_BY"] == "local:ana"
     assert cmd[-5:] == ["phlo", "materialize", "dlt_orders", "--partition", "2026-12-15"]
+
+
+def test_a_traceback_is_reduced_to_the_error_it_ends_with() -> None:
+    from phlo_dagster.cli_materialize import _readable_output
+
+    lines = [
+        "Traceback (most recent call last):",
+        '  File "/usr/local/lib/python3.12/site-packages/dagster/_cli/asset.py", line 90',
+        "    execute_materialize_command(",
+        "dagster._core.errors.DagsterInvalidSubsetError: no such thing",
+    ]
+    assert _readable_output(lines) == ["DagsterInvalidSubsetError: no such thing"]
+    assert _readable_output(["plain failure"]) == ["plain failure"]
+
+
+def test_a_partition_the_asset_does_not_have_is_named() -> None:
+    from phlo_dagster.cli_materialize import unknown_partition_hint
+
+    lines = [
+        "dagster._core.errors.DagsterInvalidSubsetError: All selected assets must have a "
+        "PartitionsDefinition containing the passed partition key `2024-01-01` or have no "
+        "PartitionsDefinition."
+    ]
+    assert unknown_partition_hint(lines, "dlt_events") == [
+        "'dlt_events' has no partition '2024-01-01'."
+    ]
+    assert unknown_partition_hint(["other"], "dlt_events") is None
 
 
 def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -> None:

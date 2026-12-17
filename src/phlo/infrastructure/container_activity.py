@@ -68,6 +68,8 @@ class ContainerDetail:
     out_of_memory: bool
     restart_count: int
     memory_limit: int | None
+    health: str | None = None
+    ports: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -273,6 +275,7 @@ def parse_detail(raw: Mapping[str, Any]) -> ContainerDetail | None:
     if not service:
         return None
     limit = _int(host.get("Memory"))
+    health = _mapping(state.get("Health")).get("Status")
     return ContainerDetail(
         service=service,
         name=str(raw.get("Name") or "").lstrip("/"),
@@ -285,7 +288,22 @@ def parse_detail(raw: Mapping[str, Any]) -> ContainerDetail | None:
         out_of_memory=bool(state.get("OOMKilled")),
         restart_count=_int(raw.get("RestartCount")) or 0,
         memory_limit=limit if limit and limit > 0 else None,
+        health=str(health) if health else None,
+        ports=_published_ports(_mapping(raw.get("NetworkSettings")).get("Ports")),
     )
+
+
+def _published_ports(ports: Any) -> tuple[str, ...]:
+    """``host:port->container/proto`` for each port published on the host."""
+    found: list[str] = []
+    for target, bindings in sorted(_mapping(ports).items()):
+        for binding in bindings if isinstance(bindings, list) else []:
+            host_port = _mapping(binding).get("HostPort")
+            if host_port:
+                text = f"{host_port}->{target}"
+                if text not in found:
+                    found.append(text)
+    return tuple(found)
 
 
 def read_details(binary: str, project_name: str) -> list[ContainerDetail]:

@@ -13,6 +13,7 @@ import os
 import platform
 import shutil
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
@@ -41,6 +42,12 @@ from phlo.infrastructure.container_activity import (
     read_events,
     read_output,
     watch_command,
+)
+from phlo.infrastructure.container_usage import (
+    ContainerUsageSample,
+    RuntimeCapacity,
+    read_capacity,
+    read_usage,
 )
 from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
@@ -584,6 +591,14 @@ class DockerBackend:
         """The present state and limits of every project container."""
         return read_details("docker", project_name)
 
+    def container_usage(self, containers: Sequence[str]) -> list[ContainerUsageSample] | None:
+        """What each named running container uses of the machine now."""
+        return read_usage("docker", containers)
+
+    def runtime_capacity(self) -> RuntimeCapacity | None:
+        """The CPUs and memory this runtime's containers share."""
+        return read_capacity("docker")
+
     def container_output(
         self, container: str, *, since: datetime, until: datetime, limit: int
     ) -> list[ContainerLine]:
@@ -804,6 +819,14 @@ class PodmanBackend:
     def project_container_details(self, project_name: str) -> list[ContainerDetail]:
         """The present state and limits of every project container."""
         return read_details("podman", project_name)
+
+    def container_usage(self, containers: Sequence[str]) -> list[ContainerUsageSample] | None:
+        """What each named running container uses of the machine now."""
+        return read_usage("podman", containers)
+
+    def runtime_capacity(self) -> RuntimeCapacity | None:
+        """The CPUs and memory this runtime's containers share."""
+        return read_capacity("podman")
 
     def container_output(
         self, container: str, *, since: datetime, until: datetime, limit: int

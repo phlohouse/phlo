@@ -563,3 +563,68 @@ def test_an_error_message_that_names_its_type_is_not_doubled() -> None:
     )
 
     assert _error_text(node) == ("RuntimeError", "worker crashed (not retried: ...)")
+
+
+def test_a_table_receipt_is_not_an_asset_of_the_run(tmp_path: Path) -> None:
+    drain = journal.RunJournalDrain(tmp_path, session="cli123")
+    drain.emit_raw(
+        [
+            json.dumps(e).encode()
+            for e in (
+                _event("pipeline.step", at="50.000", span="s1", duration_ms=10),
+                _event("phlo.observation", at="50.500", span="s1", asset="raw.orders"),
+                _event("pipeline.run", at="51.000", asset=None),
+            )
+        ]
+    )
+    drain.close()
+    [run] = journal.list_runs(tmp_path)
+    assert run.assets == ["dlt_orders"]
+
+
+def test_a_cancelled_run_reads_as_cancelled_not_failed(tmp_path: Path) -> None:
+    root = tmp_path / "journal"
+    drain = journal.RunJournalDrain(root, session="cli123")
+    drain.emit_raw(
+        [
+            json.dumps(event).encode()
+            for event in [
+                _event(
+                    "pipeline.step", at="10.000", span="s1", outcome="failure", severity="error"
+                ),
+                _event("pipeline.run", at="12.000", outcome="cancelled", asset=None),
+            ]
+        ]
+    )
+    drain.close()
+
+    [run] = journal.list_runs(root)
+    tree = build_run_tree(RUN, journal.run_events(root, RUN))
+
+    assert run.status == tree.status == "cancelled"
+    assert "cancelled" in render_runs([run])[0]
+    assert render_tree(tree)[0].startswith(f"run {journal.short_run_id(RUN)}  cancelled")
+
+
+def test_a_run_stopped_mid_step_says_where_it_ended() -> None:
+    tree = build_run_tree(
+        RUN,
+        [
+            _event(
+                "work.started",
+                at="10.000",
+                span="s1",
+                attributes={"kind": "step", "name": "dlt_orders"},
+            ),
+            _event(
+                "work.started",
+                at="10.500",
+                span="s2",
+                parent="s1",
+                attributes={"kind": "stage", "name": "extract"},
+            ),
+            _event("pipeline.run", at="20.000", outcome="cancelled", asset=None),
+        ],
+    )
+
+    assert render_tree(tree)[-1] == "No step finished; it ended during dlt_orders > extract."

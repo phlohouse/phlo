@@ -28,6 +28,8 @@ from dagster._core.executor.base import Executor
 from phlo import telemetry
 
 RUN_EVENT = "pipeline.run"
+# How long the run's last events may take to reach the journal before its result.
+JOURNAL_FLUSH_SECONDS = 5.0
 _PARTITION_TAG = "dagster/partition"
 
 
@@ -43,7 +45,15 @@ def note_run_end(
     job: str | None = None,
     partition: str | None = None,
 ) -> None:
-    """Write the run's result to the run journal (never raises)."""
+    """Write the run's result to the run journal (never raises).
+
+    The run's own events (its steps, their logs) are handed to the journal
+    first. They are delivered in batches on a background thread, so without
+    this a short run's steps could still be queued when its result is written,
+    and were lost whenever the process ended before its exit flush finished:
+    the run then read as having recorded no steps.
+    """
+    telemetry.flush(JOURNAL_FLUSH_SECONDS)
     ended = datetime.now(UTC)
     correlation = {
         key: value
@@ -90,18 +100,34 @@ class RunEndNotingExecutor(Executor):
 
     def execute(self, plan_context: Any, execution_plan: Any) -> Iterator[Any]:
         started = datetime.now(UTC)
-        failed = False
+        failed = interrupted = False
         try:
             for event in self._inner.execute(plan_context, execution_plan):
-                if getattr(event, "event_type", None) == DagsterEventType.STEP_FAILURE:
+                if _is_interrupt(event):
+                    interrupted = True
+                elif getattr(event, "event_type", None) == DagsterEventType.STEP_FAILURE:
                     failed = True
                 yield event
         except Exception:
             _note(plan_context, failed=True, started=started)
             raise
-        # A run stopped part way (KeyboardInterrupt, a closed generator) is
-        # left to the sensor, which knows it was cancelled.
-        _note(plan_context, failed=failed, started=started)
+        # A run stopped part way (KeyboardInterrupt, a closed generator, or an
+        # executor that ended its steps because the run was cancelled) is left
+        # to the sensor, which knows it was cancelled.
+        if not interrupted:
+            _note(plan_context, failed=failed, started=started)
+
+
+def _is_interrupt(event: Any) -> bool:
+    """Whether an event says the run was interrupted (cancelled), not that it failed."""
+    kind = getattr(event, "event_type", None)
+    if kind == DagsterEventType.ENGINE_EVENT:
+        data = getattr(event, "event_specific_data", None)
+        return "steps_interrupted" in (getattr(data, "metadata", None) or {})
+    if kind == DagsterEventType.STEP_FAILURE:
+        failure = getattr(event, "step_failure_data", None)
+        return getattr(getattr(failure, "error_source", None), "value", None) == "INTERRUPT"
+    return False
 
 
 def _note(plan_context: Any, *, failed: bool, started: datetime) -> None:

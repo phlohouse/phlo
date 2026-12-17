@@ -1,5 +1,5 @@
 {
-  "component_count": 122,
+  "component_count": 123,
   "components": [
     {
       "applicable_gates": [
@@ -455,6 +455,17 @@
       ],
       "blockers": [],
       "component": "package:phlo-minio",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security"
+      ],
+      "blockers": [],
+      "component": "package:phlo-monitor",
       "current_maturity": "alpha",
       "readiness": "passed",
       "target_profile": "blessed_core",

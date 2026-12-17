@@ -152,6 +152,35 @@ def publish_demo_marts():
     assert any("publish_demo_marts" in name for name in asset_names)
 
 
+def test_discover_workflows_collects_asset_jobs_and_partitioned_schedules(tmp_path):
+    """Jobs from define_asset_job and partitioned schedules load like assets do."""
+    workflows_path = Path(tmp_path) / "workflows"
+    publishing_dir = workflows_path / "publishing"
+    publishing_dir.mkdir(parents=True)
+    (workflows_path / "__init__.py").write_text("")
+    (publishing_dir / "__init__.py").write_text("")
+    (publishing_dir / "daily.py").write_text(
+        """
+import dagster as dg
+
+daily = dg.DailyPartitionsDefinition(start_date="2026-01-01")
+
+@dg.asset(partitions_def=daily)
+def daily_rows():
+    return 1
+
+daily_job = dg.define_asset_job("daily_job", selection=["daily_rows"])
+daily_schedule = dg.build_schedule_from_partitioned_job(daily_job)
+"""
+    )
+
+    defs = discover_user_workflows(workflows_path, clear_registries=True)
+
+    repository = defs.get_repository_def()
+    assert repository.has_job("daily_job")
+    assert [schedule.job_name for schedule in repository.schedule_defs] == ["daily_job"]
+
+
 def test_build_definitions_without_workflows_path(tmp_path):
     """Test that build_definitions handles missing workflows gracefully."""
     non_existent = Path(tmp_path) / "nonexistent"

@@ -120,3 +120,62 @@ def _reconstructable(name: str) -> ReconstructableJob:
     """The job loaded by file path, so step subprocesses find it from any directory."""
     function = {"in_process_job": "_in_process", "multiprocess_job": "_multiprocess"}[name]
     return ReconstructableJob.for_file(__file__, function)
+
+
+def test_the_runs_own_events_reach_the_journal_before_its_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A short run's steps are delivered before its result, not left to the exit flush."""
+    calls: list[str] = []
+    monkeypatch.setattr(run_end.telemetry, "flush", lambda *_args: calls.append("flush"))
+    monkeypatch.setattr(
+        run_end.telemetry, "write_to_journal", lambda records: calls.append(records[0]["event"])
+    )
+
+    run_end.note_run_end("run-1", failed=True, started=run_end.datetime.now(run_end.UTC))
+
+    assert calls == ["flush", run_end.RUN_EVENT]
+
+
+class _InterruptedExecutor:
+    """An executor whose run was cancelled: it reports the interrupt and returns."""
+
+    retries = None
+    step_dependency_config = None
+
+    def __init__(self, events: list[Any]) -> None:
+        self.events = events
+
+    def execute(self, plan_context: Any, execution_plan: Any) -> Any:
+        yield from self.events
+
+
+def _engine_interrupt() -> Any:
+    from dagster._core.events import DagsterEvent, DagsterEventType, EngineEventData
+
+    return DagsterEvent(
+        event_type_value=DagsterEventType.ENGINE_EVENT.value,
+        job_name="job",
+        event_specific_data=EngineEventData.interrupted(["step"]),
+    )
+
+
+def test_a_cancelled_run_is_left_to_the_sensor(monkeypatch) -> None:
+    noted: list[bool] = []
+    monkeypatch.setattr(run_end, "_note", lambda *_a, failed, started: noted.append(failed))
+    executor = run_end.RunEndNotingExecutor(_InterruptedExecutor([_engine_interrupt()]))
+
+    list(executor.execute(None, None))
+
+    # Noting it would record a failure (or a success) for a cancelled run.
+    assert noted == []
+
+
+def test_a_run_that_ends_normally_is_noted(monkeypatch) -> None:
+    noted: list[bool] = []
+    monkeypatch.setattr(run_end, "_note", lambda *_a, failed, started: noted.append(failed))
+    executor = run_end.RunEndNotingExecutor(_InterruptedExecutor([]))
+
+    list(executor.execute(None, None))
+
+    assert noted == [False]

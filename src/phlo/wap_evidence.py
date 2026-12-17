@@ -35,6 +35,12 @@ class _Context(BaseModel):
     require_candidate_bound_checks: bool = False
 
 
+class _Partitioning(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    partition_key: _Text | None
+    partitioned_assets: list[_Text]
+
+
 class _Binding(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     schema_version: Literal["phlo.wap_launch_manifest.v1", "phlo.wap_launch_manifest.v2"]
@@ -47,6 +53,7 @@ class _Binding(BaseModel):
     target_hash_before: _Text | None
     context: _Context | None = None
     asset_selection: list[_Text] | None = None
+    partitioning: _Partitioning | None = None
 
 
 class _Report(BaseModel):

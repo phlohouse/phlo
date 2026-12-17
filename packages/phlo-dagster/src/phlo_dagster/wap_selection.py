@@ -49,12 +49,19 @@ class WapSelectionError(ValueError):
 class WapSelection:
     """The concrete asset keys of one WAP launch, in Dagster's ``a/b`` form.
 
-    ``partitioned`` says whether the selected assets are partitioned; all of
-    them are, or none is.
+    ``partitioned_keys`` are the selected assets that are partitioned; they
+    share one partitioning, so one partition key applies to all of them. The
+    other selected assets are unpartitioned and are rebuilt whole in the same
+    run, as Dagster does without WAP.
     """
 
     keys: tuple[str, ...]
-    partitioned: bool
+    partitioned_keys: tuple[str, ...] = ()
+
+    @property
+    def partitioned(self) -> bool:
+        """Whether the run builds a partition (any selected asset is partitioned)."""
+        return bool(self.partitioned_keys)
 
 
 def _key(node_key: dict[str, Any]) -> str:
@@ -138,18 +145,21 @@ def resolve_selection_from_nodes(
     keys = tuple(sorted(key.to_user_string() for key in resolved))
     if not keys:
         raise WapSelectionError(f"No asset matches {selection!r}")
-    definitions = {
-        (by_key[key]["partitionDefinition"] or {}).get("description")
-        if by_key[key].get("isPartitioned")
-        else None
+    partitioned = {
+        key: str((by_key[key].get("partitionDefinition") or {}).get("description") or "")
         for key in keys
+        if by_key[key].get("isPartitioned")
     }
+    definitions = sorted(set(partitioned.values()))
     if len(definitions) > 1:
+        # Unpartitioned assets join any run; partitioned ones must agree on
+        # what a partition key means, as Dagster requires within one run.
         raise WapSelectionError(
-            f"{selection!r} mixes assets with different partitioning; one WAP run "
-            "builds one partition of assets that share it. Launch them separately."
+            f"{selection!r} mixes assets with different partitionings "
+            f"({'; '.join(item or 'unnamed' for item in definitions)}): one partition key "
+            "cannot apply to all of them. Launch each partitioning separately."
         )
-    return WapSelection(keys=keys, partitioned=definitions != {None})
+    return WapSelection(keys=keys, partitioned_keys=tuple(sorted(partitioned)))
 
 
 async def resolve_wap_selection(

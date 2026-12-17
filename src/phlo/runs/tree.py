@@ -130,6 +130,7 @@ class RunTree:
     job: str | None = None
     finished: bool = False
     run_failed: bool | None = None
+    cancelled: bool = False
     services: ServiceReport = field(default_factory=ServiceReport)
     assets: list[str] = field(default_factory=list)
     started: list[Started] = field(default_factory=list)
@@ -172,7 +173,9 @@ class RunTree:
 
     @property
     def status(self) -> str:
-        """``failed``, ``ok`` or ``running``."""
+        """``cancelled``, ``failed``, ``ok`` or ``running``."""
+        if self.cancelled:
+            return "cancelled"
         if self.failed:
             return "failed"
         return "ok" if self.finished else "running"
@@ -449,6 +452,7 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     if event.get("event") == RUN_EVENT:
         tree.finished = True
         tree.run_failed = event.get("outcome") == "failure"
+        tree.cancelled = event.get("outcome") == "cancelled"
         tree.duration_ms = event.get("duration_ms")
 
 

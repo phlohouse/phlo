@@ -38,6 +38,7 @@
       {"name": "phlo-lineage", "version": "0.17.0"},
       {"name": "phlo-loki", "version": "0.17.0"},
       {"name": "phlo-mcp", "version": "0.18.0"},
+      {"name": "phlo-monitor", "version": "0.1.0"},
       {"name": "phlo-minio", "version": "0.19.0"},
       {"name": "phlo-nessie", "version": "0.19.0"},
       {"name": "phlo-oauth2-proxy", "version": "0.19.0"},
@@ -101,6 +102,7 @@
         "package:phlo-dagster",
         "package:phlo-dbt",
         "package:phlo-transform",
+        "package:phlo-monitor",
         "package:phlo-dlt",
         "package:phlo-iceberg",
         "package:phlo-minio",
@@ -540,6 +542,20 @@
         "packages/phlo-files/pyproject.toml",
         "packages/phlo-files/tests/test_live_files.py",
         ".github/workflows/live-packages.yml"
+      ]
+    },
+    {
+      "name": "phlo-monitor",
+      "scope": "blessed_core",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "`phlo monitor` was verified live against a fresh project's stack (every view and action), and its feed, command, packaging and Go screen have focused tests. The CI and release builds check that its wheel carries the screen for every platform. The shared release gates still control readiness.",
+      "evidence": [
+        "packages/phlo-monitor/pyproject.toml",
+        "packages/phlo-monitor/tests",
+        "packages/phlo-monitor/go/monitor_test.go",
+        "tests/monitor",
+        "scripts/check_monitor_wheel.py"
       ]
     },
     {
@@ -1837,6 +1853,17 @@
         "evidence": [
           "docs/reference/release-qualification.md",
           "scripts/release_golden_path.py"
+        ]
+      },
+      {
+        "name": "package:phlo-monitor",
+        "status": "passed",
+        "applicable_gates": ["security"],
+        "blocked_by": [],
+        "evidence": [
+          "docs/reference/release-qualification.md",
+          "scripts/check_monitor_wheel.py",
+          "packages/phlo-monitor/tests"
         ]
       },
       {

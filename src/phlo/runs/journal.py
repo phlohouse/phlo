@@ -284,12 +284,15 @@ class RunSummary:
     partition: str | None = None
     failed: bool = False
     finished: bool = False
+    cancelled: bool = False
     errors: int = 0
     events: int = 0
 
     @property
     def status(self) -> str:
-        """``failed``, ``ok`` or ``running``."""
+        """``cancelled``, ``failed``, ``ok`` or ``running``."""
+        if self.cancelled:
+            return "cancelled"
         if self.failed:
             return "failed"
         return "ok" if self.finished else "running"
@@ -297,6 +300,9 @@ class RunSummary:
 
 _DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
+
+
+_RECEIPT_EVENTS = frozenset({"phlo.observation"})
 
 
 def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
@@ -310,7 +316,10 @@ def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
         summary.ended_at = ended
     correlation = event.get("correlation") or {}
     asset = correlation.get("asset_key")
-    if asset and asset not in summary.assets:
+    # Stage receipts (a table store's publish observation) are keyed by the
+    # table they wrote, not by an asset of the run.
+    receipt = event.get("event") in _RECEIPT_EVENTS
+    if asset and not receipt and asset not in summary.assets:
         summary.assets.append(str(asset))
     if correlation.get("partition_key") and summary.partition is None:
         summary.partition = str(correlation["partition_key"])
@@ -349,6 +358,7 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
                 verdicts.add(run_id)
                 summary.finished = True
                 summary.failed = failed
+                summary.cancelled = event.get("outcome") == "cancelled"
             else:
                 # A step that failed and then passed on a retry did not fail.
                 step = str(asset or (event.get("attributes") or {}).get("dagster_op") or "")

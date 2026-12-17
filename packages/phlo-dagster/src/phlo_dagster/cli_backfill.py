@@ -43,7 +43,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -75,6 +75,7 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
+from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -83,7 +84,7 @@ from phlo.orchestrators.wap.launch import (
     wap_lifecycle_lock,
 )
 from phlo_dagster.wap_launch import submit_wap_launch
-from phlo_dagster.wap_selection import WapSelectionError, resolve_wap_selection
+from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 
 console = Console()
 logger = get_logger(__name__)
@@ -502,9 +503,9 @@ def _run_wap_backfill(
             "--parallel is limited to 1 for this target.[/yellow]"
         )
 
-    selection: tuple[str, ...] | None = None
+    selection: WapSelection | None = None
 
-    def selected_assets() -> tuple[str, ...]:
+    def selected_assets() -> WapSelection:
         nonlocal selection
         if selection is None:
             selection = _resolve_backfill_selection(
@@ -542,6 +543,8 @@ def _run_wap_backfill(
                 lifecycle = {"logical_run_id": logical_run_id, "phase": "preparing"}
                 in_flight_wap[partition_date] = lifecycle
                 checkpoint()
+                # Each partition's run also rebuilds the selection's
+                # unpartitioned assets, so every publication is consistent.
                 launch = _prepare_partition_in_line(
                     logical_run_id,
                     assets,
@@ -558,7 +561,7 @@ def _run_wap_backfill(
                             launch,
                             config=wap_config,
                             dagster_url=dagster_url,
-                            asset_key_path=assets[0],
+                            asset_key_path=assets.keys[0],
                             access_token=access_token,
                             partition_key=partition_date,
                         )
@@ -622,7 +625,7 @@ def _run_wap_backfill(
 
 def _prepare_partition_in_line(
     logical_run_id: str,
-    assets: Sequence[str],
+    assets: WapSelection,
     partition_date: str,
     *,
     environment: str | None,
@@ -639,7 +642,7 @@ def _prepare_partition_in_line(
     try:
         with waiting_in_line(
             logical_run_id,
-            assets,
+            assets.keys,
             timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
             on_wait=lambda blockers: console.print(
                 f"Partition {partition_date} waits for earlier WAP runs of its assets: "
@@ -649,7 +652,8 @@ def _prepare_partition_in_line(
             return prepare_wap_launch(
                 logical_run_id=logical_run_id,
                 environment=environment,
-                asset_selection=assets,
+                asset_selection=assets.keys,
+                partitioning=WapPartitioning(partition_date, assets.partitioned_keys),
             )
     except WaitInLineTimeout as exc:
         raise WapLifecycleTerminalError(
@@ -667,8 +671,12 @@ def _resolve_backfill_selection(
     dagster_url: str,
     access_token: str | None,
     location: str,
-) -> tuple[str, ...]:
-    """The partitioned assets every new partition run of a WAP backfill builds."""
+) -> WapSelection:
+    """The assets every new partition run of a WAP backfill builds.
+
+    The partitioned ones build that partition; unpartitioned ones in the
+    selection are rebuilt whole in each partition's run.
+    """
     try:
         resolved = asyncio.run(
             resolve_wap_selection(
@@ -686,7 +694,7 @@ def _resolve_backfill_selection(
         raise WapLifecycleTerminalError(
             f"{selection} is not partitioned; materialize it with phlo materialize."
         )
-    return resolved.keys
+    return resolved
 
 
 def _recover_wap_partition(

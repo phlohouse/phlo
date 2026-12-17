@@ -27,6 +27,9 @@ _HELP = {
         "polaris": "Manage the Polaris catalog service (status, bootstrap, migration)."
     },
     "phlo_sling.cli_plugin:SlingCliPlugin": {"sling": "Sling replication commands."},
+    "phlo_monitor.cli_plugin:MonitorCliPlugin": {
+        "monitor": "Watch the lakehouse live: services, assets, pipelines and runs."
+    },
     "phlo_airbyte.cli_plugin:AirbyteCliPlugin": {
         "airbyte": "Check your Airbyte, list its connections, or run one sync."
     },

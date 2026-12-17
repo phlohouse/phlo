@@ -65,10 +65,18 @@ jobs:
       - name: Lint workflows with actionlint
         run: make actionlint
 
+      # phlo-monitor's screen is a Go program compiled into its wheel.
+      - if: steps.groups.outputs.python == 'true'
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: packages/phlo-monitor/go/go.mod
+          cache-dependency-path: packages/phlo-monitor/go/go.sum
+
       - name: Build wheels and export locked external constraints once
         if: steps.groups.outputs.python == 'true'
         run: |
           uv build --all-packages --wheel --out-dir provider-wheelhouse
+          python3 scripts/check_monitor_wheel.py provider-wheelhouse
           uv export --all-packages --no-dev --locked --no-emit-workspace --no-hashes \
             --output-file provider-wheelhouse/constraints.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -231,6 +239,20 @@ jobs:
 
       - name: Set up Python
         run: uv python install ${{ matrix.python-version }}
+
+      - if: contains(matrix.packages, 'phlo-monitor')
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: packages/phlo-monitor/go/go.mod
+          cache-dependency-path: packages/phlo-monitor/go/go.sum
+
+      - name: Test phlo-monitor's screen
+        if: contains(matrix.packages, 'phlo-monitor')
+        working-directory: packages/phlo-monitor/go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
+          go vet ./...
+          go test ./...
 
       - name: Run package test group
         env:

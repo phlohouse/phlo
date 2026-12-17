@@ -306,6 +306,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `maintenance`.
 - Blockers: none.
 
+### `phlo-monitor`
+
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `passed`.
+- Applicable gates: `security`.
+- Blockers: none.
+
 ### `phlo-nessie`
 
 - Target profile: `blessed_core`; target status: `supported`.

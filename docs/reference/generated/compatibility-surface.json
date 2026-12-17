@@ -4804,6 +4804,77 @@
       ]
     },
     {
+      "command": "phlo monitor",
+      "package": "phlo-monitor",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "api_url",
+          "nargs": 1,
+          "options": [
+            "--api-url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "docker",
+            "podman",
+            "auto"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "backend_name",
+          "nargs": 1,
+          "options": [
+            "--backend"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "feed",
+          "nargs": 1,
+          "options": [
+            "--feed"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo operations",
       "package": "phlo",
       "parameters": [
@@ -10865,9 +10936,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 203,
+    "cli_commands": 204,
     "entry_point_groups": 14,
-    "entry_points": 65,
+    "entry_points": 66,
     "hook_event_types": 11,
     "http_routes": 259,
     "python_api_names": 60
@@ -10888,6 +10959,7 @@
       "phlo-dbt: dbt = phlo_dbt.cli_plugin:DbtCliPlugin",
       "phlo-dlt: dlt = phlo_dlt.cli_plugin:DltCliPlugin",
       "phlo-minio: minio = phlo_minio.cli_plugin:MinioCliPlugin",
+      "phlo-monitor: monitor = phlo_monitor.cli_plugin:MonitorCliPlugin",
       "phlo-nessie: nessie = phlo_nessie.cli_plugin:NessieCliPlugin",
       "phlo-pandera: pandera = phlo_pandera.cli_plugin:PanderaCliPlugin",
       "phlo-postgres: postgres = phlo_postgres.cli_plugin:PostgresCliPlugin",
@@ -11254,6 +11326,7 @@
     "phlo-dlt",
     "phlo-iceberg",
     "phlo-minio",
+    "phlo-monitor",
     "phlo-nessie",
     "phlo-oauth2-proxy",
     "phlo-observatory",

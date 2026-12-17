@@ -267,6 +267,9 @@ def add_cmd(
         service_names=services_to_start,
     ):
         click.echo("Services added and started.")
+        _refresh_running_services(
+            phlo_dir=phlo_dir, project_name=get_project_name(), started=services_to_start
+        )
         if installed_packages:
             _restart_project_runtimes(phlo_dir=phlo_dir, project_name=get_project_name())
     else:
@@ -292,6 +295,43 @@ def _configured_services(phlo_dir: Path, all_services: dict, service_names: list
     if missing:
         click.echo("Then run `phlo services start`.")
     return [name for name in service_names if name not in missing]
+
+
+def _refresh_running_services(*, phlo_dir: Path, project_name: str, started: list[str]) -> None:
+    """Recreate running services whose configuration the new services changed.
+
+    Adding a service can change other services' settings (adding the observer
+    points Dagster's events at it; adding the catalogue points Dagster and
+    phlo-api at it). Compose recreates only the services whose configuration
+    changed; stopped services stay stopped.
+    """
+    base = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
+    try:
+        listed = run_compose(
+            [*base, "ps", "--services", "--status", "running"], capture_output=True
+        )
+    except click.ClickException:
+        return
+    running = (
+        [name for name in (listed.stdout or "").split() if name not in started]
+        if listed.returncode == 0
+        else []
+    )
+    if not running:
+        return
+    try:
+        applied = (
+            run_compose([*base, "up", "-d", "--no-deps", *running], capture_output=False).returncode
+            == 0
+        )
+    except click.ClickException:
+        applied = False
+    if not applied:
+        click.echo(
+            "Warning: could not apply the new settings to running services; "
+            "run `phlo services start` to apply them.",
+            err=True,
+        )
 
 
 def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:

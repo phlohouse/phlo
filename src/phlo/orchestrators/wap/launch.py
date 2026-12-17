@@ -34,6 +34,7 @@ from phlo.logging import get_logger
 from phlo.orchestrators.wap.context import (
     WAP_BINDING_TAG,
     WapContext,
+    WapPartitioning,
     resolve_wap_context,
     validate_wap_context,
 )
@@ -89,6 +90,7 @@ _IDENTITY_FIELDS = frozenset(
         "launch_source_hash",
         "launch_target_hash_before",
         "asset_selection",
+        "partitioning",
     }
 )
 _MERGE_RECEIPT_FIELDS = frozenset(
@@ -264,12 +266,14 @@ def _write_launch_manifest(
     target_hash_before: str | None,
     context: WapContext | None = None,
     asset_selection: tuple[str, ...] | None = None,
+    partitioning: WapPartitioning | None = None,
 ) -> str | None:
     """Write the immutable, content-addressed binding used for promotion.
 
     ``asset_selection``, when the orchestrator names it before launch, binds
     the run to exactly those asset keys: the worker and promotion refuse a run
-    that carries the launch's tags with any other selection.
+    that carries the launch's tags with any other selection. ``partitioning``
+    binds the partition it builds and which of those assets are partitioned.
     """
     payload = {
         "schema_version": "phlo.wap_launch_manifest.v1",
@@ -286,6 +290,8 @@ def _write_launch_manifest(
         payload["context"] = context.to_dict()
     if asset_selection is not None:
         payload["asset_selection"] = list(asset_selection)
+    if partitioning is not None:
+        payload["partitioning"] = partitioning.to_dict()
     serialized = json.dumps(payload, indent=2, sort_keys=True)
     checksum = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
     path = _evidence().binding_path(logical_run_id, checksum)
@@ -391,6 +397,9 @@ class WapLaunch:
     # The asset keys the launch runs, sorted, in the orchestrator's key form;
     # None when the orchestrator selects its assets after launch.
     asset_selection: tuple[str, ...] | None = None
+    # The partition the launch builds and which selected assets are
+    # partitioned; None when the orchestrator decides partitions per run.
+    partitioning: WapPartitioning | None = None
 
     @classmethod
     def recover(cls, logical_run_id: str) -> WapLaunch:
@@ -420,6 +429,7 @@ class WapLaunch:
             context=context,
             binding_checksum=checksum,
             asset_selection=_selection(binding.get("asset_selection")),
+            partitioning=WapPartitioning.from_dict(binding.get("partitioning")),
         )
 
     @property
@@ -451,6 +461,7 @@ class WapLaunch:
             target_hash_before=self.target_hash_before,
             context=self.context,
             asset_selection=self.asset_selection,
+            partitioning=self.partitioning,
         )
         if checksum is None:
             raise PhloConfigError(message="Cannot persist WAP execution binding; branch retained")
@@ -500,6 +511,8 @@ class WapLaunch:
             updates["context"] = self.context.to_dict()
         if self.asset_selection is not None:
             updates["asset_selection"] = list(self.asset_selection)
+        if self.partitioning is not None:
+            updates["partitioning"] = self.partitioning.to_dict()
         if dagster_run_id is not None:
             checksum = _write_launch_manifest(
                 logical_run_id=self.logical_run_id,
@@ -510,6 +523,7 @@ class WapLaunch:
                 target_hash_before=self.target_hash_before,
                 context=self.context,
                 asset_selection=self.asset_selection,
+                partitioning=self.partitioning,
             )
             if checksum is None:
                 return False
@@ -524,6 +538,7 @@ def _prepare_snapshot_wap_launch(
     attempt: int,
     environment: str | None = None,
     asset_selection: tuple[str, ...] | None = None,
+    partitioning: WapPartitioning | None = None,
 ) -> WapLaunch:
     """Open a run-scoped candidate namespace on a snapshot-promotion catalog."""
     resolution = resolve_capability("catalog")
@@ -581,6 +596,7 @@ def _prepare_snapshot_wap_launch(
         catalog_system=catalog_system,
         context=context,
         asset_selection=asset_selection,
+        partitioning=partitioning,
     ).seal()
     if not launch.record_launch_result(status="branch_created"):
         raise PhloConfigError(
@@ -608,13 +624,22 @@ def prepare_wap_launch(
     logical_run_id: str,
     environment: str | None = None,
     asset_selection: Iterable[str] | None = None,
+    partitioning: WapPartitioning | None = None,
 ) -> WapLaunch:
     """Create a WAP staging ref and tags before asking the orchestrator to start work.
 
     ``asset_selection`` seals the asset keys the run will build (all of them
-    land on the one staging ref and publish as one commit).
+    land on the one staging ref and publish as one commit). ``partitioning``
+    seals the partition key and which of those assets build it; the others
+    are unpartitioned and rebuilt whole in the same run.
     """
     selection = _selection(asset_selection)
+    if partitioning is not None and (
+        selection is None or not set(partitioning.partitioned_assets) <= set(selection)
+    ):
+        raise PhloConfigError(
+            message="WAP partitioning names assets outside the sealed asset selection"
+        )
     from phlo.infrastructure.config import load_wap_config
 
     project = resolve_project_identity(configured_project=configured_project_id())
@@ -632,6 +657,7 @@ def prepare_wap_launch(
             attempt=attempt,
             environment=environment,
             asset_selection=selection,
+            partitioning=partitioning,
         )
 
     resolution = resolve_capability("catalog")
@@ -698,6 +724,7 @@ def prepare_wap_launch(
         catalog_system=catalog_system,
         context=context,
         asset_selection=selection,
+        partitioning=partitioning,
     ).seal()
     if not launch.record_launch_result(status="branch_created"):
         raise PhloConfigError(
@@ -740,8 +767,14 @@ def bind_wap_audit(run: Any) -> Generator[dict[str, Any], None, None]:
         raise ValueError("WAP audit candidate changed during check; re-audit the candidate")
 
 
-def verify_wap_execution(run: Any, *, capability_overrides: dict[str, str] | None = None) -> None:
-    """Wait for trusted launch acknowledgement before allowing any asset writes."""
+def verify_wap_execution(
+    run: Any, *, capability_overrides: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Wait for trusted launch acknowledgement before allowing any asset writes.
+
+    Returns the verified launch binding, so an asset step can check its own
+    partition against it (:func:`validate_asset_partition`).
+    """
     tags = run.tags or {}
     logical_run_id = tags.get(WAP_RUN_ID_TAG, "")
     checksum = tags.get(WAP_BINDING_TAG, "")
@@ -774,7 +807,7 @@ def verify_wap_execution(run: Any, *, capability_overrides: dict[str, str] | Non
                     message="WAP physical run does not match trusted launch registration"
                 )
             validate_wap_context(run, binding)
-            return
+            return binding
         if time.monotonic() >= deadline:
             raise PhloConfigError(
                 message="WAP launch registration unavailable; branch retained; review launch response"
