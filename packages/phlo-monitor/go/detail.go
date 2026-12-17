@@ -307,7 +307,8 @@ func (m *model) pipelineDetail(c *canvas, r rect, pl *pipeline) {
 	in := r.inset()
 	var durations []float64
 	for _, run := range pl.Runs {
-		if run.Seconds != nil {
+		// How long it usually takes is how long it takes when it works.
+		if run.Seconds != nil && run.Status == "SUCCESS" {
 			durations = append(durations, *run.Seconds)
 		}
 	}
@@ -329,7 +330,7 @@ func (m *model) pipelineDetail(c *canvas, r rect, pl *pipeline) {
 		list = append(list, fact{"about", pl.Description})
 	}
 	for _, s := range pl.Schedules {
-		list = append(list, fact{"schedule", s.ID + " · " + statusWord(s.Status)})
+		list = append(list, fact{"schedule", s.ID + " · " + scheduleWord(s.Status)})
 	}
 	if len(pl.Owners) > 0 {
 		list = append(list, fact{"owners", strings.Join(pl.Owners, ", ")})
@@ -413,13 +414,19 @@ func (m *model) runDetail(c *canvas, r rect, rn *run) {
 	if what != "" {
 		title += " · " + what
 	}
-	word := map[string]string{"ok": "ok", "failed": "failed", "running": "working"}[rn.Status]
+	word := map[string]string{
+		"ok": "ok", "failed": "failed", "running": "working", "cancelled": "cancelled",
+	}[rn.Status]
 	c.box(r.x, r.y, r.w, r.h, fg(p.line), title, fg(p.fg).strong(), word, fg(m.runColor(rn.Status)))
 	in := r.inset()
 	y := in.y
 	if rn.Status == "running" && rn.Doing != "" {
 		x := in.x + 1 + c.text(in.x+1, y, "now ", fg(p.faint))
-		x += c.text(x, y, rn.Doing, fg(p.blue).strong())
+		dc := p.blue
+		if rn.Doing == "cancelling" {
+			dc = p.yellow
+		}
+		x += c.text(x, y, rn.Doing, fg(dc).strong())
 		if rn.ElapsedMs != nil {
 			x += c.text(x+1, y, span(time.Duration(*rn.ElapsedMs)*time.Millisecond), fg(p.fg)) + 1
 		}

@@ -166,5 +166,19 @@ func short(id string) string {
 
 // pipelineLabel writes a pipeline's orchestrator status as people read it.
 func statusWord(s string) string {
+	if s == "CANCELED" {
+		return "cancelled"
+	}
+	if s == "CANCELING" {
+		return "cancelling"
+	}
 	return strings.ToLower(strings.ReplaceAll(s, "_", " "))
+}
+
+// scheduleWord is how a schedule's state reads, in the words the list uses.
+func scheduleWord(s string) string {
+	if s == "RUNNING" {
+		return "scheduled"
+	}
+	return "paused"
 }

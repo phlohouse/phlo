@@ -115,12 +115,13 @@ def _collect_module_dagster_definitions(imported_modules: list[Any]) -> Any | No
 
     definitions: list[dg.Definitions] = []
     seen_ids: set[int] = set()
-    unresolved_job_cls = getattr(dg, "UnresolvedAssetJobDefinition", None)
-    job_types: tuple[type[Any], ...]
-    if isinstance(unresolved_job_cls, type):
-        job_types = (dg.JobDefinition, unresolved_job_cls)
-    else:
-        job_types = (dg.JobDefinition,)
+    # define_asset_job() and build_schedule_from_partitioned_job() return
+    # unresolved definitions that Dagster no longer exports at the top level.
+    job_types = (dg.JobDefinition, *_dagster_types("UnresolvedAssetJobDefinition"))
+    schedule_types = (
+        dg.ScheduleDefinition,
+        *_dagster_types("UnresolvedPartitionedAssetScheduleDefinition"),
+    )
 
     def _record(def_obj: object, bucket: list[Any]) -> None:
         obj_id = id(def_obj)
@@ -146,7 +147,7 @@ def _collect_module_dagster_definitions(imported_modules: list[Any]) -> Any | No
             if isinstance(value, dg.AssetChecksDefinition):
                 _record(value, module_checks)
                 continue
-            if isinstance(value, dg.ScheduleDefinition):
+            if isinstance(value, schedule_types):
                 _record(value, module_schedules)
                 continue
             if isinstance(value, dg.SensorDefinition):
@@ -167,6 +168,33 @@ def _collect_module_dagster_definitions(imported_modules: list[Any]) -> Any | No
             )
 
     return dg.Definitions.merge(*definitions) if definitions else dg.Definitions()
+
+
+_UNRESOLVED_DAGSTER_TYPES = {
+    "UnresolvedAssetJobDefinition": ("dagster._core.definitions.unresolved_asset_job_definition"),
+    "UnresolvedPartitionedAssetScheduleDefinition": (
+        "dagster._core.definitions.partitions.partitioned_schedule"
+    ),
+}
+
+
+def _dagster_types(name: str) -> tuple[type[Any], ...]:
+    """Find a Dagster definition class by name, public export first."""
+    import dagster as dg
+
+    found = getattr(dg, name, None)
+    if isinstance(found, type):
+        return (found,)
+    try:
+        module = importlib.import_module(_UNRESOLVED_DAGSTER_TYPES[name])
+    except ImportError:
+        logger.warning("dagster_definition_type_missing", type_name=name)
+        return ()
+    found = getattr(module, name, None)
+    if isinstance(found, type):
+        return (found,)
+    logger.warning("dagster_definition_type_missing", type_name=name)
+    return ()
 
 
 def _merge_dagster_definitions(*, capability_defs: Any, module_defs: Any | None) -> Any:

@@ -875,7 +875,7 @@ func (m *model) runColor(status string) rgb {
 		return m.p.red
 	case "STARTED", "STARTING", "running":
 		return m.p.blue
-	case "QUEUED", "CANCELING":
+	case "QUEUED", "CANCELING", "CANCELED", "cancelled":
 		return m.p.yellow
 	}
 	return m.p.faint
@@ -968,12 +968,14 @@ func (m *model) drawRun(c *canvas, r rect, rn *run, selected bool, now time.Time
 			doing += " · " + rn.Usual
 		}
 		dc := p.blue
-		if rn.Slow {
+		if rn.Slow || rn.Doing == "cancelling" {
 			dc = p.yellow
 		}
 		c.right(x, y, doing, fg(dc))
 	case "failed":
 		c.right(x, y, "failed", fg(p.red).strong())
+	case "cancelled":
+		c.right(x, y, "cancelled", fg(p.yellow))
 	default:
 		c.right(x, y, "ok", fg(p.green))
 	}

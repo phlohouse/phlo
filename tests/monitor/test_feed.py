@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +13,10 @@ import pytest
 
 from phlo.monitor.feed import Feed, MonitorSources, job_label
 from phlo.monitor.lakehouse import ApiError
-from phlo.monitor.runs import RunsSource
+from phlo.monitor.runs import RunsSnapshot, RunsSource
 from phlo.monitor.services import ServiceMonitor
+from phlo.runs import journal
+from phlo.runs.now import Unusual
 from tests.monitor.fakes import FakeRuntime, detail
 
 
@@ -25,6 +28,7 @@ class FakeApi:
         self.fail: ApiError | None = None
         self.partitions: list[str] = []
         self.freshness: dict[str, str] = {}
+        self.run_status = "FAILURE"
 
     def _read(self, name: str, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self.calls.append((name,))
@@ -73,7 +77,7 @@ class FakeApi:
                 {
                     "run_id": "run-1",
                     "job_id": "__ASSET_JOB",
-                    "status": "FAILURE",
+                    "status": self.run_status,
                     "duration_seconds": 1.5,
                 }
             ],
@@ -280,7 +284,7 @@ def test_retry_needs_the_orchestrator_to_know_the_run(tmp_path: Path) -> None:
     missing = feed.answer({"op": "plan", "action": "retry", "target": "run-9"})
     assert "has no run" in missing["error"]
     confirm = feed.answer({"op": "plan", "action": "retry", "target": "run-1"})["confirm"]
-    assert confirm["title"] == "Retry run run-1 (failure)"
+    assert confirm["title"] == "Retry run run-1 (failed)"
     assert confirm["lines"] == ["Runs the run's failed steps again, as a new run."]
     feed.answer({"op": "do", "token": confirm["token"]})
     assert ("run_action", "run-1", "retry", "FAILURE") in api.calls
@@ -334,3 +338,60 @@ def test_serve_answers_requests_until_stdin_closes(tmp_path: Path) -> None:
 def test_job_label_names_the_implicit_job() -> None:
     assert job_label("__ASSET_JOB_0") == "Ad-hoc materialization"
     assert job_label("nightly") == "nightly"
+
+
+def test_a_run_being_cancelled_says_so(tmp_path: Path) -> None:
+    root = tmp_path / ".phlo" / "runs" / "journal"
+    drain = journal.RunJournalDrain(root, session="cli1")
+    drain.emit_raw(
+        [
+            json.dumps(
+                {
+                    "event_id": "e1",
+                    "event": "work.started",
+                    "outcome": "success",
+                    "severity": "info",
+                    "observed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                    "correlation": {"run_id": "run-1", "asset_key": "dlt_events"},
+                }
+            ).encode()
+        ]
+    )
+    drain.close()
+    api = FakeApi()
+    api.run_status = "CANCELING"
+    feed, out = _feed(tmp_path, api=api, runs=RunsSource(root))
+    feed.lakehouse()
+
+    feed.runs()
+
+    [run] = _kinds(out, "runs")[-1]["runs"]
+    assert (run["status"], run["doing"]) == ("running", "cancelling")
+
+
+class _QuietLineRuns:
+    """A runs source whose service line has gone quiet a minute longer at every look."""
+
+    def __init__(self) -> None:
+        self.looks = 0
+
+    def sample(self) -> RunsSnapshot:
+        self.looks += 1
+        notice = Unusual(
+            at="2026-12-17T17:00:00Z",
+            kind="stopped",
+            subject="trino",
+            text=f"WARN memory · last seen {12 + self.looks}m ago (usually every 1s)",
+            same="WARN memory 2026-12-17T17:00:00Z",
+        )
+        return RunsSnapshot(runs=[], unusual=[notice])
+
+
+def test_a_line_that_went_quiet_is_one_event_however_long_it_stays_quiet(tmp_path: Path) -> None:
+    feed, out = _feed(tmp_path, runs=_QuietLineRuns())
+
+    for _ in range(3):
+        feed.runs()
+
+    quiet = [e for e in _kinds(out, "event") if "WARN memory" in e["text"]]
+    assert len(quiet) == 1

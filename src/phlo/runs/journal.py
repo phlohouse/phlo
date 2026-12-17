@@ -284,12 +284,15 @@ class RunSummary:
     partition: str | None = None
     failed: bool = False
     finished: bool = False
+    cancelled: bool = False
     errors: int = 0
     events: int = 0
 
     @property
     def status(self) -> str:
-        """``failed``, ``ok`` or ``running``."""
+        """``cancelled``, ``failed``, ``ok`` or ``running``."""
+        if self.cancelled:
+            return "cancelled"
         if self.failed:
             return "failed"
         return "ok" if self.finished else "running"
@@ -355,6 +358,7 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
                 verdicts.add(run_id)
                 summary.finished = True
                 summary.failed = failed
+                summary.cancelled = event.get("outcome") == "cancelled"
             else:
                 # A step that failed and then passed on a retry did not fail.
                 step = str(asset or (event.get("attributes") or {}).get("dagster_op") or "")

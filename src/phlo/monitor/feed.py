@@ -66,6 +66,19 @@ class _Lakehouse:
     error: str = ""
 
 
+#: How the orchestrator's run statuses read on screen.
+_RUN_STATUS_WORDS = {
+    "QUEUED": "queued",
+    "NOT_STARTED": "not started",
+    "STARTING": "starting",
+    "STARTED": "running",
+    "SUCCESS": "succeeded",
+    "FAILURE": "failed",
+    "CANCELING": "cancelling",
+    "CANCELED": "cancelled",
+}
+
+
 def job_label(job_id: str) -> str:
     """A pipeline's name as people read it; the orchestrator's implicit job reads as ad hoc."""
     if job_id == "__ASSET_JOB" or job_id.startswith("__ASSET_JOB_"):
@@ -165,8 +178,17 @@ class Feed:
             snapshot = RunsSnapshot(runs=[], available=False, note=f"Could not read runs: {exc}")
         self._run_events(snapshot)
         rows = []
+        # The orchestrator knows a cancel is under way before the journal does.
+        cancelling = {
+            str(row.get("run_id"))
+            for row in self._lakehouse.runs
+            if row.get("status") == "CANCELING"
+        }
         for run in snapshot.runs:
             now = snapshot.now.get(run.run_id)
+            doing = now.doing if now else ""
+            if run.status == "running" and run.run_id in cancelling:
+                doing = "cancelling"
             rows.append(
                 {
                     "run_id": run.run_id,
@@ -175,7 +197,7 @@ class Feed:
                     "started_at": run.started_at,
                     "ended_at": run.ended_at if run.status != "running" else "",
                     "partition": run.partition or "",
-                    "doing": now.doing if now else "",
+                    "doing": doing,
                     "elapsed_ms": now.elapsed_ms if now else None,
                     "usual": now.usual if now and now.usual else "",
                     "slow": bool(now and now.slow),
@@ -195,6 +217,8 @@ class Feed:
                     self.event(f"failed: {what} · w explains", "error", who)
                 elif run.status == "ok":
                     self.event(f"finished: {what}", "ok", who)
+                elif run.status == "cancelled":
+                    self.event(f"cancelled: {what}", "warning", who)
             self._seen_runs[run.run_id] = run.status
         for item in snapshot.unusual:
             if item.key not in self._seen_unusual:
@@ -459,7 +483,7 @@ class Feed:
             return f"{action} of run {short_run_id(run_id)} accepted"
 
         return self._confirm(
-            f"{action.title()} run {short_run_id(run_id)} ({status.lower()})",
+            f"{action.title()} run {short_run_id(run_id)} ({_RUN_STATUS_WORDS.get(status, status.lower())})",
             [body],
             action,
             run,

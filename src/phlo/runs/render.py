@@ -304,6 +304,20 @@ def kept_detail(tree: RunTree) -> int:
     return in_steps + sum(_kept(node) for node in tree.loose)
 
 
+def _no_steps(tree: RunTree) -> str:
+    """What to say about a run that recorded no finished step."""
+    if tree.status == "running":
+        return "No step has finished yet."
+    # The deepest piece of work each step had under way when the run ended.
+    where: dict[str, str] = {}
+    for note in tree.open_work():
+        if note.step and (note.name != note.step or note.step not in where):
+            where[note.step] = note.step if note.name == note.step else f"{note.step} > {note.name}"
+    if where:
+        return f"No step finished; it ended during {', '.join(sorted(where.values()))}."
+    return "No steps were recorded for this run."
+
+
 def render_tree(
     tree: RunTree,
     *,
@@ -319,11 +333,12 @@ def render_tree(
         "failed": style("failed", fg="red", bold=True),
         "ok": style("ok", fg="green", bold=True),
         "running": style("running", fg="cyan", bold=True),
+        "cancelled": style("cancelled", fg="yellow", bold=True),
     }[tree.status]
     head = [f"run {short}", status]
     took = duration(tree.duration_ms)
     if took:
-        head.append(("after " if tree.failed else "in ") + took)
+        head.append(("in " if tree.status == "ok" else "after ") + took)
     if tree.partition:
         head.append(f"partition {tree.partition}")
     started = clock(tree.started_at)
@@ -357,7 +372,7 @@ def render_tree(
             )
         )
     if not tree.steps and not loose and not cause:
-        lines.append("No steps were recorded for this run.")
+        lines.append(_no_steps(tree))
     while lines and not lines[-1]:
         lines.pop()
     return lines
@@ -368,9 +383,10 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
     lines = []
     for run in runs:
         status = {
-            "failed": style(f"{'failed':<7}", fg="red"),
-            "ok": style(f"{'ok':<7}", fg="green"),
-            "running": style(f"{'running':<7}", fg="cyan"),
+            "failed": style(f"{'failed':<9}", fg="red"),
+            "ok": style(f"{'ok':<9}", fg="green"),
+            "running": style(f"{'running':<9}", fg="cyan"),
+            "cancelled": style("cancelled", fg="yellow"),
         }[run.status]
         when = _started(run.started_at)
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
@@ -430,7 +446,7 @@ def render_diff(diff: RunDiff, *, style: Style = plain) -> list[str]:
 
 def render_answer(answer: Answer, *, style: Style = plain) -> list[str]:
     """The answer to ``phlo why``: facts and guesses, labelled apart."""
-    colour = {"failed": "red", "ok": "green"}.get(answer.status, "cyan")
+    colour = {"failed": "red", "ok": "green", "cancelled": "yellow"}.get(answer.status, "cyan")
     lines = [style(answer.headline, fg=colour, bold=True)]
     if answer.status != "failed":
         lines.append("")

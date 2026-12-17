@@ -81,15 +81,18 @@ class Unusual:
     subject: str
     text: str
     hint: str = ""
+    # What stays the same when this finding is found again, where its text
+    # does not (a count or an age in it moves on with every look).
+    same: str = ""
 
     @property
     def key(self) -> tuple[str, str, str]:
         """What makes this the same finding when it is found again."""
-        return (self.kind, self.subject, self.text)
+        return (self.kind, self.subject, self.same or self.text)
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
-        return dict(self.__dict__)
+        return {name: value for name, value in self.__dict__.items() if name != "same"}
 
 
 @dataclass
@@ -521,6 +524,7 @@ def _learned(
                 subject=name,
                 text=f"{_short(seen.sample, 90)} · last seen {_span(silent)} ago"
                 f" (usually every {_span(usual)})",
+                same=f"{seen.sample} {seen.last}",
             )
         )
     noisy = known.noisy(start, now)
@@ -533,6 +537,7 @@ def _learned(
                 subject=name,
                 text=f"writing {rate:,} lines an hour (usually {low:,} to {high:,})",
                 hint=f"phlo logs --all {name}",
+                same=f"noisy {_stamp(now)[:13]}",
             )
         )
     return len(view.unusual) > before

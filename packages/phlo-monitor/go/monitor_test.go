@@ -212,3 +212,38 @@ func TestReturningToAViewSortsAfresh(t *testing.T) {
 		t.Errorf("the busiest service is %s, want dagster first", got)
 	}
 }
+
+func TestCancelledAndCancellingRunsSaySo(t *testing.T) {
+	m, _ := fedModel(t, 170, 50)
+	started := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+	m.take(mustDecode(t, `{"type":"runs","data":{"available":true,"note":"","runs":[
+{"run_id":"aaaa000001","assets":["slow"],"status":"running","doing":"cancelling","started_at":"`+started+`"},
+{"run_id":"bbbb000002","assets":["slow"],"status":"cancelled","started_at":"`+started+`","ended_at":"`+started+`"}]}}`))
+	m.key("4")
+	m.step(time.Second)
+	c := m.draw()
+	if !c.contains("cancelling") || !c.contains("cancelled") {
+		t.Errorf("runs view does not say cancelling and cancelled")
+	}
+	if c.contains("1 RUN FAILED") {
+		t.Errorf("a cancelled run counts as failed")
+	}
+}
+
+func TestScheduleReadsTheSameInListAndDetail(t *testing.T) {
+	m, _ := fedModel(t, 170, 50)
+	m.take(mustDecode(t, `{"type":"lakehouse","data":{"error":"","assets":[{"id":"slow","fresh":"fresh","facts":[]}],
+"pipelines":[{"id":"slow_pipeline","name":"slow_pipeline","assets":["slow"],"schedules":[{"id":"slow_schedule","status":"STOPPED"}],"runs":[]}]}}`))
+	m.key("3")
+	m.step(time.Second)
+	c := m.draw()
+	if !c.contains("slow_schedule · paused") || c.contains("stopped") {
+		t.Errorf("the pipeline detail does not say paused like the list")
+	}
+}
+
+func TestDagsterSpellingsReadAsBritish(t *testing.T) {
+	if statusWord("CANCELED") != "cancelled" || statusWord("CANCELING") != "cancelling" {
+		t.Errorf("got %q and %q", statusWord("CANCELED"), statusWord("CANCELING"))
+	}
+}
