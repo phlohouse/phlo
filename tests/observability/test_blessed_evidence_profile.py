@@ -94,9 +94,16 @@ def test_blessed_profile_resolves_from_the_capability_registry() -> None:
     assert composed.missing_contribution_ids == ()
     # Every installed orchestrator contributes; the profile only requires the run's own.
     assert set(BLESSED_ROOT) <= set(composed.discovered_contribution_ids)
+    # The orchestrator proves the run ended through its terminal event, not a stage.
     stage_types = {stage.stage_type for stage in composed.profile.stages}
-    assert stage_types == {"ingest", "transform", "check", "publish", "lineage"}
+    assert stage_types == {"ingest", "transform", "check", "publish"}
     assert composed.profile.run_terminal_event_types == ("run.terminal",)
+
+
+def _registered_contributions() -> list[EvidenceProfileContribution]:
+    from phlo.run_evidence.profiles import discover_evidence_contributions
+
+    return list(discover_evidence_contributions())
 
 
 def test_phlo_transform_fills_the_transform_slot_from_the_registry() -> None:
@@ -111,10 +118,48 @@ def test_phlo_transform_fills_the_transform_slot_from_the_registry() -> None:
 
 
 def test_wap_profile_requires_the_observing_orchestrators_terminal_evidence() -> None:
-    from phlo.orchestrators.wap.promotion import wap_required_contributions
+    from phlo.orchestrators.wap.promotion import wap_run_contributions
 
-    assert set(wap_required_contributions("dagster")) == set(BLESSED_ROOT)
-    composed = resolve_composed_evidence_profile("wap", "1", wap_required_contributions("airflow"))
+    contributions = _registered_contributions()
+    used = ("dlt", "pandera", "iceberg", "dbt")
+    assert wap_run_contributions(
+        "dagster", catalog_provider="nessie", used_providers=used, contributions=contributions
+    ) == tuple(sorted(BLESSED_ROOT))
+    airflow = wap_run_contributions(
+        "airflow", catalog_provider="nessie", used_providers=used, contributions=contributions
+    )
+    composed = resolve_composed_evidence_profile("wap", "1", airflow)
     assert composed.available is True
     assert "dagster.terminal" not in composed.required_contribution_ids
+    assert "airflow.terminal" in composed.required_contribution_ids
     assert composed.profile.run_terminal_event_types == ("run.terminal",)
+
+
+def test_wap_profile_only_requires_what_the_run_used() -> None:
+    """A dlt-only run is not held to transform evidence it never produced."""
+    from phlo.orchestrators.wap.promotion import wap_run_contributions
+
+    required = wap_run_contributions(
+        "dagster",
+        catalog_provider="nessie",
+        used_providers=("dlt", "pandera", "iceberg"),
+        contributions=_registered_contributions(),
+    )
+    assert "dbt.transform" not in required
+    assert {"dlt.ingest", "pandera.check", "iceberg.snapshot", "nessie.catalog"} <= set(required)
+    assert "dagster.terminal" in required
+
+
+def test_wap_profile_fails_closed_without_a_catalogue_contribution() -> None:
+    """A catalogue that declares no evidence leaves the profile unavailable."""
+    from phlo.orchestrators.wap.promotion import wap_run_contributions
+
+    required = wap_run_contributions(
+        "dagster",
+        catalog_provider="unknowncat",
+        used_providers=("dlt",),
+        contributions=_registered_contributions(),
+    )
+    composed = resolve_composed_evidence_profile("wap", "1", required)
+    assert composed.available is False
+    assert "unknowncat.wap" in composed.missing_contribution_ids

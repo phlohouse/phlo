@@ -32,7 +32,7 @@ from typing import Any, List
 
 import pandas as pd
 
-from phlo.capabilities.runtime import RuntimeContext
+from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.hooks.emitters import (
     QualityResultEventContext,
     QualityResultEventEmitter,
@@ -51,6 +51,7 @@ from phlo_pandera.checks import (
     RangeCheck,
 )
 from phlo_pandera.contract import QualityCheckContract
+from phlo_pandera.evidence import EVIDENCE_PROVIDER
 from phlo_pandera.aggregate_checks import (
     execute_aggregate_check,
     fetch_counts,
@@ -201,8 +202,16 @@ def _make_emitters(
 
     """
     backend = query_engine_name(runtime, backend)
+    # The run-evidence store keeps only events correlated to a project and the
+    # run's logical id, so both come from the runtime's routing, as for
+    # ingestion. Without them every result was dropped.
+    routing = routing_from_context(runtime)
+    run_id = routing.run_id or runtime.run_id
+    project_id = None if routing.project_error else routing.project_id
     correlation = HookCorrelation(
-        run_id=runtime.run_id,
+        run_id=run_id,
+        project_id=project_id,
+        attempt=routing.attempt or 1,
         asset_key=asset_key,
         partition_key=partition_key_value,
         job_name=getattr(runtime, "job_name", None),
@@ -210,10 +219,12 @@ def _make_emitters(
     emitter = QualityResultEventEmitter(
         QualityResultEventContext(
             asset_key=asset_key,
-            run_id=runtime.run_id,
+            project_id=project_id,
+            run_id=run_id,
             partition_key=partition_key_value,
             tags={"source": source, "backend": backend},
             correlation=correlation,
+            evidence_provider=EVIDENCE_PROVIDER,
         )
     )
     telemetry = TelemetryEventEmitter(

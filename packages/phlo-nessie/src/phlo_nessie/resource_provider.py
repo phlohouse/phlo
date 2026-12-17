@@ -59,12 +59,14 @@ class NessieResourceProvider(ResourceProviderPlugin):
         from phlo.run_evidence.profiles import EvidenceProfileContribution
         from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
 
+        from phlo_nessie.resource import EVIDENCE_PROVIDER
+
         contribution = EvidenceProfileContribution(
             contribution_id="nessie.catalog",
-            provider="nessie",
+            provider=EVIDENCE_PROVIDER,
             profile_id="wap",
             profile_version="1",
-            stages=(RequiredEvidenceStage(stage_type="publish", provider="nessie"),),
+            stages=(RequiredEvidenceStage(stage_type="publish", provider=EVIDENCE_PROVIDER),),
             required_records=(RequiredEvidenceRecord(family="catalog_change", minimum=1),),
         )
         return [EvidenceProfileContributionSpec(name="nessie.catalog", provider=contribution)]

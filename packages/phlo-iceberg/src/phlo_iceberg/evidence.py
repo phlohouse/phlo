@@ -11,11 +11,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.run_evidence import emit_observation
+from phlo.run_evidence import current_evidence_scope, emit_observation
 from phlo.logging import get_logger
 from phlo.run_evidence.redaction import payload_checksum, safe_error_summary
 
 logger = get_logger(__name__)
+
+# The provider named by this package's evidence profile contribution.
+EVIDENCE_PROVIDER = "iceberg"
 
 
 def table_state(catalog: Any, table_name: str) -> dict[str, Any]:
@@ -94,6 +97,9 @@ def emit_mutation(
     never raises: persistence failures are logged so evidence collection can
     never alter the provider's own outcome.
     """
+    # A caller that does not pass its run correlation may still be running
+    # inside one (an ingestion provider's table write).
+    context = context or current_evidence_scope()
     if not context or not context.get("project_id") or not context.get("run_id"):
         return
     effective_status = status
@@ -117,9 +123,15 @@ def emit_mutation(
             project_id=context["project_id"],
             run_id=context["run_id"],
             attempt=context.get("attempt", 1),
-            observation_type="iceberg",
+            # A table mutation is the write half of publication; the catalogue
+            # merge that exposes it is the catalogue provider's publish stage.
+            observation_type="publish",
             status=effective_status,
             producer="phlo-iceberg",
+            evidence_provider=EVIDENCE_PROVIDER,
+            # One publish stage per table, so a run writing several tables
+            # keeps each table's write outcome.
+            asset_key=table_name,
             resources=[
                 {
                     "resource_kind": "iceberg_table",

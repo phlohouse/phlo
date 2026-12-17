@@ -36,6 +36,8 @@ from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 from phlo.wap_approval import model_approval
+from phlo.run_evidence.declared import evidence_providers_tag
+from phlo_dbt.evidence import EVIDENCE_PROVIDER
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.seeds import (
@@ -380,6 +382,7 @@ def _build_project_asset_specs(
             ASSET_TYPE_TAG: TRANSFORM,
             FULL_REFRESH_TAG: SUPPORTED,
             **_model_approval(props),
+            **evidence_providers_tag(EVIDENCE_PROVIDER),
         }
         if key_prefix:
             metadata = {**metadata, "dbt_project": project_name}

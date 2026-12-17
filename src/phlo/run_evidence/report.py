@@ -12,7 +12,8 @@ system's canonical run-report builder, layering reconciliation and redaction pri
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from dataclasses import fields as dataclass_fields
 from typing import Any, Protocol
 
 from phlo.run_evidence.reconciliation import TERMINAL_STATUSES, normalize_status
@@ -413,6 +414,57 @@ def _terminal_outcome(
     return TerminalOutcome(status, source, evidence_id, observed_at), None
 
 
+def _merge_attested_writes(resources: tuple[ReportResource, ...]) -> tuple[ReportResource, ...]:
+    """Show one write once when several providers attest it.
+
+    An ingestion provider and the table store it wrote through both record the
+    same table write: same role, identity, ref and resulting snapshot. They
+    read as one resource whose fields combine what each knew (the row count
+    from one, the schema from the other). Records that disagree on a field
+    stay separate, so a contradiction is never hidden.
+    """
+    merged: list[ReportResource] = []
+    by_write: dict[tuple[object, ...], int] = {}
+    for resource in resources:
+        identity = resource.resource_identity
+        if identity is None or not resource.snapshot_after:
+            merged.append(resource)
+            continue
+        key = (
+            resource.role.lower(),
+            resource.resource_kind,
+            identity.resource_type,
+            identity.resource_id,
+            identity.tenant,
+            resource.ref_name,
+            resource.snapshot_after,
+        )
+        index = by_write.get(key)
+        combined = None if index is None else _combine_resources(merged[index], resource)
+        if index is None or combined is None:
+            by_write.setdefault(key, len(merged))
+            merged.append(resource)
+        else:
+            merged[index] = combined
+    return tuple(merged)
+
+
+def _combine_resources(first: ReportResource, other: ReportResource) -> ReportResource | None:
+    """Fill ``first``'s unknown fields from ``other``; None when they disagree."""
+    updates: dict[str, object] = {}
+    for item in dataclass_fields(ReportResource):
+        if item.name == "resource_id":
+            continue
+        mine, theirs = getattr(first, item.name), getattr(other, item.name)
+        if theirs in (None, ()) or mine == theirs:
+            continue
+        if mine in (None, ()):
+            updates[item.name] = theirs
+        else:
+            return None
+    return replace(first, **updates)
+
+
 def build_run_report(
     store: RunReportStore, project_id: str, run_id: str, attempt: int
 ) -> RunReport:
@@ -426,7 +478,7 @@ def build_run_report(
         raise RunReportNotFound(f"run report {project_id}/{run_id}/{attempt} was not found")
 
     stages = tuple(_stage(row) for row in rows["stages"])
-    resources = tuple(_resource(row) for row in rows["resources"])
+    resources = _merge_attested_writes(tuple(_resource(row) for row in rows["resources"]))
     groups = {
         "inputs": tuple(item for item in resources if item.role.lower() in {"input", "inputs"}),
         "staging": tuple(item for item in resources if item.role.lower() in {"staged", "staging"}),

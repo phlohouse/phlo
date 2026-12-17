@@ -1025,7 +1025,7 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
         lambda *_args, **_kwargs: ("quality-passed", {}),
     )
     monkeypatch.setattr(
-        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args: True
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args, **_k: True
     )
     monkeypatch.setattr(
         "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None
@@ -2001,36 +2001,22 @@ def _transform_contribution(contribution_id: str, provider: str):
     )
 
 
-def test_wap_transform_slot_follows_the_active_transformation_provider(monkeypatch) -> None:
-    from phlo.orchestrators.wap.promotion import wap_required_contributions
+def test_wap_transform_contribution_follows_the_engine_the_run_used() -> None:
+    """dbt and phlo-transform projects each need only their own transform evidence."""
+    from phlo.orchestrators.wap.promotion import wap_run_contributions
 
     contributions = [
         _transform_contribution("dbt.transform", "dbt"),
         _transform_contribution("phlo-transform.transform", "transform"),
     ]
-    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
-    required = wap_required_contributions("dagster", contributions)
-    assert "phlo-transform.transform" in required
-    assert "dbt.transform" not in required
 
-    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "dbt")
-    required = wap_required_contributions("dagster", contributions)
-    assert "dbt.transform" in required
-    assert "phlo-transform.transform" not in required
+    def required(*used: str) -> tuple[str, ...]:
+        return wap_run_contributions(
+            "dagster", catalog_provider=None, used_providers=used, contributions=contributions
+        )
 
-
-def test_wap_transform_slot_defaults_to_dbt_when_no_provider_is_selected(
-    monkeypatch, tmp_path
-) -> None:
-    """A project with no selection is a dbt project, so only dbt's slot is required."""
-    from phlo.orchestrators.wap.promotion import wap_required_contributions
-
-    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
-    monkeypatch.chdir(tmp_path)
-    contributions = [
-        _transform_contribution("dbt.transform", "dbt"),
-        _transform_contribution("phlo-transform.transform", "transform"),
-    ]
-    required = wap_required_contributions("dagster", contributions)
-    assert "dbt.transform" in required
-    assert "phlo-transform.transform" not in required
+    assert "phlo-transform.transform" in required("transform")
+    assert "dbt.transform" not in required("transform")
+    assert "dbt.transform" in required("dbt")
+    assert "phlo-transform.transform" not in required("dbt")
+    assert not {"dbt.transform", "phlo-transform.transform"} & set(required("dlt"))

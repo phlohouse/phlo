@@ -588,7 +588,12 @@ def _collect_stage_gaps(
         )
         waived = no_data and requirement.allow_no_data
         if not matching_stages and not waived:
-            missing.append(f"stage:{requirement.stage_type}")
+            # Name the provider so a gap says whose evidence is missing.
+            missing.append(
+                f"stage:{requirement.stage_type}"
+                if requirement.provider is None
+                else f"stage:{requirement.stage_type}/{requirement.provider}"
+            )
             continue
         expected_statuses = requirement.allowed_statuses or (
             (requirement.required_status,) if requirement.required_status else ()

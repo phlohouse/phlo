@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from phlo.hooks.bus import get_hook_bus
@@ -19,6 +22,37 @@ from phlo.hooks.events import HookCorrelation, RunEvidenceObservationEvent, norm
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
+
+_EVIDENCE_SCOPE: ContextVar[dict[str, Any] | None] = ContextVar(
+    "phlo_run_evidence_scope", default=None
+)
+
+
+@contextmanager
+def evidence_scope(
+    *, project_id: str | None, run_id: str | None, attempt: int | None = 1
+) -> Iterator[None]:
+    """Make one run's correlation available to the capabilities it calls.
+
+    An asset provider wraps the work it delegates (a table write, say) in this
+    scope, so the delegated capability reports its own evidence for the same
+    run without every capability interface growing a correlation argument.
+    """
+    token = _EVIDENCE_SCOPE.set(
+        {"project_id": project_id, "run_id": run_id, "attempt": attempt}
+        if project_id and run_id
+        else None
+    )
+    try:
+        yield
+    finally:
+        _EVIDENCE_SCOPE.reset(token)
+
+
+def current_evidence_scope() -> dict[str, Any] | None:
+    """Return the enclosing run's ``project_id``/``run_id``/``attempt``, if any."""
+    scope = _EVIDENCE_SCOPE.get()
+    return dict(scope) if scope else None
 
 
 def _safe_text(value: object) -> str:
@@ -63,6 +97,8 @@ def emit_observation(
     status: str,
     run_status: str | None = None,
     producer: str,
+    evidence_provider: str | None = None,
+    tool: str | None = None,
     stage_id: str | None = None,
     asset_key: str | None = None,
     resources: list[dict[str, Any]] | None = None,
@@ -73,7 +109,13 @@ def emit_observation(
     event_id: str | None = None,
     identity_parts: tuple[object, ...] = (),
 ) -> None:
-    """Emit one stable, correlated observation after provider work completes."""
+    """Emit one stable, correlated observation after provider work completes.
+
+    ``evidence_provider`` is the ``provider`` of the emitter's evidence profile
+    contribution; the recorded stage carries it so the profile can match it.
+    ``tool`` names the tool whose stage the observation adds to (it must match
+    that stage's lifecycle events, whose stage records are immutable).
+    """
     try:
         try:
             normalized_attempt = normalize_attempt(attempt)
@@ -116,6 +158,8 @@ def emit_observation(
                 *identity_parts,
             ),
             producer=producer,
+            evidence_provider=evidence_provider,
+            tool=tool,
             observation_type=observation_type,
             status=status,
             run_status=run_status,

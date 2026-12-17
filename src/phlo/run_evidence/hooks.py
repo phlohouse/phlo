@@ -58,6 +58,11 @@ _LIFECYCLE_EVENT_TYPES = {
 }
 
 
+# Stages from emitters that do not say which provider they are evidence for.
+# They count for profile stages that name no provider, never for one that does.
+UNDECLARED_EVIDENCE_PROVIDER = "hook"
+
+
 def _stable_id(*parts: str) -> str:
     return hashlib.sha256("\x00".join(parts).encode("utf-8")).hexdigest()[:32]
 
@@ -195,9 +200,21 @@ def _stage_for_event(event: HookEvent, *, project_id: str, run_id: str) -> RunSt
     if isinstance(event, RunEvidenceObservationEvent):
         asset = event.correlation.asset_key
     check_name = getattr(event, "check_name", None)
-    stage_key = check_name or asset or getattr(event.correlation, "job_name", None) or stage_type
+    # A check is identified by its asset too: the same contract check runs
+    # once per asset in a multi-asset run.
+    check_key = f"{asset}:{check_name}" if check_name and asset else check_name
+    stage_key = check_key or asset or getattr(event.correlation, "job_name", None) or stage_type
+    provider = event.evidence_provider or UNDECLARED_EVIDENCE_PROVIDER
+    # Two providers can report the same stage of one asset (a table write and
+    # its catalogue publication are both "publish"), so a declared provider is
+    # part of the stage identity. Undeclared events keep their original IDs.
+    identity = (
+        (stage_type, str(stage_key))
+        if event.evidence_provider is None
+        else (stage_type, provider, str(stage_key))
+    )
     stage_id = getattr(event, "stage_id", None) or _stable_id(
-        project_id, run_id, str(event.correlation.attempt), stage_type, str(stage_key)
+        project_id, run_id, str(event.correlation.attempt), *identity
     )
     status = getattr(event, "status", None) or "observed"
     if status in {"started", "start", "running"}:
@@ -213,7 +230,7 @@ def _stage_for_event(event: HookEvent, *, project_id: str, run_id: str) -> RunSt
         run_id=run_id,
         stage_id=stage_id,
         stage_type=stage_type,
-        provider="hook",
+        provider=provider,
         tool=getattr(event, "tool", None) or getattr(event, "target_system", None),
         asset=asset,
         status=status,
@@ -244,7 +261,12 @@ def _quality_for_event(
         project_id=project_id,
         run_id=run_id,
         quality_result_id=_stable_id(
-            project_id, run_id, str(event.correlation.attempt), "quality", event.check_name
+            project_id,
+            run_id,
+            str(event.correlation.attempt),
+            "quality",
+            *((event.asset_key,) if event.asset_key else ()),
+            event.check_name,
         ),
         check_id=event.check_name,
         attempt=event.correlation.attempt,

@@ -99,6 +99,9 @@ class _ContextEmitterBase:
         context = asdict(self._context)
         context.pop("tags", None)
         context.pop("correlation", None)
+        # The evidence provider names who the event is evidence for, not which
+        # work it reports, so it stays out of the retry identity.
+        context.pop("evidence_provider", None)
         correlation = asdict(event.correlation)
         correlation = {
             key: correlation.get(key)
@@ -140,6 +143,7 @@ class IngestionEventContext:
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation | None = None
     producer: str = "phlo"
+    evidence_provider: str | None = None
 
 
 class IngestionEventEmitter(_ContextEmitterBase):
@@ -183,6 +187,7 @@ class IngestionEventEmitter(_ContextEmitterBase):
                 event_type=event_type,
                 event_id=event_id or "",
                 producer=self._context.producer,
+                evidence_provider=self._context.evidence_provider,
                 asset_key=self._context.asset_key,
                 table_name=self._context.table_name,
                 group_name=self._context.group_name,
@@ -219,6 +224,7 @@ class TransformEventContext:
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation | None = None
     producer: str = "phlo"
+    evidence_provider: str | None = None
 
 
 class TransformEventEmitter(_ContextEmitterBase):
@@ -262,6 +268,7 @@ class TransformEventEmitter(_ContextEmitterBase):
                 event_type=event_type,
                 event_id=event_id or "",
                 producer=self._context.producer,
+                evidence_provider=self._context.evidence_provider,
                 tool=self._context.tool,
                 project_dir=self._context.project_dir,
                 target=self._context.target,
@@ -295,6 +302,7 @@ class PublishEventContext:
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation | None = None
     producer: str = "phlo"
+    evidence_provider: str | None = None
 
 
 class PublishEventEmitter(_ContextEmitterBase):
@@ -334,6 +342,7 @@ class PublishEventEmitter(_ContextEmitterBase):
                 event_type=event_type,
                 event_id=event_id or "",
                 producer=self._context.producer,
+                evidence_provider=self._context.evidence_provider,
                 asset_key=self._context.asset_key,
                 target_system=self._context.target_system,
                 tables=self._context.tables.copy(),
@@ -362,6 +371,7 @@ class QualityResultEventContext:
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation | None = None
     producer: str = "phlo"
+    evidence_provider: str | None = None
 
 
 class QualityResultEventEmitter(_ContextEmitterBase):
@@ -383,6 +393,7 @@ class QualityResultEventEmitter(_ContextEmitterBase):
                 event_type="quality.result",
                 event_id=event_id or "",
                 producer=self._context.producer,
+                evidence_provider=self._context.evidence_provider,
                 asset_key=self._context.asset_key,
                 check_name=check_name,
                 passed=passed,
@@ -412,6 +423,7 @@ class LineageEventContext:
     tags: dict[str, str] = field(default_factory=dict)
     correlation: HookCorrelation | None = None
     producer: str = "phlo"
+    evidence_provider: str | None = None
     operation_id: str | None = None
 
 
@@ -443,6 +455,7 @@ class LineageEventEmitter(_ContextEmitterBase):
                 event_type="lineage.edges",
                 event_id=event_id or "",
                 producer=self._context.producer,
+                evidence_provider=self._context.evidence_provider,
                 edges=list(edges),
                 asset_keys=list(asset_keys) if asset_keys else [],
                 metadata=metadata or {},

@@ -119,5 +119,16 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
     if resolution is None or (catalog is not None and resolution.provider is not catalog):
         raise ValueError("WAP process catalog does not match launch context")
     current = resolve_wap_context(context.get("environment"), resolution=resolution)
-    if current.to_dict() != context:
-        raise ValueError("WAP launch context configuration drift; retain branch and review")
+    current_context = current.to_dict()
+    if current_context != context:
+        # Name what drifted (never the values) so an operator can see which
+        # setting changed between launch and promotion.
+        drifted = sorted(
+            str(key)
+            for key in {*current_context, *context}
+            if current_context.get(str(key)) != context.get(key)
+        )
+        raise ValueError(
+            "WAP launch context configuration drift in "
+            f"{', '.join(drifted)}; retain branch and review"
+        )
