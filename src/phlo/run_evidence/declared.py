@@ -1,32 +1,40 @@
 """Which run-evidence providers an asset says will report for it.
 
-An asset definition names, in one tag, the providers whose evidence profile
-contributions its materialization satisfies (the ingestion provider, the
-quality provider that validates it, the transformation provider). When a run
-is reconciled, the orchestrator reads the tag from the run's assets, so the
-run is held to those providers' contributions even if one of them recorded
+An asset definition names, one tag per provider, the providers whose evidence
+profile contributions its materialization satisfies (the ingestion provider,
+the quality provider that validates it, the transformation provider). When a
+run is reconciled, the orchestrator reads these tags from the run's assets, so
+the run is held to those providers' contributions even if one of them recorded
 nothing; that is how silently dropped evidence shows up as a gap.
+
+Tags are ``phlo/evidence.<provider>: declared``: orchestrators such as Dagster
+only accept short ``[A-Za-z0-9_.-]`` tag values, so a list cannot be one value.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-EVIDENCE_PROVIDERS_TAG = "phlo/evidence_providers"
+EVIDENCE_PROVIDER_TAG_PREFIX = "phlo/evidence."
+DECLARED = "declared"
 
 
 def evidence_providers_tag(*providers: str | None) -> dict[str, str]:
-    """Return the asset tag declaring ``providers`` (empty when there are none)."""
+    """Return the asset tags declaring ``providers`` (empty when there are none)."""
     names = sorted({name.strip() for name in providers if name and name.strip()})
-    return {EVIDENCE_PROVIDERS_TAG: ",".join(names)} if names else {}
+    return {f"{EVIDENCE_PROVIDER_TAG_PREFIX}{name}": DECLARED for name in names}
 
 
 def declared_evidence_providers(tags: Mapping[str, object] | None) -> frozenset[str]:
     """Return the providers an asset's tags declare."""
-    value = (tags or {}).get(EVIDENCE_PROVIDERS_TAG)
-    if not isinstance(value, str):
-        return frozenset()
-    return frozenset(name.strip() for name in value.split(",") if name.strip())
+    return frozenset(
+        key.removeprefix(EVIDENCE_PROVIDER_TAG_PREFIX)
+        for key, value in (tags or {}).items()
+        if isinstance(key, str)
+        and key.startswith(EVIDENCE_PROVIDER_TAG_PREFIX)
+        and len(key) > len(EVIDENCE_PROVIDER_TAG_PREFIX)
+        and value == DECLARED
+    )
 
 
 def union_declared_providers(all_tags: Iterable[Mapping[str, object] | None]) -> frozenset[str]:
@@ -38,7 +46,7 @@ def union_declared_providers(all_tags: Iterable[Mapping[str, object] | None]) ->
 
 
 __all__ = [
-    "EVIDENCE_PROVIDERS_TAG",
+    "EVIDENCE_PROVIDER_TAG_PREFIX",
     "declared_evidence_providers",
     "evidence_providers_tag",
     "union_declared_providers",

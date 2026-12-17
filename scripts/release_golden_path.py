@@ -1131,6 +1131,35 @@ def audited_denials(config: RunConfig, subject: str) -> int:
     return int(_stack_psql(config, query) or 0)
 
 
+def verify_promoted_run_evidence_complete(config: RunConfig, wap_run: WapRun) -> None:
+    """Require the promoted WAP run's evidence to reconcile complete.
+
+    Promotion reconciles the run against the WAP evidence profile of the
+    providers it used; any stage, record or terminal event those providers did
+    not record leaves it incomplete. The WAP report names what was missing.
+    """
+    deadline = time.monotonic() + RUN_REPORT_TIMEOUT_SECONDS
+    completeness: object = None
+    while time.monotonic() < deadline:
+        payload = fetch_run_report(config, wap_run, config.report_token)
+        lifecycle = payload.get("lifecycle")
+        run = lifecycle.get("run") if isinstance(lifecycle, dict) else None
+        completeness = run.get("evidence_completeness") if isinstance(run, dict) else None
+        if completeness == "complete":
+            return
+        _sleep(1)
+    report_path = config.project_dir / ".phlo" / "wap-reports" / f"{wap_run.logical_run_id}.json"
+    try:
+        wap_report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        wap_report = {}
+    raise RuntimeError(
+        f"promoted WAP run {wap_run.logical_run_id} evidence is {completeness!r}, not complete; "
+        f"missing: {wap_report.get('missing_evidence')!r}, "
+        f"profile: {wap_report.get('evidence_profile')!r}"
+    )
+
+
 def verify_api_access_matrix(config: RunConfig, wap_run: WapRun) -> dict[str, object]:
     """Demonstrate the API's 401, 403 and 503 responses on the running stack.
 
@@ -2481,7 +2510,12 @@ class _CandidateJourney:
         assert isinstance(wap_run, WapRun)
         configure_report_token(self.config, wap_run, self.config.report_token)
         verify_run_report(self.config, wap_run)
-        return {"logical_run_id": wap_run.logical_run_id, "scope_mismatch_denied": True}, []
+        verify_promoted_run_evidence_complete(self.config, wap_run)
+        return {
+            "logical_run_id": wap_run.logical_run_id,
+            "scope_mismatch_denied": True,
+            "evidence_completeness": "complete",
+        }, []
 
     def prove_api_access_matrix(self) -> _StepOutput:
         wap_run = self.promoted_wap_run
@@ -2841,6 +2875,7 @@ def main_source(args: argparse.Namespace) -> int:
         wait_for_wap_promotion(config, promoted_wap_run)
         configure_report_token(config, promoted_wap_run, config.report_token)
         verify_run_report(config, promoted_wap_run)
+        verify_promoted_run_evidence_complete(config, promoted_wap_run)
         verify_api_access_matrix(config, promoted_wap_run)
     except Exception as exc:
         primary_error = exc

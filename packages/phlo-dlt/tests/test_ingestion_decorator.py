@@ -672,7 +672,8 @@ def test_dlt_ingestion_asset_has_provider_neutral_metadata() -> None:
     assert asset.tags["provider"] == "dlt"
     assert asset.tags["asset_type"] == "ingestion"
     # A validated table is evidence for dlt and for its Pandera contract.
-    assert asset.tags["phlo/evidence_providers"] == "dlt,pandera"
+    assert asset.tags["phlo/evidence.dlt"] == "declared"
+    assert asset.tags["phlo/evidence.pandera"] == "declared"
     assert asset.metadata["provider"] == "dlt"
     assert asset.metadata["asset_type"] == "ingestion"
     assert asset.metadata["table_name"] == "events"

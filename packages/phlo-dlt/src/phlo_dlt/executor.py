@@ -82,7 +82,7 @@ from phlo.hooks import (
     TelemetryEventEmitter,
 )
 from phlo._attempt import normalize_attempt
-from phlo.run_evidence import emit_lifecycle_safely, emit_observation
+from phlo.run_evidence import emit_lifecycle_safely, emit_observation, evidence_scope
 from phlo.run_evidence.redaction import safe_error_summary
 from phlo.capabilities.history import HistoryWriteError
 from phlo.capabilities.interfaces import TableStore
@@ -961,8 +961,13 @@ class DltIngester(BaseIngester):
             }
             evidence_resources.append(output_resource)
 
-            with phlo_observe.stage(
-                "write", detail=f"{self.merge_strategy} into {self.table_config.full_table_name}"
+            with (
+                phlo_observe.stage(
+                    "write",
+                    detail=f"{self.merge_strategy} into {self.table_config.full_table_name}",
+                ),
+                # The table store reports its own write evidence for this run.
+                evidence_scope(project_id=project_id, run_id=run_id, attempt=attempt),
             ):
                 merge_metrics = merge_to_table_store(
                     log=self.logger,

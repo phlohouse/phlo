@@ -6,7 +6,12 @@ required-evidence profiles, report building, and SQLite/Postgres stores
 with idempotency-conflict semantics.
 """
 
-from phlo.run_evidence.emit import emit_lifecycle_safely, emit_observation
+from phlo.run_evidence.emit import (
+    current_evidence_scope,
+    emit_lifecycle_safely,
+    emit_observation,
+    evidence_scope,
+)
 from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 from phlo.run_evidence.models import (
     RUN_EVIDENCE_SCHEMA_VERSION,
@@ -80,6 +85,8 @@ __all__ = [
     "RunStage",
     "StagedObject",
     "emit_observation",
+    "current_evidence_scope",
+    "evidence_scope",
     "emit_lifecycle_safely",
     "SQLiteRunEvidenceStore",
     "default_run_evidence_store",

@@ -79,3 +79,28 @@ def test_mutation_error_is_bounded_and_does_not_retain_provider_pii(monkeypatch)
     assert "customer@example.com" not in captured[0]["error"]
     assert "acct-123" not in captured[0]["error"]
     assert "fingerprint:" in captured[0]["error"]
+
+
+def test_mutation_inside_a_run_scope_reports_for_that_run(monkeypatch) -> None:
+    """Callers that write through the table store need not pass their correlation."""
+    from phlo.run_evidence import evidence_scope
+
+    captured: list[dict[str, object]] = []
+    monkeypatch.setattr(evidence, "emit_observation", lambda **kwargs: captured.append(kwargs))
+    kwargs = dict(
+        table_name="raw.events",
+        ref="main",
+        operation="merge",
+        status="success",
+        before={"state": "absent"},
+        after={"state": "present", "snapshot_id": "s1"},
+    )
+    evidence.emit_mutation(context=None, **kwargs)
+    assert captured == []
+    with evidence_scope(project_id="project", run_id="run", attempt=3):
+        evidence.emit_mutation(context=None, **kwargs)
+    evidence.emit_mutation(context=None, **kwargs)
+    assert [(c["project_id"], c["run_id"], c["attempt"]) for c in captured] == [
+        ("project", "run", 3)
+    ]
+    assert captured[0]["asset_key"] == "raw.events"

@@ -15,7 +15,6 @@ from phlo.hooks.emitters import (
 from phlo.hooks.events import HookCorrelation, IngestionEvent, RunEvidenceObservationEvent
 from phlo.run_evidence import SQLiteRunEvidenceStore
 from phlo.run_evidence.declared import (
-    EVIDENCE_PROVIDERS_TAG,
     declared_evidence_providers,
     evidence_providers_tag,
     union_declared_providers,
@@ -135,8 +134,16 @@ def test_evidence_provider_does_not_change_the_retry_event_id() -> None:
 
 
 def test_asset_tags_declare_evidence_providers() -> None:
+    from dagster._utils.tags import normalize_tags
+
+    # Orchestrators accept the tags as strict definition tags.
+    normalize_tags(evidence_providers_tag("dlt", "pandera"), strict=True)
     tags = {**evidence_providers_tag("ingestor", None, "checker", "ingestor"), "other": "x"}
-    assert tags[EVIDENCE_PROVIDERS_TAG] == "checker,ingestor"
+    assert tags == {
+        "phlo/evidence.checker": "declared",
+        "phlo/evidence.ingestor": "declared",
+        "other": "x",
+    }
     assert declared_evidence_providers(tags) == {"checker", "ingestor"}
     assert evidence_providers_tag(None) == {}
     assert union_declared_providers([tags, None, evidence_providers_tag("builder")]) == {
