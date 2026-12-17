@@ -40,7 +40,8 @@ def test_properties_configure_rest_catalog_with_oauth2(monkeypatch) -> None:
     assert props["iceberg.rest-catalog.oauth2.credential"] == "writer:writer-secret"
     assert props["iceberg.rest-catalog.vended-credentials-enabled"] == "true"
     assert props["s3.path-style-access"] == "true"
-    assert props["s3.endpoint"] == "http://minio:9000"
+    # Trino resolves the endpoint from its own environment, as its main catalog does.
+    assert props["s3.endpoint"] == "${ENV:S3_ENDPOINT}"
 
 
 def test_trino_and_pyiceberg_use_saved_oauth_identity_not_principal_name(monkeypatch, tmp_path):

@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import dagster as dg
@@ -310,8 +310,10 @@ def test_caller_tags_cannot_exempt_ordinary_asset_from_wap(execution, monkeypatc
         "phlo/skip_wap": "true",
     }
     context = SimpleNamespace(run=SimpleNamespace(run_id="ordinary-run", tags=tags))
-    with pytest.raises(ValueError, match="Missing WAP manifest"):
+    with pytest.raises(dg.Failure, match="Missing WAP manifest") as refused:
         list(adapter._execute_asset(context, spec))
+    # Retrying cannot turn a run into the launch it is not.
+    assert refused.value.allow_retries is False
     assert verified == ["ordinary-run"]
     assert writes == []
 
@@ -395,7 +397,7 @@ def test_wap_projects_run_cron_assets_through_wap_schedules(
     monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
     launches = []
 
-    def launch(trigger, keys, partition):
+    def launch(trigger, keys, partition, partitioned=()):
         launches.append((trigger, list(keys), partition))
         return "Launched WAP run"
 
@@ -729,3 +731,73 @@ def test_a_transient_error_is_still_retried():
     attempts, result = _attempts_until_failure(ConnectionError("source reset the connection"))
     assert attempts == 3
     assert not result.success
+
+
+def test_a_wap_cron_runs_unpartitioned_and_partitioned_assets_as_one_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Seeds, daily marts and exports on one cron publish as one commit per tick.
+
+    Only a second partitioning on the same cron needs its own schedule.
+    """
+    import phlo.infrastructure
+
+    from phlo.capabilities.specs import PartitionSpec
+    from phlo_dagster import wap_schedules
+
+    monkeypatch.setattr(
+        phlo.infrastructure, "load_wap_config", lambda: SimpleNamespace(enabled=True)
+    )
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    launches = []
+
+    def launch(trigger, keys, partition, partitioned):
+        launches.append((list(keys), partition, list(partitioned)))
+        return "Launched WAP run"
+
+    monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)
+
+    def spec(key: str, cron: str, partitions: PartitionSpec | None) -> AssetSpec:
+        return AssetSpec(
+            key=key,
+            group="orders",
+            description=key,
+            partitions=partitions,
+            run=RunSpec(fn=lambda runtime: [], cron=cron),
+        )
+
+    daily = PartitionSpec(kind="daily")
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[
+            spec("seed_regions", "0 2 * * *", None),
+            spec("orders", "0 2 * * *", daily),
+            spec("fct_orders", "0 2 * * *", daily),
+            spec("orders_export", "0 2 * * *", None),
+            spec("legacy_daily", "0 3 * * *", daily),
+            spec(
+                "legacy_daily_2020",
+                "0 3 * * *",
+                PartitionSpec(kind="daily", start_date=date(2020, 1, 1)),
+            ),
+            spec("legacy_seed", "0 3 * * *", None),
+        ],
+        checks=[],
+        resources=[],
+    )
+
+    by_cron: dict[str, list] = {}
+    for schedule in definitions.schedules:
+        by_cron.setdefault(schedule.cron_schedule, []).append(schedule)
+    assert len(by_cron["0 2 * * *"]) == 1
+    assert len(by_cron["0 3 * * *"]) == 3
+
+    tick = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+    with dg.build_schedule_context(scheduled_execution_time=tick) as context:
+        by_cron["0 2 * * *"][0].evaluate_tick(context)
+    assert launches == [
+        (
+            ["fct_orders", "orders", "orders_export", "seed_regions"],
+            "2026-12-16",
+            ["fct_orders", "orders"],
+        )
+    ]

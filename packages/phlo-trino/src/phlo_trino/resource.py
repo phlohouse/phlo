@@ -28,7 +28,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-import os
 import re
 import time
 from typing import Any, Iterable
@@ -63,6 +62,8 @@ logger = get_logger(__name__)
 _MAINTENANCE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CATALOG_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _OWNED_WAP_REF_PREFIX = "pipeline-run-"
+# Trino resolves this in catalog properties from its own environment.
+TRINO_S3_ENDPOINT = "${ENV:S3_ENDPOINT}"
 # Table formats with no catalog service, and the bundled catalog that reads each.
 _FILE_TABLE_CATALOGS = {"delta": "delta"}
 
@@ -350,7 +351,6 @@ class TrinoResource:
         from phlo.plugins.object_store import object_store_addressing
 
         store = object_store_addressing()
-        s3_endpoint = os.environ.get("S3_ENDPOINT") or store.endpoint
         catalog = {
             "iceberg.catalog.type": "nessie",
             "iceberg.nessie-catalog.uri": f"{scheme}://nessie:19120/api/v2",
@@ -364,7 +364,9 @@ class TrinoResource:
         return {
             **catalog,
             "fs.native-s3.enabled": "true",
-            "s3.endpoint": s3_endpoint,
+            # Trino's own S3_ENDPOINT, as its main iceberg catalog reads it, so
+            # a run catalog reaches the store the same way (https with TLS on).
+            "s3.endpoint": TRINO_S3_ENDPOINT,
             "s3.path-style-access": "true" if store.path_style else "false",
             "s3.region": store.region,
         }

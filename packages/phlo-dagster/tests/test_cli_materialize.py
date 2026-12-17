@@ -17,6 +17,13 @@ from phlo.config_schema import WapConfig
 
 from phlo_dagster.cli_materialize import materialize, wait_for_dagster_runtime
 
+
+@pytest.fixture(autouse=True)
+def _isolated_wap_queue(monkeypatch, tmp_path):
+    """WAP launches queue in the project's .phlo: keep each test's out of the checkout."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 
@@ -277,7 +284,8 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
     async def resolve(*, selection, **kwargs):
         captured["selection"] = selection
         captured["resolve"] = kwargs
-        return WapSelection(keys=keys, partitioned=partitioned)
+        partitioned_keys = keys if partitioned is True else tuple(partitioned or ())
+        return WapSelection(keys=keys, partitioned_keys=partitioned_keys)
 
     class Launch:
         context = None
@@ -293,6 +301,7 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
 
     def prepare(**kwargs):
         captured["sealed"] = tuple(kwargs["asset_selection"])
+        captured["partitioning"] = kwargs.get("partitioning")
         return Launch(kwargs["asset_selection"])
 
     async def launch(**kwargs):
@@ -326,6 +335,38 @@ def test_enabled_wap_materializes_a_selection_as_one_run(monkeypatch) -> None:
     payload = json.loads(result.output)
     assert payload["data"]["assets"] == list(keys)
     assert payload["data"]["selection"] == "group:orders"
+
+
+def test_enabled_wap_runs_unpartitioned_assets_with_a_partition_in_one_run(monkeypatch) -> None:
+    """Seeds and exports around daily marts launch, seal and publish as one run."""
+    from phlo.orchestrators.wap.context import WapPartitioning
+
+    keys = ("dlt_orders", "fct_orders", "orders_export", "seed_regions")
+    captured = _capture_launch(monkeypatch, keys=keys, partitioned=("dlt_orders", "fct_orders"))
+
+    result = CliRunner().invoke(
+        materialize, ["--select", "group:orders", "--partition", "2026-12-15", "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert captured["sealed"] == keys
+    assert captured["partitioning"] == WapPartitioning("2026-12-15", ("dlt_orders", "fct_orders"))
+    assert captured["launch"]["asset_selection"] == list(keys)
+    assert captured["launch"]["partition_key"] == "2026-12-15"
+    payload = json.loads(result.output)
+    assert payload["data"]["partitioned_assets"] == ["dlt_orders", "fct_orders"]
+
+
+def test_enabled_wap_refuses_partitioned_assets_without_a_partition(monkeypatch) -> None:
+    captured = _capture_launch(
+        monkeypatch, keys=("dlt_orders", "seed_regions"), partitioned=("dlt_orders",)
+    )
+
+    result = CliRunner().invoke(materialize, ["--select", "group:orders", "--no-default-partition"])
+
+    assert result.exit_code != 0
+    assert "pass --partition" in result.output
+    assert "sealed" not in captured
 
 
 def test_enabled_wap_drops_the_default_partition_for_unpartitioned_assets(monkeypatch) -> None:
@@ -1015,3 +1056,38 @@ def test_a_partition_the_asset_does_not_have_is_named() -> None:
         "'dlt_events' has no partition '2024-01-01'."
     ]
     assert unknown_partition_hint(["other"], "dlt_events") is None
+
+
+def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -> None:
+    """A run of a table a schedule is still writing stages on what it publishes."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from phlo.orchestrators.wap import serial
+    from phlo.wap_evidence import WapEvidence
+
+    captured = _capture_launch(monkeypatch, keys=("dlt_orders",), partitioned=False)
+    evidence = WapEvidence(Path(serial.project_launch_queue().project_root))
+    evidence.directory.mkdir(parents=True)
+    report = evidence.report_path("cron-open")
+    report.write_text(
+        json.dumps(
+            {
+                "status": "promotion_pending",
+                "created_at": datetime.now(UTC).isoformat(),
+                "asset_selection": ["dlt_orders"],
+            }
+        )
+    )
+
+    def settle(seconds):
+        assert "sealed" not in captured  # nothing is prepared while it is open
+        report.write_text(report.read_text().replace("promotion_pending", "promoted"))
+
+    monkeypatch.setattr(serial, "_sleep", settle)
+
+    result = CliRunner().invoke(materialize, ["dlt_orders"])
+
+    assert result.exit_code == 0, result.output
+    assert "Waiting for earlier WAP runs of dlt_orders to settle: cron-open" in result.output
+    assert captured["sealed"] == ("dlt_orders",)

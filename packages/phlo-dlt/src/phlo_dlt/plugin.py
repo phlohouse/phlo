@@ -325,18 +325,9 @@ class DLTIngestionProvider(IngestionProviderPlugin):
 
 def with_load_columns(schema: Any) -> Any:
     """Add the columns DLT and phlo-dlt write on every row to a requested pyarrow schema."""
-    import pyarrow as pa
+    from phlo_dlt.dlt_helpers import with_load_columns as add_load_columns
 
-    load_columns = [
-        pa.field("_dlt_load_id", pa.string(), nullable=False),
-        pa.field("_dlt_id", pa.string(), nullable=False),
-        pa.field("_phlo_row_id", pa.string(), nullable=False),
-        pa.field("_phlo_ingested_at", pa.timestamp("us", tz="UTC"), nullable=False),
-        pa.field("_phlo_partition_date", pa.string(), nullable=False),
-        pa.field("_phlo_run_id", pa.string(), nullable=False),
-    ]
-    present = set(schema.names)
-    return pa.schema([*schema, *(field for field in load_columns if field.name not in present)])
+    return add_load_columns(schema)
 
 
 class DltWorkflowAuthoringProvider:

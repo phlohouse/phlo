@@ -701,6 +701,46 @@ def _dlt_data_type(arrow_type: Any) -> str | None:
     return None
 
 
+def with_load_columns(schema: Any, *, phlo_columns: bool = True) -> Any:
+    """Add the load columns every DLT row carries to a declared table schema.
+
+    DLT writes ``_dlt_load_id`` and ``_dlt_id`` on every row and phlo-dlt adds
+    ``_phlo_row_id``, ``_phlo_ingested_at``, ``_phlo_partition_date`` and
+    ``_phlo_run_id`` unless ``phlo_columns`` is false. Columns the schema
+    already declares are kept as written. A schema that is not a pyarrow
+    schema but can convert itself (``as_arrow()``) is converted first; any
+    other value is returned unchanged.
+    """
+    import pyarrow as pa
+
+    if schema is None:
+        return None
+    load_columns = [
+        pa.field("_dlt_load_id", pa.string(), nullable=False),
+        pa.field("_dlt_id", pa.string(), nullable=False),
+    ]
+    if phlo_columns:
+        load_columns += [
+            pa.field("_phlo_row_id", pa.string(), nullable=False),
+            pa.field("_phlo_ingested_at", pa.timestamp("us", tz="UTC"), nullable=False),
+            pa.field("_phlo_partition_date", pa.string(), nullable=False),
+            pa.field("_phlo_run_id", pa.string(), nullable=False),
+        ]
+    if isinstance(schema, pa.Schema):
+        present = set(schema.names)
+    else:
+        present = {getattr(field, "name", None) for field in getattr(schema, "fields", ())}
+    missing = [field for field in load_columns if field.name not in present]
+    if not missing:
+        return schema
+    if not isinstance(schema, pa.Schema):
+        as_arrow = getattr(schema, "as_arrow", None)
+        if not callable(as_arrow):
+            return schema
+        schema = as_arrow()
+    return pa.schema([*schema, *missing], metadata=schema.metadata)
+
+
 def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
     """Give rows from a plain Python iterable the table's name and column types.
 
