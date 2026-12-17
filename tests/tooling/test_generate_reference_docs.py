@@ -128,7 +128,9 @@ def test_compatibility_surface_covers_only_blessed_core_surfaces() -> None:
         "phlo-sling",
     )
     assert covered["phlo init"] == "phlo" and covered["phlo dev"] == "phlo-dagster"
-    assert not {"phlo mcp", "phlo sling", "phlo transform"} & covered.keys()
+    assert not {"phlo mcp", "phlo sling"} & covered.keys()
+    # phlo-transform is blessed core (ADR 0126), so its command group is covered.
+    assert covered["phlo transform"] == "phlo-transform"
     assert all(
         "help" not in parameter for item in surface["cli"] for parameter in item["parameters"]
     )

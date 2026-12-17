@@ -1961,3 +1961,34 @@ def test_wap_cleanup_retains_unacknowledged_merge_past_retention(monkeypatch, tm
     report = WapEvidence(tmp_path).read_report(logical_run_id)
     assert report["status"] == "promotion_pending"
     assert report["merge_state"] == "merge_started"
+
+
+def _transform_contribution(contribution_id: str, provider: str):
+    from phlo.run_evidence.profiles import EvidenceProfileContribution
+    from phlo.run_evidence.reconciliation import RequiredEvidenceStage
+
+    return EvidenceProfileContribution(
+        contribution_id=contribution_id,
+        provider=provider,
+        profile_id="wap",
+        profile_version="1",
+        stages=(RequiredEvidenceStage(stage_type="transform", provider=provider),),
+    )
+
+
+def test_wap_transform_slot_follows_the_active_transformation_provider(monkeypatch) -> None:
+    from phlo_dagster import wap_sensors
+
+    contributions = [
+        _transform_contribution("dbt.transform", "dbt"),
+        _transform_contribution("phlo-transform.transform", "transform"),
+    ]
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
+    required = wap_sensors._wap_required_contributions(contributions)
+    assert "phlo-transform.transform" in required
+    assert "dbt.transform" not in required
+
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "dbt")
+    required = wap_sensors._wap_required_contributions(contributions)
+    assert "dbt.transform" in required
+    assert "phlo-transform.transform" not in required

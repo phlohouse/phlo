@@ -99,6 +99,8 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     contribution = image_build(tmp_path)
     assert contribution is not None
     assert contribution.extension_points == ("phlo-runtime",)
+    # The engine's state store travels with the tables it describes in a backup.
+    assert contribution.state_paths == (".phlo/transform",)
     # Nothing is compiled by default; setting the argument compiles that commit.
     assert contributed_build_args([contribution])["PHLO_TRANSFORM_REF"] == "${PHLO_TRANSFORM_REF:-}"
     # The pinned engine image is addressed by revision and digest.
@@ -122,3 +124,17 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
 def test_the_engine_build_is_registered_for_images() -> None:
     names = {item.value for item in entry_points(group="phlo.image_builds")}
     assert "phlo_transform.image_build:image_build" in names
+
+
+def test_state_paths_follow_each_workspace(tmp_path, monkeypatch) -> None:
+    from phlo_transform.image_build import state_paths
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("PHLO_TRANSFORM_ROOT", raising=False)
+    workspace = tmp_path / "workflows" / "transforms" / "native"
+    workspace.mkdir(parents=True)
+    (workspace / "phlo.toml").write_text("[transform]\n")
+    assert state_paths(tmp_path) == ("workflows/transforms/native/.phlo/transform",)
+
+    monkeypatch.setenv("PHLO_TRANSFORM_ROOT", "workflows/transforms/native")
+    assert state_paths(tmp_path) == ("workflows/transforms/native/.phlo/transform",)

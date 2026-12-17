@@ -1,0 +1,133 @@
+"""Run evidence and lineage events for Phlo Transform runs.
+
+A transform run reports itself through the same provider-neutral hook events
+as dbt: ``transform.start`` and ``transform.end`` around the engine invocation,
+with the built relations, and ``lineage.edges`` from each model's upstream
+assets. The run-evidence store, catalogues and lineage sinks then see
+phlo-transform tables without knowing which engine built them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from phlo.capabilities import EvidenceProfileContributionSpec
+from phlo.capabilities.runtime import RuntimeContext
+from phlo.hooks import (
+    HookCorrelation,
+    LineageEventContext,
+    LineageEventEmitter,
+    TransformEventContext,
+    TransformEventEmitter,
+)
+
+from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
+
+TOOL = "phlo-transform"
+PROVIDER = "transform"
+CONTRIBUTION_ID = "phlo-transform.transform"
+
+
+def evidence_profile_contributions() -> list[EvidenceProfileContributionSpec]:
+    """Declare the transform stage this provider fills in the WAP profile."""
+    from phlo.run_evidence.profiles import EvidenceProfileContribution
+    from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
+
+    contribution = EvidenceProfileContribution(
+        contribution_id=CONTRIBUTION_ID,
+        provider=PROVIDER,
+        profile_id="wap",
+        profile_version="1",
+        stages=(RequiredEvidenceStage(stage_type="transform", provider=PROVIDER),),
+        required_records=(RequiredEvidenceRecord(family="artifact", minimum=1),),
+    )
+    return [EvidenceProfileContributionSpec(name=CONTRIBUTION_ID, provider=contribution)]
+
+
+class RunEvents:
+    """Emit one engine invocation's lifecycle and lineage events."""
+
+    def __init__(
+        self,
+        workspace: TransformWorkspace,
+        models: Mapping[str, WorkspaceModel],
+        runtime: RuntimeContext | None,
+        keys: Mapping[str, str],
+    ) -> None:
+        self._workspace = workspace
+        self._models = dict(models)
+        self._keys = dict(keys)
+        run_id = runtime.run_id if runtime is not None else None
+        partition_key = runtime.partition_key if runtime is not None else None
+        asset_key = next(iter(self._models)) if len(self._models) == 1 else None
+        correlation = HookCorrelation(
+            run_id=run_id,
+            asset_key=asset_key,
+            partition_key=partition_key,
+            job_name=getattr(runtime, "job_name", None),
+        )
+        tags = {"tool": TOOL}
+        self._transform = TransformEventEmitter(
+            TransformEventContext(
+                tool=TOOL,
+                project_dir=str(workspace.root),
+                partition_key=partition_key,
+                asset_key=asset_key,
+                run_id=run_id,
+                model_names=sorted(model.name for model in self._models.values()),
+                tags=tags,
+                correlation=correlation,
+            )
+        )
+        self._lineage = LineageEventEmitter(LineageEventContext(tags=tags, correlation=correlation))
+
+    def relations(self) -> dict[str, str]:
+        """Map each selected asset key to the relation the engine writes."""
+        return {key: model.target for key, model in self._models.items()}
+
+    def edges(self) -> list[tuple[str, str]]:
+        """Return upstream asset -> model asset edges for the selected models."""
+        edges: list[tuple[str, str]] = []
+        for key, model in self._models.items():
+            upstream = [self._keys[dep] for dep in model.depends_on if dep in self._keys]
+            upstream.extend(
+                self._workspace.source_assets[source]
+                for source in model.sources
+                if source in self._workspace.source_assets
+            )
+            for source in dict.fromkeys(upstream):
+                edges.append((source, key))
+        return edges
+
+    def start(self) -> None:
+        """Report that the engine invocation started."""
+        self._transform.emit_start()
+
+    def finish(self, *, error: str | None, payload: Mapping[str, Any] | None) -> None:
+        """Report the invocation's outcome, then its lineage when it built anything."""
+        report = payload or {}
+        self._transform.emit_end(
+            status="failure" if error else "success",
+            error=error,
+            metrics={
+                "relations": self.relations(),
+                "transform_run_id": report.get("run_id"),
+                "transform_plan_id": report.get("plan_id"),
+                "transform_status": report.get("status"),
+                "transform_counts": report.get("counts") or {},
+            },
+        )
+        if error:
+            return
+        edges = self.edges()
+        if edges:
+            self._lineage.emit_edges(
+                edges=edges,
+                asset_keys=list(self._models),
+                metadata={"source": TOOL, "relations": self.relations()},
+                operation_id=f"transform:{report.get('run_id') or 'run'}",
+            )
+
+
+__all__ = ["CONTRIBUTION_ID", "RunEvents", "evidence_profile_contributions"]

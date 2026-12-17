@@ -117,6 +117,11 @@ def test_a_dockerfile_without_its_markers_is_refused() -> None:
         ({"runtime": RUNTIME_MARKER}, "markers"),
         ({"build_args": {"lower": "x"}}, "upper-case"),
         ({"build_args": {"REF": "${OTHER}"}}, "plain text"),
+        ({"state_paths": ".engine"}, "tuple of paths"),
+        ({"state_paths": ("/var/engine",)}, "relative directory"),
+        ({"state_paths": ("../engine",)}, "relative directory"),
+        ({"state_paths": (".",)}, "relative directory"),
+        ({"state_paths": ("a,b",)}, "relative directory"),
     ],
 )
 def test_contributions_are_validated(changes: dict, message: str) -> None:
@@ -224,3 +229,44 @@ def test_a_project_dockerfile_override_is_left_as_written(
         },
     )
     assert plan.files["svc/Dockerfile"][1] == b"FROM scratch\n"
+
+
+def test_contributed_state_paths_become_the_backup_state_label(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install(
+        monkeypatch,
+        used=lambda root: _contribution(state_paths=(".phlo/engine", "ws/.phlo/engine")),
+    )
+    service = _service(tmp_path)
+    output = tmp_path / "project/.phlo"
+    output.mkdir(parents=True)
+
+    compose = yaml.safe_load(
+        ComposeGenerator(ServiceDiscovery()).generate_compose([service], output)
+    )
+
+    labels = compose["services"]["svc"]["labels"]
+    assert labels["phlo.backup.state"] == ".phlo/engine,ws/.phlo/engine"
+
+
+def test_no_state_label_without_state_paths(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install(monkeypatch, used=lambda root: _contribution())
+    service = _service(tmp_path)
+    output = tmp_path / "project/.phlo"
+    output.mkdir(parents=True)
+
+    compose = yaml.safe_load(
+        ComposeGenerator(ServiceDiscovery()).generate_compose([service], output)
+    )
+
+    assert "phlo.backup.state" not in (compose["services"]["svc"].get("labels") or {})
+
+
+def test_compose_and_backup_agree_on_the_state_label() -> None:
+    from phlo.backup.capabilities import STATE_LABEL as BACKUP_LABEL
+    from phlo.plugins.base.image_build import STATE_LABEL
+
+    assert STATE_LABEL == BACKUP_LABEL == "phlo.backup.state"

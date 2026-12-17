@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from phlo.capabilities import AssetSpec
+from phlo.capabilities import AssetSpec, EvidenceProfileContributionSpec
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
 
 from phlo_transform import __version__
 from phlo_transform.assets import build_transform_asset_specs
 from phlo_transform.cli_plugin import TransformCliPlugin
+from phlo_transform.evidence import evidence_profile_contributions
 
 
 def _metadata() -> PluginMetadata:
@@ -35,6 +36,11 @@ class TransformAssetProvider(AssetProviderPlugin):
         """Return every transform-backed asset spec."""
 
         return build_transform_asset_specs()
+
+    def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
+        """Declare the transform stage this provider fills in the WAP evidence profile."""
+
+        return evidence_profile_contributions()
 
 
 class TransformProvider(TransformationProviderPlugin):

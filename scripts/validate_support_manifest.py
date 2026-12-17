@@ -36,6 +36,8 @@ APPROVED_V1_CAPABILITIES = REQUIRED_V1_CAPABILITIES | {
     "nessie_branch_write_audit_publish",
     "dlt_ingestion",
     "dbt_transformations",
+    # ADR 0126: phlo-transform is blessed next to dbt.
+    "phlo_transform_transformations",
     "pandera_quality",
 }
 REQUIRED_V1_GATES = ("security", "run_evidence", "maintenance", "upgrade_restore", "golden_path")

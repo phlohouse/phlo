@@ -93,6 +93,35 @@ def uses_transform(project_root: Path) -> bool:
     return bool(get_settings(project_root).root or discover_workspaces(project_root))
 
 
+# Where the engine keeps its state by default, relative to its workspace
+# (``phlo-transform --state-url`` / ``PHLO_STATE_URL`` move it).
+ENGINE_STATE_DIR = Path(".phlo") / "transform"
+
+
+def state_paths(project_root: Path) -> tuple[str, ...]:
+    """Return the project-relative engine state directories of the project's workspaces.
+
+    The engine records each model's built version next to its workspace, so a
+    backup that restores the tables must restore this record with them; a
+    restored older table under newer state would be skipped as up to date.
+    """
+    root = project_root.resolve()
+    settings = get_settings(project_root)
+    configured = Path(settings.root).expanduser() if settings.root else None
+    if configured is not None:
+        workspaces = [configured if configured.is_absolute() else root / configured]
+    else:
+        workspaces = [path.resolve() for path in discover_workspaces(project_root)] or [root]
+    found = []
+    for workspace in workspaces:
+        try:
+            relative = workspace.resolve().relative_to(root)
+        except ValueError:
+            continue
+        found.append((relative / ENGINE_STATE_DIR).as_posix())
+    return tuple(sorted(set(found)))
+
+
 def image_build(project_root: Path) -> ImageBuildContribution | None:
     """Return the engine build for the images of a project that uses phlo-transform."""
     if not uses_transform(project_root):
@@ -108,7 +137,8 @@ def image_build(project_root: Path) -> ImageBuildContribution | None:
             "PHLO_TRANSFORM_BINARY": "",
             "PHLO_TRANSFORM_SHA256": "",
         },
+        state_paths=state_paths(project_root),
     )
 
 
-__all__ = ["image_build", "uses_transform"]
+__all__ = ["image_build", "state_paths", "uses_transform"]

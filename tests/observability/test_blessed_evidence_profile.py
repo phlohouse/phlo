@@ -92,7 +92,18 @@ def test_blessed_profile_resolves_from_the_capability_registry() -> None:
     composed = resolve_composed_evidence_profile("wap", "1", BLESSED_ROOT)
     assert composed.available is True
     assert composed.missing_contribution_ids == ()
-    assert composed.discovered_contribution_ids == tuple(sorted(BLESSED_ROOT))
+    assert set(BLESSED_ROOT) <= set(composed.discovered_contribution_ids)
     stage_types = {stage.stage_type for stage in composed.profile.stages}
     assert stage_types == {"ingest", "transform", "check", "publish", "lineage"}
     assert composed.profile.run_terminal_event_types == ("run.terminal",)
+
+
+def test_phlo_transform_fills_the_transform_slot_from_the_registry() -> None:
+    """A phlo-transform project composes a full WAP profile without dbt's slot."""
+    root = tuple(
+        "phlo-transform.transform" if item == "dbt.transform" else item for item in BLESSED_ROOT
+    )
+    composed = resolve_composed_evidence_profile("wap", "1", root)
+    assert composed.available is True
+    transform = [stage for stage in composed.profile.stages if stage.stage_type == "transform"]
+    assert [stage.provider for stage in transform] == ["transform"]

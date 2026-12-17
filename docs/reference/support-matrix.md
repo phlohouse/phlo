@@ -87,6 +87,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `run_evidence`, `upgrade_restore`, `golden_path`.
 - Blockers: none.
 
+### `phlo_transform_transformations`
+
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `passed`.
+- Applicable gates: `security`, `run_evidence`, `upgrade_restore`, `golden_path`.
+- Blockers: none.
+
 ### `secure_production_deployment`
 
 - Target profile: `blessed_core`; target status: `required`.
@@ -434,9 +441,9 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-transform`
 
-- Target profile: `optional`; target status: `supported`.
-- Current maturity: `alpha`; readiness: `not gated`.
-- Applicable gates: none.
+- Target profile: `blessed_core`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `passed`.
+- Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`.
 - Blockers: none.
 
 ### `phlo-trino`

@@ -166,7 +166,17 @@ Both providers publish the same provider-neutral metadata to Dagster, so the Obs
 
 Start the Observatory alongside the project and open **Transform** in the navigation. The page reports an inactive provider with the `phlo transform use phlo-transform` command rather than an empty table.
 
-## 7. Prove parity before switching
+## 7. Run evidence, lineage and backups
+
+phlo-transform is part of phlo's blessed core next to dbt ([ADR 0126](../architecture/decisions/0126-phlo-transform-in-blessed-core.md)). A transform run reports itself like a dbt run:
+
+- `transform.start` and `transform.end` hook events, with the relations each model wrote, reach the run-evidence store, catalogues and metric sinks.
+- `lineage.edges` events connect each model to its upstream models and source assets, so lineage sinks draw the ingestion to transform edges.
+- In a write-audit-publish run, the transform stage of the WAP evidence profile is filled by the project's transformation provider: `phlo-transform.transform` when `PHLO_TRANSFORMATION_PROVIDER` selects phlo-transform, `dbt.transform` for dbt.
+
+The engine records each model's built version in `<workspace>/.phlo/transform/`. `phlo backup create` keeps that directory with the tables, and `phlo restore` puts both back, so the engine rebuilds what the restored tables lack instead of skipping models as up to date.
+
+## 8. Prove parity before switching
 
 Run both engines against identical raw data and compare every table. The [Customer 360 transform example](../../examples/lakehouses/customer360-transform/) does this with dbt-duckdb and DuckDB:
 
@@ -181,7 +191,7 @@ The script prints row counts and unmatched rows per table, then exits non-zero i
 ## Troubleshooting
 
 - `no phlo-transform workspace found`: set `PHLO_TRANSFORM_ROOT` or create `phlo.toml`.
-- `phlo-transform executable is missing`: in the stack, run `phlo services init` and `phlo services start --build` so the images compile the engine in. On the host, run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
+- `phlo-transform executable is missing`: in the stack, run `phlo services init` and `phlo services start --build` so the images copy the engine in. On the host, run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
 - `DuckLake catalog version mismatch`: the engine's bundled DuckDB and the project's `duckdb` package write different DuckLake formats. Keep the project on the DuckDB release the engine bundles (2.0).
 - `multiple phlo-transform workspaces found`: keep one workspace per project, or point `PHLO_TRANSFORM_ROOT` at the intended one.
 - `asset key collision`: two models share a leaf name. Set `PHLO_TRANSFORM_ASSET_KEY=logical`, or rename a model.

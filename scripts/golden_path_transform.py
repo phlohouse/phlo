@@ -4,8 +4,9 @@ Proves a fresh ``phlo init --transform phlo-transform`` project end to end on
 either stack: the images copy the pinned engine image in, dlt ingests the
 csv-batch events, Dagster materialises a Phlo Transform model through the real
 binary (Trino on Iceberg/Nessie, or DuckDB on DuckLake), the workspace tests
-run as asset checks, a re-run is skipped as unchanged, and the mart is read
-back through the API's query endpoint.
+run as asset checks, a re-run is skipped as unchanged, the mart is read back
+through the API's query endpoint, a daily-partitioned model rebuilds one day
+at a time, and a backup restores the tables together with the engine's state.
 """
 
 from __future__ import annotations
@@ -41,6 +42,25 @@ EXPECTED_MART = [
     {"name": "beta", "events": 1, "total_value": 20},
 ]
 EXPECTED_CHECKS = {"events_summary_name_present", "events_summary_name_unique"}
+SECOND_PARTITION = "2025-01-16"
+DAILY = "marts.events_daily"
+# One row per name and day: the csv-batch ingest stamps each row's event_id
+# with its partition date.
+DAILY_SQL = """
+-- @incremental partition=event_date
+select cast(substr(event_id, length(event_id) - 9) as date) as event_date,
+       name, count(*) as events
+from raw.events
+group by 1, 2
+"""
+# The mart after the restore check changes its SQL: values doubled.
+CHANGED_MART = [{**row, "total_value": row["total_value"] * 2} for row in EXPECTED_MART]
+SUMMARY_SQL = """
+select name, count(*) as events, sum(value){factor} as total_value
+from raw.events
+where event_id like '%-{partition}'
+group by name
+"""
 # The stack's phlo extra, the query engine the API answers with, and the
 # services that must not run on it.
 STACKS = {
@@ -89,14 +109,8 @@ def _write_workspace(project_dir: Path) -> None:
         + '\n[phlo_transform.sources]\n"raw.events" = "dlt_events"\n',
         encoding="utf-8",
     )
-    write_file(
-        project_dir / "transforms" / "marts" / "events_summary.sql",
-        textwrap.dedent("""
-            select name, count(*) as events, sum(value) as total_value
-            from raw.events
-            group by name
-        """).lstrip(),
-    )
+    _write_summary(project_dir, factor="")
+    write_file(project_dir / "transforms" / "marts" / "events_daily.sql", DAILY_SQL.lstrip())
     write_file(
         project_dir / "tests" / "events_summary_name_present.sql",
         "select * from marts.events_summary where name is null\n",
@@ -104,6 +118,14 @@ def _write_workspace(project_dir: Path) -> None:
     write_file(
         project_dir / "tests" / "events_summary_name_unique.sql",
         "select name from marts.events_summary group by name having count(*) > 1\n",
+    )
+
+
+def _write_summary(project_dir: Path, *, factor: str) -> None:
+    """Write the summary mart over the first partition's events, scaled by ``factor``."""
+    write_file(
+        project_dir / "transforms" / "marts" / "events_summary.sql",
+        textwrap.dedent(SUMMARY_SQL.format(factor=factor, partition=PARTITION)).lstrip(),
     )
 
 
@@ -258,12 +280,25 @@ def _verify_checks(run: GoldenPathRun, env: str) -> None:
     )
 
 
+def _daily_rows(run: GoldenPathRun, env: str) -> list[tuple[str, str, int]]:
+    session = _query(
+        run, env, f"SELECT event_date, name, events FROM {DAILY} ORDER BY event_date, name"
+    )
+    return [
+        (str(row["event_date"])[:10], row["name"], int(row["events"]))
+        for row in session["result"]["rows"]
+    ]
+
+
+def _expected_daily(*days: str) -> list[tuple[str, str, int]]:
+    return [(day, row["name"], 1) for day in days for row in EXPECTED_MART]
+
+
 def _run_pipeline(run: GoldenPathRun) -> None:
     log_step("Step 5: Ingest the csv-batch events with dlt")
     _materialize(run, "dlt_events", partition=PARTITION)
     env = _environment(run)
 
-    # Transform models are not partitioned (phlo-transform has no partitions yet).
     log_step(f"Step 6: Materialise {MART} through phlo-transform")
     _materialize(run, "events_summary")
     rows = _mart_rows(run, env)
@@ -279,6 +314,56 @@ def _run_pipeline(run: GoldenPathRun) -> None:
     rows = _mart_rows(run, env)
     _expect(rows == EXPECTED_MART, f"re-run left {MART} as {rows}")
     log_success("Re-run kept the mart unchanged")
+
+    log_step(f"Step 9: {DAILY} builds one day per partition run")
+    _materialize(run, "events_daily", partition=PARTITION)
+    rows = _daily_rows(run, env)
+    _expect(rows == _expected_daily(PARTITION), f"{DAILY} after {PARTITION}: {rows}")
+    _materialize(run, "dlt_events", partition=SECOND_PARTITION)
+    _materialize(run, "events_daily", partition=SECOND_PARTITION)
+    rows = _daily_rows(run, env)
+    expected = _expected_daily(PARTITION, SECOND_PARTITION)
+    _expect(rows == expected, f"{DAILY} after {SECOND_PARTITION}: {rows}, expected {expected}")
+    log_success(f"{DAILY} holds both days, each built by its own partition run")
+
+    _backup_and_restore(run, env)
+
+
+def _backup_and_restore(run: GoldenPathRun, env: str) -> None:
+    """Restore must bring back the engine's state with the tables it describes.
+
+    After the backup the mart's SQL changes and is rebuilt. The restore puts
+    the old table back, and the engine must rebuild it again: had its state
+    stayed at the newer version, it would skip the model as up to date.
+    """
+    log_step("Step 10: Back up, change the mart, restore, rebuild")
+    created = run.phlo(
+        ["backup", "create", "--reason", "golden-path", "--json"], timeout=1800, stream_output=False
+    )
+    envelope = json.loads(created.stdout)
+    _expect(envelope.get("status") == "success", f"backup create failed: {envelope}")
+    backup_id = str(envelope["data"]["backup_id"])
+    _write_summary(run.project_dir, factor=" * 2")
+    _materialize(run, "events_summary")
+    rows = _mart_rows(run, env)
+    _expect(rows == CHANGED_MART, f"changed {MART} is {rows}, expected {CHANGED_MART}")
+
+    run.phlo(["restore", backup_id, "--confirm", backup_id, "--json"], timeout=1800)
+    run.reload_env()
+    _expect(
+        wait_for_http(f"{_api_url(run)}/health", name="phlo-api", timeout=300),
+        "phlo-api did not come back after the restore",
+    )
+    env = _environment(run)
+    rows = _mart_rows(run, env)
+    _expect(rows == EXPECTED_MART, f"restored {MART} is {rows}, expected {EXPECTED_MART}")
+    _materialize(run, "events_summary")
+    rows = _mart_rows(run, env)
+    _expect(
+        rows == CHANGED_MART,
+        f"after the restore {MART} is {rows}: the engine kept newer state than the table",
+    )
+    log_success("Restore brought back the tables and the engine state together")
 
 
 def run_transform_phases(run: GoldenPathRun) -> None:

@@ -438,7 +438,7 @@
       "default_install": false,
       "description": "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine",
       "name": "phlo-transform",
-      "scope": "optional",
+      "scope": "blessed_core",
       "status": "supported",
       "version": "0.3.0"
     }

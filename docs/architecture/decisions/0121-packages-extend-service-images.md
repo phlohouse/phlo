@@ -6,6 +6,7 @@ Accepted (2026-12-15).
 
 - Decision owner: Phlo project maintainers
 - Amends [ADR 0113](0113-phlo-transform-as-a-supported-transform-engine.md), decision 3 (how the engine reaches the images).
+- Decision 2 extended by [ADR 0126](0126-phlo-transform-in-blessed-core.md): a contribution may declare `state_paths` for backup.
 - Decision 6 amended by [ADR 0122](0122-phlo-api-follows-installed-providers.md): unknown extras fail the build outside development stacks.
 
 ## Context

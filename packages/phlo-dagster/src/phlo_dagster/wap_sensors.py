@@ -108,16 +108,29 @@ DEFAULT_CLEANUP_INTERVAL_SECONDS = WapSensorSettings().cleanup_interval_seconds
 DEFAULT_PROMOTION_INTERVAL_SECONDS = WapSensorSettings().promotion_interval_seconds
 
 # The ADR-frozen blessed contribution set for the WAP profile. Provider
-# contributors register declaratively (Plan 008); until all six are present,
+# contributors register declaratively (Plan 008); until all are present,
 # composition reports unavailable and the promoted run is not marked reconciled.
+# The transform slot is filled by the project's transformation provider
+# (ADR 0126), so dbt and phlo-transform projects both compose a full profile.
 WAP_REQUIRED_CONTRIBUTIONS = (
     "dlt.ingest",
-    "dbt.transform",
     "pandera.check",
     "iceberg.snapshot",
     "nessie.catalog",
     "dagster.terminal",
 )
+WAP_TRANSFORM_STAGE = "transform"
+
+
+def _wap_required_contributions(contributions) -> tuple[str, ...]:
+    """Return the frozen WAP roots plus the active transformation provider's slot."""
+    from phlo.config.transformation import active_transformation_provider
+    from phlo.run_evidence.profiles import stage_contribution_ids
+
+    transform = stage_contribution_ids(
+        "wap", "1", WAP_TRANSFORM_STAGE, active_transformation_provider(), contributions
+    )
+    return (*WAP_REQUIRED_CONTRIBUTIONS, *transform)
 
 
 def _wap_evidence_profile():
@@ -126,9 +139,15 @@ def _wap_evidence_profile():
     Returns the composed profile (possibly unavailable) instead of a static,
     provider-owned requirement set.
     """
-    from phlo.run_evidence.profiles import resolve_composed_evidence_profile
+    from phlo.run_evidence.profiles import (
+        compose_evidence_profile,
+        discover_evidence_contributions,
+    )
 
-    return resolve_composed_evidence_profile("wap", "1", WAP_REQUIRED_CONTRIBUTIONS)
+    contributions = discover_evidence_contributions()
+    return compose_evidence_profile(
+        "wap", "1", _wap_required_contributions(contributions), contributions
+    )
 
 
 def _branch_hash(catalog: VersionedCatalog, branch: str) -> str | None:

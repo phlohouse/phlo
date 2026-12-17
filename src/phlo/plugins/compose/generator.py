@@ -27,7 +27,9 @@ from phlo.plugins.compose.env import (
 )
 from phlo.plugins.compose.gateway import apply_sign_in_gateway
 from phlo.plugins.compose.image_build import (
+    apply_state_label,
     contributed_build_args,
+    contributed_state_paths,
     contributions_for,
     extension_point,
     image_build_contributions,
@@ -524,6 +526,13 @@ class ComposeGenerator:
         """
         config = self._service_image_config(service, output_dir, env_values)
         self._apply_compose_config(config, service)
+        if service.build:
+            apply_state_label(
+                config,
+                contributed_state_paths(
+                    contributions_for(extension_point(service.build), self.image_contributions)
+                ),
+            )
         self._apply_source_mount(config, service, dev_mode, phlo_src_path)
         if service_dev_mode and service.dev:
             self._apply_dev_overrides(config, service, output_dir)

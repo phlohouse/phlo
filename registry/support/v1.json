@@ -98,6 +98,7 @@
         "package:phlo-core-plugins",
         "package:phlo-dagster",
         "package:phlo-dbt",
+        "package:phlo-transform",
         "package:phlo-dlt",
         "package:phlo-iceberg",
         "package:phlo-minio",
@@ -129,6 +130,7 @@
         "capability:nessie_branch_write_audit_publish",
         "capability:dlt_ingestion",
         "capability:dbt_transformations",
+        "capability:phlo_transform_transformations",
         "capability:pandera_quality",
         "capability:observatory_run_report",
         "capability:mandatory_authorization",
@@ -150,7 +152,6 @@
         "package:phlo-traefik",
         "package:phlo-duckdb",
         "package:phlo-ducklake",
-        "package:phlo-transform",
         "package:phlo-clickhouse",
         "package:phlo-mcp",
         "package:phlo-rustfs",
@@ -800,16 +801,17 @@
     },
     {
       "name": "phlo-transform",
-      "scope": "optional",
+      "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Phlo Transform engine as a tested alternative to dbt (dbt stays the default), chosen with `phlo init --transform phlo-transform`. The Dagster and API images compile the pinned engine revision in. The phlo-transform stack lane runs it nightly from a fresh project on Trino/Iceberg/Nessie and on DuckLake/DuckDB: ingestion, a model materialised through the real binary, workspace tests as asset checks and the mart read through the API. Partitions and native full refresh are not supported yet. Shared release gates still control readiness.",
+      "reason": "Phlo Transform engine, blessed next to dbt (dbt stays the `phlo init` default; ADR 0126), chosen with `phlo init --transform phlo-transform`. The engine reports its adapters and features, so the package passes it any query engine's session (Trino, DuckDB/DuckLake, ClickHouse, and Snowflake through the preview phlo-snowflake package), with full refresh and daily-partitioned models. The Dagster and API images copy the pinned engine image by digest, so nothing is compiled. Transform runs emit the transform lifecycle, relations and lineage events and fill the WAP run-evidence transform slot; the engine state store is declared for backup. The phlo-transform stack lane runs it nightly and on changes from a fresh project on Trino/Iceberg/Nessie and DuckLake/DuckDB: ingestion, a full model and a daily-partitioned model through the real binary, workspace tests as asset checks, an idle re-run, backup and restore with an idle re-run after it, and the marts read back through the API. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-transform/pyproject.toml",
         "packages/phlo-transform/tests",
         "scripts/golden_path_transform.py",
         ".github/workflows/transform-stack.yml",
-        "docs/guides/transform-with-phlo-transform.md"
+        "docs/guides/transform-with-phlo-transform.md",
+        "docs/architecture/decisions/0126-phlo-transform-in-blessed-core.md"
       ]
     }
   ],
@@ -1590,6 +1592,19 @@
       ]
     },
     {
+      "name": "phlo_transform_transformations",
+      "scope": "blessed_core",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "Phlo Transform model execution (full, incremental, full refresh and one-day partition runs) through the engine-reported adapters, with transform run evidence in the WAP profile's transform slot when the project selects phlo-transform.",
+      "evidence": [
+        "packages/phlo-transform/tests",
+        "packages/phlo-transform/tests/test_evidence.py",
+        "tests/observability/test_blessed_evidence_profile.py",
+        "scripts/golden_path_transform.py"
+      ]
+    },
+    {
       "name": "pandera_quality",
       "scope": "blessed_core",
       "target_status": "supported",
@@ -1808,6 +1823,23 @@
         "evidence": [
           "docs/reference/release-qualification.md",
           "scripts/release_golden_path.py"
+        ]
+      },
+      {
+        "name": "package:phlo-transform",
+        "status": "passed",
+        "applicable_gates": [
+          "security",
+          "upgrade_restore",
+          "golden_path",
+          "run_evidence"
+        ],
+        "blocked_by": [],
+        "evidence": [
+          "scripts/golden_path_transform.py",
+          ".github/workflows/transform-stack.yml",
+          "packages/phlo-transform/tests/test_evidence.py",
+          "tests/operations/test_lakehouse_backup.py"
         ]
       },
       {
@@ -2285,6 +2317,23 @@
         "evidence": [
           "docs/reference/release-qualification.md",
           "scripts/release_golden_path.py"
+        ]
+      },
+      {
+        "name": "capability:phlo_transform_transformations",
+        "status": "passed",
+        "applicable_gates": [
+          "security",
+          "run_evidence",
+          "upgrade_restore",
+          "golden_path"
+        ],
+        "blocked_by": [],
+        "evidence": [
+          "scripts/golden_path_transform.py",
+          ".github/workflows/transform-stack.yml",
+          "packages/phlo-transform/tests/test_evidence.py",
+          "tests/operations/test_lakehouse_backup.py"
         ]
       },
       {
