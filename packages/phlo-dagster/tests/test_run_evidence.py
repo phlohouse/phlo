@@ -491,3 +491,46 @@ def test_check_stage_from_a_real_run_has_its_asset_name_and_result(passed: bool)
         assert stage.asset == "orders"
         assert stage.status == ("success" if passed else "failed")
         assert observation.events[-1].event_type == "run.terminal"
+
+
+def test_a_step_retried_and_then_successful_reconciles_as_success() -> None:
+    # A step that failed once and succeeded on retry used to crash reconciliation
+    # ("'retrying' is not a valid RunStatus"), which left published WAP runs pending forever.
+    observation = DagsterRunEvidenceSource(
+        _Instance(
+            _run(),
+            [
+                _record(10, "STEP_START", step_key="orders"),
+                _record(11, "STEP_UP_FOR_RETRY", step_key="orders"),
+                _record(12, "STEP_RESTARTED", step_key="orders"),
+                _record(13, "STEP_SUCCESS", step_key="orders"),
+            ],
+        ),
+        project_id="project",
+    ).observe_run("project", "dagster-run")
+
+    assert observation is not None
+    assert observation.status == "success"
+    assert [str(stage.status.value) for stage in observation.stages] == [
+        "running",
+        "running",
+        "running",
+        "success",
+    ]
+    assert observation.stages[-1].finished_at is not None
+
+
+def test_a_step_waiting_for_its_retry_is_still_running() -> None:
+    observation = DagsterRunEvidenceSource(
+        _Instance(
+            _run(status="STARTED"),
+            [
+                _record(10, "STEP_START", step_key="orders"),
+                _record(11, "STEP_UP_FOR_RETRY", step_key="orders"),
+            ],
+        ),
+        project_id="project",
+    ).observe_run("project", "dagster-run")
+
+    assert [str(stage.status.value) for stage in observation.stages] == ["running", "running"]
+    assert all(stage.finished_at is None for stage in observation.stages)

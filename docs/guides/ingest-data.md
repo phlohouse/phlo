@@ -89,7 +89,7 @@ The table lands in the `raw` namespace by default. Set `DLT_DEFAULT_NAMESPACE` i
 )
 ```
 
-For reference data that has no natural partition, set `partitioned=False`. The asset runs without a partition key and the function receives an empty string:
+For reference data that has no natural partition, set `partitioned=False`. The asset runs without a partition key:
 
 ```python
 @phlo.ingest.dlt(
@@ -99,9 +99,11 @@ For reference data that has no natural partition, set `partitioned=False`. The a
     validation_schema=CountrySchema,
     partitioned=False,
 )
-def countries(partition_date: str):
+def countries():
     return load_country_list()
 ```
+
+An unpartitioned source has no partition to read, so its function can leave out `partition_date`; one that declares it receives an empty string.
 
 ### Days with no data
 

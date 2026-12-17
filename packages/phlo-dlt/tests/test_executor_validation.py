@@ -490,3 +490,30 @@ def test_extract_stage_records_rows_and_files(tmp_path) -> None:
     noted.clear()
     _note_extracted(SimpleNamespace(set=noted.update), [tmp_path / "missing.parquet"])
     assert noted == {}
+
+
+@pytest.mark.parametrize(
+    ("source", "partition", "expected"),
+    [
+        (lambda: "reference", "", "reference"),
+        (lambda partition_date: f"got {partition_date!r}", "", "got ''"),
+        (lambda **kwargs: f"got {kwargs}", "", "got {'partition_date': ''}"),
+        (lambda partition_date: partition_date, "2026-12-01", "2026-12-01"),
+    ],
+)
+def test_an_unpartitioned_source_need_not_take_a_partition(
+    monkeypatch, source, partition, expected
+):
+    from types import SimpleNamespace
+
+    from phlo_dlt import executor
+
+    monkeypatch.setattr(executor, "rows_as_resource", lambda value, *args: value)
+    monkeypatch.setattr(executor, "apply_validation_schema_hints", lambda value, *args: value)
+    ingester = SimpleNamespace(
+        interval_column=None,
+        dlt_source_func=source,
+        table_config=SimpleNamespace(table_schema=None, table_name="t", validation_schema=None),
+    )
+
+    assert executor.DltIngester._create_source(ingester, partition, None) == expected

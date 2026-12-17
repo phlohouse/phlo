@@ -2147,3 +2147,64 @@ def test_failure_reason_names_the_orchestrator_that_ran_the_run(monkeypatch, tmp
 
     report = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json").read_text())
     assert report["failure_reason"] == "airflow_run_failed"
+
+
+def test_a_published_run_whose_evidence_never_reconciles_still_settles(monkeypatch, tmp_path):
+    """Reconciliation that keeps failing must not leave a published run pending for good."""
+    from phlo.orchestrators.wap.promotion import RECONCILIATION_ATTEMPTS
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    run_id = "run-reconcile-failure"
+    branch = _wap_branch_name(run_id)
+    _write_launch_manifest(
+        run_id, run_id, branch, project_id="project-reconcile", target_hash_before="target-before"
+    )
+    run = SimpleNamespace(
+        run_id=run_id,
+        tags={
+            "phlo/wap_branch": branch,
+            "phlo/run_id": run_id,
+            "phlo/ref": branch,
+            "phlo/project_id": "project-reconcile",
+            "phlo/attempt": "1",
+        },
+    )
+    check_record = SimpleNamespace(
+        storage_id=1,
+        event_log_entry=SimpleNamespace(asset_check_evaluation=SimpleNamespace(passed=True)),
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [run]
+    instance.get_records_for_run.return_value = SimpleNamespace(records=[check_record])
+    catalog = MagicMock()
+    catalog.get_branch_hash.side_effect = lambda ref: "target-before" if ref == "main" else "source"
+    catalog.merge_branch.return_value = True
+    catalog.delete_branch.return_value = True
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager", lambda: None
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._quality_evidence",
+        lambda *_args, **_kwargs: ("quality-passed", {}),
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args, **_k: False
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None
+    )
+    report_path = tmp_path / ".phlo" / "wap-reports" / f"{run_id}.json"
+
+    for tick in range(1, RECONCILIATION_ATTEMPTS):
+        wap_auto_promotion_sensor._raw_fn(MagicMock(instance=instance, cursor=None))
+        report = json.loads(report_path.read_text())
+        assert report["status"] == "promotion_pending"
+        assert report["reconciliation_failures"] == tick
+
+    wap_auto_promotion_sensor._raw_fn(MagicMock(instance=instance, cursor=None))
+
+    report = json.loads(report_path.read_text())
+    assert report["status"] == "promoted"
+    assert report["reconciliation_failures"] == RECONCILIATION_ATTEMPTS
+    catalog.merge_branch.assert_called_once()

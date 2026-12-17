@@ -599,7 +599,8 @@ def phlo_ingestion(
         This inner function is the actual decorator that processes the user's
         source function and registers it as a Phlo asset. It creates the
         AssetSpec with all configuration and adds it to the global registry.
-        The source function must accept a ``partition_date: str`` parameter and
+        A partitioned source function must accept a ``partition_date: str``
+        parameter (an unpartitioned one may leave it out) and
         is returned unmodified in behaviour, with an added
         ``_phlo_table_config`` attribute carrying metadata for the plugin
         system and executor.

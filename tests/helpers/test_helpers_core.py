@@ -51,7 +51,7 @@ from phlo.helpers import (
     watermark_where_clause,
     where_and,
 )
-from phlo.helpers.io import resolve_query_engine
+from phlo.helpers.io import query_scalar, resolve_query_engine
 from phlo.helpers.tables import load_table_schema, merge_batch
 from phlo.schema_migration.planning import plan_schema_migration
 
@@ -398,3 +398,32 @@ def test_announce_file_table_surfaces_a_failed_registration(monkeypatch) -> None
 
     with pytest.raises(RuntimeError, match="engine unavailable"):
         announce_file_table(table_format="delta", table_name="raw.events", location="x")
+
+
+def test_a_query_inside_a_run_on_a_branch_reads_that_branch(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    class Engine:
+        def __init__(self, ref=None):
+            self.ref = ref
+
+        def execute(self, sql, params=None, schema=None):
+            return [(self.ref,)]
+
+        def preview(self, sql):
+            return []
+
+        def for_ref(self, ref):
+            return Engine(ref)
+
+    monkeypatch.setattr(
+        "phlo.helpers.io.resolve_capability",
+        lambda *args, **kwargs: SimpleNamespace(provider=Engine()),
+    )
+    run = SimpleNamespace(tags={"phlo/ref": "pipeline-run-1"}, resources={})
+
+    # An export or check reading the published target would see the previous
+    # run's data, not what this run audits.
+    assert resolve_query_engine(runtime=run).ref == "pipeline-run-1"
+    assert query_scalar("select 1", runtime=run) == "pipeline-run-1"
+    assert resolve_query_engine().ref is None
