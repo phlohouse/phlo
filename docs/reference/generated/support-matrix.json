@@ -1,5 +1,5 @@
 {
-  "component_count": 125,
+  "component_count": 126,
   "components": [
     {
       "applicable_gates": [
@@ -118,6 +118,20 @@
       ],
       "blockers": [],
       "component": "capability:pandera_quality",
+      "current_maturity": "alpha",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
+      "target_status": "supported"
+    },
+    {
+      "applicable_gates": [
+        "security",
+        "run_evidence",
+        "upgrade_restore",
+        "golden_path"
+      ],
+      "blockers": [],
+      "component": "capability:phlo_transform_transformations",
       "current_maturity": "alpha",
       "readiness": "passed",
       "target_profile": "blessed_core",
@@ -672,12 +686,17 @@
       "target_status": "supported"
     },
     {
-      "applicable_gates": [],
+      "applicable_gates": [
+        "security",
+        "upgrade_restore",
+        "golden_path",
+        "run_evidence"
+      ],
       "blockers": [],
       "component": "package:phlo-transform",
       "current_maturity": "alpha",
-      "readiness": "not gated",
-      "target_profile": "optional",
+      "readiness": "passed",
+      "target_profile": "blessed_core",
       "target_status": "supported"
     },
     {

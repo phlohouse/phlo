@@ -17,7 +17,9 @@ phlo services init && phlo services start
 
 `--transform phlo-transform` adds the `phlo[transform]` extra, selects phlo-transform as the transformation provider in `phlo.yaml`, and writes an empty `phlo.toml` workspace with a `transforms/` folder for models.
 
-You do not install the engine yourself. When the project uses phlo-transform, the package adds a build stage to the Dagster and API images through their `phlo-runtime` [image extension point](write-a-plugin.md#extend-a-service-image), compiling the engine revision it is tested against (`PHLO_TRANSFORM_REF`; set it in `phlo.yaml` `env:` to build another). Those two images are then built locally rather than pulled. A project that does not use phlo-transform gets no stage at all and keeps the published images. The first build compiles the engine and takes 15 to 20 minutes; later builds reuse the cached layer.
+You do not install the engine yourself. When the project uses phlo-transform, the package extends the Dagster and API images through their `phlo-runtime` [image extension point](write-a-plugin.md#extend-a-service-image): they copy the engine revision it is tested against from its published image (`ghcr.io/phlohouse/phlo-transform-engine`, pinned by commit and digest, for linux/amd64 and linux/arm64). Those two images are then built locally rather than pulled, which takes a few minutes; nothing is compiled. A project that does not use phlo-transform gets no stage at all and keeps the published images.
+
+To run another engine commit, set `PHLO_TRANSFORM_REF` to its full SHA in `phlo.yaml` `env:`; the images then compile that commit, which takes 15 to 20 minutes the first time. An approved prebuilt binary in the build context (`PHLO_TRANSFORM_BINARY` with `PHLO_TRANSFORM_SHA256`) replaces both.
 
 The provider takes its target from the project's query engine through the `SessionQueryEngine` capability, so there is nothing to configure:
 
@@ -161,11 +163,22 @@ Both providers publish the same provider-neutral metadata to Dagster, so the Obs
 
 - The **Transform** page shows the active engine (`dbt` or `phlo-transform`) and lists the workspace, every compiled model, its materialization, target, content-hash version, blocking tests, sources, and last run. For phlo-transform, the last-run column also shows whether each model was built or skipped and the engine's reason.
 - Each transformation asset's **Overview** tab has a Transform card with its engine, model identity, version transition, and the last run's action, reason, and check counts. Its **Lineage** tab shows column-level inputs from the engine's `explain` report.
+- The workflow wizard's transform stage offers **Phlo Transform model**: a cleaned model over the new source (the newest row per key when you name a load timestamp, distinct rows otherwise) with not-null and unique tests on the key.
 - `GET /api/v1/transform?env=<env>` returns the same inventory for automation and dashboards, including the active engine.
 
 Start the Observatory alongside the project and open **Transform** in the navigation. The page reports an inactive provider with the `phlo transform use phlo-transform` command rather than an empty table.
 
-## 7. Prove parity before switching
+## 7. Run evidence, lineage and backups
+
+phlo-transform is part of phlo's blessed core next to dbt ([ADR 0126](../architecture/decisions/0126-phlo-transform-in-blessed-core.md)). A transform run reports itself like a dbt run:
+
+- `transform.start` and `transform.end` hook events, with the relations each model wrote, reach the run-evidence store, catalogues and metric sinks.
+- `lineage.edges` events connect each model to its upstream models and source assets, so lineage sinks draw the ingestion to transform edges.
+- In a write-audit-publish run, the transform stage of the WAP evidence profile is filled by the project's transformation provider: `phlo-transform.transform` when `PHLO_TRANSFORMATION_PROVIDER` selects phlo-transform, `dbt.transform` for dbt.
+
+The engine records each model's built version in `<workspace>/.phlo/transform/`. `phlo backup create` keeps that directory with the tables, and `phlo restore` puts both back, so the engine rebuilds what the restored tables lack instead of skipping models as up to date.
+
+## 8. Prove parity before switching
 
 Run both engines against identical raw data and compare every table. The [Customer 360 transform example](../../examples/lakehouses/customer360-transform/) does this with dbt-duckdb and DuckDB:
 
@@ -180,7 +193,7 @@ The script prints row counts and unmatched rows per table, then exits non-zero i
 ## Troubleshooting
 
 - `no phlo-transform workspace found`: set `PHLO_TRANSFORM_ROOT` or create `phlo.toml`.
-- `phlo-transform executable is missing`: in the stack, run `phlo services init` and `phlo services start --build` so the images compile the engine in. On the host, run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
+- `phlo-transform executable is missing`: in the stack, run `phlo services init` and `phlo services start --build` so the images copy the engine in. On the host, run `phlo transform install`, or set `PHLO_TRANSFORM_BIN`.
 - `DuckLake catalog version mismatch`: the engine's bundled DuckDB and the project's `duckdb` package write different DuckLake formats. Keep the project on the DuckDB release the engine bundles (2.0).
 - `multiple phlo-transform workspaces found`: keep one workspace per project, or point `PHLO_TRANSFORM_ROOT` at the intended one.
 - `asset key collision`: two models share a leaf name. Set `PHLO_TRANSFORM_ASSET_KEY=logical`, or rename a model.

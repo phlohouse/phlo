@@ -356,10 +356,10 @@ async def _state() -> dict[str, Any]:
     targets = v1._targets()
     source, target = _promotion_environments()
     repositories = v1_jobs._repositories(
-        await v1_jobs._graphql(v1_jobs.JOBS_QUERY), targets[source].dagster_location
+        await v1_jobs._jobs_inventory(), targets[source].dagster_location
     )
     prod_repositories = v1_jobs._repositories(
-        await v1_jobs._graphql(v1_jobs.JOBS_QUERY), targets[target].dagster_location
+        await v1_jobs._jobs_inventory(), targets[target].dagster_location
     )
     prod_tables, staging_tables = await asyncio.gather(
         _copy_inventory(prod_ref, prod_nessie["hash"]),

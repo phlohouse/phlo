@@ -110,7 +110,7 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
   if (!capture.available)
     return (
       <p className="m-0 text-sm text-muted-foreground">
-        Captured stdout/stderr for {label} is unavailable from this Dagster
+        Captured stdout/stderr for {label} is unavailable from this orchestrator
         provider.
       </p>
     )
@@ -335,8 +335,8 @@ function CapturedSection({
   if (!captures.length)
     return unavailable ? (
       <p className="m-0 text-sm text-muted-foreground">
-        Dagster reported captured logs, but its provider could not return their
-        contents.
+        The orchestrator reported captured logs, but its provider could not
+        return their contents.
       </p>
     ) : null
   return (
@@ -473,7 +473,7 @@ export function runLogQueryOptions({
         client.getQueryData<InfiniteData<RunEvents, string | null>>(queryKey)
       if (page.truncated && page.items.length === 0)
         throw new Error(
-          'Dagster returned an empty continuation page. Retry to load more logs.',
+          'The orchestrator returned an empty continuation page. Retry to load more logs.',
         )
       if (
         page.truncated &&
@@ -719,8 +719,8 @@ export function RunLogsPanel({
       </div>
       {events?.truncated && !canLoadMore ? (
         <p className="m-0 text-xs text-muted-foreground">
-          Dagster returned partial logs without a continuation cursor. Refresh
-          to try again.
+          The orchestrator returned partial logs without a continuation cursor.
+          Refresh to try again.
         </p>
       ) : null}
       <p className="m-0 text-xs text-muted-foreground sm:hidden">

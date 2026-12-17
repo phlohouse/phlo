@@ -1,0 +1,306 @@
+"""Observatory routes on an orchestrator that declares a read model (no Dagster GraphQL)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+
+import test_v1_api
+from phlo.capabilities.orchestrator_reads import (
+    ALL_FEATURES,
+    OrchestratorActionRefused,
+    OrchestratorAsset,
+    OrchestratorCheck,
+    OrchestratorCheckExecution,
+    OrchestratorJob,
+    OrchestratorMaterialization,
+    OrchestratorRun,
+    OrchestratorRunEvent,
+    OrchestratorRunPage,
+    OrchestratorSchedule,
+    OrchestratorStepLog,
+    RunStatus,
+)
+from phlo_api.api import (
+    operation_controls,
+    v1_asset_insights,
+    v1_assets,
+    v1_branch_workflows,
+    v1_jobs,
+)
+from phlo_api.observatory_api import run_action_contract
+
+client = test_v1_api.client
+
+LOCATION = "production_jobs"
+WHEN = datetime(2026, 12, 17, 4, 13, tzinfo=UTC)
+RUN_ID = "phlo_orders~manual__1"
+
+
+def _run(status: RunStatus = "SUCCESS", **changes: Any) -> OrchestratorRun:
+    run = OrchestratorRun(
+        run_id=RUN_ID,
+        job_id="phlo_orders",
+        status=status,
+        created_at=WHEN,
+        location=LOCATION,
+        started_at=WHEN,
+        ended_at=WHEN if status in {"SUCCESS", "FAILURE", "CANCELED"} else None,
+        assets=(("orders",),),
+        tags={"phlo/ref": "main", "environment": "prod"},
+    )
+    return replace(run, **changes)
+
+
+class FakeReadModel:
+    """An orchestrator that serves one partitioned asset, one job and one schedule."""
+
+    features = ALL_FEATURES
+
+    def __init__(self) -> None:
+        self.run = _run()
+        self.schedule_running = True
+        self.launched: list[dict[str, Any]] = []
+        self.refuse_launch = False
+
+    async def locations(self) -> set[str]:
+        return {LOCATION}
+
+    async def list_assets(self) -> list[OrchestratorAsset]:
+        return [
+            OrchestratorAsset(
+                key=("orders",),
+                description="Orders",
+                group="sales",
+                kinds=("dlt",),
+                metadata={"phlo/relation": "raw.orders"},
+                job_ids=("phlo_orders",),
+                checks=(OrchestratorCheck(name="contract", description="Contract"),),
+                partition_kind="daily",
+                freshness_fail_seconds=86400,
+            )
+        ]
+
+    async def list_materializations(self, asset_keys, *, limit_per_asset):
+        if limit_per_asset < 1:
+            return []
+        return [
+            OrchestratorMaterialization(
+                asset_key=("orders",),
+                run_id=RUN_ID,
+                timestamp=WHEN,
+                run=self.run,
+                partition="2026-12-16",
+                metadata={"rows_inserted": 2},
+            )
+        ]
+
+    async def list_runs(self, *, limit, cursor=None, job_id=None, statuses=None):
+        return OrchestratorRunPage(runs=[self.run])
+
+    async def get_run(self, run_id):
+        return self.run if run_id == RUN_ID else None
+
+    async def run_events(self, run_id):
+        return [
+            OrchestratorRunEvent(event_type="RUN_START", message="Run started.", timestamp=WHEN),
+            OrchestratorRunEvent(
+                event_type="STEP_SUCCESS",
+                message="materialize succeeded.",
+                timestamp=WHEN,
+                step_key="materialize",
+                level="INFO",
+            ),
+        ]
+
+    async def run_logs(self, run_id):
+        return [OrchestratorStepLog(step_key="materialize", text="loaded 2 rows")]
+
+    async def list_jobs(self):
+        return [OrchestratorJob(job_id="phlo_orders", assets=(("orders",),), description="Orders")]
+
+    async def list_schedules(self):
+        return [
+            OrchestratorSchedule(
+                schedule_id="phlo_orders", job_id="phlo_orders", running=self.schedule_running
+            )
+        ]
+
+    async def list_check_executions(self, asset_key, *, limit):
+        return [
+            OrchestratorCheckExecution(
+                asset_key=asset_key,
+                check_name="contract",
+                run_id=RUN_ID,
+                timestamp=WHEN,
+                status="SUCCEEDED",
+                run=self.run,
+                passed=True,
+                severity="ERROR",
+            )
+        ]
+
+    async def list_partitions(self, asset_key):
+        return ["2026-12-16", "2026-12-15", "2026-12-14"]
+
+    async def launch(self, job_id, *, assets=(), partition=None, tags=None):
+        if self.refuse_launch:
+            raise OrchestratorActionRefused("phlo_orders is paused.")
+        self.launched.append({"job_id": job_id, "partition": partition, "tags": dict(tags or {})})
+        return _run("QUEUED", run_id="phlo_orders~manual__2")
+
+    async def retry(self, run_id, *, tags=None):
+        self.run = replace(self.run, status="QUEUED")
+        return self.run
+
+    async def cancel(self, run_id, *, reason=None):
+        self.run = replace(self.run, status="CANCELED")
+        return self.run
+
+    async def set_schedule_running(self, schedule_id, running):
+        self.schedule_running = running
+        return (await self.list_schedules())[0]
+
+
+@pytest.fixture
+def airflowish(client, monkeypatch, tmp_path):
+    http, *_ = client
+    model = FakeReadModel()
+    for module in (v1_assets, v1_jobs, v1_asset_insights, v1_branch_workflows):
+        monkeypatch.setattr(module, "active_read_model", lambda: model)
+
+    async def no_graphql(*args, **kwargs):
+        raise AssertionError("a read-model orchestrator must not be asked for Dagster GraphQL")
+
+    monkeypatch.setattr(v1_assets, "_graphql", no_graphql)
+    monkeypatch.setattr(v1_jobs, "_graphql", no_graphql)
+    for name in ("SINGLE_REPLICA", "SINGLE_PROCESS", "REF_TAG_CONTRACT"):
+        monkeypatch.setenv(f"PHLO_V1_ACTIONS_{name}", "1")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("PHLO_OPERATIONS_JOURNAL_DIR", str(tmp_path / "journal"))
+    monkeypatch.setattr(
+        operation_controls,
+        "require_scope",
+        lambda *_: {"subject": "alice", "scopes": ["lakehouse:operate"]},
+    )
+    monkeypatch.setattr(operation_controls, "enforce_rate_limit", lambda *_: None)
+    monkeypatch.setattr(run_action_contract, "require_idempotency_key", lambda key: key)
+    return http, model
+
+
+def test_jobs_runs_and_schedules_read_through_the_model(airflowish):
+    http, _ = airflowish
+    jobs = http.get("/api/v1/jobs?env=prod")
+    assert jobs.status_code == 200, jobs.text
+    assert [item["id"] for item in jobs.json()["items"]] == ["phlo_orders"]
+    runs = http.get("/api/v1/runs?env=prod")
+    assert runs.status_code == 200, runs.text
+    [row] = runs.json()["items"]
+    assert row["run_id"] == RUN_ID
+    assert row["selected_assets"] == [["orders"]]
+    detail = http.get(f"/api/v1/runs/{RUN_ID}?env=prod")
+    assert detail.status_code == 200, detail.text
+    logs = http.get(f"/api/v1/runs/{RUN_ID}/logs?env=prod")
+    assert logs.status_code == 200, logs.text
+    body = logs.json()
+    assert [item["event_type"] for item in body["items"]] == ["RUN_START", "STEP_SUCCESS"]
+    assert body["captured_logs"][0]["stdout"] == "loaded 2 rows"
+    schedules = http.get("/api/v1/schedules?env=prod")
+    assert schedules.status_code == 200, schedules.text
+    assert schedules.json()["items"][0]["status"] == "RUNNING"
+
+
+def test_assets_partitions_and_checks_read_through_the_model(airflowish):
+    http, _ = airflowish
+    partitions = http.get("/api/v1/assets/orders/partitions?env=prod&limit=2")
+    assert partitions.status_code == 200, partitions.text
+    page = partitions.json()
+    assert [item["partition_key"] for item in page["items"]] == ["2026-12-16", "2026-12-15"]
+    assert page["next_cursor"]
+    following = http.get(
+        f"/api/v1/assets/orders/partitions?env=prod&limit=2&cursor={page['next_cursor']}"
+    )
+    assert [item["partition_key"] for item in following.json()["items"]] == ["2026-12-14"]
+    checks = http.get("/api/v1/assets/orders/checks?env=prod")
+    assert checks.status_code == 200, checks.text
+    assert checks.json()["executions"][0]["check_name"] == "contract"
+    runs = http.get("/api/v1/assets/orders/runs?env=prod")
+    assert runs.status_code == 200, runs.text
+    assert runs.json()["items"][0]["run_id"] == RUN_ID
+
+
+def test_actions_go_to_the_model(airflowish):
+    http, model = airflowish
+    launched = http.post(
+        "/api/v1/jobs/phlo_orders/launch?env=prod",
+        json={"idempotency_key": "launch-1", "dry_run": False, "confirmed": True},
+    )
+    assert launched.status_code == 200, launched.text
+    assert launched.json()["result"]["run_id"] == "phlo_orders~manual__2"
+    assert model.launched[0]["tags"]["phlo/ref"] == "main"
+    paused = http.post(
+        "/api/v1/schedules/phlo_orders/pause?env=prod",
+        json={"idempotency_key": "pause-1", "expected_status": "RUNNING", "confirmed": True},
+    )
+    assert paused.status_code == 200, paused.text
+    assert model.schedule_running is False
+    model.run = _run("STARTED")
+    cancelled = http.post(
+        f"/api/v1/runs/{RUN_ID}/cancel?env=prod",
+        json={
+            "idempotency_key": "cancel-1",
+            "expected_status": "STARTED",
+            "dry_run": False,
+            "confirmed": True,
+        },
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert model.run.status == "CANCELED"
+    model.run = _run("FAILURE")
+    retried = http.post(
+        f"/api/v1/runs/{RUN_ID}/retry?env=prod",
+        json={
+            "idempotency_key": "retry-1",
+            "expected_status": "FAILURE",
+            "dry_run": False,
+            "confirmed": True,
+        },
+    )
+    assert retried.status_code == 200, retried.text
+    assert model.run.status == "QUEUED"
+
+
+def test_refusals_leave_the_action_free_to_retry(airflowish):
+    """A refusal starts nothing, so it must not block later actions on the same target."""
+    http, model = airflowish
+    model.refuse_launch = True
+    request = {"dry_run": False, "confirmed": True}
+    refused = http.post(
+        "/api/v1/jobs/phlo_orders/launch?env=prod", json={"idempotency_key": "a", **request}
+    )
+    assert refused.status_code == 409, refused.text
+    assert "paused" in refused.text
+    model.refuse_launch = False
+    accepted = http.post(
+        "/api/v1/jobs/phlo_orders/launch?env=prod", json={"idempotency_key": "b", **request}
+    )
+    assert accepted.status_code == 200, accepted.text
+    # A run whose state does not allow the action is refused the same way.
+    wrong_state = {
+        "expected_status": "SUCCESS",
+        "dry_run": False,
+        "confirmed": True,
+    }
+    first = http.post(
+        f"/api/v1/runs/{RUN_ID}/retry?env=prod", json={"idempotency_key": "r1", **wrong_state}
+    )
+    assert first.status_code == 409, first.text
+    model.run = _run("FAILURE")
+    second = http.post(
+        f"/api/v1/runs/{RUN_ID}/retry?env=prod",
+        json={**wrong_state, "idempotency_key": "r2", "expected_status": "FAILURE"},
+    )
+    assert second.status_code == 200, second.text

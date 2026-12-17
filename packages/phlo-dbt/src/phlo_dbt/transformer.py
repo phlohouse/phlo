@@ -57,6 +57,7 @@ from phlo.hooks.events import HookCorrelation
 from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.discovery import get_dbt_project_dir
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
+from phlo_dbt.locking import exclusive_lock
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
     collect_asset_relations,
@@ -223,28 +224,36 @@ def ensure_compiled(
     manifest_path = dbt_project_path / "target" / "manifest.json"
     profile_path = ensure_dbt_profile(profiles_path, project_dir=dbt_project_path)
 
-    needs_parse = not manifest_path.exists()
-    if not needs_parse:
-        try:
-            # A changed profile (another query engine) changes every relation name.
-            profile_mtime = profile_path.stat().st_mtime if isinstance(profile_path, Path) else 0
-            latest = max(_latest_project_mtime(dbt_project_path), profile_mtime)
-            needs_parse = latest > manifest_path.stat().st_mtime
-        except OSError:
-            needs_parse = True
-
-    if not needs_parse:
-        try:
-            manifest_payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            needs_parse = True
-        else:
-            if not isinstance(manifest_payload, Mapping):
-                needs_parse = True
-
-    if not needs_parse:
+    if _manifest_current(dbt_project_path, manifest_path, profile_path):
         return True
+    # Several processes (the Dagster code server, runs, phlo-api) start on the
+    # same bind-mounted project and would otherwise run dbt parse at once into
+    # one target/ directory; the loser can read a half-written manifest. One
+    # parses while the others wait, then they reuse its manifest.
+    with exclusive_lock(manifest_path):
+        if _manifest_current(dbt_project_path, manifest_path, profile_path):
+            return True
+        return _parse_manifest(dbt_project_path, profiles_path, manifest_path)
 
+
+def _manifest_current(project_path: Path, manifest_path: Path, profile_path: Any) -> bool:
+    """Whether the manifest exists, is newer than the project and profile, and parses."""
+    if not manifest_path.exists():
+        return False
+    try:
+        # A changed profile (another query engine) changes every relation name.
+        profile_mtime = profile_path.stat().st_mtime if isinstance(profile_path, Path) else 0
+        latest = max(_latest_project_mtime(project_path), profile_mtime)
+        if latest > manifest_path.stat().st_mtime:
+            return False
+        manifest_payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(manifest_payload, Mapping)
+
+
+def _parse_manifest(dbt_project_path: Path, profiles_path: Path, manifest_path: Path) -> bool:
+    """Run offline dbt parse and report whether it left a valid manifest."""
     try:
         # DBT_PROJECT_DIR doubles as phlo-dbt's own project-dir setting; when a
         # project customizes it, the leaked value overrides dbt's default

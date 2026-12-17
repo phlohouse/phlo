@@ -349,6 +349,10 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
 
     """Translate capability specs into Dagster definitions."""
 
+    def code_location(self) -> str:
+        """The workspace's code location (``phlo_dagster.framework.definitions``)."""
+        return "phlo_dagster.framework.definitions"
+
     def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
         """Expose Dagster as the ``orchestrator_launcher`` capability."""
         from phlo_dagster.launcher import get_orchestrator_launchers
@@ -358,6 +362,10 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
     def exec_service_name(self) -> str | None:
         """Return the service container used for orchestrator-scoped CLI execution."""
         return "dagster"
+
+    def run_ref_tag_services(self) -> frozenset[str]:
+        """The generated run coordinator (daemon) keeps each run's ``phlo/ref`` tag."""
+        return frozenset({"dagster", "dagster-daemon"})
 
     def load_user_workflows(self) -> None:
         """Import the project's workflow modules so their decorators register specs."""

@@ -55,7 +55,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-sling` | Sling replication ingestion provider for Phlo | no | optional | 0.17.0 |
 | `phlo-superset` | superset service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-traefik` | Traefik service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | optional | 0.3.0 |
+| `phlo-transform` | SQL transformation capability provider for Phlo, backed by the Phlo Transform engine | no | core | 0.3.0 |
 
 ## Preview
 

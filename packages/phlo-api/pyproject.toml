@@ -45,6 +45,8 @@ phlo-api = "phlo_api.upgrade_migrations:UPGRADE_MIGRATIONS"
 text = "MIT"
 
 [project.optional-dependencies]
+# Reads and drives runs over Airflow's REST API; Airflow itself is not installed.
+airflow = ["phlo-airflow>=0.1.0"]
 clickhouse = ["phlo-clickhouse>=0.17.0,<0.18"]
 clickstack = ["phlo-clickstack>=0.17.0,<0.18"]
 dagster = ["phlo-dagster>=0.3.2"]

@@ -115,8 +115,8 @@ ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
 # conventions 0.x bN), which "explicit" alone would refuse.
 RUN set -e; \
     if [ "$PHLO_UV_LOCKED" != "true" ]; then \
-    PHLO_AIRFLOW_REQUIREMENT="phlo-airflow"; \
-    if [ -n "$PHLO_AIRFLOW_VERSION" ]; then PHLO_AIRFLOW_REQUIREMENT="phlo-airflow==$PHLO_AIRFLOW_VERSION"; fi; \
+    PHLO_AIRFLOW_REQUIREMENT="phlo-airflow[runtime]"; \
+    if [ -n "$PHLO_AIRFLOW_VERSION" ]; then PHLO_AIRFLOW_REQUIREMENT="phlo-airflow[runtime]==$PHLO_AIRFLOW_VERSION"; fi; \
     if [ "$PHLO_DEV_MODE" = "true" ]; then PHLO_AIRFLOW_REQUIREMENT="apache-airflow>=3.4.1,<3.5"; fi; \
     PHLO_REQUIREMENT="phlo[lakehouse-core]"; \
     if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo[lakehouse-core]==$PHLO_VERSION"; fi; \

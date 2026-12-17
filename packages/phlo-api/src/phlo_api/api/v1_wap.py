@@ -273,7 +273,7 @@ def _approval(report: dict[str, Any] | None) -> WapApproval | None:
 
 async def _runs(request: Request, env: Environment) -> WapRunPage:
     target = _target(request, env)
-    result = await v1_jobs._graphql(v1_jobs.RUNS_QUERY, {"limit": _RUN_LIMIT})
+    result = await v1_jobs._recent_runs_result(_RUN_LIMIT)
     rows = v1_jobs._field(result, "runsOrError", "Runs").get("results")
     if not isinstance(rows, list) or len(rows) > _RUN_LIMIT:
         raise BadGatewayError("Dagster returned an invalid WAP run inventory.")

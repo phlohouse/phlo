@@ -19,6 +19,9 @@ name = "Phlo Team"
 [project.entry-points."phlo.image_builds"]
 transform = "phlo_transform.image_build:image_build"
 
+[project.entry-points."phlo.project_state"]
+transform = "phlo_transform.image_build:state_paths"
+
 [project.entry-points."phlo.plugins.assets"]
 transform = "phlo_transform.plugin:TransformAssetProvider"
 

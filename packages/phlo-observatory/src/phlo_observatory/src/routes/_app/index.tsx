@@ -162,7 +162,7 @@ function OverviewKpis({ data }: { data: Overview }) {
         }
       />
       <KpiCard
-        label="Observed Dagster runs"
+        label="Observed runs"
         value={runs.length}
         qualifier={`${failed} failed`}
         qualifierTone={failed ? 'bad' : 'muted'}
@@ -252,7 +252,7 @@ function OverviewPage() {
                     <p key={source.id}>{source.id}</p>
                   ))
                 ) : (
-                  <p>No sources returned by Dagster.</p>
+                  <p>No sources returned by the orchestrator.</p>
                 )}
               </CardContent>
             </Card>
@@ -274,8 +274,8 @@ function OverviewPage() {
                   ))
                 ) : (
                   <p>
-                    No runs returned by Dagster. This does not establish backend
-                    health.
+                    No runs returned by the orchestrator. This does not
+                    establish backend health.
                   </p>
                 )}
               </CardContent>
@@ -311,7 +311,7 @@ function OverviewPage() {
               </CardHeader>
               <CardContent>
                 {!panels.layers.data.items.length ? (
-                  <p>No layers returned by Dagster.</p>
+                  <p>No layers returned by the orchestrator.</p>
                 ) : null}
                 {panels.layers.data.items.map((layer, index) => (
                   <p key={index}>

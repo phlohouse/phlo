@@ -6,8 +6,10 @@ they always travel with the data. Secrets held by a secret manager stay there:
 the backup records the manager's version of them, and a restore puts that
 version back. Runtime state is every directory inside the
 project that a service mounts read-write (Observatory settings, API state,
-uploads, notebooks and their runs, and so on), found from the resolved Compose
-model rather than a fixed list so optional services are covered too.
+uploads, notebooks and their runs, and so on), plus the directories a service
+declares with the ``phlo.backup.state`` label (an engine's state inside the
+project mount), found from the resolved Compose model rather than a fixed list
+so optional services are covered too.
 Generated configuration (files recorded in ``.phlo/upgrade-baseline.json``),
 logs, tool caches and tool state (``.cache`` and ``.local`` directories) and the
 backups themselves are left out.
@@ -22,6 +24,7 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
+from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.stack import ComposeStack
 from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config.layout import project_env_paths
@@ -70,6 +73,9 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     # Personal Compose overrides are git-ignored, so only a backup keeps them.
     paths.update(_PERSONAL_COMPOSE)
     for service in stack.model().services.values():
+        for declared in declared_state_paths(service):
+            if not any(_overlaps(declared, excluded) for excluded in _EXCLUDED):
+                paths.add(declared)
         for mount in service.mounts:
             if mount.type != "bind" or mount.read_only:
                 continue

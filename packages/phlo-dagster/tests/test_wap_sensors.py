@@ -1986,3 +1986,37 @@ def test_wap_cleanup_retains_unacknowledged_merge_past_retention(monkeypatch, tm
     report = WapEvidence(tmp_path).read_report(logical_run_id)
     assert report["status"] == "promotion_pending"
     assert report["merge_state"] == "merge_started"
+
+
+def _transform_contribution(contribution_id: str, provider: str):
+    from phlo.run_evidence.profiles import EvidenceProfileContribution
+    from phlo.run_evidence.reconciliation import RequiredEvidenceStage
+
+    return EvidenceProfileContribution(
+        contribution_id=contribution_id,
+        provider=provider,
+        profile_id="wap",
+        profile_version="1",
+        stages=(RequiredEvidenceStage(stage_type="transform", provider=provider),),
+    )
+
+
+def test_wap_transform_contribution_follows_the_engine_the_run_used() -> None:
+    """dbt and phlo-transform projects each need only their own transform evidence."""
+    from phlo.orchestrators.wap.promotion import wap_run_contributions
+
+    contributions = [
+        _transform_contribution("dbt.transform", "dbt"),
+        _transform_contribution("phlo-transform.transform", "transform"),
+    ]
+
+    def required(*used: str) -> tuple[str, ...]:
+        return wap_run_contributions(
+            "dagster", catalog_provider=None, used_providers=used, contributions=contributions
+        )
+
+    assert "phlo-transform.transform" in required("transform")
+    assert "dbt.transform" not in required("transform")
+    assert "dbt.transform" in required("dbt")
+    assert "phlo-transform.transform" not in required("dbt")
+    assert not {"dbt.transform", "phlo-transform.transform"} & set(required("dlt"))

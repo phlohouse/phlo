@@ -4,12 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from phlo.capabilities import AssetSpec
+from phlo.capabilities import (
+    AssetSpec,
+    EvidenceProfileContributionSpec,
+    WorkflowWizardContribution,
+)
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
 
 from phlo_transform import __version__
 from phlo_transform.assets import build_transform_asset_specs
 from phlo_transform.cli_plugin import TransformCliPlugin
+from phlo_transform.evidence import evidence_profile_contributions
+from phlo_transform.wizard import get_workflow_wizard_contributions
 
 
 def _metadata() -> PluginMetadata:
@@ -36,6 +42,11 @@ class TransformAssetProvider(AssetProviderPlugin):
 
         return build_transform_asset_specs()
 
+    def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
+        """Declare the transform stage this provider fills in the WAP evidence profile."""
+
+        return evidence_profile_contributions()
+
 
 class TransformProvider(TransformationProviderPlugin):
     """Supply the ``transform`` transformation provider contract."""
@@ -55,6 +66,11 @@ class TransformProvider(TransformationProviderPlugin):
         """Return the ``phlo transform`` command plugin."""
 
         return TransformCliPlugin
+
+    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+        """Offer a Phlo Transform model as the wizard's transform stage."""
+
+        return get_workflow_wizard_contributions()
 
 
 __all__ = ["TransformAssetProvider", "TransformProvider"]

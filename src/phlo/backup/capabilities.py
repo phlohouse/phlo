@@ -16,6 +16,12 @@ Compose files and never names a service or consults installed plugins:
     ``<dir>`` inside its container, so it can be recovered to any moment
     covered by a base backup plus the archive. The PostgreSQL service adds
     these through its ``backup.pitr`` overlay when ``backup.pitr`` is on.
+
+``phlo.backup.state: <dir>[,<dir>...]``
+    Project-relative directories the service writes inside a bind mount of
+    the whole project (an engine's state store, for example), which the
+    mount alone does not make backup state. ``phlo services init`` adds the
+    label from the packages' ``phlo.project_state`` entry points.
 """
 
 from __future__ import annotations
@@ -29,12 +35,26 @@ ONLINE_LABEL = "phlo.backup.online"
 PITR_LABEL = "phlo.backup.pitr"
 PITR_ARCHIVE_LABEL = "phlo.backup.pitr.archive"
 PITR_POSTGRES_WAL = "postgres-wal"
+# Written by phlo.plugins.compose (phlo.plugins.base.project_state.STATE_LABEL).
+STATE_LABEL = "phlo.backup.state"
 _TRUE = frozenset({"true", "1", "yes", "on"})
 
 
 def copies_online(spec: ServiceSpec) -> bool:
     """Return whether ``spec`` declares its state safe to copy while it runs."""
     return spec.labels.get(ONLINE_LABEL, "").strip().lower() in _TRUE
+
+
+def declared_state_paths(spec: ServiceSpec) -> list[Path]:
+    """Return the project-relative state directories a service declares by label."""
+    raw = spec.labels.get(STATE_LABEL, "")
+    found = []
+    for item in raw.split(","):
+        path = Path(os.path.normpath(item.strip())) if item.strip() else None
+        if path is None or path.is_absolute() or ".." in path.parts or path == Path():
+            continue
+        found.append(path)
+    return found
 
 
 def pitr_services(stack: ComposeStack) -> dict[str, str]:

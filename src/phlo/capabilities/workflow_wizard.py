@@ -10,6 +10,7 @@ contract tests; defines browser-safe wizard contracts with no phlo imports.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -109,6 +110,9 @@ class WorkflowWizardContribution:
         default_factory=lambda: {WorkflowContributionMode.PROPOSAL}
     )
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Writes the stage's files for a proposal. Server-side only: never sent to
+    # the browser. Contributions without one rely on the API's own renderers.
+    scaffold: WorkflowScaffolder | None = field(default=None, compare=False, repr=False)
 
     def to_browser_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable rendering of this contribution, including its fields."""
@@ -124,6 +128,28 @@ class WorkflowWizardContribution:
             "modes": sorted(str(mode) for mode in self.modes),
             "metadata": _safe_metadata(self.metadata),
         }
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowScaffoldContext:
+    """What a contribution's scaffold needs to write its stage of a proposal."""
+
+    workflow_name: str
+    table_name: str
+    unique_key: str
+    fields: list[str]
+    values: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowScaffold:
+    """Files a contribution proposes, and the transform models they define."""
+
+    files: list[WorkflowFilePreview]
+    planned_models: list[str] = field(default_factory=list)
+
+
+WorkflowScaffolder = Callable[[WorkflowScaffoldContext], WorkflowScaffold]
 
 
 @dataclass(frozen=True, slots=True)

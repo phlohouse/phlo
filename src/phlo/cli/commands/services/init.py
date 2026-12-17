@@ -1104,6 +1104,17 @@ def _check_observatory_environment(environment: str, allow_non_development: bool
     return development
 
 
+def _orchestrator_code_location() -> str:
+    """The code location of the project's orchestrator, for its first environment."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.orchestrators.selection import active_orchestrator_name, get_active_orchestrator
+
+    try:
+        return get_active_orchestrator().code_location()
+    except PhloConfigError:
+        return active_orchestrator_name()
+
+
 def _require_no_other_provider(effective: Mapping[str, str], *, allowed: str) -> None:
     if any(
         effective.get(name) not in {None, "", allowed}
@@ -1203,7 +1214,7 @@ def _configure_observatory_dev(
         "environments",
         {
             "sandbox": {
-                "dagster_location": "phlo_dagster.framework.definitions",
+                "dagster_location": _orchestrator_code_location(),
                 "nessie_ref": effective.get("NESSIE_DEFAULT_REF", "main"),
                 "compose_project": compose_project_name(config.get("name") or project_name),
             },

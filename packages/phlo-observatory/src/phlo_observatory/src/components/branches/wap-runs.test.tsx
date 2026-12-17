@@ -98,7 +98,7 @@ describe('WAP observations', () => {
         }}
       />,
     )
-    expect(html).toContain('500 most recent Dagster runs')
+    expect(html).toContain('500 most recent orchestrator runs')
     expect(html).toContain('complete Nessie reference list is unavailable')
     expect(html).toContain(
       'This does not prove that no temporary branches exist',

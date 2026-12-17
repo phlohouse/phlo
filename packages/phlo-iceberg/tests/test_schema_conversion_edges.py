@@ -64,7 +64,7 @@ def test_injected_metadata_preserves_order_types_and_docs() -> None:
             True,
             "Partition date used for ingestion (YYYY-MM-DD)",
         ),
-        ("_phlo_run_id", 105, "string", True, "Dagster run ID for traceability"),
+        ("_phlo_run_id", 105, "string", True, "Orchestrator run ID for traceability"),
     ]
 
 

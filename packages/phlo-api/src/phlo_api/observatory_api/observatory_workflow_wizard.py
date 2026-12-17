@@ -27,6 +27,7 @@ from fastapi import HTTPException
 from phlo.capabilities import (
     WorkflowApplyAction,
     WorkflowFilePreview,
+    WorkflowScaffoldContext,
     WorkflowProposal,
     WorkflowProposalRequest,
     WorkflowStageSelection,
@@ -164,10 +165,34 @@ def _append_workflow_contributions(
 def list_workflow_wizard_contributions() -> list[dict[str, Any]]:
     """Return package-provided workflow wizard contributions."""
 
-    from phlo.plugins.discovery import discover_plugins, get_global_registry
-
     contributions: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
+    for loader in _workflow_wizard_loaders():
+        _append_workflow_contributions(loader, contributions, seen_ids)
+    return contributions
+
+
+def _workflow_scaffolders() -> dict[str, Any]:
+    """Map each contribution id to the scaffold its package supplies, if any."""
+
+    scaffolders: dict[str, Any] = {}
+    for loader in _workflow_wizard_loaders():
+        try:
+            for item in loader():
+                scaffold = getattr(item, "scaffold", None)
+                if callable(scaffold):
+                    scaffolders.setdefault(str(item.id), scaffold)
+        except Exception:
+            continue
+    return scaffolders
+
+
+def _workflow_wizard_loaders() -> list[Any]:
+    """Return each installed plugin's workflow wizard contribution loader."""
+
+    from phlo.plugins.discovery import discover_plugins, get_global_registry
+
+    loaders: list[Any] = []
     registry = get_global_registry()
     for plugin_type in WORKFLOW_WIZARD_PLUGIN_TYPES:
         try:
@@ -185,8 +210,9 @@ def list_workflow_wizard_contributions() -> list[dict[str, Any]]:
                 except Exception:
                     module = None
                 loader = getattr(module, "get_workflow_wizard_contributions", None)
-            _append_workflow_contributions(loader, contributions, seen_ids)
-    return contributions
+            if callable(loader):
+                loaders.append(loader)
+    return loaders
 
 
 def _authoring_providers_by_contribution() -> dict[str, str]:
@@ -1109,11 +1135,29 @@ def _append_transform_files(
     selected: list[str],
 ) -> list[str]:
     planned_models: list[str] = []
+    scaffolders: dict[str, Any] | None = None
     for transform in request.selections_for("transform"):
         if not transform.contribution_id:
             continue
         selected.append(transform.contribution_id)
         transform_values = transform.values
+        # A package that supplies its own scaffold writes its files itself.
+        if scaffolders is None:
+            scaffolders = _workflow_scaffolders()
+        scaffolder = scaffolders.get(transform.contribution_id)
+        if scaffolder is not None:
+            scaffold = scaffolder(
+                WorkflowScaffoldContext(
+                    workflow_name=request.workflow_name,
+                    table_name=table_name,
+                    unique_key=unique_key,
+                    fields=list(fields),
+                    values=dict(transform_values),
+                )
+            )
+            files.extend(scaffold.files)
+            planned_models.extend(scaffold.planned_models)
+            continue
         if transform.contribution_id == "dbt.transform":
             planned_models.extend(
                 _append_dbt_transform_files(

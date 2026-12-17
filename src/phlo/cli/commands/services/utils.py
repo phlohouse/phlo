@@ -1184,8 +1184,8 @@ def apply_action_defaults(services: list, env_overrides: dict) -> dict:
     Those actions require operator assertions that hold for the generated stack:
     one API container running one worker (unless phlo.yaml raises
     WEB_CONCURRENCY or configures shared operation controls; the Query page
-    needs only the single worker), and a generated
-    Dagster whose run coordinator keeps each run's ``phlo/ref`` tag. Values set
+    needs only the single worker), and the active orchestrator's generated
+    services that keep each run's ``phlo/ref`` tag (its ``run_ref_tag_services``). Values set
     in phlo.yaml ``env:`` still win.
     """
     names = {service.name for service in services}
@@ -1201,9 +1201,21 @@ def apply_action_defaults(services: list, env_overrides: dict) -> dict:
         # The Query page keeps its sessions in the one API process, on any engine.
         result.setdefault("PHLO_V1_QUERY_SINGLE_REPLICA", "1")
         result.setdefault("PHLO_V1_QUERY_SINGLE_PROCESS", "1")
-    if {"dagster", "dagster-daemon"} <= names:
+    ref_services = _run_ref_tag_services()
+    if ref_services and ref_services <= names:
         result.setdefault("PHLO_V1_ACTIONS_REF_TAG_CONTRACT", "1")
     return result
+
+
+def _run_ref_tag_services() -> frozenset[str]:
+    """The services the active orchestrator needs to keep each run's ``phlo/ref`` tag."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    try:
+        return get_active_orchestrator().run_ref_tag_services()
+    except PhloConfigError:
+        return frozenset()
 
 
 # Where phlo-api makes the generated preview Trino's certificate and passwords.

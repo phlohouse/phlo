@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import tarfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -257,6 +258,22 @@ def test_create_refuses_a_project_without_postgres(tmp_path, fake_parts) -> None
 
 
 # --- project files ------------------------------------------------------------
+
+
+def test_state_paths_include_directories_a_service_declares_by_label(tmp_path) -> None:
+    project = _project(tmp_path)
+    model = _model(project)
+    dagster = model.services["dagster"]
+    model.services["dagster"] = replace(
+        dagster,
+        labels={"phlo.backup.state": ".phlo/transform, /etc/escape,../out,.phlo/logs/x"},
+    )
+    stack = FakeStack(project, running=[], model=model)
+
+    paths = [path.as_posix() for path in project_files.state_paths(stack)]
+
+    assert ".phlo/transform" in paths
+    assert not [path for path in paths if "escape" in path or path == "out" or "logs" in path]
 
 
 def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_path) -> None:

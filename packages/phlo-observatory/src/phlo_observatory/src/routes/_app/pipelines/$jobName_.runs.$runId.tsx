@@ -122,7 +122,8 @@ function RunPage() {
           ) : (
             <p className="m-0 text-sm text-muted-foreground">
               No complete producer-recorded report identity is available for
-              this run. Its Dagster ID is not used to guess a durable report.
+              this run. Its orchestrator run ID is not used to guess a durable
+              report.
             </p>
           )}
           {overlappingMaintenance(
@@ -154,7 +155,7 @@ function RunPage() {
               storageKey={`phlo:cancel:${env}:${selected.run_id}:STARTED`}
               confirmation={`I confirm canceling run ${selected.run_id} in ${env}.`}
               actionLabel="Cancel run"
-              acceptedMessage="Dagster accepted the cancellation. Completion is not yet known."
+              acceptedMessage="The orchestrator accepted the cancellation. Completion is not yet known."
               execute={async (idempotencyKey) => {
                 await cancelRun({
                   data: {

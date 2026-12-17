@@ -173,6 +173,13 @@ from phlo.capabilities.maintenance import (
     load_maintenance_status,
     render_maintenance_prometheus,
 )
+from phlo.capabilities.orchestrator_reads import (
+    OrchestratorActionRefused,
+    OrchestratorInvalid,
+    OrchestratorReadModel,
+    OrchestratorReadModelSpec,
+    OrchestratorUnavailable,
+)
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyCatalogRelations,
@@ -284,6 +291,8 @@ from phlo.capabilities.workflow_wizard import (
     WorkflowFilePreview,
     WorkflowProposal,
     WorkflowProposalRequest,
+    WorkflowScaffold,
+    WorkflowScaffoldContext,
     WorkflowStageSelection,
     WorkflowWizardContribution,
     WorkflowWizardField,
@@ -360,6 +369,11 @@ __all__ = [
     "OperationControlStoreSpec",
     "OrchestratorLauncherProvider",
     "OrchestratorLauncherSpec",
+    "OrchestratorActionRefused",
+    "OrchestratorInvalid",
+    "OrchestratorReadModel",
+    "OrchestratorReadModelSpec",
+    "OrchestratorUnavailable",
     "QualityBackend",
     "QualityCheckDescription",
     "CatalogScannerSpec",
@@ -460,6 +474,8 @@ __all__ = [
     "WorkflowFilePreview",
     "WorkflowProposal",
     "WorkflowProposalRequest",
+    "WorkflowScaffold",
+    "WorkflowScaffoldContext",
     "WorkflowStageSelection",
     "WorkflowWizardContribution",
     "WorkflowWizardField",
