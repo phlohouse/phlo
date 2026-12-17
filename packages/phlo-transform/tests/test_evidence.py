@@ -167,8 +167,10 @@ def test_events_carry_the_project_and_attempt_the_evidence_store_needs(
 
     list(specs["orders"].run.fn(runtime))
 
-    assert emitted
-    for event in emitted:
+    # Log records reach the bus too when an earlier test bridged logging into it.
+    evidence = [event for event in emitted if event.event_type != "log.record"]
+    assert evidence
+    for event in evidence:
         assert event.correlation.project_id == "lakehouse"
         assert event.correlation.run_id == "dagster-run-1"
         assert event.correlation.attempt == 2
