@@ -45,7 +45,7 @@ writes:
 
 1. In the OpenCode console, on the workspace that has the Go subscription,
    set up GitHub Actions sign-in for `phlohouse/phlo` and copy the client ID it
-   shows. Save it as the repository variable `OPENCODE_CLIENT_ID`. Each job
+   shows. Save it as the repository variable (or secret) `OPENCODE_CLIENT_ID`. Each job
    exchanges its GitHub OIDC token for a short-lived OpenCode key
    (`.github/actions/opencode-sign-in`), so no OpenCode key is stored. Both
    workflows skip cleanly until the variable exists.
