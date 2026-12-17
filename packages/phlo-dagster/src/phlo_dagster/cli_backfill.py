@@ -43,7 +43,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -542,23 +542,14 @@ def _run_wap_backfill(
                 lifecycle = {"logical_run_id": logical_run_id, "phase": "preparing"}
                 in_flight_wap[partition_date] = lifecycle
                 checkpoint()
-                # A schedule, watch or person may still be running these
-                # assets; two runs of one table cannot both publish, so the
-                # partition waits for them and stages on what they published.
-                with waiting_in_line(
+                launch = _prepare_partition_in_line(
                     logical_run_id,
                     assets,
-                    timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
-                    on_wait=lambda blockers, partition=partition_date: console.print(
-                        f"Partition {partition} waits for earlier WAP runs of its assets: "
-                        + ", ".join(blockers)
-                    ),
-                ):
-                    launch = prepare_wap_launch(
-                        logical_run_id=logical_run_id,
-                        environment=context.environment,
-                        asset_selection=assets,
-                    )
+                    partition_date,
+                    environment=context.environment,
+                    timeout_seconds=timeout_seconds,
+                    console=console,
+                )
                 lifecycle["phase"] = "submitting"
                 checkpoint()
                 try:
@@ -605,13 +596,6 @@ def _run_wap_backfill(
             in_flight_wap.pop(partition_date, None)
             checkpoint()
             raise
-        except WaitInLineTimeout as exc:
-            # Nothing was prepared: a resume starts this partition afresh.
-            in_flight_wap.pop(partition_date, None)
-            checkpoint()
-            raise click.ClickException(
-                f"{exc}. Nothing was launched for partition {partition_date}."
-            ) from exc
         except Exception:
             checkpoint()
             raise
@@ -634,6 +618,43 @@ def _run_wap_backfill(
         )
     else:
         console.print("\n[green]✓ WAP backfill complete and promoted![/green]")
+
+
+def _prepare_partition_in_line(
+    logical_run_id: str,
+    assets: Sequence[str],
+    partition_date: str,
+    *,
+    environment: str | None,
+    timeout_seconds: float | None,
+    console: Console,
+) -> Any:
+    """Prepare a partition's launch once earlier WAP runs of its assets settled.
+
+    A schedule, watch or person may still be running these assets; two runs of
+    one table cannot both publish, so the partition waits for them and stages
+    on what they published. A timeout prepares nothing, so it ends the
+    backfill as a terminal failure and a resume starts the partition afresh.
+    """
+    try:
+        with waiting_in_line(
+            logical_run_id,
+            assets,
+            timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
+            on_wait=lambda blockers: console.print(
+                f"Partition {partition_date} waits for earlier WAP runs of its assets: "
+                + ", ".join(blockers)
+            ),
+        ):
+            return prepare_wap_launch(
+                logical_run_id=logical_run_id,
+                environment=environment,
+                asset_selection=assets,
+            )
+    except WaitInLineTimeout as exc:
+        raise WapLifecycleTerminalError(
+            f"{exc}. Nothing was launched for partition {partition_date}."
+        ) from exc
 
 
 class WapLifecycleTerminalError(click.ClickException):
