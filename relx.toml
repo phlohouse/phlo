@@ -542,3 +542,9 @@ inputs = [
     "examples/**/uv.lock",
 ]
 outputs = ["examples/**/uv.lock"]
+
+# #1607 merged as `feat(airbyte)!:`; the maintainer classed it as a plain
+# feature. Remove once the release that includes it has shipped.
+[[commit_overrides]]
+commit = "b865ea86723507b38f82ea2949082993d216114f"
+message = "feat(airbyte): connect to an Airbyte you run instead of bundling one (#1607)"
