@@ -912,6 +912,32 @@ def test_unattributed_run_still_names_its_author_honestly(recording):
     assert recording.catalog.commit_meta[0].authors == ("unattributed",)
 
 
+def test_crash_before_publication_onto_an_earlier_publication_commit_retries(
+    recording, monkeypatch
+):
+    """The pinned target may itself publish an earlier run: it is still unmoved."""
+    recording.catalog.refs["qa"] = "publication-of-earlier-run"
+    launch = wap_launch.prepare_wap_launch(logical_run_id="after-earlier-run")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    recording.catalog.refs[launch.branch] = "audited-rows"
+    publish = recording.catalog.merge_branch
+
+    def crash_before_assignment(*args, **kwargs):
+        raise ConnectionError("process died before the assignment reached the catalog")
+
+    monkeypatch.setattr(recording.catalog, "merge_branch", crash_before_assignment)
+    context = sensor_context([run])
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+    assert recording.evidence.read_report(launch.logical_run_id)["merge_state"] == "merge_started"
+    monkeypatch.setattr(recording.catalog, "merge_branch", publish)
+    wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
+
+    report = recording.evidence.read_report(launch.logical_run_id)
+    assert report["status"] == "promoted"
+    assert recording.catalog.refs["qa"] == "publication-of-audited-rows"
+
+
 def test_lost_publication_on_a_recording_catalog_is_settled_not_repeated(recording, monkeypatch):
     """A target on the publication commit of the pinned source proves it landed."""
     launch = wap_launch.prepare_wap_launch(logical_run_id="lost-attributed")

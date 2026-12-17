@@ -2267,7 +2267,12 @@ def _resume_unacknowledged_publication(
     proves the outcome, publishing the pinned candidate if it never landed;
     None, after recording why, while it cannot.
     """
-    target_hash = _published_source(catalog, target_ref, target_hash)
+    pinned_target_hash = (prior_report or {}).get("target_hash_before")
+    if target_hash and target_hash != pinned_target_hash:
+        # The target moved: to this run's publication commit, which names the
+        # source it publishes. A target still at its pinned hash stays as it
+        # is, even when that hash is an earlier run's publication commit.
+        target_hash = _published_source(catalog, target_ref, target_hash)
     if _publication_settled(prior_report, target_hash, source_hash):
         # The pinned fast-forward makes the outcome provable: the target is
         # either the pinned source hash (published) or still the hash it was
