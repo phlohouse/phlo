@@ -355,6 +355,11 @@ class _RunEvents:
                 click.echo(line)
         elif kind == "contracts_refreshed":
             click.echo(f"Refreshed {record['count']} schema contract(s)")
+        elif kind == "wap_waiting":
+            click.echo(
+                "Waiting for earlier WAP runs of these assets to settle: "
+                + ", ".join(record["waiting_for"])
+            )
         elif kind == "wap_staged":
             click.echo(f"Staging on {record['branch']} (Write-Audit-Publish)")
         elif kind == "wap_batch_finished":

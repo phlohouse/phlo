@@ -269,7 +269,7 @@ def materialize(
         }
     )
     try:
-        batch = _start_wap_batch(keys, emit, launched_by=launched_by)
+        batch = _start_wap_batch(keys, emit, launched_by=launched_by, timeout=timeout)
     except Exception as exc:  # noqa: BLE001  # reason: reported as the run's error; nothing ran
         emit({"event": "error", "message": f"Write-Audit-Publish launch failed: {exc}"})
         return 1
@@ -315,17 +315,41 @@ def _wait_for_publication(batch: Any, *, failed: bool, timeout: float, emit: Any
     return 0 if outcome.published else 1
 
 
-def _start_wap_batch(keys: Sequence[str], emit: Any, *, launched_by: str | None = None) -> Any:
-    """Stage the selection on one Write-Audit-Publish ref, when the project uses WAP."""
+def _start_wap_batch(
+    keys: Sequence[str],
+    emit: Any,
+    *,
+    launched_by: str | None = None,
+    timeout: float = 6 * 3600,
+) -> Any:
+    """Stage the selection on one Write-Audit-Publish ref, when the project uses WAP.
+
+    Two runs that write the same table cannot both publish, so a batch of
+    assets a schedule, watch or person is still running waits for that run
+    and stages on what it published (``phlo.orchestrators.wap.serial``).
+    """
+    import uuid
+
+    from phlo.orchestrators.wap.serial import waiting_in_line
+
     from phlo_airflow import wap
 
     if not wap.wap_enabled():
         return None
-    batch = (
-        wap.start_batch(keys, tags={"phlo/launched_by": launched_by})
-        if launched_by
-        else wap.start_batch(keys)
-    )
+    logical_run_id = f"airflow-{uuid.uuid4().hex[:20]}"
+    with waiting_in_line(
+        logical_run_id,
+        keys,
+        timeout_seconds=timeout,
+        on_wait=lambda blockers: emit(
+            {"event": "wap_waiting", "logical_run_id": logical_run_id, "waiting_for": blockers}
+        ),
+    ):
+        batch = wap.start_batch(
+            keys,
+            logical_run_id=logical_run_id,
+            tags={"phlo/launched_by": launched_by} if launched_by else None,
+        )
     emit(
         {
             "event": "wap_staged",

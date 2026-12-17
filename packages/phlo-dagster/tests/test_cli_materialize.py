@@ -17,6 +17,13 @@ from phlo.config_schema import WapConfig
 
 from phlo_dagster.cli_materialize import materialize, wait_for_dagster_runtime
 
+
+@pytest.fixture(autouse=True)
+def _isolated_wap_queue(monkeypatch, tmp_path):
+    """WAP launches queue in the project's .phlo: keep each test's out of the checkout."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 
@@ -988,3 +995,38 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
     assert cmd[1] == "shop-dagster-1"
     assert json.loads(cmd[2])["PHLO_LAUNCHED_BY"] == "local:ana"
     assert cmd[-5:] == ["phlo", "materialize", "dlt_orders", "--partition", "2026-12-15"]
+
+
+def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -> None:
+    """A run of a table a schedule is still writing stages on what it publishes."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from phlo.orchestrators.wap import serial
+    from phlo.wap_evidence import WapEvidence
+
+    captured = _capture_launch(monkeypatch, keys=("dlt_orders",), partitioned=False)
+    evidence = WapEvidence(Path(serial.project_launch_queue().project_root))
+    evidence.directory.mkdir(parents=True)
+    report = evidence.report_path("cron-open")
+    report.write_text(
+        json.dumps(
+            {
+                "status": "promotion_pending",
+                "created_at": datetime.now(UTC).isoformat(),
+                "asset_selection": ["dlt_orders"],
+            }
+        )
+    )
+
+    def settle(seconds):
+        assert "sealed" not in captured  # nothing is prepared while it is open
+        report.write_text(report.read_text().replace("promotion_pending", "promoted"))
+
+    monkeypatch.setattr(serial, "_sleep", settle)
+
+    result = CliRunner().invoke(materialize, ["dlt_orders"])
+
+    assert result.exit_code == 0, result.output
+    assert "Waiting for earlier WAP runs of dlt_orders to settle: cron-open" in result.output
+    assert captured["sealed"] == ("dlt_orders",)
