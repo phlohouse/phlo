@@ -313,7 +313,7 @@ class TrinoResource:
         """Return the endpoint this engine uses to reach the named catalog kind."""
         if catalog != "nessie":
             raise ValueError(f"Trino cannot route WAP through a {catalog!r} catalog")
-        return self._dynamic_catalog_properties("main")["iceberg.nessie-catalog.uri"]
+        return self._dynamic_catalog_properties("main")["iceberg.rest-catalog.uri"]
 
     def _resolved_ref(self) -> str | None:
         """Resolve the effective ref for catalog routing, falling back to the default."""
@@ -346,16 +346,23 @@ class TrinoResource:
         return "'" + value.replace("'", "''") + "'"
 
     def _dynamic_catalog_properties(self, ref: str) -> dict[str, str]:
-        """Return the direct Nessie catalog properties for one exact reference."""
+        """Return the Iceberg REST catalog properties for one exact Nessie reference.
+
+        A run catalog is the main ``iceberg`` catalog pointed at another
+        reference (``iceberg.rest-catalog.prefix``, as ``iceberg_dev`` does),
+        so it can do everything the main catalog can. Trino's ``nessie``
+        catalog type cannot create views, which failed every dbt view model
+        inside a WAP run (issue 1610).
+        """
         scheme = http_scheme()
         from phlo.plugins.object_store import object_store_addressing
 
         store = object_store_addressing()
         catalog = {
-            "iceberg.catalog.type": "nessie",
-            "iceberg.nessie-catalog.uri": f"{scheme}://nessie:19120/api/v2",
-            "iceberg.nessie-catalog.ref": ref,
-            "iceberg.nessie-catalog.default-warehouse-dir": store.warehouse,
+            "iceberg.catalog.type": "rest",
+            "iceberg.rest-catalog.uri": f"{scheme}://nessie:19120/iceberg",
+            "iceberg.rest-catalog.prefix": ref,
+            "iceberg.rest-catalog.warehouse": "warehouse",
         }
         if store.protocol != "s3":
             from phlo_trino.object_store_catalogs import filesystem_properties

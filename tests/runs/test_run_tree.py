@@ -278,6 +278,24 @@ def test_journal_round_trip_and_lookup(tmp_path: Path) -> None:
     assert "dlt_orders" in render_runs(runs)[1]
 
 
+def test_ids_that_only_correlate_events_are_not_runs(tmp_path: Path) -> None:
+    """WAP logical runs and housekeeping ticks never list as runs that never end (1610)."""
+    (tmp_path / ".phlo").mkdir()
+    root = journal.journal_root(tmp_path)
+    drain = journal.RunJournalDrain(root, session="cli")
+    drain.emit_raw([json.dumps(e).encode() for e in _successful_run_other()])
+    drain.emit_raw(
+        [
+            json.dumps(_event("metric.summary", at="52.000", run_id="logical-1")).encode(),
+            json.dumps(_event("wap.promote", at="53.000", run_id="batch-1")).encode(),
+            json.dumps(_event("application.log", at="54.000", run_id="scheduled__x")).encode(),
+        ]
+    )
+    drain.close()
+
+    assert [r.run_id[:4] for r in journal.list_runs(root)] == ["aaaa"]
+
+
 def _successful_run_other() -> list[dict[str, Any]]:
     other = "aaaa0000-0000-0000-0000-000000000000"
     return [

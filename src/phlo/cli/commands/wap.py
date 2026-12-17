@@ -120,3 +120,35 @@ def approve_cmd(
 def reject_cmd(run_id: str, candidate: str | None, reason: str, output_json: bool = False) -> None:
     """Reject a held run so its candidate is never published."""
     _decide("rejected", run_id, candidate, reason, output_json)
+
+
+@wap_group.command("discard", cls=PhloCommand)
+@click.argument("run_id")
+@click.option("--reason", help="Why the staging data can go; kept with the run's evidence.")
+@_json_option
+@require_mutation_authorization("wap.discard")
+def discard_cmd(run_id: str, reason: str | None, output_json: bool = False) -> None:
+    """Delete an ended, unpublished run's staging branch now, not at retention.
+
+    For runs that failed, were cancelled, failed their checks or were
+    rejected. The next promotion check (Dagster's sensor or Airflow's DAG)
+    deletes the branch and its query catalog, after checking again that
+    nothing was published.
+    """
+    from phlo.wap_discard import DiscardError, request_discard
+
+    try:
+        request = request_discard(resolve_project_root(), run_id, actor=_actor(), reason=reason)
+    except DiscardError as exc:
+        if output_json:
+            click.echo(json_envelope(status="error", errors=[str(exc)]))
+        else:
+            click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    if output_json:
+        click.echo(json_envelope(data=request))
+        return
+    click.echo(
+        f"Discard of {run_id} requested as {request['actor']}. Its staging branch and query "
+        "catalog are deleted at the next promotion check."
+    )

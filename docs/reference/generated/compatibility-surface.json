@@ -10608,6 +10608,52 @@
       ]
     },
     {
+      "command": "phlo wap discard",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "run_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reason",
+          "nargs": 1,
+          "options": [
+            "--reason"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo wap pending",
       "package": "phlo",
       "parameters": [
@@ -10936,7 +10982,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 204,
+    "cli_commands": 205,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,

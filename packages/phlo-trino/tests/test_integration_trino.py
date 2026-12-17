@@ -228,7 +228,12 @@ class TestTrinoResourceUnit:
 
         statement = bootstrap_cursor.execute.call_args.args[0]
         assert 'CREATE CATALOG IF NOT EXISTS "iceberg_pipeline-run-1"' in statement
-        assert "\"iceberg.nessie-catalog.ref\" = 'pipeline-run-1'" in statement
+        # A REST catalog on the run's reference, like the main catalog, so
+        # views can be created in it (issue 1610); Trino's nessie type cannot.
+        assert "\"iceberg.catalog.type\" = 'rest'" in statement
+        assert "\"iceberg.rest-catalog.prefix\" = 'pipeline-run-1'" in statement
+        assert "\"iceberg.rest-catalog.uri\" = 'http://nessie:19120/iceberg'" in statement
+        assert "nessie-catalog" not in statement
         # Trino reads the store endpoint from its own environment, as its main
         # catalog does, so the run catalog follows TLS (issue 1601).
         assert "\"s3.endpoint\" = '${ENV:S3_ENDPOINT}'" in statement

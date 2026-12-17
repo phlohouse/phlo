@@ -47,6 +47,9 @@ _TERMINAL_STATUSES = [
 class DagsterWapRunStore:
     """The WAP run store over a Dagster instance's run and event storage."""
 
+    # Names this orchestrator in failure reasons (``dagster_run_failed``).
+    orchestrator = "dagster"
+
     def __init__(self, instance: Any) -> None:
         self.instance = instance
 

@@ -1,5 +1,5 @@
 {
-  "command_count": 260,
+  "command_count": 261,
   "commands": [
     {
       "capabilities": {
@@ -14712,6 +14712,61 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Why the data is fit to publish; kept with the run's evidence.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reason",
+          "nargs": 1,
+          "options": [
+            "--reason"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo wap discard",
+      "description": "Delete an ended, unpublished run's staging branch now, not at retention.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "run_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Why the staging data can go; kept with the run's evidence.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
