@@ -1,6 +1,6 @@
 # phlo-ducklake
 
-DuckLake table store and catalogue for Phlo: tables as Parquet on local disk, with snapshots and time travel, and no storage services.
+DuckLake table store and catalogue for Phlo: tables as Parquet on local disk or in an S3-compatible bucket, with snapshots and time travel, and no storage services.
 
 ## Installation
 
@@ -23,10 +23,16 @@ capabilities:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DUCKLAKE_CATALOG` | `.phlo/ducklake/catalog.sqlite` | Catalogue as `<backend>:<location>`: `sqlite:<path>`, `postgres:<dsn>`, `mysql:<dsn>` or `duckdb:<path>` (one process at a time) |
-| `DUCKLAKE_DATA_PATH` | `.phlo/ducklake/data/` | Where Parquet files are written |
+| `DUCKLAKE_DATA_PATH` | `.phlo/ducklake/data/` | Where Parquet files are written: a directory, or `s3://bucket/prefix/` |
+| `DUCKLAKE_S3_ACCESS_KEY_ID` / `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` secrets | Keys for an `s3://` data path |
+| `DUCKLAKE_S3_ENDPOINT` | AWS | S3-compatible endpoint, for example `https://ACCOUNT_ID.r2.cloudflarestorage.com` |
+| `DUCKLAKE_S3_REGION` / `DUCKLAKE_S3_URL_STYLE` | | Bucket region (`auto` for R2); `path` or `vhost` |
+| `DUCKLAKE_S3_CREDENTIAL_CHAIN` | `false` | Use the machine's AWS credential chain instead of keys |
 | `DUCKLAKE_CATALOG_NAME` | `lake` | Name the lake is attached under |
 | `DUCKLAKE_DEFAULT_NAMESPACE` | `raw` | Schema for unqualified table names |
 | `DUCKLAKE_EXTENSION_DIRECTORY` | `.phlo/duckdb/extensions` | Where DuckDB keeps the `ducklake` extension |
+
+With an `s3://` data path, every connection registers the keys as a temporary DuckDB secret scoped to that path; nothing is written to disk, and a bucket path without keys is refused. A project with an S3 `object_store` block in `phlo.yaml` keeps the data under its `ducklake/` folder by default.
 
 SQLite is the default catalogue because a DuckDB-file catalogue lets only one process write at a time, which blocks Dagster run workers, the API and the CLI from sharing the lake.
 

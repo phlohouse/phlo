@@ -2,7 +2,8 @@
 
 A DuckLake is files (a catalogue database and Parquet data), so a tool on a
 machine that can read them attaches the lake directly. Access is whatever the
-file system allows; the recipes attach it read-only.
+file system allows; the recipes attach it read-only. Data in an S3 bucket is
+read with the project's keys, which the recipe names but never prints.
 """
 
 from __future__ import annotations
@@ -42,6 +43,13 @@ class DuckLakeConnectEndpoint:
             ducklake_catalog=context.env.get("DUCKLAKE_CATALOG", ""),
             ducklake_data_path=context.env.get("DUCKLAKE_DATA_PATH", ""),
             ducklake_catalog_name=context.env.get("DUCKLAKE_CATALOG_NAME") or "lake",
+            ducklake_s3_endpoint=context.env.get("DUCKLAKE_S3_ENDPOINT", ""),
+            ducklake_s3_region=context.env.get("DUCKLAKE_S3_REGION", ""),
+            ducklake_s3_url_style=context.env.get("DUCKLAKE_S3_URL_STYLE", ""),
+            ducklake_s3_credential_chain=context.env.get("DUCKLAKE_S3_CREDENTIAL_CHAIN", "")
+            .strip()
+            .lower()
+            in {"1", "true", "yes", "on"},
         )
         settings._lake_root = context.project_root
         backend, location = settings.catalog()
@@ -53,18 +61,40 @@ class DuckLakeConnectEndpoint:
         else:
             location = _PASSWORD.sub(r"\1***", location)
         data_path = settings.data_path()
+        credential = ConnectCredential(sign_in="file", access="read")
+        properties = {
+            "data_path": data_path,
+            "catalog_name": settings.ducklake_catalog_name,
+            "backend": backend,
+        }
         if "://" not in data_path:
             data_path = context.display_path(data_path.rstrip("/")) + "/"
+            properties["data_path"] = data_path
+        else:
+            for key, value in settings.s3_addressing().items():
+                properties[f"s3_{key}"] = str(value).lower() if isinstance(value, bool) else value
+            if settings.ducklake_s3_credential_chain:
+                properties["s3_provider"] = "credential_chain"
+            else:
+                own = "DUCKLAKE_S3_SECRET_ACCESS_KEY" in context.env or (
+                    "DUCKLAKE_S3_ACCESS_KEY_ID" in context.env
+                )
+                prefix = "DUCKLAKE_S3_" if own else "S3_"
+                secret = f"{prefix}SECRET_ACCESS_KEY"
+                properties["s3_key_id_secret"] = f"{prefix}ACCESS_KEY_ID"
+                credential = ConnectCredential(
+                    sign_in="access_key",
+                    access="read",
+                    user=context.env.get("DUCKLAKE_S3_ACCESS_KEY_ID")
+                    or context.env.get("S3_ACCESS_KEY_ID"),
+                    secret=secret,
+                )
         return ConnectEndpoint(
             name="ducklake",
             protocol="ducklake",
             title="DuckLake catalogue",
             url=f"ducklake:{backend}:{location}",
-            credential=ConnectCredential(sign_in="file", access="read"),
-            properties={
-                "data_path": data_path,
-                "catalog_name": settings.ducklake_catalog_name,
-                "backend": backend,
-            },
+            credential=credential,
+            properties=properties,
             warnings=tuple(warnings),
         )

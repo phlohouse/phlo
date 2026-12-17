@@ -266,3 +266,35 @@ def test_without_tls_duckdb_keeps_its_own_ca_list(monkeypatch) -> None:
         extension_directory="/ext",
     )
     assert not any("ca_cert_file" in statement for statement in statements)
+
+
+def test_dbt_profile_keeps_credentials_out_of_the_file(monkeypatch) -> None:
+    """dbt's profile lives in the project; its secrets are env_var() references."""
+    from phlo_duckdb.engine import dbt_secret
+
+    monkeypatch.delenv("PHLO_DUCKDB_SECRET_0_SECRET", raising=False)
+    secret = EngineSecret(
+        kind="s3",
+        options={
+            "key_id": "AKID",
+            "secret": "do-not-write",
+            "endpoint": "abc.r2.cloudflarestorage.com",
+            "use_ssl": True,
+            "scope": "s3://b/lake/",
+        },
+    )
+    entry = dbt_secret(0, secret)
+    assert entry == {
+        "type": "s3",
+        "key_id": "{{ env_var('PHLO_DUCKDB_SECRET_0_KEY_ID') }}",
+        "secret": "{{ env_var('PHLO_DUCKDB_SECRET_0_SECRET') }}",
+        "endpoint": "abc.r2.cloudflarestorage.com",
+        "use_ssl": True,
+        "scope": "s3://b/lake/",
+    }
+    import os
+
+    # The dbt process phlo starts next inherits the values.
+    assert os.environ["PHLO_DUCKDB_SECRET_0_SECRET"] == "do-not-write"
+    monkeypatch.delenv("PHLO_DUCKDB_SECRET_0_SECRET")
+    monkeypatch.delenv("PHLO_DUCKDB_SECRET_0_KEY_ID")

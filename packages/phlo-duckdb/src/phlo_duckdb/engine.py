@@ -8,6 +8,8 @@ resolve. A store that cannot be attached is refused with a message naming it.
 
 from __future__ import annotations
 
+import os
+
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -76,6 +78,32 @@ def secret_sql(name: str, secret: EngineSecret) -> str:
         if value is not None
     )
     return f"CREATE OR REPLACE TEMPORARY SECRET {quote_identifier(name)} ({', '.join(parts)})"
+
+
+# Secret options that only say where a store is; every other option is a credential.
+_ADDRESS_OPTIONS = frozenset(
+    {"provider", "region", "endpoint", "use_ssl", "url_style", "scope", "account_id"}
+)
+
+
+def dbt_secret(index: int, secret: EngineSecret) -> dict[str, Any]:
+    """Return ``secret`` as a dbt-duckdb profile entry that holds no credential.
+
+    dbt writes its profile into the project, where it could be committed, so
+    each credential becomes an ``env_var()`` reference and its value goes into
+    this process's environment, which the dbt process phlo starts next inherits.
+    """
+    entry: dict[str, Any] = {"type": secret.kind}
+    for key, value in secret.options.items():
+        if value is None:
+            continue
+        if key in _ADDRESS_OPTIONS or isinstance(value, bool):
+            entry[key] = value
+            continue
+        name = f"PHLO_DUCKDB_SECRET_{index}_{key.upper()}"
+        os.environ[name] = str(value)
+        entry[key] = "{{ env_var('" + name + "') }}"
+    return entry
 
 
 def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAttachment:
@@ -379,8 +407,7 @@ class DuckDBEngine:
             **(
                 {
                     "secrets": [
-                        {"type": secret.kind, **dict(secret.options)}
-                        for secret in attachment.secrets
+                        dbt_secret(index, secret) for index, secret in enumerate(attachment.secrets)
                     ]
                 }
                 if attachment.secrets

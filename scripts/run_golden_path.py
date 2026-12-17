@@ -310,6 +310,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Stack to run: lakehouse (Iceberg, Nessie, Trino) or ducklake (DuckLake, DuckDB)",
     )
     parser.add_argument(
+        "--ducklake-data",
+        choices=["local", "bucket"],
+        default="local",
+        help=(
+            "With --stack ducklake: keep the lake's data on local disk or in an S3 bucket "
+            "(an S3 emulator; needs '127.0.0.1 localstack' in /etc/hosts)"
+        ),
+    )
+    parser.add_argument(
         "--mode", choices=["dev", "pypi"], default="dev", help="Installation mode (default: dev)"
     )
     parser.add_argument(
@@ -401,6 +410,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.test_all:
         for flag in _OPTIONAL_TEST_FLAGS:
             setattr(args, flag, True)
+    if args.ducklake_data != "local" and args.stack != "ducklake":
+        parser.error("--ducklake-data needs --stack ducklake")
     if args.stack == "ducklake" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
         parser.error("--stack ducklake runs its own checks; the --test-* flags are lakehouse only")
     if args.transform != "dbt" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):

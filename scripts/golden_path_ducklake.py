@@ -5,6 +5,12 @@ with its Pandera contract and neutral quality rules (evaluated on DuckDB), a dbt
 model with dbt tests, a re-run that must not duplicate rows, then the same mart
 queried through the DuckDB CLI, the API (``/api/v1/queries``) and the
 Observatory Query page in a real browser.
+
+``--ducklake-data bucket`` keeps the lake's Parquet data in an S3 bucket (an
+S3 emulator run as an inline service, as a user points the lake at R2 or
+AWS) with the keys as project secrets, and checks the files land there. The
+emulator's name must resolve to this machine (``127.0.0.1 localstack`` in
+/etc/hosts), so the host CLI and the containers use one endpoint.
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import textwrap
@@ -54,6 +61,19 @@ BROWSER_INSTALL_HINT = (
     "Install the browser driver: npm install --global agent-browser@0.38.1 "
     "&& agent-browser install --with-deps"
 )
+
+
+# Current LocalStack releases need an account's auth token; 4.12 runs without one.
+LOCALSTACK = (
+    "localstack/localstack:4.12@sha256:"
+    "0df3a97da57de03a588c05d9b8f390f15c7033fc7c4512f94619d344bc3cd317"
+)
+BUCKET_HOST = "localstack"
+BUCKET_ENDPOINT = f"http://{BUCKET_HOST}:4566"
+BUCKET_DATA_PATH = "s3://golden-lake/ducklake/"
+# The emulator accepts any keys; they still travel as project secrets.
+BUCKET_KEY_ID = "golden-key"
+BUCKET_SECRET = "golden-secret"
 
 
 class DuckLakeGoldenPathFailure(RuntimeError):
@@ -181,6 +201,9 @@ def _init_project(run: GoldenPathRun) -> None:
     log_step("Step 2: Install phlo[ducklake] from this checkout")
     run.project_python = _setup_venv(run)
 
+    if _bucket_mode(run):
+        _add_bucket_service(run)
+
     log_step("Step 3: Initialize services")
     if run.args.mode == "dev":
         command = ["services", "init", "--dev", "--phlo-source", str(run.phlo_source), "--force"]
@@ -195,7 +218,92 @@ def _init_project(run: GoldenPathRun) -> None:
         f"DuckLake stack is missing core services: {sorted(services)}",
     )
     _write_workflow_files(run.project_dir)
+    if _bucket_mode(run):
+        _point_lake_at_bucket(run)
     run.reload_env()
+
+
+def _bucket_mode(run: GoldenPathRun) -> bool:
+    return getattr(run.args, "ducklake_data", "local") == "bucket"
+
+
+def _add_bucket_service(run: GoldenPathRun) -> None:
+    """Run an S3 emulator next to the stack, as a user's R2 or AWS bucket stands in."""
+    import yaml
+
+    log_step("Step 2b: Add an S3 bucket for the lake's data")
+    try:
+        address = socket.gethostbyname(BUCKET_HOST)
+    except OSError:
+        address = ""
+    _expect(
+        address.startswith("127."),
+        f"{BUCKET_HOST} must resolve to this machine: add '127.0.0.1 {BUCKET_HOST}' to /etc/hosts",
+    )
+    path = run.project_dir / "phlo.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    config.setdefault("services", {})[BUCKET_HOST] = {
+        "type": "inline",
+        "image": LOCALSTACK,
+        "environment": {"SERVICES": "s3"},
+        "ports": ["4566:4566"],
+    }
+    # Settings that are not secret go in phlo.yaml, as the guide says.
+    config.setdefault("env", {}).update(
+        {
+            "DUCKLAKE_DATA_PATH": BUCKET_DATA_PATH,
+            "DUCKLAKE_S3_ENDPOINT": BUCKET_ENDPOINT,
+            "DUCKLAKE_S3_REGION": "us-east-1",
+        }
+    )
+    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+
+def _point_lake_at_bucket(run: GoldenPathRun) -> None:
+    """Store the bucket's keys as project secrets."""
+    for name, value in (
+        ("DUCKLAKE_S3_ACCESS_KEY_ID", BUCKET_KEY_ID),
+        ("DUCKLAKE_S3_SECRET_ACCESS_KEY", BUCKET_SECRET),
+    ):
+        # Emulator keys, so passing them as arguments leaks nothing.
+        run.phlo(["secrets", "set", name, value], timeout=120)
+
+
+def _create_bucket(run: GoldenPathRun) -> None:
+    """Create the bucket: phlo never creates a user's bucket, the user brings it."""
+    script = textwrap.dedent(f"""
+        from pyarrow import fs
+        store = fs.S3FileSystem(endpoint_override="{BUCKET_HOST}:4566", scheme="http",
+            access_key="{BUCKET_KEY_ID}", secret_key="{BUCKET_SECRET}", region="us-east-1",
+            allow_bucket_creation=True)
+        store.create_dir("{BUCKET_DATA_PATH.removeprefix("s3://").split("/")[0]}")
+    """)
+    run_command([str(run.project_python), "-c", script], cwd=run.project_dir, timeout=120)
+
+
+def _verify_bucket_files(run: GoldenPathRun) -> None:
+    log_step("Step 7b: The lake's data files are in the bucket, not on disk")
+    script = textwrap.dedent(f"""
+        import json
+        from pyarrow import fs
+        store = fs.S3FileSystem(endpoint_override="{BUCKET_HOST}:4566", scheme="http",
+            access_key="{BUCKET_KEY_ID}", secret_key="{BUCKET_SECRET}", region="us-east-1")
+        infos = store.get_file_info(
+            fs.FileSelector("{BUCKET_DATA_PATH.removeprefix("s3://")}", recursive=True))
+        print(json.dumps([i.path for i in infos if i.type == fs.FileType.File]))
+    """)
+    result = run_command(
+        [str(run.project_python), "-c", script],
+        cwd=run.project_dir,
+        timeout=120,
+        stream_output=False,
+    )
+    files = json.loads(result.stdout.strip().splitlines()[-1])
+    parquet = [path for path in files if path.endswith(".parquet")]
+    _expect(bool(parquet), f"no Parquet files under {BUCKET_DATA_PATH}: {files}")
+    local = run.project_dir / ".phlo" / "ducklake" / "data"
+    _expect(not local.exists(), f"data was written to {local} as well")
+    log_success(f"{len(parquet)} Parquet files under {BUCKET_DATA_PATH}")
 
 
 def _compose_services(project_dir: Path) -> set[str]:
@@ -211,6 +319,8 @@ def _start_services(run: GoldenPathRun) -> None:
     # the lane tests the code under test rather than the last published image.
     run.phlo(["services", "start", "--build", "--ready-timeout", "600"], timeout=2400)
     env = run.reload_env()
+    if _bucket_mode(run):
+        _create_bucket(run)
     run.dagster_port = int(env.get("DAGSTER_PORT", "3000"))
     run.postgres_port = int(env.get("POSTGRES_PORT", "5432"))
     _expect(
@@ -262,6 +372,11 @@ def _run_pipeline(run: GoldenPathRun) -> None:
     rows = _normalise(_duckdb_rows(run, MART_SQL))
     _expect(rows == EXPECTED_MART, f"raw_marts.events_summary is {rows}")
     log_success("dbt mart verified through the DuckDB CLI")
+    if _bucket_mode(run):
+        # Ingested rows that fit in the catalogue stay inlined there; flush them
+        # to Parquet so the files must reach the bucket.
+        run.phlo(["duckdb", "query", "CALL ducklake_flush_inlined_data('lake')"], timeout=300)
+        _verify_bucket_files(run)
 
 
 def _normalise(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -407,6 +522,8 @@ def _json_tail(stdout: str) -> dict[str, Any]:
 def run_ducklake_phases(run: GoldenPathRun) -> None:
     """Run the DuckLake golden path from a fresh project to a browser query."""
     log_info("Stack: ducklake (DuckLake tables, DuckDB queries, no Trino/Nessie/MinIO)")
+    if _bucket_mode(run):
+        log_info(f"DuckLake data: {BUCKET_DATA_PATH} on an S3 emulator")
     _init_project(run)
     _start_services(run)
     _run_pipeline(run)

@@ -1,5 +1,5 @@
 {
-  "field_count": 397,
+  "field_count": 403,
   "model_count": 59,
   "models": [
     {
@@ -3120,6 +3120,76 @@
             "DUCKLAKE_EXTENSION_DIRECTORY"
           ],
           "name": "ducklake_extension_directory",
+          "required": false
+        },
+        {
+          "alias": "AliasChoices(choices=['ducklake_s3_access_key_id', 'DUCKLAKE_S3_ACCESS_KEY_ID', 'S3_ACCESS_KEY_ID'])",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Access key for an S3 data path (default: the S3_ACCESS_KEY_ID secret).",
+          "environment_names": [
+            "DUCKLAKE_S3_ACCESS_KEY_ID",
+            "DUCKLAKE_S3_ACCESS_KEY_ID",
+            "S3_ACCESS_KEY_ID"
+          ],
+          "name": "ducklake_s3_access_key_id",
+          "required": false
+        },
+        {
+          "alias": "ducklake_s3_credential_chain",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Take S3 credentials from the machine's AWS credential chain (environment, profile, instance role) instead of keys. Off by default.",
+          "environment_names": [
+            "DUCKLAKE_S3_CREDENTIAL_CHAIN"
+          ],
+          "name": "ducklake_s3_credential_chain",
+          "required": false
+        },
+        {
+          "alias": "ducklake_s3_endpoint",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Endpoint of an S3-compatible service, such as https://ACCOUNT_ID.r2.cloudflarestorage.com. http:// turns TLS off. Empty means AWS, or the endpoint of phlo.yaml's object_store block.",
+          "environment_names": [
+            "DUCKLAKE_S3_ENDPOINT"
+          ],
+          "name": "ducklake_s3_endpoint",
+          "required": false
+        },
+        {
+          "alias": "ducklake_s3_region",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Bucket region (auto for R2). Empty means the object store's or DuckDB's.",
+          "environment_names": [
+            "DUCKLAKE_S3_REGION"
+          ],
+          "name": "ducklake_s3_region",
+          "required": false
+        },
+        {
+          "alias": "AliasChoices(choices=['ducklake_s3_secret_access_key', 'DUCKLAKE_S3_SECRET_ACCESS_KEY', 'S3_SECRET_ACCESS_KEY'])",
+          "annotation": "<class 'pydantic.types.SecretStr'>",
+          "default": "SecretStr('')",
+          "description": "Secret key for an S3 data path (default: the S3_SECRET_ACCESS_KEY secret).",
+          "environment_names": [
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
+            "S3_SECRET_ACCESS_KEY"
+          ],
+          "name": "ducklake_s3_secret_access_key",
+          "required": false
+        },
+        {
+          "alias": "ducklake_s3_url_style",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "path or vhost addressing. Empty means path with an endpoint, vhost on AWS, or what phlo.yaml's object_store block says.",
+          "environment_names": [
+            "DUCKLAKE_S3_URL_STYLE"
+          ],
+          "name": "ducklake_s3_url_style",
           "required": false
         }
       ],

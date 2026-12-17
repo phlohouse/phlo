@@ -2,7 +2,7 @@
 
 This guide starts a project whose tables live as Parquet files on local disk (DuckLake) and are queried in-process (DuckDB). The only services are Dagster and its PostgreSQL, plus the API and Observatory if you want them. No MinIO, Nessie or Trino.
 
-Use it for one machine or a small team. It is a supported stack: a nightly CI lane runs it from a fresh project through ingestion, dbt, quality checks and queries in the API and Observatory. Move to the lakehouse stack (Iceberg, Nessie, Trino) when you need branch-isolated writes, several engines on the same tables, or object storage.
+Use it for one machine or a small team. It is a supported stack: a nightly CI lane runs it from a fresh project through ingestion, dbt, quality checks and queries in the API and Observatory. Move to the lakehouse stack (Iceberg, Nessie, Trino) when you need branch-isolated writes or several engines on the same tables. The data can live on local disk or in an S3-compatible bucket.
 
 ## 1. Create the project
 
@@ -58,7 +58,43 @@ Observatory shows row counts, schemas, snapshots and previews for DuckLake table
 | `.phlo/ducklake/data/` | Parquet data files |
 | `.phlo/duckdb/extensions/` | DuckDB extensions, downloaded on first use |
 
-Back these up together. For a lake shared by several machines, set `DUCKLAKE_CATALOG=postgres:dbname=... host=...` and `DUCKLAKE_DATA_PATH` to shared storage.
+Back these up together. For a lake shared by several machines, set `DUCKLAKE_CATALOG=postgres:dbname=... host=...` and keep the data in a bucket (below).
+
+## Keep the data in a bucket
+
+The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, MinIO, RustFS or Tigris. The catalogue stays a database (SQLite by default, or Postgres for several machines). Every pull then adds snapshots to the same lake in the bucket.
+
+Point the data path at the bucket and store the keys as project secrets. For Cloudflare R2:
+
+```bash
+phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
+phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
+```
+
+```yaml
+# phlo.yaml
+env:
+  DUCKLAKE_DATA_PATH: s3://my-bucket/lake/
+  DUCKLAKE_S3_ENDPOINT: https://ACCOUNT_ID.r2.cloudflarestorage.com
+  DUCKLAKE_S3_REGION: auto
+```
+
+Then run `phlo services init` so the stack's containers get the settings.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DUCKLAKE_S3_ACCESS_KEY_ID` | the `S3_ACCESS_KEY_ID` secret | Access key |
+| `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the `S3_SECRET_ACCESS_KEY` secret | Secret key |
+| `DUCKLAKE_S3_ENDPOINT` | AWS | Endpoint of an S3-compatible service. `http://` turns TLS off |
+| `DUCKLAKE_S3_REGION` | DuckDB's (`us-east-1`) | Bucket region; `auto` for R2 |
+| `DUCKLAKE_S3_URL_STYLE` | `path` with an endpoint, else `vhost` | `path` or `vhost` addressing |
+| `DUCKLAKE_S3_CREDENTIAL_CHAIN` | `false` | Use the machine's AWS credentials (environment, profile, instance role) instead of keys |
+
+A project that already has an S3 `object_store` block in `phlo.yaml` (see [Keep tables in your bucket](keep-tables-in-your-bucket.md)) needs none of this: the lake's data goes under that location's `ducklake/` folder, with its endpoint, region and the `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` secrets.
+
+Every DuckDB connection (Dagster writes and maintenance, dbt, the API, `phlo duckdb`) registers the keys as a temporary secret scoped to the data path, so they never reach disk and no other S3 read in the session uses them. A bucket data path without keys is refused with the names of the missing settings. `phlo connect` prints a DuckDB recipe that creates the same secret, with the key taken from `phlo secrets get`.
+
+Snapshot expiry and file cleanup delete files in the bucket, so the keys need delete permission on the data path. Only `s3://` paths are supported.
 
 ## Limits
 

@@ -41,3 +41,36 @@ def test_a_shared_catalogue_hides_its_password(tmp_path: Path) -> None:
 def test_other_stacks_have_no_ducklake(tmp_path: Path) -> None:
     context = ConnectContext(project_root=tmp_path, config={})
     assert DuckLakeConnectEndpoint().describe(context) is None
+
+
+def test_a_lake_in_a_bucket_names_its_keys_but_never_prints_them(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from phlo.connect.clients import _duckdb
+
+    for name in ("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    context = ConnectContext(
+        project_root=tmp_path,
+        config=DUCKLAKE,
+        env={
+            "DUCKLAKE_DATA_PATH": "s3://my-bucket/lake",
+            "DUCKLAKE_S3_ENDPOINT": "https://abc.r2.cloudflarestorage.com",
+            "DUCKLAKE_S3_REGION": "auto",
+            "DUCKLAKE_S3_ACCESS_KEY_ID": "AKID",
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY": "do-not-print",
+        },
+    )
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.credential.sign_in == "access_key"
+    assert endpoint.credential.user == "AKID"
+    assert endpoint.credential.secret == "DUCKLAKE_S3_SECRET_ACCESS_KEY"
+    assert endpoint.properties["s3_endpoint"] == "abc.r2.cloudflarestorage.com"
+    assert "do-not-print" not in repr(endpoint)
+    snippet = _duckdb(endpoint, {}).snippet
+    assert "do-not-print" not in snippet
+    assert "SECRET '{{secret:DUCKLAKE_S3_SECRET_ACCESS_KEY}}'" in snippet
+    assert "ENDPOINT 'abc.r2.cloudflarestorage.com'" in snippet
+    assert "SCOPE 's3://my-bucket/lake/'" in snippet
+    assert snippet.index("CREATE SECRET") < snippet.index("ATTACH")
