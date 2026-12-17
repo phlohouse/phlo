@@ -1,0 +1,104 @@
+name: Agent maintenance
+
+# Weekly repository maintenance: dependency advisories first, then upstream
+# compatibility and repository health. The agent (opencode with
+# .github/agent/maintenance.json) works in a checkout without credentials and
+# writes .artifacts/agent/result.json; scripts/agent_github.py then opens at
+# most one draft pull request or issue. Skipped until OPENCODE_API_KEY is set.
+
+on:
+  schedule:
+    # Monday, after Renovate's weekly window.
+    - cron: "30 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Run the advisory pass only, or every maintenance pass
+        type: choice
+        options: [all, security]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    name: agent / maintenance
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check the agent is configured
+        id: configured
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          if [ -n "$OPENCODE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::OPENCODE_API_KEY is not set, so agent maintenance is skipped."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        if: steps.configured.outputs.enabled == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/python-workspace
+        if: steps.configured.outputs.enabled == 'true'
+
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        if: steps.configured.outputs.enabled == 'true'
+        with:
+          node-version: "24"
+
+      - name: Install opencode
+        if: steps.configured.outputs.enabled == 'true'
+        # zizmor: ignore[adhoc-packages] -- the opencode version is explicit.
+        run: npm install --global opencode-ai@1.19.6
+
+      - name: Run the agent
+        if: steps.configured.outputs.enabled == 'true'
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          SCOPE: ${{ inputs.scope || 'all' }}
+        run: |
+          mkdir -p .artifacts/agent
+          OPENCODE_CONFIG_CONTENT="$(cat .github/agent/maintenance.json)"
+          export OPENCODE_CONFIG_CONTENT
+          timeout 80m opencode run \
+            "This is the scheduled Phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes."
+
+      - name: Mint the phlo-agent token
+        id: app
+        if: steps.configured.outputs.enabled == 'true' && vars.PHLO_AGENT_APP_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ vars.PHLO_AGENT_APP_ID }}
+          private-key: ${{ secrets.PHLO_AGENT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Draft pull requests need the App token: pushes made with the workflow
+      # token would not start CI on the new branch.
+      - name: Publish the result
+        if: steps.configured.outputs.enabled == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          HAS_APP_TOKEN: ${{ steps.app.outputs.token != '' }}
+        run: |
+          if [ "$HAS_APP_TOKEN" != true ] && grep -q '"pull_request"' .artifacts/agent/result.json 2>/dev/null; then
+            echo "::error::A draft pull request needs the phlo-agent App (PHLO_AGENT_APP_ID and PHLO_AGENT_PRIVATE_KEY)."
+            exit 1
+          fi
+          python3 scripts/agent_github.py publish-maintenance | tee -a "$GITHUB_STEP_SUMMARY"

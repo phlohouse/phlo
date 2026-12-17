@@ -1,0 +1,50 @@
+# Agent automation
+
+Two GitHub Actions workflows run a coding agent on this repository:
+[opencode](https://opencode.ai) with DeepSeek V4.1 Flash from an OpenCode Go
+plan (`opencode-go/deepseek-v4.1-flash`).
+
+| Workflow | Starts on | Delivers |
+| --- | --- | --- |
+| `agent-review.yml` | A pull request is opened, updated or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request, edited on each update; one triage comment and labels per issue; a reply, and a title or description change when asked |
+| `agent-maintenance.yml` | Mondays 07:30 UTC, or a manual run with scope `all` or `security` | At most one draft pull request on an `agent/*` branch, or one issue |
+
+The agent's instructions are the skills in `.agents/skills/`:
+`phlo-reviewing-github-events`, `phlo-upstream-sync` and `phlo-repo-health`.
+Any tool that reads `AGENTS.md` and `.agents/skills/` can run them locally.
+
+## Trust boundary
+
+The agent never holds a GitHub token. It works in a checkout without
+credentials and writes its result under `.artifacts/agent/`. After it
+finishes, `scripts/agent_github.py` checks that result and makes the GitHub
+writes:
+
+- Review runs can only read the checkout and write `comment.md` and
+  `result.json` (`.github/agent/review.json`). They cannot run commands or
+  fetch pages, and never run pull request code.
+- Triage labels come from a fixed set, at most one per family. Only a
+  maintainer's `@phlo-agent` request can change a pull request's title or
+  description.
+- Maintenance runs can edit files, run commands and fetch pages, but not push
+  (`.github/agent/maintenance.json`). The publish step refuses changes under
+  `.github/`, `.agents/`, `.devcontainer/` and `security/`, more than 50
+  files, and a new draft while an `agent/*` draft is still open.
+- Comments only start a run when they begin with `@phlo-agent` and come from
+  an owner, member or collaborator. Pull requests from forks are skipped.
+
+## Setup
+
+1. In the OpenCode console, create an API key in the workspace that has the Go
+   subscription, and save it as the repository secret `OPENCODE_API_KEY`.
+   Both workflows skip cleanly until it exists.
+2. For posts as `phlo-agent`, and for maintenance drafts (pushes made with the
+   workflow token do not start CI), add the GitHub App's ID as the repository
+   variable `PHLO_AGENT_APP_ID` and a private key as the secret
+   `PHLO_AGENT_PRIVATE_KEY`. The App needs Contents, Issues and Pull requests
+   write access. Without it, reviews post as `github-actions[bot]` and
+   maintenance can only open issues.
+
+OpenCode Go limits usage per model over 5 hours, a week and a month. Review
+runs cancel when a pull request is updated mid-run, so each update costs one
+run.
