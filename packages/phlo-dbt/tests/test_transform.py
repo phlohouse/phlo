@@ -66,6 +66,7 @@ def test_ensure_compiled_uses_parse_for_discovery(monkeypatch, tmp_path: Path) -
     (project_dir / "dbt_project.yml").write_text("name: demo\n")
 
     captured: list[list[str]] = []
+    monkeypatch.setattr("phlo_dbt.transformer.resolve_dbt_executable", lambda: "dbt")
 
     def fake_run(cmd: list[str], **_kwargs):
         captured.append(cmd)
@@ -813,3 +814,26 @@ def test_model_retention_needs_a_materialized_table_and_a_valid_policy() -> None
                 "meta": {"phlo/retention": {"column": "ts"}},
             }
         )
+
+
+def test_dbt_executable_prefers_the_interpreter_environment(monkeypatch, tmp_path: Path) -> None:
+    """A scheduler started without its venv on PATH still finds the venv's dbt."""
+    from phlo_dbt import transformer
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "dbt").write_text("#!/bin/sh\n")
+    monkeypatch.setattr(transformer.sys, "executable", str(bin_dir / "python"))
+    monkeypatch.setattr(transformer.os, "name", "posix")
+
+    assert transformer.resolve_dbt_executable() == str(bin_dir / "dbt")
+
+
+def test_dbt_executable_falls_back_to_path(monkeypatch, tmp_path: Path) -> None:
+    """Without a dbt beside the interpreter, PATH decides."""
+    from phlo_dbt import transformer
+
+    monkeypatch.setattr(transformer.sys, "executable", str(tmp_path / "python"))
+    monkeypatch.setattr(transformer.shutil, "which", lambda _name: "/usr/bin/dbt")
+
+    assert transformer.resolve_dbt_executable() == "/usr/bin/dbt"

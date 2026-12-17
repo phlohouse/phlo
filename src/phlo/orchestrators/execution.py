@@ -1,0 +1,105 @@
+"""Run-time rules every orchestrator adapter applies before and while an asset runs.
+
+The rules are about phlo's policies, not about any orchestrator: an isolated
+write may only target its reviewed reference, an ``approve=True`` asset may only
+publish through a WAP candidate, and an error that no retry can fix must not
+burn the asset's retries. Adapters call these helpers and translate the result
+into their own failure types, so the Dagster and Airflow adapters enforce the
+same policy from one place.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from phlo.capabilities.runtime import RuntimeContext
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError, non_retryable_cause, retry_refusal
+from phlo.wap_approval import requires_approval
+
+
+class NonRetryableRunError(RuntimeError):
+    """An asset run failed with an error that a retry would only repeat.
+
+    ``cause`` is the error in the chain that stops the retry and ``reason`` says
+    why, in words a person reading the run can act on.
+    """
+
+    def __init__(self, cause: BaseException, reason: str) -> None:
+        super().__init__(f"{type(cause).__name__}: {cause} (not retried: {reason})")
+        self.cause = cause
+        self.reason = reason
+
+
+def verify_isolated_write(spec: AssetSpec, tags: Mapping[str, str]) -> bool:
+    """Validate a source-owned isolated write; True when this run is one.
+
+    A custom deployed primary reference is as protected as main, so the full
+    configured environment map is resolved before an isolated-write declaration
+    is trusted. Missing or invalid configuration fails closed.
+    """
+    isolation = spec.run.isolated_write if spec.run else None
+    if isolation is None:
+        return False
+    from phlo.config.project import get_environment_targets
+
+    protected_refs = {target.nessie_ref for target in get_environment_targets().values()}
+    if (
+        isolation.ref in protected_refs
+        or tags.get("phlo/ref") != isolation.ref
+        or tags.get("phlo/actor") != isolation.actor
+        or any(key.startswith("phlo/wap") for key in tags)
+    ):
+        raise PhloConfigError(
+            message="This isolated ingestion is restricted to its reviewed candidate reference and actor, without WAP promotion."
+        )
+    return True
+
+
+def refuse_unapproved_publish(spec: AssetSpec) -> None:
+    """Refuse an ``approve=True`` asset in a run that is not a WAP run.
+
+    Without a WAP candidate there is nothing to hold for approval: the write
+    would publish directly. The refusal comes before the asset runs.
+    """
+    if not requires_approval(spec.tags):
+        return
+    raise PhloConfigError(
+        message=(
+            f"{spec.key} is declared with approve=True, so it can only be published "
+            "after a person approves its WAP candidate, and this run is not a WAP run."
+        ),
+        suggestions=[
+            "Set wap.enabled: true in phlo.yaml and launch with phlo materialize",
+            "Or remove approve=True from this asset",
+        ],
+    )
+
+
+def run_asset_function(
+    spec: AssetSpec,
+    runtime: RuntimeContext,
+    *,
+    passthrough: tuple[type[BaseException], ...] = (),
+) -> list[Any] | None:
+    """Run ``spec``'s function and return its results (None when it reports nothing).
+
+    An error a retry cannot fix is raised as :class:`NonRetryableRunError` when
+    the asset has retries, so the adapter can fail it without using them.
+    Errors of a ``passthrough`` type (an orchestrator's own failure type, which
+    already says whether to retry) are raised unchanged.
+    """
+    if spec.run is None:
+        return None
+    try:
+        # A run function may be a generator that fails while it is consumed.
+        results = spec.run.fn(runtime)
+        return list(results) if results is not None else None
+    except passthrough:
+        raise
+    except Exception as error:
+        cause = non_retryable_cause(error) if spec.run.max_retries else None
+        if cause is None:
+            raise
+        raise NonRetryableRunError(cause, retry_refusal(cause)) from error

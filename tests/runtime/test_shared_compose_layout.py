@@ -6,11 +6,15 @@ import pytest
 import yaml
 
 from phlo.plugins.compose.artifacts import (
+    HOST_IDENTITY_LABEL,
     merge_host_overrides,
     render_shared_gitignore,
     repair_host_overrides,
     write_compose_layers,
 )
+
+# What the generator puts on a service whose service.yaml declares host_identity.
+RUNS_AS_HOST = {HOST_IDENTITY_LABEL: "/opt/dagster"}
 
 
 @pytest.mark.parametrize("service", ["dagster", "dagster-code", "dagster-daemon"])
@@ -21,11 +25,12 @@ def test_host_generation_preserves_shared_compose_on_second_checkout(tmp_path, s
     first = {
         "services": {
             service: {
+                "labels": RUNS_AS_HOST,
                 "environment": {
                     "TEAM": "yes",
                     "PHLO_RUNTIME_UID": "1000",
                     "PHLO_RUNTIME_GID": "1000",
-                }
+                },
             }
         }
     }
@@ -35,11 +40,12 @@ def test_host_generation_preserves_shared_compose_on_second_checkout(tmp_path, s
     second = {
         "services": {
             service: {
+                "labels": RUNS_AS_HOST,
                 "environment": {
                     "TEAM": "yes",
                     "PHLO_RUNTIME_UID": "2000",
                     "PHLO_RUNTIME_GID": "2000",
-                }
+                },
             }
         }
     }
@@ -131,8 +137,12 @@ def test_start_repair_gives_a_new_dagster_service_the_host_user(tmp_path):
         yaml.safe_dump(
             {
                 "services": {
-                    "dagster": {"image": "d"},
-                    "dagster-code": {"image": "d", "environment": ["TEAM=yes"]},
+                    "dagster": {"image": "d", "labels": RUNS_AS_HOST},
+                    "dagster-code": {
+                        "image": "d",
+                        "environment": ["TEAM=yes"],
+                        "labels": RUNS_AS_HOST,
+                    },
                     "trino": {"image": "t"},
                 }
             }
@@ -178,7 +188,9 @@ def test_start_repair_gives_a_new_dagster_service_the_host_user(tmp_path):
 def test_start_repair_leaves_projects_without_host_overrides_alone(tmp_path):
     state = tmp_path / ".phlo"
     state.mkdir()
-    (state / "docker-compose.yml").write_text(yaml.safe_dump({"services": {"dagster": {}}}))
+    (state / "docker-compose.yml").write_text(
+        yaml.safe_dump({"services": {"dagster": {"labels": RUNS_AS_HOST}}})
+    )
     assert repair_host_overrides(state, (1000, 1000)) == []
     assert not (state / "overrides/compose.host.yaml").exists()
 
@@ -186,7 +198,9 @@ def test_start_repair_leaves_projects_without_host_overrides_alone(tmp_path):
 def test_start_repair_adds_a_missing_group_next_to_an_existing_user(tmp_path):
     state = tmp_path / ".phlo"
     (state / "overrides").mkdir(parents=True)
-    (state / "docker-compose.yml").write_text(yaml.safe_dump({"services": {"dagster": {}}}))
+    (state / "docker-compose.yml").write_text(
+        yaml.safe_dump({"services": {"dagster": {"labels": RUNS_AS_HOST}}})
+    )
     host = state / "overrides/compose.host.yaml"
     host.write_text(
         yaml.safe_dump(
@@ -204,7 +218,7 @@ def test_start_repair_adds_a_missing_group_next_to_an_existing_user(tmp_path):
 _SPLIT_IN_A_FRESH_PROCESS = """
 import json, sys
 from phlo.plugins.compose.artifacts import split_host_compose
-compose = {"services": {"dagster-code": {"environment": {
+compose = {"services": {"dagster-code": {"labels": {"phlo.host-identity-home": "/opt/dagster"}, "environment": {
     "HOME": "/opt/dagster", "PHLO_RUNTIME_UID": "1001", "PHLO_RUNTIME_GID": "1001",
     "PHLO_DEV_MODE": "false", "OTHER": "x"}}}}
 _, host = split_host_compose(compose)

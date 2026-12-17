@@ -16,8 +16,12 @@ import pytest
 from phlo_dbt import hooks
 
 
-def test_find_dagster_container_uses_core_service_lookup(monkeypatch) -> None:
+def test_find_orchestrator_container_uses_core_service_lookup(monkeypatch) -> None:
     captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
+    )
 
     def _fake_find_service_container(**kwargs):
         captured.update(kwargs)
@@ -25,11 +29,33 @@ def test_find_dagster_container_uses_core_service_lookup(monkeypatch) -> None:
 
     monkeypatch.setattr("phlo_dbt.hooks.find_service_container", _fake_find_service_container)
 
-    assert hooks._find_dagster_container("demo") == "demo-dagster-1"
+    assert hooks._find_orchestrator_container("demo") == "demo-dagster-1"
     assert captured["project_name"] == "demo"
     assert captured["service_name"] == "dagster"
     assert captured["legacy_names"] == ("demo-dagster-webserver-1",)
     assert captured["exclude_substrings"] == ("daemon",)
+
+
+def test_airflow_projects_compile_in_the_scheduler(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "airflow-scheduler"),
+    )
+    monkeypatch.setattr(
+        "phlo_dbt.hooks.find_service_container",
+        lambda **kwargs: captured.update(kwargs) or "demo-airflow-scheduler-1",
+    )
+    assert hooks._find_orchestrator_container("demo") == "demo-airflow-scheduler-1"
+    assert captured["service_name"] == "airflow-scheduler"
+
+
+def test_no_orchestrator_container_skips_compile(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: None),
+    )
+    assert hooks._find_orchestrator_container("demo") is None
 
 
 def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list[list[str]]:
@@ -42,7 +68,9 @@ def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list
         (dbt_project / "packages.yml").write_text(packages)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(hooks, "get_project_name", lambda: "demo")
-    monkeypatch.setattr(hooks, "_find_dagster_container", lambda _project_name: "demo-dagster-1")
+    monkeypatch.setattr(
+        hooks, "_find_orchestrator_container", lambda _project_name: "demo-dagster-1"
+    )
     monkeypatch.setattr(
         hooks,
         "get_settings",

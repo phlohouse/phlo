@@ -32,7 +32,7 @@ from phlo.capabilities.registry import (
     register_capability,
 )
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
-from phlo.exceptions import PhloConfigError
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging_context import get_logger
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery.registry import get_global_registry
@@ -158,6 +158,18 @@ def _register_capabilities_for_plugin_type(registry: Any, plugin_type: str) -> i
             for family, specs in iter_provider_capabilities(plugin):
                 for spec in specs:
                     register_capability(family, spec)
+        except PhloCapabilitySetupError as exc:
+            if exc.required:
+                # The project uses this provider (a dbt project is there) but it
+                # cannot set up: building the rest without its assets would
+                # quietly drop them from the orchestrator.
+                raise
+            logger.warning(
+                "capability_provider_registration_failed",
+                plugin_type=plugin_type,
+                provider_name=name,
+                error=str(exc),
+            )
         except Exception as exc:
             # A resource provider that raises about missing required config is
             # an expected deployment shape, not a defect: keep the warning but

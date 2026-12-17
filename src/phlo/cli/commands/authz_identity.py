@@ -60,28 +60,38 @@ def _client(ctx: click.Context) -> Iterator[httpx.Client]:
         yield client
 
 
+_STATUS_HINTS = {
+    401: "Sign in again with this deployment's supported provider.",
+    403: "Admin permission and, for signatures, recent verified MFA are required.",
+    409: "Record or approval changed. Inspect members before starting a new operation.",
+    422: "Check supported roles and request values.",
+    503: "Identity storage or policy backend is unavailable. Restore it before retrying.",
+}
+
+
 def _request(client: httpx.Client, method: str, path: str, **kwargs: Any) -> Any:
     try:
         response = client.request(method, path, **kwargs)
-        response.raise_for_status()
+    except httpx.RequestError as exc:
+        raise _unavailable() from exc
+    # Read the status rather than catch raise_for_status(): a test client may
+    # be built on another httpx distribution with its own exception classes.
+    if response.status_code >= 400:
+        raise click.ClickException(
+            f"API returned {response.status_code}. "
+            + _STATUS_HINTS.get(response.status_code, "Check the deployment API and audit logs.")
+        )
+    try:
         return response.json()
-    except httpx.HTTPStatusError as exc:
-        hints = {
-            401: "Sign in again with this deployment's supported provider.",
-            403: "Admin permission and, for signatures, recent verified MFA are required.",
-            409: "Record or approval changed. Inspect members before starting a new operation.",
-            422: "Check supported roles and request values.",
-            503: "Identity storage or policy backend is unavailable. Restore it before retrying.",
-        }
-        raise click.ClickException(
-            f"API returned {exc.response.status_code}. "
-            + hints.get(exc.response.status_code, "Check the deployment API and audit logs.")
-        ) from exc
-    except (httpx.RequestError, ValueError) as exc:
-        raise click.ClickException(
-            "API response unavailable. Inspect current state; retry uncertain writes only with "
-            "the same operation ID, expected version and exact payload."
-        ) from exc
+    except ValueError as exc:
+        raise _unavailable() from exc
+
+
+def _unavailable() -> click.ClickException:
+    return click.ClickException(
+        "API response unavailable. Inspect current state; retry uncertain writes only with "
+        "the same operation ID, expected version and exact payload."
+    )
 
 
 @identity_group.command("roles")

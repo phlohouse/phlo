@@ -3,6 +3,8 @@ name: dagster-daemon
 description: Dagster daemon for schedules, sensors, and run queue
 category: orchestration
 default: true
+# Part of the stack only while Dagster is the active orchestrator.
+orchestrator: dagster
 phlo_dev: true
 
 image: ghcr.io/phlohouse/phlo-dagster:0.20.0
@@ -22,6 +24,11 @@ build:
 uses:
   - object_store
   - data_catalog
+
+# Starts as root to install the mounted project, then runs as the host user
+# on Linux so the files it writes there stay the host's.
+host_identity:
+  home: /opt/dagster
 
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]

@@ -1,0 +1,163 @@
+"""DAGs built from capability specs: ids, schedules, retries, checks and lineage."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    PartitionSpec,
+    RunGroupSpec,
+    RunSpec,
+    WatchSpec,
+)
+from phlo.exceptions import PhloConfigError
+
+from phlo_airflow import naming
+from phlo_airflow.dags import asset_dag_ids, build_dags
+
+
+def _noop(context):
+    return []
+
+
+@pytest.fixture(autouse=True)
+def _no_wap_no_platform(monkeypatch):
+    from types import SimpleNamespace as WapConfig
+
+    monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=False))
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+
+
+def _asset(key, **run):
+    return AssetSpec(
+        key=key,
+        group="sales",
+        description=f"{key} table",
+        kinds={"dlt"},
+        run=RunSpec(fn=_noop, **run),
+    )
+
+
+def test_one_dag_per_asset_with_its_policy():
+    dags = build_dags(
+        assets=[
+            _asset(
+                "orders",
+                cron="0 2 * * *",
+                max_retries=2,
+                retry_delay_seconds=5,
+                max_runtime_seconds=60,
+            )
+        ],
+        checks=[],
+        resources=[],
+    )
+    dag = dags[naming.asset_dag_id("orders")]
+    task = dag.get_task("materialize")
+    assert task.retries == 2
+    assert task.retry_delay == timedelta(seconds=5)
+    assert task.execution_timeout == timedelta(seconds=60)
+    assert dag.timetable.expression == "0 2 * * *"
+    assert dag.max_active_runs == 1
+    assert not dag.catchup
+    assert {"phlo", "sales", "dlt"} <= set(dag.tags)
+    assert [outlet.uri for outlet in task.outlets] == [naming.asset_uri("orders")]
+
+
+def test_no_cron_means_launched_only():
+    dag = build_dags(assets=[_asset("orders")], checks=[], resources=[])[
+        naming.asset_dag_id("orders")
+    ]
+    assert type(dag.timetable).__name__ == "NullTimetable"
+
+
+def test_checks_run_after_materialize():
+    check = AssetCheckSpec(name="not_empty", asset_key="orders", fn=lambda ctx: None)
+    dag = build_dags(assets=[_asset("orders")], checks=[check], resources=[])[
+        naming.asset_dag_id("orders")
+    ]
+    check_task = dag.get_task(naming.check_task_id("not_empty"))
+    assert check_task.upstream_task_ids == {"materialize"}
+
+
+def test_checks_without_a_function_are_not_tasks():
+    check = AssetCheckSpec(name="declared_only", asset_key="orders")
+    dag = build_dags(assets=[_asset("orders")], checks=[check], resources=[])[
+        naming.asset_dag_id("orders")
+    ]
+    assert set(dag.task_ids) == {"materialize"}
+
+
+def test_group_shares_one_dag():
+    group = RunGroupSpec(name="shop", fn=lambda ctx, keys: None)
+    assets = [_asset("orders", group=group), _asset("customers", group=group)]
+    dags = build_dags(assets=assets, checks=[], resources=[])
+    ids = asset_dag_ids(assets)
+    assert ids["orders"] == ids["customers"]
+    assert set(dags) == {ids["orders"]}
+    outlets = {outlet.name for outlet in dags[ids["orders"]].get_task("materialize").outlets}
+    assert outlets == {"orders", "customers"}
+
+
+def test_watch_dag_starts_the_asset_then_followers():
+    watched = _asset(
+        "orders",
+        watch=WatchSpec(fn=lambda: None, interval_seconds=60, with_assets=("orders_daily",)),
+    )
+    follower = AssetSpec(
+        key="orders_daily", group="sales", description=None, deps=["orders"], run=RunSpec(fn=_noop)
+    )
+    dags = build_dags(assets=[watched, follower], checks=[], resources=[])
+    watch = dags[naming.watch_dag_id("orders")]
+    assert watch.timetable.delta == timedelta(seconds=60)
+    trigger_ids = [t.trigger_dag_id for t in watch.tasks if hasattr(t, "trigger_dag_id")]
+    assert trigger_ids == [naming.asset_dag_id("orders"), naming.asset_dag_id("orders_daily")]
+
+
+def test_watch_with_unknown_asset_fails_closed():
+    watched = _asset(
+        "orders", watch=WatchSpec(fn=lambda: None, interval_seconds=60, with_assets=("missing",))
+    )
+    with pytest.raises(PhloConfigError, match="missing"):
+        build_dags(assets=[watched], checks=[], resources=[])
+
+
+def test_duplicate_assets_are_refused():
+    with pytest.raises(PhloConfigError, match="more than once"):
+        build_dags(assets=[_asset("orders"), _asset("orders")], checks=[], resources=[])
+
+
+def test_wap_projects_get_no_schedules(monkeypatch):
+    from types import SimpleNamespace as WapConfig
+
+    monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=True))
+    watched = _asset(
+        "orders", cron="0 2 * * *", watch=WatchSpec(fn=lambda: None, interval_seconds=60)
+    )
+    dags = build_dags(assets=[watched], checks=[], resources=[])
+    assert set(dags) == {naming.asset_dag_id("orders")}
+    assert type(dags[naming.asset_dag_id("orders")].timetable).__name__ == "NullTimetable"
+
+
+def test_partitioned_asset_dag_builds():
+    spec = AssetSpec(
+        key="events",
+        group=None,
+        description=None,
+        partitions=PartitionSpec(kind="daily"),
+        run=RunSpec(fn=_noop, cron="0 3 * * *"),
+    )
+    assert naming.asset_dag_id("events") in build_dags(assets=[spec], checks=[], resources=[])
+
+
+def test_dags_note_the_run_result():
+    from phlo_airflow import run_end
+
+    dag = build_dags(assets=[_asset("orders")], checks=[], resources=[])[
+        naming.asset_dag_id("orders")
+    ]
+    assert dag.on_success_callback in (run_end.run_succeeded, [run_end.run_succeeded])
+    assert dag.on_failure_callback in (run_end.run_failed, [run_end.run_failed])

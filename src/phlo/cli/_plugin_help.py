@@ -5,6 +5,8 @@ without a bundled description remain available by name and through ``commands``.
 The command-contract test checks these descriptions against their Click owners.
 """
 
+from importlib.metadata import EntryPoint
+
 from phlo.config.settings import get_settings
 from phlo.plugins.discovery._entry_points import entry_points_for_group
 from phlo.plugins.discovery._plugin_loading import is_plugin_allowed
@@ -50,6 +52,10 @@ _HELP = {
         "backfill": "Run asset materialization across a date range with parallel execution.",
         "materialize": "Materialize Dagster assets via the configured container backend.",
     },
+    "phlo_airflow.cli_plugin:AirflowCliPlugin": {
+        "materialize": "Materialize assets by running their Airflow DAGs.",
+        "status": "Show the latest Airflow run of each phlo asset.",
+    },
     "phlo_lineage.cli_plugin:LineageCliPlugin": {
         "lineage": "Asset dependency and lineage visualization commands."
     },
@@ -79,6 +85,25 @@ _HELP = {
 }
 
 
+# Extensions whose commands drive one orchestrator: only the active
+# orchestrator's are offered (see ``phlo.cli.main._add_plugin_commands``).
+_ORCHESTRATOR = {
+    "phlo_dagster.cli_plugin:DagsterCliPlugin": "dagster",
+    "phlo_airflow.cli_plugin:AirflowCliPlugin": "airflow",
+}
+
+
+def _offered(entry_point: EntryPoint) -> bool:
+    if not is_plugin_allowed(entry_point.name):
+        return False
+    bound = _ORCHESTRATOR.get(entry_point.value)
+    if bound is None:
+        return True
+    from phlo.orchestrators.selection import active_orchestrator_name
+
+    return bound == active_orchestrator_name()
+
+
 def get_plugin_help() -> dict[str, str]:
     """Read installation metadata without loading a provider."""
     settings = get_settings()
@@ -86,7 +111,7 @@ def get_plugin_help() -> dict[str, str]:
     if not settings.plugins_enabled:
         return result
     for entry_point in entry_points_for_group("phlo.plugins.cli"):
-        if not is_plugin_allowed(entry_point.name):
+        if not _offered(entry_point):
             continue
         for name, description in _HELP.get(entry_point.value, {}).items():
             result.setdefault(name, description)
@@ -101,5 +126,5 @@ def plugins_providing(command: str) -> set[str]:
     return {
         entry_point.name
         for entry_point in entry_points_for_group("phlo.plugins.cli")
-        if is_plugin_allowed(entry_point.name) and command in _HELP.get(entry_point.value, {})
+        if _offered(entry_point) and command in _HELP.get(entry_point.value, {})
     }

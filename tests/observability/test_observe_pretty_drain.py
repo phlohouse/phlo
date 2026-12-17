@@ -382,3 +382,21 @@ def test_scope_preserves_caller_explicit_quiet_level(
         pass
 
     assert run_logger.level == logging.ERROR
+
+
+def test_console_logger_sweep_ignores_objects_that_import_on_class_access() -> None:
+    """A lazy proxy whose ``__class__`` imports a missing module must not fail the run."""
+
+    class LazyProxy:
+        @property
+        def __class__(self):
+            raise ModuleNotFoundError("No module named 'cloudpickle'")
+
+    proxy = LazyProxy()
+    console = logging.Logger("dagster")
+    console.addHandler(logging.StreamHandler(sys.stderr))
+    context = SimpleNamespace(
+        log=SimpleNamespace(_dagster_handler=SimpleNamespace(_loggers=[proxy, console]))
+    )
+    assert console in phlo_observe._dagster_console_loggers(context)
+    del proxy
