@@ -249,7 +249,7 @@ class AccessPolicies(BaseModel):
 def unlisted_query_readers(
     project_config: Mapping[str, Any], policies: AccessPolicies | None
 ) -> list[str]:
-    """``query_auth`` read users and people no allow-list names, while some allow-list exists.
+    """Read users and people in ``query_auth`` that no allow-list names, while one exists.
 
     Such a user is limited only by the read group, so they read every table no
     table policy restricts. That is right for a user who was never limited, but
