@@ -112,7 +112,7 @@ wap:
     for module in (wap_launch, wap_context, wap_sensors):
         monkeypatch.setattr(module, "resolve_capability", resolve)
     monkeypatch.setattr(wap_sensors, "_quality_evidence", lambda *a, **k: ("quality-id", {}))
-    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a: True)
+    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a, **_k: True)
     observations = []
     monkeypatch.setattr(wap_sensors, "_emit_wap_observation", lambda **kw: observations.append(kw))
     return SimpleNamespace(
@@ -148,7 +148,9 @@ def test_non_main_publication_and_acknowledged_recovery(environment, monkeypatch
     wap_launch.verify_wap_execution(run)
     environment.catalog.refs[launch.branch] = "audited-rows"
     reconciled = iter([False, True])
-    monkeypatch.setattr(wap_sensors, "_reconcile_promoted_wap_run", lambda *a: next(reconciled))
+    monkeypatch.setattr(
+        wap_sensors, "_reconcile_promoted_wap_run", lambda *a, **_k: next(reconciled)
+    )
     context = sensor_context([run])
     dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)
     assert environment.catalog.refs == {"main": "production-0", "qa": "audited-rows"}

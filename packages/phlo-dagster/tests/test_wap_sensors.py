@@ -1025,7 +1025,7 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
         lambda *_args, **_kwargs: ("quality-passed", {}),
     )
     monkeypatch.setattr(
-        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args: True
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *_args, **_k: True
     )
     monkeypatch.setattr(
         "phlo.orchestrators.wap.promotion._emit_wap_observation", lambda **_kwargs: None

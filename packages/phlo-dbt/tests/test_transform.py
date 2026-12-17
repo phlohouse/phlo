@@ -660,7 +660,7 @@ def test_run_transform_records_evidence_for_the_logical_run_and_project(
         project_dir=tmp_path,
         profiles_dir=tmp_path,
     )
-    transformer._run_command = fake_run_command  # type: ignore[method-assign]
+    monkeypatch.setattr(transformer, "_run_command", fake_run_command)
 
     assert transformer.run_transform(parameters={"generate_docs": False}).status == "success"
 

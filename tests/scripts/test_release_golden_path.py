@@ -288,6 +288,7 @@ def test_main_configures_wap_before_launching_the_generated_run(
         "verify_rows",
         "wait_for_wap_promotion",
         "verify_run_report",
+        "verify_promoted_run_evidence_complete",
         "verify_rejected_wap_report",
         "configure_wap",
         "configure_report_token",
@@ -2017,3 +2018,37 @@ def test_api_access_matrix_requires_each_response(
     else:
         with pytest.raises(release_golden_path.CandidateError, match=error):
             release_golden_path.verify_api_access_matrix(config, run)
+
+
+def test_promoted_run_evidence_must_reconcile_complete(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    run = release_golden_path.WapRun("promoted-run", "dagster-run")
+    answers = iter(("incomplete", "complete"))
+    monkeypatch.setattr(release_golden_path, "_sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        release_golden_path,
+        "fetch_run_report",
+        lambda *_a: {"lifecycle": {"run": {"evidence_completeness": next(answers)}}},
+    )
+
+    release_golden_path.verify_promoted_run_evidence_complete(config, run)
+
+
+def test_incomplete_promoted_run_names_the_missing_evidence(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    run = release_golden_path.WapRun("promoted-run", "dagster-run")
+    reports = config.project_dir / ".phlo" / "wap-reports"
+    reports.mkdir(parents=True)
+    (reports / "promoted-run.json").write_text(
+        json.dumps({"missing_evidence": ["stage:publish/nessie"], "evidence_profile": {}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(release_golden_path, "RUN_REPORT_TIMEOUT_SECONDS", 0)
+    monkeypatch.setattr(
+        release_golden_path,
+        "fetch_run_report",
+        lambda *_a: {"lifecycle": {"run": {"evidence_completeness": "incomplete"}}},
+    )
+
+    with pytest.raises(RuntimeError, match="stage:publish/nessie"):
+        release_golden_path.verify_promoted_run_evidence_complete(config, run)

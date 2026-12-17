@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from phlo.capabilities import ResourceRef
 from phlo.hooks.emitters import (
     IngestionEventContext,
     IngestionEventEmitter,
@@ -33,7 +34,6 @@ from phlo.run_evidence.reconciliation import (
     RunObservation,
     RunReconciler,
 )
-from phlo.capabilities import ResourceRef
 
 
 def _bus(provider: CoreRunEvidenceHookProvider):

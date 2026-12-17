@@ -116,6 +116,22 @@ def _approval_assets(context: Any) -> frozenset[str] | None:
         return None
 
 
+def _asset_tags(context: Any) -> dict[str, dict[str, str]] | None:
+    """Every asset's tags, where it declares its evidence providers; None when unreadable."""
+    repository = getattr(context, "repository_def", None)
+    if repository is None:
+        return None
+    try:
+        graph = repository.asset_graph
+        return {
+            key.to_user_string(): dict(graph.get(key).tags or {})
+            for key in graph.get_all_asset_keys()
+        }
+    except Exception:
+        logger.warning("wap_asset_tags_unavailable", exc_info=True)
+        return None
+
+
 @dg.sensor(
     name="wap_auto_promotion_sensor",
     description="Publishes WAP branches to their bound environment ref after asset checks pass",
@@ -130,6 +146,7 @@ def wap_auto_promotion_sensor(context: dg.SensorEvaluationContext):
         DagsterWapRunStore(context.instance),
         cursor=context.cursor,
         approval_policy=promotion.approval_policy(_approval_assets(context)),
+        asset_tags=_asset_tags(context),
     )
     if cursor is not None:
         context.update_cursor(cursor)

@@ -269,7 +269,7 @@ def _promotion_sensor_env(monkeypatch, tmp_path, catalog, *, strategy="snapshot"
         "phlo.orchestrators.wap.promotion._quality_evidence", lambda *a, **k: ("quality-id", {})
     )
     monkeypatch.setattr(
-        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *a: True
+        "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *a, **_k: True
     )
     instance = MagicMock()
     return instance
