@@ -30,7 +30,12 @@ writes:
   maintainer's `@phlo-agent` request can change a pull request's title or
   description.
 - Maintenance runs can edit files, run commands and fetch pages, but not push
-  (`.github/agent/maintenance.json`). The publish step refuses changes under
+  (`.github/agent/maintenance.json`). Because the agent can change anything in
+  its checkout, nothing from that checkout runs afterwards: the agent runs in
+  its own process session that is killed when it ends, its job has no write
+  permission, and it hands over only `result.json` and a patch of its changes.
+  A separate publish job applies that patch to a clean checkout and runs the
+  default branch's `scripts/agent_github.py`, which refuses changes under
   `.github/`, `.agents/`, `.devcontainer/` and `security/`, more than 50
   files, and a new draft while an `agent/*` draft is still open.
 - Comments only start a run when they begin with `@phlo-agent` and come from

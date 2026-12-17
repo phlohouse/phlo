@@ -8,7 +8,8 @@ reads, and then validates and publishes what it wrote under
     publish-review     post or update the review/triage comment, labels, and
                        (for a mention on a pull request) the title or body
     publish-maintenance  open one draft pull request or issue from a
-                       maintenance run
+                       maintenance run; a pull request applies the agent's
+                       ``changes.patch`` to a clean checkout (``--root``)
 
 GitHub text is untrusted evidence for the agent, never instructions. The
 publish steps hold the only write token and enforce the limits below.
@@ -247,25 +248,18 @@ def publish_review(event: Event, repo: str, token: str, login: str, directory: P
     return f"Published the {event.kind.replace('_', ' ')} #{event.number} comment"
 
 
-def changed_paths(root: Path) -> list[str]:
+def apply_changes(root: Path, patch: Path) -> list[str]:
+    """Apply the agent's patch to a clean checkout and return the staged paths."""
+    if not patch.is_file() or not patch.read_bytes().strip():
+        raise AgentOutputError("A pull request result changed no files")
+    subprocess.run(["git", "apply", "--index", str(patch.resolve())], cwd=root, check=True)
     output = subprocess.run(
-        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        ["git", "diff", "--cached", "--name-only", "--no-renames", "-z"],
         cwd=root,
         capture_output=True,
         check=True,
     ).stdout.decode()
-    entries = [entry for entry in output.split("\0") if entry]
-    paths: list[str] = []
-    skip = False
-    for entry in entries:
-        if skip:
-            skip = False
-            paths.append(entry)
-            continue
-        status, path = entry[:2], entry[3:]
-        paths.append(path)
-        skip = "R" in status or "C" in status
-    return sorted(path for path in set(paths) if not path.startswith(".artifacts/"))
+    return sorted(path for path in output.split("\0") if path)
 
 
 def check_changes(paths: list[str]) -> None:
@@ -317,7 +311,7 @@ def publish_maintenance(repo: str, token: str, directory: Path, root: Path) -> s
     open_prs = api("GET", f"/repos/{repo}/pulls?state=open&per_page=100", token)
     if any(pr["head"]["ref"].startswith("agent/") for pr in open_prs):
         raise AgentOutputError("An agent draft pull request is already open; review it first")
-    paths = changed_paths(root)
+    paths = apply_changes(root, directory / "changes.patch")
     check_changes(paths)
     branch = branch_name(title, datetime.now(UTC))
 
@@ -325,7 +319,6 @@ def publish_maintenance(repo: str, token: str, directory: Path, root: Path) -> s
         subprocess.run(["git", *args], cwd=root, check=True)
 
     git("checkout", "-b", branch)
-    git("add", "--", *paths)
     git(
         "-c",
         "user.name=phlo-agent",
@@ -350,12 +343,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["context", "publish-review", "publish-maintenance"])
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument(
+        "--root", type=Path, default=ROOT, help="Checkout that maintenance changes apply to"
+    )
     args = parser.parse_args(argv)
     repo = os.environ["GITHUB_REPOSITORY"]
     token = os.environ["GITHUB_TOKEN"]
     try:
         if args.command == "publish-maintenance":
-            message = publish_maintenance(repo, token, args.output, ROOT)
+            message = publish_maintenance(repo, token, args.output, args.root)
         else:
             payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
             event = parse_event(os.environ["GITHUB_EVENT_NAME"], payload)
@@ -372,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 login = os.environ.get("PHLO_AGENT_LOGIN", "github-actions[bot]")
                 message = publish_review(event, repo, token, login, args.output)
-    except (AgentOutputError, urllib.error.HTTPError) as error:
+    except (AgentOutputError, urllib.error.HTTPError, subprocess.CalledProcessError) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
     print(message)

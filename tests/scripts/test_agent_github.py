@@ -194,19 +194,31 @@ def git(root, *args):
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
-def test_changed_paths_cover_edits_new_files_and_renames_but_not_artifacts(tmp_path) -> None:
-    git(tmp_path, "init", "-q")
-    (tmp_path / "a.txt").write_text("a")
-    (tmp_path / "b.txt").write_text("b")
-    git(tmp_path, "add", ".")
-    git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
-    (tmp_path / "a.txt").write_text("changed")
-    git(tmp_path, "mv", "b.txt", "c.txt")
-    (tmp_path / "new dir").mkdir()
-    (tmp_path / "new dir" / "d.txt").write_text("d")
-    (tmp_path / ".artifacts" / "agent").mkdir(parents=True)
-    (tmp_path / ".artifacts" / "agent" / "result.json").write_text("{}")
-    assert agent.changed_paths(tmp_path) == ["a.txt", "b.txt", "c.txt", "new dir/d.txt"]
+def test_maintenance_changes_apply_as_a_patch_to_a_clean_checkout(tmp_path) -> None:
+    agent_copy, clean = tmp_path / "agent", tmp_path / "clean"
+    agent_copy.mkdir()
+    (agent_copy / "a.txt").write_text("a")
+    (agent_copy / "b.txt").write_text("b")
+    git(agent_copy, "init", "-q")
+    git(agent_copy, "add", ".")
+    git(agent_copy, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+    git(tmp_path, "clone", "-q", str(agent_copy), str(clean))
+    (agent_copy / "a.txt").write_text("changed")
+    git(agent_copy, "mv", "b.txt", "c.txt")
+    (agent_copy / "new dir").mkdir()
+    (agent_copy / "new dir" / "d.txt").write_text("d")
+    git(agent_copy, "add", "--all")
+    patch = tmp_path / "changes.patch"
+    patch.write_bytes(
+        subprocess.run(
+            ["git", "diff", "--cached", "--binary"], cwd=agent_copy, capture_output=True, check=True
+        ).stdout
+    )
+    assert agent.apply_changes(clean, patch) == ["a.txt", "b.txt", "c.txt", "new dir/d.txt"]
+    assert (clean / "a.txt").read_text() == "changed"
+    patch.write_text("")
+    with pytest.raises(agent.AgentOutputError, match="changed no files"):
+        agent.apply_changes(clean, patch)
 
 
 def test_maintenance_result_contract(tmp_path) -> None:
@@ -246,10 +258,14 @@ def test_branch_names_are_agent_scoped_slugs() -> None:
     assert agent.branch_name("!!!", now) == "agent/maintenance-202612170905"
 
 
-@pytest.mark.parametrize("name", ["agent-review.yml", "agent-maintenance.yml"])
-def test_the_agent_step_never_sees_a_github_token(name) -> None:
-    workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
-    (job,) = workflow["jobs"].values()
+@pytest.mark.parametrize(
+    ("name", "agent_job", "publish_job"),
+    [("agent-review.yml", "review", "review"), ("agent-maintenance.yml", "agent", "publish")],
+)
+def test_the_agent_step_never_sees_a_github_token(name, agent_job, publish_job) -> None:
+    text = (ROOT / ".github/workflows" / name).read_text()
+    workflow = yaml.safe_load(text)
+    job = workflow["jobs"][agent_job]
     steps = {step.get("name"): step for step in job["steps"]}
     run = steps["Run the agent"]
     # OpenCode signs in with the job's OIDC token; the agent cannot mint another.
@@ -262,7 +278,12 @@ def test_the_agent_step_never_sees_a_github_token(name) -> None:
         "SCOPE",
     }
     assert "github.token" not in run["run"] and "GITHUB_TOKEN" not in run["run"]
-    checkouts = [step for step in job["steps"] if "actions/checkout@" in step.get("uses", "")]
+    checkouts = [
+        step
+        for each in workflow["jobs"].values()
+        for step in each["steps"]
+        if "actions/checkout@" in step.get("uses", "")
+    ]
     assert checkouts and all(step["with"]["persist-credentials"] is False for step in checkouts)
     names = [step.get("name") for step in job["steps"]]
     sign_in = next(
@@ -270,8 +291,31 @@ def test_the_agent_step_never_sees_a_github_token(name) -> None:
         for index, step in enumerate(job["steps"])
         if "opencode-sign-in" in step.get("uses", "")
     )
-    assert sign_in < names.index("Run the agent") < names.index("Mint the phlo-agent token")
-    assert "secrets.OPENCODE_API_KEY" not in (ROOT / ".github/workflows" / name).read_text()
+    assert sign_in < names.index("Run the agent")
+    publish_names = [step.get("name") for step in workflow["jobs"][publish_job]["steps"]]
+    assert "Mint the phlo-agent token" in publish_names
+    if publish_job == agent_job:
+        assert names.index("Run the agent") < names.index("Mint the phlo-agent token")
+    assert "secrets.OPENCODE_API_KEY" not in text
+
+
+def test_maintenance_agent_job_cannot_write_and_publish_runs_only_trusted_code() -> None:
+    """The agent may rewrite anything in its checkout, so nothing from it runs with a token."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())["jobs"]
+    assert jobs["agent"]["permissions"] == {"contents": "read", "id-token": "write"}
+    steps = jobs["agent"]["steps"]
+    after = steps[[step.get("name") for step in steps].index("Run the agent") + 1 :]
+    for step in after:
+        assert "scripts/" not in step.get("run", "") and not step.get("uses", "").startswith("./")
+        if "run" in step:
+            assert step["env"]["ACTIONS_ID_TOKEN_REQUEST_TOKEN"] == ""
+    publish = jobs["publish"]
+    assert publish["needs"] == "agent" and "id-token" not in publish["permissions"]
+    paths = [step["with"]["path"] for step in publish["steps"] if "checkout@" in step.get("uses", "")]
+    assert paths == [".trusted", "work"]
+    commands = [step["run"] for step in publish["steps"] if "run" in step]
+    assert any("python3 .trusted/scripts/agent_github.py" in command for command in commands)
+    assert all("work/" not in command and "./work" not in command for command in commands)
 
 
 def test_review_executes_only_default_branch_code() -> None:

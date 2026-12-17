@@ -3,8 +3,9 @@ name: Agent maintenance
 # Weekly repository maintenance: dependency advisories first, then upstream
 # compatibility and repository health. The agent (opencode with
 # .github/agent/maintenance.json) works in a checkout without credentials and
-# writes .artifacts/agent/result.json; scripts/agent_github.py then opens at
-# most one draft pull request or issue. Skipped until the
+# writes .artifacts/agent/result.json. Its job holds no write permission; a
+# separate publish job turns the result and the patch of its changes into at
+# most one draft pull request or issue, running only default-branch code. Skipped until the
 # OPENCODE_CLIENT_ID variable is set; the job signs in to OpenCode with its
 # GitHub OIDC token, so no OpenCode key is stored.
 
@@ -28,14 +29,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  maintenance:
+  agent:
     name: agent / maintenance
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
-      issues: write
+    outputs:
+      enabled: ${{ steps.configured.outputs.enabled }}
+      sha: ${{ steps.base.outputs.sha }}
     steps:
       - name: Check the agent is configured
         id: configured
@@ -58,6 +61,11 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
+      - name: Record the base commit
+        id: base
+        if: steps.configured.outputs.enabled == 'true'
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - uses: ./.github/actions/python-workspace
         if: steps.configured.outputs.enabled == 'true'
 
@@ -76,6 +84,8 @@ jobs:
         with:
           client-id: ${{ vars.OPENCODE_CLIENT_ID }}
 
+      # Nothing from this checkout runs after this step: the agent may have
+      # changed any file in it, including scripts and git configuration.
       - name: Run the agent
         if: steps.configured.outputs.enabled == 'true'
         env:
@@ -88,12 +98,73 @@ jobs:
           mkdir -p .artifacts/agent
           OPENCODE_CONFIG_CONTENT="$(cat .github/agent/maintenance.json)"
           export OPENCODE_CONFIG_CONTENT
-          timeout 80m opencode run \
-            "This is the scheduled Phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes."
+          # The agent runs in its own session so that nothing it started
+          # keeps running into the next steps.
+          setsid timeout 80m opencode run \
+            "This is the scheduled Phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes." &
+          agent=$!
+          status=0
+          wait "$agent" || status=$?
+          pkill -KILL -s "$agent" || true
+          exit "$status"
+
+      - name: Collect the changes
+        if: steps.configured.outputs.enabled == 'true'
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ""
+          ACTIONS_ID_TOKEN_REQUEST_URL: ""
+          OUT: ${{ runner.temp }}/agent-output
+        run: |
+          mkdir -p "$OUT"
+          if [ -f .artifacts/agent/result.json ]; then
+            cp .artifacts/agent/result.json "$OUT/result.json"
+          fi
+          # Ignore any git configuration or hooks the agent may have written.
+          safe_git() {
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git \
+              -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+          }
+          safe_git add --all -- . ':(exclude).artifacts'
+          safe_git diff --cached --binary --no-ext-diff --no-textconv > "$OUT/changes.patch"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: steps.configured.outputs.enabled == 'true'
+        with:
+          name: agent-maintenance
+          path: ${{ runner.temp }}/agent-output/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: agent / publish
+    needs: agent
+    if: needs.agent.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ needs.agent.outputs.sha }}
+          path: .trusted
+          persist-credentials: false
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ needs.agent.outputs.sha }}
+          path: work
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: agent-maintenance
+          path: agent-output
 
       - name: Mint the phlo-agent token
         id: app
-        if: steps.configured.outputs.enabled == 'true' && vars.PHLO_AGENT_APP_ID != ''
+        if: vars.PHLO_AGENT_APP_ID != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: ${{ vars.PHLO_AGENT_APP_ID }}
@@ -105,13 +176,13 @@ jobs:
       # Draft pull requests need the App token: pushes made with the workflow
       # token would not start CI on the new branch.
       - name: Publish the result
-        if: steps.configured.outputs.enabled == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
           HAS_APP_TOKEN: ${{ steps.app.outputs.token != '' }}
         run: |
-          if [ "$HAS_APP_TOKEN" != true ] && grep -q '"pull_request"' .artifacts/agent/result.json 2>/dev/null; then
+          if [ "$HAS_APP_TOKEN" != true ] && grep -q '"pull_request"' agent-output/result.json 2>/dev/null; then
             echo "::error::A draft pull request needs the phlo-agent App (PHLO_AGENT_APP_ID and PHLO_AGENT_PRIVATE_KEY)."
             exit 1
           fi
-          python3 scripts/agent_github.py publish-maintenance | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 .trusted/scripts/agent_github.py publish-maintenance \
+            --output agent-output --root work | tee -a "$GITHUB_STEP_SUMMARY"
