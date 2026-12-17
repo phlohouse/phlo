@@ -412,7 +412,9 @@ def test_wap_projects_run_cron_assets_through_wap_schedules(
         resources=[],
     )
 
-    assert not definitions.sensors
+    # No automation sensor: only the sensor that starts launches queued behind
+    # an earlier run of the same assets.
+    assert [sensor.name for sensor in definitions.sensors] == [wap_schedules.QUEUED_LAUNCH_SENSOR]
     schedules = {schedule.cron_schedule: schedule for schedule in definitions.schedules}
     assert set(schedules) == {"*/10 * * * *", "0 * * * *"}
     every_ten = schedules["*/10 * * * *"]

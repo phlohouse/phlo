@@ -470,6 +470,10 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             for spec in unattended
             if spec.run and spec.run.watch
         )
+        if wap_enabled and (schedules or sensors):
+            from phlo_dagster.wap_schedules import build_wap_queued_launch_sensor
+
+            sensors.append(build_wap_queued_launch_sensor())
 
         return dg.Definitions(
             assets=asset_defs,

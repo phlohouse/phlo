@@ -100,7 +100,11 @@ def discover_capabilities(*, authentication: bool = True) -> None:
         if _last_discovery == (inputs, get_capability_registry().revision):
             return
         _discover_capabilities(authentication)
-        _last_discovery = (inputs, get_capability_registry().revision)
+        # Discovery itself registers plugins, which bumps the plugin registry's
+        # version: fingerprint what it left, or the next call would discover
+        # again and rebuild every provider (a resolved catalogue would then no
+        # longer be the one a later step resolves).
+        _last_discovery = (_discovery_inputs(authentication), get_capability_registry().revision)
 
 
 def _discover_capabilities(authentication: bool) -> None:

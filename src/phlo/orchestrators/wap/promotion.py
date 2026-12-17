@@ -2366,6 +2366,94 @@ def _resume_unacknowledged_publication(
     return None
 
 
+def _publication_base(
+    catalog: Any,
+    branch_name: str,
+    target_ref: str,
+    logical_run_id: str,
+    report: dict[str, Any],
+    *,
+    source_hash: str,
+    target_hash: str,
+) -> tuple[str | None, str, list[dict[str, str]] | None]:
+    """The target hash to publish onto, the source to publish and any rebase record.
+
+    The target is expected where the run launched from; when it moved, the
+    run is rebased onto it if the catalogue can combine them.
+    """
+    expected = report.get("launch_target_hash_before")
+    if expected and target_hash != expected:
+        rebased = _rebase_onto_moved_target(
+            catalog,
+            branch_name,
+            target_ref,
+            logical_run_id,
+            report,
+            source_hash=source_hash,
+            launched_on=expected,
+            target_hash=target_hash,
+        )
+        if rebased is not None:
+            new_source, rebases = rebased
+            return target_hash, new_source, rebases
+    return expected, source_hash, None
+
+
+def _rebase_onto_moved_target(
+    catalog: Any,
+    branch_name: str,
+    target_ref: str,
+    logical_run_id: str,
+    report: dict[str, Any],
+    *,
+    source_hash: str,
+    launched_on: str,
+    target_hash: str,
+) -> tuple[str, list[dict[str, str]]] | None:
+    """Combine a run with what was published to its target since it launched.
+
+    Runs launched close together (two schedules, a schedule and a watch, a
+    person and a schedule) each stage on a branch of the target as it was at
+    launch; once one publishes, the others' target has moved. When the target
+    and the run changed different tables, the run's branch is replayed on top
+    of the target and published as usual: what the run audited is unchanged.
+    When both changed the same table, or the catalogue cannot replay a branch,
+    or audits are bound to the candidate hash, the run stays held as
+    ``target_hash_drift``. Returns the branch's new hash and the report's
+    ``rebases`` record (written with the publication intent), or ``None``.
+    """
+    rebase = getattr(catalog, "rebase_branch", None)
+    if not callable(rebase) or report.get("context", {}).get("require_candidate_bound_checks"):
+        return None
+    try:
+        rebased = rebase(
+            branch_name,
+            onto=target_ref,
+            expected_hash=source_hash,
+            onto_hash=target_hash,
+            message=f"Rebase {branch_name} onto {target_ref} for {logical_run_id}",
+        )
+    except Exception:
+        logger.warning("wap_promotion_rebase_failed", branch_name=branch_name, exc_info=True)
+        return None
+    if not isinstance(rebased, str) or not rebased:
+        write_wap_report(logical_run_id, rebase_refused_on=target_hash)
+        return None
+    logger.info(
+        "wap_promotion_rebased_onto_target",
+        branch_name=branch_name,
+        target_ref=target_ref,
+        onto=target_hash,
+        rebased_hash=rebased,
+    )
+    recorded = report.get("rebases")
+    rebases = recorded if isinstance(recorded, list) else []
+    return rebased, [
+        *rebases,
+        {"from": source_hash, "to": rebased, "launched_on": launched_on, "onto": target_hash},
+    ]
+
+
 def _promote_branch(
     run,
     instance,
@@ -2422,7 +2510,15 @@ def _promote_branch(
                 branch_name=branch_name,
             )
             return (promoted, blocked + 1)
-        expected_hash = (prior_report or {}).get("launch_target_hash_before")
+        expected_hash, source_hash, rebases = _publication_base(
+            catalog,
+            branch_name,
+            target_ref,
+            logical_run_id,
+            prior_report or {},
+            source_hash=source_hash,
+            target_hash=target_hash_before,
+        )
         if not expected_hash or target_hash_before != expected_hash:
             write_wap_report(
                 logical_run_id, status="promotion_blocked", failure_reason="target_hash_drift"
@@ -2463,6 +2559,7 @@ def _promote_branch(
             target_hash_before=target_hash_before,
             publication_method="ref_fast_forward",
             publication_reason=merge_message,
+            **({"rebases": rebases} if rebases else {}),
         ):
             logger.warning("wap_promotion_outbox_write_failed", run_id=run.run_id)
             return (promoted, blocked)
