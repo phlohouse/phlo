@@ -370,18 +370,30 @@ func (m *model) runChart(c *canvas, r rect, runs []pipelineRun) {
 		c.set(ax, r.y+y, ch, fg(p.line))
 	}
 	c.right(ax, r.y, span(seconds(top))+" ", fg(p.faint))
+	// Few runs get wider bars, so the chart fills its width as rex's do.
+	slot := 2
+	if n > 0 {
+		slot = max(2, min(4, pw/n))
+	}
+	bw := slot - 1
 	for j := 0; j < n; j++ {
 		run := runs[j]
-		x := px + pw - 2 - j*2
+		x := px + pw - slot - j*slot
 		col := m.runColor(run.Status)
 		if run.Seconds == nil {
-			c.set(x, r.y+rows-1, '·', fg(col))
+			c.set(x+bw/2, r.y+rows-1, '·', fg(col))
 			continue
 		}
 		h := int(math.Round(*run.Seconds / top * float64(rows*8)))
 		h = max(h, 1)
 		for y := 0; y < rows && h > y*8; y++ {
-			c.set(x, r.y+rows-1-y, bars[min(8, h-y*8)], fg(col))
+			ch, st := bars[min(8, h-y*8)], fg(col)
+			if h-y*8 >= 8 {
+				ch, st = ' ', st.on(col) // no font seams between whole cells
+			}
+			for dx := 0; dx < bw; dx++ {
+				c.set(x+dx, r.y+rows-1-y, ch, st)
+			}
 		}
 	}
 	y := r.y + rows

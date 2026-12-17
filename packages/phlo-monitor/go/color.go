@@ -108,7 +108,7 @@ type palette struct {
 	magenta, cyan, orange    rgb
 	accent, sel, panel       rgb
 	other, track             rgb              // use outside the services, and the empty part of a bar
-	ramp                     [6]rgb           // the services' colors, in the list's order: hues far apart
+	ramp                     [legendParts]rgb // the top services' colors, in the list's order: hues far apart
 	metric                   [nTiles]rgb      // CPU, memory, network, disk and runs
 	wave                     [nMetrics][3]rgb // each metric's chart, from low to high
 }
@@ -155,8 +155,8 @@ func (p *palette) paint() {
 	p.cyan = hue(0.82, 0.11, 210)
 	p.orange = hue(0.76, 0.16, 55)
 	p.accent = hue(0.8, 0.12, 195)
-	p.ramp = [6]rgb{hue(0.8, 0.14, 165), hue(0.74, 0.15, 295), hue(0.84, 0.14, 85),
-		hue(0.76, 0.13, 240), hue(0.74, 0.15, 350), hue(0.84, 0.15, 128)}
+	p.ramp = [legendParts]rgb{hue(0.8, 0.14, 165), hue(0.74, 0.15, 295), hue(0.84, 0.14, 85),
+		hue(0.76, 0.13, 240)}
 	p.metric = [nTiles]rgb{hue(0.8, 0.13, 178), hue(0.74, 0.15, 295), hue(0.76, 0.13, 240),
 		hue(0.74, 0.15, 350), hue(0.84, 0.14, 85)}
 	p.wave = [nMetrics][3]rgb{

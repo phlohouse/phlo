@@ -137,7 +137,8 @@ type model struct {
 	hist   map[string]*history
 	svcV   map[string]*metrics // each service's numbers, as shown
 	cpuV   float64             // all services' CPU, as shown
-	rank   map[string]int
+	rank   map[string]int      // running services in the list's order
+	hueOf  map[string]int      // running services by name: each keeps its color while the list moves
 
 	events []event
 	toasts []toast

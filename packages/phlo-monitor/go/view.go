@@ -221,7 +221,7 @@ func (m *model) status() (mark, text string, col rgb, pulse bool) {
 	case down > 0:
 		return "▲", fmt.Sprintf("%d %s DOWN", down, plural(down, "SERVICE", "SERVICES")), p.red, true
 	case failed > 0:
-		return "▲", fmt.Sprintf("%d %s FAILED", failed, plural(failed, "RUN", "RUNS")), p.red, false
+		return "▲", fmt.Sprintf("%d %s FAILED IN 1H", failed, plural(failed, "RUN", "RUNS")), p.red, false
 	case stale > 0:
 		return "▲", fmt.Sprintf("%d STALE", stale), p.yellow, false
 	case working > 0:
@@ -395,15 +395,7 @@ type hero struct {
 // colorOf is a service's color: the ramp in the list's order, so the busiest
 // services stand out. The rest share a gray.
 func (m *model) colorOf(name string) rgb {
-	if i, ok := m.rank[name]; ok && i < len(m.p.ramp) {
-		return m.p.ramp[i]
-	}
-	return m.p.fg.mix(m.p.bg, 0.55)
-}
-
-// rampAt is the i-th color of the ramp, then a gray.
-func (m *model) rampAt(i int) rgb {
-	if i < len(m.p.ramp) {
+	if i, ok := m.rank[name]; ok && i < legendParts {
 		return m.p.ramp[i]
 	}
 	return m.p.fg.mix(m.p.bg, 0.55)
@@ -466,18 +458,31 @@ func (m *model) servicesInOrder() []string {
 	return names
 }
 
-func (m *model) legendOf(parts []part, show func(float64) string) []part {
+// topFour keeps the list's top four services, the only ones with a color,
+// and folds the rest into one gray "other", so the bar, its legend and the
+// list agree on every color.
+func (m *model) topFour(parts []part) []part {
 	var out []part
 	rest := 0.0
 	for i, pt := range parts {
-		if i < 4 {
-			out = append(out, part{pt.v, pt.col, pt.name + " " + show(pt.v)})
+		if i < legendParts {
+			out = append(out, pt)
 		} else {
 			rest += pt.v
 		}
 	}
 	if rest > 0 {
-		out = append(out, part{rest, m.p.other, "other " + show(rest)})
+		out = append(out, part{rest, m.p.other, "other"})
+	}
+	return out
+}
+
+const legendParts = 4
+
+func (m *model) legendOf(parts []part, show func(float64) string) []part {
+	out := make([]part, len(parts))
+	for i, pt := range parts {
+		out[i] = part{pt.v, pt.col, pt.name + " " + show(pt.v)}
 	}
 	return out
 }
@@ -505,6 +510,7 @@ func (m *model) cpuHero() hero {
 		}
 	}
 	used := m.cpuV / whole
+	shares = m.topFour(shares)
 	h.parts, h.used = shares, used
 	h.value, h.unit = fmt.Sprintf("%.0f%%", used*100), fmt.Sprintf(" of %d cores", m.svc.CPUs)
 	h.legend = m.legendOf(shares, func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) })
@@ -528,6 +534,7 @@ func (m *model) memoryHero() hero {
 			used += v[mMem]
 		}
 	}
+	shares = m.topFour(shares)
 	h.parts, h.used = shares, used/m.svc.Memory
 	h.value, h.unit = size(used), " of "+size(m.svc.Memory)
 	h.legend = m.legendOf(shares, func(v float64) string { return size(v * m.svc.Memory) })
@@ -544,9 +551,6 @@ func (m *model) lakeEmpty() string {
 	return m.lake.Error
 }
 
-
-
-
 func (r *run) took(now time.Time) (time.Duration, bool) {
 	start, ok := when(r.StartedAt)
 	if !ok {
@@ -558,7 +562,6 @@ func (r *run) took(now time.Time) (time.Duration, bool) {
 	}
 	return end.Sub(start), true
 }
-
 
 // stack draws parts of a whole as one bar, with edges to an eighth of a cell,
 // so the bar grows smoothly. The empty rest is a dotted track, hatched where
@@ -592,7 +595,12 @@ func (m *model) stack(c *canvas, x, y, w, h int, parts []part, high float64) {
 		if a := at(e); a >= 0 {
 			k := min(8, ends[a]-e)
 			ch, st = eighths[k], fg(parts[a].col)
-			if b := at(e + k); k < 8 && b >= 0 {
+			if k == 8 {
+				// A whole cell is painted as background, so neighbouring
+				// cells join up without the seams some fonts leave between
+				// full blocks.
+				ch, st = ' ', st.on(parts[a].col)
+			} else if b := at(e + k); b >= 0 {
 				st = st.on(parts[b].col)
 			}
 		}

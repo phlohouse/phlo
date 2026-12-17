@@ -73,6 +73,9 @@ func (c *canvas) text(x, y int, s string, st style, limit ...int) int {
 	}
 	start := x
 	for _, r := range s {
+		if r == '\t' {
+			r = ' ' // service output separates its fields with tabs
+		}
 		w := runewidth.RuneWidth(r)
 		if w == 0 {
 			continue

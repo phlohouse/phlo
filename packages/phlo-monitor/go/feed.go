@@ -20,10 +20,10 @@ type envelope struct {
 }
 
 type hello struct {
-	Project      string `json:"project"`
-	Env          string `json:"env"`
-	APINote      string `json:"api_note"`
-	ServicesNote string `json:"services_note"`
+	Project      string  `json:"project"`
+	Env          string  `json:"env"`
+	APINote      string  `json:"api_note"`
+	ServicesNote string  `json:"services_note"`
 	Interval     float64 `json:"services_seconds"`
 }
 
@@ -209,10 +209,10 @@ func decode(line []byte) (message, error) {
 
 // feed runs the phlo process and passes its messages on.
 type feed struct {
-	cmd   *exec.Cmd
-	in    io.WriteCloser
-	mu    sync.Mutex
-	next  int
+	cmd    *exec.Cmd
+	in     io.WriteCloser
+	mu     sync.Mutex
+	next   int
 	stderr *tail
 }
 
