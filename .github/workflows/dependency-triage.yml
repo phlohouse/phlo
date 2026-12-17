@@ -34,8 +34,9 @@ jobs:
           SCAN_RUN: ${{ github.run_id }}
           SCAN_ATTEMPT: ${{ github.run_attempt }}
           SCAN_SHA: ${{ github.sha }}
-        # Human-owned, issues/PR-write token enables existing signed webhook intake.
-        # Without it, bot issues still record risks but require maintainer triage.
+        # A human-owned, issues/PR-write token makes new issues start agent triage
+        # (agent-review.yml). Issues opened with github.token start no workflow;
+        # scheduled agent maintenance still reads them.
         run: >-
           python3 scripts/report_dependency_risk.py --run-id "$SCAN_RUN"
           --run-attempt "$SCAN_ATTEMPT" --sha "$SCAN_SHA"
