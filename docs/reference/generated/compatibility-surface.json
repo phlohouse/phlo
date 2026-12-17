@@ -4805,7 +4805,7 @@
     },
     {
       "command": "phlo monitor",
-      "package": "phlo",
+      "package": "phlo-monitor",
       "parameters": [
         {
           "default": null,
@@ -10938,7 +10938,7 @@
   "counts": {
     "cli_commands": 204,
     "entry_point_groups": 14,
-    "entry_points": 65,
+    "entry_points": 66,
     "hook_event_types": 11,
     "http_routes": 259,
     "python_api_names": 60
@@ -10959,6 +10959,7 @@
       "phlo-dbt: dbt = phlo_dbt.cli_plugin:DbtCliPlugin",
       "phlo-dlt: dlt = phlo_dlt.cli_plugin:DltCliPlugin",
       "phlo-minio: minio = phlo_minio.cli_plugin:MinioCliPlugin",
+      "phlo-monitor: monitor = phlo_monitor.cli_plugin:MonitorCliPlugin",
       "phlo-nessie: nessie = phlo_nessie.cli_plugin:NessieCliPlugin",
       "phlo-pandera: pandera = phlo_pandera.cli_plugin:PanderaCliPlugin",
       "phlo-postgres: postgres = phlo_postgres.cli_plugin:PostgresCliPlugin",
@@ -11325,6 +11326,7 @@
     "phlo-dlt",
     "phlo-iceberg",
     "phlo-minio",
+    "phlo-monitor",
     "phlo-nessie",
     "phlo-oauth2-proxy",
     "phlo-observatory",

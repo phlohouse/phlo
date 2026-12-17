@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import phlo_monitor
+from phlo_monitor import screen as phlo_monitor
 
 
 @pytest.mark.parametrize(
@@ -60,4 +60,43 @@ def test_a_checkout_without_go_says_to_install_it(
     monkeypatch.setattr(phlo_monitor, "_SOURCE", source)
     monkeypatch.setattr(phlo_monitor.shutil, "which", lambda name: None)
     with pytest.raises(phlo_monitor.ScreenMissing, match="Install Go"):
+        phlo_monitor.binary_path()
+
+
+def _checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, go_script: str) -> Path:
+    source = tmp_path / "go"
+    source.mkdir()
+    (source / "go.mod").write_text("module x\n")
+    (source / "main.go").write_text("package main\n")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    go = tools / "go"
+    go.write_text("#!/bin/sh\n" + go_script)
+    go.chmod(0o755)
+    monkeypatch.setattr(phlo_monitor, "_PACKAGE", tmp_path / "pkg")
+    monkeypatch.setattr(phlo_monitor, "_SOURCE", source)
+    monkeypatch.setattr(phlo_monitor.shutil, "which", lambda name: str(go))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    return source
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="the fake go is a shell script")
+def test_a_checkout_compiles_once_per_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The fake go writes its -o target and counts its runs.
+    source = _checkout(monkeypatch, tmp_path, 'echo run >> "$(dirname "$0")/runs"\ntouch "$4"\n')
+    built = phlo_monitor.binary_path()
+    assert built.is_file()
+    assert built.parent.parent == tmp_path / "cache" / "phlo-monitor"
+    assert phlo_monitor.binary_path() == built
+    assert (tmp_path / "tools" / "runs").read_text().count("run") == 1
+    (source / "main.go").write_text("package main // changed\n")
+    assert phlo_monitor.binary_path() != built
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="the fake go is a shell script")
+def test_a_failed_compile_says_why(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _checkout(monkeypatch, tmp_path, 'echo "main.go:1: syntax error" >&2\nexit 1\n')
+    with pytest.raises(phlo_monitor.ScreenMissing, match="syntax error"):
         phlo_monitor.binary_path()

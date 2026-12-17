@@ -8,7 +8,7 @@ The screen is the ``phlo-monitor`` program, shipped in the phlo-monitor
 package. It starts this command again with ``--feed``, which reads the
 sources and writes them to it as JSON lines (see ``phlo.monitor.feed``).
 
-Wired into the phlo CLI command tree by src/phlo/cli/main.py.
+Contributed to the phlo CLI by ``phlo_monitor.cli_plugin``.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.output import user_error
+from phlo_monitor.screen import ScreenMissing, binary_path
 
 
 @click.command("monitor")
@@ -81,13 +82,6 @@ def monitor_cmd(env: str | None, api_url: str | None, backend_name: str | None, 
 
 def _screen_binary() -> Path:
     """The program that draws the screen, for this machine."""
-    try:
-        from phlo_monitor import ScreenMissing, binary_path
-    except ImportError as exc:
-        raise user_error(
-            "the phlo-monitor package is not installed",
-            details=["It ships with phlo; reinstall phlo to bring it back."],
-        ) from exc
     try:
         return binary_path()
     except ScreenMissing as exc:

@@ -7383,7 +7383,7 @@
       "command": "phlo monitor",
       "description": "Watch the lakehouse live: services, assets, pipelines and runs.",
       "kind": "command",
-      "package": "phlo",
+      "package": "phlo-monitor",
       "parameters": [
         {
           "default": null,
