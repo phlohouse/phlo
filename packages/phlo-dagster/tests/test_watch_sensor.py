@@ -6,10 +6,10 @@ import dagster as dg
 import pytest
 from phlo_dagster import adapter
 
-from phlo.capabilities.specs import AssetSpec, RunSpec, WatchSpec
+from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec, WatchSpec
 
 
-def _definitions(watch: WatchSpec | None, **run_options):
+def _definitions(watch: WatchSpec | None, content_partitions=None, **run_options):
     specs = [
         AssetSpec(
             key="files_docs",
@@ -22,6 +22,7 @@ def _definitions(watch: WatchSpec | None, **run_options):
             group="files",
             description=None,
             deps=["files_docs"],
+            partitions=content_partitions,
             run=RunSpec(fn=lambda runtime: []),
         ),
     ]
@@ -78,7 +79,7 @@ def test_wap_watch_sensors_launch_one_wap_run_per_change(monkeypatch):
     )
     launches = []
 
-    def launch(trigger, keys, partition):
+    def launch(trigger, keys, partition, partitioned=()):
         launches.append((trigger, list(keys), partition))
         return f"Launched WAP run {trigger.logical_run_id}"
 
@@ -114,3 +115,39 @@ def test_sensor_names_are_safe():
 def test_watch_interval_must_be_positive():
     with pytest.raises(ValueError, match="interval_seconds"):
         WatchSpec(fn=lambda: None, interval_seconds=0)
+
+
+def test_a_watch_run_builds_the_latest_partition_of_partitioned_companions(monkeypatch):
+    """A partitioned with_asset gets a partition; the unpartitioned watched one is rebuilt."""
+    definitions = _definitions(
+        WatchSpec(fn=lambda: "abc", with_assets=("files_docs_content",)),
+        content_partitions=PartitionSpec(kind="daily"),
+    )
+    sensor = definitions.resolve_sensor_def("phlo_watch_files_docs")
+    [request] = sensor.evaluate_tick(dg.build_sensor_context(definitions=definitions)).run_requests
+    assert request.partition_key is not None
+
+    from types import SimpleNamespace
+
+    from phlo_dagster import wap_schedules
+
+    monkeypatch.setattr(
+        "phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=True)
+    )
+    launches = []
+
+    def launch(trigger, keys, partition, partitioned):
+        launches.append((list(keys), partition, list(partitioned)))
+        return "Launched WAP run"
+
+    monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)
+    definitions = _definitions(
+        WatchSpec(fn=lambda: "abc", with_assets=("files_docs_content",)),
+        content_partitions=PartitionSpec(kind="daily"),
+    )
+    sensor = definitions.resolve_sensor_def("phlo_watch_files_docs")
+    sensor.evaluate_tick(dg.build_sensor_context(definitions=definitions))
+    [(keys, partition, partitioned)] = launches
+    assert keys == ["files_docs", "files_docs_content"]
+    assert partition == request.partition_key
+    assert partitioned == ["files_docs_content"]

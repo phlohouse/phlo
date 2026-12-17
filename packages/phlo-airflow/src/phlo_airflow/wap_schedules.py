@@ -107,7 +107,10 @@ def start_batch(
     for index, (dag_id, keys, partitioned) in enumerate(runs):
         conf: dict[str, Any] = {"tags": batch.tags}
         if partitioned:
-            key = scheduled_partition_key(partitions.get(keys[0]), moment)
+            # The run's partitioned assets share one partitioning; the first
+            # key may be an unpartitioned asset in the same run.
+            spec = next(partitions[key] for key in keys if partitions.get(key) is not None)
+            key = scheduled_partition_key(spec, moment)
             if key:
                 conf["partition"] = key
         confs[str(index)] = conf

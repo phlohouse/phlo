@@ -181,7 +181,7 @@ def test_execution_waits_for_launcher_not_first_copied_tag_run(environment, fore
             run.run_id: pool.submit(wap_launch.verify_wap_execution, run) for run in (first, second)
         }
         launch.record_launch_result(status="launched", dagster_run_id=intended.run_id)
-        assert futures[intended.run_id].result(timeout=5) is None
+        assert futures[intended.run_id].result(timeout=5)["branch"] == launch.branch
         with pytest.raises(Exception, match="physical run"):
             futures[foreign.run_id].result(timeout=5)
     # A restarted worker of the registered run needs no ephemeral claim state.
@@ -1024,3 +1024,72 @@ def test_an_empty_asset_selection_never_creates_a_branch(environment):
     with pytest.raises(Exception, match="at least one named asset"):
         wap_launch.prepare_wap_launch(logical_run_id="empty", asset_selection=[])
     assert "pipeline-run-empty" not in environment.catalog.refs
+
+
+MIXED = ["dbt/seed_regions", "dlt_orders", "fct_orders", "orders_export"]
+DAILY = ("dlt_orders", "fct_orders")
+
+
+def _mixed_launch(logical_run_id: str, partition: str = "2026-12-15"):
+    return wap_launch.prepare_wap_launch(
+        logical_run_id=logical_run_id,
+        asset_selection=MIXED,
+        partitioning=wap_context.WapPartitioning(partition, DAILY),
+    )
+
+
+def test_a_mixed_selection_seals_its_partition_and_publishes_as_one_commit(environment):
+    """Unpartitioned seeds and exports run with daily marts and publish once."""
+    launch = _mixed_launch("mixed")
+    run = run_for(launch)
+    run.tags["dagster/partition"] = "2026-12-15"
+    run.asset_selection = frozenset(dg.AssetKey.from_user_string(key) for key in MIXED)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    binding = wap_launch.verify_wap_execution(run)
+    assert binding["partitioning"] == {
+        "partition_key": "2026-12-15",
+        "partitioned_assets": list(DAILY),
+    }
+    assert environment.evidence.read_report("mixed")["partitioning"] == binding["partitioning"]
+    assert wap_launch.WapLaunch.recover("mixed").partitioning == launch.partitioning
+    # Each step builds what the launch sealed for it.
+    wap_context.validate_asset_partition(binding, "fct_orders", "2026-12-15")
+    wap_context.validate_asset_partition(binding, "orders_export", None)
+    with pytest.raises(ValueError, match="sealed '2026-12-15'"):
+        wap_context.validate_asset_partition(binding, "fct_orders", "2026-12-14")
+    with pytest.raises(ValueError, match="sealed None"):
+        # An asset that became partitioned after launch is not what was launched.
+        wap_context.validate_asset_partition(binding, "orders_export", "2026-12-15")
+
+    environment.catalog.refs[launch.branch] = "audited-rows"
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+    assert environment.catalog.merges == [(launch.branch, "qa")]
+    [meta] = environment.catalog.published_meta
+    assert meta.properties["phlo.asset_selection"] == ",".join(MIXED)
+    assert meta.properties["phlo.partition"] == "2026-12-15"
+
+
+@pytest.mark.parametrize("partition", [None, "2026-12-14"])
+def test_a_run_of_another_partition_than_its_launch_never_writes(environment, partition):
+    launch = _mixed_launch(f"partition-drift-{partition or 'none'}")
+    run = run_for(launch)
+    if partition:
+        run.tags["dagster/partition"] = partition
+    run.asset_selection = frozenset(dg.AssetKey.from_user_string(key) for key in MIXED)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    with pytest.raises(Exception, match="partition does not match"):
+        wap_launch.verify_wap_execution(run)
+
+
+def test_partitioning_must_name_selected_assets_and_a_key(environment):
+    with pytest.raises(Exception, match="outside the sealed asset selection"):
+        wap_launch.prepare_wap_launch(
+            logical_run_id="outside",
+            asset_selection=["dlt_orders"],
+            partitioning=wap_context.WapPartitioning("2026-12-15", ("other",)),
+        )
+    assert "pipeline-run-outside" not in environment.catalog.refs
+    with pytest.raises(ValueError, match="needs a partition key"):
+        wap_context.WapPartitioning(None, ("dlt_orders",))
+    with pytest.raises(ValueError, match="takes no partition key"):
+        wap_context.WapPartitioning("2026-12-15", ())

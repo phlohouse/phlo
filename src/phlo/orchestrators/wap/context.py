@@ -150,6 +150,84 @@ def _validate_asset_selection(run: Any, sealed: Any) -> None:
         raise ValueError("WAP run asset selection does not match its launch")
 
 
+@dataclass(frozen=True)
+class WapPartitioning:
+    """Which partition a WAP launch builds, and of which of its assets.
+
+    ``partitioned_assets`` share one partitioning and build ``partition_key``;
+    every other selected asset is unpartitioned and is rebuilt whole in the
+    same run. Sealed in the launch manifest so the run cannot build another
+    partition, or treat an asset differently, from what was launched.
+    """
+
+    partition_key: str | None
+    partitioned_assets: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.partitioned_assets and not self.partition_key:
+            raise ValueError("A WAP launch of partitioned assets needs a partition key")
+        if self.partition_key is not None and not self.partitioned_assets:
+            raise ValueError("A WAP launch of unpartitioned assets takes no partition key")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "partition_key": self.partition_key,
+            "partitioned_assets": sorted(self.partitioned_assets),
+        }
+
+    @classmethod
+    def from_dict(cls, value: Any) -> WapPartitioning | None:
+        if not isinstance(value, dict):
+            return None
+        return cls(
+            partition_key=value.get("partition_key"),
+            partitioned_assets=tuple(value.get("partitioned_assets") or ()),
+        )
+
+
+# The orchestrator tag that carries a run's partition (Dagster's own; other
+# orchestrators expose ``partition_key`` on the run object instead).
+_RUN_PARTITION_TAG = "dagster/partition"
+
+
+def run_partition_key(run: Any) -> str | None:
+    """The partition a run builds: its own ``partition_key``, else its partition tag."""
+    key = getattr(run, "partition_key", None)
+    if isinstance(key, str) and key:
+        return key
+    key = (getattr(run, "tags", None) or {}).get(_RUN_PARTITION_TAG)
+    return key if isinstance(key, str) and key else None
+
+
+def _validate_partitioning(run: Any, sealed: Any) -> None:
+    """Refuse a run that builds another partition than its launch sealed."""
+    partitioning = WapPartitioning.from_dict(sealed)
+    if partitioning is None:
+        return
+    if run_partition_key(run) != partitioning.partition_key:
+        raise ValueError("WAP run partition does not match its launch")
+
+
+def validate_asset_partition(
+    binding: dict[str, Any], asset_key: str, partition_key: str | None
+) -> None:
+    """Refuse an asset step whose partition differs from what the launch sealed for it.
+
+    A sealed partitioned asset must build the sealed partition; any other
+    selected asset must build unpartitioned. A definition that changed
+    partitioning between launch and run is refused rather than published.
+    """
+    partitioning = WapPartitioning.from_dict(binding.get("partitioning"))
+    if partitioning is None:
+        return
+    expected = partitioning.partition_key if asset_key in partitioning.partitioned_assets else None
+    if partition_key != expected:
+        raise ValueError(
+            f"WAP asset {asset_key} builds partition {partition_key!r} but its launch "
+            f"sealed {expected!r}; retain branch and relaunch"
+        )
+
+
 def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None) -> None:
     """Reject foreign runs, configuration drift and caller-controlled routing."""
     context = binding.get("context")
@@ -161,6 +239,7 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
     if run_location(run) != context.get("location"):
         raise ValueError("WAP run code location does not match launch context")
     _validate_asset_selection(run, binding.get("asset_selection"))
+    _validate_partitioning(run, binding.get("partitioning"))
     resolution = resolve_capability("catalog")
     if resolution is None or (catalog is not None and resolution.provider is not catalog):
         raise ValueError("WAP process catalog does not match launch context")
