@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -83,6 +84,41 @@ def test_ensure_compiled_uses_parse_for_discovery(monkeypatch, tmp_path: Path) -
     assert "--project-dir" in captured[0]
     assert str(project_dir) in captured[0]
     assert "--profiles-dir" in captured[0]
+
+
+def test_concurrent_discovery_parses_the_project_once(monkeypatch, tmp_path: Path) -> None:
+    """Services sharing one project wait for a running parse and reuse its manifest."""
+    project_dir = tmp_path / "dbt"
+    target_dir = project_dir / "target"
+    (project_dir / "models").mkdir(parents=True)
+    (project_dir / "dbt_project.yml").write_text("name: demo\n")
+    monkeypatch.setattr("phlo_dbt.transformer.resolve_dbt_executable", lambda: "dbt")
+    monkeypatch.setattr(
+        "phlo_dbt.transformer.ensure_dbt_profile", lambda _profiles_dir, **_kwargs: None
+    )
+    parses: list[list[str]] = []
+    start = Barrier(4)
+
+    def slow_parse(cmd: list[str], **_kwargs):
+        parses.append(cmd)
+        # A real parse rewrites target/ for a while; overlap every caller with it.
+        manifest = target_dir / "manifest.json"
+        manifest.write_text("{")
+        time.sleep(0.3)
+        manifest.write_text('{"nodes": {}, "sources": {}}')
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr("phlo_dbt.transformer.subprocess.run", slow_parse)
+
+    def discover() -> bool:
+        start.wait()
+        return ensure_compiled(project_dir, project_dir)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: discover(), range(4)))
+
+    assert results == [True, True, True, True]
+    assert len(parses) == 1
 
 
 @pytest.mark.parametrize(

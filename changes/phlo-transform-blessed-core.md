@@ -11,3 +11,4 @@
 ### Fixed
 - `phlo backup` on the DuckLake stack now includes the lake's catalogue and data files (`.phlo/ducklake`); before, a backup held no table data
 - `phlo restore` no longer leaves phlo-transform's state newer than the restored tables, which made the engine skip models as up to date
+- phlo-dbt: services that start together on one project (Dagster code server, phlo-api) no longer run `dbt parse` at once; one parses while the others wait and reuse its manifest, so startup no longer fails intermittently with `manifest_unavailable`

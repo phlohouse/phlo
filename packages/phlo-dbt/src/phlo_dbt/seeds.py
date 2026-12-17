@@ -12,15 +12,14 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import tempfile
-from collections.abc import Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Iterable, Mapping
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 from phlo.logging import get_logger
+from phlo_dbt.locking import exclusive_lock
 from phlo.runs.capture import log
 
 logger = get_logger(__name__)
@@ -42,32 +41,6 @@ def seed_fingerprint(props: Mapping[str, Any]) -> str | None:
         or [props.get("database"), props.get("schema"), props.get("alias")],
     }
     return sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
-
-
-@contextmanager
-def _exclusive(path: Path) -> Iterator[None]:
-    """Hold an exclusive lock beside ``path`` so concurrent runs do not lose records."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path.with_suffix(".lock"), "a+b") as handle:
-        fd = handle.fileno()
-        # fcntl is POSIX-only and msvcrt Windows-only, so import the one this OS has.
-        if sys.platform == "win32":
-            import msvcrt
-
-            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def _read(project_dir: Path) -> dict[str, dict[str, str]]:
@@ -123,7 +96,7 @@ def record_seed_loads(
         return
     path = project_dir / SEED_LOADS_FILE
     try:
-        with _exclusive(path):
+        with exclusive_lock(path):
             data = _read(project_dir)
             data.setdefault(target, {}).update(fingerprints)
             fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".seed-loads-", suffix=".json")
