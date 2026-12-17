@@ -35,13 +35,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pandera.api.pandas.model_config import BaseConfig
+from pandera.api.pandas.model_config import BaseConfig as PanderaConfig
 from pandera.pandas import DataFrameModel, Field
 
 from phlo.logging import get_logger
 
 
-class _PhloSchemaConfig(BaseConfig):
+class _PhloSchemaConfig(PanderaConfig):
     """Pandera configuration shared by generated dbt schemas."""
 
     strict = False

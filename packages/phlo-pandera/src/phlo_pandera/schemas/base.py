@@ -38,11 +38,11 @@ See Also:
 
 from __future__ import annotations
 
-from pandera.api.pandas.model_config import BaseConfig
+from pandera.api.pandas.model_config import BaseConfig as PanderaConfig
 from pandera.pandas import DataFrameModel
 
 
-class _PhloSchemaConfig(BaseConfig):
+class _PhloSchemaConfig(PanderaConfig):
     """Default Pandera model configuration for all derived Phlo schemas."""
 
     strict = False  # Allow extra columns (DLT metadata)
