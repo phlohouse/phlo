@@ -183,6 +183,6 @@ Make `parts` a generator: the catalogue only needs `metadata`, so the expensive 
 
 Each source keeps a small state file per table in `.phlo/state/files/`. A file with the same size and modified time is not read; one whose bytes hash to the same version is not parsed again. The state moves only after a table write succeeded, so a failed run is retried in full. If the state is lost, or a [WAP](govern-a-dataset.md) candidate was rejected after a run, run a full refresh: it reads every file again and the merge leaves the tables correct.
 
-The change sensor does not launch runs in a project with WAP enabled, as with `cron`; run `phlo materialize --select "files_documents+"` there.
+In a project with WAP enabled, the change sensor launches each change as a WAP run of the catalogue and content tables together, published as one commit (see [Write-audit-publish](../concepts/write-audit-publish.md#scheduled-and-watched-runs)).
 
 See [ADR 0110](../architecture/decisions/0110-files-as-a-first-class-source.md) for the design.

@@ -1,0 +1,184 @@
+"""Run ``cron`` and ``watch`` assets unattended when Write-Audit-Publish is on.
+
+A WAP run must be prepared before Dagster starts it: a staging ref, a sealed
+launch manifest naming its assets, a journal claim and the routing tags.
+Dagster's own automation sensors and ``RunRequest`` start runs that have none
+of these, so under WAP each schedule and watch sensor prepares the launch
+itself and submits it through the same GraphQL path as ``phlo materialize``.
+
+- Assets that share a ``cron`` (and partitioning) form one schedule; at each
+  tick it launches them as one WAP run of the latest partition at that time,
+  so a scheduled refresh publishes as one commit.
+- A watched asset launches itself and its ``with_assets`` as one WAP run per
+  distinct change key.
+
+Each launch has a logical run ID derived from its trigger (the schedule and
+tick, or the watch and change key), so a retried tick or a change seen twice
+never launches a second run. The schedule or sensor is recorded as the
+publication's author.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import dagster as dg
+
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+WAP_SCHEDULE_PREFIX = "phlo_wap_cron_"
+SCHEDULE_NAME_TAG = "phlo/schedule_name"
+SENSOR_NAME_TAG = "phlo/sensor_name"
+TRIGGER_TAG = "phlo/trigger"
+
+
+@dataclass(frozen=True)
+class WapTrigger:
+    """What started an unattended WAP launch, for its identity and author."""
+
+    kind: str  # "cron" or "watch"
+    name: str  # the schedule or sensor name
+    occurrence: str  # the tick time or change key
+
+    @property
+    def logical_run_id(self) -> str:
+        digest = hashlib.sha256(f"{self.kind}\0{self.name}\0{self.occurrence}".encode())
+        return f"{self.kind}-{digest.hexdigest()[:32]}"
+
+    @property
+    def tags(self) -> dict[str, str]:
+        name_tag = SCHEDULE_NAME_TAG if self.kind == "cron" else SENSOR_NAME_TAG
+        return {name_tag: self.name, TRIGGER_TAG: self.kind}
+
+
+def _project_root() -> Path:
+    from phlo.config.process import get_process_settings
+
+    return Path(get_process_settings().get("PHLO_PROJECT_PATH", "."))
+
+
+def launch_unattended_wap(
+    trigger: WapTrigger, asset_keys: Sequence[str], partition_key: str | None
+) -> str:
+    """Prepare and submit one WAP launch for a schedule tick or a watched change.
+
+    Returns what happened, for the tick's log. Raises when the launch could
+    not be prepared or submitted, so Dagster records a failed tick; the
+    staging ref and report are retained as for any WAP launch.
+    """
+    from phlo.infrastructure import load_wap_config
+    from phlo.operations.journal_store import FileOperationJournalStore
+    from phlo.orchestrators.wap.launch import prepare_wap_launch
+    from phlo.wap_evidence import WapEvidence
+
+    from phlo_dagster.settings import get_process_settings
+    from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
+    from phlo_dagster.wap_launch import submit_wap_launch
+
+    config = load_wap_config()
+    logical_run_id = trigger.logical_run_id
+    existing = WapEvidence(_project_root()).read_report(logical_run_id)
+    if existing is not None:
+        return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
+    dagster_url = resolve_wap_dagster_url(config)
+    access_token = resolve_wap_access_token(
+        config, dagster_url, get_process_settings().phlo_dagster_access_token
+    )
+    launch = prepare_wap_launch(logical_run_id=logical_run_id, asset_selection=asset_keys)
+    run_id = asyncio.run(
+        submit_wap_launch(
+            launch,
+            config=config,
+            dagster_url=dagster_url,
+            access_token=access_token,
+            partition_key=partition_key,
+            extra_tags=trigger.tags,
+            # The same journal the CLI's in-stack launcher keeps.
+            journal_store=FileOperationJournalStore(
+                _project_root() / ".phlo" / "operations-journal"
+            ),
+        )
+    )
+    logger.info(
+        "wap_unattended_launch_submitted",
+        trigger=trigger.kind,
+        trigger_name=trigger.name,
+        logical_run_id=logical_run_id,
+        run_id=run_id,
+        asset_count=len(asset_keys),
+        partition_key=partition_key,
+    )
+    return (
+        f"Launched WAP run {logical_run_id} (Dagster run {run_id}) for "
+        f"{', '.join(asset_keys)}" + (f", partition {partition_key}" if partition_key else "")
+    )
+
+
+def _wap_enabled() -> bool:
+    from phlo.infrastructure import load_wap_config
+
+    return bool(load_wap_config().enabled)
+
+
+def _latest_partition(partitions_def: Any, at: datetime) -> str | None:
+    """The partition a tick at ``at`` builds: the latest one that exists then."""
+    if partitions_def is None:
+        return None
+    with dg.partition_loading_context(effective_dt=at):
+        return partitions_def.get_last_partition_key()
+
+
+def build_wap_cron_schedule(
+    cron: str, asset_keys: Sequence[dg.AssetKey], partitions_def: Any
+) -> dg.ScheduleDefinition:
+    """One schedule that launches ``asset_keys`` as one WAP run at each tick."""
+    keys = sorted(key.to_user_string() for key in asset_keys)
+    digest = hashlib.sha256("\n".join([cron, *keys]).encode()).hexdigest()[:10]
+    name = f"{WAP_SCHEDULE_PREFIX}{digest}"
+
+    def execution_fn(context: dg.ScheduleEvaluationContext):
+        if not _wap_enabled():
+            return dg.SkipReason("WAP is disabled; the automation sensor runs these assets.")
+        tick = context.scheduled_execution_time
+        if tick is None:
+            return dg.SkipReason("No scheduled time for this evaluation.")
+        trigger = WapTrigger("cron", name, tick.isoformat())
+        message = launch_unattended_wap(trigger, keys, _latest_partition(partitions_def, tick))
+        context.log.info(message)
+        return dg.SkipReason(message)
+
+    return dg.ScheduleDefinition(
+        name=name,
+        cron_schedule=cron,
+        execution_timezone="UTC",
+        target=dg.AssetSelection.assets(*asset_keys),
+        execution_fn=execution_fn,
+        default_status=dg.DefaultScheduleStatus.RUNNING,
+        description=f"Runs {', '.join(keys)} on {cron} (UTC) as one WAP run.",
+    )
+
+
+def wap_watch_evaluation(
+    sensor_name: str, change_key_fn: Callable[[], str | None], asset_keys: Sequence[str]
+) -> Callable[[dg.SensorEvaluationContext], Any]:
+    """A watch sensor's evaluation under WAP: one WAP run per distinct change key."""
+
+    def evaluate(context: dg.SensorEvaluationContext):
+        change_key = change_key_fn()
+        if change_key is None:
+            return dg.SkipReason("No changes since the last run.")
+        message = launch_unattended_wap(
+            WapTrigger("watch", sensor_name, change_key), asset_keys, None
+        )
+        context.log.info(message)
+        return dg.SkipReason(message)
+
+    return evaluate

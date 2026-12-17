@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import dagster as dg
@@ -377,19 +377,66 @@ def _cron_spec(key: str, cron: str | None = "*/10 * * * *") -> AssetSpec:
     )
 
 
-def test_wap_projects_keep_cron_assets_off_the_sensor(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sensor-launched runs lack the WAP launch tags, so WAP projects keep CLI launches."""
+def test_wap_projects_run_cron_assets_through_wap_schedules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Under WAP each cron becomes a schedule that prepares and submits a WAP launch.
+
+    Assets sharing a cron and partitioning launch together; no automation
+    condition is left for any automation sensor to start unprepared runs.
+    """
     import phlo.infrastructure
+
+    from phlo_dagster import wap_schedules
 
     monkeypatch.setattr(
         phlo.infrastructure, "load_wap_config", lambda: SimpleNamespace(enabled=True)
     )
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    launches = []
+
+    def launch(trigger, keys, partition):
+        launches.append((trigger, list(keys), partition))
+        return "Launched WAP run"
+
+    monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)
 
     definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
-        assets=[_cron_spec("raw.scheduled")], checks=[], resources=[]
+        assets=[
+            _cron_spec("raw.first"),
+            _cron_spec("raw.second"),
+            _cron_spec("raw.hourly", "0 * * * *"),
+            _cron_spec("raw.manual", None),
+        ],
+        checks=[],
+        resources=[],
     )
 
     assert not definitions.sensors
+    schedules = {schedule.cron_schedule: schedule for schedule in definitions.schedules}
+    assert set(schedules) == {"*/10 * * * *", "0 * * * *"}
+    every_ten = schedules["*/10 * * * *"]
+    assert every_ten.name.startswith(wap_schedules.WAP_SCHEDULE_PREFIX)
+    assert every_ten.execution_timezone == "UTC"
+    assert every_ten.default_status == dg.DefaultScheduleStatus.RUNNING
+    graph = definitions.resolve_asset_graph()
+    assert all(graph.get(key).automation_condition is None for key in graph.get_all_asset_keys())
+
+    tick = datetime(2026, 12, 17, 10, 30, tzinfo=timezone.utc)
+    with dg.build_schedule_context(scheduled_execution_time=tick) as context:
+        result = every_ten.evaluate_tick(context)
+    assert result.run_requests == []
+    [(trigger, keys, partition)] = launches
+    assert keys == ["raw/first", "raw/second"]
+    assert (trigger.kind, trigger.name) == ("cron", every_ten.name)
+    assert trigger.occurrence == tick.isoformat()
+    assert trigger.tags == {"phlo/schedule_name": every_ten.name, "phlo/trigger": "cron"}
+    # The same tick names the same logical run, so a retried tick cannot launch twice.
+    assert (
+        trigger.logical_run_id
+        == wap_schedules.WapTrigger("cron", every_ten.name, tick.isoformat()).logical_run_id
+    )
+    assert partition is None
 
 
 @pytest.mark.parametrize(

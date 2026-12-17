@@ -440,46 +440,43 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
 
         # Dagster evaluates automation conditions only while an automation
         # condition sensor runs, and its default sensor starts stopped. Without
-        # this sensor a declared ``cron`` would never launch a run. WAP-enabled
-        # projects and isolated writes need launch tags that only the CLI
-        # prepares, so a sensor-launched run would fail; those keep launching
-        # through ``phlo materialize``.
+        # this sensor a declared ``cron`` would never launch a run. Under WAP a
+        # run needs a launch prepared before Dagster starts it, so cron assets
+        # get WAP schedules and watch sensors that prepare and submit it
+        # themselves (phlo_dagster.wap_schedules). Isolated writes need launch
+        # tags only ``phlo materialize`` prepares, so they launch from there.
         from phlo.infrastructure import load_wap_config
 
-        cron_keys = (
-            []
-            if load_wap_config().enabled
-            else [
-                _asset_key_from_string(spec.key)
-                for spec in assets_list
-                if spec.run and spec.run.cron and spec.run.isolated_write is None
-            ]
-        )
-        sensors: list[dg.SensorDefinition] = (
-            [
+        wap_enabled = load_wap_config().enabled
+        unattended = [spec for spec in assets_list if spec.run and spec.run.isolated_write is None]
+        sensors: list[dg.SensorDefinition] = []
+        schedules: list[dg.ScheduleDefinition] = []
+        cron_specs = [spec for spec in unattended if spec.run and spec.run.cron]
+        if wap_enabled:
+            schedules = _wap_cron_schedules(cron_specs)
+        elif cron_specs:
+            sensors.append(
                 dg.AutomationConditionSensorDefinition(
                     CRON_SENSOR_NAME,
-                    target=dg.AssetSelection.assets(*cron_keys),
+                    target=dg.AssetSelection.assets(
+                        *(_asset_key_from_string(spec.key) for spec in cron_specs)
+                    ),
                     default_status=dg.DefaultSensorStatus.RUNNING,
                 )
-            ]
-            if cron_keys
-            else []
-        )
-        # A watched asset starts a run when its source changes. Like cron, a
-        # sensor cannot prepare WAP or isolated-write launches.
-        if not load_wap_config().enabled:
-            sensors.extend(
-                _build_watch_sensor(spec)
-                for spec in assets_list
-                if spec.run and spec.run.watch and spec.run.isolated_write is None
             )
+        # A watched asset starts a run when its source changes.
+        sensors.extend(
+            _build_watch_sensor(spec, wap=wap_enabled)
+            for spec in unattended
+            if spec.run and spec.run.watch
+        )
 
         return dg.Definitions(
             assets=asset_defs,
             asset_checks=check_defs,
             resources=resources_map,
             sensors=sensors or None,
+            schedules=schedules or None,
         )
 
     def _build_asset(self, spec: AssetSpec) -> dg.AssetsDefinition:
@@ -622,7 +619,12 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
 
     automation_condition = None
     if spec.run and spec.run.cron:
-        automation_condition = dg.AutomationCondition.on_cron(spec.run.cron)
+        from phlo.infrastructure import load_wap_config
+
+        # Under WAP the cron belongs to the asset's WAP schedule: any automation
+        # sensor (the project's included) would start runs no launch prepared.
+        if not load_wap_config().enabled:
+            automation_condition = dg.AutomationCondition.on_cron(spec.run.cron)
 
     freshness_policy = None
     if spec.run and spec.run.freshness_hours:
@@ -645,20 +647,43 @@ def _watch_sensor_name(key: str) -> str:
     return f"phlo_watch_{safe}"
 
 
-def _build_watch_sensor(spec: AssetSpec) -> dg.SensorDefinition:
-    """Start a run of a watched asset whenever its source reports new changes."""
+def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
+    """One WAP schedule per cron and partitioning, launching its assets as one run.
+
+    Assets on the same cron with the same partitioning refresh together, so
+    their tick publishes as one commit; assets whose partitioning differs
+    cannot share a run and get their own schedule.
+    """
+    from phlo_dagster.wap_schedules import build_wap_cron_schedule
+
+    groups: list[tuple[str, Any, list[dg.AssetKey]]] = []
+    for spec in specs:
+        assert spec.run is not None and spec.run.cron is not None
+        partitions_def = _asset_policies(spec)["partitions_def"]
+        key = _asset_key_from_string(spec.key)
+        for cron, group_partitions, keys in groups:
+            if cron == spec.run.cron and group_partitions == partitions_def:
+                keys.append(key)
+                break
+        else:
+            groups.append((spec.run.cron, partitions_def, [key]))
+    return [
+        build_wap_cron_schedule(cron, keys, partitions_def) for cron, partitions_def, keys in groups
+    ]
+
+
+def _build_watch_sensor(spec: AssetSpec, *, wap: bool = False) -> dg.SensorDefinition:
+    """Start a run of a watched asset whenever its source reports new changes.
+
+    Under WAP the sensor prepares and submits a WAP launch per change instead
+    of requesting a run Dagster would start unprepared.
+    """
     assert spec.run is not None and spec.run.watch is not None
     watch = spec.run.watch
     selection = [_asset_key_from_string(key) for key in (spec.key, *watch.with_assets)]
+    name = _watch_sensor_name(spec.key)
 
-    @dg.sensor(
-        name=_watch_sensor_name(spec.key),
-        asset_selection=selection,
-        minimum_interval_seconds=watch.interval_seconds,
-        default_status=dg.DefaultSensorStatus.RUNNING,
-        description=f"Runs {spec.key} when its source changes.",
-    )
-    def watch_sensor(context: dg.SensorEvaluationContext):
+    def request_run(context: dg.SensorEvaluationContext):
         change_key = watch.fn()
         if change_key is None:
             return dg.SkipReason("No changes since the last run.")
@@ -668,6 +693,25 @@ def _build_watch_sensor(spec: AssetSpec) -> dg.SensorDefinition:
             asset_selection=selection,
             tags={"phlo/trigger": "watch"},
         )
+
+    if wap:
+        from phlo_dagster.wap_schedules import wap_watch_evaluation
+
+        evaluate = wap_watch_evaluation(
+            name, watch.fn, sorted(key.to_user_string() for key in selection)
+        )
+    else:
+        evaluate = request_run
+
+    @dg.sensor(
+        name=name,
+        asset_selection=selection,
+        minimum_interval_seconds=watch.interval_seconds,
+        default_status=dg.DefaultSensorStatus.RUNNING,
+        description=f"Runs {spec.key} when its source changes.",
+    )
+    def watch_sensor(context: dg.SensorEvaluationContext):
+        return evaluate(context)
 
     return watch_sensor
 

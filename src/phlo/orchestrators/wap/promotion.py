@@ -289,10 +289,12 @@ def _publication_commit_meta(run: Any, logical_run_id: str) -> CommitMetadata:
 
     for tag in _AUTHOR_TAGS:
         add(tags.get(tag))
-    if tags.get("dagster/schedule_name"):
-        add(f"schedule:{tags['dagster/schedule_name']}")
-    if tags.get("dagster/sensor_name"):
-        add(f"sensor:{tags['dagster/sensor_name']}")
+    # Orchestrator-started runs carry the orchestrator's tags; WAP launches a
+    # schedule or sensor prepared itself carry phlo's.
+    for kind in ("schedule", "sensor"):
+        name = tags.get(f"dagster/{kind}_name") or tags.get(f"phlo/{kind}_name")
+        if name:
+            add(f"{kind}:{name}")
     add(tags.get("phlo/executing_principal"))
     properties: dict[str, str] = {
         "phlo.run_id": logical_run_id,

@@ -92,6 +92,15 @@ The selection uses the same syntax as `--select` without WAP. Before it creates 
 
 The resolved asset keys are sealed in the launch manifest. Dagster runs them as one run in dependency order on the one `pipeline-run-*` branch, so downstream assets read their upstreams' new output from the branch, not from the target. The worker refuses a run whose asset selection differs from the sealed one, as promotion does, so a run carrying copied tags cannot build other assets. Every selected asset's checks gate the branch, and the branch publishes as one commit whose `phlo.asset_selection` property lists the keys. Consumers never see a mix of new upstream and old downstream tables. `phlo backfill` does the same per partition.
 
+## Scheduled and watched runs
+
+WAP runs do not need a person. An asset's `cron` and `watch` keep working with `wap.enabled`; each trigger prepares the WAP launch itself (staging ref, sealed launch manifest, operation journal claim, routing tags) and submits it through the same GraphQL path as `phlo materialize`:
+
+- Assets that share a `cron` and partitioning form one schedule, `phlo_wap_cron_<hash>`, evaluated in UTC. Each tick launches them as one WAP run of the latest partition that exists at the tick, so a scheduled refresh publishes as one commit. Assets whose partitioning differs get separate schedules.
+- A watched asset's `phlo_watch_<key>` sensor launches the asset and its `with_assets` as one WAP run per distinct change key.
+
+The tick or sensor log says which logical run it launched. A launch's logical run ID derives from its trigger (the schedule and tick time, or the sensor and change key), so a retried tick or a change seen twice finds the existing report and never launches a second run. The publication commit names `schedule:<name>` or `sensor:<name>` as its author and records `phlo.trigger` (`cron` or `watch`). Under WAP no automation condition is left on cron assets, so no automation sensor can start a run that skips the launch. A failed preparation or submission fails the tick and retains the staging ref and report, as for a CLI launch. Assets with `isolated_write` still launch only from `phlo materialize`.
+
 ## Select a WAP publication environment
 
 Branch-based WAP uses the selected environment's `nessie_ref` as both the base of its run-specific `pipeline-run-*` audit branch and the publication target. It does not implement cross-environment promotion.

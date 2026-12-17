@@ -227,7 +227,7 @@ The command streams the run log and ends with `Successfully materialized dlt_use
 
 The `cron` argument becomes a Dagster `on_cron` automation condition. Phlo registers `phlo_cron_automation_sensor`, which starts in the running state, so in steady state Dagster runs this asset every six hours without a manual command.
 
-Two cases keep their existing behaviour. In a project with `wap.enabled`, and for assets with `isolated_write`, runs need launch context that `phlo materialize` prepares, so the sensor leaves those assets out and you launch them through the CLI. If your project or a Dagster extension registers its own automation condition sensor, the assets it targets stay with that sensor and `phlo_cron_automation_sensor` covers only the rest.
+In a project with `wap.enabled`, a run needs a WAP launch prepared before it starts, so `cron` assets get a `phlo_wap_cron_<hash>` schedule instead: at each tick it prepares the launch and runs every asset that shares the cron and partitioning as one WAP run of the latest partition, published as one commit with the schedule as its author (see [Write-audit-publish](../concepts/write-audit-publish.md#scheduled-and-watched-runs)). Assets with `isolated_write` need launch context that only `phlo materialize` prepares, so you launch them through the CLI. If your project or a Dagster extension registers its own automation condition sensor, the assets it targets stay with that sensor and `phlo_cron_automation_sensor` covers only the rest.
 
 ## 5. Verify the table
 
