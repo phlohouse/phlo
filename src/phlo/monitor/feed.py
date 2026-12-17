@@ -92,7 +92,7 @@ class Feed:
         self._lakehouse = _Lakehouse()
         self._lakehouse_read = False
         self._seen_runs: dict[str, str] = {}
-        self._seen_unusual: set[str] = set()
+        self._seen_unusual: set[tuple[str, str, str]] = set()
         self._seen_assets: dict[str, str] = {}
         self._first_runs = True
         self._stop = threading.Event()
