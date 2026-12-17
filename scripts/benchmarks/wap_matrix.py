@@ -44,6 +44,8 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 SETTLED = {"promoted", "failed", "promotion_blocked", "rejected", "discarded"}
 WAP_TIMEOUT = 900
+# Promotion reconciles run evidence after publishing, retrying a few times.
+EVIDENCE_TIMEOUT = 180
 
 
 class MatrixError(RuntimeError):
@@ -473,12 +475,20 @@ def _trigger(logical: str, report: dict[str, Any]) -> str | None:
     return kind if kind in {"cron", "watch"} else None
 
 
-def require_published(logical: str, report: dict[str, Any]) -> None:
-    """A published run: promoted, with complete run evidence."""
+def require_published(lake: Lakehouse, logical: str, report: dict[str, Any]) -> None:
+    """A published run: promoted, with complete run evidence.
+
+    Promotion marks the run published first and reconciles its evidence after
+    (retrying a few times), so wait for that verdict rather than read it early.
+    """
     if report.get("status") != "promoted":
         raise MatrixError(
             f"{logical} was not published: {report.get('status')} ({report.get('failure_reason')})"
         )
+    deadline = time.monotonic() + EVIDENCE_TIMEOUT
+    while report.get("evidence_completeness") is None and time.monotonic() < deadline:
+        time.sleep(5)
+        report = lake.reports().get(logical, report)
     if report.get("evidence_completeness") != "complete":
         raise MatrixError(
             f"{logical} was published with {report.get('evidence_completeness')} evidence: "
@@ -509,7 +519,7 @@ class Scenarios:
         if not runs:
             raise MatrixError(f"no WAP report for {' '.join(args)}")
         for logical, report in runs:
-            require_published(logical, report)
+            require_published(self.lake, logical, report)
         return runs
 
     def manual(self, outcome: Outcome) -> None:
@@ -620,7 +630,7 @@ class Scenarios:
             timeout=300,
             what=f"{logical} to publish after approval",
         )
-        require_published(logical, self.lake.reports()[logical])
+        require_published(self.lake, logical, self.lake.reports()[logical])
         if self.lake.scalar("select count(*) from iceberg.raw.gated_orders") != 3:
             raise MatrixError("the approved candidate was not published whole")
 
@@ -651,7 +661,7 @@ class Scenarios:
         if len(runs) != 2:
             raise MatrixError(f"expected two published runs, found {len(runs)}")
         for logical, report in runs:
-            require_published(logical, report)
+            require_published(self.lake, logical, report)
         rows = self.lake.query(
             "select count(*), count(distinct event_id) from iceberg.raw.events "
             f"where _phlo_partition_date = '{partition}'"
@@ -679,7 +689,7 @@ class Scenarios:
         if unsettled:
             raise MatrixError(f"cron runs blocked: {unsettled}")
         for logical, report in runs:
-            require_published(logical, report)
+            require_published(self.lake, logical, report)
 
     def watch(self, outcome: Outcome) -> None:
         before = set(self.lake.reports())
@@ -697,7 +707,7 @@ class Scenarios:
         )
         outcome.reports += [logical for logical, _ in runs]
         for logical, report in runs:
-            require_published(logical, report)
+            require_published(self.lake, logical, report)
 
     def backfill(self, outcome: Outcome) -> None:
         start, end = self.partition(5), self.partition(4)
@@ -741,7 +751,7 @@ class Scenarios:
         )
         outcome.reports += [logical for logical, _ in runs]
         for logical, report in runs:
-            require_published(logical, report)
+            require_published(self.lake, logical, report)
         published = {
             row[0]
             for row in self.lake.query(
