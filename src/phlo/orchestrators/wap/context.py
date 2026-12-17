@@ -124,9 +124,9 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
         # Name what drifted (never the values) so an operator can see which
         # setting changed between launch and promotion.
         drifted = sorted(
-            key
-            for key in set(current_context) | set(context)
-            if current_context.get(key) != context.get(key)
+            str(key)
+            for key in {*current_context, *context}
+            if current_context.get(str(key)) != context.get(key)
         )
         raise ValueError(
             "WAP launch context configuration drift in "

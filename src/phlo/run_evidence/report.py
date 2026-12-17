@@ -441,7 +441,7 @@ def _merge_attested_writes(resources: tuple[ReportResource, ...]) -> tuple[Repor
         )
         index = by_write.get(key)
         combined = None if index is None else _combine_resources(merged[index], resource)
-        if combined is None:
+        if index is None or combined is None:
             by_write.setdefault(key, len(merged))
             merged.append(resource)
         else:
