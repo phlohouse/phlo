@@ -571,6 +571,25 @@ class Stack:
         except Exception:
             return None
 
+    def published_source(self, ref: str) -> str | None:
+        """Return the candidate a ref's head publishes.
+
+        WAP publishes by moving the target to a merge commit whose second
+        parent is the audited candidate, and which names it in its
+        properties; a head that is not such a commit publishes itself.
+        """
+        head = self.ref_hash(ref)
+        try:
+            history = self.nessie(f"/api/v2/trees/{ref}/history?max-records=1")
+            meta = history["logEntries"][0]["commitMeta"]
+        except Exception:
+            return head
+        recorded = (meta.get("allProperties") or {}).get("phlo.published_source_hash")
+        parents = meta.get("parentCommitHashes") or []
+        if meta.get("hash") == head and recorded and parents[1:] == recorded:
+            return str(recorded[0])
+        return head
+
     def wait_ref_moves(self, ref: str, timeout: float = 600) -> None:
         """Wait until a ref's head first changes: the first commit of a write."""
         deadline = _now() + timeout
@@ -706,8 +725,8 @@ class Scenarios:
                 f"published {final.get('source_hash')}, not the audited candidate {source_hash}"
             )
         target = final.get("target_branch") or "main"
-        if source_hash and stack.ref_hash(target) != source_hash:
-            # Later scenarios have not run yet, so main must be exactly the candidate.
+        if source_hash and stack.published_source(target) != source_hash:
+            # Later scenarios have not run yet, so main must publish exactly the candidate.
             raise CrashRecoveryError(
                 f"{target} is {stack.ref_hash(target)}, not the published candidate {source_hash}"
             )
