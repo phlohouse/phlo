@@ -4,7 +4,7 @@ This guide adds a native [Phlo Transform](https://github.com/phlohouse/phlo-tran
 
 Phlo Transform is a workspace-native SQL compiler and engine. Unlike dbt, it infers dependencies from SQL relations, stores content-addressed state per model, and treats planning, tests, lineage, and promotion as engine primitives. A dbt project remains useful as a migration source: the engine ships a one-way translator and reports every resource as `CLEAN`, `REVIEW`, or `UNSUPPORTED`.
 
-phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. dbt stays the default.
+phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. It can also build into ClickHouse. dbt stays the default.
 
 ## Start a project on phlo-transform
 
@@ -23,8 +23,23 @@ The provider takes its target from the project's query engine through the `Sessi
 
 - On Trino, models build in the engine's catalog. A non-main runtime ref gets its own catalog first. The Trino password, when there is one, is passed to the engine in its environment, never on the command line.
 - On DuckLake, the engine opens an in-memory DuckDB, attaches the project's lake and builds the models into it. The engine bundles DuckDB 2.0, which must match the DuckDB the project resolves, because DuckLake catalogs refuse readers of another format version.
+- On ClickHouse, models build in the database named by each model's schema (`default_schema` in `phlo.toml`; leave `default_catalog` unset, because ClickHouse has no catalogs). The password travels in the engine's environment.
+- Any other engine whose session names a dialect the engine binary ships an adapter for works the same way: its endpoint, user, password and named options reach the engine as `PHLO_<DIALECT>_*` variables.
 
-Not yet supported: partitioned models, and native full refresh.
+phlo asks the installed engine which adapters and features it has (`phlo-transform capabilities --json`) rather than assuming them, so an engine built before a feature fails with reinstall guidance instead of misbehaving.
+
+### Full refresh and daily partitions
+
+Every transform asset supports a full refresh. Materializing it with a full refresh (the Observatory's full refresh action, or a `phlo/full_refresh_asset` run tag naming it) rebuilds the model from scratch: an incremental model recreates its table instead of applying its incremental step.
+
+A model declared `-- @incremental partition=<column>` with one date column becomes a daily-partitioned asset. Each partition run rebuilds only that day: the model's rows are filtered to the day and replace that partition of the table. Backfills run one day per partition. A model whose table needs a full rebuild (for example after removing a column) refuses partition runs until you run a full refresh. Models with several partition columns, and every other model, stay unpartitioned.
+
+On the command line:
+
+```bash
+phlo transform run --select analytics.daily_orders --partition-key 2026-09-10
+phlo transform run --select analytics.orders --full-refresh
+```
 
 ### Engine on the host
 

@@ -8,8 +8,32 @@ import pytest
 
 from phlo.plugins.observatory_settings import _reset_memory_service
 from phlo_transform import editor
+from phlo_transform.binary import BinaryCapabilities
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, WorkspaceTest
+
+
+FULL_CAPABILITIES = BinaryCapabilities(
+    version="0.1.0",
+    contract=1,
+    adapters=("trino", "duckdb", "clickhouse", "snowflake"),
+    features=frozenset({"full_refresh", "partition_key", "list_incremental"}),
+)
+
+
+@pytest.fixture(autouse=True)
+def engine_capabilities(monkeypatch: pytest.MonkeyPatch) -> BinaryCapabilities:
+    """Answer ``capabilities --json`` for the fake binaries the tests use.
+
+    Tests of the capability check itself replace this with their own report.
+    """
+
+    def _capabilities(*_args, **_kwargs) -> BinaryCapabilities:
+        return FULL_CAPABILITIES
+
+    monkeypatch.setattr("phlo_transform.binary.binary_capabilities", _capabilities)
+    monkeypatch.setattr("phlo_transform.assets.binary_capabilities", _capabilities)
+    return FULL_CAPABILITIES
 
 
 @pytest.fixture

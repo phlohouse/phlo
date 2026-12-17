@@ -561,7 +561,12 @@ def compile_model_draft(
             "--catalogue",
             "--select",
             model,
-            *adapter_args(None, settings.model_copy(update={"trino_password": None}), infer=False),
+            *adapter_args(
+                None,
+                settings.model_copy(update={"trino_password": None}),
+                infer=False,
+                binary=binary,
+            ),
         ],
         settings=settings,
         root=directory,

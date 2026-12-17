@@ -965,6 +965,12 @@ class EngineSession:
     statements that attach the project's tables and make them the default.
     ``setup_sql`` may carry credentials: pass it through the environment or a
     private file, never on a command line or in logs.
+
+    ``options`` holds the dialect's other connection settings by lower-case
+    name (a Snowflake account, warehouse and role; a
+    ClickHouse database). A tool maps them to its own settings by name, so a
+    new engine needs no change in the tool. Options may carry credentials
+    (a Snowflake access token) and follow the same rule as ``setup_sql``.
     """
 
     dialect: str
@@ -975,6 +981,7 @@ class EngineSession:
     schema: str | None = None
     ca_file: str | None = None
     setup_sql: tuple[str, ...] = ()
+    options: Mapping[str, str] = field(default_factory=dict)
 
 
 @runtime_checkable

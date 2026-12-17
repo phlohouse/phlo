@@ -38,6 +38,21 @@ class WorkspaceModel:
     tags: tuple[str, ...]
     depends_on: tuple[str, ...]
     sources: tuple[str, ...]
+    incremental_strategy: str | None = None
+    incremental_columns: tuple[str, ...] = ()
+
+    @property
+    def partition_column(self) -> str | None:
+        """Return the date column of a model that runs one day at a time.
+
+        The engine runs single partitions only for ``@incremental
+        partition=<column>`` models with exactly one column, so those become
+        daily-partitioned assets and every other model stays unpartitioned.
+        """
+
+        if self.incremental_strategy == "partition" and len(self.incremental_columns) == 1:
+            return self.incremental_columns[0]
+        return None
 
     @property
     def leaf_name(self) -> str:
@@ -184,6 +199,9 @@ def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
         name = str(raw.get("name") or "").strip()
         if not name:
             continue
+        incremental = raw.get("incremental")
+        incremental = incremental if isinstance(incremental, dict) else {}
+        columns = incremental.get("columns")
         models.append(
             WorkspaceModel(
                 id=str(raw.get("id") or f"model://{name}"),
@@ -196,6 +214,12 @@ def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
                 tags=tuple(str(tag) for tag in raw.get("tags") or []),
                 depends_on=tuple(str(dep) for dep in raw.get("depends_on") or []),
                 sources=tuple(str(source) for source in raw.get("sources") or []),
+                incremental_strategy=(
+                    str(incremental["strategy"]) if incremental.get("strategy") else None
+                ),
+                incremental_columns=(
+                    tuple(str(column) for column in columns) if isinstance(columns, list) else ()
+                ),
             )
         )
     return tuple(models)

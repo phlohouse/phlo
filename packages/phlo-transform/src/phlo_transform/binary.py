@@ -39,7 +39,7 @@ BINARY_NAME = "phlo-transform"
 # in (PHLO_TRANSFORM_REF) and `phlo transform install` builds it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "1b91618b0c1a7f6e2173eafd93a949d3ff38f652"
+ENGINE_REVISION = "1277d7b6dc59e82063a307cbd7b9df3bbb43bdaa"
 
 _TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -168,6 +168,90 @@ def require_binary(project_root: Path, settings: TransformSettings) -> Path:
             "Run: phlo transform install",
             "In the stack, run phlo services init so the images compile the engine in",
             "Or set PHLO_TRANSFORM_BIN to an existing executable",
+        ],
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class BinaryCapabilities:
+    """What one engine binary reports through ``capabilities --json``."""
+
+    version: str
+    contract: int
+    adapters: tuple[str, ...]
+    features: frozenset[str]
+
+    def supports(self, feature: str) -> bool:
+        """Return True when the binary reports ``feature``."""
+
+        return feature in self.features
+
+
+_CAPABILITIES: dict[tuple[str, int, int], BinaryCapabilities] = {}
+
+
+def binary_capabilities(binary: Path, settings: TransformSettings) -> BinaryCapabilities:
+    """Return the adapters and features the binary reports about itself.
+
+    The answer is cached per binary file (path, size and modification time),
+    so a reinstalled engine is asked again. A binary that cannot report its
+    capabilities predates the contract phlo relies on and is refused with
+    reinstall guidance rather than guessed at.
+    """
+
+    try:
+        stat = binary.stat()
+    except OSError as exc:
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message=f"phlo-transform executable not found: {binary}",
+            suggestions=["Run: phlo transform install"],
+            cause=exc,
+        ) from exc
+    cache_key = (str(binary), stat.st_size, stat.st_mtime_ns)
+    cached = _CAPABILITIES.get(cache_key)
+    if cached is not None:
+        return cached
+    invocation = run_cli(binary, ["capabilities", "--json"], settings=settings, root=None)
+    payload = (invocation.json() if invocation.ok else None) or {}
+    adapters = payload.get("adapters")
+    features = payload.get("features")
+    if not isinstance(adapters, list) or not isinstance(features, list):
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message=(
+                f"phlo-transform at {binary} does not report its capabilities; "
+                f"it predates engine revision {ENGINE_REVISION[:7]}"
+            ),
+            suggestions=[
+                "Run: phlo transform install --force",
+                "In the stack, rebuild the images: phlo services start --build",
+            ],
+        )
+    capabilities = BinaryCapabilities(
+        version=str(payload.get("version") or ""),
+        contract=int(payload.get("contract") or 0),
+        adapters=tuple(str(adapter) for adapter in adapters),
+        features=frozenset(str(feature) for feature in features),
+    )
+    _CAPABILITIES[cache_key] = capabilities
+    return capabilities
+
+
+def require_feature(binary: Path, settings: TransformSettings, feature: str, purpose: str) -> None:
+    """Raise setup guidance when the binary does not support ``feature``."""
+
+    if binary_capabilities(binary, settings).supports(feature):
+        return
+    raise PhloCapabilitySetupError(
+        capability="transform",
+        required=True,
+        message=f"phlo-transform at {binary} cannot {purpose} (no '{feature}' feature)",
+        suggestions=[
+            "Run: phlo transform install --force",
+            "In the stack, rebuild the images: phlo services start --build",
         ],
     )
 
@@ -428,10 +512,12 @@ def install_binary(
 
 __all__ = [
     "BINARY_NAME",
+    "BinaryCapabilities",
     "ENGINE_REVISION",
     "SOURCE_REPOSITORY",
     "RELEASE_BASE_URL",
     "Invocation",
+    "binary_capabilities",
     "binary_name",
     "binary_version",
     "find_binary",
@@ -439,6 +525,7 @@ __all__ = [
     "install_from_source",
     "release_target",
     "require_binary",
+    "require_feature",
     "run_cli",
     "run_json",
     "runs_here",

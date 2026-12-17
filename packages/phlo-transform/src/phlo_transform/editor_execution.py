@@ -251,7 +251,7 @@ def execute_model_draft(
         model,
         "--environment",
         candidate_ref,
-        *adapter_args(None, settings, infer=False),
+        *adapter_args(None, settings, infer=False, binary=binary),
     ]
     environment = {
         "PHLO_TRINO_PASSWORD": connection.get("password"),
