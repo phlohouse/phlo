@@ -47,6 +47,7 @@ from phlo.cli.commands.services.utils import (
     replaced_local_edits,
     report_replaced_local_edits,
     resolve_phlo_package_dir,
+    warn_unlisted_query_readers,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.output import user_error
@@ -545,7 +546,7 @@ def init_cmd(
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
-        check_access_policies(existing_config)
+        warn_unlisted_query_readers(existing_config, check_access_policies(existing_config))
         service_files = prepare_service_files(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )

@@ -302,7 +302,6 @@ def test_preview_server_ignores_allow_lists() -> None:
             "access_policies.1.users",
         ),
         ([{"users": [], "tables": ["sales.orders"]}], "access_policies.0.users"),
-        ([{"users": ["a"], "tables": []}], "access_policies.0.tables"),
         ([{"users": ["a"], "tables": ["sales.orders"], "extra": 1}], "access_policies.0.extra"),
     ],
 )
@@ -341,3 +340,22 @@ def test_preview_rebuilds_its_rules_when_the_table_rules_change(tmp_path: Path) 
 
     merged = json.loads((config / "preview" / "access-control.json").read_text())
     assert merged == {"catalogs": [], "tables": [{"table": "events"}]}
+
+
+def test_empty_allow_list_holds_the_user_at_no_access() -> None:
+    # Revoking a user's last table keeps them closed instead of reopening
+    # every table through the read group (#1595).
+    rules = json.loads(
+        generate_service_files(
+            {
+                **_block(
+                    {"users": ["analyst_a"], "tables": []},
+                    {"users": ["analyst_b"], "tables": ["sales.orders"]},
+                ),
+                "query_auth": {"enabled": True},
+            }
+        )["trino/access-control.json"]
+    )["tables"]
+    a_rules = [rule for rule in rules if rule.get("user") == "analyst_a"]
+    assert a_rules == [{"user": "analyst_a", "privileges": []}]
+    assert rules.index(a_rules[0]) < rules.index({"group": "phlo_read", "privileges": ["SELECT"]})
