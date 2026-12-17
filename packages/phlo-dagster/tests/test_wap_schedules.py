@@ -10,6 +10,7 @@ import dagster as dg
 import pytest
 
 from phlo.config_schema import WapConfig
+from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.promotion import _publication_commit_meta
 from phlo_dagster import wap_schedules
 
@@ -42,11 +43,14 @@ def launcher(monkeypatch, tmp_path):
 def test_a_trigger_prepares_seals_and_submits_one_wap_launch(launcher):
     trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:30:00+00:00")
 
-    message = wap_schedules.launch_unattended_wap(trigger, ["raw/a", "raw/b"], "2026-12-16")
+    message = wap_schedules.launch_unattended_wap(
+        trigger, ["raw/a", "raw/b", "seed"], "2026-12-16", ["raw/a", "raw/b"]
+    )
 
     assert launcher.calls["prepare"] == {
         "logical_run_id": trigger.logical_run_id,
-        "asset_selection": ["raw/a", "raw/b"],
+        "asset_selection": ["raw/a", "raw/b", "seed"],
+        "partitioning": WapPartitioning("2026-12-16", ("raw/a", "raw/b")),
     }
     submit = launcher.calls["submit"]
     assert submit["partition_key"] == "2026-12-16"
@@ -93,7 +97,9 @@ def test_a_partitioned_schedule_builds_the_latest_partition_at_its_tick(monkeypa
     monkeypatch.setattr(
         wap_schedules,
         "launch_unattended_wap",
-        lambda trigger, keys, partition: launches.append(partition) or "launched",
+        lambda trigger, keys, partition, partitioned: (
+            launches.append((partition, partitioned)) or "launched"
+        ),
     )
     schedule = wap_schedules.build_wap_cron_schedule(
         "0 2 * * *",
@@ -103,7 +109,7 @@ def test_a_partitioned_schedule_builds_the_latest_partition_at_its_tick(monkeypa
     tick = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
     with dg.build_schedule_context(scheduled_execution_time=tick) as context:
         schedule.evaluate_tick(context)
-    assert launches == ["2026-12-16"]
+    assert launches == [("2026-12-16", ("events",))]
 
 
 def test_a_schedule_skips_once_wap_is_turned_off(monkeypatch):
@@ -161,6 +167,7 @@ def test_a_tick_waits_while_an_earlier_run_of_its_assets_is_unsettled(launcher, 
     (queued,) = WapLaunchQueue(launcher.root).queued()
     assert queued.logical_run_id == trigger.logical_run_id
     assert queued.launch["partition_key"] == "2026-12-17"
+    assert queued.launch["partitioned_keys"] == ["events"]
 
     # The queued-launch sensor starts it once the earlier run settles.
     monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)

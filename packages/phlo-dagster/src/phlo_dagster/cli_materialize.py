@@ -88,6 +88,7 @@ from phlo_dagster.wap_endpoint import (
     resolve_wap_access_token,
     resolve_wap_dagster_url,
 )
+from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
@@ -478,6 +479,13 @@ def _resolve_wap_target(
                 f"{target.selection} is not partitioned; run it without --partition."
             )
         partition = None
+    if resolved.partitioned and partition is None:
+        # Refused before a branch exists: Dagster would reject the run, or
+        # build a partitioned asset without a partition.
+        raise click.ClickException(
+            f"{target.selection} includes partitioned assets "
+            f"({', '.join(resolved.partitioned_keys)}); pass --partition."
+        )
     return resolved, partition
 
 
@@ -485,6 +493,7 @@ def _prepare_in_line(
     logical_run_id: str,
     environment: str | None,
     keys: Sequence[str],
+    partitioning: WapPartitioning,
     *,
     timeout_seconds: float,
     output_json: bool,
@@ -511,6 +520,7 @@ def _prepare_in_line(
                 logical_run_id=logical_run_id,
                 environment=environment,
                 asset_selection=list(keys),
+                partitioning=partitioning,
             )
     except WaitInLineTimeout as exc:
         raise click.ClickException(f"{exc}. Nothing was launched.") from exc
@@ -580,6 +590,7 @@ def _materialize_wap(
         logical_run_id,
         environment,
         resolved.keys,
+        WapPartitioning(partition, resolved.partitioned_keys),
         timeout_seconds=target.timeout or DEFAULT_WAIT_TIMEOUT_SECONDS,
         output_json=output_json,
     )
@@ -618,6 +629,7 @@ def _materialize_wap(
         "selection": target.selection,
         "asset_name": target.selection,
         "assets": list(resolved.keys),
+        "partitioned_assets": list(resolved.partitioned_keys),
         "partition": partition,
         "logical_run_id": logical_run_id,
         "run_id": run_id,
@@ -628,6 +640,9 @@ def _materialize_wap(
         if resolved.keys == (target.selection,)
         else f"{target.selection} ({len(resolved.keys)} assets: {', '.join(resolved.keys)})"
     )
+    rebuilt = len(resolved.keys) - len(resolved.partitioned_keys)
+    if partition is not None and rebuilt:
+        what += f" [partition {partition}; {rebuilt} unpartitioned rebuilt whole]"
     if not target.wait:
         if output_json:
             click.echo(

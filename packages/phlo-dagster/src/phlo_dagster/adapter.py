@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from graphlib import TopologicalSorter
 from hashlib import sha256
 from typing import Any, Iterable, Mapping
@@ -85,6 +85,7 @@ from phlo.orchestrators.execution import (
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
+from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.wap.launch import bind_wap_audit
 
 logger = get_logger(__name__)
@@ -466,7 +467,9 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             )
         # A watched asset starts a run when its source changes.
         sensors.extend(
-            _build_watch_sensor(spec, wap=wap_enabled)
+            _build_watch_sensor(
+                spec, wap=wap_enabled, specs={item.key: item for item in assets_list}
+            )
             for spec in unattended
             if spec.run and spec.run.watch
         )
@@ -651,50 +654,108 @@ def _watch_sensor_name(key: str) -> str:
     return f"phlo_watch_{safe}"
 
 
-def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
-    """One WAP schedule per cron and partitioning, launching its assets as one run.
+def _shared_partitioning(
+    members: list[tuple[dg.AssetKey, Any]],
+) -> list[tuple[Any, list[dg.AssetKey], list[dg.AssetKey]]]:
+    """Split assets into WAP runs: (partitions_def, all keys, partitioned keys).
 
-    Assets on the same cron with the same partitioning refresh together, so
-    their tick publishes as one commit; assets whose partitioning differs
-    cannot share a run and get their own schedule.
+    Unpartitioned assets join the run of the one partitioning they sit with,
+    as Dagster runs them without WAP. Only assets with different
+    partitionings, which one partition key cannot serve, need separate runs;
+    unpartitioned ones then run on their own.
+    """
+    definitions: list[Any] = []
+    for _, partitions_def in members:
+        if partitions_def is not None and partitions_def not in definitions:
+            definitions.append(partitions_def)
+    unpartitioned = [key for key, partitions_def in members if partitions_def is None]
+    runs = [
+        (
+            definition,
+            keys := [key for key, partitions_def in members if partitions_def == definition],
+            keys,
+        )
+        for definition in definitions
+    ]
+    if len(runs) == 1:
+        definition, _, partitioned = runs[0]
+        return [(definition, [key for key, _ in members], partitioned)]
+    return runs + ([(None, unpartitioned, [])] if unpartitioned else [])
+
+
+def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
+    """One WAP schedule per cron, launching its assets as one run.
+
+    Assets on the same cron refresh together, so their tick publishes as one
+    commit: partitioned assets build the latest partition and unpartitioned
+    ones are rebuilt whole. Only assets with different partitionings on one
+    cron cannot share a run and get a schedule each.
     """
     from phlo_dagster.wap_schedules import build_wap_cron_schedule
 
-    groups: list[tuple[str, Any, list[dg.AssetKey]]] = []
+    by_cron: dict[str, list[tuple[dg.AssetKey, Any]]] = {}
     for spec in specs:
         assert spec.run is not None and spec.run.cron is not None
-        partitions_def = _asset_policies(spec)["partitions_def"]
-        key = _asset_key_from_string(spec.key)
-        for cron, group_partitions, keys in groups:
-            if cron == spec.run.cron and group_partitions == partitions_def:
-                keys.append(key)
-                break
-        else:
-            groups.append((spec.run.cron, partitions_def, [key]))
+        by_cron.setdefault(spec.run.cron, []).append(
+            (_asset_key_from_string(spec.key), _asset_policies(spec)["partitions_def"])
+        )
     return [
-        build_wap_cron_schedule(cron, keys, partitions_def) for cron, partitions_def, keys in groups
+        build_wap_cron_schedule(cron, keys, partitions_def, partitioned)
+        for cron, members in by_cron.items()
+        for partitions_def, keys, partitioned in _shared_partitioning(members)
     ]
 
 
-def _build_watch_sensor(spec: AssetSpec, *, wap: bool = False) -> dg.SensorDefinition:
+def _build_watch_sensor(
+    spec: AssetSpec, *, wap: bool = False, specs: dict[str, AssetSpec] | None = None
+) -> dg.SensorDefinition:
     """Start a run of a watched asset whenever its source reports new changes.
 
     Under WAP the sensor prepares and submits a WAP launch per change instead
-    of requesting a run Dagster would start unprepared.
+    of requesting a run Dagster would start unprepared. Partitioned assets in
+    the run build the latest partition when the change is seen; ``specs``
+    (every asset spec by key) says which of ``with_assets`` are partitioned.
     """
     assert spec.run is not None and spec.run.watch is not None
     watch = spec.run.watch
+    by_key = {**(specs or {}), spec.key: spec}
     selection = [_asset_key_from_string(key) for key in (spec.key, *watch.with_assets)]
+    members = [
+        (
+            _asset_key_from_string(key),
+            _asset_policies(by_key[key])["partitions_def"] if key in by_key else None,
+        )
+        for key in (spec.key, *watch.with_assets)
+    ]
+    runs = _shared_partitioning(members)
+    if len(runs) > 1:
+        raise PhloConfigError(
+            message=f"{spec.key} watches assets with different partitionings; "
+            "one run cannot build them together.",
+            suggestions=["Give the watched asset's with_assets one partitioning."],
+        )
+    partitions_def, _, partitioned = runs[0]
     name = _watch_sensor_name(spec.key)
+
+    def latest_partition() -> str | None:
+        if not partitioned:
+            return None
+        from phlo_dagster.wap_schedules import _latest_partition
+
+        return _latest_partition(partitions_def, datetime.now(UTC))
 
     def request_run(context: dg.SensorEvaluationContext):
         change_key = watch.fn()
         if change_key is None:
             return dg.SkipReason("No changes since the last run.")
+        partition = latest_partition()
+        if partitioned and partition is None:
+            return dg.SkipReason("No partition exists yet.")
         context.log.info(f"{spec.key}: source changed ({change_key})")
         return dg.RunRequest(
             run_key=f"{spec.key}:{change_key}",
             asset_selection=selection,
+            partition_key=partition,
             tags={"phlo/trigger": "watch"},
         )
 
@@ -702,7 +763,11 @@ def _build_watch_sensor(spec: AssetSpec, *, wap: bool = False) -> dg.SensorDefin
         from phlo_dagster.wap_schedules import wap_watch_evaluation
 
         evaluate = wap_watch_evaluation(
-            name, watch.fn, sorted(key.to_user_string() for key in selection)
+            name,
+            watch.fn,
+            sorted(key.to_user_string() for key in selection),
+            partitions_def,
+            sorted(key.to_user_string() for key in partitioned),
         )
     else:
         evaluate = request_run
@@ -833,9 +898,26 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
         or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
     )
     if staged:
+        from phlo.orchestrators.wap.context import validate_asset_partition
         from phlo.orchestrators.wap.launch import verify_wap_execution
 
-        verify_wap_execution(context.run, capability_overrides=dict(spec.capability_overrides))
+        try:
+            binding = verify_wap_execution(
+                context.run, capability_overrides=dict(spec.capability_overrides)
+            )
+            # The launch sealed which assets build its partition; an
+            # unpartitioned asset in the run builds none.
+            validate_asset_partition(
+                binding, _asset_key_from_string(spec.key).to_user_string(), runtime.partition_key
+            )
+        except ValueError as refused:
+            # A run that is not what its launch sealed (selection, partition,
+            # location, configuration) stays refused however often it retries.
+            raise dg.Failure(
+                description=str(refused),
+                metadata={"error_type": type(refused).__name__, "retryable": False},
+                allow_retries=False,
+            ) from refused
     elif not isolated:
         refuse_unapproved_publish(spec)
     return runtime

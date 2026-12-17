@@ -1242,3 +1242,58 @@ def test_backfill_stops_waiting_on_an_unpublishable_run(monkeypatch, status):
             dagster_url="http://dagster",
             access_token=None,
         )
+
+
+def test_wap_backfill_rebuilds_unpartitioned_assets_in_each_partition_run(monkeypatch):
+    """A mixed selection backfills one run per partition, each rebuilding the unpartitioned assets."""
+    from phlo.orchestrators.wap.context import WapPartitioning
+    from phlo_dagster.cli_backfill import _run_wap_backfill
+    from phlo_dagster.wap_selection import WapSelection
+
+    async def resolve(**_kwargs):
+        return WapSelection(
+            keys=("dlt_orders", "orders_export", "seed_regions"), partitioned_keys=("dlt_orders",)
+        )
+
+    monkeypatch.setattr("phlo_dagster.cli_backfill.resolve_wap_selection", resolve)
+    prepared: list[dict[str, object]] = []
+
+    def prepare(**kwargs):
+        prepared.append(kwargs)
+        return SimpleNamespace(
+            context=None,
+            logical_run_id=kwargs["logical_run_id"],
+            branch=f"pipeline-run-{kwargs['logical_run_id']}",
+            tags={"phlo/wap_branch": "branch"},
+            asset_selection=kwargs["asset_selection"],
+            record_launch_result=lambda **_kwargs: True,
+        )
+
+    monkeypatch.setattr("phlo_dagster.cli_backfill.prepare_wap_launch", prepare)
+    launched: list[dict[str, object]] = []
+
+    async def launch(**kwargs):
+        launched.append(kwargs)
+        return SimpleNamespace(accepted=True, message="ok", run_id=kwargs["partition_key"])
+
+    monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
+    monkeypatch.setattr("phlo_dagster.cli_backfill._wait_for_wap_lifecycle", lambda **_k: None)
+    _run_wap_backfill(
+        "group:orders",
+        ["2024-01-01", "2024-01-02"],
+        dagster_url="http://dagster",
+        wap_config=SimpleNamespace(
+            job_name="__ASSET_JOB",
+            repository_location_name="phlo_dagster",
+            repository_name="phlo_dagster",
+        ),
+        access_token="token",
+    )
+    assert [call["partitioning"] for call in prepared] == [
+        WapPartitioning("2024-01-01", ("dlt_orders",)),
+        WapPartitioning("2024-01-02", ("dlt_orders",)),
+    ]
+    assert all(
+        call["asset_selection"] == ["dlt_orders", "orders_export", "seed_regions"]
+        for call in launched
+    )

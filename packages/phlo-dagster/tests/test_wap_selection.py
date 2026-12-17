@@ -73,11 +73,38 @@ def test_unpartitioned_selection_is_reported():
     assert not resolved.partitioned
 
 
-def test_mixed_partitioning_cannot_be_one_run():
-    with pytest.raises(WapSelectionError, match="different partitioning"):
+def test_unpartitioned_assets_join_a_partitioned_run():
+    # Seeds upstream, daily marts, an unpartitioned export downstream: one run,
+    # as Dagster runs it without WAP.
+    nodes = [
+        *NODES,
+        node("orders_export", deps=["fct_orders"], group="orders", partitioned=False),
+    ]
+    resolved = resolve_selection_from_nodes(
+        nodes,
+        "seed_regions,dlt_orders,fct_orders,orders_export",
+        job_name=JOB,
+        location="code",
+    )
+    assert resolved.keys == ("dlt_orders", "fct_orders", "orders_export", "seed_regions")
+    assert resolved.partitioned_keys == ("dlt_orders", "fct_orders")
+    assert resolved.partitioned
+
+
+def test_two_partitionings_cannot_be_one_run():
+    monthly = node(
+        "monthly_rollup",
+        partitionDefinition={"description": "Monthly, starting 2024-01-01 UTC."},
+    )
+    with pytest.raises(WapSelectionError, match="different partitionings") as refused:
         resolve_selection_from_nodes(
-            NODES, "dlt_orders,seed_regions", job_name=JOB, location="code"
+            [*NODES, monthly],
+            "dlt_orders,monthly_rollup,seed_regions",
+            job_name=JOB,
+            location="code",
         )
+    assert "Daily, starting 2024-01-01 UTC." in str(refused.value)
+    assert "Monthly, starting 2024-01-01 UTC." in str(refused.value)
 
 
 def test_resolution_reads_the_launch_endpoint(monkeypatch):

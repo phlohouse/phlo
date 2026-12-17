@@ -6,11 +6,13 @@ Dagster's own automation sensors and ``RunRequest`` start runs that have none
 of these, so under WAP each schedule and watch sensor prepares the launch
 itself and submits it through the same GraphQL path as ``phlo materialize``.
 
-- Assets that share a ``cron`` (and partitioning) form one schedule; at each
-  tick it launches them as one WAP run of the latest partition at that time,
-  so a scheduled refresh publishes as one commit.
+- Assets that share a ``cron`` form one schedule; at each tick it launches
+  them as one WAP run, so a scheduled refresh publishes as one commit. The
+  partitioned ones build the latest partition at the tick and unpartitioned
+  ones are rebuilt whole. Only assets with a different partitioning on the
+  same cron get a schedule of their own.
 - A watched asset launches itself and its ``with_assets`` as one WAP run per
-  distinct change key.
+  distinct change key, building the latest partition of any partitioned one.
 
 Each launch has a logical run ID derived from its trigger (the schedule and
 tick, or the watch and change key), so a retried tick or a change seen twice
@@ -24,7 +26,7 @@ import asyncio
 import hashlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -66,9 +68,16 @@ def _project_root() -> Path:
 
 
 def launch_unattended_wap(
-    trigger: WapTrigger, asset_keys: Sequence[str], partition_key: str | None
+    trigger: WapTrigger,
+    asset_keys: Sequence[str],
+    partition_key: str | None,
+    partitioned_keys: Sequence[str] | None = None,
 ) -> str:
     """Prepare and submit one WAP launch for a schedule tick or a watched change.
+
+    ``partitioned_keys`` are the assets that build ``partition_key`` (all of
+    ``asset_keys`` when omitted and a partition is given); the rest are
+    unpartitioned and rebuilt whole in the same run.
 
     A launch whose assets an earlier run is still writing waits in the
     project's launch queue (``phlo.orchestrators.wap.serial``) and is started
@@ -81,6 +90,8 @@ def launch_unattended_wap(
     from phlo.orchestrators.wap.serial import WapLaunchQueue
     from phlo.wap_evidence import WapEvidence
 
+    if partitioned_keys is None:
+        partitioned_keys = tuple(asset_keys) if partition_key else ()
     config = load_wap_config()
     logical_run_id = trigger.logical_run_id
     queue = WapLaunchQueue(_project_root())
@@ -98,6 +109,7 @@ def launch_unattended_wap(
             "name": trigger.name,
             "occurrence": trigger.occurrence,
             "partition_key": partition_key,
+            "partitioned_keys": sorted(partitioned_keys),
         },
         build=partition_key,
     )
@@ -114,15 +126,20 @@ def launch_unattended_wap(
             + ", ".join(blockers)
         )
     try:
-        return _submit_unattended_wap(config, trigger, asset_keys, partition_key)
+        return _submit_unattended_wap(config, trigger, asset_keys, partition_key, partitioned_keys)
     finally:
         queue.dequeue(logical_run_id)
 
 
 def _submit_unattended_wap(
-    config: Any, trigger: WapTrigger, asset_keys: Sequence[str], partition_key: str | None
+    config: Any,
+    trigger: WapTrigger,
+    asset_keys: Sequence[str],
+    partition_key: str | None,
+    partitioned_keys: Sequence[str],
 ) -> str:
     from phlo.operations.journal_store import FileOperationJournalStore
+    from phlo.orchestrators.wap.context import WapPartitioning
     from phlo.orchestrators.wap.launch import prepare_wap_launch
 
     from phlo_dagster.settings import get_process_settings
@@ -134,7 +151,11 @@ def _submit_unattended_wap(
     access_token = resolve_wap_access_token(
         config, dagster_url, get_process_settings().phlo_dagster_access_token
     )
-    launch = prepare_wap_launch(logical_run_id=logical_run_id, asset_selection=asset_keys)
+    launch = prepare_wap_launch(
+        logical_run_id=logical_run_id,
+        asset_selection=asset_keys,
+        partitioning=WapPartitioning(partition_key, tuple(partitioned_keys)),
+    )
     run_id = asyncio.run(
         submit_wap_launch(
             launch,
@@ -179,10 +200,23 @@ def _latest_partition(partitions_def: Any, at: datetime) -> str | None:
 
 
 def build_wap_cron_schedule(
-    cron: str, asset_keys: Sequence[dg.AssetKey], partitions_def: Any
+    cron: str,
+    asset_keys: Sequence[dg.AssetKey],
+    partitions_def: Any,
+    partitioned_keys: Sequence[dg.AssetKey] | None = None,
 ) -> dg.ScheduleDefinition:
-    """One schedule that launches ``asset_keys`` as one WAP run at each tick."""
+    """One schedule that launches ``asset_keys`` as one WAP run at each tick.
+
+    ``partitioned_keys`` (all of ``asset_keys`` when omitted and
+    ``partitions_def`` is set) build the latest partition of
+    ``partitions_def`` at the tick; the rest are rebuilt whole.
+    """
     keys = sorted(key.to_user_string() for key in asset_keys)
+    partitioned = (
+        ()
+        if partitions_def is None
+        else tuple(sorted(key.to_user_string() for key in (partitioned_keys or asset_keys)))
+    )
     digest = hashlib.sha256("\n".join([cron, *keys]).encode()).hexdigest()[:10]
     name = f"{WAP_SCHEDULE_PREFIX}{digest}"
 
@@ -193,7 +227,10 @@ def build_wap_cron_schedule(
         if tick is None:
             return dg.SkipReason("No scheduled time for this evaluation.")
         trigger = WapTrigger("cron", name, tick.isoformat())
-        message = launch_unattended_wap(trigger, keys, _latest_partition(partitions_def, tick))
+        partition = _latest_partition(partitions_def, tick)
+        if partitioned and partition is None:
+            return dg.SkipReason(f"No partition of {', '.join(partitioned)} exists at {tick}.")
+        message = launch_unattended_wap(trigger, keys, partition, partitioned)
         context.log.info(message)
         return dg.SkipReason(message)
 
@@ -209,16 +246,32 @@ def build_wap_cron_schedule(
 
 
 def wap_watch_evaluation(
-    sensor_name: str, change_key_fn: Callable[[], str | None], asset_keys: Sequence[str]
+    sensor_name: str,
+    change_key_fn: Callable[[], str | None],
+    asset_keys: Sequence[str],
+    partitions_def: Any = None,
+    partitioned_keys: Sequence[str] = (),
 ) -> Callable[[dg.SensorEvaluationContext], Any]:
-    """A watch sensor's evaluation under WAP: one WAP run per distinct change key."""
+    """A watch sensor's evaluation under WAP: one WAP run per distinct change key.
+
+    ``partitioned_keys`` build the latest partition of ``partitions_def`` when
+    the change is seen; the other assets are rebuilt whole.
+    """
 
     def evaluate(context: dg.SensorEvaluationContext):
         change_key = change_key_fn()
         if change_key is None:
             return dg.SkipReason("No changes since the last run.")
+        partition = (
+            _latest_partition(partitions_def, datetime.now(UTC)) if partitioned_keys else None
+        )
+        if partitioned_keys and partition is None:
+            return dg.SkipReason(f"No partition of {', '.join(partitioned_keys)} exists yet.")
         message = launch_unattended_wap(
-            WapTrigger("watch", sensor_name, change_key), asset_keys, None
+            WapTrigger("watch", sensor_name, change_key),
+            asset_keys,
+            partition,
+            partitioned_keys,
         )
         context.log.info(message)
         return dg.SkipReason(message)
@@ -248,7 +301,10 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
             continue
         try:
             message = launch_unattended_wap(
-                trigger, list(queued.assets), launch.get("partition_key")
+                trigger,
+                list(queued.assets),
+                launch.get("partition_key"),
+                list(launch.get("partitioned_keys") or ()),
             )
         except Exception as exc:  # one failed launch must not stop the others
             message = f"Queued WAP run {queued.logical_run_id} failed to launch: {exc}"

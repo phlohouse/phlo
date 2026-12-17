@@ -284,7 +284,8 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
     async def resolve(*, selection, **kwargs):
         captured["selection"] = selection
         captured["resolve"] = kwargs
-        return WapSelection(keys=keys, partitioned=partitioned)
+        partitioned_keys = keys if partitioned is True else tuple(partitioned or ())
+        return WapSelection(keys=keys, partitioned_keys=partitioned_keys)
 
     class Launch:
         context = None
@@ -300,6 +301,7 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
 
     def prepare(**kwargs):
         captured["sealed"] = tuple(kwargs["asset_selection"])
+        captured["partitioning"] = kwargs.get("partitioning")
         return Launch(kwargs["asset_selection"])
 
     async def launch(**kwargs):
@@ -333,6 +335,38 @@ def test_enabled_wap_materializes_a_selection_as_one_run(monkeypatch) -> None:
     payload = json.loads(result.output)
     assert payload["data"]["assets"] == list(keys)
     assert payload["data"]["selection"] == "group:orders"
+
+
+def test_enabled_wap_runs_unpartitioned_assets_with_a_partition_in_one_run(monkeypatch) -> None:
+    """Seeds and exports around daily marts launch, seal and publish as one run."""
+    from phlo.orchestrators.wap.context import WapPartitioning
+
+    keys = ("dlt_orders", "fct_orders", "orders_export", "seed_regions")
+    captured = _capture_launch(monkeypatch, keys=keys, partitioned=("dlt_orders", "fct_orders"))
+
+    result = CliRunner().invoke(
+        materialize, ["--select", "group:orders", "--partition", "2026-12-15", "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert captured["sealed"] == keys
+    assert captured["partitioning"] == WapPartitioning("2026-12-15", ("dlt_orders", "fct_orders"))
+    assert captured["launch"]["asset_selection"] == list(keys)
+    assert captured["launch"]["partition_key"] == "2026-12-15"
+    payload = json.loads(result.output)
+    assert payload["data"]["partitioned_assets"] == ["dlt_orders", "fct_orders"]
+
+
+def test_enabled_wap_refuses_partitioned_assets_without_a_partition(monkeypatch) -> None:
+    captured = _capture_launch(
+        monkeypatch, keys=("dlt_orders", "seed_regions"), partitioned=("dlt_orders",)
+    )
+
+    result = CliRunner().invoke(materialize, ["--select", "group:orders", "--no-default-partition"])
+
+    assert result.exit_code != 0
+    assert "pass --partition" in result.output
+    assert "sealed" not in captured
 
 
 def test_enabled_wap_drops_the_default_partition_for_unpartitioned_assets(monkeypatch) -> None:
