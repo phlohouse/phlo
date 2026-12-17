@@ -6,7 +6,7 @@ from phlo.run_evidence.profiles import (
     EvidenceProfileCompositionError,
     EvidenceProfileContribution,
     compose_evidence_profile,
-    stage_contribution_ids,
+    run_contribution_ids,
 )
 from phlo.run_evidence.reconciliation import RequiredEvidenceRecord, RequiredEvidenceStage
 
@@ -192,30 +192,31 @@ def test_required_dependency_still_adds_its_requirements() -> None:
     assert "extra" in {stage.provider for stage in composed.profile.stages}
 
 
-def test_stage_slot_follows_the_selected_provider() -> None:
+def _run_contributions(contributions, *used: str, required: tuple[str, ...] = ()):
+    return run_contribution_ids(
+        "wap", "1", contributions, required_providers=required, used_providers=used
+    )
+
+
+def test_transform_contribution_follows_the_engine_the_run_used() -> None:
     contributions = _with_second_engine()
-    assert stage_contribution_ids("wap", "1", "transform", "transform", contributions) == (
-        "phlo-transform.transform",
-    )
-    assert stage_contribution_ids("wap", "1", "transform", "dbt", contributions) == (
-        "dbt.transform",
-    )
+    assert "phlo-transform.transform" in _run_contributions(contributions, "transform")
+    assert "dbt.transform" not in _run_contributions(contributions, "transform")
+    assert "dbt.transform" in _run_contributions(contributions, "dbt")
+    assert "phlo-transform.transform" not in _run_contributions(contributions, "dbt")
 
 
-def test_stage_slot_without_a_selection_requires_every_provider() -> None:
-    assert stage_contribution_ids("wap", "1", "transform", None, _with_second_engine()) == (
-        "dbt.transform",
-        "phlo-transform.transform",
+def test_unreadable_run_providers_require_every_engine() -> None:
+    required = run_contribution_ids(
+        "wap", "1", _with_second_engine(), required_providers=(), used_providers=None
     )
+    assert {"dbt.transform", "phlo-transform.transform"} <= set(required)
 
 
-def test_stage_slot_with_no_provider_is_reported_missing() -> None:
-    contributions = [c for c in _six() if c.contribution_id != "dbt.transform"]
-    assert stage_contribution_ids("wap", "1", "transform", "transform", contributions) == (
-        "transform.transform",
-    )
-    assert stage_contribution_ids("wap", "1", "transform", None, contributions) == ("transform",)
-    required = (*[r for r in ROOT if r != "dbt.transform"], "transform")
+def test_required_provider_without_a_contribution_is_reported_missing() -> None:
+    contributions = [c for c in _six() if c.contribution_id != "nessie.catalog"]
+    required = _run_contributions(contributions, "dlt", required=("nessie",))
+    assert "nessie.wap" in required
     composed = compose_evidence_profile("wap", "1", required, contributions)
     assert composed.available is False
-    assert composed.missing_contribution_ids == ("transform",)
+    assert composed.missing_contribution_ids == ("nessie.wap",)

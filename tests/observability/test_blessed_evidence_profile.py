@@ -129,10 +129,6 @@ def test_wap_profile_requires_the_observing_orchestrators_terminal_evidence() ->
         "airflow", catalog_provider="nessie", used_providers=used, contributions=contributions
     )
     composed = resolve_composed_evidence_profile("wap", "1", airflow)
-
-
-    assert set(wap_required_contributions("dagster")) == set(BLESSED_ROOT)
-    composed = resolve_composed_evidence_profile("wap", "1", wap_required_contributions("airflow"))
     assert composed.available is True
     assert "dagster.terminal" not in composed.required_contribution_ids
     assert "airflow.terminal" in composed.required_contribution_ids

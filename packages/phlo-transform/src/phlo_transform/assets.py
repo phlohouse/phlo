@@ -36,11 +36,13 @@ from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
+from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.transform import get_transform_assets
 from phlo.wap_approval import model_approval
 
-from phlo_transform.evidence import RunEvents
 from phlo_transform.binary import binary_capabilities, require_feature, run_json
+from phlo_transform.evidence import PROVIDER as EVIDENCE_PROVIDER
+from phlo_transform.evidence import RunEvents
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, load_workspace
 
@@ -674,6 +676,7 @@ def build_workspace_asset_specs(
                     ASSET_TYPE_TAG: TRANSFORM,
                     FULL_REFRESH_TAG: SUPPORTED,
                     **model_approval(tags=tuple(model.tags)),
+                    **evidence_providers_tag(EVIDENCE_PROVIDER),
                 },
                 metadata={
                     "transform_engine": "phlo-transform",
