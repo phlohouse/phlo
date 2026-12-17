@@ -56,7 +56,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `unique_key` | `str` | required | Merge and deduplication key. History uses explicit identity in `merge_config`. |
 | `group` | `str` | required | Asset group. |
 | `validation_schema` | `type[Any] \| None` | `None` | Pandera validation schema. |
-| `table_schema` | `Any \| None` | `None` | Explicit table-store schema. |
+| `table_schema` | `Any \| None` | `None` | Explicit table-store schema. Declare the source's columns: the load columns every row carries (`_dlt_load_id`, `_dlt_id` and, with `add_metadata_columns`, `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date`, `_phlo_run_id`) are added unless the schema already declares them or `schema_policy` is `"drop_extra"`. |
 | `partition_spec` | `Any \| None` | `None` | Provider partition specification. |
 | `cron` | `str \| None` | `None` | Optional schedule expression. |
 | `freshness_hours` | `tuple[int, int] \| None` | `None` | Warning and error freshness thresholds. |
@@ -77,7 +77,8 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |
 | `capabilities` | `dict[str, str] \| None` | `None` | Per-asset capability providers. |
 | `partitioned` | `bool` | `True` | Require a partition key at runtime. |
-| `quality_checks` | `Sequence[Callable[[pd.DataFrame], str \| None]] \| None` | `None` | Staged-data checks. |
+| `quality_checks` | `Sequence[Callable[[pd.DataFrame], str \| None]] \| None` | `None` | Staged-data checks. On a load with no rows they get an empty frame with the table's columns. |
+| `allow_empty` | `bool \| None` | `None` | Whether a run whose source returns no rows succeeds as an empty load (status `no_data`, 0 rows, table unchanged, checks still run). Omitted, partitioned and interval ingestion accept it and unpartitioned ingestion fails. Failed DLT loader jobs always fail the run. |
 
 ```python
 import phlo
