@@ -185,7 +185,10 @@ def merge_keys(paths: list[Path], _optimized: bool, rows: int, _batch_size: int)
 
     writer = Writer()
     started = time.perf_counter()
-    with patch("phlo_iceberg.tables.prepare_arrow_write", return_value=(writer, arrow, [])):
+    with (
+        patch("phlo_iceberg.tables.without_commit_retries", side_effect=lambda table: table),
+        patch("phlo_iceberg.tables.prepare_arrow_write", return_value=(writer, arrow, [])),
+    ):
         deleted = _write_arrow_table(
             None,
             arrow,
