@@ -1031,6 +1031,33 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
     assert cmd[-5:] == ["phlo", "materialize", "dlt_orders", "--partition", "2026-12-15"]
 
 
+def test_a_traceback_is_reduced_to_the_error_it_ends_with() -> None:
+    from phlo_dagster.cli_materialize import _readable_output
+
+    lines = [
+        "Traceback (most recent call last):",
+        '  File "/usr/local/lib/python3.12/site-packages/dagster/_cli/asset.py", line 90',
+        "    execute_materialize_command(",
+        "dagster._core.errors.DagsterInvalidSubsetError: no such thing",
+    ]
+    assert _readable_output(lines) == ["DagsterInvalidSubsetError: no such thing"]
+    assert _readable_output(["plain failure"]) == ["plain failure"]
+
+
+def test_a_partition_the_asset_does_not_have_is_named() -> None:
+    from phlo_dagster.cli_materialize import unknown_partition_hint
+
+    lines = [
+        "dagster._core.errors.DagsterInvalidSubsetError: All selected assets must have a "
+        "PartitionsDefinition containing the passed partition key `2024-01-01` or have no "
+        "PartitionsDefinition."
+    ]
+    assert unknown_partition_hint(lines, "dlt_events") == [
+        "'dlt_events' has no partition '2024-01-01'."
+    ]
+    assert unknown_partition_hint(["other"], "dlt_events") is None
+
+
 def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -> None:
     """A run of a table a schedule is still writing stages on what it publishes."""
     from datetime import UTC, datetime

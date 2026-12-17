@@ -129,7 +129,7 @@ The packages don't all carry the same promise. `phlo[defaults]` installs the cor
 
 | Support level | Packages |
 | --- | --- |
-| **Core** (`phlo[defaults]`, the v1 target) | `phlo-dagster`, `phlo-dlt`, `phlo-dbt`, `phlo-pandera`, `phlo-iceberg`, `phlo-nessie`, `phlo-trino`, `phlo-minio`, `phlo-postgres`, `phlo-api`, `phlo-observatory`, `phlo-observe-plugin`, `phlo-core-plugins` |
+| **Core** (`phlo[defaults]`, the v1 target) | `phlo-dagster`, `phlo-dlt`, `phlo-dbt`, `phlo-pandera`, `phlo-iceberg`, `phlo-nessie`, `phlo-trino`, `phlo-minio`, `phlo-postgres`, `phlo-api`, `phlo-observatory`, `phlo-observe-plugin`, `phlo-core-plugins`, `phlo-monitor` |
 | **Supported optional** | `phlo-sling`, `phlo-hasura`, `phlo-postgrest`, `phlo-lineage`, `phlo-alerting`, `phlo-otel`, `phlo-oauth2-proxy`, `phlo-traefik` |
 | **Preview** (works, no v1 guarantee) | `phlo-airbyte`, `phlo-kafka`, `phlo-delta`, `phlo-ducklake`, `phlo-duckdb`, `phlo-polaris`, `phlo-clickhouse`, `phlo-clickstack`, `phlo-rustfs`, `phlo-openmetadata`, `phlo-superset`, `phlo-grafana`, `phlo-loki`, `phlo-prometheus`, `phlo-alloy`, `phlo-mcp` |
 | **Development only** | `phlo-testing`, `phlo-transform`, `phlo-pgweb`, `phlo-observatory-example` |

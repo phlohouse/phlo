@@ -429,3 +429,22 @@ def test_data_migration_emitter_merges_bound_correlation_context() -> None:
     assert event.correlation.run_id == "run-dm1"
     assert event.correlation.trace_id == "dm1"
     assert event.correlation.job_name == "data_migration_job"
+
+
+def test_telemetry_log_belongs_to_the_physical_run_of_a_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        "phlo.telemetry.emit",
+        lambda name, **fields: observed.append({"name": name, **fields}),
+    )
+    monkeypatch.setattr("phlo.telemetry.ambient_run_id", lambda: "retry-run")
+    emitter = TelemetryEventEmitter(
+        TelemetryEventContext(correlation=HookCorrelation(run_id="first-run")),
+        hook_bus=RecordingBus(),
+    )
+
+    emitter.emit_log(name="ingestion.failure", level="error")
+
+    assert observed[0]["correlation"] == {"run_id": "retry-run"}

@@ -24,24 +24,32 @@ and failures are recorded as they are by Dagster's executors. What differs:
   reported as that step's failure, as a crashed worker is.
 * A worker process that dies fails the steps of its batch that had not
   finished, as Dagster's multiprocess executor does for its one step.
-* A thread cannot be killed: on an interrupt no new steps start; worker
-  processes are told to stop, and steps on threads stop at their next event.
+* A thread cannot be killed. On an interrupt (a cancelled run) no new steps
+  start, worker processes are told to stop, and each step on a thread gets
+  the interrupt raised inside it, which stops Python code at once. A step
+  blocked in a call that does not return (a sleep, a slow request) is given
+  :data:`INTERRUPT_GRACE_SECONDS`, then failed as interrupted and left
+  behind, so the run ends and its process exit stops the thread, as
+  Dagster's multiprocess executor ends a step by ending its process.
 """
 
 from __future__ import annotations
 
+import ctypes
 import math
 import multiprocessing
 import os
 import queue
 import sys
 import threading
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Any, cast
 
 import dagster as dg
+from dagster._core.errors import DagsterExecutionInterruptedError
 from dagster._core.events import DagsterEvent, EngineEventData
 from dagster._core.execution.api import ExecuteRunWithPlanIterable, create_execution_plan
 from dagster._core.execution.context.system import PlanExecutionContext, PlanOrchestrationContext
@@ -74,6 +82,10 @@ DEFAULT_MAX_CONCURRENT = 16
 #: A worker process is worth its start (about a second of loading definitions)
 #: only for a batch of at least this many steps.
 MIN_WORKER_BATCH = 3
+
+#: Seconds a step on a thread has to stop after its run is interrupted before
+#: it is failed as interrupted and left for the process exit to end.
+INTERRUPT_GRACE_SECONDS = 10.0
 
 _DONE = object()
 
@@ -115,17 +127,32 @@ class _StepError:
         self.error = error
 
 
+def _raise_in_thread(thread: threading.Thread) -> None:
+    """Raise Dagster's interrupt inside ``thread`` at its next Python instruction."""
+    if thread.ident is None or not thread.is_alive():
+        return
+    ident = ctypes.c_ulong(thread.ident)
+    hit = ctypes.pythonapi.PyThreadState_SetAsyncExc(
+        ident, ctypes.py_object(DagsterExecutionInterruptedError)
+    )
+    if hit > 1:  # never expected: undo rather than interrupt other threads
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, None)
+
+
 def _run_step(events: queue.Queue[Any], key: str, step_context: Any) -> None:
     """Execute one step and hand its events, then a done marker, to the loop."""
+    step_events: list[DagsterEvent] = []
     try:
-        step_events: list[DagsterEvent] = []
         for event in dagster_event_sequence_for_step(step_context):
             step_events.append(event)
             events.put((key, event))
         for event in _trigger_hook(step_context, step_events):
             events.put((key, event))
     except BaseException:  # noqa: BLE001  # reason: reported as the step failure
-        events.put((key, _StepError(serializable_error_info_from_exc_info(sys.exc_info()))))
+        # An interrupt is re-raised after Dagster recorded it as the step failure.
+        if not any(event.is_step_failure for event in step_events):
+            error = serializable_error_info_from_exc_info(sys.exc_info())
+            events.put((key, _StepError(error)))
     finally:
         events.put((key, _DONE))
 
@@ -137,6 +164,40 @@ class _LocalSteps:
         self.job_context = job_context
         self.events: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.running: dict[str, threading.Thread] = {}
+        self.interrupted_at: float | None = None
+
+    def interrupt(self) -> None:
+        """Stop every running step: raise the interrupt inside each step's thread."""
+        self.interrupted_at = time.monotonic()
+        for thread in self.running.values():
+            _raise_in_thread(thread)
+
+    def abandon_overdue(self, active: ActiveExecution, plan_context: Any) -> Iterator[DagsterEvent]:
+        """Fail the steps still running once the grace after an interrupt is over."""
+        if self.interrupted_at is None:
+            return
+        if time.monotonic() - self.interrupted_at < INTERRUPT_GRACE_SECONDS:
+            return
+        for key in list(self.running):
+            del self.running[key]
+            step_context = plan_context.for_step(active.get_step_by_key(key))
+            error = SerializableErrorInfo(
+                message=(
+                    f"Step {key} was still running {INTERRUPT_GRACE_SECONDS:g}s after the run"
+                    " was interrupted; it is stopped with the run's process.\n"
+                ),
+                stack=[],
+                cls_name=DagsterExecutionInterruptedError.__name__,
+            )
+            failure = DagsterEvent.step_failure_event(
+                step_context=step_context,
+                step_failure_data=StepFailureData(
+                    error=error, user_failure_data=None, error_source=ErrorSource.INTERRUPT
+                ),
+            )
+            yield failure
+            active.handle_event(failure)
+            active.verify_complete(plan_context, key)
 
     def start(self, step: Any, known_state: Any) -> None:
         step_context = self.job_context.for_step(step, known_state)
@@ -158,7 +219,9 @@ class _LocalSteps:
         except queue.Empty:
             return
         while True:
-            if item is _DONE:
+            if key not in self.running:
+                pass  # a step abandoned after an interrupt: its run has moved on
+            elif item is _DONE:
                 self.running.pop(key).join()
                 active.verify_complete(plan_context, key)
             elif isinstance(item, _StepError):
@@ -209,6 +272,7 @@ def threaded_plan_iterator(
             if not stopping and active.check_for_interrupts():
                 stopping = True
                 active.mark_interrupted()
+                local.interrupt()
             while not stopping:
                 steps = active.get_steps_to_execute(limit=max_concurrent - len(local.running))
                 yield from active.concurrency_event_iterator(job_context)
@@ -218,6 +282,7 @@ def threaded_plan_iterator(
                     local.start(step, active.get_known_state())
             if local.running:
                 yield from local.drain(active, job_context, timeout=0.5)
+                yield from local.abandon_overdue(active, job_context)
             elif not stopping and not _complete(active):
                 active.sleep_til_ready()
             yield from active.plan_events_iterator(job_context)
@@ -421,6 +486,7 @@ class ThreadedStepExecutor(Executor):
         """Start no more steps and ask every worker process to stop."""
         run.stopping = True
         run.active.mark_interrupted()
+        run.local.interrupt()
         for batch in run.batches:
             batch.term_event.set()
         return DagsterEvent.engine_event(
@@ -478,6 +544,7 @@ class ThreadedStepExecutor(Executor):
         if run.local.running:
             wait = 0.0 if run.batches or progressed else 0.5
             yield from run.local.drain(run.active, plan_context, wait)
+            yield from run.local.abandon_overdue(run.active, plan_context)
         elif not run.batches and not run.stopping and not _complete(run.active):
             run.active.sleep_til_ready()
 

@@ -222,7 +222,9 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
             next_steps=[(f"phlo why {short}", "why that run ended as it did")],
         )
     if tree.status != "failed":
-        state = "is running" if tree.status == "running" else "succeeded"
+        state = {"running": "is running", "cancelled": "was cancelled"}.get(
+            tree.status, "succeeded"
+        )
         return Answer(
             subject=subject,
             status=tree.status,

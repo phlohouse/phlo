@@ -2531,6 +2531,7 @@ defaults = [
     { name = "phlo-dlt" },
     { name = "phlo-iceberg" },
     { name = "phlo-minio" },
+    { name = "phlo-monitor" },
     { name = "phlo-nessie" },
     { name = "phlo-oauth2-proxy" },
     { name = "phlo-observatory" },
@@ -2594,6 +2595,10 @@ requires-dist = [
     { name = "phlo-minio", marker = "extra == 'core-services'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "../../../packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'lakehouse-core'", editable = "../../../packages/phlo-minio" },
+    { name = "phlo-monitor", marker = "extra == 'defaults'", editable = "../../../packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-monitor" },
+    { name = "phlo-monitor", marker = "extra == 'lakehouse-core'", editable = "../../../packages/phlo-monitor" },
     { name = "phlo-nessie", marker = "extra == 'core-services'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'defaults'", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-nessie", marker = "extra == 'lakehouse-core'", editable = "../../../packages/phlo-nessie" },
@@ -2684,6 +2689,7 @@ dev = [
     { name = "phlo-loki", editable = "../../../packages/phlo-loki" },
     { name = "phlo-mcp", editable = "../../../packages/phlo-mcp" },
     { name = "phlo-minio", editable = "../../../packages/phlo-minio" },
+    { name = "phlo-monitor", editable = "../../../packages/phlo-monitor" },
     { name = "phlo-nessie", editable = "../../../packages/phlo-nessie" },
     { name = "phlo-oauth2-proxy", editable = "../../../packages/phlo-oauth2-proxy" },
     { name = "phlo-observatory", editable = "../../../packages/phlo-observatory" },
@@ -3002,6 +3008,22 @@ provides-extras = ["dev", "minio", "nessie"]
 name = "phlo-minio"
 version = "0.19.0"
 source = { editable = "../../../packages/phlo-minio" }
+dependencies = [
+    { name = "phlo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "../../../" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "phlo-monitor"
+version = "0.1.0"
+source = { editable = "../../../packages/phlo-monitor" }
 dependencies = [
     { name = "phlo" },
 ]
