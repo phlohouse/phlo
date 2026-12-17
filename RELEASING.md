@@ -87,7 +87,9 @@ before the release PR. Publishing never changes the support manifest.
 Below `1.0.0`, ReleaseX versions each package from its own conventional
 commits. While a package is at `0.x`, a breaking commit (`feat!:` or
 a `BREAKING CHANGE:` footer) bumps its minor version, not its major one, so only
-the readiness flip below takes phlo to `1.0.0`. From `1.0.0`, every
+the readiness flip below takes phlo to `1.0.0`. To correct a commit already on `main` (a wrong
+type or breaking marker), add a `[[commit_overrides]]` entry to `relx.toml`
+with its SHA and the corrected message; remove it after the release ships. From `1.0.0`, every
 `blessed_core` package shares one version
 ([ADR 0053](docs/architecture/decisions/0053-what-1-0-promises.md) decision 4).
 
