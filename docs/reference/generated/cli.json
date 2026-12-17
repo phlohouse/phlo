@@ -5415,6 +5415,26 @@
           "type": "choice"
         },
         {
+          "choices": [
+            "dagster",
+            "airflow"
+          ],
+          "default": "dagster",
+          "envvar": null,
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, or airflow (Apache Airflow 3 in place of Dagster).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "orchestrator",
+          "nargs": 1,
+          "options": [
+            "--orchestrator"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
           "default": null,
           "envvar": null,
           "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist.",

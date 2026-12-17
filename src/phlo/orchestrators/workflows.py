@@ -1,0 +1,160 @@
+"""Load a project's workflows into the capability registry, for any orchestrator.
+
+Importing each module under the workflows folder runs its phlo decorators,
+which register asset, check and resource specs. Every orchestrator adapter
+then reads the same specs from the capability registry, so this module is
+the one place that decides how workflows are found and imported.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import textwrap
+import traceback
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
+from phlo.exceptions import PhloDiscoveryError
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class WorkflowSpecs:
+    """The specs a project's workflows registered."""
+
+    assets: list[AssetSpec]
+    checks: list[AssetCheckSpec]
+    resources: list[ResourceSpec]
+
+
+def clear_capability_registries() -> None:
+    """Forget registered specs, including those asset providers keep themselves."""
+    from phlo.capabilities.registry import clear_all_capabilities
+    from phlo.plugins.discovery._plugin_loading import discover_plugins
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    clear_all_capabilities()
+    discover_plugins(plugin_type="asset_provider", auto_register=True)
+    registry = get_global_registry()
+    for name in registry.list("asset_provider"):
+        plugin = registry.get("asset_provider", name)
+        clear_fn = getattr(plugin, "clear_registries", None) if plugin is not None else None
+        if not callable(clear_fn):
+            continue
+        try:
+            clear_fn()
+        except Exception as exc:  # noqa: BLE001  # reason: one provider must not block the rest
+            logger.warning(
+                "asset_provider_registry_clear_failed",
+                provider_name=name,
+                error=str(exc),
+                exc_info=True,
+            )
+
+
+def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> WorkflowSpecs:
+    """Import the project's workflows and return the specs they registered."""
+    from phlo.application.discovery import discover_capabilities
+    from phlo.capabilities.external_refs import validate_external_asset_references
+    from phlo.capabilities.registry import get_capability_registry
+
+    path = Path(workflows_path)
+    if clear:
+        clear_capability_registries()
+    if not path.exists():
+        logger.warning("workflows_directory_missing", workflows_path=str(path))
+    elif not path.is_dir():
+        raise ValueError(f"Workflows path must be a directory, got: {path}")
+    else:
+        import_workflow_modules(path)
+    discover_capabilities()
+    registry = get_capability_registry()
+    assets = list(registry.list("asset"))
+    validate_external_asset_references(assets)
+    return WorkflowSpecs(
+        assets=assets,
+        checks=list(registry.list("check")),
+        resources=list(registry.list("resource")),
+    )
+
+
+def import_workflow_modules(workflows_path: Path) -> list[Any]:
+    """Import every workflow module or raise diagnostics for all import failures."""
+    parent_dir = str(workflows_path.parent.resolve())
+    if parent_dir not in sys.path:
+        sys.path.insert(0, parent_dir)
+    imported_modules: list[Any] = []
+    failures: list[tuple[str, Path, Exception]] = []
+
+    # Find all Python files
+    py_files = list(workflows_path.rglob("*.py"))
+
+    for py_file in py_files:
+        # Skip __init__.py and files starting with underscore
+        if py_file.name.startswith("_"):
+            continue
+
+        try:
+            # Convert file path to module name
+            # e.g., workflows/ingestion/weather/observations.py
+            #    -> workflows.ingestion.weather.observations
+            relative_path = py_file.relative_to(workflows_path.parent)
+            module_name = str(relative_path.with_suffix("")).replace("/", ".")
+
+            logger.debug("importing_workflow_module", module_name=module_name, path=str(py_file))
+
+            # Import the module
+            spec = importlib.util.spec_from_file_location(module_name, py_file)
+            if spec is None or spec.loader is None:
+                failure = ImportError("Python could not create an import loader")
+                logger.error(
+                    "workflow_module_spec_load_failed",
+                    module_name=module_name,
+                    path=str(py_file),
+                )
+                failures.append((module_name, py_file, failure))
+                continue
+
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+
+            imported_modules.append(module)
+            logger.debug("workflow_module_import_succeeded", module_name=module_name)
+
+        except Exception as exc:
+            logger.error(
+                "workflow_module_import_failed",
+                module_name=module_name,
+                path=str(py_file),
+                error=str(exc),
+                exc_info=True,
+            )
+            sys.modules.pop(module_name, None)
+            failures.append((module_name, py_file, exc))
+            continue
+
+    if failures:
+        details = "\n".join(
+            f"  - module={module_name}, path={path}, error={type(error).__name__}: {error}\n"
+            f"{textwrap.indent(''.join(traceback.format_exception(error)).rstrip(), '    ')}"
+            for module_name, path, error in failures
+        )
+        raise PhloDiscoveryError(
+            message=(
+                "Workflow discovery failed; the code location was not loaded because one or more "
+                f"workflow modules could not be imported:\n{details}"
+            ),
+            suggestions=[
+                "Fix each listed workflow import error and reload the code location.",
+                "Do not rely on a partial asset graph after workflow discovery fails.",
+            ],
+            cause=failures[0][2],
+        )
+
+    return imported_modules

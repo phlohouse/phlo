@@ -75,10 +75,14 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
-from phlo.exceptions import non_retryable_cause, retry_refusal
 from phlo.logging import get_logger, setup_logging
 from phlo.runs.capture import capture_user_output, user_error_location
-from phlo.wap_approval import requires_approval
+from phlo.orchestrators.execution import (
+    NonRetryableRunError,
+    refuse_unapproved_publish,
+    run_asset_function,
+    verify_isolated_write,
+)
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
 from phlo_dagster.wap_launch import bind_wap_audit
@@ -403,7 +407,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             else:
                 resources_map[resource.name] = dg.ResourceDefinition.hardcoded_resource(value)
 
-        from phlo_dagster.grouped_assets import group_asset_specs
+        from phlo.orchestrators.grouping import group_asset_specs
 
         asset_defs = []
         for members in group_asset_specs(assets_list):
@@ -746,28 +750,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
 
 def _verify_isolated_write(runtime: DagsterRuntime, spec: AssetSpec) -> bool:
     """Validate the source-owned contract before bypassing promotion-only WAP checks."""
-    isolation = spec.run.isolated_write if spec.run else None
-    if isolation is None:
-        return False
-    from phlo.config.project import get_environment_targets
-
-    # A custom deployed primary ref is as protected as main. Resolve the
-    # complete configured map before trusting an isolated-write declaration;
-    # missing or invalid configuration must fail closed.
-    protected_refs = {target.nessie_ref for target in get_environment_targets().values()}
-    tags = runtime.tags
-    if (
-        isolation.ref in protected_refs
-        or tags.get("phlo/ref") != isolation.ref
-        or tags.get("phlo/actor") != isolation.actor
-        or any(key.startswith("phlo/wap") for key in tags)
-    ):
-        from phlo.exceptions import PhloConfigError
-
-        raise PhloConfigError(
-            message="This isolated ingestion is restricted to its reviewed candidate reference and actor, without WAP promotion."
-        )
-    return True
+    return verify_isolated_write(spec, runtime.tags)
 
 
 def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> DagsterRuntime:
@@ -794,21 +777,8 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
         from phlo_dagster.wap_launch import verify_wap_execution
 
         verify_wap_execution(context.run, capability_overrides=dict(spec.capability_overrides))
-    elif not isolated and requires_approval(spec.tags):
-        # Without a WAP candidate there is nothing to hold for approval: the
-        # write would publish directly. Refuse before the asset runs.
-        from phlo.exceptions import PhloConfigError
-
-        raise PhloConfigError(
-            message=(
-                f"{spec.key} is declared with approve=True, so it can only be published "
-                "after a person approves its WAP candidate, and this run is not a WAP run."
-            ),
-            suggestions=[
-                "Set wap.enabled: true in phlo.yaml and launch with phlo materialize",
-                "Or remove approve=True from this asset",
-            ],
-        )
+    elif not isolated:
+        refuse_unapproved_publish(spec)
     return runtime
 
 
@@ -816,26 +786,19 @@ def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any
     """Run the asset; an error a retry cannot fix fails it without its retries."""
     assert spec.run is not None
     try:
-        # A run function may be a generator that fails while it is consumed.
-        results = spec.run.fn(runtime)
-        return list(results) if results is not None else None
-    except dg.Failure:
-        raise
-    except Exception as error:
-        cause = non_retryable_cause(error) if spec.run.max_retries else None
-        if cause is None:
-            raise
+        return run_asset_function(spec, runtime, passthrough=(dg.Failure,))
+    except NonRetryableRunError as refused:
         logger.warning(
             "dagster_adapter_asset_error_not_retried",
             asset_key=spec.key,
-            error_type=type(cause).__name__,
+            error_type=type(refused.cause).__name__,
             run_id=runtime.run_id,
         )
         raise dg.Failure(
-            description=(f"{type(cause).__name__}: {cause} (not retried: {retry_refusal(cause)})"),
-            metadata={"error_type": type(cause).__name__, "retryable": False},
+            description=str(refused),
+            metadata={"error_type": type(refused.cause).__name__, "retryable": False},
             allow_retries=False,
-        ) from error
+        ) from refused.__cause__
 
 
 def _execute_asset(

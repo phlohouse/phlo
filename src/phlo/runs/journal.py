@@ -16,8 +16,10 @@ into the work it records: a journal that cannot be written is skipped.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import threading
@@ -365,6 +367,22 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
     return sorted(runs.values(), key=lambda r: r.started_at, reverse=True)
 
 
+def short_run_id(run_id: str) -> str:
+    """Eight characters that name a run in lists and hints.
+
+    Most ids (Dagster's UUIDs) shorten to their first eight characters. Ids
+    shaped ``<kind>__<detail>``, as Airflow names its runs (``manual__<time>``,
+    ``scheduled__<time>``), all start alike, so they shorten to the start of
+    their hash instead and each still names one run.
+    """
+    if not _KIND_PREFIXED_ID.match(run_id):
+        return run_id[:8]
+    return hashlib.sha1(run_id.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
+
+
+_KIND_PREFIXED_ID = re.compile(r"[a-z_]+__\S")
+
+
 def resolve_run(root: Path, reference: str) -> RunSummary | None:
     """Find a run by full id, unique prefix, ``last`` or ``last-failed``."""
     runs = list_runs(root)
@@ -372,7 +390,11 @@ def resolve_run(root: Path, reference: str) -> RunSummary | None:
         return runs[0] if runs else None
     if reference in {"last-failed", "failed"}:
         return next((run for run in runs if run.failed), None)
-    matches = [run for run in runs if run.run_id.startswith(reference)]
+    matches = [
+        run
+        for run in runs
+        if run.run_id.startswith(reference) or short_run_id(run.run_id).startswith(reference)
+    ]
     if len(matches) == 1:
         return matches[0]
     exact = [run for run in matches if run.run_id == reference]

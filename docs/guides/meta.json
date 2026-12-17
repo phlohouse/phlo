@@ -26,6 +26,7 @@
     "troubleshoot-errors",
     "test-a-project",
     "write-a-plugin",
+    "run-phlo-on-airflow",
     "run-in-production",
     "govern-a-dataset",
     "collect-evidence",

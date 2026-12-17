@@ -1194,6 +1194,99 @@ def emit_asset_check(context: Any, *, check_name: str, passed: bool, **kwargs: A
         return
 
 
+# -- Orchestrators other than Dagster -----------------------------------------
+#
+# The Dagster helpers above read a Dagster context. These take the identifiers
+# directly, so any orchestrator adapter (Airflow, ...) records runs, steps,
+# materializations and checks the same way, under its own producer name.
+
+
+def orchestrator_run_scope(
+    producer: str,
+    *,
+    run_id: str | None,
+    job_name: str | None = None,
+    asset_key: str | None = None,
+    partition_key: str | None = None,
+    retry_number: int | None = None,
+) -> Any:
+    """Bind one orchestrator run's correlation for the enclosed block."""
+    values = {
+        "run_id": run_id,
+        "job_id": job_name,
+        "job_name": job_name,
+        "asset_key": asset_key,
+        "partition_key": partition_key,
+        "retry_number": retry_number,
+        "producer": producer,
+    }
+    return bind_context(**{key: value for key, value in values.items() if value is not None})
+
+
+def orchestrator_step(producer: str, *, name: str | None = None, **attributes: Any) -> Any:
+    """Wrap one orchestrator task; emits ``pipeline.step`` when it ends."""
+    attrs = {key: value for key, value in attributes.items() if value is not None}
+    return _Announced(
+        observe("pipeline.step", category="pipeline", attributes=attrs, producer=producer),
+        "step",
+        name,
+    )
+
+
+def _orchestrator_entities(producer: str, run_id: str | None, asset_key: str | None) -> dict:
+    identifiers = _import_optional("observe_core.identifiers")
+    if identifiers is None:
+        return {}
+    entities: dict[str, Any] = {}
+    if run_id:
+        entities["run"] = identifiers.run_id_for(producer, run_id)
+    if asset_key:
+        entities["asset"] = identifiers.asset_id(asset_key)
+    return entities
+
+
+def orchestrator_materialization(
+    producer: str,
+    *,
+    run_id: str | None,
+    asset_key: str,
+    partition_key: str | None = None,
+    rows: int | None = None,
+) -> Any:
+    """Wrap one asset materialization; emits ``asset.materialize`` when it ends."""
+    attributes = {"rows_out": rows} if rows is not None else {}
+    return observe(
+        "asset.materialize",
+        category="data",
+        attributes=attributes,
+        correlation={"run_id": run_id, "asset_key": asset_key, "partition_key": partition_key},
+        entities=_orchestrator_entities(producer, run_id, asset_key),
+        producer=producer,
+    )
+
+
+def orchestrator_asset_check(
+    producer: str,
+    *,
+    run_id: str | None,
+    asset_key: str,
+    check_name: str,
+    passed: bool,
+    severity: str | None = None,
+) -> None:
+    """Emit ``quality.check`` for one asset check an orchestrator ran."""
+    emit(
+        "quality.check",
+        category="quality",
+        outcome="success" if passed else "failure",
+        severity=severity or ("info" if passed else "error"),
+        attributes={"check_name": check_name, "passed": passed},
+        correlation={"run_id": run_id, "asset_key": asset_key},
+        entities=_orchestrator_entities(producer, run_id, asset_key),
+        producer=producer,
+    )
+
+
 # -- Plugin integrations -------------------------------------------------------
 
 

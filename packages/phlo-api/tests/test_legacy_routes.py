@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from phlo_api.route_table import app_routes
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -11,10 +12,10 @@ from phlo_api.main import app
 
 def _routes() -> dict[tuple[str, str], APIRoute]:
     return {
-        (method, route.path): route
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        for method in route.methods
+        (method, entry.path): entry.route
+        for entry in app_routes(app)
+        if isinstance(entry.route, APIRoute)
+        for method in entry.methods
     }
 
 

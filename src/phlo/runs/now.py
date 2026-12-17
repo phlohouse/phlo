@@ -30,6 +30,7 @@ from typing import Any
 from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
 from phlo.runs import journal, normal, recorder, services
 from phlo.runs.diff import _amount, _measure_name, _outside, _was, facts_of
+from phlo.runs.journal import short_run_id
 from phlo.runs.tree import RunTree, build_run_tree
 
 DEFAULT_WINDOW = timedelta(hours=1)
@@ -283,7 +284,7 @@ def _title(tree: RunTree) -> str:
         names = sorted({note.step for note in tree.started})
     if len(names) > 3:
         return f"{', '.join(names[:3])} and {len(names) - 3} more"
-    return ", ".join(names) or f"run {tree.run_id[:8]}"
+    return ", ".join(names) or f"run {short_run_id(tree.run_id)}"
 
 
 def _elapsed_ms(since: str, now: datetime) -> float:
@@ -349,7 +350,7 @@ def _failed(tree: RunTree) -> Unusual:
         kind="failed",
         subject=subject,
         text=text,
-        hint=f"phlo why {asset or tree.run_id[:8]}",
+        hint=f"phlo why {asset or short_run_id(tree.run_id)}",
     )
 
 
@@ -447,7 +448,7 @@ def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) 
                         kind="silent",
                         subject=_title(tree),
                         text=f"went quiet in {where} and gave no result",
-                        hint=f"phlo logs --run {run.run_id[:8]}",
+                        hint=f"phlo logs --run {short_run_id(run.run_id)}",
                     )
                 )
                 continue
@@ -465,7 +466,7 @@ def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) 
                     kind="changed",
                     subject=where,
                     text=said,
-                    hint=f"phlo logs --run {run.run_id[:8]} --diff",
+                    hint=f"phlo logs --run {short_run_id(run.run_id)} --diff",
                 )
             )
     view.unusual.extend(_overdue(history, now))

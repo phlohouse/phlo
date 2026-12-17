@@ -229,6 +229,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
     activation keeps the original behavior.
     """
     from phlo_dbt.settings import get_settings
+    from phlo_dbt.transformer import resolve_dbt_executable
 
     logger = get_logger(f"phlo.dbt.{subcommand}")
     settings = get_settings()
@@ -240,7 +241,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
         ensure_dbt_profile(profiles_dir, target=target, project_dir=project_dir)
 
         cmd = [
-            "dbt",
+            resolve_dbt_executable(),
             subcommand,
             "--profiles-dir",
             str(profiles_dir),

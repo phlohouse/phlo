@@ -12,6 +12,36 @@
       "tags": ["ingestion", "airbyte", "connectors"],
       "verified": false
     },
+    "airflow": {
+      "type": "service",
+      "package": "phlo-airflow",
+      "description": "Apache Airflow API server and UI, running phlo assets as Airflow DAGs",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-airflow",
+      "tags": ["orchestration", "airflow"],
+      "verified": true,
+      "core": false
+    },
+    "airflow-scheduler": {
+      "type": "service",
+      "package": "phlo-airflow",
+      "description": "Airflow scheduler: runs phlo asset DAGs on schedule and on demand",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-airflow",
+      "tags": ["orchestration", "airflow"],
+      "verified": true,
+      "core": false
+    },
+    "airflow-dag-processor": {
+      "type": "service",
+      "package": "phlo-airflow",
+      "description": "Airflow DAG processor: parses the phlo project into DAGs",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-airflow",
+      "tags": ["orchestration", "airflow"],
+      "verified": true,
+      "core": false
+    },
     "clickstack": {
       "type": "service",
       "package": "phlo-clickstack",

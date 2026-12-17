@@ -1,0 +1,69 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=45",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.20.0,<0.21",
+    "apache-airflow>=3.4.1,<3.5",
+    "apache-airflow-providers-postgres>=6.0",
+    "pyyaml>=6.0.1",
+]
+description = "Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs"
+name = "phlo-airflow"
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.cli"]
+airflow = "phlo_airflow.cli_plugin:AirflowCliPlugin"
+
+[project.entry-points."phlo.plugins.orchestrators"]
+airflow = "phlo_airflow.adapter:AirflowOrchestratorAdapter"
+
+[project.entry-points."phlo.plugins.services"]
+airflow = "phlo_airflow.plugin:AirflowServicePlugin"
+airflow-scheduler = "phlo_airflow.plugin:AirflowSchedulerServicePlugin"
+airflow-dag-processor = "phlo_airflow.plugin:AirflowDagProcessorServicePlugin"
+
+[project.license]
+text = "MIT"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "Apache Airflow orchestrator for Phlo."
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_airflow = [
+    "service.yaml",
+    "airflow-scheduler.yaml",
+    "airflow-dag-processor.yaml",
+    "Dockerfile",
+    "entrypoint.sh",
+    "templates/*",
+]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

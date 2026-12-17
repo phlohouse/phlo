@@ -1,0 +1,291 @@
+"""Translate phlo capability specs into Airflow DAGs.
+
+Mapping (ADR 0123):
+
+* one asset -> one DAG (``phlo_<asset key>``) with a ``materialize`` task whose
+  outlet is the asset's Airflow ``Asset``, so Airflow draws phlo's lineage;
+* a provider group (one source landing several tables) -> one DAG and task;
+* each declared asset check -> a task after ``materialize``; a failed blocking
+  check fails the run;
+* ``cron`` -> a cron trigger in UTC (as Dagster's ``on_cron``); no cron -> the
+  DAG runs only when launched (``phlo materialize``, the Observatory, Airflow);
+* daily partitions -> the run's ``partition`` conf, else the newest complete day;
+* retries, retry delay and ``max_runtime_seconds`` -> the task's own settings;
+* ``watch`` -> a polling DAG that starts the asset's DAG (and ``with_assets``)
+  when the source reports a change.
+
+WAP-enabled projects get no automatic schedules: their runs need launch tags
+only ``phlo materialize`` prepares, as on Dagster.
+"""
+
+from __future__ import annotations
+
+import functools
+from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime, timedelta
+from graphlib import TopologicalSorter
+from typing import Any
+
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from phlo.orchestrators.grouping import group_asset_specs
+
+from phlo_airflow import alerting, execution, naming, run_end
+
+logger = get_logger(__name__)
+
+START_DATE = datetime(2025, 1, 1, tzinfo=UTC)
+DEFAULT_RETRY_DELAY_SECONDS = 30
+
+
+def _schedule(spec: AssetSpec, *, wap_enabled: bool) -> Any:
+    from airflow.sdk import CronTriggerTimetable
+
+    if wap_enabled or spec.run is None or not spec.run.cron:
+        return None
+    if spec.run.isolated_write is not None:
+        return None
+    return CronTriggerTimetable(spec.run.cron, timezone="UTC")
+
+
+def _task_policy(spec: AssetSpec) -> dict[str, Any]:
+    run = spec.run
+    policy: dict[str, Any] = {"retries": 0}
+    if run is None:
+        return policy
+    if run.max_retries:
+        policy["retries"] = run.max_retries
+        policy["retry_delay"] = timedelta(
+            seconds=run.retry_delay_seconds or DEFAULT_RETRY_DELAY_SECONDS
+        )
+    if run.max_runtime_seconds:
+        policy["execution_timeout"] = timedelta(seconds=run.max_runtime_seconds)
+    return policy
+
+
+def _dag(dag_id: str, *, schedule: Any, description: str | None, tags: Iterable[str]) -> Any:
+    from airflow.sdk import DAG
+
+    return DAG(
+        dag_id,
+        schedule=schedule,
+        start_date=START_DATE,
+        catchup=False,
+        # One run at a time per asset: two runs writing one table would race.
+        max_active_runs=1,
+        is_paused_upon_creation=False,
+        description=(description or "")[:500] or None,
+        tags=sorted({naming.TAG, *[tag for tag in tags if tag]}),
+        auto_register=False,
+        # The run's result, once its last task is done, for phlo logs and the observer.
+        on_success_callback=run_end.run_succeeded,
+        on_failure_callback=run_end.run_failed,
+    )
+
+
+def _outlets(keys: Iterable[str]) -> list[Any]:
+    from airflow.sdk import Asset
+
+    return [Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in keys]
+
+
+def _check_tasks(
+    dag: Any,
+    upstream: Any,
+    specs: Mapping[str, AssetSpec],
+    checks: list[AssetCheckSpec],
+    resources: Mapping[str, Any],
+) -> None:
+    from airflow.providers.standard.operators.python import PythonOperator
+
+    for check in checks:
+        if check.fn is None:
+            continue
+        task = PythonOperator(
+            task_id=naming.check_task_id(check.name),
+            python_callable=functools.partial(
+                execution.run_check, check, specs.get(check.asset_key), resources
+            ),
+            dag=dag,
+            on_failure_callback=alerting.task_failed,
+            doc_md=check.description,
+        )
+        upstream >> task
+
+
+def _asset_dag(
+    spec: AssetSpec,
+    checks: list[AssetCheckSpec],
+    resources: Mapping[str, Any],
+    *,
+    wap_enabled: bool,
+) -> Any:
+    from airflow.providers.standard.operators.python import PythonOperator
+
+    dag = _dag(
+        naming.asset_dag_id(spec.key),
+        schedule=_schedule(spec, wap_enabled=wap_enabled),
+        description=spec.description,
+        tags=[spec.group or "", *sorted(spec.kinds)],
+    )
+    materialize = PythonOperator(
+        task_id="materialize",
+        python_callable=functools.partial(execution.run_asset, spec, resources),
+        outlets=_outlets([spec.key]),
+        dag=dag,
+        on_failure_callback=alerting.task_failed,
+        doc_md=spec.description,
+        **_task_policy(spec),
+    )
+    _check_tasks(dag, materialize, {spec.key: spec}, checks, resources)
+    return dag
+
+
+def _group_dag(
+    members: list[AssetSpec],
+    checks: list[AssetCheckSpec],
+    resources: Mapping[str, Any],
+) -> Any:
+    from airflow.providers.standard.operators.python import PythonOperator
+
+    first = members[0]
+    assert first.run is not None and first.run.group is not None
+    group = first.run.group
+    keys = [spec.key for spec in members]
+    dag = _dag(
+        naming.group_dag_id(group.name, keys),
+        schedule=None,
+        description=f"Runs {', '.join(keys)} together ({group.name}).",
+        tags=[first.group or "", *sorted(first.kinds)],
+    )
+    materialize = PythonOperator(
+        task_id="materialize",
+        python_callable=functools.partial(execution.run_group, group, members, resources),
+        outlets=_outlets(keys),
+        dag=dag,
+        on_failure_callback=alerting.task_failed,
+    )
+    _check_tasks(dag, materialize, {spec.key: spec for spec in members}, checks, resources)
+    return dag
+
+
+def _watch_dag(spec: AssetSpec, dag_ids: Mapping[str, str], deps: Mapping[str, set[str]]) -> Any:
+    from airflow.providers.standard.operators.python import ShortCircuitOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    assert spec.run is not None and spec.run.watch is not None
+    watch = spec.run.watch
+    dag = _dag(
+        naming.watch_dag_id(spec.key),
+        schedule=timedelta(seconds=watch.interval_seconds),
+        description=f"Starts {spec.key} when its source changes.",
+        tags=["watch"],
+    )
+    poll = ShortCircuitOperator(
+        task_id="source_changed",
+        python_callable=functools.partial(alerting.watch_changed, spec.key, watch.fn),
+        dag=dag,
+    )
+    # The watched asset first, then the assets that follow it, in dependency order.
+    selected = [spec.key, *watch.with_assets]
+    order = [
+        key
+        for key in TopologicalSorter({key: deps.get(key, set()) for key in selected}).static_order()
+        if key in selected
+    ]
+    previous = poll
+    for key in order:
+        dag_id = dag_ids.get(key)
+        if dag_id is None:
+            raise PhloConfigError(
+                message=f"{spec.key} watches with {key}, which is not a phlo asset in this project."
+            )
+        trigger = TriggerDagRunOperator(
+            task_id=f"run__{key}".replace("/", "_"),
+            trigger_dag_id=dag_id,
+            conf={"tags": {"phlo/trigger": "watch"}},
+            wait_for_completion=True,
+            poke_interval=10,
+            dag=dag,
+        )
+        previous >> trigger
+        previous = trigger
+    return dag
+
+
+def build_dags(
+    *,
+    assets: Iterable[AssetSpec],
+    checks: Iterable[AssetCheckSpec],
+    resources: Iterable[ResourceSpec],
+) -> dict[str, Any]:
+    """Build every DAG for the given specs, keyed by DAG id."""
+    from phlo.infrastructure import load_wap_config
+
+    from phlo_airflow import platform
+
+    asset_list = list(assets)
+    check_list = list(checks)
+    resource_map = {resource.name: resource.resource for resource in resources}
+    wap_enabled = bool(load_wap_config().enabled)
+    keys = [spec.key for spec in asset_list]
+    duplicates = sorted({key for key in keys if keys.count(key) > 1})
+    if duplicates:
+        raise PhloConfigError(message=f"Assets are declared more than once: {duplicates}")
+
+    checks_by_asset: dict[str, list[AssetCheckSpec]] = {}
+    for spec in asset_list:
+        for check in spec.checks:
+            checks_by_asset.setdefault(check.asset_key or spec.key, []).append(check)
+    for check in check_list:
+        known = {existing.name for existing in checks_by_asset.get(check.asset_key, [])}
+        if check.name not in known:
+            checks_by_asset.setdefault(check.asset_key, []).append(check)
+
+    dags: dict[str, Any] = {}
+    dag_for_asset: dict[str, str] = {}
+    for members in group_asset_specs(asset_list):
+        run = members[0].run
+        if len(members) > 1 and run is not None and run.group is not None:
+            member_checks = [c for spec in members for c in checks_by_asset.get(spec.key, [])]
+            dag = _group_dag(members, member_checks, resource_map)
+        else:
+            spec = members[0]
+            dag = _asset_dag(
+                spec, checks_by_asset.get(spec.key, []), resource_map, wap_enabled=wap_enabled
+            )
+        dags[dag.dag_id] = dag
+        for spec in members:
+            dag_for_asset[spec.key] = dag.dag_id
+
+    deps = {spec.key: set(spec.deps) for spec in asset_list}
+    if not wap_enabled:
+        for spec in asset_list:
+            if spec.run and spec.run.watch and spec.run.isolated_write is None:
+                dag = _watch_dag(spec, dag_for_asset, deps)
+                dags[dag.dag_id] = dag
+
+    for dag in platform.platform_dags(asset_list):
+        dags[dag.dag_id] = dag
+
+    logger.info(
+        "airflow_dags_built",
+        asset_count=len(asset_list),
+        dag_count=len(dags),
+    )
+    return dags
+
+
+def asset_dag_ids(assets: Iterable[AssetSpec]) -> dict[str, str]:
+    """Which DAG runs each asset, as :func:`build_dags` names them."""
+    result: dict[str, str] = {}
+    for members in group_asset_specs(list(assets)):
+        run = members[0].run
+        if len(members) > 1 and run is not None and run.group is not None:
+            dag_id = naming.group_dag_id(run.group.name, [spec.key for spec in members])
+        else:
+            dag_id = naming.asset_dag_id(members[0].key)
+        for spec in members:
+            result[spec.key] = dag_id
+    return result

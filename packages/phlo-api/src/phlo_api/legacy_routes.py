@@ -14,10 +14,14 @@ HTTP API reference lists each removed route's replacement.
 
 from __future__ import annotations
 
+from typing import Any
+
 from dataclasses import dataclass
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+
+from phlo_api.route_table import app_routes
 
 __all__ = [
     "LEGACY_FAMILIES",
@@ -93,23 +97,29 @@ def move_to_v1(app: FastAPI) -> list[str]:
     keeps it: that route is the replacement. Returns the added ``METHOD path``
     pairs. Call once, after every router is registered.
     """
-    routes = [route for route in app.routes if isinstance(route, APIRoute)]
-    served = {(method, route.path) for route in routes for method in route.methods}
+    routes = [entry for entry in app_routes(app) if isinstance(entry.route, APIRoute)]
+    served = {(method, entry.path) for entry in routes for method in entry.methods}
     added: list[str] = []
-    moved: list[APIRoute] = []
-    for route in routes:
-        family = legacy_family_for_path(route.path)
+    moved: dict[int, tuple[Any, list[APIRoute]]] = {}
+    for entry in routes:
+        full_path, route, owner = entry.path, entry.route, entry.owner
+        family = legacy_family_for_path(full_path)
         if family is None:
             continue
-        moved.append(route)
-        path = family.successor + route.path[len(family.prefix) :]
+        moved.setdefault(id(owner), (owner, []))[1].append(route)
+        path = family.successor + full_path[len(family.prefix) :]
         for method in sorted(route.methods):
-            MOVED_ROUTES[f"{method} {route.path}"] = f"{method} {path}"
+            MOVED_ROUTES[f"{method} {full_path}"] = f"{method} {path}"
         methods = {method for method in route.methods if (method, path) not in served}
         if methods:
             _serve_at(app, route, path, methods)
             served.update((method, path) for method in methods)
             added.extend(f"{method} {path}" for method in sorted(methods))
-    app.router.routes[:] = [route for route in app.router.routes if route not in moved]
+    for owner, owned in moved.values():
+        owner.routes[:] = [route for route in owner.routes if route not in owned]
+        # Lazily included routers cache their routes by version.
+        mark_changed = getattr(owner, "_mark_routes_changed", None)
+        if callable(mark_changed):
+            mark_changed()
     app.openapi_schema = None
     return added

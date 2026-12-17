@@ -1,0 +1,137 @@
+"""Alerts, freshness and watch state for phlo assets running on Airflow.
+
+On Dagster a daemon sensor reads the event log for failed runs and checks.
+On Airflow the task that failed reports itself: a failure callback (and a
+failed non-blocking check) sends the alert through :func:`phlo.alerts.notify`
+when ``phlo.yaml`` has an ``alerts:`` setting. A small state record per asset,
+kept in Airflow Variables, holds when it was last materialized (read by the
+freshness check) and the last change a watched source reported.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+from phlo.capabilities.alerts import AlertEvent
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+_ERROR_LIMIT = 1500
+_MATERIALIZED_PREFIX = "phlo_materialized__"
+_WATCH_PREFIX = "phlo_watch_cursor__"
+
+
+def _variable_key(prefix: str, asset_key: str) -> str:
+    return prefix + "".join(c if c.isalnum() or c in "_.-" else "_" for c in asset_key)
+
+
+def send(events: list[AlertEvent]) -> None:
+    """Send alerts when ``phlo.yaml`` asks for them; a delivery failure is logged, not raised."""
+    from phlo.alerts import alerts_enabled, notify
+
+    if not events or not alerts_enabled():
+        return
+    try:
+        notify(events)
+    except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
+        logger.warning("airflow_alert_delivery_failed", error=str(exc), events=len(events))
+
+
+def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
+    """The alert for a failed phlo task."""
+    dag = context.get("dag")
+    dag_id = str(getattr(dag, "dag_id", "") or "")
+    ti = context.get("ti") or context.get("task_instance")
+    task_id = str(getattr(ti, "task_id", "") or "")
+    run_id = str(context.get("run_id") or "")
+    error = str(context.get("exception") or "").strip()
+    is_check = task_id.startswith("check__")
+    subject = dag_id
+    if is_check:
+        return AlertEvent(
+            kind="check_failed",
+            key=f"check:{dag_id}:{run_id}:{task_id}",
+            title=f"Quality check failed: {dag_id} / {task_id.removeprefix('check__')}",
+            message=(error[:_ERROR_LIMIT] + "\n" if error else "")
+            + f"Run id: {run_id}. Open it in Airflow to see the full logs.",
+            severity="error",
+            subject=subject,
+            run_id=run_id,
+            details={"dag_id": dag_id, "task_id": task_id},
+        )
+    return AlertEvent(
+        kind="run_failed",
+        key=f"run:{dag_id}:{run_id}",
+        title=f"Run failed: {subject}",
+        message=(error[:_ERROR_LIMIT] + "\n" if error else "")
+        + f"Run id: {run_id}. Open it in Airflow to see the full logs.",
+        severity="error",
+        subject=subject,
+        run_id=run_id,
+        details={"dag_id": dag_id, "task_id": task_id},
+    )
+
+
+def task_failed(context: Mapping[str, Any]) -> None:
+    """Airflow ``on_failure_callback`` for phlo tasks."""
+    send([run_failed_event(context)])
+
+
+def check_failed(asset_key: str, check_name: str, run_id: str | None, message: str) -> None:
+    """Alert for a check that failed without failing its run (non-blocking)."""
+    send(
+        [
+            AlertEvent(
+                kind="check_failed",
+                key=f"check:{asset_key}:{check_name}:{run_id}",
+                title=f"Quality check failed: {asset_key} / {check_name}",
+                message=message[:_ERROR_LIMIT],
+                severity="warning",
+                subject=asset_key,
+                run_id=run_id,
+            )
+        ]
+    )
+
+
+def record_materialized(asset_key: str, at: datetime | None = None) -> None:
+    """Remember when ``asset_key`` last materialized, for the freshness check."""
+    from airflow.sdk import Variable
+
+    moment = (at or datetime.now(UTC)).astimezone(UTC).isoformat()
+    try:
+        Variable.set(_variable_key(_MATERIALIZED_PREFIX, asset_key), moment)
+    except Exception as exc:  # noqa: BLE001  # reason: bookkeeping must not fail a successful run
+        logger.warning("airflow_materialized_record_failed", asset_key=asset_key, error=str(exc))
+
+
+def last_materialized(asset_key: str) -> datetime | None:
+    """When ``asset_key`` last materialized on Airflow, if it has."""
+    from airflow.sdk import Variable
+
+    value = Variable.get(_variable_key(_MATERIALIZED_PREFIX, asset_key), default=None)
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+def watch_changed(asset_key: str, poll: Callable[[], str | None]) -> bool:
+    """Ask a watched source for its change key; True when it differs from the last one."""
+    from airflow.sdk import Variable
+
+    change = poll()
+    if change is None:
+        return False
+    key = _variable_key(_WATCH_PREFIX, asset_key)
+    previous = Variable.get(key, default=None)
+    if previous == change:
+        return False
+    Variable.set(key, change)
+    logger.info("airflow_watch_change", asset_key=asset_key, change=change)
+    return True

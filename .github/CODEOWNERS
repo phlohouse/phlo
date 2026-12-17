@@ -26,6 +26,7 @@
 /packages/phlo-openbao/ @iamgp
 /packages/phlo-files/ @iamgp
 /packages/phlo-fivetran/ @iamgp
+/packages/phlo-airflow/ @iamgp
 /packages/phlo-minio/ @iamgp
 /packages/phlo-rustfs/ @iamgp
 /packages/phlo-s3/ @iamgp

@@ -342,6 +342,10 @@ class ServiceDefinition:
     # engines with when the project turns on query sign-in
     # (phlo.plugins.compose.query_auth).
     query_identity: dict[str, Any] | list[dict[str, Any]] = field(default_factory=dict)
+    # Set by a service that starts as root only to install the mounted project
+    # and then runs as the host user on Linux, so files it writes there stay the
+    # host's (``home``: the HOME it runs with). Execs into it run as that user too.
+    host_identity: dict[str, Any] = field(default_factory=dict)
     # Declared by a query engine that checks passwords: where it reads the
     # stack's identities when query sign-in is on.
     query_auth: dict[str, Any] = field(default_factory=dict)
@@ -526,6 +530,7 @@ class ServiceDefinition:
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
             query_identity=data.get("query_identity") or {},
+            host_identity=data.get("host_identity") or {},
             query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),
@@ -574,6 +579,7 @@ class ServiceDefinition:
             secret_env=data.get("secret_env", {}),
             tls=data.get("tls", {}),
             query_identity=data.get("query_identity") or {},
+            host_identity=data.get("host_identity") or {},
             query_auth=data.get("query_auth") or {},
             backup=data.get("backup", {}),
             env_vars=data.get("env_vars", {}),

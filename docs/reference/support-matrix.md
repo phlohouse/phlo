@@ -117,6 +117,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-airflow`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-alerting`
 
 - Target profile: `blessed_core`; target status: `supported`.
@@ -470,6 +477,27 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Blockers: none.
 
 ### `airbyte-temporal`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `airflow`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `airflow-dag-processor`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `airflow-scheduler`
 
 - Target profile: `outside_v1`; target status: `preview`.
 - Current maturity: `preview`; readiness: `not gated`.

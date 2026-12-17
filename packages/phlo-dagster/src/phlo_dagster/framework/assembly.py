@@ -13,7 +13,7 @@ from typing import Any
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.external_refs import validate_external_asset_references
-from phlo.capabilities.registry import clear_all_capabilities, get_capability_registry
+from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators import get_active_orchestrator
@@ -187,27 +187,9 @@ def _merge_dagster_definitions(*, capability_defs: Any, module_defs: Any | None)
 
 def clear_workflow_registries() -> None:
     """Clear capability registries for testing; logs warnings when plugin cleanup fails."""
-    from phlo.plugins.discovery import discover_plugins, get_global_registry
+    from phlo.orchestrators.workflows import clear_capability_registries
 
-    clear_all_capabilities()
-    discover_plugins(plugin_type="asset_provider", auto_register=True)
-    registry = get_global_registry()
-
-    for name in registry.list("asset_provider"):
-        plugin = registry.get("asset_provider", name)
-        if plugin is None:
-            continue
-        clear_fn = getattr(plugin, "clear_registries", None)
-        if callable(clear_fn):
-            try:
-                clear_fn()
-            except Exception as exc:
-                logger.warning(
-                    "dagster_asset_provider_registry_clear_failed",
-                    provider_name=name,
-                    error=str(exc),
-                    exc_info=True,
-                )
+    clear_capability_registries()
 
     for plugin in _discover_dagster_extensions():
         try:

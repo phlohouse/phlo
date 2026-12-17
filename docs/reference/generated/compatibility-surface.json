@@ -3632,6 +3632,25 @@
           "type": "choice"
         },
         {
+          "choices": [
+            "dagster",
+            "airflow"
+          ],
+          "default": "dagster",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "orchestrator",
+          "nargs": 1,
+          "options": [
+            "--orchestrator"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
           "default": null,
           "envvar": null,
           "is_flag": false,
