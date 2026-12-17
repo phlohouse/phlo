@@ -6,6 +6,8 @@ lives in :mod:`phlo.orchestrators.wap.launch`.
 
 from __future__ import annotations
 
+from typing import Any
+
 from phlo.config_schema import WapConfig
 from phlo.orchestrators.wap.launch import WapLaunch, WapLaunchError
 from phlo_dagster.operations import MaterializationNotSubmitted, launch_materialize
@@ -16,24 +18,34 @@ async def submit_wap_launch(
     *,
     config: WapConfig,
     dagster_url: str,
-    asset_key_path: str,
+    asset_key_path: str | None = None,
     access_token: str | None = None,
     partition_key: str | None = None,
     extra_tags: dict[str, str] | None = None,
+    journal_store: Any = None,
 ) -> str:
     """Submit a prepared launch and acknowledge its physical identity durably.
 
     ``extra_tags`` add facts such as who launched the run; the launch's own
-    routing tags always win.
+    routing tags always win. A launch that sealed an asset selection runs
+    exactly those assets as one Dagster run; otherwise ``asset_key_path``
+    names the one asset.
 
     Returns a run ID only after the immutable launch manifest is stored. All
     failures retain the staging ref. An accepted but unrecorded run is carried
     on WapLaunchError so callers can report partial success without resubmitting.
     """
+    selection: list[str] = [str(key) for key in getattr(launch, "asset_selection", None) or ()]
+    if not selection:
+        if not asset_key_path:
+            raise ValueError("A WAP launch needs an asset or a sealed asset selection")
+        selection = [asset_key_path]
     try:
         result = await launch_materialize(
             dagster_url=dagster_url,
-            asset_key_path=asset_key_path,
+            asset_key_path=selection[0],
+            asset_selection=selection,
+            journal_store=journal_store,
             job_name=config.job_name,
             repository_location_name=launch.context.location
             if launch.context

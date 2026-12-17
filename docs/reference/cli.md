@@ -250,6 +250,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 | `resume` | option | `--resume` | `boolean` | false | `false` | flag |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
 | `delay` | option | `--delay` | `float` | false | `0.0` | none |
+| `select` | option | `--select` | `text` | false | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 | `environment` | option | `--environment` | `text` | false | `Sentinel.UNSET` | none |
 

@@ -81,3 +81,25 @@ def synthetic_wap_context(monkeypatch):
         lambda *a, **k: SimpleNamespace(provider=wap_sensors._load_wap_catalog()),
     )
     return context
+
+
+@pytest.fixture(autouse=True)
+def _wap_selection_is_the_named_asset(monkeypatch):
+    """WAP launches resolve their selection against Dagster's asset graph.
+
+    CLI fakes have no Dagster: a selection resolves to the one partitioned
+    asset it names. test_wap_selection.py resolves real selections.
+    """
+    from phlo_dagster.wap_selection import WapSelection
+
+    async def resolve(*, selection, **_kwargs):
+        return WapSelection(keys=(selection,), partitioned=True)
+
+    for module in ("phlo_dagster.cli_materialize", "phlo_dagster.cli_backfill"):
+        monkeypatch.setattr(f"{module}.resolve_wap_selection", resolve)
+
+
+@pytest.fixture(autouse=True)
+def _launchers_run_in_the_stack(monkeypatch):
+    """CLI fakes model a launcher inside the stack network, unless a test says otherwise."""
+    monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)

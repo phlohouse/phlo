@@ -46,6 +46,7 @@ class _Binding(BaseModel):
     target_branch: _Text
     target_hash_before: _Text | None
     context: _Context | None = None
+    asset_selection: list[_Text] | None = None
 
 
 class _Report(BaseModel):

@@ -893,6 +893,21 @@
           "type": "float"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "select",
+          "nargs": 1,
+          "options": [
+            "--select"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

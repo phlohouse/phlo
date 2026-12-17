@@ -1,0 +1,101 @@
+"""WAP selections resolve to concrete asset keys against Dagster's asset graph."""
+
+import asyncio
+
+import pytest
+
+from phlo_dagster.wap_selection import (
+    WapSelectionError,
+    resolve_selection_from_nodes,
+    resolve_wap_selection,
+)
+
+JOB = "__ASSET_JOB"
+
+
+def node(path, *, deps=(), group="default", tags=None, partitioned=True, **overrides):
+    payload = {
+        "assetKey": {"path": path.split("/")},
+        "dependencyKeys": [{"path": dep.split("/")} for dep in deps],
+        "groupName": group,
+        "tags": [{"key": key, "value": value} for key, value in (tags or {}).items()],
+        "kinds": [],
+        "owners": [{"__typename": "TeamAssetOwner", "team": "data"}],
+        "jobNames": [JOB],
+        "isMaterializable": True,
+        "isPartitioned": partitioned,
+        "partitionDefinition": {"description": "Daily, starting 2024-01-01 UTC."}
+        if partitioned
+        else None,
+        "repository": {"name": "__repository__", "location": {"name": "code"}},
+    }
+    payload.update(overrides)
+    return payload
+
+
+NODES = [
+    node("dlt_orders", group="orders", tags={"layer": "bronze"}),
+    node("stg/orders", deps=["dlt_orders"], group="orders"),
+    node("fct_orders", deps=["stg/orders"], group="marts"),
+    node("raw_source", isMaterializable=False),
+    node("elsewhere", repository={"name": "__repository__", "location": {"name": "other"}}),
+    node("seed_regions", partitioned=False),
+]
+
+
+@pytest.mark.parametrize(
+    ("selection", "keys"),
+    [
+        ("dlt_orders", ("dlt_orders",)),
+        ("group:orders", ("dlt_orders", "stg/orders")),
+        ("tag:layer=bronze", ("dlt_orders",)),
+        ("+fct_orders", ("fct_orders", "stg/orders")),
+        ("*fct_orders", ("dlt_orders", "fct_orders", "stg/orders")),
+        ("dlt_orders+", ("dlt_orders", "stg/orders")),
+        ("dlt_orders, fct_orders", ("dlt_orders", "fct_orders")),
+    ],
+)
+def test_selection_syntax_matches_non_wap_materialize(selection, keys):
+    resolved = resolve_selection_from_nodes(NODES, selection, job_name=JOB, location="code")
+    assert resolved.keys == keys
+    assert resolved.partitioned
+
+
+@pytest.mark.parametrize("selection", ["raw_source", "elsewhere", "missing", " , "])
+def test_unlaunchable_or_unknown_selection_is_refused(selection):
+    with pytest.raises(WapSelectionError):
+        resolve_selection_from_nodes(NODES, selection, job_name=JOB, location="code")
+
+
+def test_unpartitioned_selection_is_reported():
+    resolved = resolve_selection_from_nodes(NODES, "seed_regions", job_name=JOB, location="code")
+    assert resolved.keys == ("seed_regions",)
+    assert not resolved.partitioned
+
+
+def test_mixed_partitioning_cannot_be_one_run():
+    with pytest.raises(WapSelectionError, match="different partitioning"):
+        resolve_selection_from_nodes(
+            NODES, "dlt_orders,seed_regions", job_name=JOB, location="code"
+        )
+
+
+def test_resolution_reads_the_launch_endpoint(monkeypatch):
+    calls = []
+
+    async def graphql(url, query, variables, *, access_token=None):
+        calls.append((url, access_token))
+        return {"data": {"assetNodes": NODES}}
+
+    monkeypatch.setattr("phlo_dagster.wap_selection._graphql", graphql)
+    resolved = asyncio.run(
+        resolve_wap_selection(
+            dagster_url="http://dagster:3000/graphql",
+            selection="group:orders",
+            job_name=JOB,
+            location="code",
+            access_token="token",
+        )
+    )
+    assert resolved.keys == ("dlt_orders", "stg/orders")
+    assert calls == [("http://dagster:3000/graphql", "token")]

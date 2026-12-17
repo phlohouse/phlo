@@ -51,6 +51,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Sequence
+from dataclasses import dataclass
 from time import sleep as _sleep
 from typing import Any, Optional
 
@@ -89,6 +90,7 @@ from phlo_dagster.wap_endpoint import (
 )
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo_dagster.wap_launch import submit_wap_launch
+from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 
 
 def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
@@ -284,16 +286,23 @@ def materialize(
 
     wap_config = load_wap_config()
     if wap_config.enabled:
-        if not asset_name or select:
-            raise click.UsageError(
-                "WAP is enabled in phlo.yaml and requires one ASSET_NAME; --select is not supported."
-            )
         if len(partitions) > 1:
             raise click.UsageError(
                 "WAP is enabled in phlo.yaml: materialize one partition per call, "
                 "or use phlo backfill for several."
             )
-        _materialize_wap(wap_config, asset_name, partition, dry_run, output_json, environment)
+        _materialize_wap(
+            wap_config,
+            WapTarget(
+                selection=select or _dagster_asset_path(asset_name or ""),
+                is_select=bool(select),
+                partition=partition,
+                partition_is_default=partition_is_default,
+            ),
+            dry_run,
+            output_json,
+            environment,
+        )
         return
     if environment is not None:
         raise click.UsageError("--environment requires WAP to be enabled.")
@@ -398,10 +407,56 @@ def _dagster_asset_path(asset_name: str) -> str:
     return asset_name.replace(".", "/")
 
 
+@dataclass(frozen=True)
+class WapTarget:
+    """What one WAP ``phlo materialize`` builds: a selection and its partition.
+
+    ``selection`` is an asset name or, with ``is_select``, a ``--select``
+    expression; ``partition_is_default`` marks a partition the CLI chose
+    (the latest complete day), dropped when no selected asset is partitioned.
+    """
+
+    selection: str
+    is_select: bool = False
+    partition: str | None = None
+    partition_is_default: bool = False
+
+
+def _resolve_wap_target(
+    wap_config: WapConfig,
+    target: WapTarget,
+    *,
+    dagster_url: str,
+    access_token: str | None,
+    location: str | None,
+) -> tuple[WapSelection, str | None]:
+    """The concrete assets and partition one WAP launch will seal."""
+    try:
+        resolved = asyncio.run(
+            resolve_wap_selection(
+                dagster_url=dagster_url,
+                selection=target.selection,
+                job_name=wap_config.job_name,
+                location=location,
+                repository=wap_config.repository_name,
+                access_token=access_token,
+            )
+        )
+    except WapSelectionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    partition = target.partition
+    if not resolved.partitioned and partition is not None:
+        if not target.partition_is_default:
+            raise click.ClickException(
+                f"{target.selection} is not partitioned; run it without --partition."
+            )
+        partition = None
+    return resolved, partition
+
+
 def _materialize_wap(
     wap_config: WapConfig,
-    asset_name: str,
-    partition: str | None,
+    target: WapTarget,
     dry_run: bool,
     output_json: bool,
     environment: str | None = None,
@@ -412,7 +467,7 @@ def _materialize_wap(
     if not wap_config.dagster_url and not in_stack_network():
         # A launch binds the catalog and engine routes it sees, and the run and
         # its promotion check them from inside the stack: launch from there too.
-        _materialize_wap_in_stack(asset_name, partition, dry_run, output_json, environment)
+        _materialize_wap_in_stack(target, dry_run, output_json, environment)
         return
     dagster_url = resolve_wap_dagster_url(wap_config)
     access_token = resolve_wap_access_token(
@@ -428,8 +483,9 @@ def _materialize_wap(
             click.echo(
                 json_envelope(
                     data={
-                        "asset_name": asset_name,
-                        "partition": partition,
+                        "selection": target.selection,
+                        "asset_name": target.selection,
+                        "partition": target.partition,
                         "dagster_url": dagster_url,
                         "mode": "wap",
                     },
@@ -440,7 +496,7 @@ def _materialize_wap(
             return
         click.echo(
             "WAP dry run - would launch "
-            f"{asset_name} with logical run ID {logical_run_id} through {dagster_url}"
+            f"{target.selection} with logical run ID {logical_run_id} through {dagster_url}"
         )
         return
 
@@ -449,14 +505,27 @@ def _materialize_wap(
     # server fails as ambiguous. Wait for HTTP first.
     asyncio.run(wait_for_dagster_http(dagster_url))
     discover_capabilities()
-    wap_launch = prepare_wap_launch(logical_run_id=logical_run_id, environment=environment)
+    # The selected environment always routes to the configured WAP location.
+    location = wap_config.repository_location_name
+    resolved, partition = _resolve_wap_target(
+        wap_config,
+        target,
+        dagster_url=dagster_url,
+        access_token=access_token,
+        location=location,
+    )
+    wap_launch = prepare_wap_launch(
+        logical_run_id=logical_run_id,
+        environment=environment,
+        asset_selection=resolved.keys,
+    )
     try:
         run_id = asyncio.run(
             submit_wap_launch(
                 wap_launch,
                 config=wap_config,
                 dagster_url=dagster_url,
-                asset_key_path=asset_name,
+                asset_key_path=resolved.keys[0],
                 access_token=access_token,
                 partition_key=partition,
                 extra_tags=_launched_by_tags(),
@@ -485,7 +554,9 @@ def _materialize_wap(
         click.echo(
             json_envelope(
                 data={
-                    "asset_name": asset_name,
+                    "selection": target.selection,
+                    "asset_name": target.selection,
+                    "assets": list(resolved.keys),
                     "partition": partition,
                     "logical_run_id": logical_run_id,
                     "run_id": run_id,
@@ -496,8 +567,13 @@ def _materialize_wap(
             )
         )
         return
+    what = (
+        target.selection
+        if resolved.keys == (target.selection,)
+        else f"{target.selection} ({len(resolved.keys)} assets: {', '.join(resolved.keys)})"
+    )
     click.echo(
-        f"Launched WAP materialization for {asset_name} on {wap_launch.branch} "
+        f"Launched WAP materialization for {what} on {wap_launch.branch} "
         f"(logical run {logical_run_id}, Dagster run {run_id})"
     )
 
@@ -695,17 +771,14 @@ def _materialize_container(
 _IN_STACK_JOURNAL_DIR = "/app/.phlo/operations-journal"
 
 
-def wap_in_stack_command(
-    backend: ContainerBackend,
-    container_name: str,
-    asset_name: str,
-    partition: str | None,
-    *,
-    dry_run: bool,
-    output_json: bool,
-    environment: str | None,
+def in_stack_phlo_command(
+    backend: ContainerBackend, container_name: str, command: list[str]
 ) -> list[str]:
-    """Run the same WAP launch with the launcher in the Dagster container."""
+    """Run a ``phlo`` command in the Dagster container, as the host user on Linux.
+
+    WAP launches bind the catalog and engine routes they see, and the run and
+    its promotion check them from inside the stack, so launchers run there.
+    """
     import platform
 
     from phlo.cli.infrastructure.container_backend import container_host_identity
@@ -713,14 +786,6 @@ def wap_in_stack_command(
 
     from phlo_dagster.materialization_command import launched_by
 
-    command = ["phlo", "materialize", asset_name]
-    command.extend(["--partition", partition] if partition else ["--no-default-partition"])
-    if environment:
-        command.extend(["--environment", environment])
-    if dry_run:
-        command.append("--dry-run")
-    if output_json:
-        command.append("--json")
     env = {"PHLO_PROJECT_PATH": "/app", "PHLO_OPERATIONS_JOURNAL_DIR": _IN_STACK_JOURNAL_DIR}
     if user := launched_by():
         env["PHLO_LAUNCHED_BY"] = user
@@ -735,9 +800,66 @@ def wap_in_stack_command(
     )
 
 
+def launches_wap_in_stack(wap_config: WapConfig) -> bool:
+    """Whether a WAP launch from this process must run in the Dagster container."""
+    return (
+        bool(getattr(wap_config, "enabled", False))
+        and not getattr(wap_config, "dagster_url", None)
+        and not in_stack_network()
+    )
+
+
+def run_in_stack(command: list[str], *, dry_run: bool = False) -> None:
+    """Run ``command`` in the project's Dagster container; exit with its code."""
+    backend = select_project_container_backend()
+    container_name = find_dagster_container(get_project_name())
+    if not dry_run:
+        wait_for_dagster_runtime(container_name, backend=backend)
+    _run_forwarded(in_stack_phlo_command(backend, container_name, command), command)
+
+
+def _run_forwarded(cmd: list[str], command: list[str]) -> None:
+    """Run a forwarded command; its ``--json`` result becomes this command's result."""
+    if "--json" not in command:
+        returncode = subprocess.run(cmd, check=False).returncode
+    else:
+        # The JSON contract reads this command's output, not the child's
+        # file descriptor, so the child's result is echoed through it.
+        result = subprocess.run(cmd, check=False, stdout=subprocess.PIPE, text=True)
+        returncode = result.returncode
+        if result.stdout:
+            click.echo(result.stdout.rstrip("\n"))
+    if returncode:
+        raise click.exceptions.Exit(returncode)
+
+
+def wap_in_stack_command(
+    backend: ContainerBackend,
+    container_name: str,
+    target: WapTarget,
+    *,
+    dry_run: bool,
+    output_json: bool,
+    environment: str | None,
+) -> list[str]:
+    """Run the same WAP launch with the launcher in the Dagster container."""
+    command = ["phlo", "materialize"]
+    command.extend(["--select", target.selection] if target.is_select else [target.selection])
+    if target.partition and not target.partition_is_default:
+        command.extend(["--partition", target.partition])
+    elif not target.partition:
+        command.append("--no-default-partition")
+    if environment:
+        command.extend(["--environment", environment])
+    if dry_run:
+        command.append("--dry-run")
+    if output_json:
+        command.append("--json")
+    return in_stack_phlo_command(backend, container_name, command)
+
+
 def _materialize_wap_in_stack(
-    asset_name: str,
-    partition: str | None,
+    target: WapTarget,
     dry_run: bool,
     output_json: bool,
     environment: str | None,
@@ -749,15 +871,12 @@ def _materialize_wap_in_stack(
     cmd = wap_in_stack_command(
         backend,
         container_name,
-        asset_name,
-        partition,
+        target,
         dry_run=dry_run,
         output_json=output_json,
         environment=environment,
     )
-    returncode = subprocess.run(cmd, check=False).returncode
-    if returncode:
-        raise click.exceptions.Exit(returncode)
+    _run_forwarded(cmd, cmd)
 
 
 def _launched_by_tags() -> dict[str, str]:

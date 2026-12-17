@@ -105,6 +105,25 @@ def run_location(run: Any) -> str | None:
     return location if isinstance(location, str) and location else None
 
 
+def _validate_asset_selection(run: Any, sealed: Any) -> None:
+    """Refuse a run that builds other assets than the launch sealed.
+
+    A launch that named its assets binds them; a run carrying its tags with a
+    different selection (or none, which may build any asset) is not that launch.
+    """
+    if sealed is None:
+        return
+    selection = getattr(run, "asset_selection", None)
+    if not selection:
+        raise ValueError("WAP run has no asset selection but its launch sealed one")
+    keys = sorted(
+        str(key.to_user_string()) if hasattr(key, "to_user_string") else str(key)
+        for key in selection
+    )
+    if keys != sorted(sealed):
+        raise ValueError("WAP run asset selection does not match its launch")
+
+
 def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None) -> None:
     """Reject foreign runs, configuration drift and caller-controlled routing."""
     context = binding.get("context")
@@ -115,6 +134,7 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
         raise ValueError("WAP capability overrides are unsupported")
     if run_location(run) != context.get("location"):
         raise ValueError("WAP run code location does not match launch context")
+    _validate_asset_selection(run, binding.get("asset_selection"))
     resolution = resolve_capability("catalog")
     if resolution is None or (catalog is not None and resolution.provider is not catalog):
         raise ValueError("WAP process catalog does not match launch context")

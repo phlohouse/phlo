@@ -1147,3 +1147,45 @@ class TestBackfillStateManagement:
             datetime.fromisoformat(state["last_updated"])
         finally:
             os.chdir(original_cwd)
+
+
+def test_host_wap_backfill_runs_its_launcher_inside_the_stack(monkeypatch):
+    """From the host the catalog and engine routes differ from the stack's, so a WAP
+    backfill runs in the Dagster container with the same arguments and takes no host lock."""
+    from click.testing import CliRunner
+    from phlo.config_schema import WapConfig
+
+    from phlo_dagster import cli_backfill, cli_materialize
+
+    forwarded: list[list[str]] = []
+    monkeypatch.setattr(cli_materialize, "in_stack_network", lambda: False)
+    monkeypatch.setattr(cli_backfill, "load_wap_config", lambda: WapConfig(enabled=True))
+
+    def run(command, **_kwargs):
+        forwarded.append(command)
+        click.echo('{"status": "success", "data": {"promoted": true}}')
+
+    monkeypatch.setattr(cli_materialize, "run_in_stack", run)
+    monkeypatch.setattr(
+        cli_backfill,
+        "wap_lifecycle_lock",
+        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("host must not lock")),
+    )
+
+    result = CliRunner().invoke(
+        cli_backfill.backfill,
+        ["--select", "group:orders", "--partitions", "2026-12-13,2026-12-14", "--json"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert forwarded == [
+        [
+            "phlo",
+            "backfill",
+            "--select",
+            "group:orders",
+            "--partitions",
+            "2026-12-13,2026-12-14",
+            "--json",
+        ]
+    ]
