@@ -68,10 +68,9 @@ selected by the verification matrix, including the production build.
 
 ## 4. Deliver bounded evidence
 
-Before writing under `.amp/in/`, ensure `/.amp/in/` appears in the repository-local
-exclude file located by `git rev-parse --git-path info/exclude`. Preserve existing
-rules. Store sanitised captures and reports under a unique
-`.amp/in/artifacts/observatory-<scope>/` directory.
+Store sanitised captures and reports under a unique
+`.artifacts/observatory-<scope>/` directory. The repository ignores `.artifacts/`,
+so evidence never lands in a commit.
 
 Report the revision, runtime mode, commands, observed outcomes, and untested
 states. Embed inspected screenshots for visual changes. Label fixture evidence

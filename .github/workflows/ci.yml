@@ -22,8 +22,6 @@ jobs:
       groups: ${{ steps.groups.outputs.groups }}
       python: ${{ steps.groups.outputs.python }}
       frontend: ${{ steps.groups.outputs.frontend }}
-      writer: ${{ steps.groups.outputs.writer }}
-      plugin: ${{ steps.groups.outputs.plugin }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -55,7 +53,7 @@ jobs:
           if [ -z "$SELECTION" ]; then
             SELECTION="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
           fi
-          for key in groups python frontend writer plugin; do
+          for key in groups python frontend; do
             echo "$key=$(jq -c ".$key" <<< "$SELECTION")" >> "$GITHUB_OUTPUT"
           done
 
@@ -487,67 +485,6 @@ jobs:
           path: test-results/browser/
           if-no-files-found: error
 
-  node-apps:
-    # Each suite needs under 20 seconds; one job saves a runner and its setup.
-    name: behaviour / GitHub writer and plugin
-    needs: ci-config
-    if: needs.ci-config.outputs.writer == 'true' || needs.ci-config.outputs.plugin == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
-        with:
-          node-version: "24"
-          cache: "npm"
-          cache-dependency-path: apps/phlo-github-writer/package-lock.json
-      - name: Install writer dependencies
-        id: writer_install
-        if: needs.ci-config.outputs.writer == 'true'
-        working-directory: apps/phlo-github-writer
-        run: npm ci
-
-      - name: Type check writer
-        if: ${{ !cancelled() && steps.writer_install.outcome == 'success' }}
-        working-directory: apps/phlo-github-writer
-        run: npm run typecheck
-
-      - name: Run writer tests
-        if: ${{ !cancelled() && steps.writer_install.outcome == 'success' }}
-        working-directory: apps/phlo-github-writer
-        run: npm test
-
-      - name: Build writer
-        if: ${{ !cancelled() && steps.writer_install.outcome == 'success' }}
-        working-directory: apps/phlo-github-writer
-        run: npm run build
-
-      - name: Run plugin behavior tests
-        id: plugin
-        if: ${{ !cancelled() && needs.ci-config.outputs.plugin == 'true' }}
-        run: |
-          mkdir -p test-results
-          node --experimental-strip-types --test --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination=test-results/plugin.xml \
-            .amp/plugins/phlo-github/lib.test.ts
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          report = ET.parse("test-results/plugin.xml")
-          assert report.findall(".//testcase"), "Plugin suite must execute tests"
-          assert not report.findall(".//skipped"), "Required plugin tests must not skip"
-          PY
-      - name: Upload plugin results
-        if: ${{ always() && needs.ci-config.outputs.plugin == 'true' }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: plugin-results
-          path: test-results/plugin.xml
-          if-no-files-found: error
-
   ci-status:
     name: ci / status
     runs-on: ubuntu-latest
@@ -560,7 +497,6 @@ jobs:
       - python-package-tests
       - python-coverage
       - frontend
-      - node-apps
     steps:
       - name: Summarize CI lane results
         shell: bash
@@ -571,12 +507,9 @@ jobs:
           PYTHON_PACKAGE_TESTS: ${{ needs.python-package-tests.result }}
           PYTHON_COVERAGE: ${{ needs.python-coverage.result }}
           FRONTEND: ${{ needs.frontend.result }}
-          NODE_APPS: ${{ needs.node-apps.result }}
           SELECT_PYTHON: ${{ needs.ci-config.outputs.python }}
           SELECT_GROUPS: ${{ needs.ci-config.outputs.groups }}
           SELECT_FRONTEND: ${{ needs.ci-config.outputs.frontend }}
-          SELECT_WRITER: ${{ needs.ci-config.outputs.writer }}
-          SELECT_PLUGIN: ${{ needs.ci-config.outputs.plugin }}
         run: |
           set -euo pipefail
 
@@ -591,7 +524,6 @@ jobs:
             echo "| python / package tests | ${PYTHON_PACKAGE_TESTS} |"
             echo "| python / line and branch floors | ${PYTHON_COVERAGE} |"
             echo "| behaviour / JavaScript | ${FRONTEND} |"
-            echo "| behaviour / GitHub writer and plugin | ${NODE_APPS} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           test "$CI_CONFIG" = success
@@ -599,14 +531,11 @@ jobs:
           expected_python=skipped
           expected_groups=skipped
           expected_frontend=skipped
-          expected_node_apps=skipped
           if [ "$SELECT_PYTHON" = true ]; then expected_python=success; fi
           if [ "$SELECT_GROUPS" != '[]' ]; then expected_groups=success; fi
           if [ "$SELECT_FRONTEND" = true ]; then expected_frontend=success; fi
-          if [ "$SELECT_WRITER" = true ] || [ "$SELECT_PLUGIN" = true ]; then expected_node_apps=success; fi
           for result in "$INSTALLED_PROVIDER_ARTIFACTS" "$PYTHON_COVERAGE"; do
             test "$result" = "$expected_python"
           done
           test "$PYTHON_PACKAGE_TESTS" = "$expected_groups"
           test "$FRONTEND" = "$expected_frontend"
-          test "$NODE_APPS" = "$expected_node_apps"

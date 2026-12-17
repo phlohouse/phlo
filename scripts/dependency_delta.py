@@ -30,11 +30,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 Package = tuple[str, str, str]
-LOCKFILE_ALIASES = {
-    "apps/phlo-github-writer/package-lock.json": ("apps/phlo-agent/package-lock.json",),
-}
 # Lockfiles whose resolved packages ship in release wheels and images. Example
-# projects and the separately deployed GitHub writer do not ship in a release.
+# projects do not ship in a release.
 SHIPPED_LOCKFILES = frozenset(
     {
         "uv.lock",
@@ -104,12 +101,7 @@ def inventory(ref: str) -> dict[str, set[Package]]:
         content = subprocess.run(
             ["git", "show", f"{ref}:{path}"], capture_output=True, check=True
         ).stdout
-        canonical = next(
-            (name for name, aliases in LOCKFILE_ALIASES.items() if path in aliases), path
-        )
-        if canonical in result:
-            raise ValueError(f"Duplicate historical lock alias: {canonical}")
-        result[canonical] = parse_lock(path, content)
+        result[path] = parse_lock(path, content)
     if not result:
         raise ValueError(f"No tracked lockfiles at {ref}")
     return result

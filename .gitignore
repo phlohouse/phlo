@@ -175,11 +175,6 @@ docs-app/content/
 docs-app/node_modules/
 docs-app/out/
 
-# Phlo GitHub writer
-apps/phlo-github-writer/node_modules/
-apps/phlo-github-writer/.dev.vars
-apps/phlo-github-writer/.wrangler/
-
 # Local-only docs
 agents.md
 docs/architecture/goals
@@ -187,5 +182,5 @@ docs/architecture/specs
 docs-site
 .turbo/
 
-# Amp orb portal metadata
-.amp/portals/*
+# Local evidence: screenshots, reports and captures from checks
+/.artifacts/

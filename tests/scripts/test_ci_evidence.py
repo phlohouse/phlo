@@ -25,10 +25,7 @@ INTEGRATION_JOBS = {
     "integration / integration / required suites",
 }
 PROVIDER_JOBS = {f"ci / python / installed provider artifacts ({index})" for index in range(2)}
-NODE_JOBS = {
-    "ci / behaviour / JavaScript",
-    "ci / behaviour / GitHub writer and plugin",
-}
+NODE_JOBS = {"ci / behaviour / JavaScript"}
 
 
 def example():

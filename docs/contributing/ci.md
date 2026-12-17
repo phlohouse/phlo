@@ -36,8 +36,8 @@ nightly run every group, because merge-queue evidence must cover every
 configured job.
 
 Required lanes cover Python quality and behaviour, installed provider artifacts,
-PostgreSQL concurrency, quickstart and recovery, Observatory, GitHub writer and
-webhook plugin behaviour, documentation, dependency risk and container policy.
+PostgreSQL concurrency, quickstart and recovery, Observatory, documentation,
+dependency risk and container policy.
 A selected lane that is skipped, cancelled or failed cannot satisfy the
 aggregate.
 
@@ -57,7 +57,7 @@ environments.
 | Bucket | Execution layout |
 | --- | --- |
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
-| Behaviour | The measured workspace shards run every non-integration test once. Isolated package tests run on PRs only for dependency manifest changes, and in every merge group and nightly run. Observatory runs in its own Node job; the GitHub writer and webhook plugin share one Node job, each step running only when selected. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
+| Behaviour | The measured workspace shards run every non-integration test once. Isolated package tests run on PRs only for dependency manifest changes, and in every merge group and nightly run. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
 | Integration and portability | Storage/catalog contracts and two API groups run on separate Linux runners with the same checkout-built MinIO image. PostgreSQL concurrency, quickstart and recovery share an independent workspace. Windows launcher and shared-layout checks run nightly in one native Windows job. |
 | Artifact and dependency safety | Preparation builds wheels once for provider shards. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency assessments remain independent. |
 

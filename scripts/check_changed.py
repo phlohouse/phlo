@@ -60,15 +60,6 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
             ["npm", "--prefix", "packages/phlo-observatory/src/phlo_observatory", "run", task]
             for task in ("test", "build")
         )
-    if selection["writer"]:
-        checks.extend(
-            ["npm", "--prefix", "apps/phlo-github-writer", "run", task]
-            for task in ("typecheck", "test", "build")
-        )
-    if selection["plugin"]:
-        checks.append(
-            ["node", "--experimental-strip-types", "--test", ".amp/plugins/phlo-github/lib.test.ts"]
-        )
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/check_adr_index.py"])
@@ -86,9 +77,7 @@ def main() -> None:
     print(
         "Selected: "
         + ", ".join(
-            lane
-            for lane in ("python", "frontend", "writer", "plugin", "docs", "integration")
-            if selection[lane]
+            lane for lane in ("python", "frontend", "docs", "integration") if selection[lane]
         ),
         flush=True,
     )

@@ -1,6 +1,6 @@
 """Hold the existing disposable Trino integration stack for browser acceptance.
 
-Run with the repository virtualenv under an orb supervised service. Uses the
+Run with the repository virtualenv; it starts Dagster as a child process. Uses the
 existing static authentication provider and disposable admin policy, not OIDC.
 Stop by creating /tmp/phlo-1035-stop, so container context managers clean up.
 """
@@ -112,19 +112,28 @@ def workspace(monkeypatch, tmp_path, port, descriptors, events):
             for env in targets
         )
     )
-    subprocess.run(
+    dagster = subprocess.Popen(
         [
-            "amp",
-            "orb",
-            "service",
-            "start",
-            "acceptance-1035-dagster",
-            "--command",
-            f"{ROOT}/.venv/bin/dagster-webserver -w {workspace_file} -h 127.0.0.1 -p 3137",
-        ],
-        check=True,
+            f"{ROOT}/.venv/bin/dagster-webserver",
+            "-w",
+            str(workspace_file),
+            "-h",
+            "127.0.0.1",
+            "-p",
+            "3137",
+        ]
     )
+    try:
+        _serve(tmp_path, monkeypatch, events)
+    finally:
+        dagster.terminate()
+        try:
+            dagster.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            dagster.kill()
 
+
+def _serve(tmp_path, monkeypatch, events) -> None:
     with PostgresContainer("postgres:18-alpine", password="test").with_bind_ports(
         5432, 3144
     ) as postgres:
@@ -197,9 +206,6 @@ def workspace(monkeypatch, tmp_path, port, descriptors, events):
         finally:
             server.should_exit = True
             thread.join(timeout=10)
-            subprocess.run(
-                ["amp", "orb", "service", "stop", "acceptance-1035-dagster"], check=False
-            )
 
 
 if __name__ == "__main__":

@@ -53,10 +53,8 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
             "groups": [],
             "python": False,
             "frontend": False,
-            "writer": False,
             "integration": False,
             "docs": True,
-            "plugin": False,
             "mutation": False,
             "reasons": {"docs": "explicit inert documentation", "code": "no executable changes"},
         }
@@ -108,11 +106,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         not paths
         or bool(package_changes - package_names)
         or any(path.startswith("packages/") and len(path.split("/")) < 3 for path in paths)
-        or any(
-            not path.startswith(("packages/", "apps/phlo-github-writer/", ".amp/plugins/"))
-            and not inert_doc(path)
-            for path in paths
-        )
+        or any(not path.startswith("packages/") and not inert_doc(path) for path in paths)
     )
     workspace_manifest = bool({"pyproject.toml", "uv.lock"} & paths)
     if not paths or workspace_manifest or broad:
@@ -135,10 +129,8 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
             "groups": isolated,
             "python": True,
             "frontend": True,
-            "writer": True,
             "integration": True,
             "docs": True,
-            "plugin": True,
             "mutation": True,
             "reasons": {
                 "all": "empty diff or unrecognised path requires full validation",
@@ -150,15 +142,12 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     frontend = "phlo-api" in affected or any(
         path.startswith("packages/phlo-observatory/") for path in paths
     )
-    writer = any(path.startswith("apps/phlo-github-writer/") for path in paths)
     return {
         "groups": isolated,
         "python": bool(package_changes),
         "frontend": frontend,
-        "writer": writer,
         "integration": bool(package_changes),
         "docs": bool(package_changes) or any(inert_doc(path) for path in paths),
-        "plugin": any(path.startswith(".amp/plugins/") for path in paths),
         "mutation": "phlo-api" in affected,
         "reasons": {
             "python": "changed packages and reverse dependencies: " + ", ".join(sorted(affected)),
@@ -167,7 +156,6 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
             if frontend
             else "no client/API changes",
             "docs": "package API or documentation changes",
-            "plugin": "plugin source changes",
         },
     }
 

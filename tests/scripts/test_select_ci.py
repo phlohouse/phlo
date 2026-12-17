@@ -18,10 +18,8 @@ def test_docs_only_skips_package_groups() -> None:
         "groups": [],
         "python": False,
         "frontend": False,
-        "writer": False,
         "integration": False,
         "docs": True,
-        "plugin": False,
         "mutation": False,
         "reasons": {"docs": "explicit inert documentation", "code": "no executable changes"},
     }
@@ -71,14 +69,6 @@ def test_workspace_manifests_and_empty_diff_run_everything() -> None:
             "interfaces",
         }
         assert selection["frontend"] is True
-        assert selection["writer"] is True
-
-
-def test_writer_only_skips_python_and_package_groups() -> None:
-    selection = select({"apps/phlo-github-writer/src/index.ts"})
-    assert selection["groups"] == []
-    assert selection["python"] is False
-    assert selection["writer"] is True
 
 
 def test_leaf_package_does_not_run_unrelated_groups() -> None:
@@ -91,9 +81,7 @@ def test_leaf_package_does_not_run_unrelated_groups() -> None:
 def test_non_documentation_under_docs_and_unknown_package_inputs_fail_open() -> None:
     for path in ("docs/example.py", "docs/build.js", "packages/README.txt"):
         selection = select({path})
-        assert all(
-            selection[lane] for lane in ("python", "frontend", "integration", "docs", "plugin")
-        )
+        assert all(selection[lane] for lane in ("python", "frontend", "integration", "docs"))
         assert selection["reasons"]
 
 
@@ -104,10 +92,3 @@ def test_observatory_metadata_selects_frontend() -> None:
 def test_api_changes_run_real_client_contract_and_browser_gates() -> None:
     assert select({"packages/phlo-api/src/phlo_api/v1_contract.py"})["frontend"] is True
     assert select({"packages/phlo-traefik/src/phlo_traefik/plugin.py"})["frontend"] is False
-
-
-def test_plugin_only_selects_actual_plugin_checks() -> None:
-    selection = select({".amp/plugins/phlo-github/lib.ts"})
-    assert selection["plugin"] is True
-    assert selection["python"] is False
-    assert selection["groups"] == []

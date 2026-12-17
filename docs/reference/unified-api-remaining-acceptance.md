@@ -20,7 +20,7 @@ The existing Git proposal owner now accepts a replacement only for its generated
 
 The five current criteria have local implementation and disposable-service evidence. Hosted validation of the continuation, review, and delivery remain separate gates. The legacy inventory below records compatibility decisions, not retirement of every caller. Browser JavaScript extension loading remains deferred by the scope decision. These checks do not establish production readiness, universal replica safety, or compliance certification.
 
-Reviewed browser captures are under `.amp/in/artifacts/1035-real-browser/`. They include distinct prod/staging history, populated Usage, preview outage, query execution failure, and recovery. `postgres-execution-listener-join.txt` matches each of five retained executions to exactly one genuine observed input.
+Reviewed browser captures are under `.artifacts/1035-real-browser/`. They include distinct prod/staging history, populated Usage, preview outage, query execution failure, and recovery. `postgres-execution-listener-join.txt` matches each of five retained executions to exactly one genuine observed input.
 
 The focused acceptance command is:
 

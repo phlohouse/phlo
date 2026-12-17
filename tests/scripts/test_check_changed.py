@@ -67,16 +67,6 @@ def test_git_paths_include_committed_staged_unstaged_and_untracked(tmp_path: Pat
             ],
             "docs",
         ),
-        (
-            {"apps/phlo-github-writer/src/index.ts"},
-            [f"apps/phlo-github-writer:{task}" for task in ("typecheck", "test", "build")],
-            "writer",
-        ),
-        (
-            {".amp/plugins/phlo-github/lib.ts"},
-            [".amp/plugins/phlo-github/lib.test.ts"],
-            "plugin",
-        ),
     ],
 )
 def test_main_executes_only_selected_commands(
@@ -96,9 +86,6 @@ def test_main_executes_only_selected_commands(
         elif command[0] == "npm":
             assert command[1] == "--prefix" and command[3] == "run"
             checks = [f"{command[2]}:{command[4]}"]
-        elif command[0] == "node":
-            assert command[1:3] == ["--experimental-strip-types", "--test"]
-            checks = command[3:]
         else:
             raise AssertionError(f"Unexpected native check: {command}")
         with completed.open("a") as output:

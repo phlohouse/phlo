@@ -113,7 +113,7 @@ Agent-facing `phlo-api` routes require explicit bearer-token scopes. Tokens may 
 ```bash
 export PHLO_API_TOKENS='{
   "agent-token": {
-    "subject": "agent:amp",
+    "subject": "agent:local",
     "scopes": ["lakehouse:read", "lakehouse:operate", "project:write"]
   }
 }'
