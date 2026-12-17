@@ -217,3 +217,31 @@ def test_query_preview_preserves_columns_and_lookahead(relation, first_id):
     assert page.column_types == ["Int64", "String"]
     assert page.rows == [{"id": first_id, "name": "first"}, {"id": first_id + 4, "name": "second"}]
     assert page.has_more is True
+
+
+def test_clickhouse_describes_a_session_other_tools_open(monkeypatch):
+    """External SQL tools (phlo-transform) open ClickHouse from this session alone."""
+    from phlo.capabilities.interfaces import SessionQueryEngine
+
+    monkeypatch.setattr(
+        "phlo_clickhouse.resource.get_clickhouse_settings",
+        lambda: SimpleNamespace(
+            clickhouse_host="clickhouse",
+            clickhouse_http_port=8123,
+            clickhouse_user="phlo",
+            clickhouse_password="ch-secret",
+            clickhouse_db="analytics",
+            clickhouse_secure=False,
+        ),
+    )
+
+    resource = ClickHouseResource()
+    session = resource.engine_session()
+
+    assert isinstance(resource, SessionQueryEngine)
+    assert session.dialect == "clickhouse"
+    assert session.endpoint == "http://clickhouse:8123"
+    assert (session.user, session.password) == ("phlo", "ch-secret")
+    assert session.catalog is None
+    assert dict(session.options) == {"database": "analytics"}
+    assert ClickHouseResource(secure=True).engine_session().endpoint.startswith("https://")

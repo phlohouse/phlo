@@ -172,6 +172,90 @@ def require_binary(project_root: Path, settings: TransformSettings) -> Path:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class BinaryCapabilities:
+    """What one engine binary reports through ``capabilities --json``."""
+
+    version: str
+    contract: int
+    adapters: tuple[str, ...]
+    features: frozenset[str]
+
+    def supports(self, feature: str) -> bool:
+        """Return True when the binary reports ``feature``."""
+
+        return feature in self.features
+
+
+_CAPABILITIES: dict[tuple[str, int, int], BinaryCapabilities] = {}
+
+
+def binary_capabilities(binary: Path, settings: TransformSettings) -> BinaryCapabilities:
+    """Return the adapters and features the binary reports about itself.
+
+    The answer is cached per binary file (path, size and modification time),
+    so a reinstalled engine is asked again. A binary that cannot report its
+    capabilities predates the contract phlo relies on and is refused with
+    reinstall guidance rather than guessed at.
+    """
+
+    try:
+        stat = binary.stat()
+    except OSError as exc:
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message=f"phlo-transform executable not found: {binary}",
+            suggestions=["Run: phlo transform install"],
+            cause=exc,
+        ) from exc
+    cache_key = (str(binary), stat.st_size, stat.st_mtime_ns)
+    cached = _CAPABILITIES.get(cache_key)
+    if cached is not None:
+        return cached
+    invocation = run_cli(binary, ["capabilities", "--json"], settings=settings, root=None)
+    payload = invocation.json() if invocation.ok else None
+    adapters = payload.get("adapters") if payload else None
+    features = payload.get("features") if payload else None
+    if not isinstance(adapters, list) or not isinstance(features, list):
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message=(
+                f"phlo-transform at {binary} does not report its capabilities; "
+                f"it predates engine revision {ENGINE_REVISION[:7]}"
+            ),
+            suggestions=[
+                "Run: phlo transform install --force",
+                "In the stack, rebuild the images: phlo services start --build",
+            ],
+        )
+    capabilities = BinaryCapabilities(
+        version=str(payload.get("version") or ""),
+        contract=int(payload.get("contract") or 0),
+        adapters=tuple(str(adapter) for adapter in adapters),
+        features=frozenset(str(feature) for feature in features),
+    )
+    _CAPABILITIES[cache_key] = capabilities
+    return capabilities
+
+
+def require_feature(binary: Path, settings: TransformSettings, feature: str, purpose: str) -> None:
+    """Raise setup guidance when the binary does not support ``feature``."""
+
+    if binary_capabilities(binary, settings).supports(feature):
+        return
+    raise PhloCapabilitySetupError(
+        capability="transform",
+        required=True,
+        message=f"phlo-transform at {binary} cannot {purpose} (no '{feature}' feature)",
+        suggestions=[
+            "Run: phlo transform install --force",
+            "In the stack, rebuild the images: phlo services start --build",
+        ],
+    )
+
+
 def binary_version(binary: Path, settings: TransformSettings) -> str | None:
     """Return the binary's reported version, or None when it cannot be read."""
 
@@ -428,10 +512,12 @@ def install_binary(
 
 __all__ = [
     "BINARY_NAME",
+    "BinaryCapabilities",
     "ENGINE_REVISION",
     "SOURCE_REPOSITORY",
     "RELEASE_BASE_URL",
     "Invocation",
+    "binary_capabilities",
     "binary_name",
     "binary_version",
     "find_binary",
@@ -439,6 +525,7 @@ __all__ = [
     "install_from_source",
     "release_target",
     "require_binary",
+    "require_feature",
     "run_cli",
     "run_json",
     "runs_here",

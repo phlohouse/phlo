@@ -18,6 +18,7 @@ from phlo.capabilities import (
     AssetSpec,
     CheckResult,
     MaterializeResult,
+    PartitionSpec,
     RunGroupResult,
     RunGroupSpec,
     RunSpec,
@@ -25,7 +26,7 @@ from phlo.capabilities import (
     resolve_capability,
     routing_from_context,
 )
-from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, TRANSFORM
+from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, FULL_REFRESH_TAG, SUPPORTED, TRANSFORM
 from phlo.capabilities.interfaces import (
     EngineSession,
     RefQueryCatalogManager,
@@ -38,13 +39,15 @@ from phlo.logging import get_logger
 from phlo.transform import get_transform_assets
 from phlo.wap_approval import model_approval
 
-from phlo_transform.binary import run_json
+from phlo_transform.binary import binary_capabilities, require_feature, run_json
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, load_workspace
 
 logger = get_logger(__name__)
 
 DEFAULT_TRINO_ENDPOINT = "http://localhost:8080"
+# Run tag naming the one asset a run should rebuild from scratch.
+FULL_REFRESH_RUN_TAG = "phlo/full_refresh_asset"
 
 
 def has_dbt_project(project_root: Path) -> bool:
@@ -122,10 +125,10 @@ def _check_specs(
     ]
 
 
-# Execution adapters the phlo-transform binary ships, by the SQL dialect they
-# speak. This describes the binary, not the project: the project's query engine
-# names its dialect through ``SessionQueryEngine.engine_session``.
-BINARY_ADAPTERS = ("trino", "duckdb")
+# Adapters a binary that cannot be asked is assumed to ship: callers without
+# an installed binary (previews, tests) validate against these. Every run asks
+# the installed binary through ``capabilities --json`` instead.
+DEFAULT_ADAPTERS = ("trino", "duckdb")
 
 
 def _query_engine_resolution(runtime: RuntimeContext | None, *, discover: bool = False):
@@ -180,6 +183,7 @@ def _resolve_adapter(
     session: EngineSession | None,
     *,
     infer: bool,
+    adapters: tuple[str, ...] = DEFAULT_ADAPTERS,
 ) -> tuple[str | None, EngineSession | None]:
     """Pick the binary adapter and the engine session that targets it."""
 
@@ -196,7 +200,7 @@ def _resolve_adapter(
                 "phlo-transform can open"
             ),
             suggestions=[
-                f"Select a query engine phlo-transform runs on ({', '.join(BINARY_ADAPTERS)}) "
+                f"Select a query engine phlo-transform runs on ({', '.join(adapters)}) "
                 "with capabilities.defaults.query_engine",
                 "Or configure the target explicitly with PHLO_TRANSFORM_ADAPTER",
             ],
@@ -211,7 +215,7 @@ def _resolve_adapter(
             adapter = "duckdb"
         else:
             return None, None
-    if adapter not in BINARY_ADAPTERS:
+    if adapter not in adapters:
         source = (
             f"the project's query engine '{engine}'"
             if settings.adapter is None and engine is not None
@@ -222,7 +226,7 @@ def _resolve_adapter(
             required=True,
             message=f"phlo-transform has no adapter for {source}",
             suggestions=[
-                f"Select a query engine phlo-transform runs on ({', '.join(BINARY_ADAPTERS)}) "
+                f"Select a query engine phlo-transform runs on ({', '.join(adapters)}) "
                 "with capabilities.defaults.query_engine",
                 "Or set PHLO_TRANSFORM_ADAPTER to one of them",
             ],
@@ -231,12 +235,39 @@ def _resolve_adapter(
     return adapter, session
 
 
+def _env_name(dialect: str, setting: str) -> str:
+    return f"PHLO_{dialect}_{setting}".upper().replace("-", "_")
+
+
+def _session_environment(adapter: str, session: EngineSession | None) -> dict[str, str | None]:
+    """Carry a session to an adapter through its ``PHLO_<DIALECT>_*`` variables.
+
+    The engine reads every adapter's connection from variables named after the
+    dialect (``PHLO_CLICKHOUSE_ENDPOINT``, ``PHLO_SNOWFLAKE_ACCOUNT``), so a
+    session's endpoint, user, password and named options map onto them without
+    phlo knowing the adapter. Variables the session does not set are cleared,
+    so an inherited value never points a run at another target.
+    """
+
+    if session is None:
+        return {}
+    environment: dict[str, str | None] = {
+        _env_name(adapter, "endpoint"): session.endpoint,
+        _env_name(adapter, "user"): session.user,
+        _env_name(adapter, "password"): session.password,
+    }
+    for name, value in session.options.items():
+        environment[_env_name(adapter, name)] = value
+    return environment
+
+
 def adapter_invocation(
     runtime: RuntimeContext | None,
     settings: TransformSettings,
     *,
     infer: bool = True,
     discover: bool = False,
+    binary: Path | None = None,
 ) -> tuple[list[str], dict[str, str | None]]:
     """Return the binary's adapter flags and the environment that carries secrets.
 
@@ -246,18 +277,29 @@ def adapter_invocation(
     attaches the project's tables. Explicit ``PHLO_TRANSFORM_*`` settings win.
     Passwords and setup SQL travel in the environment, never on the command
     line. ``infer`` is False for CLI calls where the engine's own default and
-    error guidance should apply when nothing at all is configured.
+    error guidance should apply when nothing at all is configured. With
+    ``binary``, the adapter must be one the binary reports it ships.
     """
 
     resolution = _query_engine_resolution(runtime, discover=discover)
     session = _engine_session(resolution) if resolution is not None else None
-    adapter, session = _resolve_adapter(settings, resolution, session, infer=infer)
+    adapters = (
+        binary_capabilities(binary, settings).adapters if binary is not None else DEFAULT_ADAPTERS
+    )
+    adapter, session = _resolve_adapter(
+        settings, resolution, session, infer=infer, adapters=adapters
+    )
     if adapter is None:
         return [], {}
 
     environment: dict[str, str | None] = {}
     if session is not None and session.ca_file:
         environment["SSL_CERT_FILE"] = session.ca_file
+
+    if adapter not in {"trino", "duckdb"}:
+        # Every other adapter takes its connection from the environment only.
+        environment.update(_session_environment(adapter, session))
+        return ["--adapter", adapter], environment
 
     if adapter == "duckdb":
         args = ["--adapter", "duckdb"]
@@ -294,10 +336,11 @@ def adapter_args(
     settings: TransformSettings,
     *,
     infer: bool = True,
+    binary: Path | None = None,
 ) -> list[str]:
     """Return only the adapter flags; secrets need ``adapter_invocation``'s environment."""
 
-    args, _environment = adapter_invocation(runtime, settings, infer=infer)
+    args, _environment = adapter_invocation(runtime, settings, infer=infer, binary=binary)
     return args
 
 
@@ -390,19 +433,29 @@ def _run_models(
     runtime: RuntimeContext | None,
 ) -> RunGroupResult:
     """Run selected models once, preserving node outcomes and invocation errors."""
-    if runtime is not None and runtime.tags.get("phlo/full_refresh_asset") in models:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message="Native full refresh is unsupported: --force does not replace incremental data",
-            suggestions=[
-                "Use an engine-supported replacement plan instead of phlo/full_refresh_asset"
-            ],
-        )
     args = ["run"]
     for model in models.values():
         args.extend(["--select", model.name])
-    adapter, environment = adapter_invocation(runtime, settings)
+    full_refresh = runtime is not None and runtime.tags.get(FULL_REFRESH_RUN_TAG) in models
+    partition_key = runtime.partition_key if runtime is not None else None
+    partitioned = [model.name for model in models.values() if model.partition_column]
+    if full_refresh:
+        require_feature(workspace.binary, settings, "full_refresh", "rebuild models from scratch")
+        args.append("--full-refresh")
+    elif partition_key and partitioned:
+        if len(partitioned) != len(models):
+            raise PhloCapabilitySetupError(
+                capability="transform",
+                required=True,
+                message=(
+                    f"partition {partition_key} was requested for a run that also selects "
+                    "unpartitioned transform models"
+                ),
+                suggestions=["Materialize partitioned and unpartitioned models separately"],
+            )
+        require_feature(workspace.binary, settings, "partition_key", "run one partition")
+        args.extend(["--partition-key", _partition_date(partition_key)])
+    adapter, environment = adapter_invocation(runtime, settings, binary=workspace.binary)
     args.extend(["--jobs", str(settings.jobs), *adapter])
     payload, invocation = run_json(
         workspace.binary,
@@ -434,6 +487,12 @@ def _run_models(
             else None
         ),
     )
+
+
+def _partition_date(partition_key: str) -> str:
+    """Return the ISO day of a daily partition key (``2026-09-10``)."""
+
+    return partition_key.strip()[:10]
 
 
 def _model_results(
@@ -549,9 +608,17 @@ def build_workspace_asset_specs(
             (stages[dep] + bool(workspace.tests_for(models[dep].name)) for dep in graph[key]),
             default=0,
         )
+    # A run's assets share one partitioning, so daily-partitioned models
+    # group apart from unpartitioned ones at the same stage.
+    def _group_of(key: str) -> tuple[int, bool]:
+        return stages[key], models[key].partition_column is not None
+
     run_groups = {
-        stage: RunGroupSpec(name=f"transform_{stage}", fn=_group_runner)
-        for stage in set(stages.values())
+        group: RunGroupSpec(
+            name=f"transform_{group[0]}" + ("_daily" if group[1] else ""),
+            fn=_group_runner,
+        )
+        for group in {_group_of(key) for key in models}
     }
     specs: list[AssetSpec] = []
     for model in workspace.models:
@@ -594,6 +661,7 @@ def build_workspace_asset_specs(
                     "tool": "phlo-transform",
                     "provider": "transform",
                     ASSET_TYPE_TAG: TRANSFORM,
+                    FULL_REFRESH_TAG: SUPPORTED,
                     **model_approval(tags=tuple(model.tags)),
                 },
                 metadata={
@@ -608,12 +676,18 @@ def build_workspace_asset_specs(
                     "transform_sources": list(model.sources),
                     "transform_source_assets": source_assets,
                     "transform_workspace": str(workspace.root),
+                    **(
+                        {"transform_partition_column": model.partition_column}
+                        if model.partition_column
+                        else {}
+                    ),
                 },
                 deps=deps,
+                partitions=PartitionSpec(kind="daily") if model.partition_column else None,
                 checks=_check_specs(workspace, model, key),
                 run=RunSpec(
                     fn=_runner,
-                    group=run_groups[stages[key]] if settings.group_execution else None,
+                    group=run_groups[_group_of(key)] if settings.group_execution else None,
                 ),
             )
         )

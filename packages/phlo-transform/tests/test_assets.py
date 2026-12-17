@@ -37,10 +37,9 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].group == "analytics"
     assert specs[1].metadata["transform_model"] == "analytics.orders"
     assert specs[1].metadata["transform_engine"] == "phlo-transform"
-    # Declared role, read by shared code instead of the engine name. Native
-    # full refresh is unsupported, so it must not be declared.
+    # Declared role and ability, read by shared code instead of the engine name.
     assert is_transform(specs[1])
-    assert not supports_full_refresh(specs[1])
+    assert supports_full_refresh(specs[1])
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
 
@@ -527,12 +526,77 @@ def test_adapter_args_refuse_an_engine_without_a_session(
 def test_adapter_args_refuse_a_dialect_the_binary_lacks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The installed binary's own report decides which dialects it can run."""
     monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
-    session = EngineSession(dialect="clickhouse", endpoint="http://clickhouse:8123")
-    _use_engine(monkeypatch, _resolution("clickhouse", _SessionEngine(session)))
+    session = EngineSession(dialect="exasol", endpoint="http://exasol:8563")
+    _use_engine(monkeypatch, _resolution("exasol", _SessionEngine(session)))
 
     with pytest.raises(PhloCapabilitySetupError, match="no adapter for the project's query engine"):
-        adapter_args(FakeRuntimeContext(), TransformSettings(_project_root=tmp_path))
+        adapter_args(
+            FakeRuntimeContext(),
+            TransformSettings(_project_root=tmp_path),
+            binary=tmp_path / "phlo-transform",
+        )
+
+
+def test_session_dialects_reach_any_adapter_the_binary_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dialect phlo has no code for runs once the binary ships its adapter."""
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
+    session = EngineSession(
+        dialect="snowflake",
+        endpoint="https://acme.snowflakecomputing.com",
+        user="PHLO",
+        ca_file="/ca",
+        options={"account": "acme", "warehouse": "WH", "token": "pat-secret"},
+    )
+    _use_engine(monkeypatch, _resolution("snowflake", _SessionEngine(session)))
+
+    args, environment = adapter_invocation(
+        FakeRuntimeContext(),
+        TransformSettings(_project_root=tmp_path),
+        binary=tmp_path / "phlo-transform",
+    )
+
+    assert args == ["--adapter", "snowflake"]
+    assert environment == {
+        "SSL_CERT_FILE": "/ca",
+        "PHLO_SNOWFLAKE_ENDPOINT": "https://acme.snowflakecomputing.com",
+        "PHLO_SNOWFLAKE_USER": "PHLO",
+        # Unset session fields clear inherited values instead of leaking them in.
+        "PHLO_SNOWFLAKE_PASSWORD": None,
+        "PHLO_SNOWFLAKE_ACCOUNT": "acme",
+        "PHLO_SNOWFLAKE_WAREHOUSE": "WH",
+        "PHLO_SNOWFLAKE_TOKEN": "pat-secret",
+    }
+
+
+def test_clickhouse_session_reaches_the_clickhouse_adapter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    monkeypatch.delenv("PHLO_TRANSFORM_TRINO_ENDPOINT", raising=False)
+    session = EngineSession(
+        dialect="clickhouse",
+        endpoint="http://clickhouse:8123",
+        user="phlo",
+        password="ch-secret",
+        options={"database": "analytics"},
+    )
+    _use_engine(monkeypatch, _resolution("clickhouse", _SessionEngine(session)))
+
+    args, environment = adapter_invocation(
+        FakeRuntimeContext(),
+        TransformSettings(_project_root=tmp_path),
+        binary=tmp_path / "phlo-transform",
+    )
+
+    assert args == ["--adapter", "clickhouse"]
+    assert "ch-secret" not in " ".join(args)
+    assert environment["PHLO_CLICKHOUSE_PASSWORD"] == "ch-secret"
+    assert environment["PHLO_CLICKHOUSE_DATABASE"] == "analytics"
 
 
 def test_adapter_args_never_point_trino_at_another_engine(
@@ -565,3 +629,138 @@ def test_phlo_approve_model_tag_holds_publication(
     specs = build_workspace_asset_specs(tmp_path, transform_settings)
 
     assert [spec.tags.get("phlo/approve") for spec in specs] == [None, "required"]
+
+
+def _capture_runs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    seen: list[list[str]] = []
+
+    def fake_run_json(binary, args, *, settings, root, environment=None):
+        seen.append(list(args))
+        return {"status": "passed", "models": [], "tests": []}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", fake_run_json)
+    return seen
+
+
+def test_full_refresh_tag_rebuilds_the_named_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    seen = _capture_runs(monkeypatch)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    list(specs["orders"].run.fn(FakeRuntimeContext(tags={"phlo/full_refresh_asset": "orders"})))
+    list(specs["orders"].run.fn(FakeRuntimeContext(tags={"phlo/full_refresh_asset": "other"})))
+
+    assert "--full-refresh" in seen[0]
+    assert "--full-refresh" not in seen[1]
+
+
+def test_full_refresh_needs_a_binary_that_supports_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    from phlo_transform.binary import BinaryCapabilities
+
+    old = BinaryCapabilities(version="0.1.0", contract=1, adapters=("duckdb",), features=frozenset())
+    monkeypatch.setattr("phlo_transform.binary.binary_capabilities", lambda *a, **k: old)
+    seen = _capture_runs(monkeypatch)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    with pytest.raises(PhloCapabilitySetupError, match="no 'full_refresh' feature"):
+        specs["orders"].run.fn(FakeRuntimeContext(tags={"phlo/full_refresh_asset": "orders"}))
+    assert seen == []
+
+
+def _partitioned(fake_workspace, monkeypatch: pytest.MonkeyPatch):
+    from dataclasses import replace
+
+    daily = replace(
+        fake_workspace.models[1], incremental_strategy="partition", incremental_columns=("d",)
+    )
+    workspace = replace(fake_workspace, models=(fake_workspace.models[0], daily))
+    monkeypatch.setattr("phlo_transform.assets.load_workspace", lambda *args, **kwargs: workspace)
+    return workspace
+
+
+def test_single_column_partition_models_become_daily_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    _partitioned(fake_workspace, monkeypatch)
+    seen = _capture_runs(monkeypatch)
+
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    assert specs["orders"].partitions is not None
+    assert specs["orders"].partitions.kind == "daily"
+    assert specs["orders"].metadata["transform_partition_column"] == "d"
+    assert specs["stg_orders"].partitions is None
+    # A run's assets share one partitioning, so they never share a run group.
+    assert specs["orders"].run.group.name != specs["stg_orders"].run.group.name
+
+    list(specs["orders"].run.fn(FakeRuntimeContext(partition_key="2026-09-10")))
+    assert seen[0][seen[0].index("--partition-key") + 1] == "2026-09-10"
+
+
+def test_multi_column_partition_models_stay_unpartitioned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    from dataclasses import replace
+
+    wide = replace(
+        fake_workspace.models[1],
+        incremental_strategy="partition",
+        incremental_columns=("d", "region"),
+    )
+    workspace = replace(fake_workspace, models=(fake_workspace.models[0], wide))
+    monkeypatch.setattr("phlo_transform.assets.load_workspace", lambda *args, **kwargs: workspace)
+
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    assert specs["orders"].partitions is None
+
+
+def test_a_partition_never_runs_unpartitioned_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    workspace = _partitioned(fake_workspace, monkeypatch)
+    seen = _capture_runs(monkeypatch)
+    models = {"stg_orders": workspace.models[0], "orders": workspace.models[1]}
+
+    with pytest.raises(PhloCapabilitySetupError, match="also selects unpartitioned"):
+        assets_module._run_models(
+            workspace, models, transform_settings, FakeRuntimeContext(partition_key="2026-09-10")
+        )
+    assert seen == []
+
+
+def test_binary_capabilities_are_read_once_and_old_binaries_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import stat
+
+    from phlo_transform import binary as binary_module
+
+    monkeypatch.undo()
+    settings = TransformSettings(_project_root=tmp_path)
+    calls = tmp_path / "calls"
+    engine = tmp_path / "phlo-transform"
+    report = {"ok": True, "version": "0.1.0", "contract": 1, "adapters": ["duckdb"], "features": []}
+    engine.write_text(
+        "#!/bin/sh\n"
+        f"echo x >> {calls}\n"
+        f"echo '{json.dumps(report)}'\n"
+    )
+    engine.chmod(engine.stat().st_mode | stat.S_IEXEC)
+
+    first = binary_module.binary_capabilities(engine, settings)
+    second = binary_module.binary_capabilities(engine, settings)
+
+    assert first == second
+    assert first.adapters == ("duckdb",)
+    assert len(calls.read_text().splitlines()) == 1
+
+    old = tmp_path / "old-phlo-transform"
+    old.write_text("#!/bin/sh\necho 'error: unrecognized subcommand' >&2\nexit 2\n")
+    old.chmod(old.stat().st_mode | stat.S_IEXEC)
+    with pytest.raises(PhloCapabilitySetupError, match="does not report its capabilities"):
+        binary_module.binary_capabilities(old, settings)

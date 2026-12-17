@@ -78,7 +78,9 @@ def _forward(
             if adapter_override
             else settings
         )
-        adapter, environment = adapter_invocation(None, effective, infer=False, discover=True)
+        adapter, environment = adapter_invocation(
+            None, effective, infer=False, discover=True, binary=workspace.binary
+        )
         args = [*args, *adapter]
     invocation = run_cli(
         workspace.binary,
@@ -139,8 +141,10 @@ def check_cmd(as_json: bool) -> None:
 @click.option("--upstream", is_flag=True, help="Include transitive dependencies.")
 @click.option("--downstream", is_flag=True, help="Include transitive dependents.")
 @click.option("--force", is_flag=True, help="Plan a rebuild regardless of state.")
+@click.option("--full-refresh", is_flag=True, help="Plan rebuilding selected models from scratch.")
+@click.option("--partition-key", default=None, help="Plan one day (YYYY-MM-DD) of partition models.")
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (trino or duckdb).")
+@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def plan_cmd(
     select: tuple[str, ...],
@@ -148,6 +152,8 @@ def plan_cmd(
     upstream: bool,
     downstream: bool,
     force: bool,
+    full_refresh: bool,
+    partition_key: str | None,
     ref: str | None,
     adapter: str | None,
     as_json: bool,
@@ -155,6 +161,7 @@ def plan_cmd(
     """Explain what would change and why."""
     settings = _settings()
     args = _selection_args(select, exclude, upstream, downstream, force, ref)
+    args.extend(_rebuild_args(full_refresh, partition_key))
     _forward(
         _require_workspace(settings),
         "plan",
@@ -172,8 +179,18 @@ def plan_cmd(
 @click.option("--upstream", is_flag=True, help="Include transitive dependencies.")
 @click.option("--downstream", is_flag=True, help="Include transitive dependents.")
 @click.option("--force", is_flag=True, help="Rebuild selected models regardless of state.")
+@click.option(
+    "--full-refresh",
+    is_flag=True,
+    help="Rebuild selected models from scratch; incremental tables are recreated.",
+)
+@click.option(
+    "--partition-key",
+    default=None,
+    help="Rebuild one day (YYYY-MM-DD) of single-column partition models.",
+)
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (trino or duckdb).")
+@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def run_cmd(
     select: tuple[str, ...],
@@ -181,6 +198,8 @@ def run_cmd(
     upstream: bool,
     downstream: bool,
     force: bool,
+    full_refresh: bool,
+    partition_key: str | None,
     ref: str | None,
     adapter: str | None,
     as_json: bool,
@@ -189,6 +208,7 @@ def run_cmd(
     enforce_surface_mutation_authorization("transform.run", get_transform_adapter)
     settings = _settings()
     args = _selection_args(select, exclude, upstream, downstream, force, ref)
+    args.extend(_rebuild_args(full_refresh, partition_key))
     _forward(
         _require_workspace(settings),
         "run",
@@ -203,7 +223,7 @@ def run_cmd(
 @transform_group.command("test")
 @click.option("--select", "select", multiple=True, help="Model selector (repeatable).")
 @click.option("--ref", default=None, help="Logical environment / Nessie reference.")
-@click.option("--adapter", default=None, help="Execution adapter (trino or duckdb).")
+@click.option("--adapter", default=None, help="Execution adapter (one the engine reports: phlo-transform capabilities).")
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
 def test_cmd(select: tuple[str, ...], ref: str | None, adapter: str | None, as_json: bool) -> None:
     """Run workspace tests against the selected models."""
@@ -405,6 +425,16 @@ def _selection_args(
     if ref:
         args.extend(["--ref", ref])
     return args
+
+
+def _rebuild_args(full_refresh: bool, partition_key: str | None) -> list[str]:
+    if full_refresh and partition_key:
+        raise click.UsageError("--full-refresh and --partition-key cannot be combined")
+    if full_refresh:
+        return ["--full-refresh"]
+    if partition_key:
+        return ["--partition-key", partition_key]
+    return []
 
 
 TransformCliPlugin = cli_command_plugin_class(

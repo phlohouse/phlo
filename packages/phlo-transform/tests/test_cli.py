@@ -72,6 +72,33 @@ def test_run_forwards_selection_and_exit_code(
     assert calls == [["run", "--select", "analytics.orders", "--force", "--adapter", "duckdb"]]
 
 
+def test_run_forwards_full_refresh_and_partition_runs(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run_cli(binary, args, *, settings, root, extra_args=None, environment=None):
+        calls.append(list(args))
+        return _invocation("")
+
+    monkeypatch.setattr(cli_plugin, "run_cli", fake_run_cli)
+    runner = CliRunner()
+
+    refresh = runner.invoke(cli_plugin.transform_group, ["run", "--full-refresh"])
+    day = runner.invoke(cli_plugin.transform_group, ["plan", "--partition-key", "2026-09-10"])
+    both = runner.invoke(
+        cli_plugin.transform_group, ["run", "--full-refresh", "--partition-key", "2026-09-10"]
+    )
+
+    assert refresh.exit_code == 0, refresh.output
+    assert day.exit_code == 0, day.output
+    assert "--full-refresh" in calls[0]
+    assert calls[1][calls[1].index("--partition-key") + 1] == "2026-09-10"
+    assert both.exit_code != 0
+    assert "cannot be combined" in both.output
+    assert len(calls) == 2
+
+
 def test_use_writes_project_marker(monkeypatch: pytest.MonkeyPatch, cli_env: Path) -> None:
     monkeypatch.setattr("phlo.plugins.discovery.discover_plugins", lambda **kwargs: None)
     monkeypatch.setattr("phlo.plugins.discovery.get_global_registry", lambda: _Registry())

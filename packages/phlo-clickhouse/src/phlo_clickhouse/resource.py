@@ -30,7 +30,12 @@ import pandas as pd
 import pyarrow as pa
 
 from phlo.capabilities import CapabilitySupport
-from phlo.capabilities.interfaces import QueryPreviewResult, QueryRows, TableStore
+from phlo.capabilities.interfaces import (
+    EngineSession,
+    QueryPreviewResult,
+    QueryRows,
+    TableStore,
+)
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
@@ -118,6 +123,25 @@ class ClickHouseResource(TableStore):
             return [list(row) for row in result.result_rows]
         finally:
             client.close()
+
+    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+        """Describe the ClickHouse session another SQL tool opens (``SessionQueryEngine``).
+
+        ClickHouse has databases, not catalogs, so the default database is a
+        named option. ``read_only`` callers rely on the user's own grants.
+        """
+        del read_only
+        settings = self._settings()
+        secure = self.secure if self.secure is not None else settings.clickhouse_secure
+        host = self.host or settings.clickhouse_host
+        port = self.port or settings.clickhouse_http_port
+        return EngineSession(
+            dialect="clickhouse",
+            endpoint=f"{'https' if secure else 'http'}://{host}:{port}",
+            user=self.user or settings.clickhouse_user,
+            password=self.password or settings.clickhouse_password or None,
+            options={"database": self.database or settings.clickhouse_db},
+        )
 
     def query(self, sql: str) -> QueryRows:
         """Run one statement and return its columns, ClickHouse type names and rows."""
