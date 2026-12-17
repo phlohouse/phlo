@@ -39,9 +39,7 @@ from phlo.cli.output import user_error
     help="Container backend for this command.",
 )
 @click.option("--feed", is_flag=True, hidden=True, help="Write the screen's feed (internal).")
-def monitor_cmd(
-    env: str | None, api_url: str | None, backend_name: str | None, feed: bool
-) -> None:
+def monitor_cmd(env: str | None, api_url: str | None, backend_name: str | None, feed: bool) -> None:
     """Watch the lakehouse live: services, assets, pipelines and runs.
 
     Each service's CPU, memory, network and disk with a line of the last

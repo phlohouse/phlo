@@ -34,9 +34,7 @@ def test_sizes_read_as_bytes(text: str, expected: int | None) -> None:
 
 
 def test_a_stats_line_becomes_a_sample() -> None:
-    sample = parse_usage_line(
-        "abc\t/fresh-trino-1\t153.20%\t1.5GiB / 4GiB\t1kB / 2kB\t3MB / 4MB"
-    )
+    sample = parse_usage_line("abc\t/fresh-trino-1\t153.20%\t1.5GiB / 4GiB\t1kB / 2kB\t3MB / 4MB")
     assert sample is not None
     assert sample.container == "fresh-trino-1"
     assert sample.cpu_percent == pytest.approx(153.2)

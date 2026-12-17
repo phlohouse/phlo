@@ -2,8 +2,11 @@
 
 The screen is a Go program (``go/``). A wheel holds one binary for each
 platform phlo supports, so installing it needs no Go and no network. Building
-a wheel needs Go; without it the wheel has no screen, and ``phlo monitor``
-says so. Release builds check that every binary is in the wheel.
+a wheel needs Go. Without Go the wheel is built with no screen, so phlo
+still installs anywhere (container images build phlo from source), and
+``phlo monitor`` there says the screen is missing and how to get it. The
+release build checks that the published wheel holds every platform's screen.
+An editable install compiles the screen on first use.
 """
 
 from __future__ import annotations
@@ -31,12 +34,15 @@ def build_screens(out: Path, version: str) -> list[Path]:
     """Compile the screen for every target into ``out/<os>-<arch>/``."""
     go = shutil.which("go")
     if go is None:
-        print("phlo-monitor: Go is not installed, so this wheel has no screen")
+        print(
+            "phlo-monitor: Go is not installed, so this wheel has no screen and "
+            "`phlo monitor` will say so. Install Go (https://go.dev/dl/) to include it."
+        )
         return []
     built = []
     for goos, goarch in TARGETS:
         name = "phlo-monitor.exe" if goos == "windows" else "phlo-monitor"
-        target = out / f"{goos}-{goarch}" / name
+        target = (out / f"{goos}-{goarch}" / name).resolve()
         target.parent.mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "GOOS": goos, "GOARCH": goarch, "CGO_ENABLED": "0"}
         subprocess.run(

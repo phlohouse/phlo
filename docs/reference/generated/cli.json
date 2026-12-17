@@ -1,5 +1,5 @@
 {
-  "command_count": 259,
+  "command_count": 260,
   "commands": [
     {
       "capabilities": {
@@ -7371,6 +7371,88 @@
           "options": [],
           "required": false,
           "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo monitor",
+      "description": "Watch the lakehouse live: services, assets, pipelines and runs.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Environment to read assets and pipelines from.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "phlo-api to read, when it is not the one this project's stack publishes.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "api_url",
+          "nargs": 1,
+          "options": [
+            "--api-url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "docker",
+            "podman",
+            "auto"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Container backend for this command.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "backend_name",
+          "nargs": 1,
+          "options": [
+            "--backend"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Write the screen's feed (internal).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "feed",
+          "nargs": 1,
+          "options": [
+            "--feed"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },

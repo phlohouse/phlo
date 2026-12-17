@@ -25,9 +25,8 @@ from typing import IO, Any
 from phlo.monitor.lakehouse import ApiError, LakehouseApi
 from phlo.monitor.runs import RunsSnapshot, RunsSource
 from phlo.monitor.services import ServiceMonitor, ServiceRow, ServiceSnapshot, uptime
-from phlo.monitor.text import parse_time, span
+from phlo.monitor.text import span
 from phlo.runs.journal import short_run_id
-from phlo.runs.render import duration
 
 SERVICES_SECONDS = 2.0
 RUNS_SECONDS = 3.0
@@ -107,7 +106,9 @@ class Feed:
             self._out.write(line + "\n")
             self._out.flush()
 
-    def event(self, text: str, severity: str = "info", who: str = "", at: datetime | None = None) -> None:
+    def event(
+        self, text: str, severity: str = "info", who: str = "", at: datetime | None = None
+    ) -> None:
         """Write a line for the screen's events."""
         self.send(
             "event",
@@ -180,9 +181,7 @@ class Feed:
                     "slow": bool(now and now.slow),
                 }
             )
-        self.send(
-            "runs", {"available": snapshot.available, "note": snapshot.note, "runs": rows}
-        )
+        self.send("runs", {"available": snapshot.available, "note": snapshot.note, "runs": rows})
 
     def _run_events(self, snapshot: RunsSnapshot) -> None:
         for run in snapshot.runs:
@@ -279,7 +278,13 @@ class Feed:
         return reply
 
     def _confirm(
-        self, title: str, lines: Iterable[str], yes: str, run: Callable[[], str], *, danger: bool = False
+        self,
+        title: str,
+        lines: Iterable[str],
+        yes: str,
+        run: Callable[[], str],
+        *,
+        danger: bool = False,
     ) -> dict[str, Any]:
         token = secrets.token_hex(8)
         self._plans[token] = _Plan(run=run)
@@ -357,7 +362,9 @@ class Feed:
             result = response.get("result") or {}
             ids = result.get("run_ids") or ([result["run_id"]] if result.get("run_id") else [])
             started = ", ".join(short_run_id(str(run_id)) for run_id in ids)
-            self.event(f"materialize started{': run ' + started if started else ''}", "ok", asset_id)
+            self.event(
+                f"materialize started{': run ' + started if started else ''}", "ok", asset_id
+            )
             self._refresh_lakehouse()
             return f"materializing {asset_id}" + (f" · run {started}" if started else "")
 
@@ -614,4 +621,4 @@ def main(sources: MonitorSources) -> None:
     Feed(sources, sys.stdout).serve(sys.stdin)
 
 
-__all__ = ["Feed", "MonitorSources", "job_label", "main", "parse_time", "duration"]
+__all__ = ["Feed", "MonitorSources", "job_label", "main"]

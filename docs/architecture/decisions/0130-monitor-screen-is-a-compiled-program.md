@@ -1,0 +1,28 @@
+# ADR 0130: The Monitor's Screen Is a Compiled Program Fed by phlo
+
+## Status
+
+Accepted (2026-12-17).
+
+- Decision owner: Phlo project maintainers
+
+## Context
+
+`phlo monitor` is a live terminal view of a lakehouse: its services with CPU, memory, network and disk, its assets and their freshness, its pipelines and their runs, and the run journal. It should feel like a well-made terminal monitor: one bar a cell high, rows that glide when the order changes, numbers that ease to new readings, colors drawn from the terminal's own theme. The reference is the agent monitor in rex-stack (MIT), which has its own cell canvas, raw terminal handling and OKLab palette in Go.
+
+A Python terminal UI framework could not match that finish without rebuilding the same canvas, and it redraws more slowly. Everything the monitor reads (the container runtime, phlo-api, the run journal) is already reached through phlo's Python code, with phlo's settings, credentials and backend selection.
+
+## Decision
+
+1. **Two processes.** The screen is a Go program, `phlo-monitor`, that only draws. `phlo monitor` starts it, and it starts `phlo monitor --feed` as its child. The feed (`phlo.monitor.feed`) reads the sources and writes one JSON message per line; the screen writes requests back on the feed's stdin. A quit or Ctrl-C on the screen ends both.
+2. **Nothing changes without a confirmation.** An action (restart, materialize, launch, pause or resume a schedule, cancel, retry) is a `plan` request first. The feed answers with what will happen and a single-use token, the screen shows it, and only `y` sends `do` with that token. Actions go through the same phlo-api and `phlo services` paths as the CLI, with the same authorization.
+3. **The screen ships in a wheel, for every platform.** The `phlo-monitor` package builds one `py3-none-any` wheel that carries the screen compiled for Linux, macOS and Windows on amd64 and arm64, so the release still has one wheel per package and installing phlo needs no Go. phlo depends on it. CI and the release build compile with the Go version in `go.mod` and fail when the wheel lacks any platform's screen.
+4. **Source builds stay installable.** A wheel built from source without Go has no screen, so container images that install phlo from source keep building. `phlo monitor` then says the screen is missing and how to get it. A checkout (editable install) compiles the screen on first use into the user's cache when Go is installed.
+5. **rex-stack code is kept with its license.** The canvas, palette and terminal code reused from rex-stack keep their attribution, and the package carries rex-stack's MIT notice.
+
+## Consequences
+
+- The monitor redraws at 20 frames a second without loading the Python process that reads the sources.
+- Contributors who change the screen need Go 1.24 or newer; the Go code has its own `go test` and `go vet` in the package tests.
+- The phlo-monitor wheel is about 7 MB, as it holds six binaries.
+- Anything a later screen (a web view, an editor panel) needs can come from the same feed.

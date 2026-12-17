@@ -68,7 +68,10 @@ def test_assets_are_read_page_by_page_in_the_environment() -> None:
     ("response", "expected"),
     [
         (httpx.Response(401, json={"detail": "no token"}), "refused the request (401): no token"),
-        (httpx.Response(503, json={"error": {"message": "Dagster is unavailable."}}), "503: Dagster"),
+        (
+            httpx.Response(503, json={"error": {"message": "Dagster is unavailable."}}),
+            "503: Dagster",
+        ),
         (httpx.Response(500, text="boom"), "500: boom"),
         (httpx.Response(409, json={"other": 1}), '409: {"other": 1}'),
         (httpx.Response(200, text="not json"), "not JSON"),
@@ -135,7 +138,9 @@ def test_launch_run_and_schedule_actions_send_the_api_contract() -> None:
     assert json.loads(recorder.requests[-1].content)["expected_status"] == "STOPPED"
 
 
-GATEWAYLESS = {"phlo-api": {"ports": [{"target": 4000, "published": "4100", "host_ip": "127.0.0.1"}]}}
+GATEWAYLESS = {
+    "phlo-api": {"ports": [{"target": 4000, "published": "4100", "host_ip": "127.0.0.1"}]}
+}
 
 
 def test_the_target_is_the_port_the_stack_publishes(tmp_path: Path) -> None:

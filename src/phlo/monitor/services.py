@@ -297,9 +297,7 @@ def _newest_per_service(details: Iterable[ContainerDetail]) -> list[ContainerDet
     return sorted(chosen.values(), key=lambda detail: detail.service)
 
 
-def _changed(
-    row: ServiceRow, before: tuple[str, int, bool], now: datetime
-) -> list[ServiceChange]:
+def _changed(row: ServiceRow, before: tuple[str, int, bool], now: datetime) -> list[ServiceChange]:
     status, restarts, out_of_memory = before
     name = row.service
     found: list[ServiceChange] = []
@@ -323,9 +321,7 @@ def _changed(
         )
     if row.cpu is not None and _sustained_spike(list(row.cpu_history)):
         found.append(
-            ServiceChange(
-                now, name, "spike", f"{name} CPU has stayed at {row.cpu:.0f}%", "warning"
-            )
+            ServiceChange(now, name, "spike", f"{name} CPU has stayed at {row.cpu:.0f}%", "warning")
         )
     return found
 
@@ -339,7 +335,11 @@ def _sustained_spike(history: list[float]) -> bool:
         return False
     # The sample before the high run was not high, so this is its first report;
     # a calm level is needed between episodes so a busy service is not repeated.
-    earlier = [value for value in history[:-_SPIKE_SAMPLES] if value >= _SPIKE_PERCENT or value < _CALM_PERCENT]
+    earlier = [
+        value
+        for value in history[:-_SPIKE_SAMPLES]
+        if value >= _SPIKE_PERCENT or value < _CALM_PERCENT
+    ]
     return before < _SPIKE_PERCENT and (not earlier or earlier[-1] < _CALM_PERCENT)
 
 

@@ -94,7 +94,9 @@ from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_
 from phlo_dagster.wap_wait import WapOutcome, wait_for_wap_outcome
 
 
-_EXCEPTION_LINE = re.compile(r"^(?:[A-Za-z_][\w.]*\.)?(?P<name>[A-Z]\w*(?:Error|Exception)): (?P<message>.+)")
+_EXCEPTION_LINE = re.compile(
+    r"^(?:[A-Za-z_][\w.]*\.)?(?P<name>[A-Z]\w*(?:Error|Exception)): (?P<message>.+)"
+)
 
 
 def _readable_output(lines: list[str], limit: int = 8) -> list[str]:
@@ -189,9 +191,7 @@ def _materialization_failure(
         return command_failed_error(
             "materialization", exit_code=returncode, run=f"phlo logs --run {failed.run_id[:8]}"
         )
-    unknown = unknown_selection_hint(output, selection) or unknown_partition_hint(
-        output, selection
-    )
+    unknown = unknown_selection_hint(output, selection) or unknown_partition_hint(output, selection)
     if unknown is not None:
         return command_failed_error(
             "materialization", exit_code=returncode, details=unknown, run="phlo status"

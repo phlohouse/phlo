@@ -181,7 +181,11 @@ class LakehouseApi:
 
     def launch(self, job_id: str, partition: str | None = None) -> dict[str, Any]:
         """Start a run of a pipeline, of one partition when its assets are partitioned."""
-        body: dict[str, Any] = {"idempotency_key": str(uuid4()), "dry_run": False, "confirmed": True}
+        body: dict[str, Any] = {
+            "idempotency_key": str(uuid4()),
+            "dry_run": False,
+            "confirmed": True,
+        }
         if partition:
             body["partition_key"] = partition
         return dict(self._post(f"/api/v1/jobs/{quote(job_id, safe='')}/launch", body))
