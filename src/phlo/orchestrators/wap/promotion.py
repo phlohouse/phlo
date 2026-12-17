@@ -72,7 +72,9 @@ class WapRunStore(Protocol):
     ID), ``tags`` (the launch's WAP tags), ``status`` (a terminal state name
     such as ``success``, ``failure`` or ``canceled``; anything else is active)
     and optionally ``asset_selection`` (asset keys, as strings or objects with
-    ``to_user_string()``) and ``job_name``.
+    ``to_user_string()``) and ``job_name``. A store may name its orchestrator
+    in ``orchestrator`` (``dagster`` when absent) for failure reasons such as
+    ``airflow_run_failed``.
     """
 
     def terminal_runs(self, *, updated_after: datetime) -> Iterable[Any]:
@@ -489,6 +491,22 @@ def _cleanup_owned_wap_branch(
     except Exception:
         logger.warning("wap_branch_cleanup_failed", branch_name=branch_name, exc_info=True)
         return False
+
+
+def _release_run_query_catalog(
+    query_catalog_manager: RefQueryCatalogManager | None, branch_name: str
+) -> None:
+    """Drop an ended run's query catalog; its branch stays for audit.
+
+    Best effort: a catalog that cannot be dropped now is dropped with the
+    branch by the cleanup sensor.
+    """
+    if query_catalog_manager is None or not _is_owned_wap_branch(branch_name):
+        return
+    try:
+        query_catalog_manager.drop_ref_query_catalog(branch_name)
+    except Exception:
+        logger.warning("wap_query_catalog_release_failed", branch_name=branch_name, exc_info=True)
 
 
 def _wap_branch_name(run_id: str) -> str:
@@ -1334,9 +1352,9 @@ def promote_wap_runs(
     """Publish pipeline branches whose runs succeeded with all checks passing.
 
     Scans terminal runs tagged with a WAP branch. Failed and cancelled runs
-    are terminalized in their durable reports but retain their branches and
-    optional query catalogs for audit until the cleanup sensor's retention
-    policy applies. For successful runs, verifies that no asset checks failed,
+    are terminalized in their durable reports and retain their branches for
+    audit until the cleanup sensor's retention policy applies; their query
+    catalogs are dropped at once. For successful runs, verifies that no asset checks failed,
     then advances the bound environment ref and cleans up. Failures are logged as
     warnings.
 
@@ -1419,6 +1437,9 @@ def _promote_runs(
         promoted += run_promoted
         blocked += run_blocked
 
+    if configured_strategy == WAP_STRATEGY_BRANCH:
+        _carry_out_discards(instance, catalog, query_catalog_manager)
+
     if promoted or blocked:
         logger.info(
             "wap_auto_promotion_sensor_completed",
@@ -1428,6 +1449,55 @@ def _promote_runs(
         )
 
     return evaluation_time.isoformat()
+
+
+def _carry_out_discards(
+    instance: WapRunStore,
+    catalog: Any,
+    query_catalog_manager: RefQueryCatalogManager | None,
+) -> None:
+    """Delete the staging data of runs someone asked to discard (``phlo wap discard``).
+
+    Each request is checked again here, against the run's report and every
+    orchestrator run of its logical id: a run that published anything, or
+    still has a run going, keeps its branch.
+    """
+    from phlo.wap_discard import WapDiscards, discard_refusal
+
+    discards = WapDiscards(_project_root())
+    for logical_run_id in discards.requested():
+        request = discards.read(logical_run_id)
+        try:
+            report = _evidence().read_report(logical_run_id)
+        except ValueError:
+            report = None
+        refusal = discard_refusal(report)
+        if request is None or report is None:
+            refusal = refusal or "damaged request"
+        elif refusal is None and any(
+            _normalized_run_status(run) is None
+            for run in instance.runs_with_logical_id(logical_run_id)
+        ):
+            # A re-execution is still going; try again on a later tick.
+            continue
+        if refusal is not None or request is None or report is None:
+            logger.warning("wap_discard_refused", run_id=logical_run_id, reason=refusal)
+            discards.finish(logical_run_id)
+            continue
+        branch_name = str(report["branch"])
+        if not _cleanup_owned_wap_branch(catalog, branch_name, query_catalog_manager):
+            logger.warning("wap_discard_incomplete", run_id=logical_run_id, branch_name=branch_name)
+            continue
+        write_wap_report(
+            logical_run_id,
+            status="cleanup_complete",
+            branch=branch_name,
+            cleanup_complete=True,
+            discarded_by=request["actor"],
+            discard_reason=request.get("reason"),
+        )
+        discards.finish(logical_run_id)
+        logger.info("wap_run_discarded", run_id=logical_run_id, branch_name=branch_name)
 
 
 def _all_checks_passed(instance: Any, run_id: str) -> bool:
@@ -1850,14 +1920,17 @@ def _promote_terminal_run(
     run_status = _normalized_run_status(run)
     if run_status in {"failed", "cancelled"}:
         # Failed WAP runs are audit artifacts, like quality-rejected
-        # runs. The cleanup sensor owns their eventual removal after its
-        # retention period; promotion must never clean them up eagerly.
+        # runs. The cleanup sensor owns their branch's eventual removal after
+        # its retention period; promotion must never delete it eagerly. The
+        # run's query catalog is only a way into that branch, recreated on
+        # demand, so it goes now rather than outliving the run (issue 1610).
+        _release_run_query_catalog(query_catalog_manager, branch_name)
         if not write_wap_report(
             _logical_run_id(run),
             status=run_status,
             branch=branch_name,
             dagster_run_id=run.run_id,
-            failure_reason=f"dagster_run_{run_status}",
+            failure_reason=f"{getattr(instance, 'orchestrator', 'dagster')}_run_{run_status}",
         ):
             logger.warning("wap_terminal_run_report_write_failed", run_id=run.run_id)
             return (promoted, blocked)
@@ -1927,6 +2000,9 @@ def _promote_terminal_run(
             },
         )
         blocked += 1
+        if manifest.report.get("failure_reason") != "asset_checks_failed":
+            # Once per run: a blocked run is looked at again on every tick.
+            _release_run_query_catalog(query_catalog_manager, branch_name)
         logger.info(
             "wap_promotion_blocked_quality_branch_retained",
             run_id=run.run_id,

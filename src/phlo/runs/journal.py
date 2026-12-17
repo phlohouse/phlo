@@ -300,6 +300,11 @@ class RunSummary:
 
 _DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
+# Only work that started a step or recorded a pipeline step, stage or verdict
+# is a run. Other ids also correlate
+# events: Write-Audit-Publish batches and logical runs, sensor ticks and an
+# orchestrator's own housekeeping runs. Listed, they never ended (issue 1610).
+_RUN_EVENTS = {"work.started", "pipeline.stage", *_STEP_EVENTS}
 
 
 _RECEIPT_EVENTS = frozenset({"phlo.observation"})
@@ -334,6 +339,7 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
     last_step_failed: dict[tuple[str, str], bool] = {}
     lost: dict[str, set[str]] = {}
     verdicts: set[str] = set()
+    worked: set[str] = set()
     for event in iter_events(root, since=since):
         run_id = event_run_id(event)
         if run_id is None:
@@ -350,6 +356,8 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
             # The run's own process notes its result as it ends and the
             # orchestrator's sensor reports it again later: count it once.
             continue
+        if name in _RUN_EVENTS:
+            worked.add(run_id)
         summary = runs.setdefault(run_id, RunSummary(run_id=run_id))
         asset = _note_event(summary, event)
         if name in _STEP_EVENTS:
@@ -374,7 +382,11 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
             continue
         if "out_of_memory" in actions or (not summary.finished and actions & _DOWN):
             summary.failed = True
-    return sorted(runs.values(), key=lambda r: r.started_at, reverse=True)
+    return sorted(
+        (run for run in runs.values() if run.run_id in worked),
+        key=lambda r: r.started_at,
+        reverse=True,
+    )
 
 
 def short_run_id(run_id: str) -> str:

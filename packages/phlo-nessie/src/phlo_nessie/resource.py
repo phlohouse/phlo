@@ -131,7 +131,7 @@ class NessieResource:
             declare = getattr(engine.provider, "wap_backend_identity", None)
             if not callable(route) or not callable(declare):
                 raise ValueError("WAP Nessie cannot prove this query engine's backend routing")
-            if canonical_endpoint(route("nessie")) != f"{endpoint}/api/v2":
+            if canonical_endpoint(route("nessie")) != f"{endpoint}/iceberg":
                 raise ValueError("WAP query engine and catalog have different backend endpoints")
             identity["query_engine"] = declare()
         return identity

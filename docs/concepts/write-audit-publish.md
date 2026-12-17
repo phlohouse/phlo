@@ -230,6 +230,16 @@ Each decision is written once to `.phlo/state/wap-approvals` and cannot be chang
 
 Approval is separate from `second_gold_reviewer` and from candidate-bound checks; when several are on, all of them must pass.
 
+### Discard an unpublished run
+
+A run that failed, was cancelled, failed its checks or was rejected keeps its staging branch for audit until the cleanup sensor's retention period (24 hours) ends; its Trino query catalog is dropped as soon as the run ends, and recreated if something reads the branch again. To delete the branch sooner:
+
+```bash
+phlo wap discard RUN_ID --reason "Bad extract, rerun launched"
+```
+
+The request is written to `.phlo/state/wap-discards`; the promotion sensor (or Airflow's promotion DAG) deletes the branch and catalog on its next tick, after checking again that nothing of the run was published and none of its runs is still going. The report keeps who discarded it and why. The command is authorised as `lakehouse.approve`.
+
 ### Review blocked or legacy runs
 
 Existing unbound `main` runs are **not** automatically upgraded or published. They remain blocked with `legacy_launch_context_missing`, and their branches and data are retained rather than expired. Newly launched, bound runs targeting `main` remain supported.

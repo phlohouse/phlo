@@ -222,6 +222,9 @@ def _reports() -> list[dict[str, Any]]:
 class AirflowWapRunStore:
     """The WAP run store for Airflow: batches from their WAP reports, states from Airflow."""
 
+    # Names this orchestrator in failure reasons (``airflow_run_failed``).
+    orchestrator = "airflow"
+
     def __init__(self, *, api: AirflowApi | None = None, now: datetime | None = None) -> None:
         self._api = api or TaskSdkApi()
         self._now = now

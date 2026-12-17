@@ -904,12 +904,14 @@ def test_wap_terminal_run_is_reported_and_not_promoted(
     assert report["failure_reason"] == failure_reason
     assert report["dagster_run_id"] == dagster_run_id
     catalog.merge_branch.assert_not_called()
-    query_catalog_manager.drop_ref_query_catalog.assert_not_called()
+    # The branch stays for audit; the run's query catalog goes with the run
+    # (issue 1610), and can be recreated on demand.
+    query_catalog_manager.drop_ref_query_catalog.assert_called_with(branch)
     catalog.delete_branch.assert_not_called()
 
 
-def test_wap_quality_rejection_retains_owned_query_catalog_and_branch(monkeypatch, tmp_path):
-    """A rejected quality decision retains the WAP ref for audit."""
+def test_wap_quality_rejection_retains_branch_and_drops_query_catalog(monkeypatch, tmp_path):
+    """A rejected quality decision retains the WAP ref for audit, not its catalog."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     run_id = "run-rejected"
     branch = _wap_branch_name(run_id)
@@ -946,7 +948,7 @@ def test_wap_quality_rejection_retains_owned_query_catalog_and_branch(monkeypatc
     wap_auto_promotion_sensor._raw_fn(context)
 
     catalog.merge_branch.assert_not_called()
-    query_catalog_manager.drop_ref_query_catalog.assert_not_called()
+    query_catalog_manager.drop_ref_query_catalog.assert_called_once_with(branch)
     catalog.delete_branch.assert_not_called()
     payload = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{run_id}.json").read_text())
     assert payload["status"] == "promotion_blocked"
@@ -2020,3 +2022,128 @@ def test_wap_transform_contribution_follows_the_engine_the_run_used() -> None:
     assert "dbt.transform" in required("dbt")
     assert "phlo-transform.transform" not in required("dbt")
     assert not {"dbt.transform", "phlo-transform.transform"} & set(required("dlt"))
+
+
+def test_discard_request_deletes_a_failed_runs_branch_on_the_next_tick(monkeypatch, tmp_path):
+    """``phlo wap discard`` deletes an ended, unpublished run's branch without retention."""
+    from phlo.wap_discard import DiscardError, WapDiscards, request_discard
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    logical_run_id = "logical-discard"
+    branch = _wap_branch_name(logical_run_id)
+    _write_launch_manifest(logical_run_id, "run-discard", branch)
+    run = SimpleNamespace(
+        run_id="run-discard",
+        status=dg.DagsterRunStatus.FAILURE,
+        tags={
+            "phlo/run_id": logical_run_id,
+            "phlo/wap_branch": branch,
+            "phlo/ref": branch,
+            "phlo/project_id": "project",
+            "phlo/attempt": "1",
+        },
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [run]
+    catalog = MagicMock()
+    catalog.delete_branch.return_value = True
+    manager = MagicMock()
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager", lambda: manager
+    )
+    context = MagicMock(instance=instance, cursor=None)
+
+    with pytest.raises(DiscardError, match="No such WAP run"):
+        request_discard(tmp_path, "logical-unknown", actor="local:me")
+    wap_auto_promotion_sensor._raw_fn(context)
+    catalog.delete_branch.assert_not_called()
+
+    request_discard(tmp_path, logical_run_id, actor="local:me", reason="bad extract")
+    wap_auto_promotion_sensor._raw_fn(context)
+
+    catalog.delete_branch.assert_called_once_with(branch)
+    manager.drop_ref_query_catalog.assert_called_with(branch)
+    report = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json").read_text())
+    assert report["status"] == "failed"
+    assert report["cleanup_state"] == "cleanup_complete"
+    assert report["discarded_by"] == "local:me"
+    assert report["discard_reason"] == "bad extract"
+    assert WapDiscards(tmp_path).requested() == []
+    with pytest.raises(DiscardError, match="already gone"):
+        request_discard(tmp_path, logical_run_id, actor="local:me")
+
+
+def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypatch, tmp_path):
+    """A re-execution still running keeps the branch; a published run is never discarded."""
+    from phlo.wap_discard import DiscardError, WapDiscards, discard_refusal, request_discard
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    logical_run_id = "logical-busy"
+    branch = _wap_branch_name(logical_run_id)
+    _write_launch_manifest(logical_run_id, "run-busy", branch)
+    write_wap_report(logical_run_id, status="failed", failure_reason="dagster_run_failure")
+    request_discard(tmp_path, logical_run_id, actor="local:me")
+    again = SimpleNamespace(
+        run_id="run-busy-2",
+        status=dg.DagsterRunStatus.STARTED,
+        tags={"phlo/run_id": logical_run_id, "phlo/wap_branch": branch},
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [again]
+    catalog = MagicMock()
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager", lambda: MagicMock()
+    )
+
+    wap_auto_promotion_sensor._raw_fn(MagicMock(instance=instance, cursor=None))
+
+    catalog.delete_branch.assert_not_called()
+    assert WapDiscards(tmp_path).requested() == [logical_run_id]
+    assert discard_refusal({"status": "promoted", "merge_state": "merged"}) is not None
+    assert discard_refusal({"status": "failed", "merge_state": "merge_started"}) is not None
+    assert discard_refusal({"status": "promotion_blocked", "failure_reason": "target_hash_drift"})
+    assert (
+        discard_refusal({"status": "promotion_blocked", "failure_reason": "asset_checks_failed"})
+        is None
+    )
+    with pytest.raises(DiscardError, match="has not ended unpublished"):
+        write_wap_report("logical-held", status="launched")
+        request_discard(tmp_path, "logical-held", actor="local:me")
+
+
+def test_failure_reason_names_the_orchestrator_that_ran_the_run(monkeypatch, tmp_path):
+    """An Airflow run that failed is not reported as a Dagster failure."""
+    from phlo.orchestrators.wap import promotion
+
+    class AirflowLikeStore(DagsterWapRunStore):
+        orchestrator = "airflow"
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    logical_run_id = "logical-airflow"
+    branch = _wap_branch_name(logical_run_id)
+    _write_launch_manifest(logical_run_id, "run-airflow", branch)
+    run = SimpleNamespace(
+        run_id="run-airflow",
+        status=dg.DagsterRunStatus.FAILURE,
+        tags={
+            "phlo/run_id": logical_run_id,
+            "phlo/wap_branch": branch,
+            "phlo/ref": branch,
+            "phlo/project_id": "project",
+            "phlo/attempt": "1",
+        },
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [run]
+    monkeypatch.setattr(promotion, "_load_versioned_catalog", MagicMock)
+    monkeypatch.setattr(promotion, "_load_ref_query_catalog_manager", MagicMock)
+    monkeypatch.setattr(promotion, "_check_wap_run_context", lambda *_args: True)
+
+    promotion.promote_wap_runs(
+        AirflowLikeStore(instance), cursor=None, approval_policy=promotion.approval_policy(None)
+    )
+
+    report = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json").read_text())
+    assert report["failure_reason"] == "airflow_run_failed"
