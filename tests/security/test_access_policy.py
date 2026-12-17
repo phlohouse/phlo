@@ -327,3 +327,34 @@ def test_allow_lists_parse_next_to_table_policies() -> None:
     assert not policies.may_read("a", "marts", "anything", "other")
     assert not policies.may_read("b", "sales", "orders")
     assert policies.may_read("analyst", "sales", "orders")
+
+
+def test_empty_allow_list_reads_no_tables() -> None:
+    policies = parse_access_policies(
+        {"access_policies": [{"users": ["a"], "tables": []}, {"users": ["b"], "tables": ["s.*"]}]}
+    )
+    assert policies is not None
+    assert policies.allow_listed_users == ["a", "b"]
+    assert policies.allowed_tables("a") == []
+    assert not policies.may_read("a", "s", "t")
+    assert policies.may_read("b", "s", "t")
+
+
+def test_unlisted_query_readers_names_read_users_no_allow_list_names() -> None:
+    from phlo.security.access_policy import unlisted_query_readers
+
+    config = {
+        "query_auth": {
+            "enabled": True,
+            "users": [{"user": "a", "access": "read"}, {"user": "w", "access": "write"}],
+            "identity_provider": {"people": [{"user": "p@x.org", "access": "read"}]},
+        },
+        "access_policies": [{"users": ["b"], "tables": ["s.t"]}],
+    }
+    policies = parse_access_policies(config)
+    assert unlisted_query_readers(config, policies) == ["a", "p@x.org"]
+    # Without allow-lists nobody is limited, so nothing looks revoked.
+    assert (
+        unlisted_query_readers(config, parse_access_policies({"access_policies": [POLICY]})) == []
+    )
+    assert unlisted_query_readers({**config, "query_auth": {"enabled": False}}, policies) == []

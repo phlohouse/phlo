@@ -54,6 +54,7 @@ from phlo.plugins.compose.service_files import (
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.security.access_policy import AccessPolicies, unlisted_query_readers
 from phlo.utils import dedupe_preserve_order
 
 logger = get_logger(__name__)
@@ -382,6 +383,25 @@ def _warn_secret_env_overrides(env_overrides: dict[str, object], services: list)
             err=True,
         )
         click.echo(f"  {', '.join(overlapping)}", err=True)
+
+
+def warn_unlisted_query_readers(
+    project_config: Mapping[str, Any], policies: AccessPolicies | None
+) -> None:
+    """Warn about read users an allow-list could have been meant to cover.
+
+    Removing a user's last allow-list entry drops them back to the read group,
+    which reads every table; ``tables: []`` is how to hold them at none.
+    """
+    unlisted = unlisted_query_readers(project_config, policies)
+    if not unlisted:
+        return
+    click.echo(
+        "Warning: these query_auth read users are in no access_policies allow-list, so they "
+        f"can read every table no policy restricts: {', '.join(unlisted)}. To revoke a "
+        "user's tables, keep their entry with `tables: []`.",
+        err=True,
+    )
 
 
 def _normalize_hook_entries(hooks: object) -> list[dict[str, object]]:
@@ -1539,7 +1559,7 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
-        check_access_policies(config)
+        warn_unlisted_query_readers(config, check_access_policies(config))
         service_files = prepare_service_files(
             services_to_install, phlo_dir, user_overrides=user_overrides
         )

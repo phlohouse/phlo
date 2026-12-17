@@ -24,7 +24,8 @@ class Ti:
 
 
 @pytest.fixture
-def launches(monkeypatch):
+def launches(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     started: list = []
     reports: dict = {}
     monkeypatch.setattr(
@@ -157,3 +158,76 @@ def test_a_failed_launch_leaves_the_change_to_be_seen_again(monkeypatch):
             "watch", "w", RUNS[:1], PARTITIONS, "orders", **_context(source_changed="etag-8")
         )
     assert remembered == []
+
+
+def _unsettled(root, logical, assets):
+    import json
+
+    from phlo.wap_evidence import WapEvidence
+
+    evidence = WapEvidence(root)
+    evidence.directory.mkdir(parents=True, exist_ok=True)
+    path = evidence.report_path(logical)
+    path.write_text(
+        json.dumps(
+            {
+                "status": "launched",
+                "created_at": datetime.now(UTC).isoformat(),
+                "airflow_batch_assets": assets,
+            }
+        )
+    )
+    return path
+
+
+def test_a_batch_waits_for_an_earlier_run_of_its_assets(launches, monkeypatch, tmp_path):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    report = _unsettled(tmp_path, "airflow-earlier", ["events"])
+    waits: list = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        assert launches == []  # nothing is prepared while the earlier run is open
+        report.write_text(report.read_text().replace('"launched"', '"promoted"'))
+
+    monkeypatch.setattr(wap_schedules, "_sleep", sleep)
+    wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
+
+    assert waits == [wap_schedules.QUEUE_POLL_SECONDS]
+    assert len(launches) == 1
+    assert WapLaunchQueue(tmp_path).queued() == []
+
+
+def test_a_batch_that_waits_too_long_fails_and_leaves_the_queue(launches, tmp_path):
+    from airflow.sdk.exceptions import AirflowFailException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    _unsettled(tmp_path, "airflow-earlier", ["orders"])
+    queue = WapLaunchQueue(tmp_path)
+    queue.enqueue("airflow-later", ["orders"])
+    clock = iter([0.0, 10.0, 20.0])
+
+    with pytest.raises(AirflowFailException, match="airflow-earlier"):
+        wap_schedules._wait_for_earlier_runs(
+            queue, "airflow-later", 15.0, sleep=lambda s: None, clock=lambda: next(clock)
+        )
+
+
+def test_batches_of_other_assets_do_not_wait(launches, monkeypatch, tmp_path):
+    _unsettled(tmp_path, "airflow-earlier", ["customers"])
+    monkeypatch.setattr(wap_schedules, "_sleep", lambda s: pytest.fail("waited"))
+    wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
+    assert len(launches) == 1
+
+
+def test_a_tick_while_a_batch_waits_joins_it(launches, tmp_path):
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    WapLaunchQueue(tmp_path).enqueue(
+        "airflow-waiting", ["orders", "events"], build='{"1": "2026-12-16"}'
+    )
+    with pytest.raises(AirflowSkipException, match="airflow-waiting"):
+        wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
+    assert launches == []

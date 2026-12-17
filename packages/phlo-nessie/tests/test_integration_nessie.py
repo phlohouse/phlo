@@ -426,6 +426,77 @@ class TestNessieIntegrationReal:
             catalog.delete_branch(source)
             catalog.delete_branch(target)
 
+    def test_rebase_combines_different_tables_and_refuses_the_same_table(self, nessie_client):
+        """A run whose target moved is replayed on it only when they changed different tables."""
+        import uuid
+
+        import requests
+
+        catalog = nessie_client
+        prefix = f"wap-rebase-{uuid.uuid4().hex[:8]}"
+        target, run, other_run = f"{prefix}-qa", f"{prefix}-run", f"{prefix}-run2"
+
+        def put_table(branch, key, location):
+            current = requests.get(
+                catalog._url(f"/api/v2/trees/{branch}/contents/{key}"), timeout=10
+            )
+            content = {
+                "type": "ICEBERG_TABLE",
+                "metadataLocation": location,
+                "snapshotId": 1,
+                "schemaId": 0,
+                "specId": 0,
+                "sortOrderId": 0,
+            }
+            operation = {"type": "PUT", "key": {"elements": [key]}, "content": content}
+            if current.status_code == 200:
+                existing = current.json()["content"]
+                content["id"] = existing["id"]
+                operation["expectedContent"] = existing
+            response = requests.post(
+                catalog._url(f"/api/v1/trees/branch/{branch}/commit"),
+                params={"expectedHash": catalog.get_branch_hash(branch)},
+                json={"commitMeta": {"message": key}, "operations": [operation]},
+                timeout=10,
+            )
+            response.raise_for_status()
+            return catalog.get_branch_hash(branch)
+
+        try:
+            assert catalog.create_branch(target)
+            put_table(target, f"{prefix}_shared", "s3://bucket/shared-0.json")
+            assert catalog.create_branch(run, target)
+            assert catalog.create_branch(other_run, target)
+            staged = put_table(run, f"{prefix}_events", "s3://bucket/events-1.json")
+            moved = put_table(target, f"{prefix}_orders", "s3://bucket/orders-1.json")
+
+            rebased = catalog.rebase_branch(run, onto=target, expected_hash=staged, onto_hash=moved)
+            assert rebased and catalog.get_branch_hash(run) == rebased
+            # Publishing the rebased run is still a strict fast-forward of the moved target.
+            assert catalog.merge_branch(
+                run, target, expected_target_hash=moved, expected_source_hash=rebased
+            )
+            entries = requests.get(
+                catalog._url(f"/api/v2/trees/{target}/entries"), timeout=10
+            ).json()["entries"]
+            names = {".".join(entry["name"]["elements"]) for entry in entries}
+            assert {f"{prefix}_events", f"{prefix}_orders"} <= names
+
+            other_staged = put_table(other_run, f"{prefix}_shared", "s3://bucket/shared-a.json")
+            moved_again = put_table(target, f"{prefix}_shared", "s3://bucket/shared-b.json")
+            assert (
+                catalog.rebase_branch(
+                    other_run, onto=target, expected_hash=other_staged, onto_hash=moved_again
+                )
+                is None
+            )
+            assert catalog.get_branch_hash(other_run) == other_staged
+            assert not catalog.get_branch_hash(f"phlo-rebase-{other_run}")
+        finally:
+            for name in (target, run, other_run):
+                if catalog.get_branch_hash(name):
+                    catalog.delete_branch(name)
+
     def test_list_branches(self, nessie_client):
         """Test listing branches from real Nessie."""
         branches = nessie_client.list_branches()

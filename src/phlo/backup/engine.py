@@ -35,7 +35,7 @@ from typing import Any
 import yaml
 
 from phlo.backup import capabilities, pitr, postgres, project_files, volumes
-from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError
+from phlo.backup.stack import HELPER_LABEL, POSTGRES_SERVICE, ComposeStack, StackError
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -206,6 +206,7 @@ def create_backup(
     progress: Progress = _noop,
     stack: ComposeStack | None = None,
     online: bool = False,
+    space_check: bool = True,
 ) -> BackupResult:
     """Back up the project's whole lakehouse and return the finished set.
 
@@ -220,6 +221,10 @@ def create_backup(
     services that depend on them) are stopped, and only while it is copied.
     Because data files are written before a catalogue commit refers to them,
     every table version in the dumped catalogue is in the copied object store.
+
+    Before anything is stopped, the backup refuses to start when the target's
+    disk has less free space than the data it would copy (``space_check``
+    turns that off), and it removes what an interrupted earlier run left.
     """
     project_dir = Path(project_dir).resolve()
     stack = stack or ComposeStack(project_dir)
@@ -232,6 +237,11 @@ def create_backup(
         model = stack.model()
         if POSTGRES_SERVICE not in model.services:
             raise BackupError("the project's Compose files define no postgres service")
+        root.mkdir(parents=True, exist_ok=True)
+        root.chmod(0o700)
+        _remove_leftovers(stack, project_dir, progress)
+        if space_check:
+            _check_free_space(stack, root, progress)
         running = stack.running_services()
         started_postgres = POSTGRES_SERVICE not in running
         if online:
@@ -243,8 +253,6 @@ def create_backup(
             )
         else:
             stopped = _writers(running)
-        root.mkdir(parents=True, exist_ok=True)
-        root.chmod(0o700)
         staging.mkdir(mode=0o700)
         paused = False
         try:
@@ -319,6 +327,63 @@ def create_backup(
         )
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest)
+
+
+# Room kept free beyond the estimate: the stack keeps writing logs and, online,
+# data while the backup runs, and a full disk takes the container engine down.
+_SPACE_MARGIN = 1024**3
+_PARTIAL = re.compile(r"^\.\d{8}T\d{6}Z-[0-9a-f]{6}\.partial$")
+
+
+def _human(num: float) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if num < 1024:
+            return f"{num:.1f} {unit}"
+        num /= 1024
+    return f"{num:.1f} TB"
+
+
+def _check_free_space(stack: ComposeStack, root: Path, progress: Progress) -> None:
+    """Refuse to start a backup the target's disk cannot hold.
+
+    The estimate is what the backup reads: every copied volume, PostgreSQL's
+    data volume and the project's state files. Archives and dumps are
+    compressed, so the backup itself is usually smaller.
+    """
+    progress("Checking free space for the backup")
+    names = [*volumes.volumes_to_copy(stack).values(), *postgres.data_volumes(stack).values()]
+    needed = volumes.disk_usage(stack, sorted(set(names))) + project_files.size_bytes(stack)
+    free = shutil.disk_usage(root).free
+    if free < needed + _SPACE_MARGIN:
+        raise BackupError(
+            f"not enough free space at {root} for a backup: the lakehouse holds "
+            f"{_human(needed)} and the disk has {_human(free)} free (a backup also "
+            f"keeps {_human(_SPACE_MARGIN)} spare so the stack can keep running). Free "
+            "space, write the backup to a bigger disk with --target, or remove old "
+            "backups with `phlo backup prune --apply`. Nothing was stopped. "
+            "--skip-space-check starts the backup anyway."
+        )
+
+
+def _remove_leftovers(stack: ComposeStack, project_dir: Path, progress: Progress) -> None:
+    """Remove helper containers and unfinished sets an interrupted backup left.
+
+    Runs under the project lock, so nothing removed belongs to a running
+    backup. Unfinished sets are only removed from the project's own backup
+    directory; a shared ``--target`` may hold another project's.
+    """
+    found = stack.run(
+        [stack.engine, "ps", "-aq", "--filter", f"label={HELPER_LABEL}={stack.project_name}"]
+    ).split()
+    if found:
+        progress(f"Removing {len(found)} helper container(s) an interrupted backup left")
+        stack.run([stack.engine, "rm", "--force", *(item.decode() for item in found)])
+    own = project_dir / DEFAULT_DIR
+    if own.is_dir():
+        for path in own.iterdir():
+            if path.is_dir() and not path.is_symlink() and _PARTIAL.match(path.name):
+                progress(f"Removing unfinished backup {path.name}")
+                shutil.rmtree(path, ignore_errors=True)
 
 
 def _object_store_outside_stack(project_dir: Path) -> str | None:
@@ -593,13 +658,7 @@ def _keep_copy(stack: ComposeStack, name: str, copy: str, progress: Progress) ->
     stack.run([stack.engine, "volume", "create", copy])
     stack.run(
         [
-            stack.engine,
-            "run",
-            "--rm",
-            "--network",
-            "none",
-            "--user",
-            "0:0",
+            *stack.helper_run_args(),
             "--entrypoint",
             "sh",
             "-v",

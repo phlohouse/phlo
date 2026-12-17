@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import functools
 import hashlib
-from collections.abc import Mapping, Sequence
+import json
+import time
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -40,6 +42,8 @@ TRIGGER_TAG = "phlo/trigger"
 # How long each run of a scheduled batch may take before the batch counts as
 # abandoned (as ``phlo materialize --timeout``'s default).
 RUN_TIMEOUT_SECONDS = 6 * 3600.0
+# How often a batch waiting behind an earlier run of its assets looks again.
+QUEUE_POLL_SECONDS = 15.0
 _KIND_TAG = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}
 
 
@@ -75,11 +79,15 @@ def start_batch(
 
     ``runs`` is the batch's plan: (DAG id, asset keys, whether partitioned).
     Partitioned runs build the newest complete partition at the trigger.
+    Runs that write the same table cannot both publish, so the batch first
+    waits until earlier runs of its assets have settled (see
+    ``phlo.orchestrators.wap.serial``) and prepares its launch after them.
     A watched source's change is recorded only once its launch is prepared,
     so a change whose launch failed is seen again on the next poll.
     """
     from airflow.sdk.exceptions import AirflowSkipException
     from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import project_launch_queue
 
     from phlo_airflow import wap
     from phlo_airflow.runtime import scheduled_partition_key
@@ -94,25 +102,45 @@ def start_batch(
         )
     assets = [key for _, keys, _ in runs for key in keys]
     tags = {_KIND_TAG[kind]: name, TRIGGER_TAG: kind}
-    batch = wap.start_batch(
-        assets,
-        logical_run_id=logical,
-        tags=tags,
-        run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
-    )
-    _remember(watched_asset, occurrence)
     moment = _moment(context)
+    partition_keys = {
+        # A run's partitioned assets share one partitioning; its first key
+        # may be an unpartitioned asset in the same run.
+        str(index): scheduled_partition_key(
+            next(partitions[key] for key in keys if partitions.get(key) is not None), moment
+        )
+        for index, (_, keys, partitioned) in enumerate(runs)
+        if partitioned
+    }
+    queue = project_launch_queue()
+    queued = queue.enqueue(
+        logical,
+        assets,
+        build=json.dumps(partition_keys, sort_keys=True) if partition_keys else None,
+    )
+    if queued.logical_run_id != logical:
+        _remember(watched_asset, occurrence)
+        raise AirflowSkipException(
+            f"{queued.logical_run_id} is already waiting to build the same assets; "
+            "this trigger joins it."
+        )
+    try:
+        _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
+        batch = wap.start_batch(
+            assets,
+            logical_run_id=logical,
+            tags=tags,
+            run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+        )
+    finally:
+        queue.dequeue(logical)
+    _remember(watched_asset, occurrence)
     confs: dict[str, Any] = {}
     run_ids: dict[str, str] = {}
-    for index, (dag_id, keys, partitioned) in enumerate(runs):
+    for index, (dag_id, _, _) in enumerate(runs):
         conf: dict[str, Any] = {"tags": batch.tags}
-        if partitioned:
-            # The run's partitioned assets share one partitioning; the first
-            # key may be an unpartitioned asset in the same run.
-            spec = next(partitions[key] for key in keys if partitions.get(key) is not None)
-            key = scheduled_partition_key(spec, moment)
-            if key:
-                conf["partition"] = key
+        if partition_keys.get(str(index)):
+            conf["partition"] = partition_keys[str(index)]
         confs[str(index)] = conf
         run_ids[str(index)] = f"{batch.batch_id}__{index}_{dag_id}"
     logger.info(
@@ -131,6 +159,36 @@ def start_batch(
         "run_ids": run_ids,
         "dag_ids": {str(index): dag_id for index, (dag_id, _, _) in enumerate(runs)},
     }
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _wait_for_earlier_runs(
+    queue: Any,
+    logical: str,
+    timeout_seconds: float,
+    *,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> None:
+    """Hold the batch until no earlier run of its assets is unsettled."""
+    from airflow.sdk.exceptions import AirflowFailException
+
+    sleep = sleep or _sleep
+    clock = clock or time.monotonic
+    deadline = clock() + timeout_seconds
+    logged: list[str] = []
+    while blockers := queue.blockers(logical):
+        if blockers != logged:
+            logger.info("airflow_wap_batch_waiting", logical_run_id=logical, waiting_for=blockers)
+            logged = blockers
+        if clock() >= deadline:
+            raise AirflowFailException(
+                f"{logical} waited too long for earlier runs of its assets: {', '.join(blockers)}."
+            )
+        sleep(QUEUE_POLL_SECONDS)
 
 
 def _remember(watched_asset: str | None, change: str) -> None:

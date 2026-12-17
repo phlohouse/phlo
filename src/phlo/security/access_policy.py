@@ -119,14 +119,18 @@ class TableAllowList(BaseModel):
     Without it a user reads every table no entry restricts, so a table added
     later is readable by default. A user an allow-list names reads only the
     tables the allow-lists naming them list (``schema.table`` or
-    ``schema.*``); masks and row filters for those tables still apply.
+    ``schema.*``); masks and row filters for those tables still apply. An
+    empty ``tables`` list holds its users at no table access while keeping
+    their identities, which is how to revoke a user's last table.
     """
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
     users: list[str] = Field(min_length=1, description="Users limited to these tables.")
     tables: list[str] = Field(
-        min_length=1, description="schema.table or schema.* entries those users may read."
+        description=(
+            "schema.table or schema.* entries those users may read; [] lets them read none."
+        )
     )
     catalog: str | None = Field(
         default=None,
@@ -240,6 +244,33 @@ class AccessPolicies(BaseModel):
                         f"{index}: user {shared[0]!r} is already restricted on "
                         f"{entry.table} by entry {earlier_index}; combine the entries"
                     )
+
+
+def unlisted_query_readers(
+    project_config: Mapping[str, Any], policies: AccessPolicies | None
+) -> list[str]:
+    """Read users and people in ``query_auth`` that no allow-list names, while one exists.
+
+    Such a user is limited only by the read group, so they read every table no
+    table policy restricts. That is right for a user who was never limited, but
+    it is also what removing a user's last allow-list entry leaves behind, so
+    revoking that last table would widen their access instead of ending it.
+    """
+    if policies is None or not policies.allow_lists:
+        return []
+    block = project_config.get("query_auth")
+    if not isinstance(block, Mapping) or block.get("enabled") is not True:
+        return []
+    provider = block.get("identity_provider")
+    people = provider.get("people") if isinstance(provider, Mapping) else None
+    entries = [*(block.get("users") or []), *(people or [])]
+    listed = set(policies.allow_listed_users)
+    names = [
+        str(entry["user"])
+        for entry in entries
+        if isinstance(entry, Mapping) and entry.get("access") == "read" and "user" in entry
+    ]
+    return [name for name in dict.fromkeys(names) if name not in listed]
 
 
 def _relation_parts(table: str) -> list[str]:

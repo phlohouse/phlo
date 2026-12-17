@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -137,3 +138,89 @@ def test_the_schedule_or_sensor_authors_the_publication(monkeypatch, tmp_path, t
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     run = SimpleNamespace(tags=tags, run_id="r", job_name="__ASSET_JOB", asset_selection=None)
     assert _publication_commit_meta(run, "logical").authors == (author,)
+
+
+def _running_report(root, logical, assets):
+    from phlo.wap_evidence import WapEvidence
+
+    evidence = WapEvidence(root)
+    evidence.directory.mkdir(parents=True, exist_ok=True)
+    report = {
+        "status": "launched",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "asset_selection": assets,
+    }
+    evidence.report_path(logical).write_text(json.dumps(report))
+    return evidence.report_path(logical)
+
+
+def test_a_tick_waits_while_an_earlier_run_of_its_assets_is_unsettled(launcher, monkeypatch):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    report = _running_report(launcher.root, "cron-earlier", ["events"])
+    trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
+
+    message = wap_schedules.launch_unattended_wap(trigger, ["events"], "2026-12-17")
+
+    assert "waits for earlier runs" in message and "cron-earlier" in message
+    assert launcher.calls == {}
+    (queued,) = WapLaunchQueue(launcher.root).queued()
+    assert queued.logical_run_id == trigger.logical_run_id
+    assert queued.launch["partition_key"] == "2026-12-17"
+    assert queued.launch["partitioned_keys"] == ["events"]
+
+    # The queued-launch sensor starts it once the earlier run settles.
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    sensor = wap_schedules.build_wap_queued_launch_sensor()
+    result = sensor.evaluate_tick(dg.build_sensor_context())
+    assert launcher.calls == {}
+    assert result.skip_message == "No queued WAP launch is ready."
+
+    report.write_text(report.read_text().replace('"launched"', '"promoted"'))
+    result = sensor.evaluate_tick(dg.build_sensor_context())
+    assert launcher.calls["prepare"]["logical_run_id"] == trigger.logical_run_id
+    assert launcher.calls["submit"]["partition_key"] == "2026-12-17"
+    assert "dagster-run-1" in result.skip_message
+    assert WapLaunchQueue(launcher.root).queued() == []
+
+
+def test_runs_of_other_assets_launch_at_once(launcher):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    _running_report(launcher.root, "cron-earlier", ["orders"])
+    trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
+
+    wap_schedules.launch_unattended_wap(trigger, ["events"], None)
+
+    assert launcher.calls["prepare"]["logical_run_id"] == trigger.logical_run_id
+    assert WapLaunchQueue(launcher.root).queued() == []
+
+
+def test_a_launch_that_fails_leaves_the_queue(launcher, monkeypatch):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    def refuse(**kwargs):
+        raise RuntimeError("catalog down")
+
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", refuse)
+    trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
+
+    with pytest.raises(RuntimeError, match="catalog down"):
+        wap_schedules.launch_unattended_wap(trigger, ["events"], None)
+    assert WapLaunchQueue(launcher.root).queued() == []
+
+
+def test_ticks_while_a_launch_waits_join_it(launcher):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    _running_report(launcher.root, "cron-earlier", ["events"])
+    waiting = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
+    later = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:33:00+00:00")
+    wap_schedules.launch_unattended_wap(waiting, ["events"], "2026-12-17")
+
+    message = wap_schedules.launch_unattended_wap(later, ["events"], "2026-12-17")
+
+    assert "already waiting" in message and waiting.logical_run_id in message
+    assert [q.logical_run_id for q in WapLaunchQueue(launcher.root).queued()] == [
+        waiting.logical_run_id
+    ]

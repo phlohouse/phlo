@@ -71,29 +71,82 @@ def launch_unattended_wap(
     trigger: WapTrigger,
     asset_keys: Sequence[str],
     partition_key: str | None,
-    partitioned_keys: Sequence[str] = (),
+    partitioned_keys: Sequence[str] | None = None,
 ) -> str:
     """Prepare and submit one WAP launch for a schedule tick or a watched change.
 
-    Returns what happened, for the tick's log. Raises when the launch could
-    not be prepared or submitted, so Dagster records a failed tick; the
+    ``partitioned_keys`` are the assets that build ``partition_key`` (all of
+    ``asset_keys`` when omitted and a partition is given); the rest are
+    unpartitioned and rebuilt whole in the same run.
+
+    A launch whose assets an earlier run is still writing waits in the
+    project's launch queue (``phlo.orchestrators.wap.serial``) and is started
+    by the queued-launch sensor once that run settles. Returns what happened,
+    for the tick's log. Raises when the launch could not be prepared or
+    submitted, so Dagster records a failed tick; the
     staging ref and report are retained as for any WAP launch.
     """
     from phlo.infrastructure import load_wap_config
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo.wap_evidence import WapEvidence
+
+    if partitioned_keys is None:
+        partitioned_keys = tuple(asset_keys) if partition_key else ()
+    config = load_wap_config()
+    logical_run_id = trigger.logical_run_id
+    queue = WapLaunchQueue(_project_root())
+    existing = WapEvidence(_project_root()).read_report(logical_run_id)
+    if existing is not None:
+        queue.dequeue(logical_run_id)
+        return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
+    # Runs that write the same table cannot both publish, so this launch waits
+    # behind earlier runs of its assets; the queued-launch sensor starts it.
+    queued = queue.enqueue(
+        logical_run_id,
+        asset_keys,
+        {
+            "kind": trigger.kind,
+            "name": trigger.name,
+            "occurrence": trigger.occurrence,
+            "partition_key": partition_key,
+            "partitioned_keys": sorted(partitioned_keys),
+        },
+        build=partition_key,
+    )
+    if queued.logical_run_id != logical_run_id:
+        return (
+            f"WAP run {queued.logical_run_id} is already waiting to build the same assets"
+            + (f" and partition {partition_key}" if partition_key else "")
+            + "; this trigger joins it."
+        )
+    blockers = queue.blockers(logical_run_id)
+    if blockers:
+        return (
+            f"WAP run {logical_run_id} waits for earlier runs of its assets to settle: "
+            + ", ".join(blockers)
+        )
+    try:
+        return _submit_unattended_wap(config, trigger, asset_keys, partition_key, partitioned_keys)
+    finally:
+        queue.dequeue(logical_run_id)
+
+
+def _submit_unattended_wap(
+    config: Any,
+    trigger: WapTrigger,
+    asset_keys: Sequence[str],
+    partition_key: str | None,
+    partitioned_keys: Sequence[str],
+) -> str:
     from phlo.operations.journal_store import FileOperationJournalStore
     from phlo.orchestrators.wap.context import WapPartitioning
     from phlo.orchestrators.wap.launch import prepare_wap_launch
-    from phlo.wap_evidence import WapEvidence
 
     from phlo_dagster.settings import get_process_settings
     from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
     from phlo_dagster.wap_launch import submit_wap_launch
 
-    config = load_wap_config()
     logical_run_id = trigger.logical_run_id
-    existing = WapEvidence(_project_root()).read_report(logical_run_id)
-    if existing is not None:
-        return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
     dagster_url = resolve_wap_dagster_url(config)
     access_token = resolve_wap_access_token(
         config, dagster_url, get_process_settings().phlo_dagster_access_token
@@ -224,3 +277,50 @@ def wap_watch_evaluation(
         return dg.SkipReason(message)
 
     return evaluate
+
+
+QUEUED_LAUNCH_SENSOR = "phlo_wap_queued_launches"
+
+
+def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    if not _wap_enabled():
+        return dg.SkipReason("WAP is disabled.")
+    queue = WapLaunchQueue(_project_root())
+    queue.drop_stale()
+    messages = []
+    for queued in queue.queued():
+        if queue.blockers(queued.logical_run_id):
+            continue
+        launch = queued.launch
+        trigger = WapTrigger(str(launch["kind"]), str(launch["name"]), str(launch["occurrence"]))
+        if trigger.logical_run_id != queued.logical_run_id:
+            logger.warning("wap_queued_launch_invalid", logical_run_id=queued.logical_run_id)
+            queue.dequeue(queued.logical_run_id)
+            continue
+        try:
+            message = launch_unattended_wap(
+                trigger,
+                list(queued.assets),
+                launch.get("partition_key"),
+                list(launch.get("partitioned_keys") or ()),
+            )
+        except Exception as exc:  # one failed launch must not stop the others
+            message = f"Queued WAP run {queued.logical_run_id} failed to launch: {exc}"
+            logger.exception("wap_queued_launch_failed", logical_run_id=queued.logical_run_id)
+        context.log.info(message)
+        messages.append(message)
+    return dg.SkipReason("; ".join(messages) or "No queued WAP launch is ready.")
+
+
+def build_wap_queued_launch_sensor() -> dg.SensorDefinition:
+    """The sensor that starts queued unattended WAP launches once they may run."""
+    return dg.SensorDefinition(
+        name=QUEUED_LAUNCH_SENSOR,
+        evaluation_fn=_start_queued_launches,
+        minimum_interval_seconds=30,
+        default_status=dg.DefaultSensorStatus.RUNNING,
+        description="Starts scheduled and watched WAP runs that waited for an earlier "
+        "run of the same assets to settle.",
+    )

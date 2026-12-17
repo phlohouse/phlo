@@ -1093,3 +1093,57 @@ def test_partitioning_must_name_selected_assets_and_a_key(environment):
         wap_context.WapPartitioning(None, ("dlt_orders",))
     with pytest.raises(ValueError, match="takes no partition key"):
         wap_context.WapPartitioning("2026-12-15", ())
+
+
+class RebasingCatalog(Catalog):
+    """A catalogue that can replay a branch onto a moved target, unless it conflicts."""
+
+    def __init__(self):
+        super().__init__()
+        self.conflict = False
+        self.rebases = []
+
+    def rebase_branch(self, name, *, onto, expected_hash, onto_hash, message=None):
+        if self.conflict or self.refs.get(name) != expected_hash:
+            return None
+        rebased = f"{expected_hash}+{onto_hash}"
+        self.rebases.append((name, onto, expected_hash, onto_hash))
+        self.refs[name] = rebased
+        return rebased
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_a_run_whose_target_moved_is_rebased_unless_they_changed_the_same_table(
+    environment, conflict
+):
+    catalog = RebasingCatalog()
+    catalog.refs = dict(environment.catalog.refs)
+    catalog.conflict = conflict
+    environment.catalog.__class__ = RebasingCatalog
+    environment.catalog.__dict__.update(catalog.__dict__)
+
+    launch = wap_launch.prepare_wap_launch(logical_run_id="moved-target")
+    run = run_for(launch)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.refs[launch.branch] = "staged-1"
+    # Another run published to the target after this one launched.
+    environment.catalog.refs["qa"] = "other-publisher"
+
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context([run]))
+
+    report = environment.evidence.read_report("moved-target")
+    if conflict:
+        assert report["failure_reason"] == "target_hash_drift"
+        assert report["rebase_refused_on"] == "other-publisher"
+        assert environment.catalog.refs["qa"] == "other-publisher"
+    else:
+        assert report["status"] == "promoted"
+        assert environment.catalog.refs["qa"] == "staged-1+other-publisher"
+        assert report["rebases"] == [
+            {
+                "from": "staged-1",
+                "to": "staged-1+other-publisher",
+                "launched_on": "qa-0",
+                "onto": "other-publisher",
+            }
+        ]

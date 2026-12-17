@@ -75,13 +75,29 @@ def wap_location(wap: Any = None) -> str | None:
     )
     if explicit and configured:
         return configured
-    from phlo.exceptions import PhloConfigError
-    from phlo.orchestrators.selection import get_active_orchestrator
+    return _orchestrator_code_location() or configured
 
-    try:
-        return get_active_orchestrator().code_location()
-    except PhloConfigError:
-        return configured
+
+def _orchestrator_code_location() -> str | None:
+    """The active orchestrator's code location, from the capability discovery.
+
+    Uses the shared, cached capability discovery rather than discovering
+    orchestrators again: a fresh discovery changes the plugin registry, so the
+    next capability resolution would build new providers, and a run's catalogue
+    would no longer be the one promotion resolved.
+    """
+    from phlo.application.discovery import discover_capabilities
+    from phlo.orchestrators.selection import active_orchestrator_name
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    name = active_orchestrator_name()
+    registry = get_global_registry()
+    adapter = registry.get("orchestrator", name)
+    if adapter is None:
+        discover_capabilities()
+        adapter = registry.get("orchestrator", name)
+    code_location = getattr(adapter, "code_location", None)
+    return code_location() if callable(code_location) else None
 
 
 def select_wap_target(environment: str | None = None) -> tuple[str, EnvironmentTarget]:
@@ -241,7 +257,14 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
     _validate_asset_selection(run, binding.get("asset_selection"))
     _validate_partitioning(run, binding.get("partitioning"))
     resolution = resolve_capability("catalog")
-    if resolution is None or (catalog is not None and resolution.provider is not catalog):
+    # The same provider, not the same object: a later capability discovery in
+    # this process (the environment or project files changed, as Airflow's task
+    # runner does after parsing the DAGs) rebuilds every provider, so the
+    # catalogue promotion loaded is an equal but older instance. Its settings
+    # are compared with the launch below.
+    if resolution is None or (
+        catalog is not None and type(resolution.provider) is not type(catalog)
+    ):
         raise ValueError("WAP process catalog does not match launch context")
     current = resolve_wap_context(context.get("environment"), resolution=resolution)
     current_context = current.to_dict()

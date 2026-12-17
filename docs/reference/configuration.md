@@ -414,6 +414,8 @@ Each entry needs `column_masks` and/or `row_filter`. Two entries that could matc
 
 With Trino, Phlo renders Trino's file-based access control (`trino/access-control.properties` and `trino/access-control.json`, with `tables[].columns[].mask` and `tables[].filter`). A restricted user gets `SELECT` only on the table and none of its `$` metadata tables (`customers$files` holds raw column bounds); every other user keeps every privilege. Removing the key and running `phlo services init` deletes the generated files.
 
+To hold a user at no table access while keeping their identity and password, give them an allow-list with no tables: `- {users: [analyst_a], tables: []}`. Do this when you revoke a user's last table. Deleting their only allow-list entry instead puts them back among the users no allow-list names, and a `query_auth` user with `access: read` then reads every table no entry restricts, so the edit would widen their access. `phlo services init` warns, and `phlo doctor --security` reports `data.access_policies` as a warning, when a `query_auth` read user (in `users` or `identity_provider.people`) is in no allow-list while other users are.
+
 To change or revoke access, edit `access_policies` and run `phlo services init`. Trino's Iceberg connector refuses `GRANT` and `REVOKE`, so this is the way to take access away. No restart is needed: both Trino servers re-read their rules every 10 seconds (`security.refresh-period`), and the preview server rebuilds its merged rules when the generated table rules change. Running queries and pipelines are not interrupted; the next query a user starts gets the new rules. If a rewritten rules file cannot be read, Trino keeps refusing access until it can, rather than falling back to no rules.
 
 Things to know:

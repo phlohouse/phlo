@@ -516,3 +516,36 @@ def test_access_policies_check_info_when_off_ok_when_enforced(
     check = _by_id(advisor.run_advisor(tmp_path))["data.access_policies"]
     assert check.state is AdvisorState.WARN
     assert "access_policy_enforcer" in check.message
+
+
+def test_access_policies_check_warns_about_read_users_outside_allow_lists(
+    tmp_path: Path,
+) -> None:
+    query_auth = {
+        "enabled": True,
+        "users": [
+            {"user": "analyst_a", "access": "read"},
+            {"user": "analyst_b", "access": "read"},
+            {"user": "loader", "access": "write"},
+        ],
+    }
+    allow_b = {"users": ["analyst_b"], "tables": ["sales.orders"]}
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={"query_auth": query_auth, "access_policies": [allow_b]},
+    )
+    check = _by_id(advisor.run_advisor(tmp_path))["data.access_policies"]
+    assert check.state is AdvisorState.WARN
+    assert "analyst_a" in check.message and "loader" not in check.message
+    assert "tables: []" in (check.fix or "")
+
+    _project(
+        tmp_path,
+        services={"postgres": ["127.0.0.1:1:5432"]},
+        phlo_yaml={
+            "query_auth": query_auth,
+            "access_policies": [allow_b, {"users": ["analyst_a"], "tables": []}],
+        },
+    )
+    assert _by_id(advisor.run_advisor(tmp_path))["data.access_policies"].state is AdvisorState.OK

@@ -47,8 +47,10 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         calls.restore.append({"confirm": confirm, "restart": restart})
         return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={})
 
-    def create(project, *, reason, target, progress, online=False):
-        calls.create.append({"reason": reason, "target": target, "online": online})
+    def create(project, *, reason, target, progress, online=False, space_check=True):
+        calls.create.append(
+            {"reason": reason, "target": target, "online": online, "space_check": space_check}
+        )
         return SimpleNamespace(backup_id=BACKUP_ID, path=set_dir, manifest={"mode": "offline"})
 
     monkeypatch.setattr(backup, "restore_backup", restore)
@@ -101,7 +103,9 @@ def test_backup_create_reports_how_to_restore(engine) -> None:
     result = CliRunner().invoke(backup_group, ["create", "--reason", "nightly"])
 
     assert result.exit_code == 0, result.output
-    assert engine.create == [{"reason": "nightly", "target": None, "online": False}]
+    assert engine.create == [
+        {"reason": "nightly", "target": None, "online": False, "space_check": True}
+    ]
     assert f"phlo restore {BACKUP_ID}" in result.output
 
 

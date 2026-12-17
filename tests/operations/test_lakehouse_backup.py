@@ -77,6 +77,9 @@ class FakeStack:
     def volume_exists(self, name: str) -> bool:
         return name in self.engine_volumes
 
+    def helper_run_args(self) -> list[str]:
+        return [self.engine, "run", "--rm", "--log-driver", "none"]
+
     def run(self, cmd, *, stdin=None, stdout=None, timeout=None) -> bytes:
         cmd = tuple(cmd)
         self.calls.append(("run", cmd))
@@ -206,7 +209,10 @@ def _backup(tmp_path: Path, running: list[str]) -> tuple[FakeStack, Any]:
 def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_parts) -> None:
     stack, result = _backup(tmp_path, ["dagster", "minio", "postgres"])
 
-    assert stack.calls == [("stop", ("dagster", "minio")), ("start", ("dagster", "minio"))]
+    assert [c for c in stack.calls if c[0] != "run"] == [
+        ("stop", ("dagster", "minio")),
+        ("start", ("dagster", "minio")),
+    ]
     assert result.path == tmp_path.resolve() / ".phlo" / "backups" / result.backup_id
     manifest = json.loads((result.path / "manifest.json").read_text())
     assert manifest["reason"] == "test"
@@ -219,7 +225,10 @@ def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_p
 def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
     stack, _result = _backup(tmp_path, [])
 
-    assert stack.calls == [("up", ("postgres",)), ("stop", ("postgres",))]
+    assert [c for c in stack.calls if c[0] != "run"] == [
+        ("up", ("postgres",)),
+        ("stop", ("postgres",)),
+    ]
 
 
 def test_create_restarts_writers_and_leaves_no_set_when_a_part_fails(
@@ -816,3 +825,84 @@ def test_project_lock_failure_other_than_contention_is_not_reported_as_busy(tmp_
     monkeypatch.setattr(engine, "_lock", broken)
     with pytest.raises(PermissionError), engine._project_lock(_project(tmp_path)):
         pass
+
+
+def test_helper_containers_write_no_engine_log(tmp_path: Path, monkeypatch) -> None:
+    """A helper streams a whole volume on stdout; a logging driver would store it again."""
+    from types import SimpleNamespace
+
+    from phlo.backup.stack import HELPER_LABEL, ComposeStack
+
+    project = _project(tmp_path)
+    stack = ComposeStack(project, backend=SimpleNamespace(name="docker"))
+    seen: list[list[str]] = []
+    monkeypatch.setattr(stack, "run", lambda cmd, **_kwargs: seen.append(list(cmd)) or b"")
+    stack.helper("demo_minio-data", "true", image="postgres:18", read_only=True)
+    cmd = seen[0]
+    assert cmd[cmd.index("--log-driver") + 1] == "none"
+    assert f"{HELPER_LABEL}={stack.project_name}" in cmd
+
+
+def test_create_refuses_before_stopping_when_the_disk_is_too_small(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=["dagster", "minio", "postgres"], model=_model(project))
+    monkeypatch.setattr(volumes, "disk_usage", lambda _stack, _names: 10**18)
+    with pytest.raises(BackupError, match="not enough free space"):
+        create_backup(project, stack=stack)
+    assert [c for c in stack.calls if c[0] != "run"] == []
+    assert not any(p.name.endswith(".partial") for p in (project / engine.DEFAULT_DIR).iterdir())
+
+    result = create_backup(project, stack=stack, space_check=False)
+    assert result.path.is_dir()
+
+
+def test_create_measures_every_copied_volume_and_postgres(
+    tmp_path, fake_parts, monkeypatch
+) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=["postgres"], model=_model(project))
+    measured: list[list[str]] = []
+    monkeypatch.setattr(volumes, "disk_usage", lambda _s, names: measured.append(names) or 0)
+    create_backup(project, stack=stack)
+    assert measured == [["demo_minio-data", "demo_postgres-data"]]
+
+
+def test_volume_disk_usage_sums_du_in_one_helper(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+
+    class DuStack(FakeStack):
+        def run(self, cmd, **kwargs) -> bytes:
+            self.calls.append(("run", tuple(cmd)))
+            return b"4\t/v/0\n1024\t/v/1\n"
+
+    stack = DuStack(project, running=[], model=_model(project))
+    stack.engine_volumes = {"demo_minio-data", "demo_postgres-data"}
+    assert volumes.disk_usage(stack, ["demo_minio-data", "demo_postgres-data", "gone"]) == (
+        1028 * 1024
+    )
+    (only,) = [cmd for kind, cmd in stack.calls if kind == "run"]
+    assert "demo_minio-data:/v/0:ro" in only and "demo_postgres-data:/v/1:ro" in only
+
+
+def test_create_removes_what_an_interrupted_backup_left(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    leftover = project / engine.DEFAULT_DIR / ".20261201T000000Z-abcdef.partial"
+    (leftover / "volumes").mkdir(parents=True)
+    keep = project / engine.DEFAULT_DIR / "notes"
+    keep.mkdir()
+
+    class LeftoverStack(FakeStack):
+        def run(self, cmd, **kwargs) -> bytes:
+            cmd = tuple(cmd)
+            if cmd[1:3] == ("ps", "-aq") and cmd[-1].startswith("label="):
+                self.calls.append(("run", cmd))
+                return b"dead01\ndead02\n"
+            return super().run(cmd, **kwargs)
+
+    stack = LeftoverStack(project, running=["postgres"], model=_model(project))
+    create_backup(project, stack=stack)
+    assert ("run", ("docker", "rm", "--force", "dead01", "dead02")) in stack.calls
+    assert not leftover.exists()
+    assert keep.is_dir()
