@@ -112,6 +112,21 @@ def run_asset_function(
         raise NonRetryableRunError(cause, retry_refusal(cause)) from error
 
 
+def run_group_function(group: Any, runtime: RuntimeContext, selected: frozenset[str]) -> Any:
+    """Run a run group's function for ``selected`` with the run known to its table writes.
+
+    The partition and run label every write as in :func:`run_asset_function`;
+    the asset is named only when the group runs one asset.
+    """
+    only = next(iter(selected)) if len(selected) == 1 else None
+    with table_write_scope(
+        asset_key=only,
+        partition_key=_runtime_value(runtime, "partition_key"),
+        run_id=_runtime_value(runtime, "run_id"),
+    ):
+        return group.fn(runtime, selected)
+
+
 def _runtime_value(runtime: RuntimeContext, name: str) -> str | None:
     """Read a label for table writes; a runtime that cannot tell gives none."""
     try:

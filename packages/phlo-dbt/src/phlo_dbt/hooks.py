@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import platform
+import shlex
 from pathlib import Path
 
 import yaml
@@ -33,6 +34,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
+from phlo_dbt.exec_env import exec_command
 from phlo_dbt.settings import get_settings
 
 logger = get_logger(__name__)
@@ -195,7 +197,13 @@ def compile_dbt() -> int:
             compile_result = run_command(
                 _orchestrator_exec(
                     container_name,
-                    f"cd {container_project} && dbt compile --profiles-dir {container_profiles}",
+                    f"cd {container_project} && "
+                    + shlex.join(
+                        exec_command(
+                            ["dbt", "compile", "--profiles-dir", str(container_profiles)],
+                            project_dir=str(container_project),
+                        )
+                    ),
                 ),
                 timeout_seconds=120,
                 check=False,

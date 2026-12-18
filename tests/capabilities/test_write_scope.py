@@ -35,3 +35,17 @@ def test_run_asset_function_scopes_the_asset_run() -> None:
         TableWriteScope(asset_key="dlt_events", partition_key="2026-11-01", run_id="run-7")
     ]
     assert current_table_write_scope() is None
+
+
+def test_run_groups_label_their_writes_too() -> None:
+    from phlo.orchestrators.execution import run_group_function
+
+    seen: list[TableWriteScope | None] = []
+    group = SimpleNamespace(fn=lambda runtime, selected: seen.append(current_table_write_scope()))
+    runtime = SimpleNamespace(partition_key="2026-11-01", run_id="run-8")
+    run_group_function(group, runtime, frozenset({"a", "b"}))  # type: ignore[arg-type]  # reason: stub runtime
+    run_group_function(group, runtime, frozenset({"a"}))  # type: ignore[arg-type]  # reason: stub runtime
+    assert seen == [
+        TableWriteScope(partition_key="2026-11-01", run_id="run-8"),
+        TableWriteScope(asset_key="a", partition_key="2026-11-01", run_id="run-8"),
+    ]

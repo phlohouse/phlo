@@ -55,7 +55,7 @@ from phlo.hooks.emitters import (
 )
 from phlo.hooks.events import HookCorrelation
 from phlo_dbt import telemetry as dbt_telemetry
-from phlo_dbt.build_history import build_history_store, squash_build_history
+from phlo_dbt.build_history import BuildHistory
 from phlo_dbt.discovery import get_dbt_project_dir
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
 from phlo_dbt.locking import exclusive_lock
@@ -599,11 +599,14 @@ class DbtTransformer(BaseTransformer):
         try:
             # 1. Run dbt build (unless skipped)
             if not skip_build:
-                history_store = build_history_store(self.context)
-                history_marker = (
-                    history_store.build_snapshot_marker() if history_store is not None else None
-                )
-                result = self._run_build(build_args, artifact_path)
+                history = BuildHistory(self.context, self.logger)
+                manifest_path = artifact_path / "manifest.json"
+                try:
+                    result = self._run_build(build_args, artifact_path)
+                except BaseException:
+                    # Recorded so a concurrent build keeps this build's snapshots.
+                    history.finish(succeeded=False, run_results=None, manifest_path=manifest_path)
+                    raise
                 result_stdout = result.stdout
                 self.build_run_results = _read_run_results(artifact_path / "run_results.json")
                 # Emit the dbt invocation + per-node events before the
@@ -624,20 +627,17 @@ class DbtTransformer(BaseTransformer):
                 )
 
                 if result.returncode != 0:
+                    history.finish(
+                        succeeded=False,
+                        run_results=self.build_run_results,
+                        manifest_path=manifest_path,
+                    )
                     raise RuntimeError(
                         f"dbt build failed: {result.stderr}\nSTDOUT: {result.stdout}"
                     )
 
-                build_history = (
-                    squash_build_history(
-                        history_store,
-                        history_marker,
-                        run_results=self.build_run_results,
-                        manifest_path=artifact_path / "manifest.json",
-                        log=self.logger,
-                    )
-                    if history_store is not None
-                    else None
+                build_history = history.finish(
+                    succeeded=True, run_results=self.build_run_results, manifest_path=manifest_path
                 )
 
                 elapsed = time.time() - start_time
