@@ -1012,8 +1012,14 @@ class Scenarios:
             failure = self._dagster_unprepared_run()
         if "not started by phlo" not in failure:
             raise MatrixError(f"the refusal does not say why: {failure[:800]}")
-        if [logical for logical in self.lake.reports() if logical not in before]:
-            raise MatrixError("a run nobody prepared created a WAP report")
+        # The cron schedule and watched folder keep launching their own runs.
+        created = [
+            logical
+            for logical in self.lake.reports()
+            if logical not in before and not logical.startswith(("cron-", "watch-"))
+        ]
+        if created:
+            raise MatrixError(f"a run nobody prepared created a WAP report: {created}")
 
     def _dagster_unprepared_run(self) -> str:
         url = f"http://127.0.0.1:{self.lake.port('dagster', 3000)}/graphql"
