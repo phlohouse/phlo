@@ -348,9 +348,6 @@ func (m *model) overviewLines() []line {
 	for _, u := range unread {
 		out = append(out, m.note("▲ "+u.what+" cannot be read: "+u.why, p.yellow))
 	}
-	if m.lake == nil && m.hello.APINote != "" {
-		out = append(out, m.note("▲ "+m.hello.APINote, p.yellow))
-	}
 	out = append(out, blank)
 
 	// Services, all on a line or two.

@@ -439,3 +439,20 @@ func TestTheGraphsAreBack(t *testing.T) {
 		t.Error("a small screen shows the machine tiles")
 	}
 }
+
+func TestASourceThatWasNeverAttachedIsNeverAllGood(t *testing.T) {
+	var asked []request
+	m := newModel(testPalette(), func(r request) int { asked = append(asked, r); return len(asked) })
+	m.resize(120, 40)
+	m.take(mustDecode(t, `{"type":"hello","data":{"project":"fresh","env":"dev","api_note":"phlo-api is not running","services_note":"no container runtime","services_seconds":1}}`))
+	m.take(mustDecode(t, `{"type":"runs","data":{"available":true,"note":"","runs":[]}}`))
+	c := m.draw()
+	if c.contains("all good") || c.contains("Nothing needs attention") {
+		t.Error("the screen reads as fine while phlo-api and services were never attached")
+	}
+	for _, want := range []string{"phlo-api not readable", "phlo-api cannot be read: phlo-api is not running", "services not readable"} {
+		if !c.contains(want) {
+			t.Errorf("the screen does not say %q", want)
+		}
+	}
+}

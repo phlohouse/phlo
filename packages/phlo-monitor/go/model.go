@@ -199,6 +199,14 @@ func (m *model) unread() []unreadable {
 	if m.svc != nil && !m.svc.Available {
 		out = append(out, unreadable{"services", or(m.svc.Note, "the container runtime did not answer")})
 	}
+	// A source the feed could not attach at all never answers; its note
+	// from the start is the only word of it.
+	if m.lake == nil && m.hello.APINote != "" {
+		out = append(out, unreadable{"phlo-api", m.hello.APINote})
+	}
+	if m.svc == nil && m.hello.ServicesNote != "" {
+		out = append(out, unreadable{"services", m.hello.ServicesNote})
+	}
 	return out
 }
 
