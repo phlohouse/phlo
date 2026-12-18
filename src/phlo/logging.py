@@ -80,6 +80,7 @@ import traceback
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from io import TextIOWrapper
 from pathlib import Path
 from typing import Any
 
@@ -564,16 +565,38 @@ def _build_file_handler(
     path = _render_log_file_path(template)
     if path is None:
         return None
-    handler = logging.FileHandler(path, encoding="utf-8")
+    if not Path(template).is_absolute() and not _is_project_root(_log_base_path()):
+        # Outside a Phlo project (`phlo --help` in a home folder, `phlo init`
+        # before the project exists) a relative log path would litter the
+        # current directory with `.phlo/logs`.
+        return None
+    handler = _CreateOnWriteFileHandler(path, encoding="utf-8", delay=True)
     handler.setFormatter(formatter)
     return handler
 
 
+class _CreateOnWriteFileHandler(logging.FileHandler):
+    """Create the log file and its folder only when a record is first written."""
+
+    def _open(self) -> TextIOWrapper:
+        Path(self.baseFilename).parent.mkdir(parents=True, exist_ok=True)
+        return super()._open()
+
+
+def _log_base_path() -> Path:
+    project_root = get_process_settings().phlo_project_path
+    return Path(project_root) if project_root else Path.cwd()
+
+
+def _is_project_root(path: Path) -> bool:
+    return (path / "phlo.yaml").is_file() or (path / ".phlo").is_dir()
+
+
 def _render_log_file_path(template: str) -> Path | None:
     """Render an absolute log file path from a template with date/time
-    placeholders, creating its parent directory. Returns `None` when the
-    template contains an unknown placeholder; relative paths resolve against
-    the project root.
+    placeholders. Returns `None` when the template contains an unknown
+    placeholder; relative paths resolve against the project root. Nothing is
+    created on disk until a record is written.
     """
     now = datetime.now(UTC)
     tokens = {
@@ -601,10 +624,7 @@ def _render_log_file_path(template: str) -> Path | None:
         return None
     path = Path(rendered)
     if not path.is_absolute():
-        project_root = get_process_settings().phlo_project_path
-        base_path = Path(project_root) if project_root else Path.cwd()
-        path = base_path / path
-    path.parent.mkdir(parents=True, exist_ok=True)
+        path = _log_base_path() / path
     return path
 
 

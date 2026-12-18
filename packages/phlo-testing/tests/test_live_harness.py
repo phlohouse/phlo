@@ -83,7 +83,7 @@ def test_a_project_is_created_configured_and_removed(commands: FakeCommands) -> 
     assert {name for call in added for name in call} >= {"hasura", "postgrest"}
     started = next(call for call in calls if call[:2] == ["services", "start"])
     assert {"--service", "hasura", "--profile", "api", "--build"} <= set(started)
-    assert calls[-1] == ["services", "stop", "--volumes"]
+    assert calls[-1] == ["services", "stop", "--volumes", "--yes"]
     assert not directory.exists()
 
 
@@ -108,7 +108,7 @@ def test_kept_projects_and_extra_certificates(
         directory = project.directory
 
     assert (directory / ".phlo" / "certs" / "proxy.crt").read_text() == "cert"
-    assert ["services", "stop", "--volumes"] not in commands.phlo_calls()
+    assert ["services", "stop", "--volumes", "--yes"] not in commands.phlo_calls()
 
 
 def test_a_failed_start_reports_status_and_troubled_containers(

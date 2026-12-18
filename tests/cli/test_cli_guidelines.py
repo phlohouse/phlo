@@ -1,0 +1,220 @@
+"""Rules every installed command keeps, checked across the whole command tree.
+
+Help works for every command, with ``-h`` or ``--help``, and changes nothing on
+disk. A group run alone shows its help and succeeds. Unknown options are usage
+errors (exit 2). Nothing prompts without a terminal or in CI: it fails with
+exit 2 and names the option to pass instead. Cancelling exits 130.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import click
+import pytest
+from click.testing import CliRunner
+
+from phlo.cli.contract import CANCELLED_EXIT_CODE, PhloCommand, PhloGroup
+from phlo.cli.main import cli
+from phlo.cli.output import confirm_action, is_interactive, prompt_value
+
+
+def _command_paths() -> list[tuple[tuple[str, ...], click.Command]]:
+    cli.materialize_commands()
+    found: list[tuple[tuple[str, ...], click.Command]] = []
+
+    def walk(path: tuple[str, ...], command: click.Command) -> None:
+        found.append((path, command))
+        if isinstance(command, click.Group):
+            with click.Context(command) as ctx:
+                for name in command.list_commands(ctx):
+                    child = command.get_command(ctx, name)
+                    if child is not None and not child.hidden:
+                        walk((*path, name), child)
+
+    walk((), cli)
+    return found
+
+
+COMMANDS = _command_paths()
+IDS = [" ".join(path) or "phlo" for path, _ in COMMANDS]
+
+
+def _passes_through(command: click.Command) -> bool:
+    """Wrapped tools (trino, psql, mc) own their own options."""
+    return command.context_settings.get("ignore_unknown_options", False) or any(
+        isinstance(param, click.Argument) and param.type == click.UNPROCESSED
+        for param in command.params
+    )
+
+
+def _files_under(root: Path) -> set[str]:
+    return {str(path.relative_to(root)) for path in root.rglob("*")}
+
+
+@pytest.mark.parametrize(("path", "command"), COMMANDS, ids=IDS)
+def test_help_works_with_both_spellings_and_writes_nothing(
+    path: tuple[str, ...], command: click.Command, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    for flag in ("--help", "-h"):
+        result = runner.invoke(cli, [*path, flag], catch_exceptions=False)
+        assert result.exit_code == 0, result.output
+        assert result.stdout.startswith("Usage:"), result.output
+        assert "```" not in result.stdout
+    assert _files_under(tmp_path) == set()
+
+
+@pytest.mark.parametrize(
+    ("path", "command"),
+    [(p, c) for p, c in COMMANDS if isinstance(c, click.Group) and c.no_args_is_help],
+    ids=[
+        i
+        for i, (_, c) in zip(IDS, COMMANDS, strict=True)
+        if isinstance(c, click.Group) and c.no_args_is_help
+    ],
+)
+def test_group_without_a_command_shows_help_and_succeeds(
+    path: tuple[str, ...], command: click.Command, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(cli, list(path))
+    assert result.exit_code == 0, result.output
+    assert "Usage:" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("path", "command"),
+    [(p, c) for p, c in COMMANDS if not isinstance(c, click.Group) and not _passes_through(c)],
+    ids=[
+        i
+        for i, (_, c) in zip(IDS, COMMANDS, strict=True)
+        if not isinstance(c, click.Group) and not _passes_through(c)
+    ],
+)
+def test_unknown_option_is_a_usage_error(
+    path: tuple[str, ...], command: click.Command, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(cli, [*path, "--no-such-option"])
+    assert result.exit_code == 2, result.output
+    assert "--no-such-option" in result.stderr
+
+
+def test_root_help_groups_commands_and_never_cuts_summaries(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(cli, ["--help"])
+    assert result.exit_code == 0
+    assert "Start and check a project:" in result.stdout
+    assert "Run the stack:" in result.stdout
+    commands_part = result.stdout.split("Start and check a project:", 1)[1]
+    assert "..." not in commands_part
+
+
+def test_help_command_matches_help_option(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    assert (
+        runner.invoke(cli, ["help", "services", "start"]).stdout
+        == runner.invoke(cli, ["services", "start", "--help"]).stdout
+    )
+    unknown = runner.invoke(cli, ["help", "services", "nope"])
+    assert unknown.exit_code == 2
+    assert "Unknown command nope for phlo services" in unknown.stderr
+
+
+def test_examples_keep_one_command_per_line() -> None:
+    @click.command(cls=PhloCommand)
+    def command() -> None:
+        """Do a thing.
+
+        Examples:
+            phlo thing --one
+            phlo thing --two
+        """
+
+    result = CliRunner().invoke(command, ["--help"])
+    assert "    phlo thing --one\n" in result.stdout
+    assert "    phlo thing --two\n" in result.stdout
+
+
+@pytest.mark.parametrize("ci", ["1", "true"])
+def test_ci_is_never_interactive(monkeypatch, ci: str) -> None:
+    monkeypatch.setenv("CI", ci)
+    with click.Context(click.Command("x")):
+        assert is_interactive() is False
+
+
+def test_confirmation_without_terminal_is_missing_input() -> None:
+    @click.command(cls=PhloCommand)
+    @click.option("--yes", is_flag=True)
+    def command(yes: bool) -> None:
+        confirm_action("Delete it?", yes=yes, abort=True)
+        click.echo("deleted")
+
+    runner = CliRunner()
+    refused = runner.invoke(command, [])
+    assert refused.exit_code == 2
+    assert "--yes" in refused.stderr
+    assert runner.invoke(command, ["--yes"]).stdout == "deleted\n"
+
+
+def test_prompt_without_terminal_names_the_option() -> None:
+    @click.command(cls=PhloCommand)
+    def command() -> None:
+        prompt_value("Name", how="--name", action="create the thing")
+
+    result = CliRunner().invoke(command, [])
+    assert result.exit_code == 2
+    assert "Can't create the thing without --name in non-interactive mode." in result.stderr
+
+
+def test_cancelling_exits_130(monkeypatch) -> None:
+    @click.group(cls=PhloGroup)
+    def root() -> None:
+        pass
+
+    @root.command()
+    @click.option("--json", "output_json", is_flag=True)
+    def stop(output_json: bool) -> None:
+        raise click.Abort()
+
+    result = CliRunner().invoke(root, ["stop"])
+    assert result.exit_code == CANCELLED_EXIT_CODE
+    assert "Cancelled." in result.stderr
+    machine = CliRunner().invoke(root, ["--json", "stop"])
+    assert machine.exit_code == CANCELLED_EXIT_CODE
+
+
+def test_secrets_set_without_a_value_does_not_prompt(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    result = CliRunner().invoke(cli, ["secrets", "set", "API_TOKEN"])
+    assert result.exit_code == 2, result.output
+    assert "VALUE or --stdin" in result.stderr
+
+
+def test_stopping_with_volumes_asks_first(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    refused = runner.invoke(cli, ["services", "stop", "--volumes"])
+    assert refused.exit_code == 2, refused.output
+    assert "cannot be undone" in refused.stderr
+    one = runner.invoke(cli, ["services", "stop", "--volumes", "--service", "postgres", "--yes"])
+    assert one.exit_code == 2
+    assert "phlo services reset --service postgres" in one.stderr
+
+
+def test_running_outside_a_project_writes_no_log_files(tmp_path, monkeypatch) -> None:
+    from phlo.logging import LoggingSettings, get_logger, setup_logging
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PHLO_PROJECT_PATH", raising=False)
+    setup_logging(
+        LoggingSettings(log_file_template=".phlo/logs/{YMD}.log", router_enabled=False),
+        force=True,
+    )
+    get_logger("phlo.tests.guidelines").warning("outside_project")
+    assert not (tmp_path / ".phlo").exists()
+    assert list(tmp_path.iterdir()) == []

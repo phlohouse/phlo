@@ -1115,7 +1115,7 @@ def test_refresh_contracts_covers_the_selection_and_discovers_once(
     "options,expected_exit,applied",
     [
         (["--dry-run"], 0, False),
-        ([], 1, False),
+        ([], 2, False),
         (["--yes"], 0, True),
     ],
 )

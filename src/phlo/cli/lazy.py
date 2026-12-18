@@ -13,7 +13,83 @@ from io import StringIO
 
 import click
 
-from phlo.cli.contract import PhloGroup
+from phlo.cli.contract import PhloGroup, format_command_rows, short_help
+
+#: Root help groups commands by the job they do, in this order. A command not
+#: named here (one an installed package adds) is listed under "More commands".
+ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Start and check a project", ("init", "doctor", "status", "monitor", "why", "help")),
+    (
+        "Build and run pipelines",
+        (
+            "dev",
+            "workflow",
+            "validate-workflow",
+            "materialize",
+            "backfill",
+            "wap",
+            "test",
+            "dbt",
+            "transform",
+            "sling",
+        ),
+    ),
+    (
+        "Query and describe data",
+        (
+            "duckdb",
+            "trino",
+            "catalog",
+            "branch",
+            "catalogue",
+            "lineage",
+            "schema",
+            "validate-schema",
+            "schema-migrate",
+            "contracts",
+            "dataset",
+            "semantic",
+            "metrics",
+        ),
+    ),
+    (
+        "Govern and deliver data",
+        ("governance", "retention", "exports", "connect", "authz", "audit", "compliance"),
+    ),
+    (
+        "Run the stack",
+        (
+            "services",
+            "logs",
+            "secrets",
+            "alerts",
+            "backup",
+            "restore",
+            "upgrade",
+            "migrate",
+            "operations",
+            "config",
+            "env",
+        ),
+    ),
+    (
+        "Use a service directly",
+        (
+            "postgres",
+            "postgrest",
+            "minio",
+            "clickhouse",
+            "clickstack",
+            "kafka",
+            "polaris",
+            "hasura",
+            "openmetadata",
+            "airbyte",
+            "fivetran",
+        ),
+    ),
+    ("Extend Phlo", ("plugin", "mcp", "commands", "support")),
+)
 
 
 class LazyPhloGroup(PhloGroup):
@@ -54,23 +130,25 @@ class LazyPhloGroup(PhloGroup):
         # Click's default formatter resolves every command, defeating laziness.
         plugin_help = self.plugin_help()
         names = sorted(set(self.commands) | self.lazy_commands.keys() | plugin_help.keys())
-        limit = formatter.width - 6 - max(map(len, names), default=0)
-        rows = []
+        summaries: dict[str, str] = {}
         for name in names:
             command = self.commands.get(name)
             if command is not None:
                 if command.hidden:
                     continue
-                description = command.get_short_help_str(limit=limit)
+                summaries[name] = short_help(command)
             else:
                 text = (
                     self.lazy_commands[name][1] if name in self.lazy_commands else plugin_help[name]
                 )
-                description = click.Command(name, help=text).get_short_help_str(limit=limit)
-            rows.append((name, description))
-        if rows:
-            with formatter.section("Commands"):
-                formatter.write_dl(rows)
+                summaries[name] = short_help(click.Command(name, help=text))
+        placed: set[str] = set()
+        for heading, members in ROOT_SECTIONS:
+            rows = [(name, summaries[name]) for name in members if name in summaries]
+            placed.update(name for name, _ in rows)
+            format_command_rows(formatter, rows, heading)
+        others = [(name, text) for name, text in summaries.items() if name not in placed]
+        format_command_rows(formatter, others, "More commands")
 
     def materialize_commands(self) -> None:
         """Load the full command contract without executing command callbacks."""

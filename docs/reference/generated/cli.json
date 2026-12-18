@@ -1,5 +1,5 @@
 {
-  "command_count": 261,
+  "command_count": 262,
   "commands": [
     {
       "capabilities": {
@@ -461,7 +461,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Trusted deployment API URL, not a data environment.",
+          "help": "Trusted deployment API URL, not a data environment (required).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -470,7 +470,7 @@
           "options": [
             "--api-url"
           ],
-          "required": true,
+          "required": false,
           "secondary_options": [],
           "type": "text"
         },
@@ -5389,6 +5389,29 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": false
+      },
+      "command": "phlo help",
+      "description": "Show help for phlo or one of its commands, like `phlo COMMAND --help`.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "path",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": true
       },
       "command": "phlo init",
@@ -7463,7 +7486,7 @@
         "json": false
       },
       "command": "phlo openmetadata",
-      "description": "Manage OpenMetadata integration (optional): check health and sync catalog tables and dbt documentation.",
+      "description": "Check and sync the optional OpenMetadata integration.",
       "kind": "group",
       "package": "phlo-openmetadata",
       "parameters": []
@@ -12626,7 +12649,7 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": false
       },
@@ -12638,7 +12661,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Remove volumes (deletes data)",
+          "help": "Also delete the services' data volumes. This cannot be undone; asks first.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12647,6 +12670,22 @@
           "options": [
             "-v",
             "--volumes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Delete volumes without asking (required with --volumes when not in a terminal).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
           ],
           "required": false,
           "secondary_options": [],
@@ -13168,7 +13207,7 @@
         "json": true
       },
       "command": "phlo status",
-      "description": "Show current state of assets, jobs, and services: asset materialization status and freshness, service health (Dagster, Trino, MinIO, Nessie), with color-coded indicators.",
+      "description": "Show the state of assets, jobs and services.",
       "kind": "command",
       "package": "phlo-dagster",
       "parameters": [
@@ -14539,7 +14578,7 @@
         "json": false
       },
       "command": "phlo validate-schema",
-      "description": "Validate a Pandera schema file for valid DataFrameModel syntax, field descriptions, constraints, and type annotations; exits 0 when valid and 1 when issues are found.",
+      "description": "Check a Pandera schema file.",
       "kind": "command",
       "package": "phlo-pandera",
       "parameters": [
@@ -14594,7 +14633,7 @@
         "json": false
       },
       "command": "phlo validate-workflow",
-      "description": "Validate ingestion workflow files with the ingestion provider that defines them (DLT, Sling, files or any installed provider); exits 0 when valid and 1 when issues are found.",
+      "description": "Check ingestion workflow files.",
       "kind": "command",
       "package": "phlo-pandera",
       "parameters": [
