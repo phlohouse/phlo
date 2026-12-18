@@ -2980,6 +2980,52 @@ def _require_full_refresh_mfa(request: Request) -> None:
         )
 
 
+async def _launch_plan_runs(
+    launch: Any,
+    plan: dict[str, Any],
+    payload: Any,
+    *,
+    subject: str,
+    asset_id: str,
+    tags: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Launch (or, under WAP, queue) each run of a materialization plan in order."""
+    results = []
+    try:
+        for index, run in enumerate(plan["runs"]):
+            child_key = hashlib.sha256(
+                f"{subject}:{payload.idempotency_key}:{index}".encode()
+            ).hexdigest()
+            result = await launch(
+                {
+                    "job_name": plan["job_name"],
+                    "dry_run": payload.dry_run,
+                    "partition_key": run["partition_key"],
+                    "run_config": run["run_config"],
+                    "asset_selection": plan["selected_assets"],
+                    "repository_location_name": plan["location"],
+                    "repository_name": plan["repository"],
+                    "idempotency_key": child_key,
+                    "tags": {
+                        **tags,
+                        "phlo/materialize_mode": payload.mode,
+                        "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
+                        "phlo/plan": payload.plan_hash,
+                        "phlo/ref_hash": plan["ref_hash"],
+                        "phlo/job_snapshot_id": plan["job_snapshot_id"],
+                    },
+                },
+            )
+            results.append(result)
+            if result.get("accepted") is not True:
+                break
+    except BaseException:
+        # Told nothing ran: none of the plan's queued runs may start later.
+        _withdraw_queued([str(i["logical_run_id"]) for i in results if i.get("logical_run_id")])
+        raise
+    return results
+
+
 @router.post("/assets/{asset_id:path}/materialize", response_model=MaterializationResponse)
 async def v1_asset_materialize(
     request: Request,
@@ -3064,43 +3110,9 @@ async def v1_asset_materialize(
                     status_code=409,
                     detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
                 )
-            results = []
-            try:
-                for index, run in enumerate(plan["runs"]):
-                    child_key = hashlib.sha256(
-                        f"{auth['subject']}:{payload.idempotency_key}:{index}".encode()
-                    ).hexdigest()
-                    result = await launch(
-                        {
-                            "job_name": plan["job_name"],
-                            "dry_run": payload.dry_run,
-                            "partition_key": run["partition_key"],
-                            "run_config": run["run_config"],
-                            "asset_selection": plan["selected_assets"],
-                            "repository_location_name": plan["location"],
-                            "repository_name": plan["repository"],
-                            "idempotency_key": child_key,
-                            "tags": {
-                                **tags,
-                                "phlo/materialize_mode": payload.mode,
-                                "phlo/full_refresh_asset": asset_id
-                                if payload.mode == "full"
-                                else "",
-                                "phlo/plan": payload.plan_hash,
-                                "phlo/ref_hash": plan["ref_hash"],
-                                "phlo/job_snapshot_id": plan["job_snapshot_id"],
-                            },
-                        },
-                    )
-                    results.append(result)
-                    if result.get("accepted") is not True:
-                        break
-            except BaseException:
-                # Told nothing ran: none of the plan's queued runs may start later.
-                _withdraw_queued(
-                    [str(i["logical_run_id"]) for i in results if i.get("logical_run_id")]
-                )
-                raise
+            results = await _launch_plan_runs(
+                launch, plan, payload, subject=auth["subject"], asset_id=asset_id, tags=tags
+            )
             await _start_wap_launches(model, wap, payload.dry_run, results)
             return {
                 "accepted": len(results) == len(plan["runs"])
