@@ -698,9 +698,12 @@ def _create_project_structure(
 
 def main():
     """Main entry point for CLI."""
+    from phlo.cli.launcher_link import stop_with_launcher
     from phlo.config.project_secrets import ProjectSecretsError
     from phlo.exceptions import PhloError
 
+    # Forwarded into the stack by another phlo command: stop when it does.
+    stop_with_launcher()
     try:
         cli()
     except ProjectSecretsError as exc:

@@ -46,19 +46,21 @@ TRIGGER_TAG = "phlo/trigger"
 class WapTrigger:
     """What started an unattended WAP launch, for its identity and author."""
 
-    kind: str  # "cron" or "watch"
-    name: str  # the schedule or sensor name
-    occurrence: str  # the tick time or change key
+    kind: str  # "cron", "watch" or "request" (asked for through the API)
+    name: str  # the schedule or sensor name, or who asked
+    occurrence: str  # the tick time, change key or request ID
 
     @property
     def logical_run_id(self) -> str:
-        digest = hashlib.sha256(f"{self.kind}\0{self.name}\0{self.occurrence}".encode())
-        return f"{self.kind}-{digest.hexdigest()[:32]}"
+        from phlo.orchestrators.wap.serial import queued_launch_id
+
+        return queued_launch_id(self.kind, self.name, self.occurrence)
 
     @property
     def tags(self) -> dict[str, str]:
-        name_tag = SCHEDULE_NAME_TAG if self.kind == "cron" else SENSOR_NAME_TAG
-        return {name_tag: self.name, TRIGGER_TAG: self.kind}
+        name_tag = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}.get(self.kind)
+        # A requested launch names who asked in the tags it was queued with.
+        return {**({name_tag: self.name} if name_tag else {}), TRIGGER_TAG: self.kind}
 
 
 def _project_root() -> Path:
@@ -72,8 +74,10 @@ def launch_unattended_wap(
     asset_keys: Sequence[str],
     partition_key: str | None,
     partitioned_keys: Sequence[str] | None = None,
+    extra_tags: dict[str, str] | None = None,
+    environment: str | None = None,
 ) -> str:
-    """Prepare and submit one WAP launch for a schedule tick or a watched change.
+    """Prepare and submit one WAP launch for a schedule tick, a watched change or a request.
 
     ``partitioned_keys`` are the assets that build ``partition_key`` (all of
     ``asset_keys`` when omitted and a partition is given); the rest are
@@ -136,7 +140,13 @@ def launch_unattended_wap(
             return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
         try:
             return _submit_unattended_wap(
-                config, trigger, asset_keys, partition_key, partitioned_keys
+                config,
+                trigger,
+                asset_keys,
+                partition_key,
+                partitioned_keys,
+                extra_tags,
+                environment,
             )
         finally:
             queue.dequeue(logical_run_id)
@@ -148,6 +158,8 @@ def _submit_unattended_wap(
     asset_keys: Sequence[str],
     partition_key: str | None,
     partitioned_keys: Sequence[str],
+    extra_tags: dict[str, str] | None = None,
+    environment: str | None = None,
 ) -> str:
     from phlo.operations.journal_store import FileOperationJournalStore
     from phlo.orchestrators.wap.context import WapPartitioning
@@ -165,6 +177,7 @@ def _submit_unattended_wap(
     launch = prepare_wap_launch(
         logical_run_id=logical_run_id,
         asset_selection=asset_keys,
+        **({"environment": environment} if environment else {}),
         partitioning=WapPartitioning(partition_key, tuple(partitioned_keys)),
     )
     run_id = asyncio.run(
@@ -174,7 +187,7 @@ def _submit_unattended_wap(
             dagster_url=dagster_url,
             access_token=access_token,
             partition_key=partition_key,
-            extra_tags=trigger.tags,
+            extra_tags={**(extra_tags or {}), **trigger.tags},
             # The same journal the CLI's in-stack launcher keeps.
             journal_store=FileOperationJournalStore(
                 _project_root() / ".phlo" / "operations-journal"
@@ -303,7 +316,7 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
     messages = []
     for queued in queue.queued():
         launch = queued.launch
-        if not queued.joinable or "kind" not in launch:
+        if "kind" not in launch:
             # A launch a person is waiting on (phlo materialize, a backfill
             # partition): their command launches it, not this sensor.
             continue
@@ -320,6 +333,8 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
                 list(queued.assets),
                 launch.get("partition_key"),
                 list(launch.get("partitioned_keys") or ()),
+                {str(k): str(v) for k, v in (launch.get("tags") or {}).items()},
+                launch.get("environment"),
             )
         except Exception as exc:  # one failed launch must not stop the others
             message = f"Queued WAP run {queued.logical_run_id} failed to launch: {exc}"
@@ -336,6 +351,6 @@ def build_wap_queued_launch_sensor() -> dg.SensorDefinition:
         evaluation_fn=_start_queued_launches,
         minimum_interval_seconds=30,
         default_status=dg.DefaultSensorStatus.RUNNING,
-        description="Starts scheduled and watched WAP runs that waited for an earlier "
-        "run of the same assets to settle.",
+        description="Starts scheduled, watched and requested WAP runs once no earlier "
+        "run of the same assets is unsettled.",
     )

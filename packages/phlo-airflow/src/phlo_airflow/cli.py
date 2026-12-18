@@ -30,11 +30,17 @@ def _exec_command(child: Sequence[str]) -> list[str]:
     from phlo.cli.infrastructure.utils import get_project_name
     from phlo.plugins.compose.secret_env import with_secret_env
 
+    from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
+
     phlo_dir = ensure_phlo_dir()
     return [
         *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
         "exec",
+        # No terminal, but standard input stays attached: closing it is how
+        # Ctrl-C here stops the runner in the scheduler (exec forwards no signal).
         "-T",
+        "-e",
+        f"{LAUNCHER_LINK_ENV}=1",
         *host_identity_exec_args(SCHEDULER),
         SCHEDULER,
         *with_secret_env(list(child)),
@@ -45,25 +51,27 @@ def _stream(
     command: Sequence[str], on_event: Callable[[dict[str, Any]], None]
 ) -> tuple[int, list[str]]:
     """Run ``command``, handing each JSON line to ``on_event``; other lines are kept."""
+    from phlo.cli.launcher_link import linked_process
+
     other: list[str] = []
     try:
-        process = subprocess.Popen(
-            list(command), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-        )
+        with linked_process(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        ) as process:
+            assert process.stdout is not None
+            for line in process.stdout:
+                text = line.rstrip("\n")
+                try:
+                    record = json.loads(text)
+                except ValueError:
+                    record = None
+                if isinstance(record, dict) and "event" in record:
+                    on_event(record)
+                elif text.strip():
+                    other.append(text)
     except FileNotFoundError:
         raise service_unavailable_error(SCHEDULER) from None
-    assert process.stdout is not None
-    for line in process.stdout:
-        text = line.rstrip("\n")
-        try:
-            record = json.loads(text)
-        except ValueError:
-            record = None
-        if isinstance(record, dict) and "event" in record:
-            on_event(record)
-        elif text.strip():
-            other.append(text)
-    return process.wait(), other
+    return process.returncode, other
 
 
 def _unavailable(returncode: int, other: list[str]) -> click.ClickException:

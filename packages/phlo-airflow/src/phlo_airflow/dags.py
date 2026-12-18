@@ -275,6 +275,29 @@ def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[
     return dags
 
 
+def _wap_requests_dag(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> Any:
+    """Under WAP, the DAG that starts launches asked for from the Observatory.
+
+    Each run starts one queued launch (``wap_schedules.start_request``).
+    Launches of different assets run side by side; the WAP queue keeps two
+    runs of the same asset apart.
+    """
+    from airflow.sdk import DAG
+
+    dag = DAG(
+        wap_schedules.REQUESTS_DAG_ID,
+        schedule=None,
+        start_date=START_DATE,
+        catchup=False,
+        max_active_runs=16,
+        is_paused_upon_creation=False,
+        description="Starts Write-Audit-Publish runs asked for from the Observatory.",
+        tags=sorted({naming.TAG, "wap"}),
+        auto_register=False,
+    )
+    return wap_schedules.requests_dag(dag, assets=assets, dag_ids=dag_ids)
+
+
 def build_dags(
     *,
     assets: Iterable[AssetSpec],
@@ -328,6 +351,8 @@ def build_dags(
     if wap_enabled:
         for dag in _wap_cron_dags(asset_list, dag_for_asset):
             dags[dag.dag_id] = dag
+        dag = _wap_requests_dag(asset_list, dag_for_asset)
+        dags[dag.dag_id] = dag
 
     for dag in platform.platform_dags(asset_list):
         dags[dag.dag_id] = dag

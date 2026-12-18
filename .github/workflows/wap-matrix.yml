@@ -2,7 +2,8 @@ name: WAP matrix
 
 # Runs every Write-Audit-Publish path a lakehouse uses (manual, selections
 # mixing dlt, dbt, seeds and exports, incremental models, failing checks,
-# retries, approval, overlapping runs, cron, watch, backfill) on a fresh
+# retries, approval, overlapping runs, cron, watch, backfill, and recovery
+# from interrupted, dead or unprepared launches) on a fresh
 # `phlo init` lakehouse, on Dagster and Airflow, with and without TLS.
 # Nightly calls it; it also runs on demand and on pull requests that change
 # WAP itself, never on every PR.
@@ -21,6 +22,8 @@ on:
       - src/phlo/orchestrators/wap/**
       - packages/phlo-dagster/src/phlo_dagster/wap_*.py
       - packages/phlo-airflow/src/phlo_airflow/wap*.py
+      - src/phlo/wap_discard.py
+      - src/phlo/cli/launcher_link.py
 
 permissions:
   contents: read

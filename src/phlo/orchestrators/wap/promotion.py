@@ -116,6 +116,10 @@ OWNED_WAP_BRANCH_PREFIX = "pipeline-run-"
 # Sensor ticks a published run retries reconciling its evidence before it
 # settles with evidence "unknown" (see _finish_branch_promotion).
 RECONCILIATION_ATTEMPTS = 5
+# A prepared launch is submitted within seconds. One still unsubmitted after
+# this long, with no run in the orchestrator, was left by a launcher that died.
+LAUNCH_ABANDONED_AFTER = timedelta(minutes=10)
+_UNSUBMITTED_STATES = frozenset({"branch_created", "launch_submitting"})
 WAP_TAG_KEY = WAP_BRANCH_TAG
 DEFAULT_RETENTION_HOURS = 24
 # Who launched a run, recorded by the orchestrators' launchers.
@@ -1497,6 +1501,9 @@ def _promote_runs(
 
     if configured_strategy == WAP_STRATEGY_BRANCH:
         _carry_out_discards(instance, catalog, query_catalog_manager)
+    _settle_abandoned_launches(
+        instance, configured_strategy, catalog, query_catalog_manager, evaluation_time
+    )
 
     if promoted or blocked:
         logger.info(
@@ -1507,6 +1514,84 @@ def _promote_runs(
         )
 
     return evaluation_time.isoformat()
+
+
+def _settle_abandoned_launches(
+    instance: WapRunStore,
+    strategy: str,
+    catalog: Any,
+    query_catalog_manager: RefQueryCatalogManager | None,
+    now: datetime,
+) -> None:
+    """End launches whose launcher died before the orchestrator was given a run.
+
+    A launch is prepared (staging branch, report) and then submitted. A
+    launcher killed in between leaves a report that no run will ever settle,
+    and every later launch of its assets would wait behind it. Once such a
+    report is older than ``LAUNCH_ABANDONED_AFTER`` and the orchestrator has
+    no run for it, it ends as ``launch_rejected`` (``launch_abandoned``). Its
+    staging branch is deleted when nothing was written to it.
+    """
+    evidence = _evidence()
+    try:
+        paths = sorted(evidence.directory.glob("*.json"))
+    except OSError:
+        return
+    for path in paths:
+        report = evidence.read_report(path.stem)
+        if (
+            report is None
+            or report.get("status") not in _UNSUBMITTED_STATES
+            or report.get("dagster_run_id")
+        ):
+            continue
+        created = _report_time(report.get("created_at"))
+        if created is None or created + LAUNCH_ABANDONED_AFTER > now:
+            continue
+        logical_run_id = path.stem
+        try:
+            if any(True for _ in instance.runs_with_logical_id(logical_run_id)):
+                # The orchestrator did take a run: its end settles the report.
+                continue
+        except Exception:
+            logger.warning("wap_abandoned_launch_lookup_failed", run_id=logical_run_id)
+            continue
+        if not write_wap_report(
+            logical_run_id,
+            status="launch_rejected",
+            failure_reason="launch_abandoned",
+            launch_error="The command or trigger that prepared this launch stopped before "
+            "the orchestrator was given a run. Nothing ran.",
+        ):
+            continue
+        branch_name = report.get("branch")
+        unchanged = report.get("launch_source_hash")
+        cleaned = bool(
+            strategy == WAP_STRATEGY_BRANCH
+            and isinstance(branch_name, str)
+            and isinstance(unchanged, str)
+            and unchanged
+            and _cleanup_owned_wap_branch(
+                catalog, branch_name, query_catalog_manager, expected_hash=unchanged
+            )
+        )
+        if cleaned:
+            write_wap_report(
+                logical_run_id, status="cleanup_complete", branch=branch_name, cleanup_complete=True
+            )
+        logger.warning(
+            "wap_abandoned_launch_settled", run_id=logical_run_id, branch_deleted=cleaned
+        )
+
+
+def _report_time(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _carry_out_discards(
@@ -1951,6 +2036,13 @@ def _promote_terminal_run(
         manifest.report.get("status") == "promoted"
         and manifest.report.get("delivery_complete") is True
     ):
+        return (promoted, blocked)
+    if (
+        manifest.report.get("cleanup_state") == "cleanup_complete"
+        and manifest.report.get("merge_state") != "merged"
+    ):
+        # Discarded, or cleaned up unpublished: the staging ref is gone and
+        # the report already says how the run ended.
         return (promoted, blocked)
     if not _check_wap_run_context(run, branch_name, catalog):
         return (promoted, blocked + 1)

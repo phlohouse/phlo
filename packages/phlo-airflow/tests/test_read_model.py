@@ -419,3 +419,42 @@ def test_unreachable_airflow_is_unavailable() -> None:
     client = AirflowClient("http://airflow:8080", transport=httpx.MockTransport(refuse))
     with pytest.raises(OrchestratorUnavailable):
         run(AirflowReadModel(client).locations())
+
+
+def test_a_queued_wap_launch_is_started_once_by_the_requests_dag(airflow: FakeAirflow) -> None:
+    from phlo_airflow import wap_schedules
+
+    requests_dag = {"dag_id": wap_schedules.REQUESTS_DAG_ID, "is_paused": False}
+    started: dict[str, Any] = {}
+    original = airflow.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/api/v2")
+        base = f"/dags/{wap_schedules.REQUESTS_DAG_ID}"
+        if path == base and request.method == "GET":
+            airflow.calls.append(("GET", path, {}, None))
+            return httpx.Response(200, json=requests_dag)
+        if path.startswith(f"{base}/dagRuns/") and request.method == "GET":
+            run_id = path.rsplit("/", 1)[1]
+            if run_id in started:
+                return httpx.Response(200, json=started[run_id])
+            return httpx.Response(404, json={"detail": "not found"})
+        if path == f"{base}/dagRuns" and request.method == "POST":
+            body = json.loads(request.content)
+            started[body["dag_run_id"]] = body
+            return httpx.Response(200, json=body)
+        return original(request)
+
+    model = AirflowReadModel(
+        AirflowClient("http://airflow:8080", transport=httpx.MockTransport(handle))
+    )
+    assert "wap_queue" in model.features
+    run(model.start_queued_launch("request-abc"))
+    run(model.start_queued_launch("request-abc"))
+    assert list(started) == [wap_schedules.request_dag_run_id("request-abc")]
+    assert started[wap_schedules.request_dag_run_id("request-abc")]["conf"] == {
+        "logical_run_id": "request-abc"
+    }
+    requests_dag["is_paused"] = True
+    with pytest.raises(OrchestratorActionRefused, match="paused"):
+        run(model.start_queued_launch("request-def"))

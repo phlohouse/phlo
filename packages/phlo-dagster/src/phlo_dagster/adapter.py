@@ -911,9 +911,10 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
             validate_asset_partition(
                 binding, _asset_key_from_string(spec.key).to_user_string(), runtime.partition_key
             )
-        except ValueError as refused:
+        except (ValueError, PhloConfigError) as refused:
             # A run that is not what its launch sealed (selection, partition,
-            # location, configuration) stays refused however often it retries.
+            # location, configuration), or that no launch prepared, stays
+            # refused however often it retries.
             raise dg.Failure(
                 description=str(refused),
                 metadata={"error_type": type(refused).__name__, "retryable": False},

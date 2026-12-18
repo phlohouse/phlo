@@ -22,9 +22,12 @@ orchestrator needs to launch it later.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 import os
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
@@ -60,6 +63,12 @@ STALE_AFTER = timedelta(hours=6)
 # Preparing and submitting a launch takes seconds; a claim this old was left
 # by a process that died while launching.
 CLAIM_STALE_AFTER = timedelta(minutes=10)
+# A launch a person waits on is kept in line by the command that waits: it
+# refreshes its queue record every few seconds. A record not refreshed for
+# this long was left by a command that died (killed, its container restarted),
+# so it no longer holds its place and nothing waits behind it.
+WAITER_HEARTBEAT_SECONDS = 5.0
+WAITER_STALE_AFTER = timedelta(seconds=60)
 _QUEUE_DIRECTORY = Path(".phlo") / "wap-queue"
 
 
@@ -73,6 +82,8 @@ class QueuedLaunch:
     launch: dict[str, Any]
     build: str | None = None
     joinable: bool = True
+    # Kept in line by a live process (``holding_place``); dropped once it stops.
+    held: bool = False
 
 
 def _parse_time(value: Any) -> datetime | None:
@@ -105,6 +116,7 @@ class WapLaunchQueue:
         *,
         build: str | None = None,
         joinable: bool = True,
+        held: bool = False,
         now: datetime | None = None,
     ) -> QueuedLaunch:
         """Queue a launch, or return the launch already queued that covers it.
@@ -117,7 +129,9 @@ class WapLaunchQueue:
         runs finish therefore keeps one launch waiting, not a growing backlog.
         Callers compare the returned ID with their own to tell. A launch a
         person asked for (``joinable=False``) never joins another launch and
-        no trigger joins it, so it stays theirs.
+        no trigger joins it, so it stays theirs. A ``held`` launch belongs
+        to a process that waits for it and keeps it fresh (``holding_place``);
+        once that process stops, the launch leaves the line.
         """
         existing = self.get(logical_run_id)
         if existing is not None:
@@ -138,19 +152,23 @@ class WapLaunchQueue:
             "assets": key,
             "build": build,
             "joinable": joinable,
+            "held": held,
             "queued_at": moment.isoformat(),
             "launch": launch or {},
         }
+        self._write(self._path(logical_run_id), record)
+        return self._from_record(record)
+
+    def _write(self, path: Path, record: dict[str, Any]) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(dir=self.directory, suffix=".tmp")
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
                 json.dump(record, stream, sort_keys=True)
-            Path(temporary).replace(self._path(logical_run_id))
+            Path(temporary).replace(path)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
-        return self._from_record(record)
 
     @contextmanager
     def claim(self, logical_run_id: str, *, now: datetime | None = None) -> Generator[bool]:
@@ -194,6 +212,28 @@ class WapLaunchQueue:
     def dequeue(self, logical_run_id: str) -> None:
         """Remove a launch from the queue once it started or gave up."""
         self._path(logical_run_id).unlink(missing_ok=True)
+
+    def hold(self, logical_run_id: str) -> QueuedLaunch | None:
+        """Mark a queued launch as held by this process (see ``holding_place``).
+
+        The process that will start a requested launch takes it over; from
+        then on the launch leaves the line soon after that process stops.
+        Returns the launch, or None when it is no longer queued.
+        """
+        path = self._path(logical_run_id)
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        record["held"] = True
+        self._write(path, record)
+        return self.get(logical_run_id)
+
+    def heartbeat(self, logical_run_id: str) -> None:
+        """Say the command waiting on this launch is still there."""
+        # Dequeued meanwhile, or the volume hiccuped: the next beat retries.
+        with contextlib.suppress(OSError):
+            os.utime(self._path(logical_run_id))
 
     def get(self, logical_run_id: str) -> QueuedLaunch | None:
         """The queued launch under this ID, if any."""
@@ -256,6 +296,11 @@ class WapLaunchQueue:
             report = self.evidence.read_report(path.stem)
             if report is None or report.get("status") in SETTLED_STATES:
                 continue
+            if report.get("cleanup_state") == "cleanup_complete" and (
+                report.get("merge_state") != "merged"
+            ):
+                # Discarded or cleaned up unpublished: its staging ref is gone.
+                continue
             deadline = _parse_time(report.get("airflow_batch_deadline"))
             if deadline is None:
                 created = _parse_time(report.get("created_at"))
@@ -270,9 +315,20 @@ class WapLaunchQueue:
     def _read(self, path: Path) -> QueuedLaunch | None:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            return self._from_record(record)
+            launch = self._from_record(record)
+            if launch.held and self._holder_gone(path):
+                logger.warning("wap_waiting_launch_abandoned", logical_run_id=launch.logical_run_id)
+                path.unlink(missing_ok=True)
+                return None
+            return launch
         except (OSError, ValueError, KeyError, TypeError):
             return None
+
+    @staticmethod
+    def _holder_gone(path: Path) -> bool:
+        """Whether the process that holds this launch's place stopped refreshing it."""
+        refreshed = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+        return refreshed + WAITER_STALE_AFTER <= datetime.now(UTC)
 
     @staticmethod
     def _from_record(record: dict[str, Any]) -> QueuedLaunch:
@@ -287,7 +343,59 @@ class WapLaunchQueue:
             launch=launch if isinstance(launch, dict) else {},
             build=record.get("build"),
             joinable=record.get("joinable", True) is not False,
+            held=record.get("held") is True,
         )
+
+
+# A launch a person asked for through the API (the Observatory's Materialize
+# button): the orchestrator's queued-launch consumer prepares and starts it.
+REQUESTED_LAUNCH_KIND = "request"
+
+
+def queued_launch_id(kind: str, name: str, occurrence: str) -> str:
+    """The logical run ID of a queued launch: one per trigger occurrence."""
+    digest = hashlib.sha256(f"{kind}\0{name}\0{occurrence}".encode())
+    return f"{kind}-{digest.hexdigest()[:32]}"
+
+
+def request_launch(
+    queue: WapLaunchQueue,
+    *,
+    assets: Sequence[str],
+    requested_by: str,
+    request_id: str,
+    partition_key: str | None = None,
+    partitioned_keys: Sequence[str] = (),
+    tags: dict[str, str] | None = None,
+    environment: str | None = None,
+) -> QueuedLaunch:
+    """Queue a WAP launch for the orchestrator to prepare and start.
+
+    A process that cannot prepare a launch itself (the API: it neither
+    writes WAP reports nor sees the orchestrator's catalog routes) asks for
+    one here. The orchestrator's queued-launch consumer starts it once no
+    earlier run of its assets is unsettled, exactly as a scheduled launch.
+    ``request_id`` (the caller's idempotency key) makes a retried request
+    return the launch already queued or started. ``tags`` are added to the
+    run's tags (who asked, what for); ``environment`` names the target it
+    publishes to (the default environment when None).
+    """
+    logical_run_id = queued_launch_id(REQUESTED_LAUNCH_KIND, requested_by, request_id)
+    return queue.enqueue(
+        logical_run_id,
+        assets,
+        {
+            "kind": REQUESTED_LAUNCH_KIND,
+            "name": requested_by,
+            "occurrence": request_id,
+            "partition_key": partition_key,
+            "partitioned_keys": sorted(partitioned_keys),
+            "tags": dict(tags or {}),
+            "environment": environment,
+        },
+        # A person's request is theirs: no schedule joins it, it joins none.
+        joinable=False,
+    )
 
 
 def project_launch_queue() -> WapLaunchQueue:
@@ -331,28 +439,53 @@ def waiting_in_line(
     published, and later launches of the same assets queue behind it until
     its report exists. ``on_wait`` hears whenever the runs waited for change.
     Raises ``WaitInLineTimeout`` after ``timeout_seconds``; nothing was
-    prepared then.
+    prepared then. While it waits the command keeps its queue record fresh;
+    if it dies, the record goes stale and stops holding later launches up.
     """
     queue = queue or project_launch_queue()
     sleep = sleep or _sleep
     clock = clock or time.monotonic
-    queue.enqueue(logical_run_id, assets, joinable=False)
+    queue.enqueue(logical_run_id, assets, joinable=False, held=True)
     try:
-        deadline = clock() + timeout_seconds
-        reported: list[str] = []
-        while blockers := queue.blockers(logical_run_id):
-            if blockers != reported:
-                logger.info(
-                    "wap_launch_waiting_in_line",
-                    logical_run_id=logical_run_id,
-                    waiting_for=blockers,
-                )
-                if on_wait is not None:
-                    on_wait(blockers)
-                reported = blockers
-            if clock() >= deadline:
-                raise WaitInLineTimeout(logical_run_id, blockers)
-            sleep(poll_seconds)
-        yield
+        # The place is kept while the launch is prepared in the block too.
+        with holding_place(queue, logical_run_id):
+            deadline = clock() + timeout_seconds
+            reported: list[str] = []
+            while blockers := queue.blockers(logical_run_id):
+                if blockers != reported:
+                    logger.info(
+                        "wap_launch_waiting_in_line",
+                        logical_run_id=logical_run_id,
+                        waiting_for=blockers,
+                    )
+                    if on_wait is not None:
+                        on_wait(blockers)
+                    reported = blockers
+                if clock() >= deadline:
+                    raise WaitInLineTimeout(logical_run_id, blockers)
+                sleep(poll_seconds)
+            yield
     finally:
         queue.dequeue(logical_run_id)
+
+
+@contextmanager
+def holding_place(queue: WapLaunchQueue, logical_run_id: str) -> Generator[None]:
+    """Keep a ``held`` queued launch fresh while this process is alive.
+
+    A process that waits in line refreshes its record every
+    ``WAITER_HEARTBEAT_SECONDS``. If it dies (killed, its container
+    restarted), the record goes stale after ``WAITER_STALE_AFTER`` and stops
+    holding later launches of its assets up, instead of for ``STALE_AFTER``.
+    """
+    stopped = threading.Event()
+
+    def keep_place() -> None:
+        while not stopped.wait(WAITER_HEARTBEAT_SECONDS):
+            queue.heartbeat(logical_run_id)
+
+    threading.Thread(target=keep_place, name="phlo-wap-place", daemon=True).start()
+    try:
+        yield
+    finally:
+        stopped.set()

@@ -234,3 +234,83 @@ def test_a_tick_while_a_batch_waits_joins_it(launches, tmp_path):
     with pytest.raises(AirflowSkipException, match="airflow-waiting"):
         wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
     assert launches == []
+
+
+def _orders_spec():
+    from phlo.capabilities.specs import AssetSpec, RunSpec
+
+    return AssetSpec(
+        key="orders",
+        group="sales",
+        description=None,
+        partitions=PartitionSpec(kind="daily"),
+        run=RunSpec(fn=lambda *_a, **_k: None),
+    )
+
+
+def _request_context(logical):
+    return {"dag_run": SimpleNamespace(run_after=TICK, conf={"logical_run_id": logical})}
+
+
+def test_a_requested_launch_is_prepared_and_handed_its_dag_run(launches, tmp_path):
+    """The Observatory queued it; the requests DAG prepares it like phlo materialize."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(
+        queue,
+        assets=["orders"],
+        requested_by="alice",
+        request_id="k-1",
+        partition_key="2026-12-16",
+        partitioned_keys=["orders"],
+        tags={"phlo/actor": "alice"},
+        environment="dev",
+    )
+
+    result = wap_schedules.start_request(
+        [_orders_spec()], {"orders": "phlo_orders"}, **_request_context(queued.logical_run_id)
+    )
+
+    (started,) = launches
+    assert started["assets"] == ["orders"]
+    assert started["logical_run_id"] == queued.logical_run_id
+    assert started["environment"] == "dev"
+    assert started["tags"] == {"phlo/actor": "alice", "phlo/trigger": "request"}
+    assert result["dag_ids"] == {"0": "phlo_orders"}
+    assert result["confs"]["0"]["partition"] == "2026-12-16"
+    assert result["confs"]["0"]["assets"] == ["orders"]
+    assert result["run_ids"] == {"0": "airflow-batch-1__0_phlo_orders"}
+    assert queue.get(queued.logical_run_id) is None
+
+
+def test_a_request_started_twice_launches_once(launches, tmp_path):
+    from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queued = request_launch(
+        WapLaunchQueue(tmp_path), assets=["orders"], requested_by="a", request_id="k"
+    )
+    specs, dag_ids = [_orders_spec()], {"orders": "phlo_orders"}
+    wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+    with pytest.raises(AirflowSkipException, match="already launched"):
+        wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish launch is queued"):
+        wap_schedules.start_request(specs, dag_ids, **_request_context("request-unknown"))
+    assert len(launches) == 1
+
+
+def test_the_requests_dag_starts_one_launch_and_records_its_run():
+    from airflow.sdk import DAG
+
+    dag = wap_schedules.requests_dag(
+        DAG(wap_schedules.REQUESTS_DAG_ID, schedule=None, auto_register=False),
+        assets=[_orders_spec()],
+        dag_ids={"orders": "phlo_orders"},
+    )
+    assert [task.task_id for task in dag.topological_sort()] == [
+        wap_schedules.START_TASK,
+        "run",
+        wap_schedules.FINISH_TASK,
+    ]
+    assert dag.get_task(wap_schedules.FINISH_TASK).trigger_rule == "all_done"

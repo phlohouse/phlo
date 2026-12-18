@@ -794,6 +794,18 @@ def verify_wap_execution(
     tags = run.tags or {}
     logical_run_id = tags.get(WAP_RUN_ID_TAG, "")
     checksum = tags.get(WAP_BINDING_TAG, "")
+    if not logical_run_id and not checksum:
+        # Started by the orchestrator itself (its UI's materialize button, a
+        # job of its own): no launch prepared a staging ref for it.
+        raise PhloConfigError(
+            message="Write-Audit-Publish is on and this run was not started by phlo, so it "
+            "has no staging branch to write to. Nothing was written.",
+            suggestions=[
+                "Start the run with `phlo materialize <asset>` or from the Observatory; "
+                "a cron or watch on the asset starts its own runs.",
+                "Runs started in the orchestrator's own UI are refused while wap.enabled is true.",
+            ],
+        )
     evidence = _evidence()
     project = resolve_project_identity(tags, configured_project_id())
     binding = evidence.read_execution_seal(
@@ -820,7 +832,13 @@ def verify_wap_execution(
             )
             if registered is None:
                 raise PhloConfigError(
-                    message="WAP physical run does not match trusted launch registration"
+                    message="WAP physical run does not match trusted launch registration: "
+                    f"this is not the run WAP launch {logical_run_id} started (a "
+                    "re-execution, or a run carrying its tags). Nothing was written.",
+                    suggestions=[
+                        "Start a new run with `phlo materialize <asset>`; each WAP run "
+                        "stages on a branch of its own."
+                    ],
                 )
             validate_wap_context(run, binding)
             return binding

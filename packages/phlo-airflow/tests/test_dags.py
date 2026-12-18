@@ -15,7 +15,7 @@ from phlo.capabilities.specs import (
 )
 from phlo.exceptions import PhloConfigError
 
-from phlo_airflow import naming
+from phlo_airflow import naming, wap_schedules
 from phlo_airflow.dags import asset_dag_ids, build_dags
 
 
@@ -133,8 +133,6 @@ def test_duplicate_assets_are_refused():
 def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
     from types import SimpleNamespace as WapConfig
 
-    from phlo_airflow import wap_schedules
-
     monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=True))
     watched = _asset(
         "orders",
@@ -156,6 +154,8 @@ def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
         naming.asset_dag_id("orders_daily"),
         naming.watch_dag_id("orders"),
         cron_id,
+        # Starts the WAP launches asked for from the Observatory.
+        wap_schedules.REQUESTS_DAG_ID,
     }
     # Asset DAGs never run on their own under WAP: only a prepared batch starts them.
     assert type(dags[naming.asset_dag_id("orders")].timetable).__name__ == "NullTimetable"

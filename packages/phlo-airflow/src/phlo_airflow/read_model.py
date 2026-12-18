@@ -716,6 +716,36 @@ class AirflowReadModel:
             raise OrchestratorInvalid("Airflow returned an invalid run.")
         return _run(row, _default_ref())
 
+    async def start_queued_launch(self, logical_run_id: str) -> None:
+        from phlo_airflow import wap_schedules
+
+        dag_id = wap_schedules.REQUESTS_DAG_ID
+        run_id = wap_schedules.request_dag_run_id(logical_run_id)
+        path = f"/dags/{quote(dag_id, safe='')}/dagRuns"
+        if await self._get(f"{path}/{quote(run_id, safe='')}") is not None:
+            return  # Started already: a retried request starts it once.
+        dag = await self._get(f"/dags/{quote(dag_id, safe='')}")
+        if dag is None:
+            raise OrchestratorActionRefused(
+                f"Airflow has no {dag_id} DAG yet; it appears once wap.enabled is set and "
+                "the DAG files are parsed again."
+            )
+        if dag.get("is_paused"):
+            raise OrchestratorActionRefused(
+                f"{dag_id} is paused in Airflow, so queued Write-Audit-Publish runs would not "
+                "start. Resume it first."
+            )
+        await self._client.request(
+            "POST",
+            path,
+            json={
+                "dag_run_id": run_id,
+                "logical_date": None,
+                "conf": {"logical_run_id": logical_run_id},
+                "note": "Started from the Observatory",
+            },
+        )
+
     async def retry(self, run_id: str, *, tags: Mapping[str, str] | None = None) -> OrchestratorRun:
         run = await self.get_run(run_id)
         if run is None:

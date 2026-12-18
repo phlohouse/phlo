@@ -198,3 +198,107 @@ def test_a_claim_file_is_not_read_as_a_queued_launch(queue):
     queue.enqueue("cron-1", ["events"], now=NOW)
     with queue.claim("cron-1", now=NOW):
         assert [launch.logical_run_id for launch in queue.queued()] == ["cron-1"]
+
+
+def _age(queue, logical, seconds):
+    import os
+
+    path = queue.directory / f"{logical}.json"
+    moment = path.stat().st_mtime - seconds
+    os.utime(path, (moment, moment))
+
+
+def test_a_held_launch_whose_process_died_leaves_the_line(queue):
+    """A launcher killed while waiting in line must not hold its assets for hours."""
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True)
+    queue.enqueue("cron-2", ["events"])
+    assert queue.blockers("cron-2") == ["manual-1"]
+    _age(queue, "manual-1", 120)
+    assert queue.blockers("cron-2") == []
+    assert queue.get("manual-1") is None
+
+
+def test_a_held_launch_kept_fresh_keeps_its_place(queue):
+    from phlo.orchestrators.wap import serial
+
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True)
+    _age(queue, "manual-1", 120)
+    queue.heartbeat("manual-1")
+    assert queue.get("manual-1") is not None
+    # Only held launches go stale this way; a queued trigger waits for its sensor.
+    queue.enqueue("cron-2", ["orders"])
+    _age(queue, "cron-2", 3600)
+    assert queue.get("cron-2") is not None
+    assert serial.WAITER_STALE_AFTER.total_seconds() > serial.WAITER_HEARTBEAT_SECONDS * 4
+
+
+def test_waiting_in_line_holds_its_place_while_it_waits(queue, monkeypatch):
+    from phlo.orchestrators.wap import serial
+
+    monkeypatch.setattr(serial, "WAITER_HEARTBEAT_SECONDS", 0.01)
+    beats = []
+    real = queue.heartbeat
+    monkeypatch.setattr(queue, "heartbeat", lambda logical: beats.append(logical) or real(logical))
+    with serial.waiting_in_line("manual-1", ["events"], timeout_seconds=5, queue=queue):
+        assert queue.get("manual-1").held is True
+        import time
+
+        deadline = time.monotonic() + 2
+        while not beats and time.monotonic() < deadline:
+            time.sleep(0.01)
+    assert beats and beats[0] == "manual-1"
+    assert queue.get("manual-1") is None
+
+
+def test_a_requested_launch_is_queued_once_per_request(queue):
+    from phlo.orchestrators.wap.serial import queued_launch_id, request_launch
+
+    first = request_launch(
+        queue,
+        assets=["orders", "events"],
+        requested_by="user:ana",
+        request_id="key-1",
+        partition_key="2026-12-15",
+        partitioned_keys=["orders", "events"],
+        tags={"phlo/actor": "user:ana"},
+    )
+    again = request_launch(
+        queue, assets=["orders", "events"], requested_by="user:ana", request_id="key-1"
+    )
+    assert again.logical_run_id == first.logical_run_id
+    assert first.logical_run_id == queued_launch_id("request", "user:ana", "key-1")
+    assert first.logical_run_id.startswith("request-")
+    assert first.assets == ("events", "orders")
+    assert first.joinable is False and first.held is False
+    assert first.launch == {
+        "kind": "request",
+        "name": "user:ana",
+        "occurrence": "key-1",
+        "partition_key": "2026-12-15",
+        "partitioned_keys": ["events", "orders"],
+        "tags": {"phlo/actor": "user:ana"},
+        "environment": None,
+    }
+    # No trigger joins a person's request.
+    assert queue.enqueue("cron-9", ["events", "orders"]).logical_run_id == "cron-9"
+
+
+def test_the_process_that_starts_a_request_takes_it_over(queue):
+    from phlo.orchestrators.wap.serial import request_launch
+
+    queued = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    held = queue.hold(queued.logical_run_id)
+    assert held is not None and held.held is True and held.launch == queued.launch
+    assert queue.hold("missing") is None
+
+
+def test_a_discarded_run_holds_nothing_even_if_its_report_says_pending(queue):
+    _report(
+        queue,
+        "run-1",
+        "promotion_pending",
+        asset_selection=["events"],
+        cleanup_state="cleanup_complete",
+    )
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == []

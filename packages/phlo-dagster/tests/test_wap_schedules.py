@@ -253,3 +253,48 @@ def test_the_queued_launch_sensor_leaves_a_person_s_launch_to_their_command(laun
     assert result.skip_message == "No queued WAP launch is ready."
     assert launcher.calls == {}
     assert [item.logical_run_id for item in WapLaunchQueue(launcher.root).queued()] == ["manual-1"]
+
+
+def test_a_launch_requested_through_the_api_is_started_by_the_queued_launch_sensor(launcher):
+    """The Observatory's Materialize button queues a WAP launch; Dagster prepares it."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(launcher.root)
+    queued = request_launch(
+        queue,
+        assets=["orders"],
+        requested_by="user:ana",
+        request_id="idem-1",
+        partition_key="2026-12-16",
+        partitioned_keys=["orders"],
+        tags={"phlo/actor": "user:ana", "phlo/materialize_mode": "latest"},
+    )
+    context = dg.build_sensor_context()
+
+    wap_schedules._start_queued_launches(context)
+
+    assert launcher.calls["prepare"] == {
+        "logical_run_id": queued.logical_run_id,
+        "asset_selection": ["orders"],
+        "partitioning": WapPartitioning("2026-12-16", ("orders",)),
+    }
+    assert launcher.calls["submit"]["extra_tags"] == {
+        "phlo/actor": "user:ana",
+        "phlo/materialize_mode": "latest",
+        "phlo/trigger": "request",
+    }
+    assert queue.get(queued.logical_run_id) is None
+
+
+def test_a_requested_launch_waits_behind_an_unsettled_run_of_its_assets(launcher):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+    from phlo.orchestrators.wap.launch import write_wap_report
+
+    write_wap_report("earlier", status="launched", asset_selection=["orders"])
+    queue = WapLaunchQueue(launcher.root)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+
+    wap_schedules._start_queued_launches(dg.build_sensor_context())
+
+    assert launcher.calls == {}
+    assert queue.get(queued.logical_run_id) is not None

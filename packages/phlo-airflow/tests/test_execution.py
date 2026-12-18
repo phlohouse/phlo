@@ -125,7 +125,7 @@ def test_wap_runs_without_a_verified_launch_are_refused_without_retry(monkeypatc
         lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),
     )
     ran = []
-    with pytest.raises(AirflowFailException, match="WAP execution binding invalid"):
+    with pytest.raises(AirflowFailException, match="was not started by phlo"):
         execution.run_asset(_spec(lambda ctx: ran.append(1) or []), {}, **_context())
     assert ran == []
 

@@ -49,6 +49,9 @@ FEATURE_RUN_LOGS = "run_logs"
 FEATURE_PARTITIONS = "partitions"
 FEATURE_BACKFILL = "backfill"
 FEATURE_CHECK_HISTORY = "check_history"
+# Starts a Write-Audit-Publish launch queued for it (``start_queued_launch``).
+# Without it, the orchestrator must pick queued launches up on its own.
+FEATURE_WAP_QUEUE = "wap_queue"
 
 ALL_FEATURES = frozenset(
     {
@@ -60,6 +63,7 @@ ALL_FEATURES = frozenset(
         FEATURE_PARTITIONS,
         FEATURE_BACKFILL,
         FEATURE_CHECK_HISTORY,
+        FEATURE_WAP_QUEUE,
     }
 )
 
@@ -295,6 +299,15 @@ class OrchestratorReadModel(Protocol):
 
     async def set_schedule_running(self, schedule_id: str, running: bool) -> OrchestratorSchedule:
         """Start or stop a schedule (feature ``schedule_toggle``)."""
+        ...
+
+    async def start_queued_launch(self, logical_run_id: str) -> None:
+        """Start the WAP launch queued under this ID (feature ``wap_queue``).
+
+        ``phlo.orchestrators.wap.serial.request_launch`` queued it; the
+        orchestrator prepares it once no earlier run of its assets is
+        unsettled, then runs it. Starting the same ID twice starts it once.
+        """
         ...
 
 

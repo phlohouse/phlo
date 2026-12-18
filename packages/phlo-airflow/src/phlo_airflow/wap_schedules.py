@@ -87,7 +87,7 @@ def start_batch(
     """
     from airflow.sdk.exceptions import AirflowSkipException
     from phlo.orchestrators.wap.launch import _evidence
-    from phlo.orchestrators.wap.serial import project_launch_queue
+    from phlo.orchestrators.wap.serial import holding_place, project_launch_queue
 
     from phlo_airflow import wap
     from phlo_airflow.runtime import scheduled_partition_key
@@ -117,6 +117,8 @@ def start_batch(
         logical,
         assets,
         build=json.dumps(partition_keys, sort_keys=True) if partition_keys else None,
+        # This task launches it: if the task dies, the launch leaves the line.
+        held=True,
     )
     if queued.logical_run_id != logical:
         _remember(watched_asset, occurrence)
@@ -125,13 +127,14 @@ def start_batch(
             "this trigger joins it."
         )
     try:
-        _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
-        batch = wap.start_batch(
-            assets,
-            logical_run_id=logical,
-            tags=tags,
-            run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
-        )
+        with holding_place(queue, logical):
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
+            batch = wap.start_batch(
+                assets,
+                logical_run_id=logical,
+                tags=tags,
+                run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+            )
     finally:
         queue.dequeue(logical)
     _remember(watched_asset, occurrence)
@@ -160,6 +163,124 @@ def start_batch(
         "run_ids": run_ids,
         "dag_ids": {str(index): dag_id for index, (dag_id, _, _) in enumerate(runs)},
     }
+
+
+REQUESTS_DAG_ID = "phlo_wap_requests"
+REQUEST_TRIGGER = "request"
+
+
+def request_dag_run_id(logical_run_id: str) -> str:
+    """The ``phlo_wap_requests`` run that starts one requested launch."""
+    return f"{REQUEST_TRIGGER}__{logical_run_id}"
+
+
+def start_request(
+    assets: Sequence[AssetSpec], dag_ids: Mapping[str, str], **context: Any
+) -> dict[str, Any]:
+    """Prepare a WAP launch asked for through the API, as ``phlo materialize`` would.
+
+    The API queued it (``phlo.orchestrators.wap.serial.request_launch``) and
+    started this run with its logical run ID. The run takes the launch over,
+    waits until no earlier run of its assets is unsettled, prepares it and
+    hands its one asset DAG run the launch's conf and run ID.
+    """
+    from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+    from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import (
+        REQUESTED_LAUNCH_KIND,
+        holding_place,
+        project_launch_queue,
+    )
+
+    from phlo_airflow import wap
+    from phlo_airflow.runs import plan_runs
+
+    conf = getattr(context.get("dag_run"), "conf", None) or {}
+    logical = str(conf.get("logical_run_id") or "")
+    queue = project_launch_queue()
+    queued = queue.hold(logical) if logical else None
+    if queued is None or queued.launch.get("kind") != REQUESTED_LAUNCH_KIND:
+        existing = _evidence().read_report(logical) if logical else None
+        if existing:
+            raise AirflowSkipException(
+                f"{logical} was already launched ({existing.get('status') or 'unknown'})."
+            )
+        raise AirflowFailException(f"No Write-Audit-Publish launch is queued as {logical!r}.")
+    launch = queued.launch
+    partition = launch.get("partition_key")
+    try:
+        runs = plan_runs(list(queued.assets), assets, dict(dag_ids), [partition])
+        if len(runs) != 1:
+            # The API asks for one DAG's assets at a time; never publish part of a request.
+            raise AirflowFailException(
+                f"{logical} needs {len(runs)} DAG runs; requested launches run one DAG. "
+                "Nothing was launched."
+            )
+        [run] = runs
+        tags = {str(k): str(v) for k, v in (launch.get("tags") or {}).items()}
+        with holding_place(queue, logical):
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS)
+            with queue.claim(logical) as claimed:
+                if not claimed or _evidence().read_report(logical):
+                    raise AirflowSkipException(f"{logical} is being launched by another run.")
+                batch = wap.start_batch(
+                    list(queued.assets),
+                    environment=launch.get("environment"),
+                    logical_run_id=logical,
+                    tags={**tags, TRIGGER_TAG: REQUEST_TRIGGER},
+                    run_timeout=RUN_TIMEOUT_SECONDS,
+                )
+    finally:
+        queue.dequeue(logical)
+    run_conf: dict[str, Any] = {"tags": batch.tags, "assets": list(run.assets)}
+    if run.partition:
+        run_conf["partition"] = run.partition
+    logger.info(
+        "airflow_wap_request_started",
+        logical_run_id=logical,
+        branch=batch.launch.branch,
+        dag_id=run.dag_id,
+    )
+    return {
+        "batch_id": batch.batch_id,
+        "logical_run_id": logical,
+        "branch": batch.launch.branch,
+        "confs": {"0": run_conf},
+        "run_ids": {"0": f"{batch.batch_id}__0_{run.dag_id}"},
+        "dag_ids": {"0": run.dag_id},
+    }
+
+
+def requests_dag(dag: Any, *, assets: Sequence[AssetSpec], dag_ids: Mapping[str, str]) -> Any:
+    """Add the tasks that start one requested WAP launch: start, its DAG run, finish."""
+    from airflow.providers.standard.operators.python import PythonOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    start = PythonOperator(
+        task_id=START_TASK,
+        python_callable=functools.partial(start_request, list(assets), dict(dag_ids)),
+        retries=0,
+        dag=dag,
+    )
+    pull = f"ti.xcom_pull(task_ids='{START_TASK}')"
+    trigger = TriggerDagRunOperator(
+        task_id="run",
+        trigger_dag_id=f"{{{{ {pull}['dag_ids']['0'] }}}}",
+        trigger_run_id=f"{{{{ {pull}['run_ids']['0'] }}}}",
+        conf=cast("dict[str, Any]", f"{{{{ {pull}['confs']['0'] | tojson }}}}"),
+        # The asset DAG run is the batch; promotion follows it once recorded.
+        wait_for_completion=False,
+        dag=dag,
+    )
+    finish = PythonOperator(
+        task_id=FINISH_TASK,
+        python_callable=finish_batch,
+        trigger_rule="all_done",
+        retries=2,
+        dag=dag,
+    )
+    start >> trigger >> finish
+    return dag
 
 
 def _sleep(seconds: float) -> None:

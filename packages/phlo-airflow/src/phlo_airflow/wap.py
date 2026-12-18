@@ -118,16 +118,26 @@ def extend_deadline(batch: WapBatch, run_timeout: float) -> None:
     write_wap_report(batch.launch.logical_run_id, airflow_batch_deadline=deadline.isoformat())
 
 
-def finish_batch(batch: WapBatch, runs: Iterable[tuple[str, str | None]]) -> None:
-    """Record the batch's DAG runs; promotion waits for this before judging the batch."""
-    record_batch_runs(batch.launch.logical_run_id, runs)
+def finish_batch(
+    batch: WapBatch, runs: Iterable[tuple[str, str | None]], *, complete: bool = True
+) -> None:
+    """Record the batch's DAG runs; promotion waits for this before judging the batch.
+
+    ``complete=False`` when the launcher stopped before starting every run it
+    planned (interrupted): the batch then never publishes, even if the runs
+    it did start succeeded, since it would publish only part of the selection.
+    """
+    record_batch_runs(batch.launch.logical_run_id, runs, complete=complete)
 
 
-def record_batch_runs(logical_run_id: str, runs: Iterable[tuple[str, str | None]]) -> None:
+def record_batch_runs(
+    logical_run_id: str, runs: Iterable[tuple[str, str | None]], *, complete: bool = True
+) -> None:
     """Record the DAG runs a batch started (by its logical run ID)."""
     write_wap_report(
         logical_run_id,
         airflow_batch_runs=[[dag_id, run_id] for dag_id, run_id in runs if run_id],
+        **({} if complete else {"airflow_batch_incomplete": True}),
     )
 
 
@@ -240,6 +250,9 @@ class AirflowWapRunStore:
             states = [self._api.dag_run_state(str(d), str(r)) for d, r in recorded]
             if not all(state in _TERMINAL for state in states):
                 return None
+            if report.get("airflow_batch_incomplete") is True:
+                # Its launcher stopped before starting every run: never publish part of it.
+                return "failure"
             return "success" if all(state == "success" for state in states) else "failure"
         deadline = _parse_time(report.get("airflow_batch_deadline")) or (
             (_parse_time(report.get("created_at")) or datetime.now(UTC)) + ABANDONED_AFTER
