@@ -151,7 +151,7 @@ class WapLaunchQueue:
                 other.joinable
                 and other.build == build
                 and list(other.assets) == key
-                and other.queued_at + STALE_AFTER > moment
+                and not _expired(other, moment)
                 and not self._started(other.logical_run_id)
             ):
                 return other
@@ -164,6 +164,9 @@ class WapLaunchQueue:
             "queued_at": moment.isoformat(),
             "launch": launch or {},
         }
+        if self._started(logical_run_id):
+            # Launched already (a retried request): its report is its place now.
+            return self._from_record(record)
         self._write(self._path(logical_run_id), record)
         return self._from_record(record)
 
@@ -275,6 +278,8 @@ class WapLaunchQueue:
             and (other.queued_at, other.logical_run_id) < (own.queued_at, own.logical_run_id)
             and not _expired(other, moment)
             and assets & set(other.assets)
+            # Started: its report stands for it below.
+            and not self._started(other.logical_run_id)
         ]
         waiting_for.extend(
             run for run in self._unsettled_runs(assets, moment) if run != logical_run_id

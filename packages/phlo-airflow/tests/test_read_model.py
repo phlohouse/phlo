@@ -458,3 +458,6 @@ def test_a_queued_wap_launch_is_started_once_by_the_requests_dag(airflow: FakeAi
     requests_dag["is_paused"] = True
     with pytest.raises(OrchestratorActionRefused, match="paused"):
         run(model.start_queued_launch("request-def"))
+    started[wap_schedules.request_dag_run_id("request-abc")]["state"] = "failed"
+    with pytest.raises(OrchestratorActionRefused, match="failed"):
+        run(model.start_queued_launch("request-abc"))

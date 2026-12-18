@@ -240,6 +240,31 @@ def test_a_held_launch_outlives_the_queue_cap_while_its_holder_lives(queue):
     assert queue.blockers("cron-2", now=NOW) == ["manual-1"]
 
 
+def test_a_live_held_launch_is_still_joined_past_the_queue_cap(queue):
+    first = queue.enqueue("cron-1", ["events"], held=True, now=NOW - STALE_AFTER * 2)
+    assert queue.enqueue("cron-2", ["events"], now=NOW) == first
+
+
+def test_a_retried_request_that_already_launched_is_not_queued_again(queue):
+    from phlo.orchestrators.wap.serial import request_launch
+
+    first = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    _report(queue, first.logical_run_id, "promoted", asset_selection=["events"])
+    queue.dequeue(first.logical_run_id)
+    again = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    assert again.logical_run_id == first.logical_run_id
+    assert queue.get(first.logical_run_id) is None
+    queue.enqueue("cron-2", ["events"])
+    assert queue.blockers("cron-2") == []
+
+
+def test_a_queued_launch_that_started_blocks_through_its_report(queue):
+    queue.enqueue("cron-1", ["events"], now=NOW)
+    _report(queue, "cron-1", "promoted", asset_selection=["events"])
+    queue.enqueue("cron-2", ["events"], joinable=False, now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == []
+
+
 def test_waiting_in_line_holds_its_place_while_it_waits(queue, monkeypatch):
     from phlo.orchestrators.wap import serial
 

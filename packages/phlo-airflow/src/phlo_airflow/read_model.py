@@ -722,7 +722,13 @@ class AirflowReadModel:
         dag_id = wap_schedules.REQUESTS_DAG_ID
         run_id = wap_schedules.request_dag_run_id(logical_run_id)
         path = f"/dags/{quote(dag_id, safe='')}/dagRuns"
-        if await self._get(f"{path}/{quote(run_id, safe='')}") is not None:
+        existing = await self._get(f"{path}/{quote(run_id, safe='')}")
+        if existing is not None:
+            if str(existing.get("state") or "").lower() == "failed":
+                raise OrchestratorActionRefused(
+                    f"This request already ran in Airflow ({dag_id} run {run_id}) and failed, "
+                    "so nothing will launch it again. Ask again as a new request."
+                )
             return  # Started already: a retried request starts it once.
         dag = await self._get(f"/dags/{quote(dag_id, safe='')}")
         if dag is None:
