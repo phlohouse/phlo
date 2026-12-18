@@ -251,6 +251,8 @@ def target_bulk_options(
         properties = json.loads(raw)
     except ValueError:
         return {}
+    if not isinstance(properties, dict):
+        return {}
     if str(properties.get("use_bulk", "")).lower() == "false":
         return {"use_bulk": False}
     return {}

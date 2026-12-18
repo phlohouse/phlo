@@ -154,6 +154,9 @@ def test_apply_sling_connection_env_adds_declared_connections(
         ({"WAREHOUSE": json.dumps({"use_bulk": "false"})}, {"use_bulk": False}),
         ({"WAREHOUSE": json.dumps({"use_bulk": True})}, {}),
         ({"WAREHOUSE": "postgresql://h/db"}, {}),
+        ({"WAREHOUSE": "[]"}, {}),
+        ({"WAREHOUSE": "null"}, {}),
+        ({"WAREHOUSE": '"text"'}, {}),
         ({}, {}),
     ],
 )
