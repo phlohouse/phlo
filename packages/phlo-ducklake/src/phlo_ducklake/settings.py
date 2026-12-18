@@ -53,6 +53,15 @@ class DuckLakeSettings(BaseConfig):
         default="lake",
         description="Catalog name the lake's tables are queried under (lake.raw.events).",
     )
+    ducklake_metadata_schema: str = Field(
+        default="",
+        description=(
+            "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. "
+            "Empty means the backend's default (public on Postgres). Set it, for example "
+            "to ducklake, to keep them out of a schema a hosted Postgres exposes over its "
+            "API. Not available with a sqlite catalogue. Set it before the lake is created."
+        ),
+    )
     ducklake_default_namespace: str = Field(
         default="raw", description="Namespace (schema) for table names given without one"
     )
@@ -120,6 +129,11 @@ class DuckLakeSettings(BaseConfig):
             raise ValueError("DUCKLAKE_S3_URL_STYLE must be path or vhost")
         return value
 
+    @field_validator("ducklake_metadata_schema")
+    @classmethod
+    def _check_metadata_schema(cls, value: str) -> str:
+        return value.strip()
+
     def _root(self) -> Path:
         if self._lake_root is not None:
             return self._lake_root
@@ -154,6 +168,37 @@ class DuckLakeSettings(BaseConfig):
         if backend in {"sqlite", "duckdb"} and not Path(location).is_absolute():
             location = str(self._root() / location)
         return backend, location
+
+    def metadata_schema(self) -> str:
+        """Return the catalogue schema DuckLake keeps its tables in, or "" for the default.
+
+        Raises PhloConfigError when the catalogue backend has no schemas to put
+        them in, rather than letting the first ATTACH fail.
+        """
+        schema = self.ducklake_metadata_schema
+        if schema and self.catalog()[0] == "sqlite":
+            raise PhloConfigError(
+                message=(
+                    f"DUCKLAKE_METADATA_SCHEMA={schema!r} needs a catalogue with schemas, "
+                    "but the catalogue is a SQLite file"
+                ),
+                suggestions=[
+                    "Unset DUCKLAKE_METADATA_SCHEMA for a sqlite catalogue",
+                    "Or use a postgres: (or duckdb:) catalogue in DUCKLAKE_CATALOG",
+                ],
+            )
+        return schema
+
+    def metadata_database(self) -> str:
+        """Return the quoted SQL prefix of DuckLake's own tables, ``catalog[.schema]``.
+
+        DuckDB attaches the catalogue as ``__ducklake_metadata_<alias>``; its
+        tables sit in the metadata schema when one is set, else in the default.
+        """
+        parts = [f"__ducklake_metadata_{self.ducklake_catalog_name}"]
+        if schema := self.metadata_schema():
+            parts.append(schema)
+        return ".".join('"' + part.replace('"', '""') + '"' for part in parts)
 
     def project_object_store(self) -> Any | None:
         """Return the addressing of phlo.yaml's S3 ``object_store`` block, or None.

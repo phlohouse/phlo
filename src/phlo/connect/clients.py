@@ -296,6 +296,8 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         catalog = endpoint.properties.get("catalog_name", "lake")
         data_path = endpoint.properties.get("data_path", "")
         options = [f"DATA_PATH '{data_path}'"] if data_path else []
+        if metadata_schema := endpoint.properties.get("metadata_schema"):
+            options.append(f"METADATA_SCHEMA '{metadata_schema}'")
         options.append("READ_ONLY")
         snippet = (
             "INSTALL ducklake;\n"

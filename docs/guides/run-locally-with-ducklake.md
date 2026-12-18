@@ -60,6 +60,16 @@ Observatory shows row counts, schemas, snapshots and previews for DuckLake table
 
 Back these up together. For a lake shared by several machines, set `DUCKLAKE_CATALOG=postgres:dbname=... host=...` and keep the data in a bucket (below).
 
+DuckLake keeps its own `ducklake_*` tables in the catalogue database's default schema, which is `public` on Postgres. A hosted Postgres such as Supabase serves `public` over its REST API, so put them in their own schema with `DUCKLAKE_METADATA_SCHEMA`:
+
+```yaml
+env:
+  DUCKLAKE_CATALOG: postgres:postgresql://USER@HOST:5432/postgres
+  DUCKLAKE_METADATA_SCHEMA: ducklake
+```
+
+Set it before the first pull: a lake made in one schema is not found from another. A SQLite catalogue has no schemas, so Phlo refuses the setting there.
+
 ## Keep the data in a bucket
 
 The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, MinIO, RustFS or Tigris. The catalogue stays a database (SQLite by default, or Postgres for several machines). Every pull then adds snapshots to the same lake in the bucket.

@@ -16,10 +16,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from phlo_ducklake.connection import quote_identifier
-
 if TYPE_CHECKING:
     from phlo_ducklake.resource import DuckLakeResource, TableName
+    from phlo_ducklake.settings import DuckLakeSettings
 
 # Newest snapshots described per table; older ones stay readable with SQL.
 HISTORY_LIMIT = 100
@@ -135,14 +134,17 @@ class DuckLakeRevisionCatalog:
         text = identifier if isinstance(identifier, str) else ".".join(identifier)
         name = self._resource._name(text)
         with self._resource.connect(read_only=True) as conn:
-            return read_table_revision(conn, self._resource.catalog_name, name)
+            return read_table_revision(conn, self._resource.settings, name)
 
 
-def read_table_revision(conn: Any, catalog: str, name: TableName) -> DuckLakeTableRevision:
+def read_table_revision(
+    conn: Any, settings: DuckLakeSettings, name: TableName
+) -> DuckLakeTableRevision:
     """Describe ``name``'s current incarnation and the snapshots that changed it."""
     from phlo_ducklake.resource import _table_snapshots
 
-    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+    catalog = settings.ducklake_catalog_name
+    metadata = settings.metadata_database()
     row = conn.execute(
         f"SELECT t.table_id FROM {metadata}.ducklake_table t "
         f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
@@ -153,7 +155,7 @@ def read_table_revision(conn: Any, catalog: str, name: TableName) -> DuckLakeTab
     if row is None:
         raise LookupError(f"Table {name} does not exist in the lake")
     table_id = int(row[0])
-    history = list(reversed(_table_snapshots(conn, catalog, name)[:HISTORY_LIMIT]))
+    history = list(reversed(_table_snapshots(conn, settings, name)[:HISTORY_LIMIT]))
     columns = conn.execute(
         f"SELECT column_id, column_name, column_type, nulls_allowed, begin_snapshot, end_snapshot "
         f"FROM {metadata}.ducklake_column WHERE table_id = ? AND parent_column IS NULL "

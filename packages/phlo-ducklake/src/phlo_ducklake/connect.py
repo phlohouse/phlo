@@ -43,6 +43,7 @@ class DuckLakeConnectEndpoint:
             ducklake_catalog=context.env.get("DUCKLAKE_CATALOG", ""),
             ducklake_data_path=context.env.get("DUCKLAKE_DATA_PATH", ""),
             ducklake_catalog_name=context.env.get("DUCKLAKE_CATALOG_NAME") or "lake",
+            ducklake_metadata_schema=context.env.get("DUCKLAKE_METADATA_SCHEMA", ""),
             ducklake_s3_endpoint=context.env.get("DUCKLAKE_S3_ENDPOINT", ""),
             ducklake_s3_region=context.env.get("DUCKLAKE_S3_REGION", ""),
             ducklake_s3_url_style=context.env.get("DUCKLAKE_S3_URL_STYLE", ""),
@@ -67,6 +68,8 @@ class DuckLakeConnectEndpoint:
             "catalog_name": settings.ducklake_catalog_name,
             "backend": backend,
         }
+        if metadata_schema := settings.metadata_schema():
+            properties["metadata_schema"] = metadata_schema
         if "://" not in data_path:
             data_path = context.display_path(data_path.rstrip("/")) + "/"
             properties["data_path"] = data_path
