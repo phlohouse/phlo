@@ -21,6 +21,7 @@ starts.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 from phlo.capabilities.connection_types import (
@@ -69,10 +70,7 @@ class DatabricksConnectionType:
         """A ``databricks-sqlalchemy`` engine signed in the same way."""
         import sqlalchemy as sa
 
-        try:
-            import databricks.sqlalchemy  # noqa: F401  # reason: registers the dialect
-        except ImportError as exc:  # pragma: no cover  # reason: a dependency of this package
-            raise ConnectionUnavailable("databricks-sqlalchemy is not installed") from exc
+        importlib.import_module("databricks.sqlalchemy")  # registers the dialect
         query = {"http_path": str(connection.require("http_path"))}
         for key in ("catalog", "schema"):
             if connection.get(key) is not None:

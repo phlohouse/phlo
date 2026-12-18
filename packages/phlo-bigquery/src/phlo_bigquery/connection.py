@@ -19,12 +19,12 @@ of them must be chosen; nothing falls back to ambient credentials unasked.
 
 from __future__ import annotations
 
+import importlib
 import json
 from typing import Any
 
 from phlo.capabilities.connection_types import (
     Connection,
-    ConnectionUnavailable,
     check_settings,
 )
 
@@ -65,10 +65,7 @@ class BigQueryConnectionType:
         """A ``sqlalchemy-bigquery`` engine signed in the same way."""
         import sqlalchemy as sa
 
-        try:
-            import sqlalchemy_bigquery  # noqa: F401  # reason: registers the dialect
-        except ImportError as exc:  # pragma: no cover  # reason: a dependency of this package
-            raise ConnectionUnavailable("sqlalchemy-bigquery is not installed") from exc
+        importlib.import_module("sqlalchemy_bigquery")  # registers the dialect
         dataset = connection.get("dataset")
         url = f"bigquery://{connection.require('project')}" + (f"/{dataset}" if dataset else "")
         options: dict[str, Any] = {}

@@ -20,6 +20,7 @@ overrides ``<account>.snowflakecomputing.com``, for a private link.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 from phlo.capabilities.connection_types import (
@@ -67,10 +68,7 @@ class SnowflakeConnectionType:
         """A ``snowflake-sqlalchemy`` engine signed in the same way."""
         import sqlalchemy as sa
 
-        try:
-            import snowflake.sqlalchemy  # noqa: F401  # reason: registers the dialect
-        except ImportError as exc:  # pragma: no cover  # reason: a dependency of this package
-            raise ConnectionUnavailable("snowflake-sqlalchemy is not installed") from exc
+        importlib.import_module("snowflake.sqlalchemy")  # registers the dialect
         database = connection.get("database")
         schema = connection.get("schema")
         path = f"{database}/{schema}" if database and schema else database
