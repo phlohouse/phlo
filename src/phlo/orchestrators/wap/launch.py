@@ -725,31 +725,39 @@ def prepare_wap_launch(
             strategy=WAP_STRATEGY_BRANCH,
         )
 
-    source_hash = catalog.get_branch_hash(branch)
-    if source_hash != target_hash_before:
-        raise PhloConfigError(message="WAP target moved during branch creation; branch retained")
-    launch = WapLaunch(
-        logical_run_id=logical_run_id,
-        branch=branch,
-        catalog=catalog,
-        created_branch=True,
-        source_hash=source_hash,
-        target_hash_before=target_hash_before,
-        project_id=project.project_id,
-        attempt=attempt,
-        catalog_system=catalog_system,
-        context=context,
-        asset_selection=selection,
-        partitioning=partitioning,
-    ).seal()
-    if not launch.record_launch_result(status="branch_created"):
-        raise PhloConfigError(
-            message=f"Could not persist the WAP launch report for branch {branch!r}.",
-            suggestions=[
-                "Repair .phlo/wap-reports storage before retrying; the branch was retained."
-            ],
-        )
-    return launch
+    try:
+        source_hash = catalog.get_branch_hash(branch)
+        if source_hash != target_hash_before:
+            raise PhloConfigError(
+                message="WAP target moved during branch creation; branch retained"
+            )
+        launch = WapLaunch(
+            logical_run_id=logical_run_id,
+            branch=branch,
+            catalog=catalog,
+            created_branch=True,
+            source_hash=source_hash,
+            target_hash_before=target_hash_before,
+            project_id=project.project_id,
+            attempt=attempt,
+            catalog_system=catalog_system,
+            context=context,
+            asset_selection=selection,
+            partitioning=partitioning,
+        ).seal()
+        if not launch.record_launch_result(status="branch_created"):
+            raise PhloConfigError(
+                message=f"Could not persist the WAP launch report for branch {branch!r}.",
+                suggestions=[
+                    "Repair .phlo/wap-reports storage before retrying; the branch was retained."
+                ],
+            )
+        return launch
+    except Exception as exc:
+        # Name what this attempt created, so whoever records the failure can
+        # have promotion's cleanup remove exactly that branch (and no other).
+        setattr(exc, "wap_created_branch", (branch, target_hash_before))  # noqa: B010 - any exception type
+        raise
 
 
 @contextlib.contextmanager

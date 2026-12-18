@@ -439,9 +439,7 @@ def record_failed_request(logical_run_id: str, error: BaseException) -> None:
     request made through the API, so without a report it would look queued
     forever. A launch that got far enough to write its report keeps it.
     """
-    from phlo.infrastructure.config import load_wap_config
     from phlo.orchestrators.wap.launch import (
-        WAP_BRANCH_PREFIX,
         WAP_STRATEGY_BRANCH,
         _evidence,
         write_wap_report,
@@ -449,13 +447,10 @@ def record_failed_request(logical_run_id: str, error: BaseException) -> None:
 
     if _evidence().read_report(logical_run_id) is not None:
         return
-    # Preparation may have created its branch before failing; naming it lets
-    # promotion's cleanup remove it (it is deleted only if it exists).
-    branch = (
-        f"{WAP_BRANCH_PREFIX}{logical_run_id}"
-        if load_wap_config().strategy == WAP_STRATEGY_BRANCH
-        else None
-    )
+    # Preparation names the branch it created before failing (and the commit it
+    # created it at); promotion's cleanup deletes it only while still there.
+    created = getattr(error, "wap_created_branch", None)
+    branch, created_at = created if isinstance(created, tuple) else (None, None)
     write_wap_report(
         logical_run_id,
         status="launch_rejected",
@@ -463,6 +458,7 @@ def record_failed_request(logical_run_id: str, error: BaseException) -> None:
         launch_error=f"The requested launch could not be prepared, so nothing ran: {error}",
         branch=branch,
         strategy=WAP_STRATEGY_BRANCH if branch else None,
+        launch_source_hash=created_at,
     )
 
 

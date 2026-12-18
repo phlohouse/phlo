@@ -2453,19 +2453,22 @@ def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
     from phlo.orchestrators.wap.serial import record_failed_request
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    record_failed_request("request-half", RuntimeError("report write failed"))
-    report = WapEvidence(tmp_path).read_report("request-half")
     branch = _wap_branch_name("request-half")
-    assert report["branch"] == branch
+    created = RuntimeError("report write failed")
+    created.wap_created_branch = (branch, "hash-at-launch")
+    record_failed_request("request-half", created)
+    record_failed_request("request-refused", RuntimeError("branch already exists"))
+    assert WapEvidence(tmp_path).read_report("request-refused").get("branch") is None
     instance = MagicMock()
     instance.get_runs.return_value = []
     catalog = MagicMock()
-    catalog.get_branch_hash.return_value = "left-behind"
+    catalog.get_branch_hash.return_value = "hash-at-launch"
     catalog.delete_branch.return_value = True
 
     _promotion_tick(monkeypatch, instance, catalog)
 
-    catalog.delete_branch.assert_called_once_with(branch)
+    # Only the branch this attempt created, and only at the commit it made.
+    catalog.delete_branch.assert_called_once_with(branch, expected_hash="hash-at-launch")
     report = WapEvidence(tmp_path).read_report("request-half")
     assert (report["status"], report["cleanup_state"]) == ("launch_rejected", "cleanup_complete")
 

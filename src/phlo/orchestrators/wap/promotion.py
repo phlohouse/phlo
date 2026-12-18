@@ -1595,8 +1595,7 @@ def _clean_abandoned_launch(
     """Remove an abandoned launch's staging ref; retried on later passes until done.
 
     Branch strategy deletes the branch only while it is still at the commit
-    it was created from (nothing was written), or, for a request whose
-    preparation failed, whatever is left of it. Snapshot strategy aborts the
+    it was created from (nothing was written). Snapshot strategy aborts the
     candidate namespace, which publishes nothing.
     """
     branch_name = report.get("branch")
@@ -1611,10 +1610,6 @@ def _clean_abandoned_launch(
         # Deleted already (an earlier pass whose report write failed, or by
         # hand): only its query catalog may be left.
         cleaned = _drop_ref_query_catalog(query_catalog_manager, branch_name)
-    elif report.get("failure_reason") == "launch_failed":
-        # Preparation failed after creating the branch and before recording
-        # it, so no run was ever given it: nothing but phlo wrote to it.
-        cleaned = _cleanup_owned_wap_branch(catalog, branch_name, query_catalog_manager)
     else:
         unchanged = report.get("launch_source_hash")
         cleaned = bool(
