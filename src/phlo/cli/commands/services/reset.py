@@ -14,7 +14,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import parse_service_args, run_compose
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
-from phlo.cli.contract import PhloCommand
+from phlo.cli.contract import CANCELLED_EXIT_CODE, PhloCommand
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, json_envelope, user_error
@@ -113,8 +113,8 @@ def reset_cmd(
             reason_code="confirmation_declined",
         )
         if not output_json:
-            click.echo("Cancelled. No services or files changed.")
-        raise click.exceptions.Exit(1)
+            click.echo("Cancelled. No services or files changed.", err=True)
+        raise click.exceptions.Exit(CANCELLED_EXIT_CODE)
     require_container_backend(backend_name)
     cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name, backend_name=backend_name)
     cmd.extend(["rm", "-f", "-s", "-v", *services_list] if services_list else ["down", "-v"])

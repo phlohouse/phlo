@@ -5,7 +5,7 @@
 ### Changed
 - phlo: `phlo services stop --volumes` now shows what it deletes and asks first; scripts pass `--yes`. With `--service` it is refused, because Compose only deletes volumes for the whole project (use `phlo services reset --service`)
 - phlo: a run without a terminal, with `--non-interactive` or `--json`, or in CI (`CI` set) never prompts; a missing value or confirmation fails with exit code 2 and names the option to pass (`secrets set`, `secrets rotate`, `authz identity assign`, `services reset`)
-- phlo: cancelling (Ctrl+C, or No at a confirmation) prints `Cancelled.` and exits 130 instead of `Aborted!` and 1
+- phlo: cancelling (Ctrl+C, or No at a confirmation, including `services reset`) prints `Cancelled.` and exits 130 instead of `Aborted!` and 1
 - phlo: a command group run without a subcommand shows its help and exits 0, like `phlo services` always did
 
 ### Fixed
