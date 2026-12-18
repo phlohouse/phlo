@@ -103,11 +103,14 @@ func (m *model) status() []piece {
 	if m.ended != "" {
 		add("✗ feed stopped", p.red)
 	}
-	down := 0
+	down, unhealthy := 0, 0
 	if m.svc != nil {
 		for i := range m.svc.Rows {
-			if m.svc.Rows[i].trouble() {
+			switch m.svc.Rows[i].Status {
+			case "down":
 				down++
+			case "unhealthy":
+				unhealthy++
 			}
 		}
 	}
@@ -122,6 +125,9 @@ func (m *model) status() []piece {
 	}
 	if down > 0 {
 		add(fmt.Sprintf("✗ %d %s down", down, plural(down, "service", "services")), p.red)
+	}
+	if unhealthy > 0 {
+		add(fmt.Sprintf("▲ %d unhealthy", unhealthy), p.yellow)
 	}
 	if failing > 0 {
 		add(fmt.Sprintf("✗ %d failing", failing), p.red)

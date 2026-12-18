@@ -167,6 +167,7 @@ def stream_command(binary: str, *extra: str) -> list[str]:
 _TERMINAL_CODES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # A sample older than this is from a container the stream no longer reports.
 STREAM_MAX_AGE_SECONDS = 5.0
+STREAM_RESTART_SECONDS = 10.0
 
 
 class UsageStream:
@@ -180,11 +181,19 @@ class UsageStream:
         clock: Callable[[], float] = monotonic,
     ) -> None:
         self._clock = clock
+        self._command = list(command)
+        self._popen = popen
         self._latest: dict[str, tuple[float, ContainerUsageSample]] = {}
         self._lock = threading.Lock()
+        self._process: subprocess.Popen[str] | None = None
+        self._started = clock()
+        self._start()
+
+    def _start(self) -> None:
+        self._started = self._clock()
         try:
-            self._process: subprocess.Popen[str] | None = popen(
-                list(command),
+            self._process = self._popen(
+                self._command,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 stdin=subprocess.DEVNULL,
@@ -194,11 +203,20 @@ class UsageStream:
         except OSError:
             self._process = None
             return
-        threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._read, args=(self._process,), daemon=True).start()
 
-    def _read(self) -> None:
-        process = self._process
-        if process is None or process.stdout is None:
+    def revive(self) -> None:
+        """Start ``stats`` again if it stopped (the runtime restarted, or was not up yet).
+
+        Tried at most every ``STREAM_RESTART_SECONDS``, so a runtime that keeps
+        refusing is not asked every second.
+        """
+        if self.alive or self._clock() - self._started < STREAM_RESTART_SECONDS:
+            return
+        self._start()
+
+    def _read(self, process: subprocess.Popen[str]) -> None:
+        if process.stdout is None:
             return
         for line in process.stdout:
             sample = parse_usage_line(_TERMINAL_CODES.sub("", line).rstrip("\n"))

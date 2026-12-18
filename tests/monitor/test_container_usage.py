@@ -206,3 +206,21 @@ def test_docker_and_podman_keep_stats_running_in_the_shared_template() -> None:
     assert docker[:2] == ["docker", "stats"] and "--no-stream" not in docker
     assert podman[:2] == ["podman", "stats"] and podman[-2:] == ["--interval", "1"]
     assert isinstance(DockerBackend(), container_usage.ContainerUsageStream)
+
+
+def test_a_stream_that_stopped_starts_again_after_a_while() -> None:
+    now = [100.0]
+    started: list[_FakeStats] = []
+
+    def popen(*args: object, **kwargs: object) -> _FakeStats:
+        started.append(_FakeStats([]))
+        return started[-1]
+
+    stream = container_usage.UsageStream(["docker", "stats"], popen=popen, clock=lambda: now[0])
+    started[0].returncode = 1  # the runtime went away
+
+    stream.revive()
+    assert len(started) == 1, "a stream is not restarted at once"
+    now[0] += container_usage.STREAM_RESTART_SECONDS
+    stream.revive()
+    assert len(started) == 2 and stream.alive

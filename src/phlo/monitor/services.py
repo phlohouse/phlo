@@ -206,6 +206,8 @@ class ServiceMonitor:
         if isinstance(runtime, ContainerUsage) and running:
             # The kept-running stats answer at once; a one-off read takes the
             # runtime about two seconds.
+            if self._stream is not None:
+                self._stream.revive()
             if self._stream is not None and self._stream.alive:
                 usage = self._stream.latest(running)
                 if usage is not None and len(usage) < len(running):

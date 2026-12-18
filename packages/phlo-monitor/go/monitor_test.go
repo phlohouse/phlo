@@ -496,3 +496,13 @@ func TestSmallWindowsShowNoClippedWords(t *testing.T) {
 		}
 	}
 }
+
+func TestAnUnhealthyServiceIsNotCalledDown(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	m.take(mustDecode(t, strings.Replace(servicesLine, `"service":"trino","container":"fresh-trino-1","state":"running","status":"up"`,
+		`"service":"trino","container":"fresh-trino-1","state":"running","status":"unhealthy"`, 1)))
+	title := m.draw().row(0)
+	if strings.Contains(title, "down") || !strings.Contains(title, "1 unhealthy") {
+		t.Errorf("the title reads %q", title)
+	}
+}

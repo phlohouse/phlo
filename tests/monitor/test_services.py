@@ -156,6 +156,7 @@ class _Stream:
     def __init__(self, alive: bool = True, fresh: int | None = None) -> None:
         self.alive = alive
         self.closed = False
+        self.revived = False
         self.fresh = fresh  # how many containers have a fresh reading; all when None
 
     def latest(self, containers: list[str]) -> list[Any]:
@@ -163,6 +164,9 @@ class _Stream:
 
         named = containers if self.fresh is None else containers[: self.fresh]
         return [ContainerUsageSample(name, 42.0, 1024, None, 0, 0, 0, 0) for name in named]
+
+    def revive(self) -> None:
+        self.revived = True
 
     def close(self) -> None:
         self.closed = True
@@ -182,11 +186,13 @@ def test_a_kept_running_stats_stream_answers_instead_of_a_one_off_read() -> None
 
 def test_a_stopped_stream_falls_back_to_a_one_off_read() -> None:
     runtime = FakeRuntime([detail("trino")])
-    monitor = _monitor(runtime, usage_stream=_Stream(alive=False))
+    stream = _Stream(alive=False)
+    monitor = _monitor(runtime, usage_stream=stream)
 
     [row] = monitor.sample(NOW).rows
 
     assert row.cpu == 10.0 and runtime.asked == [["fresh-trino-1"]]
+    assert stream.revived, "a stopped stream is asked to start again"
 
 
 def test_a_stream_with_nothing_fresh_falls_back_to_a_one_off_read() -> None:
