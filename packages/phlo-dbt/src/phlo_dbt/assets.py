@@ -297,7 +297,7 @@ _WRITTEN_RESOURCES = frozenset({"model", "seed", "snapshot"})
 
 
 def _relation(database: Any, schema: Any, name: Any) -> tuple[str, str, str]:
-    return tuple(str(part or "").lower() for part in (database, schema, name))  # type: ignore[return-value]
+    return str(database or "").lower(), str(schema or "").lower(), str(name or "").lower()
 
 
 def refuse_models_over_sources(manifest: Mapping[str, Any], project_path: Path) -> None:

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -195,7 +195,7 @@ def _has_jinja(sql: str) -> bool:
     return "{{" in sql or "{%" in sql or "{#" in sql
 
 
-def _render(tree: exp.Expression, dialect: str, *, pretty: bool = False) -> str:
+def _render(tree: exp.Expr, dialect: str, *, pretty: bool = False) -> str:
     return tree.sql(dialect=dialect, unsupported_level=ErrorLevel.RAISE, pretty=pretty)
 
 
@@ -238,7 +238,7 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
     return found
 
 
-def _syntax_issues(tree: exp.Expression, write: str) -> list[str]:
+def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
     """Syntax in ``tree`` that ``write`` lacks or reads differently."""
     reasons: list[str] = []
     if write not in _STAR_MODIFIERS:
@@ -296,13 +296,13 @@ def _config_issues(sql: str, source: str, read: str, write: str) -> list[Portabi
 
 
 def _statement_issues(
-    tree: exp.Expression,
+    tree: exp.Expr,
     *,
     source: str,
     index: int,
     read: str,
     write: str,
-    called: set[str] = frozenset(),  # type: ignore[assignment]
+    called: Collection[str] = (),
     known: Collection[str] = (),
 ) -> list[PortabilityIssue]:
     issues = [PortabilityIssue(source, index, reason) for reason in _syntax_issues(tree, write)]
@@ -325,7 +325,7 @@ def _statement_issues(
         return issues
     if read == write:
         return issues
-    missing = sorted(called - _called_names(target_form, write).get(1, set()) - set(known))
+    missing = sorted(set(called) - _called_names(target_form, write).get(1, set()) - set(known))
     if missing:
         issues.append(
             PortabilityIssue(
@@ -366,7 +366,7 @@ def _statement_issues(
 
 
 @contextmanager
-def _quiet_sqlglot() -> Iterator[None]:
+def _quiet_sqlglot() -> Generator[None]:
     """Hide sqlglot's "falling back to a Command" warnings; the check reports them."""
     logger = logging.getLogger("sqlglot")
     level = logger.level
@@ -380,12 +380,12 @@ def _quiet_sqlglot() -> Iterator[None]:
 _PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _read_semantics(tree: exp.Expression, read: str) -> exp.Expression:
+def _read_semantics(tree: exp.Expr, read: str) -> exp.Expr:
     """Make what ``read`` means explicit where other dialects mean something else."""
     if read not in _LENIENT_DATE_CAST:
         return tree
 
-    def lenient(node: exp.Expression) -> exp.Expression:
+    def lenient(node: exp.Expr) -> exp.Expr:
         if (
             type(node) is exp.Cast
             and node.to.is_type(exp.DataType.Type.DATE)
@@ -398,7 +398,7 @@ def _read_semantics(tree: exp.Expression, read: str) -> exp.Expression:
     return tree.transform(lenient)
 
 
-def _parse(sql: str, read: str) -> list[exp.Expression]:
+def _parse(sql: str, read: str) -> list[exp.Expr]:
     with _quiet_sqlglot():
         return [tree for tree in sqlglot.parse(sql, read=read) if tree is not None]
 
@@ -446,7 +446,7 @@ def check_sql(
     return issues
 
 
-def _expand_group_by_all(tree: exp.Expression) -> None:
+def _expand_group_by_all(tree: exp.Expr) -> None:
     """Replace ``GROUP BY ALL`` with the ordinals of the select list's plain columns."""
     for select in tree.find_all(exp.Select):
         group = select.args.get("group")

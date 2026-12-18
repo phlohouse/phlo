@@ -1,3 +1,4 @@
+-- stg_orders: Snowflake SQL for the phlo dbt adopt tests.
 {{ config(materialized='view') }}
 
 select

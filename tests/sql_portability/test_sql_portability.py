@@ -82,7 +82,9 @@ def test_incremental_strategy_keeps_the_source_adapters_behaviour() -> None:
     issues = check_sql(sql, read="snowflake", write="trino")
     assert any("incremental_strategy='merge'" in issue.reason for issue in issues)
     result = port_sql(sql, read="snowflake", write="trino")
-    assert result.sql == sql.replace("unique_key='id')", "unique_key='id', incremental_strategy='merge')")
+    assert result.sql == sql.replace(
+        "unique_key='id')", "unique_key='id', incremental_strategy='merge')"
+    )
 
 
 def test_statements_the_target_cannot_read_are_reported() -> None:
@@ -115,7 +117,9 @@ def test_this_reads_as_a_relation() -> None:
 
 @pytest.mark.parametrize("read", ["snowflake", "duckdb"])
 def test_date_casts_of_timestamp_text_are_ported_for_trino(read: str) -> None:
-    sql = "select cast(ordered_at as date) as d, cast('2026-01-01' as date) as x from {{ ref('o') }}"
+    sql = (
+        "select cast(ordered_at as date) as d, cast('2026-01-01' as date) as x from {{ ref('o') }}"
+    )
     result = port_sql(sql, read=read, write="trino")
     assert result.sql is not None
     assert "CAST(CAST(ordered_at AS TIMESTAMP) AS DATE)" in result.sql

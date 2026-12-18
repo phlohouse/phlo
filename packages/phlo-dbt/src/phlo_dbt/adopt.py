@@ -193,7 +193,9 @@ def detect_source_dialect(
         output = outputs.get(target) if isinstance(target, str) else None
         if output is None and len(outputs) == 1:
             output = next(iter(outputs.values()))
-        adapter = output.get("type") if isinstance(output, dict) else None
+        if not isinstance(output, dict):
+            continue
+        adapter = output.get("type")
         if isinstance(adapter, str) and adapter and "{{" not in adapter:
             schema = output.get("schema") or output.get("dataset")
             usable = isinstance(schema, str) and schema and "{{" not in schema

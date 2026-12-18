@@ -1,3 +1,4 @@
+-- orders_incremental: Snowflake SQL for the phlo dbt adopt tests.
 {{ config(materialized='incremental', unique_key='order_id') }}
 
 select order_id, customer_id, order_date, status

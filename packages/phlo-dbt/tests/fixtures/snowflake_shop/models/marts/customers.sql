@@ -1,3 +1,4 @@
+-- customers: Snowflake SQL for the phlo dbt adopt tests.
 with orders as (
     select * from {{ ref('stg_orders') }}
 )
