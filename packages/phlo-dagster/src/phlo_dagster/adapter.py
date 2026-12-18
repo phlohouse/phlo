@@ -474,7 +474,9 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             for spec in unattended
             if spec.run and spec.run.watch
         )
-        if wap_enabled and (schedules or sensors):
+        # Under WAP the sensor also starts launches the API queued (Observatory
+        # Materialize and Backfill), so it runs even without cron or watch.
+        if wap_enabled:
             from phlo_dagster.wap_schedules import build_wap_queued_launch_sensor
 
             sensors.append(build_wap_queued_launch_sensor())

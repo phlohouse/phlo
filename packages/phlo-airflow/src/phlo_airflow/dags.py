@@ -298,6 +298,21 @@ def _wap_requests_dag(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> An
     return wap_schedules.requests_dag(dag, assets=assets, dag_ids=dag_ids)
 
 
+def _add_dag(dags: dict[str, Any], dag: Any) -> None:
+    """Add a DAG, refusing one whose ID another DAG already has.
+
+    Asset DAG IDs come from asset keys, so an asset keyed like one of phlo's
+    own DAGs (``wap_requests``, ``wap_cron_...``) would otherwise replace it
+    without a word.
+    """
+    if dag.dag_id in dags:
+        raise PhloConfigError(
+            message=f"Two Airflow DAGs would be named {dag.dag_id}. "
+            "Rename the asset whose key gives that DAG ID; phlo uses it for its own DAG."
+        )
+    dags[dag.dag_id] = dag
+
+
 def build_dags(
     *,
     assets: Iterable[AssetSpec],
@@ -339,7 +354,7 @@ def build_dags(
             dag = _asset_dag(
                 spec, checks_by_asset.get(spec.key, []), resource_map, wap_enabled=wap_enabled
             )
-        dags[dag.dag_id] = dag
+        _add_dag(dags, dag)
         for spec in members:
             dag_for_asset[spec.key] = dag.dag_id
 
@@ -347,15 +362,15 @@ def build_dags(
     for spec in asset_list:
         if spec.run and spec.run.watch and spec.run.isolated_write is None:
             dag = _watch_dag(spec, dag_for_asset, deps, asset_list, wap_enabled=wap_enabled)
-            dags[dag.dag_id] = dag
+            _add_dag(dags, dag)
     if wap_enabled:
         for dag in _wap_cron_dags(asset_list, dag_for_asset):
-            dags[dag.dag_id] = dag
+            _add_dag(dags, dag)
         dag = _wap_requests_dag(asset_list, dag_for_asset)
-        dags[dag.dag_id] = dag
+        _add_dag(dags, dag)
 
     for dag in platform.platform_dags(asset_list):
-        dags[dag.dag_id] = dag
+        _add_dag(dags, dag)
 
     logger.info(
         "airflow_dags_built",

@@ -130,6 +130,15 @@ def test_duplicate_assets_are_refused():
         build_dags(assets=[_asset("orders"), _asset("orders")], checks=[], resources=[])
 
 
+def test_an_asset_named_like_a_phlo_dag_is_refused(monkeypatch):
+    from types import SimpleNamespace as WapConfig
+
+    monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=True))
+    assert naming.asset_dag_id("wap_requests") == wap_schedules.REQUESTS_DAG_ID
+    with pytest.raises(PhloConfigError, match="phlo_wap_requests"):
+        build_dags(assets=[_asset("wap_requests")], checks=[], resources=[])
+
+
 def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
     from types import SimpleNamespace as WapConfig
 

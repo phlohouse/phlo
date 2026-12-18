@@ -34,6 +34,8 @@ on:
       - packages/phlo-airflow/src/phlo_airflow/dags.py
       - packages/phlo-airflow/src/phlo_airflow/cli.py
       - packages/phlo-api/src/phlo_api/api/v1_assets.py
+      - packages/phlo-api/src/phlo_api/service.yaml
+      - src/phlo/cli/commands/wap.py
 
 permissions:
   contents: read
