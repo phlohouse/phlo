@@ -219,7 +219,10 @@ def test_start_batch_registers_the_batch_before_anything_runs(monkeypatch):
     assert "airflow_batch_deadline" in first
 
     wap.finish_batch(batch, [("phlo_orders", "r1"), ("phlo_never", None)])
-    assert reports[-1] == {"airflow_batch_runs": [["phlo_orders", "r1"]]}
+    assert reports[-1] == {
+        "airflow_batch_runs": [["phlo_orders", "r1"]],
+        "airflow_batch_incomplete": False,
+    }
 
 
 def test_unrecorded_launch_runs_nothing(monkeypatch):

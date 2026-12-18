@@ -741,16 +741,22 @@ class AirflowReadModel:
                 f"{dag_id} is paused in Airflow, so queued Write-Audit-Publish runs would not "
                 "start. Resume it first."
             )
-        await self._client.request(
-            "POST",
-            path,
-            json={
-                "dag_run_id": run_id,
-                "logical_date": None,
-                "conf": {"logical_run_id": logical_run_id},
-                "note": "Started from the Observatory",
-            },
-        )
+        try:
+            await self._client.request(
+                "POST",
+                path,
+                json={
+                    "dag_run_id": run_id,
+                    "logical_date": None,
+                    "conf": {"logical_run_id": logical_run_id},
+                    "note": "Started from the Observatory",
+                },
+            )
+        except OrchestratorActionRefused:
+            # Started meanwhile (the sweep, a retried request): one run per
+            # request, and it needs the queue record, so this is no refusal.
+            if await self._get(f"{path}/{quote(run_id, safe='')}") is None:
+                raise
 
     async def retry(self, run_id: str, *, tags: Mapping[str, str] | None = None) -> OrchestratorRun:
         run = await self.get_run(run_id)

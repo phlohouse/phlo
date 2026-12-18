@@ -137,7 +137,9 @@ def record_batch_runs(
     write_wap_report(
         logical_run_id,
         airflow_batch_runs=[[dag_id, run_id] for dag_id, run_id in runs if run_id],
-        **({} if complete else {"airflow_batch_incomplete": True}),
+        # Written either way: a retried recording that found every run
+        # clears an earlier attempt's marker.
+        airflow_batch_incomplete=not complete,
     )
 
 

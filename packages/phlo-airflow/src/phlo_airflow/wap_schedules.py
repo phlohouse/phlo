@@ -44,6 +44,7 @@ TRIGGER_TAG = "phlo/trigger"
 RUN_TIMEOUT_SECONDS = 6 * 3600.0
 # How often a batch waiting behind an earlier run of its assets looks again.
 QUEUE_POLL_SECONDS = 15.0
+QUEUE_POLL_MAX_SECONDS = 120.0
 _KIND_TAG = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}
 
 
@@ -231,8 +232,7 @@ def start_request(
         with holding_place(queue, logical):
             # A backfill queues every partition at once: allow a run's time
             # for each launch ahead in line, not one in all.
-            ahead = len(queue.blockers(logical))
-            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * max(1, ahead))
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS, per_blocker=True)
             with queue.claim(logical) as claimed:
                 if not claimed or _evidence().read_report(logical):
                     raise AirflowSkipException(f"{logical} is being launched by another run.")
@@ -319,15 +319,24 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
     lost would hold its assets until the queue's stale bound.
     """
     from phlo.orchestrators.wap.launch import _evidence
-    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, project_launch_queue
+    from phlo.orchestrators.wap.serial import (
+        REQUESTED_LAUNCH_KIND,
+        project_launch_queue,
+        record_failed_request,
+    )
 
     from phlo_airflow import wap
 
     api = wap.TaskSdkApi()
     evidence = _evidence()
+    queue = project_launch_queue()
+    # Past the queue's stale bound a request is no longer started late: it
+    # leaves the line, as the Dagster sensor drops it.
+    for dropped in queue.drop_stale():
+        logger.warning("airflow_wap_request_expired", logical_run_id=dropped)
     now = datetime.now(UTC)
     triggers: list[dict[str, Any]] = []
-    for queued in project_launch_queue().queued():
+    for queued in queue.queued():
         if queued.launch.get("kind") != REQUESTED_LAUNCH_KIND or queued.held:
             continue  # Not a request, or its run is waiting in line right now.
         if (now - queued.queued_at).total_seconds() < SWEEP_GRACE_SECONDS:
@@ -335,7 +344,17 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
         if evidence.read_report(queued.logical_run_id) is not None:
             continue
         run_id = request_dag_run_id(queued.logical_run_id)
-        if api.dag_run_state(REQUESTS_DAG_ID, run_id) is not None:
+        state = api.dag_run_state(REQUESTS_DAG_ID, run_id)
+        if state == "failed":
+            # Its run died before taking the launch over (killed, say): give
+            # the request a visible outcome and free its assets.
+            record_failed_request(
+                queued.logical_run_id,
+                RuntimeError(f"its {REQUESTS_DAG_ID} run {run_id} failed before preparing it"),
+            )
+            queue.dequeue(queued.logical_run_id)
+            continue
+        if state is not None:
             continue  # Started, and queued behind the DAG's active-run limit.
         triggers.append(
             {"trigger_run_id": run_id, "conf": {"logical_run_id": queued.logical_run_id}}
@@ -371,17 +390,27 @@ def _wait_for_earlier_runs(
     logical: str,
     timeout_seconds: float,
     *,
+    per_blocker: bool = False,
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] | None = None,
 ) -> None:
-    """Hold the batch until no earlier run of its assets is unsettled."""
+    """Hold the batch until no earlier run of its assets is unsettled.
+
+    ``per_blocker`` allows ``timeout_seconds`` for each launch ahead in line
+    when it starts waiting. Each poll reads the queue once; a launch far back
+    in a long line polls less often, so many waiters do not rescan the queue
+    every few seconds.
+    """
     from airflow.sdk.exceptions import AirflowFailException
 
     sleep = sleep or _sleep
     clock = clock or time.monotonic
-    deadline = clock() + timeout_seconds
+    started = clock()
+    deadline: float | None = None
     logged: list[str] = []
     while blockers := queue.blockers(logical):
+        if deadline is None:
+            deadline = started + timeout_seconds * (max(1, len(blockers)) if per_blocker else 1)
         if blockers != logged:
             logger.info("airflow_wap_batch_waiting", logical_run_id=logical, waiting_for=blockers)
             logged = blockers
@@ -389,7 +418,7 @@ def _wait_for_earlier_runs(
             raise AirflowFailException(
                 f"{logical} waited too long for earlier runs of its assets: {', '.join(blockers)}."
             )
-        sleep(QUEUE_POLL_SECONDS)
+        sleep(min(QUEUE_POLL_MAX_SECONDS, QUEUE_POLL_SECONDS * max(1, len(blockers) // 8)))
 
 
 def _remember(watched_asset: str | None, change: str) -> None:
@@ -411,13 +440,18 @@ def finish_batch(**context: Any) -> None:
     from phlo_airflow import wap
 
     api = wap.TaskSdkApi()
+    dag_run = context.get("dag_run")
+    states = api.task_states(str(getattr(dag_run, "dag_id", "")), str(context.get("run_id")))
     started = context["ti"].xcom_pull(task_ids=START_TASK)
     if isinstance(started, dict):
         runs = []
         for index, run_id in sorted(started["run_ids"].items(), key=lambda item: int(item[0])):
             dag_id = started["dag_ids"][index]
-            # A run whose trigger never fired does not exist; only started runs count.
-            if api.dag_run_state(dag_id, run_id) is not None:
+            # A run whose trigger never fired does not exist; only started runs
+            # count. Its trigger task succeeding proves it started even when
+            # Airflow cannot say its state right now.
+            triggered = any(states.get(task) == "success" for task in ("run", f"run__{dag_id}"))
+            if triggered or api.dag_run_state(dag_id, run_id) is not None:
                 runs.append((dag_id, run_id))
         # A planned run that never started means the selection did not all
         # run: the batch must not publish the part that did.
@@ -429,8 +463,6 @@ def finish_batch(**context: Any) -> None:
             logical_run_id=started["logical_run_id"],
             runs=len(runs),
         )
-    dag_run = context.get("dag_run")
-    states = api.task_states(str(getattr(dag_run, "dag_id", "")), str(context.get("run_id")))
     failed = sorted(
         task for task, state in states.items() if state in {"failed", "upstream_failed"}
     )

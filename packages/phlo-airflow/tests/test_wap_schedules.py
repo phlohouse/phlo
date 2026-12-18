@@ -411,3 +411,73 @@ def test_the_sweep_dag_starts_each_lost_request_once():
     assert start.partial_kwargs["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
     assert start.partial_kwargs["skip_when_already_exists"] is True
     assert dag.get_task("find").python_callable is wap_schedules.unstarted_requests
+
+
+def test_finish_counts_a_run_whose_trigger_succeeded_even_if_its_state_is_unknown(monkeypatch):
+    """Airflow could not say the run's state just now; its trigger task proves it started."""
+    recorded: list = []
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: None)
+    monkeypatch.setattr(
+        wap.TaskSdkApi,
+        "task_states",
+        lambda self, dag, run: {"start_batch": "success", "run": "success"},
+    )
+    monkeypatch.setattr(
+        wap,
+        "record_batch_runs",
+        lambda lid, runs, complete: recorded.append((lid, runs, complete)),
+    )
+    started = {
+        "logical_run_id": "request-1",
+        "run_ids": {"0": "b__0"},
+        "dag_ids": {"0": "phlo_orders"},
+    }
+    wap_schedules.finish_batch(
+        ti=Ti({wap_schedules.START_TASK: started}),
+        dag_run=SimpleNamespace(dag_id=wap_schedules.REQUESTS_DAG_ID),
+        run_id="request__request-1",
+    )
+    assert recorded == [("request-1", [("phlo_orders", "b__0")], True)]
+
+
+def test_the_sweep_gives_a_request_whose_run_died_early_an_outcome(monkeypatch, tmp_path):
+    """Its run failed before taking the launch over: nothing else would free its assets."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    died = request_launch(queue, assets=["orders"], requested_by="a", request_id="d")
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: "failed")
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append((logical, str(error)))
+    )
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+
+    assert wap_schedules.unstarted_requests() == []
+    assert failed == [
+        (
+            died.logical_run_id,
+            f"its {wap_schedules.REQUESTS_DAG_ID} run "
+            f"{wap_schedules.request_dag_run_id(died.logical_run_id)} failed before preparing it",
+        )
+    ]
+    assert queue.get(died.logical_run_id) is None
+
+
+def test_a_far_back_waiter_polls_less_often(monkeypatch, tmp_path):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(tmp_path)
+    waits: list = []
+    answers = iter([[f"r{n}" for n in range(40)], []])
+    monkeypatch.setattr(queue, "blockers", lambda logical: next(answers))
+    wap_schedules._wait_for_earlier_runs(
+        queue, "late", 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
+    )
+    assert waits == [wap_schedules.QUEUE_POLL_SECONDS * 5]
