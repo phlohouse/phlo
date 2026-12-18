@@ -436,7 +436,9 @@ func (m *model) servicesSummary() []line {
 		out = append(out, m.shareLines()...)
 	} else {
 		if m.svc.CPUs > 0 {
-			out[0] = m.heading("SERVICES", note+fmt.Sprintf(" · CPU %s of %d cores", strings.TrimSpace(percentOr0(cpu)), m.svc.CPUs), p.fg)
+			// cpu adds up shares of one core; the machine has CPUs of them.
+			share := cpu / float64(m.svc.CPUs)
+			out[0] = m.heading("SERVICES", note+fmt.Sprintf(" · CPU %s of %d cores", strings.TrimSpace(percentOr0(share)), m.svc.CPUs), p.fg)
 		}
 	}
 	// Chips, wrapped to the width.
@@ -1080,6 +1082,7 @@ func (m *model) drawHelp(c *canvas) {
 		{"↑ ↓  j k", "move"},
 		{"1 – 5", "overview, runs, assets, pipelines, services"},
 		{"← →  tab", "previous, next tab"},
+		{"pgup pgdn", "half a screen   home end  first, last"},
 		{"enter", "open: a run's steps, a service's output, details"},
 		{"r", "run again: materialize, launch, retry, restart"},
 		{"c", "cancel a running run"},

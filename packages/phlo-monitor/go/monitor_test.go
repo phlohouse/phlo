@@ -456,3 +456,26 @@ func TestASourceThatWasNeverAttachedIsNeverAllGood(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyTheKeysInTheHelpDoAnything(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	before, cursor := m.tab, m.cursor
+	for _, k := range []key{"l", "h", "G"} {
+		m.key(k)
+	}
+	if m.tab != before || m.cursor != cursor {
+		t.Errorf("keys outside the help moved the screen: tab %d, line %d", m.tab, m.cursor)
+	}
+	m.key("tab")
+	if m.tab != before+1 {
+		t.Error("tab does not go to the next tab")
+	}
+}
+
+func TestANarrowOverviewCountsCPUAgainstEveryCore(t *testing.T) {
+	m, _ := fedModel(t, 80, 40)
+	// The services use 105% of one core, which is 26% of the 4 cores.
+	if c := m.draw(); !c.contains("CPU 26.2% of 4 cores") {
+		t.Error("the narrow overview does not divide CPU by the cores")
+	}
+}

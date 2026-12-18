@@ -153,14 +153,16 @@ def test_sort_values_and_uptime() -> None:
 class _Stream:
     """A kept-running stats stream with a fixed answer."""
 
-    def __init__(self, alive: bool = True) -> None:
+    def __init__(self, alive: bool = True, fresh: int | None = None) -> None:
         self.alive = alive
         self.closed = False
+        self.fresh = fresh  # how many containers have a fresh reading; all when None
 
     def latest(self, containers: list[str]) -> list[Any]:
         from phlo.infrastructure.container_usage import ContainerUsageSample
 
-        return [ContainerUsageSample(name, 42.0, 1024, None, 0, 0, 0, 0) for name in containers]
+        named = containers if self.fresh is None else containers[: self.fresh]
+        return [ContainerUsageSample(name, 42.0, 1024, None, 0, 0, 0, 0) for name in named]
 
     def close(self) -> None:
         self.closed = True
@@ -181,6 +183,15 @@ def test_a_kept_running_stats_stream_answers_instead_of_a_one_off_read() -> None
 def test_a_stopped_stream_falls_back_to_a_one_off_read() -> None:
     runtime = FakeRuntime([detail("trino")])
     monitor = _monitor(runtime, usage_stream=_Stream(alive=False))
+
+    [row] = monitor.sample(NOW).rows
+
+    assert row.cpu == 10.0 and runtime.asked == [["fresh-trino-1"]]
+
+
+def test_a_stream_with_nothing_fresh_falls_back_to_a_one_off_read() -> None:
+    runtime = FakeRuntime([detail("trino")])
+    monitor = _monitor(runtime, usage_stream=_Stream(fresh=0))
 
     [row] = monitor.sample(NOW).rows
 

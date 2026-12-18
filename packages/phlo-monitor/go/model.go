@@ -617,13 +617,13 @@ func (m *model) key(k key) bool {
 		m.move(half)
 	case "pgup", "ctrl+u":
 		m.move(-half)
-	case "g", "home":
+	case "home":
 		m.moveTo(0)
-	case "G", "end":
+	case "end":
 		m.moveTo(len(m.lines) - 1)
-	case "tab", "right", "l":
+	case "tab", "right":
 		m.switchTo((m.tab + 1) % nTabs)
-	case "shift+tab", "left", "h":
+	case "shift+tab", "left":
 		m.switchTo((m.tab + nTabs - 1) % nTabs)
 	case "1", "2", "3", "4", "5":
 		m.switchTo(tab(k[0] - '1'))
@@ -765,7 +765,7 @@ func (m *model) pageKey(k key) {
 	h := m.pageHeight()
 	n := len(pg.all())
 	switch k {
-	case "q", "esc", "enter", "backspace", "left", "h":
+	case "q", "esc", "enter", "backspace", "left":
 		m.page = nil
 		return
 	case "j", "down":
@@ -776,9 +776,9 @@ func (m *model) pageKey(k key) {
 		pg.top += h / 2
 	case "pgup", "ctrl+u":
 		pg.top -= h / 2
-	case "g", "home":
+	case "home":
 		pg.top = 0
-	case "G", "end":
+	case "end":
 		pg.top = n
 	}
 	pg.top = max(0, min(pg.top, n-h))

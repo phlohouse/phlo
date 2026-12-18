@@ -208,6 +208,11 @@ class ServiceMonitor:
             # runtime about two seconds.
             if self._stream is not None and self._stream.alive:
                 usage = self._stream.latest(running)
+                if usage is not None and len(usage) < len(running):
+                    # The stream has nothing fresh for some services (it has
+                    # not answered yet, or hangs): read them all now rather
+                    # than show old numbers as current.
+                    usage = None
             if usage is None:
                 usage = runtime.container_usage(running)
         changes: list[ServiceChange] = []

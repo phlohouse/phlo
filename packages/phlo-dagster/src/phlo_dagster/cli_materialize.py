@@ -191,7 +191,7 @@ def _materialization_failure(
     if returncode == CANCELLED_EXIT_CODE:
         # tagged_materialize ends a run whose cancel it could not deliver with this code.
         run = f"phlo logs --run {trees[-1].run_id[:8]}" if trees else None
-        return user_error("materialization was cancelled", run=run)
+        return user_error("materialization was cancelled", run=run, reason_code="cancelled")
     failed = next((tree for tree in trees if tree.failed), None)
     if failed is not None:
         if not output_json:
@@ -431,13 +431,18 @@ def _report_partitions(
             cause = tree.cause() if tree is not None and tree.failed else None
             # The run's own record says why it failed; the process only says that it did.
             reported.append({**item, "cause": cause.to_dict()} if cause else dict(item))
+        cancelled = returncode == CANCELLED_EXIT_CODE
+        if succeeded:
+            status, reason = "success", "materialization_completed"
+        elif cancelled:
+            status, reason = "cancelled", "cancelled"
+        else:
+            status, reason = "error", "materialization_failed"
         click.echo(
             json_envelope(
                 data={"selection": selection, "partitions": reported, "returncode": returncode},
-                status="success" if succeeded else "error",
-                reason_code=(
-                    "materialization_completed" if succeeded else "materialization_failed"
-                ),
+                status=status,
+                reason_code=reason,
                 errors=() if succeeded else [f"Not materialized: {', '.join(failed)}"],
             )
         )

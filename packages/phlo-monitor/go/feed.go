@@ -304,7 +304,10 @@ func (f *feed) ask(r request) int {
 }
 
 // close ends the feed. Its stdin closing is its cue to stop the programs it
-// started; it is killed only if it has not stopped within a second.
+// started, which can take it a few seconds (the runtime's stats get two to
+// end); it is killed only if it has not stopped by then.
+const feedStopSeconds = 5
+
 func (f *feed) close() {
 	f.in.Close()
 	if f.cmd.Process == nil {
@@ -312,7 +315,7 @@ func (f *feed) close() {
 	}
 	select {
 	case <-f.exited:
-	case <-time.After(time.Second):
+	case <-time.After(feedStopSeconds * time.Second):
 		f.cmd.Process.Kill()
 	}
 }
