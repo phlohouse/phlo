@@ -1606,6 +1606,10 @@ def _clean_abandoned_launch(
         return False
     if strategy == WAP_STRATEGY_SNAPSHOT:
         cleaned = _cleanup_owned_candidates(catalog, branch_name)
+    elif _branch_gone(catalog, branch_name):
+        # Deleted already (an earlier pass whose report write failed, or by
+        # hand): only its query catalog may be left.
+        cleaned = _drop_ref_query_catalog(query_catalog_manager, branch_name)
     else:
         unchanged = report.get("launch_source_hash")
         cleaned = bool(
@@ -1620,6 +1624,31 @@ def _clean_abandoned_launch(
             logical_run_id, status="cleanup_complete", branch=branch_name, cleanup_complete=True
         )
     return cleaned
+
+
+def _branch_gone(catalog: Any, branch_name: str) -> bool:
+    """Whether the catalogue says this branch does not exist (False when it cannot say)."""
+    get_branch_hash = getattr(catalog, "get_branch_hash", None)
+    if not callable(get_branch_hash):
+        return False
+    try:
+        return not get_branch_hash(branch_name)
+    except Exception:
+        logger.warning("wap_report_branch_hash_failed", branch_name=branch_name, exc_info=True)
+        return False
+
+
+def _drop_ref_query_catalog(
+    query_catalog_manager: RefQueryCatalogManager | None, branch_name: str
+) -> bool:
+    if query_catalog_manager is None:
+        return True
+    try:
+        query_catalog_manager.drop_ref_query_catalog(branch_name)
+    except Exception:
+        logger.warning("wap_query_catalog_cleanup_failed", branch_name=branch_name, exc_info=True)
+        return False
+    return True
 
 
 def _report_time(value: Any) -> datetime | None:

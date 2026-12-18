@@ -24,6 +24,16 @@ on:
       - packages/phlo-airflow/src/phlo_airflow/wap*.py
       - src/phlo/wap_discard.py
       - src/phlo/cli/launcher_link.py
+      - src/phlo/cli/main.py
+      - src/phlo/capabilities/orchestrator_reads.py
+      - src/phlo/infrastructure/container_backend.py
+      - packages/phlo-dagster/src/phlo_dagster/adapter.py
+      - packages/phlo-dagster/src/phlo_dagster/cli_materialize.py
+      - packages/phlo-airflow/src/phlo_airflow/read_model.py
+      - packages/phlo-airflow/src/phlo_airflow/runs.py
+      - packages/phlo-airflow/src/phlo_airflow/dags.py
+      - packages/phlo-airflow/src/phlo_airflow/cli.py
+      - packages/phlo-api/src/phlo_api/api/v1_assets.py
 
 permissions:
   contents: read

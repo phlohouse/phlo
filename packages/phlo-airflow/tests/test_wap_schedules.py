@@ -111,7 +111,11 @@ def test_finish_records_only_the_runs_that_started(monkeypatch):
     monkeypatch.setattr(
         wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: states.get((dag, run))
     )
-    monkeypatch.setattr(wap, "record_batch_runs", lambda lid, runs: recorded.append((lid, runs)))
+    monkeypatch.setattr(
+        wap,
+        "record_batch_runs",
+        lambda lid, runs, complete: recorded.append((lid, runs, complete)),
+    )
     started = {
         "logical_run_id": "airflow-1",
         "run_ids": {"0": "b__0", "1": "b__1"},
@@ -130,7 +134,8 @@ def test_finish_records_only_the_runs_that_started(monkeypatch):
             dag_run=SimpleNamespace(dag_id="phlo_wap_cron_x"),
             run_id="scheduled__1",
         )
-    assert recorded == [("airflow-1", [("phlo_orders", "b__0")])]
+    # phlo_events never started, so the batch is incomplete and never publishes.
+    assert recorded == [("airflow-1", [("phlo_orders", "b__0")], False)]
 
 
 def test_finish_after_a_skipped_start_records_nothing(monkeypatch):

@@ -346,7 +346,11 @@ def finish_batch(**context: Any) -> None:
             # A run whose trigger never fired does not exist; only started runs count.
             if api.dag_run_state(dag_id, run_id) is not None:
                 runs.append((dag_id, run_id))
-        wap.record_batch_runs(started["logical_run_id"], runs)
+        # A planned run that never started means the selection did not all
+        # run: the batch must not publish the part that did.
+        wap.record_batch_runs(
+            started["logical_run_id"], runs, complete=len(runs) == len(started["run_ids"])
+        )
         logger.info(
             "airflow_wap_scheduled_batch_finished",
             logical_run_id=started["logical_run_id"],

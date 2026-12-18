@@ -2404,6 +2404,28 @@ def test_an_abandoned_launch_cleanup_is_retried_after_a_failure(monkeypatch, tmp
     assert catalog.delete_branch.call_count == 2
 
 
+def test_an_abandoned_launch_whose_branch_is_already_gone_completes_cleanup(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    write_wap_report(
+        "logical-gone",
+        status="branch_created",
+        branch=_wap_branch_name("logical-gone"),
+        asset_selection=["orders"],
+        launch_source_hash="hash-at-launch",
+    )
+    _age_report(tmp_path, "logical-gone", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = None
+
+    _promotion_tick(monkeypatch, instance, catalog)
+
+    catalog.delete_branch.assert_not_called()
+    report = WapEvidence(tmp_path).read_report("logical-gone")
+    assert report["cleanup_state"] == "cleanup_complete"
+
+
 def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):
     from phlo.orchestrators.wap.promotion import _settle_abandoned_launches
 
