@@ -1,0 +1,825 @@
+"""Move an existing dbt project into a phlo lakehouse.
+
+``phlo dbt adopt PATH`` copies a dbt project written for another warehouse
+(Snowflake, BigQuery, Databricks, Postgres, DuckDB) into the project's
+``workflows/transforms/dbt`` and makes it run on the lakehouse's query engine:
+
+- the copy leaves out build output, installed packages and credentials
+  (``target/``, ``dbt_packages/``, ``logs/``, ``profiles.yml``, ``.env``);
+- sources, models, seeds and snapshots stop naming a warehouse database, so
+  they resolve to the lakehouse catalogue the profile phlo writes points at
+  (and to a run's branch in write-audit-publish runs); ``source_schema``
+  re-points every source at one lakehouse schema;
+- every model, snapshot, test and analysis is checked against the target
+  engine's SQL dialect and rewritten where that can be done safely (see
+  ``phlo.sql_portability``); the rest is listed with the target form to use.
+
+The original project is never changed. Nothing here names a phlo engine: the
+source dialect comes from the project's own dbt profile (or ``--from``), the
+target from the engine phlo runs dbt on.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+from collections.abc import Callable, Collection, Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from phlo.sql_portability import (
+    PortabilityIssue,
+    check_sql,
+    display_name,
+    port_sql,
+    sql_files,
+    validate_dialect,
+)
+
+_SKIP_DIRS = frozenset(
+    {
+        ".git",
+        ".venv",
+        "venv",
+        "__pycache__",
+        "dbt_packages",
+        "dbt_modules",
+        "logs",
+        "node_modules",
+        "target",
+    }
+)
+_SKIP_FILES = frozenset({"profiles.yml", ".user.yml", ".env"})
+_DATABASE_KEYS = frozenset({"database", "+database", "target_database", "+target_database"})
+_CONFIG_DATABASE = re.compile(r",?\s*\b(?:target_)?database\s*=\s*(['\"])[^'\"]*\1")
+_CONFIG_CALL = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
+# Model configs only one warehouse's dbt adapter reads; other adapters ignore them.
+_WAREHOUSE_CONFIGS = {
+    "automatic_clustering": "Snowflake",
+    "cluster_by": "Snowflake/BigQuery",
+    "copy_grants": "Snowflake",
+    "grant_access_to": "BigQuery",
+    "hours_to_expiration": "BigQuery",
+    "kms_key_name": "BigQuery",
+    "labels": "BigQuery",
+    "liquid_clustered_by": "Databricks",
+    "partition_by": "BigQuery/Databricks",
+    "partition_expiration_days": "BigQuery",
+    "policy_tags": "BigQuery",
+    "query_tag": "Snowflake",
+    "require_partition_filter": "BigQuery",
+    "secure": "Snowflake",
+    "snowflake_warehouse": "Snowflake",
+    "target_lag": "Snowflake",
+    "tblproperties": "Databricks",
+    "transient": "Snowflake",
+    "zorder": "Databricks",
+}
+_HOOK_KEYS = frozenset(
+    {"on-run-start", "on-run-end", "+pre-hook", "+post-hook", "pre-hook", "post-hook"}
+)
+
+
+class AdoptError(Exception):
+    """The project cannot be adopted as asked; the message says what to do."""
+
+
+@dataclass(slots=True)
+class AdoptReport:
+    """What adopting a dbt project did, or would do (``dry_run``)."""
+
+    source: Path
+    destination: Path
+    read: str
+    write: str
+    dry_run: bool = False
+    files: int = 0
+    ported: list[str] = field(default_factory=list)
+    portable: int = 0
+    hand_port: list[PortabilityIssue] = field(default_factory=list)
+    edits: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready form of the report."""
+        return {
+            "source": str(self.source),
+            "destination": str(self.destination),
+            "from": self.read,
+            "to": self.write,
+            "dry_run": self.dry_run,
+            "files_copied": self.files,
+            "sql_ported": self.ported,
+            "sql_unchanged": self.portable,
+            "sql_to_port_by_hand": [
+                {
+                    "source": issue.source,
+                    "statement": issue.statement,
+                    "reason": issue.reason,
+                    "target_reading": issue.target_reading,
+                }
+                for issue in self.hand_port
+            ],
+            "edits": self.edits,
+            "sources": self.sources,
+            "notes": self.notes,
+        }
+
+
+# --- reading the project -------------------------------------------------------
+
+
+def _load_yaml(path: Path) -> Any:
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise AdoptError(f"Cannot read {path}: {exc}") from exc
+
+
+def read_project_config(project: Path) -> dict[str, Any]:
+    """The project's ``dbt_project.yml``; ``AdoptError`` when it is not a dbt project."""
+    path = project / "dbt_project.yml"
+    if not path.is_file():
+        raise AdoptError(f"{project} is not a dbt project: it has no dbt_project.yml")
+    config = _load_yaml(path)
+    if not isinstance(config, dict):
+        raise AdoptError(f"{path} is not a dbt project file")
+    return config
+
+
+def _profile_files(project: Path, env: Mapping[str, str]) -> list[Path]:
+    candidates = [project / "profiles.yml"]
+    if env.get("DBT_PROFILES_DIR"):
+        candidates.append(Path(env["DBT_PROFILES_DIR"]).expanduser() / "profiles.yml")
+    candidates.append(Path.home() / ".dbt" / "profiles.yml")
+    return [path for path in candidates if path.is_file()]
+
+
+@dataclass(frozen=True, slots=True)
+class SourceProfile:
+    """What the project's own dbt profile says about the warehouse it ran on."""
+
+    adapter: str
+    schema: str | None
+    path: Path
+
+
+def detect_source_dialect(
+    project: Path, config: Mapping[str, Any], env: Mapping[str, str] | None = None
+) -> SourceProfile | None:
+    """The warehouse the project was written for, from its own dbt profile.
+
+    Only the adapter ``type`` and ``schema`` of the profile's default target
+    are read; no credential is copied or kept.
+    """
+    profile = config.get("profile")
+    if not isinstance(profile, str) or not profile:
+        return None
+    for path in _profile_files(project, os.environ if env is None else env):
+        try:
+            profiles = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+        entry = profiles.get(profile) if isinstance(profiles, dict) else None
+        if not isinstance(entry, dict):
+            continue
+        outputs = entry.get("outputs") if isinstance(entry.get("outputs"), dict) else {}
+        target = entry.get("target")
+        output = outputs.get(target) if isinstance(target, str) else None
+        if output is None and len(outputs) == 1:
+            output = next(iter(outputs.values()))
+        adapter = output.get("type") if isinstance(output, dict) else None
+        if isinstance(adapter, str) and adapter and "{{" not in adapter:
+            schema = output.get("schema") or output.get("dataset")
+            usable = isinstance(schema, str) and schema and "{{" not in schema
+            return SourceProfile(adapter, schema.lower() if usable else None, path)
+    return None
+
+
+def _config_paths(config: Mapping[str, Any], key: str, default: str) -> list[str]:
+    value = config.get(key)
+    if isinstance(value, list) and value:
+        return [str(item) for item in value]
+    return [default]
+
+
+def sql_paths(project: Path, config: Mapping[str, Any]) -> list[Path]:
+    """Directories holding the project's own SQL: models, snapshots, tests, analyses."""
+    paths: list[Path] = []
+    for key, default in (
+        ("model-paths", "models"),
+        ("snapshot-paths", "snapshots"),
+        ("test-paths", "tests"),
+        ("analysis-paths", "analyses"),
+    ):
+        paths.extend(project / item for item in _config_paths(config, key, default))
+    return [path for path in dict.fromkeys(paths) if path.is_dir()]
+
+
+def _yaml_paths(project: Path, config: Mapping[str, Any]) -> list[Path]:
+    roots = [
+        project / item
+        for key, default in (
+            ("model-paths", "models"),
+            ("seed-paths", "seeds"),
+            ("snapshot-paths", "snapshots"),
+            ("analysis-paths", "analyses"),
+            ("macro-paths", "macros"),
+        )
+        for item in _config_paths(config, key, default)
+    ]
+    files: list[Path] = []
+    for root in dict.fromkeys(roots):
+        if root.is_dir():
+            files.extend(sorted([*root.rglob("*.yml"), *root.rglob("*.yaml")]))
+    return files
+
+
+# --- copying -------------------------------------------------------------------
+
+
+def _copy_project(source: Path, destination: Path) -> int:
+    copied = 0
+    for root, dirs, files in os.walk(source):
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+        relative = Path(root).relative_to(source)
+        for name in sorted(files):
+            if name in _SKIP_FILES:
+                continue
+            target = destination / relative / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(Path(root) / name, target)
+            copied += 1
+    return copied
+
+
+# --- YAML edits that keep comments ------------------------------------------------
+
+
+@dataclass(slots=True)
+class _YamlEdit:
+    key: yaml.Node
+    value: yaml.Node
+    replacement: str | None = None  # None deletes the key
+
+
+def _scalar(node: yaml.Node) -> bool:
+    return isinstance(node, yaml.ScalarNode)
+
+
+def _mapping_items(node: yaml.Node | None) -> list[tuple[yaml.Node, yaml.Node]]:
+    return list(node.value) if isinstance(node, yaml.MappingNode) else []
+
+
+def _sequence_items(node: yaml.Node | None) -> list[yaml.Node]:
+    return list(node.value) if isinstance(node, yaml.SequenceNode) else []
+
+
+def _get(node: yaml.Node | None, key: str) -> tuple[yaml.Node, yaml.Node] | None:
+    for key_node, value_node in _mapping_items(node):
+        if _scalar(key_node) and key_node.value == key:
+            return key_node, value_node
+    return None
+
+
+def _database_edits_in_config(node: yaml.Node | None) -> list[_YamlEdit]:
+    """Database keys anywhere in a config tree (dbt_project.yml models/seeds/snapshots)."""
+    edits: list[_YamlEdit] = []
+    for key_node, value_node in _mapping_items(node):
+        if _scalar(key_node) and key_node.value in _DATABASE_KEYS and _scalar(value_node):
+            edits.append(_YamlEdit(key_node, value_node))
+        elif isinstance(value_node, yaml.MappingNode):
+            edits.extend(_database_edits_in_config(value_node))
+    return edits
+
+
+def _resource_edits(
+    root: yaml.Node, source_schema: str | None
+) -> tuple[list[_YamlEdit], list[tuple[yaml.Node, str]]]:
+    """Edits for a properties file: source databases (and schemas), resource config databases."""
+    edits: list[_YamlEdit] = []
+    inserts: list[tuple[yaml.Node, str]] = []
+    sources = _get(root, "sources")
+    for entry in _sequence_items(sources[1] if sources else None):
+        database = _get(entry, "database")
+        if database and _scalar(database[1]):
+            edits.append(_YamlEdit(*database))
+        if source_schema is None:
+            continue
+        schema = _get(entry, "schema")
+        if schema and _scalar(schema[1]):
+            if schema[1].value != source_schema:
+                edits.append(_YamlEdit(*schema, replacement=source_schema))
+        else:
+            name = _get(entry, "name")
+            if name:
+                inserts.append((name[0], f"schema: {source_schema}"))
+    for kind in ("models", "seeds", "snapshots"):
+        found = _get(root, kind)
+        for entry in _sequence_items(found[1] if found else None):
+            config = _get(entry, "config")
+            if config:
+                edits.extend(_database_edits_in_config(config[1]))
+    return edits, inserts
+
+
+def _apply_edits(text: str, edits: list[_YamlEdit], inserts: list[tuple[yaml.Node, str]]) -> str:
+    lines = text.splitlines(keepends=True)
+    operations: list[tuple[int, Callable[[list[str]], None]]] = []
+    for edit in edits:
+        start = edit.key.start_mark.line
+        end_mark = edit.value.end_mark
+        end = end_mark.line if end_mark.column > 0 or end_mark.line == start else end_mark.line - 1
+        column = edit.key.start_mark.column
+
+        def apply(
+            lines: list[str],
+            start: int = start,
+            end: int = end,
+            column: int = column,
+            edit: _YamlEdit = edit,
+        ) -> None:
+            line = lines[start]
+            if edit.replacement is not None:
+                prefix = line[: edit.value.start_mark.column]
+                newline = "\n" if line.endswith("\n") else ""
+                lines[start] = prefix + yaml.safe_dump(edit.replacement).splitlines()[0] + newline
+                return
+            dash = line[:column].rstrip().endswith("-")
+            del lines[start : end + 1]
+            if dash and start < len(lines):
+                following = lines[start]
+                if following[:column].strip() == "" and len(following) > column:
+                    lines[start] = line[:column] + following[column:]
+
+        operations.append((start, apply))
+    for name_key, entry in inserts:
+        line_number = name_key.start_mark.line
+        column = name_key.start_mark.column
+
+        def insert(
+            lines: list[str], at: int = line_number, column: int = column, entry: str = entry
+        ) -> None:
+            lines.insert(at + 1, " " * column + entry + "\n")
+
+        operations.append((line_number, insert))
+    # Bottom-up, so earlier line numbers stay valid.
+    for _, operation in sorted(operations, key=lambda item: item[0], reverse=True):
+        operation(lines)
+    return "".join(lines)
+
+
+def _strip_config_databases(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _strip_config_databases(item)
+            for key, item in value.items()
+            if not (key in _DATABASE_KEYS and not isinstance(item, (dict, list)))
+        }
+    return value
+
+
+def _expected_resources(value: Any, source_schema: str | None) -> Any:
+    if not isinstance(value, dict):
+        return value
+    result = dict(value)
+    if isinstance(result.get("sources"), list):
+        sources = []
+        for entry in result["sources"]:
+            if isinstance(entry, dict):
+                entry = {
+                    k: v
+                    for k, v in entry.items()
+                    if not (k == "database" and not isinstance(v, (dict, list)))
+                }
+                if source_schema is not None and not isinstance(entry.get("schema"), (dict, list)):
+                    if "schema" in entry:
+                        entry["schema"] = source_schema
+                    else:
+                        # Inserted right after name.
+                        rebuilt: dict[str, Any] = {}
+                        for k, v in entry.items():
+                            rebuilt[k] = v
+                            if k == "name":
+                                rebuilt["schema"] = source_schema
+                        entry = rebuilt
+            sources.append(entry)
+        result["sources"] = sources
+    for kind in ("models", "seeds", "snapshots"):
+        if isinstance(result.get(kind), list):
+            result[kind] = [
+                {**entry, "config": _strip_config_databases(entry["config"])}
+                if isinstance(entry, dict) and isinstance(entry.get("config"), dict)
+                else entry
+                for entry in result[kind]
+            ]
+    return result
+
+
+def _edit_yaml_file(
+    path: Path,
+    *,
+    project_file: bool,
+    source_schema: str | None,
+) -> tuple[int, bool]:
+    """Apply the edits to one YAML file; return (edits, whether comments were kept)."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        root = yaml.compose(text)
+        original = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return 0, True
+    if root is None:
+        return 0, True
+    if project_file:
+        edits = [
+            edit
+            for kind in ("models", "seeds", "snapshots")
+            for edit in _database_edits_in_config((_get(root, kind) or (None, None))[1])
+        ]
+        inserts: list[tuple[yaml.Node, str]] = []
+        expected = (
+            {
+                key: (
+                    _strip_config_databases(value)
+                    if key in {"models", "seeds", "snapshots"}
+                    else value
+                )
+                for key, value in original.items()
+            }
+            if isinstance(original, dict)
+            else original
+        )
+    else:
+        edits, inserts = _resource_edits(root, source_schema)
+        expected = _expected_resources(original, source_schema)
+    if not edits and not inserts:
+        return 0, True
+    updated = _apply_edits(text, edits, inserts)
+    kept = True
+    try:
+        if yaml.safe_load(updated) != expected:
+            raise ValueError("edit changed more than asked")
+    except (yaml.YAMLError, ValueError):
+        updated = yaml.safe_dump(expected, sort_keys=False)
+        kept = False
+    path.write_text(updated, encoding="utf-8")
+    return len(edits) + len(inserts), kept
+
+
+# --- notes ---------------------------------------------------------------------------
+
+
+def _walk(value: Any, path: str = "") -> Iterable[tuple[str, str, Any]]:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield path, str(key), item
+            yield from _walk(item, f"{path}.{key}" if path else str(key))
+    elif isinstance(value, list):
+        for item in value:
+            yield from _walk(item, path)
+
+
+def _hook_statements(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, str)]
+    if isinstance(value, dict) and isinstance(value.get("sql"), str):
+        return [value["sql"]]
+    return []
+
+
+def _project_notes(
+    config: Mapping[str, Any], *, read: str, write: str, source: str
+) -> tuple[list[str], list[PortabilityIssue]]:
+    notes: list[str] = []
+    issues: list[PortabilityIssue] = []
+    seen: set[str] = set()
+    for _, key, value in _walk(dict(config)):
+        bare = key.lstrip("+")
+        if bare in _WAREHOUSE_CONFIGS and bare not in seen:
+            seen.add(bare)
+            notes.append(
+                f"{source}: `{bare}` is a {_WAREHOUSE_CONFIGS[bare]} setting that "
+                f"{display_name(write)} ignores"
+            )
+        if key in _HOOK_KEYS:
+            for statement in _hook_statements(value):
+                issues.extend(
+                    check_sql(statement, read=read, write=write, source=f"{source} ({key})")
+                )
+    return notes, issues
+
+
+def _sql_config_notes(sql: str, source: str, write: str) -> list[str]:
+    notes = []
+    for call in _CONFIG_CALL.findall(sql):
+        for name, where in _WAREHOUSE_CONFIGS.items():
+            if re.search(rf"\b{name}\s*=", call):
+                notes.append(
+                    f"{source}: `{name}` is a {where} setting that {display_name(write)} ignores"
+                )
+    return notes
+
+
+def _yaml_config_notes(document: Any, source: str, write: str) -> list[str]:
+    notes: list[str] = []
+    for _, key, value in _walk(document):
+        if key != "config" or not isinstance(value, dict):
+            continue
+        for name in value:
+            bare = str(name).lstrip("+")
+            if bare in _WAREHOUSE_CONFIGS:
+                notes.append(
+                    f"{source}: `{bare}` is a {_WAREHOUSE_CONFIGS[bare]} setting that "
+                    f"{display_name(write)} ignores"
+                )
+    return notes
+
+
+def _source_tables(project: Path, config: Mapping[str, Any]) -> list[str]:
+    tables: list[str] = []
+    for path in _yaml_paths(project, config):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        sources = document.get("sources") if isinstance(document, dict) else None
+        for entry in sources if isinstance(sources, list) else []:
+            if not isinstance(entry, dict) or not entry.get("name"):
+                continue
+            schema = entry.get("schema") or entry["name"]
+            for table in entry.get("tables") or []:
+                if isinstance(table, dict) and table.get("name"):
+                    tables.append(f"{schema}.{table.get('identifier') or table['name']}")
+    return sorted(dict.fromkeys(tables))
+
+
+def _check_dbt_version(config: Mapping[str, Any]) -> str | None:
+    required = config.get("require-dbt-version")
+    if not required:
+        return None
+    try:
+        from dbt.version import __version__ as installed  # type: ignore[import-untyped]
+        from packaging.specifiers import SpecifierSet
+        from packaging.version import Version
+    except ImportError:
+        return None
+    specs = required if isinstance(required, list) else [required]
+    try:
+        allowed = SpecifierSet(",".join(str(spec).replace(" ", "") for spec in specs))
+        if Version(installed) in allowed:
+            return None
+    except ValueError:
+        return f"require-dbt-version {required!r} could not be read; phlo runs dbt {installed}"
+    return f"require-dbt-version {required!r} excludes the dbt {installed} phlo runs; widen it"
+
+
+# --- keeping models apart from the tables they read --------------------------------
+
+_ALIAS = re.compile(r"\balias\s*=\s*(['\"])([^'\"]+)\1")
+
+
+def _relation_names(project: Path, config: Mapping[str, Any]) -> dict[str, set[str]]:
+    """Relation names the project's models and seeds create, by resource kind."""
+    names: dict[str, set[str]] = {"models": set(), "seeds": set()}
+    for root in (project / item for item in _config_paths(config, "model-paths", "models")):
+        for file in sql_files([root]) if root.is_dir() else []:
+            text = file.read_text(encoding="utf-8")
+            alias = next(
+                (
+                    match.group(2)
+                    for call in _CONFIG_CALL.findall(text)
+                    for match in [_ALIAS.search(call)]
+                    if match
+                ),
+                None,
+            )
+            names["models"].add((alias or file.stem).lower())
+    for root in (project / item for item in _config_paths(config, "seed-paths", "seeds")):
+        if root.is_dir():
+            names["seeds"].update(file.stem.lower() for file in root.rglob("*.csv"))
+    return names
+
+
+def _custom_schema(config: Mapping[str, Any], kind: str, project_name: str) -> bool:
+    block = config.get(kind)
+    block = block.get(project_name) if isinstance(block, dict) else None
+    return isinstance(block, dict) and ("+schema" in block or "schema" in block)
+
+
+def _insert_schema(text: str, kind: str, project_name: str, schema: str) -> str:
+    """Add ``+schema`` to ``kind: project_name:`` in dbt_project.yml, keeping comments."""
+    root = yaml.compose(text)
+    block = _get(root, kind)
+    project_block = _get(block[1], project_name) if block else None
+    if project_block is None:
+        if block is not None:
+            raise ValueError(f"{kind} has no {project_name} block")
+        return text.rstrip("\n") + f"\n\n{kind}:\n  {project_name}:\n    +schema: {schema}\n"
+    key, value = project_block
+    children = _mapping_items(value)
+    column = children[0][0].start_mark.column if children else key.start_mark.column + 2
+    lines = text.splitlines(keepends=True)
+    lines.insert(key.start_mark.line + 1, " " * column + f"+schema: {schema}\n")
+    return "".join(lines)
+
+
+def _separate_models(
+    project: Path,
+    config: Mapping[str, Any],
+    report: AdoptReport,
+    *,
+    model_schema: str,
+    preferred: str | None,
+) -> None:
+    """Give models and seeds their own schema when one would replace a source table.
+
+    In the warehouse, sources and models often lived in different databases;
+    in the lakehouse they share one catalogue, so a model named like the raw
+    table it reads would write over it.
+    """
+    project_name = str(config.get("name") or project.name)
+    sources: dict[str, set[str]] = {}
+    for path in _yaml_paths(project, config):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        entries = document.get("sources") if isinstance(document, dict) else None
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict) or not entry.get("name"):
+                continue
+            schema = str(entry.get("schema") or entry["name"]).lower()
+            for table in entry.get("tables") or []:
+                if isinstance(table, dict) and table.get("name"):
+                    sources.setdefault(schema, set()).add(
+                        str(table.get("identifier") or table["name"]).lower()
+                    )
+    shared = sources.get(model_schema.lower(), set())
+    if not shared:
+        return
+    names = _relation_names(project, config)
+    taken = set(sources)
+    choice = (
+        preferred if preferred and preferred not in taken | {model_schema.lower()} else "analytics"
+    )
+    project_file = project / "dbt_project.yml"
+    for kind in ("models", "seeds"):
+        clashes = sorted(names[kind] & shared)
+        if not clashes or _custom_schema(config, kind, project_name):
+            continue
+        text = project_file.read_text(encoding="utf-8")
+        try:
+            updated = _insert_schema(text, kind, project_name, choice)
+            yaml.safe_load(updated)
+        except (ValueError, yaml.YAMLError):
+            report.notes.append(
+                f"{kind} {', '.join(clashes)} would write over the source tables of the same "
+                f"name in {model_schema}; give them +schema in dbt_project.yml"
+            )
+            continue
+        project_file.write_text(updated, encoding="utf-8")
+        report.edits.append(
+            f"dbt_project.yml: {kind} get +schema: {choice}, because "
+            f"{', '.join(clashes)} would otherwise write over the source tables in {model_schema}"
+        )
+
+
+# --- adopting --------------------------------------------------------------------------
+
+
+def adopt_project(
+    source: Path,
+    destination: Path,
+    *,
+    read: str,
+    write: str,
+    source_schema: str | None = None,
+    port: bool = True,
+    dry_run: bool = False,
+    model_schema: str | None = None,
+    profile_schema: str | None = None,
+    known_functions: Collection[str] = (),
+) -> AdoptReport:
+    """Copy ``source`` to ``destination`` and make it run on ``write``.
+
+    Raises ``AdoptError`` when ``source`` is not a dbt project or
+    ``destination`` already holds files. ``model_schema`` is the schema phlo
+    builds models in; a model or seed that would write over a source table
+    there is given its own schema (``profile_schema``, the warehouse's, when
+    it is free).
+    """
+    source = source.resolve()
+    destination = destination.resolve()
+    read, write = validate_dialect(read), validate_dialect(write)
+    config = read_project_config(source)
+    if destination == source or source in destination.parents:
+        raise AdoptError("Copy the project somewhere outside itself")
+    if destination.exists() and any(destination.iterdir()):
+        raise AdoptError(
+            f"{destination} already has files; choose another place with --into "
+            "or move the existing project first"
+        )
+    report = AdoptReport(source, destination, read, write, dry_run=dry_run)
+    # A dry run works on a scratch copy, so the report is the one a real run gives.
+    if dry_run:
+        import tempfile
+
+        scratch = Path(tempfile.mkdtemp(prefix="phlo-dbt-adopt-"))
+        working = scratch / "project"
+    else:
+        scratch = None
+        working = destination
+    try:
+        report.files = _copy_project(source, working)
+        _adapt(
+            working,
+            config,
+            report,
+            source_schema=source_schema,
+            port=port,
+            known=known_functions,
+        )
+        if model_schema:
+            _separate_models(
+                working, config, report, model_schema=model_schema, preferred=profile_schema
+            )
+    finally:
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+    return report
+
+
+def _relative(path: Path, root: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def _adapt(
+    project: Path,
+    config: Mapping[str, Any],
+    report: AdoptReport,
+    *,
+    source_schema: str | None,
+    port: bool,
+    known: Collection[str] = (),
+) -> None:
+    read, write = report.read, report.write
+    project_file = project / "dbt_project.yml"
+    changed, kept = _edit_yaml_file(project_file, project_file=True, source_schema=None)
+    if changed:
+        report.edits.append(f"dbt_project.yml: removed {changed} warehouse database setting(s)")
+        if not kept:
+            report.notes.append("dbt_project.yml was rewritten without its comments")
+    for path in _yaml_paths(project, config):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            document = None
+        report.notes.extend(_yaml_config_notes(document, _relative(path, project), write))
+        changed, kept = _edit_yaml_file(path, project_file=False, source_schema=source_schema)
+        if changed:
+            report.edits.append(
+                f"{_relative(path, project)}: re-pointed {changed} database/schema setting(s) "
+                "at the lakehouse"
+            )
+            if not kept:
+                report.notes.append(
+                    f"{_relative(path, project)} was rewritten without its comments"
+                )
+    notes, hook_issues = _project_notes(config, read=read, write=write, source="dbt_project.yml")
+    report.notes.extend(notes)
+    report.hand_port.extend(hook_issues)
+    version_note = _check_dbt_version(config)
+    if version_note:
+        report.notes.append(version_note)
+    for file in sql_files(sql_paths(project, config)):
+        relative = _relative(file, project)
+        text = file.read_text(encoding="utf-8")
+        cleaned = _CONFIG_CALL.sub(lambda match: _CONFIG_DATABASE.sub("", match.group(0)), text)
+        if cleaned != text:
+            report.edits.append(f"{relative}: removed the warehouse database from config()")
+        report.notes.extend(_sql_config_notes(cleaned, relative, write))
+        if port:
+            result = port_sql(cleaned, read=read, write=write, source=relative, known=known)
+            final = result.sql if result.sql is not None else cleaned
+            if result.changed:
+                report.ported.append(relative)
+            elif not result.issues:
+                report.portable += 1
+            report.hand_port.extend(result.issues)
+        else:
+            final = cleaned
+            issues = check_sql(cleaned, read=read, write=write, source=relative, known=known)
+            report.hand_port.extend(issues)
+            if not issues:
+                report.portable += 1
+        if final != text:
+            file.write_text(final, encoding="utf-8")
+    report.sources = _source_tables(project, config)

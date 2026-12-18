@@ -9,6 +9,7 @@
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",
+    "adopt-a-dbt-project",
     "transform-with-phlo-transform",
     "evolve-a-schema",
     "choose-your-stack",

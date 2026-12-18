@@ -11,10 +11,15 @@ from phlo.cli.authorization import CliSurfaceAdapter, cli_surface_adapter_class
 
 SURFACE_NAME = "phlo-dbt"
 FRAMEWORK_TYPE = "cli"
-MUTATION_COMMANDS: frozenset[str] = frozenset(["dbt.publishing.scaffold", "dbt.run"])
-READ_COMMANDS: frozenset[str] = frozenset(["dbt.compile", "dbt.test"])
-COMMAND_RESOURCE_MAP: dict[str, str] = {"dbt.run": "dataset", "dbt.publishing.scaffold": "project"}
+MUTATION_COMMANDS: frozenset[str] = frozenset(["dbt.adopt", "dbt.publishing.scaffold", "dbt.run"])
+READ_COMMANDS: frozenset[str] = frozenset(["dbt.compile", "dbt.portability", "dbt.test"])
+COMMAND_RESOURCE_MAP: dict[str, str] = {
+    "dbt.adopt": "project",
+    "dbt.run": "dataset",
+    "dbt.publishing.scaffold": "project",
+}
 COMMAND_ACTION_MAP: dict[str, str] = {
+    "dbt.adopt": "project.create",
     "dbt.run": "dataset.write",
     "dbt.publishing.scaffold": "project.create",
 }

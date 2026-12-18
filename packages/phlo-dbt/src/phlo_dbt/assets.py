@@ -293,6 +293,62 @@ def _load_project_manifest(project_path: Path, profiles_path: Path) -> Mapping[s
     return manifest
 
 
+_WRITTEN_RESOURCES = frozenset({"model", "seed", "snapshot"})
+
+
+def _relation(database: Any, schema: Any, name: Any) -> tuple[str, str, str]:
+    return tuple(str(part or "").lower() for part in (database, schema, name))  # type: ignore[return-value]
+
+
+def refuse_models_over_sources(manifest: Mapping[str, Any], project_path: Path) -> None:
+    """Refuse a project whose models would write over the tables its sources read.
+
+    In a warehouse, raw tables and models usually live in different databases.
+    In the lakehouse they share one catalogue, so a model named like a raw
+    table in the schema dbt builds in would replace the ingested data on its
+    first run. Nothing would fail; the raw rows would just be gone.
+    """
+    sources: dict[tuple[str, str, str], str] = {}
+    for unique_id, props in (manifest.get("sources") or {}).items():
+        if isinstance(props, Mapping):
+            relation = _relation(
+                props.get("database"),
+                props.get("schema"),
+                props.get("identifier") or props.get("name"),
+            )
+            sources[relation] = str(unique_id)
+    clashes: list[str] = []
+    for props in (manifest.get("nodes") or {}).values():
+        if not isinstance(props, Mapping) or props.get("resource_type") not in _WRITTEN_RESOURCES:
+            continue
+        config = props.get("config") if isinstance(props.get("config"), Mapping) else {}
+        if config.get("materialized") == "ephemeral" or config.get("enabled") is False:
+            continue
+        relation = _relation(
+            props.get("database"), props.get("schema"), props.get("alias") or props.get("name")
+        )
+        if relation in sources:
+            clashes.append(
+                f"{props.get('resource_type')} {props.get('name')} writes "
+                f"{'.'.join(part for part in relation if part)}, which "
+                f"{sources[relation]} reads"
+            )
+    if clashes:
+        # Required: building the rest without this project's assets would hide it.
+        raise PhloCapabilitySetupError(
+            capability="dbt",
+            required=True,
+            message=(
+                f"dbt project {project_path} would write over its own source tables: "
+                + "; ".join(sorted(clashes))
+            ),
+            suggestions=[
+                "Give the models their own schema with +schema in dbt_project.yml",
+                "Or rename the model (or set alias) so it does not share the table's name",
+            ],
+        )
+
+
 def _build_asset_key_map(
     translator: DbtSpecTranslator, nodes: Mapping[str, Any], sources: Mapping[str, Any]
 ) -> dict[str, str]:
@@ -340,6 +396,7 @@ def _build_project_asset_specs(
         return [], {}
 
     manifest = _load_project_manifest(project_path, profiles_path)
+    refuse_models_over_sources(manifest, project_path)
 
     translator = DbtSpecTranslator(project_dir=project_path, key_prefix=key_prefix)
     nodes, sources = manifest["nodes"], manifest["sources"]

@@ -1,0 +1,268 @@
+"""`phlo dbt adopt` and `phlo dbt portability` on a project written for Snowflake."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+from click.testing import CliRunner
+
+from phlo_dbt import adopt as adopt_module
+from phlo_dbt import cli_adopt
+from phlo_dbt.adopt import AdoptError, adopt_project, detect_source_dialect, read_project_config
+
+FIXTURE = Path(__file__).parent / "fixtures" / "snowflake_shop"
+
+
+@pytest.fixture(autouse=True)
+def no_engine_function_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_adopt, "known_functions", lambda dialect: frozenset())
+
+
+@pytest.fixture
+def lakehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "lakehouse"
+    root.mkdir()
+    (root / "phlo.yaml").write_text("name: lakehouse\n", encoding="utf-8")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(root))
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(
+        cli_adopt, "enforce_surface_mutation_authorization", lambda *args, **kwargs: None
+    )
+    return root
+
+
+def _adopt(tmp_path: Path, **kwargs: object) -> tuple[Path, object]:
+    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    report = adopt_project(FIXTURE, destination, read="snowflake", write="trino", **kwargs)
+    return destination, report
+
+
+def test_source_dialect_comes_from_the_projects_own_profile() -> None:
+    config = read_project_config(FIXTURE)
+    detected = detect_source_dialect(FIXTURE, config, env={})
+    assert detected is not None
+    assert (detected.adapter, detected.schema) == ("snowflake", "marts")
+
+
+def test_copy_leaves_out_build_output_and_credentials(tmp_path: Path) -> None:
+    destination, _ = _adopt(tmp_path)
+    assert (destination / "dbt_project.yml").is_file()
+    assert (destination / "seeds" / "regions.csv").is_file()
+    assert not (destination / "profiles.yml").exists()
+    assert not (destination / "target").exists()
+    # The original project is never changed.
+    assert "+database: ANALYTICS" in (FIXTURE / "dbt_project.yml").read_text(encoding="utf-8")
+
+
+def test_warehouse_databases_are_removed_keeping_comments(tmp_path: Path) -> None:
+    destination, report = _adopt(tmp_path)
+    project = (destination / "dbt_project.yml").read_text(encoding="utf-8")
+    assert "+database" not in project
+    assert project.startswith("# A small dbt project written for Snowflake")
+    sources_text = (destination / "models" / "staging" / "_sources.yml").read_text(encoding="utf-8")
+    assert "# Raw tables loaded by Fivetran into Snowflake." in sources_text
+    sources = yaml.safe_load(sources_text)["sources"]
+    assert all("database" not in entry for entry in sources)
+    # A database key that opened a list item hands its dash to the next key.
+    assert sources[1]["name"] == "payments"
+    schema = yaml.safe_load(
+        (destination / "models" / "marts" / "schema.yml").read_text(encoding="utf-8")
+    )
+    assert schema["models"][0]["config"] == {"cluster_by": ["customer_id"]}
+    assert any("_sources.yml" in edit for edit in report.edits)
+
+
+def test_source_schema_points_every_source_at_one_schema(tmp_path: Path) -> None:
+    destination, report = _adopt(tmp_path, source_schema="raw")
+    sources = yaml.safe_load(
+        (destination / "models" / "staging" / "_sources.yml").read_text(encoding="utf-8")
+    )["sources"]
+    assert [entry["schema"] for entry in sources] == ["raw", "raw"]
+    assert report.sources == ["raw.customers", "raw.orders", "raw.payments"]
+
+
+def test_sql_is_ported_where_safe_and_listed_where_not(tmp_path: Path) -> None:
+    destination, report = _adopt(tmp_path)
+    assert sorted(report.ported) == [
+        "models/marts/customers.sql",
+        "models/marts/orders_incremental.sql",
+        "models/staging/stg_orders.sql",
+        "models/staging/stg_payments.sql",
+    ]
+    staged = (destination / "models" / "staging" / "stg_orders.sql").read_text(encoding="utf-8")
+    assert "CAST(customer_id AS INTEGER)" in staged
+    assert "{{ source('shop', 'orders') }}" in staged
+    incremental = (destination / "models" / "marts" / "orders_incremental.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "incremental_strategy='merge'" in incremental
+    assert "{% if is_incremental() %}" in incremental
+    by_hand = {(issue.source, issue.reason.split(",")[0]) for issue in report.hand_port}
+    assert ("dbt_project.yml (on-run-start)", "Trino cannot parse it") in by_hand
+    assert any(source == "models/marts/order_statuses.sql" for source, _ in by_hand)
+    assert any("snowflake_warehouse" in note for note in report.notes)
+    assert any("cluster_by" in note for note in report.notes)
+
+
+def test_dry_run_writes_nothing(tmp_path: Path) -> None:
+    destination = tmp_path / "dest"
+    report = adopt_project(FIXTURE, destination, read="snowflake", write="trino", dry_run=True)
+    assert not destination.exists()
+    assert report.ported
+
+
+def test_no_port_checks_without_rewriting(tmp_path: Path) -> None:
+    destination, report = _adopt(tmp_path, port=False)
+    assert report.ported == []
+    assert (destination / "models" / "staging" / "stg_orders.sql").read_text(encoding="utf-8") == (
+        FIXTURE / "models" / "staging" / "stg_orders.sql"
+    ).read_text(encoding="utf-8")
+    assert any(issue.source == "models/staging/stg_orders.sql" for issue in report.hand_port)
+
+
+def test_an_occupied_destination_is_refused(tmp_path: Path) -> None:
+    destination = tmp_path / "dest"
+    destination.mkdir()
+    (destination / "dbt_project.yml").write_text("name: other\n", encoding="utf-8")
+    with pytest.raises(AdoptError, match="already has files"):
+        adopt_project(FIXTURE, destination, read="snowflake", write="trino")
+
+
+def test_a_folder_without_dbt_project_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(AdoptError, match="not a dbt project"):
+        adopt_project(tmp_path, tmp_path / "dest", read="snowflake", write="trino")
+
+
+def test_cli_adopts_into_the_default_project_folder(lakehouse: Path) -> None:
+    result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(FIXTURE), "--to", "trino", "--json"])
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)["data"]
+    assert payload["from"] == "snowflake" and payload["to"] == "trino"
+    assert (lakehouse / "workflows" / "transforms" / "dbt" / "dbt_project.yml").is_file()
+
+
+def test_cli_uses_the_lakehouse_dialect(lakehouse: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_adopt, "lakehouse_dialect", lambda: "duckdb")
+    result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(FIXTURE), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "Snowflake SQL, run on DuckDB" in result.output
+
+
+def test_cli_needs_from_when_no_profile_names_the_warehouse(
+    lakehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "noprofile"
+    shutil.copytree(FIXTURE, project)
+    (project / "profiles.yml").unlink()
+    monkeypatch.setattr(adopt_module.Path, "home", lambda: tmp_path / "home")
+    monkeypatch.delenv("DBT_PROFILES_DIR", raising=False)
+    result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(project), "--to", "trino"])
+    assert result.exit_code != 0
+    assert "Pass --from" in result.output
+
+
+def test_cli_refuses_outside_a_phlo_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(FIXTURE), "--to", "trino"])
+    assert result.exit_code != 0
+    assert "not a phlo project" in result.output
+
+
+def test_portability_checks_several_engines(tmp_path: Path) -> None:
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "a.sql").write_text("select a, count(*) as n from t group by all\n")
+    result = CliRunner().invoke(
+        cli_adopt.portability_cmd,
+        [str(models), "--from", "duckdb", "--to", "trino", "--to", "snowflake"],
+    )
+    assert result.exit_code == 1
+    assert "Trino: 1 statement(s) to change" in result.output
+    assert "Snowflake: all 1 SQL file(s) run unchanged." in result.output
+
+
+def test_portability_json(tmp_path: Path) -> None:
+    (tmp_path / "a.sql").write_text("select 1 as x\n")
+    result = CliRunner().invoke(
+        cli_adopt.portability_cmd,
+        [str(tmp_path), "--from", "snowflake", "--to", "trino", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "success"
+    assert payload["data"]["issues"] == {"trino": []}
+
+
+def test_lakehouse_dialect_follows_the_engine_dbt_runs_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    import phlo.application.discovery as discovery
+    import phlo.capabilities as capabilities
+    import phlo_dbt.runtime_config as runtime_config
+
+    class Config:
+        engine_type = "clickhouse"
+
+    class Resolution:
+        metadata: dict[str, str] = {}
+
+    monkeypatch.setattr(discovery, "discover_capabilities", lambda: None)
+    monkeypatch.setattr(runtime_config, "resolve_dbt_runtime_config", lambda: Config())
+    monkeypatch.setattr(capabilities, "resolve_capability", lambda *args, **kwargs: Resolution())
+    assert cli_adopt.lakehouse_dialect() == "clickhouse"
+    Resolution.metadata = {"sql_dialect": "postgres"}
+    assert cli_adopt.lakehouse_dialect() == "postgres"
+
+
+def test_models_named_like_source_tables_get_their_own_schema(tmp_path: Path) -> None:
+    destination, report = _adopt(
+        tmp_path, source_schema="raw", model_schema="raw", profile_schema="marts"
+    )
+    project = (destination / "dbt_project.yml").read_text(encoding="utf-8")
+    config = yaml.safe_load(project)
+    assert config["models"]["snowflake_shop"]["+schema"] == "marts"
+    assert "# the Snowflake database" not in project  # its line went with +database
+    assert project.startswith("# A small dbt project written for Snowflake")
+    assert any("customers would otherwise write over" in edit for edit in report.edits)
+
+
+def test_models_in_another_schema_than_the_sources_are_left_alone(tmp_path: Path) -> None:
+    destination, report = _adopt(tmp_path, model_schema="raw", profile_schema="marts")
+    config = yaml.safe_load((destination / "dbt_project.yml").read_text(encoding="utf-8"))
+    assert "+schema" not in config["models"]["snowflake_shop"]
+
+
+def test_a_model_that_would_replace_its_source_table_is_refused() -> None:
+    from phlo.exceptions import PhloCapabilitySetupError
+    from phlo_dbt.assets import refuse_models_over_sources
+
+    manifest = {
+        "sources": {
+            "source.p.shop.customers": {"database": "lake", "schema": "raw", "name": "customers"}
+        },
+        "nodes": {
+            "model.p.customers": {
+                "resource_type": "model",
+                "name": "customers",
+                "database": "lake",
+                "schema": "RAW",
+                "alias": "customers",
+                "config": {"materialized": "table"},
+            },
+            "model.p.other": {
+                "resource_type": "model",
+                "name": "other",
+                "database": "lake",
+                "schema": "raw",
+                "config": {"materialized": "table"},
+            },
+        },
+    }
+    with pytest.raises(PhloCapabilitySetupError, match="model customers writes lake.raw.customers"):
+        refuse_models_over_sources(manifest, Path("p"))
+    manifest["nodes"]["model.p.customers"]["schema"] = "raw_marts"
+    refuse_models_over_sources(manifest, Path("p"))

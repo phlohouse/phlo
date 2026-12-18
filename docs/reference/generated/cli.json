@@ -1,5 +1,5 @@
 {
-  "command_count": 261,
+  "command_count": 263,
   "commands": [
     {
       "capabilities": {
@@ -3932,10 +3932,145 @@
         "json": false
       },
       "command": "phlo dbt",
-      "description": "Dbt commands (compile, run, test, publishing).",
+      "description": "Dbt commands (adopt, compile, run, test, portability, publishing).",
       "kind": "group",
       "package": "phlo-dbt",
       "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo dbt adopt",
+      "description": "Move an existing dbt project into this lakehouse and port its SQL.",
+      "kind": "command",
+      "package": "phlo-dbt",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "source",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "directory"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "SQL dialect the project was written for (default: its dbt profile's adapter).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "read",
+          "nargs": 1,
+          "options": [
+            "--from"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "SQL dialect to port to (default: the lakehouse's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "write",
+          "nargs": 1,
+          "options": [
+            "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Where to put the project (default: workflows/transforms/dbt).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "into",
+          "nargs": 1,
+          "options": [
+            "--into"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "directory"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Point every dbt source at this lakehouse schema (default: keep each source's schema).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "source_schema",
+          "nargs": 1,
+          "options": [
+            "--source-schema"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Check the SQL but do not rewrite it.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_port",
+          "nargs": 1,
+          "options": [
+            "--no-port"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show what would change without writing anything.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print the report as JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -3975,6 +4110,93 @@
           "nargs": 1,
           "options": [
             "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo dbt portability",
+      "description": "Check that dbt SQL runs unchanged on the lakehouse engine (or the --to engines).",
+      "kind": "command",
+      "package": "phlo-dbt",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "paths",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "path"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Dialect the SQL is written in (default: the lakehouse's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "read",
+          "nargs": 1,
+          "options": [
+            "--from"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Dialect to check against; repeat for several engines (default: the lakehouse's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "targets",
+          "nargs": 1,
+          "options": [
+            "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Check dbt's compiled SQL (target/compiled, after phlo dbt compile) instead of the source.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "compiled",
+          "nargs": 1,
+          "options": [
+            "--compiled"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print the issues as JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],

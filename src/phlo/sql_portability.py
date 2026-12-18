@@ -1,0 +1,605 @@
+"""Check, and where it is safe rewrite, SQL written for one engine for another.
+
+A transform written for one SQL engine (a dbt project built on Snowflake, a
+model first run on the local DuckDB stack) often has to run on another: the
+lakehouse's query engine. This module knows no phlo engine. It works on
+sqlglot dialect names, so any engine whose dialect sqlglot reads can be a
+source or a target.
+
+``check_sql`` reads each statement the way the source dialect does and the way
+the target does, and reports a statement when the two readings differ, when
+the target cannot read it at all, or when it uses syntax the target lacks or
+reads differently (``::`` casts, ``SELECT * EXCLUDE``, ``GROUP BY ALL``,
+three-part table names). ``known`` names functions the target engine is known
+to have under the name written (an engine can list its own), which keeps an
+alias sqlglot writes another way from being reported. ``port_sql`` rewrites a statement in the target's
+form, and returns no rewrite when the result would not be checked clean on
+the target: a rewrite is either right or not made.
+
+dbt model files are handled as written: ``{{ ... }}`` expressions are kept
+through a rewrite as placeholders and put back unchanged. A file with
+``{% ... %}`` blocks (``is_incremental()`` branches, loops) is checked with the
+blocks removed but never rewritten, because a block's position in the SQL does
+not survive a rewrite. Macros that expand to engine-specific SQL are only seen
+in compiled SQL.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Collection, Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import sqlglot
+from sqlglot import ErrorLevel, exp
+from sqlglot.errors import ParseError, SqlglotError, UnsupportedError
+from sqlglot.tokens import TokenType
+
+__all__ = [
+    "PortResult",
+    "PortabilityIssue",
+    "check_paths",
+    "check_sql",
+    "dialect_for_adapter",
+    "port_sql",
+    "strip_jinja",
+    "validate_dialect",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class PortabilityIssue:
+    """One statement that does not run the same way on the target engine."""
+
+    source: str
+    statement: int
+    reason: str
+    target_reading: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PortResult:
+    """The outcome of porting one SQL file.
+
+    ``sql`` is the rewritten text, or ``None`` when the file was left as it is:
+    either it already runs unchanged (``issues`` empty) or it needs a hand
+    rewrite (``issues`` says why, with the target form where there is one).
+    """
+
+    sql: str | None
+    issues: list[PortabilityIssue]
+
+    @property
+    def changed(self) -> bool:
+        """Whether the file was rewritten."""
+        return self.sql is not None
+
+
+# Facts about SQL dialects (sqlglot names), not about phlo engines.
+_DCOLON_CAST = frozenset(
+    {
+        "clickhouse",
+        "databricks",
+        "duckdb",
+        "materialize",
+        "postgres",
+        "redshift",
+        "risingwave",
+        "snowflake",
+        "spark",
+    }
+)
+_STAR_MODIFIERS = frozenset(
+    {"bigquery", "clickhouse", "databricks", "duckdb", "snowflake", "spark"}
+)
+_GROUP_BY_ALL = frozenset({"bigquery", "clickhouse", "databricks", "duckdb", "snowflake", "spark"})
+# Dialects whose CAST(text AS DATE) also takes a timestamp string
+# ('2026-01-02 10:00:00'); others, Trino among them, accept only a date.
+_LENIENT_DATE_CAST = frozenset({"duckdb", "postgres", "redshift", "snowflake"})
+# dbt adapters whose sqlglot dialect has another name.
+_ADAPTER_DIALECTS = {
+    "fabric": "tsql",
+    "glue": "spark",
+    "sqlserver": "tsql",
+    "synapse": "tsql",
+}
+# What an incremental model with a unique_key and no incremental_strategy does
+# on each dbt adapter, and the strategies each adapter offers.
+_DEFAULT_INCREMENTAL = {
+    "bigquery": "merge",
+    "clickhouse": "legacy",
+    "databricks": "merge",
+    "duckdb": "delete+insert",
+    "postgres": "delete+insert",
+    "redshift": "delete+insert",
+    "snowflake": "merge",
+    "spark": "append",
+    "trino": "append",
+}
+_INCREMENTAL_STRATEGIES = {
+    "bigquery": {"merge", "insert_overwrite", "microbatch"},
+    "clickhouse": {"legacy", "append", "delete+insert", "insert_overwrite", "microbatch"},
+    "databricks": {"append", "merge", "insert_overwrite", "replace_where", "microbatch"},
+    "duckdb": {"append", "delete+insert", "merge", "microbatch"},
+    "postgres": {"append", "delete+insert", "merge", "microbatch"},
+    "redshift": {"append", "delete+insert", "merge", "microbatch"},
+    "snowflake": {"append", "delete+insert", "merge", "insert_overwrite", "microbatch"},
+    "spark": {"append", "merge", "insert_overwrite", "microbatch"},
+    "trino": {"append", "delete+insert", "merge", "microbatch"},
+}
+
+_JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.DOTALL)
+_JINJA_TAG = re.compile(r"\{%.*?%\}", re.DOTALL)
+_JINJA_CONFIG = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
+_JINJA_RELATION = re.compile(r"\{\{\s*(?:(?:ref|source)\s*\(.*?\)|this)\s*\}\}", re.DOTALL)
+_JINJA_EXPRESSION = re.compile(r"\{\{.*?\}\}", re.DOTALL)
+_PLACEHOLDER = "phlo_jinja_{}_"
+_PLACEHOLDER_RE = re.compile(r"\bphlo_jinja_(\d+)_\b")
+_STRATEGY = re.compile(r"incremental_strategy\s*=")
+_INCREMENTAL = re.compile(r"materialized\s*=\s*['\"]incremental['\"]")
+
+
+_DISPLAY = {
+    "bigquery": "BigQuery",
+    "clickhouse": "ClickHouse",
+    "databricks": "Databricks",
+    "duckdb": "DuckDB",
+    "postgres": "Postgres",
+    "redshift": "Redshift",
+    "snowflake": "Snowflake",
+    "spark": "Spark",
+    "trino": "Trino",
+    "tsql": "SQL Server",
+}
+
+
+def display_name(dialect: str) -> str:
+    """How a dialect is named in messages (``duckdb`` is DuckDB)."""
+    return _DISPLAY.get(dialect, dialect)
+
+
+def dialect_for_adapter(adapter: str) -> str:
+    """Return the sqlglot dialect of a dbt adapter or engine name."""
+    name = adapter.strip().lower()
+    return _ADAPTER_DIALECTS.get(name, name)
+
+
+def validate_dialect(name: str) -> str:
+    """Return ``name`` as a dialect sqlglot knows, or raise ``ValueError``."""
+    dialect = dialect_for_adapter(name)
+    try:
+        sqlglot.Dialect.get_or_raise(dialect)
+    except ValueError as exc:
+        raise ValueError(f"{name!r} is not a SQL dialect phlo can read") from exc
+    return dialect
+
+
+def strip_jinja(sql: str) -> str:
+    """Replace dbt Jinja with plain SQL placeholders, keeping line numbers."""
+
+    def blank(match: re.Match[str]) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    sql = _JINJA_COMMENT.sub(blank, sql)
+    sql = _JINJA_TAG.sub(blank, sql)
+    sql = _JINJA_CONFIG.sub(blank, sql)
+    sql = _JINJA_RELATION.sub("phlo_relation", sql)
+    return _JINJA_EXPRESSION.sub("NULL", sql)
+
+
+def _has_jinja(sql: str) -> bool:
+    return "{{" in sql or "{%" in sql or "{#" in sql
+
+
+def _render(tree: exp.Expression, dialect: str, *, pretty: bool = False) -> str:
+    return tree.sql(dialect=dialect, unsupported_level=ErrorLevel.RAISE, pretty=pretty)
+
+
+def _shown(sql: str) -> str:
+    """The target form as shown to people: placeholders read as the dbt call they stand for."""
+    return sql.replace("phlo_relation", "{{ ref(...) }}")
+
+
+def _dcolon_statements(sql: str, read: str) -> set[int]:
+    """Return the 1-based statements whose source text uses ``::`` casts."""
+    found: set[int] = set()
+    statement = 1
+    for token in sqlglot.tokenize(sql, read=read):
+        if token.token_type == TokenType.SEMICOLON:
+            statement += 1
+        elif token.token_type == TokenType.DCOLON:
+            found.add(statement)
+    return found
+
+
+def _called_names(sql: str, read: str) -> dict[int, set[str]]:
+    """Names called as functions in each 1-based statement, as written."""
+    found: dict[int, set[str]] = {}
+    statement = 1
+    tokens = sqlglot.tokenize(sql, read=read)
+    previous: list[Any] = [None, *tokens[:-1]]
+    for token, following, before in zip(tokens, [*tokens[1:], None], previous, strict=True):
+        if before is not None and before.token_type == TokenType.STAR:
+            continue  # * EXCLUDE (...) and friends are syntax, not calls
+        if token.token_type == TokenType.SEMICOLON:
+            statement += 1
+        elif (
+            token.token_type == TokenType.VAR
+            and following is not None
+            and following.token_type == TokenType.L_PAREN
+        ):
+            name = token.text.upper()
+            if name.isidentifier():
+                found.setdefault(statement, set()).add(name)
+    return found
+
+
+def _syntax_issues(tree: exp.Expression, write: str) -> list[str]:
+    """Syntax in ``tree`` that ``write`` lacks or reads differently."""
+    reasons: list[str] = []
+    if write not in _STAR_MODIFIERS:
+        for star in tree.find_all(exp.Star):
+            if any(star.args.get(key) for key in ("except", "except_", "replace", "rename")):
+                reasons.append(
+                    f"uses SELECT * EXCLUDE/EXCEPT/REPLACE, which {display_name(write)} does not have; "
+                    "list the columns"
+                )
+                break
+    if write not in _GROUP_BY_ALL:
+        for group in tree.find_all(exp.Group):
+            if group.args.get("all"):
+                reasons.append(
+                    f"uses GROUP BY ALL, which {display_name(write)} does not have or reads differently; "
+                    "list the grouping columns"
+                )
+                break
+    for to_char in tree.find_all(exp.ToChar):
+        if to_char.args.get("format") is not None and write not in {"snowflake", "oracle"}:
+            reasons.append(
+                "formats a value with a TO_CHAR pattern; rewrite it with the target's "
+                "date or number formatting function"
+            )
+            break
+    for table in tree.find_all(exp.Table):
+        if table.args.get("catalog") is not None:
+            reasons.append(
+                f"names a database directly ({table.sql()}); "
+                "use source() or ref() so the lakehouse catalogue is used"
+            )
+            break
+    return reasons
+
+
+def _config_issues(sql: str, source: str, read: str, write: str) -> list[PortabilityIssue]:
+    """Flag dbt configs whose behaviour differs between the two adapters."""
+    issues: list[PortabilityIssue] = []
+    before, after = _DEFAULT_INCREMENTAL.get(read), _DEFAULT_INCREMENTAL.get(write)
+    if before is None or after is None or before == after:
+        return issues
+    for match in _JINJA_CONFIG.finditer(sql):
+        config = match.group(0)
+        if _INCREMENTAL.search(config) and "unique_key" in config and not _STRATEGY.search(config):
+            issues.append(
+                PortabilityIssue(
+                    source,
+                    1,
+                    f"incremental model with unique_key and no incremental_strategy: "
+                    f"{display_name(read)} uses {before} but {display_name(write)} uses {after}; "
+                    f"set incremental_strategy='{before}'",
+                )
+            )
+    return issues
+
+
+def _statement_issues(
+    tree: exp.Expression,
+    *,
+    source: str,
+    index: int,
+    read: str,
+    write: str,
+    called: set[str] = frozenset(),  # type: ignore[assignment]
+    known: Collection[str] = (),
+) -> list[PortabilityIssue]:
+    issues = [PortabilityIssue(source, index, reason) for reason in _syntax_issues(tree, write)]
+    if isinstance(tree, exp.Command) and read != write:
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"is a {display_name(read)} {str(tree.this).upper()} statement that phlo cannot "
+                f"translate; check {display_name(write)} has an equivalent or drop it",
+            )
+        )
+        return issues
+    try:
+        target_form = _render(_read_semantics(tree.copy(), read), write)
+    except UnsupportedError as exc:
+        issues.append(
+            PortabilityIssue(source, index, f"{display_name(write)} has no equivalent: {exc}")
+        )
+        return issues
+    if read == write:
+        return issues
+    missing = sorted(called - _called_names(target_form, write).get(1, set()) - set(known))
+    if missing:
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"calls {', '.join(missing)}, written differently on {display_name(write)}; "
+                f"write the {display_name(write)} form shown",
+                target_reading=_shown(target_form),
+            )
+        )
+        return issues
+    try:
+        with _quiet_sqlglot():
+            reparsed = sqlglot.parse_one(_render(tree, read), read=write)
+        if isinstance(reparsed, exp.Command) and not isinstance(tree, exp.Command):
+            raise ParseError("only read as an opaque command")
+        as_written = _render(reparsed, write)
+    except (ParseError, UnsupportedError):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"{display_name(write)} cannot parse it",
+                target_reading=_shown(target_form),
+            )
+        )
+        return issues
+    if as_written != target_form:
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"{display_name(read)}-only functions or syntax; write the {display_name(write)} form shown",
+                target_reading=_shown(target_form),
+            )
+        )
+    return issues
+
+
+@contextmanager
+def _quiet_sqlglot() -> Iterator[None]:
+    """Hide sqlglot's "falling back to a Command" warnings; the check reports them."""
+    logger = logging.getLogger("sqlglot")
+    level = logger.level
+    logger.setLevel(logging.ERROR)
+    try:
+        yield
+    finally:
+        logger.setLevel(level)
+
+
+_PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _read_semantics(tree: exp.Expression, read: str) -> exp.Expression:
+    """Make what ``read`` means explicit where other dialects mean something else."""
+    if read not in _LENIENT_DATE_CAST:
+        return tree
+
+    def lenient(node: exp.Expression) -> exp.Expression:
+        if (
+            type(node) is exp.Cast
+            and node.to.is_type(exp.DataType.Type.DATE)
+            and not node.this.is_type(exp.DataType.Type.DATE)
+            and not (node.this.is_string and _PLAIN_DATE.match(node.this.name))
+        ):
+            return exp.TsOrDsToDate(this=node.this)
+        return node
+
+    return tree.transform(lenient)
+
+
+def _parse(sql: str, read: str) -> list[exp.Expression]:
+    with _quiet_sqlglot():
+        return [tree for tree in sqlglot.parse(sql, read=read) if tree is not None]
+
+
+def check_sql(
+    sql: str,
+    *,
+    read: str,
+    write: str,
+    source: str = "<sql>",
+    known: Collection[str] = (),
+) -> list[PortabilityIssue]:
+    """Return the statements in ``sql`` (written for ``read``) that would not run
+    the same way on ``write``."""
+    issues = _config_issues(sql, source, read, write)
+    if _has_jinja(sql):
+        sql = strip_jinja(sql)
+    try:
+        trees = _parse(sql, read)
+    except SqlglotError as exc:
+        return [
+            *issues,
+            PortabilityIssue(source, 1, f"{display_name(read)} could not parse it: {exc}"),
+        ]
+    dcolon = _dcolon_statements(sql, read) if write not in _DCOLON_CAST else set()
+    called = _called_names(sql, read)
+    for index, tree in enumerate(trees, start=1):
+        if index in dcolon:
+            issues.append(
+                PortabilityIssue(
+                    source, index, f"uses :: casts; {display_name(write)} needs CAST(x AS type)"
+                )
+            )
+        issues.extend(
+            _statement_issues(
+                tree,
+                source=source,
+                index=index,
+                read=read,
+                write=write,
+                called=called.get(index, set()),
+                known=known,
+            )
+        )
+    return issues
+
+
+def _expand_group_by_all(tree: exp.Expression) -> None:
+    """Replace ``GROUP BY ALL`` with the ordinals of the select list's plain columns."""
+    for select in tree.find_all(exp.Select):
+        group = select.args.get("group")
+        if group is None or not group.args.get("all") or group.expressions:
+            continue
+        ordinals = [
+            exp.Literal.number(position)
+            for position, projection in enumerate(select.expressions, start=1)
+            if not projection.find(exp.AggFunc, exp.Window)
+        ]
+        if ordinals:
+            select.set("group", exp.Group(expressions=ordinals))
+        else:
+            select.set("group", None)
+
+
+def _protect_jinja(sql: str) -> tuple[str, list[str], list[str]]:
+    """Swap ``{{ }}`` expressions for placeholders and lift out ``config()`` calls."""
+    configs = [match.group(0) for match in _JINJA_CONFIG.finditer(sql)]
+    sql = _JINJA_CONFIG.sub("", sql)
+    sql = _JINJA_COMMENT.sub(lambda match: "/*" + match.group(0)[2:-2] + "*/", sql)
+    expressions: list[str] = []
+
+    def swap(match: re.Match[str]) -> str:
+        expressions.append(match.group(0))
+        return _PLACEHOLDER.format(len(expressions) - 1)
+
+    return _JINJA_EXPRESSION.sub(swap, sql), expressions, configs
+
+
+def _restore_jinja(sql: str, expressions: Sequence[str]) -> str | None:
+    """Put the expressions back; ``None`` when a rewrite lost or copied one."""
+    seen = [int(number) for number in _PLACEHOLDER_RE.findall(sql)]
+    if sorted(seen) != list(range(len(expressions))):
+        return None
+    return _PLACEHOLDER_RE.sub(lambda match: expressions[int(match.group(1))], sql)
+
+
+def _ported_configs(configs: list[str], read: str, write: str) -> tuple[list[str], list[str]]:
+    """Give incremental configs the source adapter's strategy when the target differs."""
+    before, after = _DEFAULT_INCREMENTAL.get(read), _DEFAULT_INCREMENTAL.get(write)
+    ported: list[str] = []
+    unported: list[str] = []
+    for config in configs:
+        needs = (
+            before is not None
+            and after is not None
+            and before != after
+            and _INCREMENTAL.search(config)
+            and "unique_key" in config
+            and not _STRATEGY.search(config)
+        )
+        if not needs:
+            ported.append(config)
+        elif before in _INCREMENTAL_STRATEGIES.get(write, set()):
+            ported.append(
+                re.sub(
+                    r"\)\s*\}\}$",
+                    f", incremental_strategy='{before}') }}}}",
+                    config,
+                )
+            )
+        else:
+            ported.append(config)
+            unported.append(config)
+    return ported, unported
+
+
+def port_sql(
+    sql: str,
+    *,
+    read: str,
+    write: str,
+    source: str = "<sql>",
+    known: Collection[str] = (),
+) -> PortResult:
+    """Rewrite ``sql`` from ``read`` to ``write`` when that can be done safely."""
+    issues = check_sql(sql, read=read, write=write, source=source, known=known)
+    if not issues:
+        return PortResult(None, [])
+    protected, expressions, configs = _protect_jinja(sql)
+    ported, unported = _ported_configs(configs, read, write)
+    if unported:
+        return PortResult(None, issues)
+    if not check_sql(
+        _JINJA_CONFIG.sub("", sql), read=read, write=write, source=source, known=known
+    ):
+        # Only a config differs: change it in place and keep the SQL as written.
+        text = sql
+        for before, after in zip(configs, ported, strict=True):
+            text = text.replace(before, after, 1)
+        return PortResult(text, [])
+    if _JINJA_TAG.search(sql):
+        return PortResult(
+            None,
+            [
+                *issues,
+                PortabilityIssue(
+                    source, 1, "has {% %} blocks, so it is not rewritten; port the statements above"
+                ),
+            ],
+        )
+    configs = ported
+    try:
+        trees = [_read_semantics(tree, read) for tree in _parse(protected, read)]
+        for tree in trees:
+            if write not in _GROUP_BY_ALL:
+                _expand_group_by_all(tree)
+        body = ";\n\n".join(_render(tree, write, pretty=True) for tree in trees)
+    except SqlglotError:
+        return PortResult(None, issues)
+    restored = _restore_jinja(body, expressions)
+    if restored is None:
+        return PortResult(None, issues)
+    text = "\n".join([*configs, ""] if configs else []) + restored + "\n"
+    remaining = check_sql(text, read=write, write=write, source=source)
+    if remaining:
+        return PortResult(None, issues)
+    return PortResult(text, [])
+
+
+def sql_files(paths: Iterable[Path]) -> list[Path]:
+    """Every ``.sql`` file under ``paths`` (files are taken as given), sorted per path."""
+    files: list[Path] = []
+    for path in paths:
+        files.extend(sorted(path.rglob("*.sql")) if path.is_dir() else [path])
+    return files
+
+
+def check_paths(
+    paths: Iterable[Path], *, read: str, write: str, known: Collection[str] = ()
+) -> tuple[int, list[PortabilityIssue]]:
+    """Check every ``.sql`` file under ``paths``; return (files checked, issues)."""
+    files = sql_files(paths)
+    issues: list[PortabilityIssue] = []
+    for file in files:
+        issues.extend(
+            check_sql(
+                file.read_text(encoding="utf-8"),
+                read=read,
+                write=write,
+                source=str(file),
+                known=known,
+            )
+        )
+    return len(files), issues
+
+
+def describe(issue: PortabilityIssue) -> dict[str, Any]:
+    """JSON-ready form of an issue."""
+    return {
+        "source": issue.source,
+        "statement": issue.statement,
+        "reason": issue.reason,
+        "target_reading": issue.target_reading,
+    }

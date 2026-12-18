@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  # Raw tables loaded by Fivetran into Snowflake.
+  - name: shop
+    database: RAW # Snowflake database
+    schema: SHOP
+    tables:
+      - name: orders
+      - name: customers
+  - database: RAW
+    name: payments
+    tables:
+      - name: payments

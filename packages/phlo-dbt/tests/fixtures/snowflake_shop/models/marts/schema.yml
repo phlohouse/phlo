@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: customers
+    config:
+      database: ANALYTICS # keep marts in one place
+      cluster_by: ["customer_id"]
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
