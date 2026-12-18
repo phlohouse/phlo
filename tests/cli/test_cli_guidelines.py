@@ -243,6 +243,28 @@ def test_secrets_set_without_a_value_does_not_prompt(tmp_path, monkeypatch) -> N
     assert "VALUE or --stdin" in result.stderr
 
 
+def test_no_option_prompts_while_parsing() -> None:
+    """Click's ``prompt=`` asks before the command can check for a terminal."""
+    prompting = [
+        f"{' '.join(path) or 'phlo'} {param.opts[0]}"
+        for path, command in COMMANDS
+        for param in command.params
+        if isinstance(param, click.Option) and param.prompt
+    ]
+    assert prompting == []
+
+
+@pytest.mark.parametrize("extra", [[], ["--json"]])
+def test_workflow_create_names_missing_options_without_a_terminal(
+    tmp_path, monkeypatch, extra: list[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(cli, ["workflow", "create", *extra, "--table", "events"])
+    assert result.exit_code == 2, result.output
+    assert "--domain and --unique-key" in result.stderr + result.output
+    assert not (tmp_path / "workflows").exists()
+
+
 def test_stopping_with_volumes_asks_first(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     runner = CliRunner()

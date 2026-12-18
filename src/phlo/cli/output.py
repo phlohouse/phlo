@@ -143,6 +143,25 @@ def prompt_value(
     )
 
 
+def prompt_missing(action: str, fields: Sequence[tuple[str | None, str, str]]) -> list[str]:
+    """Fill in missing option values by asking, or fail naming every missing option.
+
+    Each field is ``(value, label, option)``, such as ``(domain, "Domain name", "--domain")``.
+    Values already given are returned unchanged; without a terminal the command
+    fails with exit code 2 and names all the options still needed.
+    """
+    missing = [option for value, _, option in fields if not value]
+    if missing and not is_interactive():
+        how = missing[0] if len(missing) == 1 else ", ".join(missing[:-1]) + " and " + missing[-1]
+        raise user_error(
+            f"Can't {action} without {how} in non-interactive mode.",
+            details=[f"Pass {how}, or run this in a terminal to be asked."],
+            reason_code="missing_input",
+            exit_code=MISSING_INPUT_EXIT_CODE,
+        )
+    return [value if value else str(click.prompt(label)) for value, label, _ in fields]
+
+
 def confirm_action(
     message: str,
     *,

@@ -15075,7 +15075,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Domain name (e.g., weather, stripe, github)",
+          "help": "Domain name (e.g., weather, stripe, github); asked if missing",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -15091,7 +15091,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Table name for ingestion",
+          "help": "Table name for ingestion; asked if missing",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -15107,7 +15107,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Field name for deduplication (e.g., id, _id)",
+          "help": "Field name for deduplication (e.g., id, _id); asked if missing",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

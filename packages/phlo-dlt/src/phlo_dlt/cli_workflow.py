@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import click
 
-from phlo.cli.output import user_error
+from phlo.cli.output import prompt_missing, user_error
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -103,12 +103,11 @@ def _print_ingestion_next_steps(files: list[str], *, table: str) -> None:
     show_default=True,
     help="Type of workflow to create (ingestion only)",
 )
-@click.option("--domain", prompt="Domain name", help="Domain name (e.g., weather, stripe, github)")
-@click.option("--table", prompt="Table name", help="Table name for ingestion")
+@click.option("--domain", help="Domain name (e.g., weather, stripe, github); asked if missing")
+@click.option("--table", help="Table name for ingestion; asked if missing")
 @click.option(
     "--unique-key",
-    prompt="Unique key field",
-    help="Field name for deduplication (e.g., id, _id)",
+    help="Field name for deduplication (e.g., id, _id); asked if missing",
 )
 @click.option(
     "--cron",
@@ -129,9 +128,9 @@ def _print_ingestion_next_steps(files: list[str], *, table: str) -> None:
 )
 def create_workflow_cmd(
     workflow_type: str,
-    domain: str,
-    table: str,
-    unique_key: str,
+    domain: str | None,
+    table: str | None,
+    unique_key: str | None,
     cron: str,
     api_base_url: str,
     fields: tuple[str, ...],
@@ -170,6 +169,14 @@ def create_workflow_cmd(
     """
     from phlo_dlt.scaffold import create_ingestion_workflow
 
+    domain, table, unique_key = prompt_missing(
+        "create a workflow",
+        [
+            (domain, "Domain name", "--domain"),
+            (table, "Table name", "--table"),
+            (unique_key, "Unique key field", "--unique-key"),
+        ],
+    )
     logger.info(
         "dlt_workflow_create_started",
         workflow_type=workflow_type,
