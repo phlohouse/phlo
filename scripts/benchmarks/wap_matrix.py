@@ -1082,7 +1082,7 @@ class Scenarios:
         )
 
     def _airflow_unprepared_run(self) -> str:
-        base = f"http://127.0.0.1:{self.lake.port('airflow-apiserver', 8080)}"
+        base = f"http://127.0.0.1:{self.lake.port('airflow', 8080)}"
         token = self.lake.http("GET", f"{base}/auth/token")["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
         dag_id = "phlo_dlt_regions"
