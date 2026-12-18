@@ -83,6 +83,7 @@ def start_batch(
     logical_run_id: str | None = None,
     tags: dict[str, str] | None = None,
     run_timeout: float | None = None,
+    batch_dag_run: tuple[str, str] | None = None,
 ) -> WapBatch:
     """Prepare the staging ref and register the batch before any DAG run starts.
 
@@ -90,6 +91,9 @@ def start_batch(
     derives it from its trigger. ``tags`` (schedule or sensor name, trigger)
     are recorded with the batch, so promotion names its author. ``run_timeout``
     is how long the batch's runs may take before it counts as abandoned.
+    ``batch_dag_run`` (DAG id, run id) names the Airflow DAG run that starts
+    the batch, when one does: once it ended without recording the batch's
+    runs, the batch fails at once instead of at its deadline.
     """
     logical_run_id = logical_run_id or f"airflow-{uuid.uuid4().hex[:20]}"
     launch = prepare_wap_launch(
@@ -97,13 +101,17 @@ def start_batch(
     )
     batch_id = f"{BATCH_PREFIX}{logical_run_id.removeprefix('airflow-')}"
     deadline = datetime.now(UTC) + timedelta(seconds=run_timeout or 0) + ABANDONED_AFTER
-    recorded = write_wap_report(
-        logical_run_id,
-        orchestrator="airflow",
-        airflow_batch_assets=list(assets),
-        airflow_batch_deadline=deadline.isoformat(),
-        airflow_batch_tags=dict(tags or {}),
-    ) and launch.record_launch_result(status="launched", dagster_run_id=batch_id)
+    batch_fields: dict[str, Any] = {
+        "orchestrator": "airflow",
+        "airflow_batch_assets": list(assets),
+        "airflow_batch_deadline": deadline.isoformat(),
+        "airflow_batch_tags": dict(tags or {}),
+    }
+    if batch_dag_run:
+        batch_fields["airflow_batch_dag_run"] = list(batch_dag_run)
+    recorded = write_wap_report(logical_run_id, **batch_fields) and launch.record_launch_result(
+        status="launched", dagster_run_id=batch_id
+    )
     if not recorded:
         raise RuntimeError(
             f"Could not record the WAP launch for {launch.branch}; the branch was retained "
@@ -256,6 +264,12 @@ class AirflowWapRunStore:
                 # Its launcher stopped before starting every run: never publish part of it.
                 return "failure"
             return "success" if all(state == "success" for state in states) else "failure"
+        starter = report.get("airflow_batch_dag_run")
+        if isinstance(starter, list) and len(starter) == 2:
+            if self._api.dag_run_state(str(starter[0]), str(starter[1])) in _TERMINAL:
+                # The DAG run that starts the batch ended without recording its
+                # runs (killed after preparing): nothing ran, never publish.
+                return "failure"
         deadline = _parse_time(report.get("airflow_batch_deadline")) or (
             (_parse_time(report.get("created_at")) or datetime.now(UTC)) + ABANDONED_AFTER
         )

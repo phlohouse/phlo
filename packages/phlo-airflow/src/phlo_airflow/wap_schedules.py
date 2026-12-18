@@ -48,6 +48,13 @@ QUEUE_POLL_MAX_SECONDS = 120.0
 _KIND_TAG = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}
 
 
+def _this_dag_run(context: Mapping[str, Any]) -> tuple[str, str] | None:
+    """The (DAG id, run id) of the DAG run a task belongs to, when known."""
+    dag_run = context.get("dag_run")
+    dag_id, run_id = getattr(dag_run, "dag_id", None), getattr(dag_run, "run_id", None)
+    return (str(dag_id), str(run_id)) if dag_id and run_id else None
+
+
 def logical_run_id(kind: str, name: str, occurrence: str) -> str:
     """The batch's logical run ID: one per trigger occurrence."""
     digest = hashlib.sha256("\0".join((kind, name, occurrence)).encode()).hexdigest()[:20]
@@ -135,6 +142,7 @@ def start_batch(
                 logical_run_id=logical,
                 tags=tags,
                 run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+                batch_dag_run=_this_dag_run(context),
             )
     finally:
         queue.dequeue(logical)
@@ -249,6 +257,7 @@ def start_request(
                     logical_run_id=logical,
                     tags={**tags, TRIGGER_TAG: REQUEST_TRIGGER},
                     run_timeout=RUN_TIMEOUT_SECONDS,
+                    batch_dag_run=_this_dag_run(context),
                 )
     except AirflowSkipException:
         raise

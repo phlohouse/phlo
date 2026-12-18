@@ -2508,7 +2508,14 @@ def _wap_launches_queued() -> bool:
 
 
 # Run tags that say who asked and what for; routing tags come from the launch.
-_WAP_REQUEST_TAGS = ("phlo/actor", "phlo/materialize_mode", "phlo/full_refresh_asset", "phlo/plan")
+_WAP_REQUEST_TAGS = (
+    "phlo/actor",
+    "phlo/materialize_mode",
+    "phlo/full_refresh_asset",
+    "phlo/plan",
+    "phlo/ref_hash",
+    "phlo/job_snapshot_id",
+)
 
 
 async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:

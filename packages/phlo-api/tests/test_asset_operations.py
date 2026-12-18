@@ -797,6 +797,9 @@ def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, m
         assert launch.launch["kind"] == "request"
         assert launch.launch["environment"] == "prod"
         assert launch.launch["tags"]["phlo/actor"] == "alice"
+        # The plan's identity travels with the run, as on a run started directly.
+        assert launch.launch["tags"]["phlo/ref_hash"] == plan["ref_hash"]
+        assert launch.launch["tags"]["phlo/job_snapshot_id"]
         assert launch.launch["partition_key"] in {"2026-09-25", "2026-09-26"}
         assert launch.launch["partitioned_keys"] == ["warehouse/orders", "warehouse/summary"]
     # A replay returns the same queued launches and queues nothing more.

@@ -551,3 +551,13 @@ def test_a_timed_out_run_without_keep_going_records_its_batch_as_incomplete(monk
     )
     assert code == 1
     assert finished == [([("phlo_orders", "r-phlo_orders"), ("phlo_summary", None)], False)]
+
+
+def test_a_batch_whose_starting_dag_run_ended_before_recording_runs_fails_at_once(store):
+    """Its start task was killed after preparing: no run started, so it settles now."""
+    store.reports.append(_report(airflow_batch_dag_run=["phlo_wap_requests", "request__x"]))
+    store.airflow.states = {("phlo_wap_requests", "request__x"): "running"}
+    assert list(store.store.terminal_runs(updated_after=NOW - timedelta(days=1))) == []
+    store.airflow.states = {("phlo_wap_requests", "request__x"): "failed"}
+    [run] = store.store.terminal_runs(updated_after=NOW - timedelta(days=1))
+    assert run.status == "failure"
