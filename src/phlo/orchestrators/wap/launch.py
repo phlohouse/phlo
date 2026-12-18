@@ -756,7 +756,7 @@ def prepare_wap_launch(
     except Exception as exc:
         # Name what this attempt created, so whoever records the failure can
         # have promotion's cleanup remove exactly that branch (and no other).
-        setattr(exc, "wap_created_branch", (branch, target_hash_before))  # noqa: B010 - any exception type
+        exc.__dict__["wap_created_branch"] = (branch, target_hash_before)
         raise
 
 
